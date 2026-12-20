@@ -25,26 +25,26 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Ownership-aware skill prune in the installer
 
-- [ ] E-01 In `agent_workflows/engine.py`, make `collect_target_framework_files` return only framework-owned files from the skills directory:
+- [x] E-01 In `agent_workflows/engine.py`, make `collect_target_framework_files` return only framework-owned files from the skills directory:
   1. Add a module constant `RETIRED_SKILL_PACKAGES: frozenset[str] = frozenset({"aw", "plan-review-long"})` next to `SKILLS_DIR`, with a comment that names `DECISIONS.md` D178 (`aw`) and commit `7dfdc4ff8` (`plan-review-long`) as the retirement sources.
   2. Add a helper `_is_framework_owned_skill_path(rel: str, manifest: Optional[manifest_mod.Manifest], generated_skill_packages: frozenset[str]) -> bool`. It returns `True` when `manifest` is not `None` and `manifest.recorded_hash(rel) is not None`, or when the first path segment below the skills directory (`SKILLS_DIR`, which `resolve_skills_dir(target_layout)` returns for both layouts) is in `generated_skill_packages`, or when that segment is in `RETIRED_SKILL_PACKAGES`. It returns `False` otherwise, including for a file placed directly in `SKILLS_DIR` with no package segment.
   3. Add keyword-only parameters `manifest: Optional[manifest_mod.Manifest] = None` and `generated_skill_packages: frozenset[str] = frozenset()` to `collect_target_framework_files`. In its skills-directory loop, add a path to `present` only when `_is_framework_owned_skill_path` returns `True`. Keep the recursive, shape-agnostic scan inside owned package directories, so a no-longer-generated member of a generated package (for example a legacy `<name>/scripts/verify_digest.py`, dropped by IPD `64pew-gep81`) is still a prune candidate. Do not change the workflow-bundle, `VERSION`, or command-shim branches.
   4. Update the `collect_target_framework_files` docstring to state the ownership rule for the skills directory.
   - Depends on: none
   - Expected outcome: For a repository holding `.agents/skills/my-own/SKILL.md` (unrecorded), `.agents/skills/verify/SKILL.md` (generated package), `.agents/skills/aw/SKILL.md` (retired package), and `.agents/skills/old-demo/SKILL.md` (recorded in the manifest), the members of `collect_target_framework_files(repo, manifest=mf, generated_skill_packages=frozenset({"verify"}))` that start with `.agents/skills/` are exactly the last three paths, so `.agents/skills/my-own/SKILL.md` is omitted. Workflow-bundle, `VERSION`, and command-shim members of the returned set are unchanged.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 In `agent_workflows/engine.py::prune_stale`, pass ownership inputs to the scan and protect user-modified stale framework skills:
+- [x] E-02 In `agent_workflows/engine.py::prune_stale`, pass ownership inputs to the scan and protect user-modified stale framework skills:
   1. Derive `generated_skill_packages` from the keys of `shim_members` (the generated-member map that `_install_into_repo_impl` passes in) that start with the skills prefix: take the first path segment after the prefix. Pass it and `plan.manifest` to `collect_target_framework_files`.
   2. Add a branch for an orphan under the skills prefix that the manifest records: read its current content (`destination.read_bytes().decode("utf-8", errors="replace")`). When `plan.manifest.matches_recorded(rel, current_text)` is `False`, treat the file as user-modified. Print `Warning: <rel> has manual modifications and is no longer needed (stale).`, then use the same keep-or-delete decision as the existing command-shim branch: ask with `prompt_choice` only when `is_interactive_session(plan)` is `True`, and skip the file (`continue`) unless `plan.yes` is `True` or the answer is `yes`. On `OSError` while reading, skip the file rather than delete it.
   3. Leave unchanged: the backup copy before removal, `git rm` for tracked files, the dry-run report, manifest entry removal, and `_remove_empty_skill_parents`.
   - Depends on: E-01
   - Expected outcome: Running the backlog reproduction (`engine.install_into_repo(repo, SOURCE_WORKFLOWS, yes=False)` after writing `.agents/skills/my-own/SKILL.md` in an installed git repository) returns `result["pruned"] == []` and leaves the file in place. A recorded stale skill whose content still matches its recorded hash is pruned silently. A recorded stale skill that the user edited stays in place under `yes=False` and prints the warning. Under a clean-delta install, where the generated map is empty, an unrecorded user skill also survives.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Behavioral tests and changelog
 
-- [ ] E-03 Create `tests/test_skill_prune_ownership.py` with behavioral tests that drive `engine.install_into_repo` against `tests.support.SOURCE_WORKFLOWS` in temporary repositories (`tests.support.init_repo` for git repositories, a plain directory for the non-git case) and assert on files on disk, the returned `pruned` list, printed output, and the loaded manifest. The tests must not read production source. Set `pytestmark = pytest.mark.core` at module level, as `tests/test_clean_delta.py` and `tests/test_manifest.py` do, so the core tier that gates runner merges runs this regression test (one install into a fresh repository measured 0.21 to 0.29 seconds during review). Cover these cases:
+- [x] E-03 Create `tests/test_skill_prune_ownership.py` with behavioral tests that drive `engine.install_into_repo` against `tests.support.SOURCE_WORKFLOWS` in temporary repositories (`tests.support.init_repo` for git repositories, a plain directory for the non-git case) and assert on files on disk, the returned `pruned` list, printed output, and the loaded manifest. The tests must not read production source. Set `pytestmark = pytest.mark.core` at module level, as `tests/test_clean_delta.py` and `tests/test_manifest.py` do, so the core tier that gates runner merges runs this regression test (one install into a fresh repository measured 0.21 to 0.29 seconds during review). Cover these cases:
   1. User skill survives: after a first install, write `.agents/skills/my-own/SKILL.md` and `.agents/skills/my-own/reference/notes.md`. Run a second install with `yes=False`, then a third with `yes=True`. Both files remain byte-identical, no `pruned` entry names `.agents/skills/my-own/`, and the manifest records neither path. Run this case in a git repository and in a non-git directory.
   2. User skill survives a dry run: `install_into_repo(..., dry_run=True)` reports no `pruned` entry for `.agents/skills/my-own/`.
   3. Recorded stale framework skill is pruned: write `.agents/skills/old-demo/SKILL.md` and record the same content in the manifest (`manifest.record(rel, content, kind="file")`, then `manifest.save`). Run an install with `yes=False`. The file is gone, a `pruned` entry starts with `.agents/skills/old-demo/SKILL.md [`, the empty `.agents/skills/old-demo/` directory is gone, the manifest no longer records the path, and the output contains no `has manual modifications` warning.
@@ -54,12 +54,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   7. User skill survives a clean-delta install: set `AW_HOME`, `HOME`, and `XDG_CONFIG_HOME` to temporary directories (restore them in teardown), create the repository with `tests.repo_template.copy_template_repo`, and persist a clean-delta policy with `agent_workflows.install_wizard.resolve_policy_noninteractive(str(repo), explicit_preset="completely-clean-target", explicit_aw_home=<AW_HOME>)` followed by `persist_project_policy(str(repo), policy)`, the same setup `tests/test_clean_target_config_home.py::TestCleanTargetConfigHome::test_is_clean_delta_install` uses. Run one install and assert `result["clean_delta"]` is `True`. Then write `.agents/skills/my-own/SKILL.md`, run a second install with `yes=False`, and assert the file remains byte-identical and no `pruned` entry names it.
   - Depends on: E-02
   - Expected outcome: `python3 -m pytest tests/test_skill_prune_ownership.py -m ""` passes. Cases 1, 2, 6, and 7 fail on the pre-fix code (commit `ab3f83ecb`, the commit F-03 reproduced against), because that code prunes `.agents/skills/my-own/SKILL.md`. Case 4 also fails there, because that code deletes the edited recorded skill with no check.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add a `- Fixed:` entry to the `## 2.0.0 (pending)` section of `CHANGELOG.md`, in the same form as the neighboring `- Fixed:` entries. It must state that `aw install` no longer deletes user-authored skill files under `.agents/skills/`, that prune now removes only files the ownership manifest records, files inside a skill package the installer generates, and files inside the retired `aw` and `plan-review-long` packages, that a stale framework skill the user edited is kept with a warning, and that the entry resolves backlog `44tub-rit17`. Use no em or en dashes (user-facing prose rule in `AGENTS.md`).
+- [x] E-04 Add a `- Fixed:` entry to the `## 2.0.0 (pending)` section of `CHANGELOG.md`, in the same form as the neighboring `- Fixed:` entries. It must state that `aw install` no longer deletes user-authored skill files under `.agents/skills/`, that prune now removes only files the ownership manifest records, files inside a skill package the installer generates, and files inside the retired `aw` and `plan-review-long` packages, that a stale framework skill the user edited is kept with a warning, and that the entry resolves backlog `44tub-rit17`. Use no em or en dashes (user-facing prose rule in `AGENTS.md`).
   - Depends on: E-02
   - Expected outcome: `CHANGELOG.md` holds one new `- Fixed:` entry naming `44tub-rit17` and `.agents/skills/`, with no em or en dash characters in that entry.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -168,25 +168,104 @@ These are not deferred work. Each describes existing behavior that stays as it i
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted output of a Python snippet that builds a temporary repository holding `.agents/skills/my-own/SKILL.md`, `.agents/skills/verify/SKILL.md`, `.agents/skills/aw/SKILL.md`, and `.agents/skills/old-demo/SKILL.md`, records only `.agents/skills/old-demo/SKILL.md` in a `manifest.Manifest`, and prints the skills-directory paths that `engine.collect_target_framework_files(repo, manifest=mf, generated_skill_packages=frozenset({"verify"}))` returns. The printed set must be exactly the `verify`, `aw`, and `old-demo` paths, so it must not contain `.agents/skills/my-own/SKILL.md`. Also paste `python3 -m mypy agent_workflows/engine.py` output showing no errors.
   - Observed evidence:
-  - Result: pending
+    ```text
+    skills_returned: ['.agents/skills/aw/SKILL.md', '.agents/skills/old-demo/SKILL.md', '.agents/skills/verify/SKILL.md']
+    Success: no issues found in 1 source file
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted output of the backlog reproduction run against the changed tree (code path: `engine.install_into_repo` -> `engine._install_into_repo_impl` -> `engine.prune_stale`): install into a fresh git repository, write `.agents/skills/my-own/SKILL.md`, run `engine.install_into_repo(repo, SOURCE_WORKFLOWS, yes=False)`, and print `result["pruned"]` and whether the file exists. The output must show an empty `pruned` list and `True`. Also paste the pytest summary line of `python3 -m pytest tests/test_agy_skill_install.py tests/test_installer.py tests/test_clean_delta.py tests/test_manifest.py tests/test_engine_restored_behavior.py -m ""` with zero failures, and the summary line of bare `python3 -m pytest` with zero failures.
   - Observed evidence:
-  - Result: pending
+    Backlog reproduction:
+    ```text
+    pruned [] exists True
+    ```
+    Targeted regression suite (`python3 -m pytest tests/test_agy_skill_install.py tests/test_installer.py tests/test_clean_delta.py tests/test_manifest.py tests/test_engine_restored_behavior.py -m ""`):
+    ```text
+    234 passed in 19.32s
+    ```
+    Bare `python3 -m pytest` (core tier):
+    ```text
+    3615 passed, 1 skipped, 7 warnings in 24.33s
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted output of `python3 -m pytest tests/test_skill_prune_ownership.py -m "" -o addopts="" -v` listing a passing test for each of cases 1 to 7 (case 1 in both the git and non-git variants), and the output of `python3 -m pytest tests/test_skill_prune_ownership.py -m core -o addopts="" -q` showing the same tests selected under the `core` marker. Also paste the output of the same command run against the pre-fix code, showing that cases 1, 2, 4, 6, and 7 fail there. Produce the pre-fix run without stashing or resetting: create a temporary detached worktree at pre-fix commit `ab3f83ecb` (`git worktree add --detach /tmp/opencode/prefix-71pew ab3f83ecb`; `engine.py`, `manifest.py`, `install_wizard.py`, `project_context.py`, `tests/support.py`, and `tests/repo_template.py` are unchanged between that commit and `d3048bf89`), copy `tests/test_skill_prune_ownership.py` into it, run the command there with `PYTHONPATH=/tmp/opencode/prefix-71pew AW_NO_REEXEC=1` so it imports that worktree's package, then remove it with `git worktree remove --force /tmp/opencode/prefix-71pew`.
   - Observed evidence:
-  - Result: pending
+    Changed tree (`python3 -m pytest tests/test_skill_prune_ownership.py -m "" -o addopts="" -v`):
+    ```text
+    collected 8 items
 
-- [ ] V-04 validates E-04
+    tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case2_user_skill_survives_dry_run PASSED [ 12%]
+    tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case3_recorded_stale_framework_skill_is_pruned PASSED [ 25%]
+    tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case1_user_skill_survives_non_git_dir PASSED [ 37%]
+    tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case7_user_skill_survives_clean_delta_install PASSED [ 50%]
+    tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case6_idempotence_after_user_skill_and_stale_prune PASSED [ 62%]
+    tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case4_user_modified_recorded_stale_skill_is_preserved PASSED [ 75%]
+    tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case1_user_skill_survives_git_repo PASSED [ 87%]
+    tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case5_unrecorded_leftover_in_generated_package_is_pruned PASSED [100%]
+    ============================== SLOW TESTS REPORT ===============================
+
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 8 passed in 6.49s ===============================
+    ```
+    Core marker check (`python3 -m pytest tests/test_skill_prune_ownership.py -m core -o addopts="" -q`):
+    ```text
+    ........                                                                 [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    8 passed in 5.38s
+    ```
+    Pre-fix detached worktree at `ab3f83ecb` (`PYTHONPATH=/tmp/opencode/prefix-71pew AW_NO_REEXEC=1 python3 -m pytest tests/test_skill_prune_ownership.py -m "" -o addopts="" -v`, removed afterward with `git worktree remove --force /tmp/opencode/prefix-71pew`):
+    ```text
+    collected 8 items
+
+    tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case4_user_modified_recorded_stale_skill_is_preserved FAILED [ 12%]
+    tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case5_unrecorded_leftover_in_generated_package_is_pruned PASSED [ 25%]
+    tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case6_idempotence_after_user_skill_and_stale_prune FAILED [ 37%]
+    tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case7_user_skill_survives_clean_delta_install FAILED [ 50%]
+    tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case3_recorded_stale_framework_skill_is_pruned PASSED [ 62%]
+    tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case1_user_skill_survives_non_git_dir FAILED [ 75%]
+    tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case1_user_skill_survives_git_repo FAILED [ 87%]
+    tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case2_user_skill_survives_dry_run FAILED [100%]
+    =========================== short test summary info ============================
+    FAILED tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case4_user_modified_recorded_stale_skill_is_preserved
+    FAILED tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case6_idempotence_after_user_skill_and_stale_prune
+    FAILED tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case7_user_skill_survives_clean_delta_install
+    FAILED tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case1_user_skill_survives_non_git_dir
+    FAILED tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case1_user_skill_survives_git_repo
+    FAILED tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case2_user_skill_survives_dry_run
+    ========================= 6 failed, 2 passed in 5.30s ==========================
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: Pasted `git diff -- CHANGELOG.md` showing one added `- Fixed:` line under `## 2.0.0 (pending)` that names `44tub-rit17` and `.agents/skills/`, plus pasted output of `git diff -U0 -- CHANGELOG.md | grep -c $'\u2014\|\u2013'` (or an equivalent check) showing `0` em or en dash characters in the added text.
   - Observed evidence:
-  - Result: pending
+    `git diff -- CHANGELOG.md`:
+    ```diff
+    diff --git a/CHANGELOG.md b/CHANGELOG.md
+    index 504cd1b56..6b52a72f7 100644
+    --- a/CHANGELOG.md
+    +++ b/CHANGELOG.md
+    @@ -24,6 +24,8 @@ now under way. The direction of the 2.x line (in progress, not all shipped in th
+
+     Major storage-layout boundary. The logical model (D126-D129) was superseded by the PHYSICAL `.aw/` hierarchy specified in `20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md` (D130, D134-D137), which the framework now implements and has migrated its own repository onto:
+
+    +- Fixed: `aw install` (`engine.collect_target_framework_files` and `engine.prune_stale`) no longer deletes user-authored skill files under `.agents/skills/` (resolving backlog `44tub-rit17`). The install prune step now removes a file under `.agents/skills/` only when the ownership manifest (`.aw/system/managed-sections.json`) records the path, when the file is inside a skill package directory that the installer generates, or when the file is inside the retired `aw` or `plan-review-long` packages. When the user has edited a stale framework skill recorded in the manifest, prune keeps the file and prints a warning unless `--yes` is passed or the user confirms deletion interactively.
+    +
+     - Fixed: the `aw install` summary (`engine.print_summary`), the installer's setup-artifacts line (`engine.run`), and the `.aw/setup-repo-needed.md` reminder (`engine.write_setup_marker`) now tell users to run `/aw-setup-repo` instead of the retired `/setup-repo` command, and the summary's workflow list now shows the installed `/aw-<verb>` commands via `engine.shim_command_name` (showing assess concerns as `/aw-assess <concern>` and advise personas as `/aw-advise <persona>`, resolving backlog `53vav-jun20`).
+    ```
+    `git diff -U0 -- CHANGELOG.md | grep -c $'\u2014\|\u2013'`:
+    ```text
+    0
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
