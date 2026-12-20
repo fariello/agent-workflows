@@ -1,6 +1,6 @@
 ---
 id: 71pew-xoq57
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/71pew-xoq57.jsonl; use `aw show 71pew-xoq57`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restrict install prune under .agents/skills/ to framework-owned skill files
