@@ -23,7 +23,10 @@ import sys
 import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any, Callable, Iterable, Optional
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Optional
+
+if TYPE_CHECKING:
+    from agent_workflows.lifecycle_policy import PolicyOverride, TransitionOutcome
 
 # stallfp 18wuv-bus80: `Heartbeat` was a byte-identical INLINE COPY here, so a display fix in
 # `render_stream` silently did not reach `aw agy run`. It is now imported, like `Statusline`,
@@ -1478,17 +1481,19 @@ FULL_AUTO_APPROVAL_MESSAGE = runner_shared.FULL_AUTO_APPROVAL_MESSAGE
 
 
 def set_plan_approved(
-    repo: Path, id6: str, message: str = FULL_AUTO_APPROVAL_MESSAGE
-) -> None:
-    """Transition a reviewed plan to `auto-approved` via `aw set` - NOT to human `approved`.
+    repo: Path,
+    id6: str,
+    message: str = FULL_AUTO_APPROVAL_MESSAGE,
+    *,
+    policy_override: PolicyOverride | None = None,
+) -> TransitionOutcome:
+    """Transition a reviewed plan to `auto-approved` via `runner_shared.set_plan_approved`.
 
-    hostdedup Order 01 (`54zay-qid96`) E-02/E-08: now a thin wrapper over the ONE definition in
-    `runner_shared`, which holds the full rationale. THE ACTOR IS PASSED AS DATA, through
-    `AGY_HOST_LABELS.full_auto_actor`, and this host is precisely the one a naive lift would have
-    harmed: the two host bodies were byte-identical, so a verbatim move would have recorded every
-    Antigravity auto-approval as performed by `aw oc run` in permanent plan history. This module's
-    `FULL_AUTO_ACTOR` reads the same descriptor field and is still asserted by
-    `tests/test_agy_runipd_cli.py`.
+    hostdedup Order 01 (`54zay-qid96`) E-02/E-08 and lifepol Order 03 (`39jox-yih87`) E-03: thin
+    wrapper over the single definition in `runner_shared` (which delegates to
+    `lifecycle_policy.perform_policy_transition`). THE ACTOR IS PASSED AS DATA through
+    `AGY_HOST_LABELS.full_auto_actor`. This module's `FULL_AUTO_ACTOR` reads the same descriptor
+    field and is still asserted by `tests/test_agy_runipd_cli.py`.
     """
     return runner_shared.set_plan_approved(
         repo,
@@ -1497,6 +1502,7 @@ def set_plan_approved(
         labels=runner_shared.AGY_HOST_LABELS,
         argv_builder=pinned_module_argv,
         run_checked=run_checked,
+        policy_override=policy_override,
     )
 
 

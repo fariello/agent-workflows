@@ -25,7 +25,10 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Any, Callable, Mapping, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Mapping, Optional, Sequence
+
+if TYPE_CHECKING:
+    from agent_workflows.lifecycle_policy import PolicyOverride, TransitionOutcome
 
 from agent_workflows import (
     host_capability_registry,
@@ -221,7 +224,9 @@ def set_plan_approved(
     repo: Path,
     id6: str,
     message: str = runner_shared.FULL_AUTO_APPROVAL_MESSAGE,
-) -> None:
+    *,
+    policy_override: PolicyOverride | None = None,
+) -> TransitionOutcome:
     return runner_shared.set_plan_approved(
         repo,
         id6,
@@ -229,6 +234,7 @@ def set_plan_approved(
         labels=CODEX_HOST_LABELS,
         argv_builder=runner_shared.pinned_module_argv,
         run_checked=run_checked,
+        policy_override=policy_override,
     )
 
 

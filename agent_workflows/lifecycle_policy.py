@@ -27,7 +27,9 @@ the stricter case.
 from __future__ import annotations
 
 import re
+import shutil
 from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import Any, Callable, List, Mapping, Optional, Sequence, Tuple, Union
 
 from agent_workflows import attention_contract as _ac
@@ -241,6 +243,23 @@ class PolicyVerdict:
     @property
     def permitted(self) -> bool:
         return self.verdict != REFUSE
+
+
+@dataclass(frozen=True)
+class TransitionOutcome:
+    """Structured result of :func:`perform_policy_transition` (spec ``96neb-muh63`` Section 7.3)."""
+
+    permitted: bool
+    site_id: str
+    verdict: PolicyVerdict
+    closure_kind: Optional[str]
+    reason: str
+    remedy_flag: Optional[str] = None
+    effective_target_status: Optional[str] = None
+    effective_overrides: Tuple[str, ...] = ()
+    command: Optional[Tuple[str, ...]] = None
+    result: Any = None
+    used_console_fallback: bool = False
 
 
 # --------------------------------------------------------------------------------------
@@ -1032,6 +1051,196 @@ def inventory_site(site_id: str) -> Optional[AutomatedTransitionSite]:
     return None
 
 
+def _build_transition_sub_args(
+    command_prefix: Optional[Sequence[str]],
+    effective_target_status: str,
+    selector: str,
+    *,
+    actor: str,
+    message: Optional[str],
+    repo_root: Union[str, Path],
+    commit_flag: Optional[str],
+    effective_overrides: Sequence[str],
+    deny_overrides: Sequence[str],
+    extra_args: Sequence[str],
+) -> List[str]:
+    """Construct the canonical CLI subcommand argv once for primary and fallback calls."""
+
+    prefix = tuple(command_prefix) if command_prefix is not None else ("set",)
+    if prefix == ("ipd", "finalize"):
+        sub_args: List[str] = [*prefix, selector, "--actor", actor]
+        if commit_flag:
+            sub_args.append(commit_flag)
+        sub_args.extend(["--dir", str(repo_root)])
+        if message is not None:
+            sub_args.extend(["-m", message])
+    elif prefix in (("specs", "set"), ("backlog", "set")):
+        sub_args = [*prefix, selector, "--status", effective_target_status, "--yes"]
+        if commit_flag:
+            sub_args.append(commit_flag)
+        sub_args.extend(["--dir", str(repo_root)])
+        if message is not None:
+            sub_args.extend(["--message", message])
+    elif prefix == ("prompts", "set"):
+        sub_args = [*prefix, effective_target_status, selector, "--yes"]
+        if commit_flag:
+            sub_args.append(commit_flag)
+        sub_args.extend(["--dir", str(repo_root)])
+        if message is not None:
+            sub_args.extend(["--message", message])
+    else:
+        sub_args = [
+            *prefix,
+            effective_target_status,
+            selector,
+            "--actor",
+            actor,
+            "--yes",
+        ]
+        if commit_flag:
+            sub_args.append(commit_flag)
+        sub_args.extend(["--dir", str(repo_root)])
+        if message is not None:
+            sub_args.extend(["-m", message])
+
+    for tok in effective_overrides:
+        sub_args.extend(["--policy-allow", tok])
+    for tok in deny_overrides:
+        sub_args.extend(["--policy-deny", tok])
+    if extra_args:
+        sub_args.extend(extra_args)
+    return sub_args
+
+
+def perform_policy_transition(
+    site_id: str,
+    repo_root: Union[str, Path],
+    artifact_type: str,
+    current_status: str,
+    target_status: str,
+    selector: str,
+    *,
+    actor: str,
+    message: Optional[str],
+    condition_state: Optional[ConditionState],
+    override: Optional[PolicyOverride] = None,
+    argv_builder: Callable[[Sequence[str]], List[str]],
+    run_checked: Callable[..., Any],
+    command_prefix: Optional[Sequence[str]] = None,
+    extra_args: Sequence[str] = (),
+    commit_flag: Optional[str] = None,
+    cwd: Optional[Union[str, Path]] = None,
+    allow_console_fallback: bool = False,
+    policy_root: Optional[Union[str, Path]] = None,
+    resolved_policy: Any = None,
+) -> TransitionOutcome:
+    """Evaluate policy and perform one automated lifecycle transition (spec ``96neb-muh63`` 7.3).
+
+    Single driver-agnostic transition performer shared by all runner hosts and automated callers.
+    Refuses fail-closed without invoking any subprocess when ``site_id`` is not registered in
+    :data:`AUTOMATED_TRANSITION_INVENTORY` or when :func:`evaluate_transition` returns ``REFUSE``.
+    On ``PERMIT`` or ``PERMIT_WITH_ATTESTATION``, builds the canonical setter command once with the
+    base automated ``actor`` and any effective ``--policy-allow <tok>`` flags so the CLI setter's
+    ``_prepare_status_change`` folds each loosening override into the recorded actor string exactly
+    once (never double-appending).
+    """
+
+    site = inventory_site(site_id) if isinstance(site_id, str) else None
+    if site is None:
+        key = (
+            format_transition_key(artifact_type, current_status, target_status)
+            if artifact_type
+            else None
+        )
+        verdict = _refuse(
+            CLOSURE_INVALID_INPUT,
+            f"unregistered automated transition site_id {site_id!r}; every automated caller must "
+            "be listed in AUTOMATED_TRANSITION_INVENTORY (spec 96neb-muh63 Criterion 4)",
+            key=key,
+        )
+        return TransitionOutcome(
+            permitted=False,
+            site_id=str(site_id),
+            verdict=verdict,
+            closure_kind=verdict.closure_kind,
+            reason=verdict.reason,
+        )
+
+    eff_policy_root = repo_root if policy_root is None else policy_root
+    policy_input: Any = (
+        resolved_policy
+        if resolved_policy is not None
+        else (lambda: _config.read_lifecycle_automation_policy(eff_policy_root))
+    )
+    verdict = evaluate_transition(
+        artifact_type,
+        current_status,
+        target_status,
+        condition_state
+        if condition_state is not None
+        else ConditionState(is_automated=True),
+        policy_input,
+        override,
+        actor=actor,
+    )
+    if not verdict.permitted:
+        return TransitionOutcome(
+            permitted=False,
+            site_id=site_id,
+            verdict=verdict,
+            closure_kind=verdict.closure_kind,
+            reason=verdict.reason,
+            remedy_flag=verdict.remedy_flag,
+        )
+
+    effective_status = verdict.effective_target_status or target_status
+    base_actor = (actor or "").strip()
+    deny_tokens: Tuple[str, ...] = ()
+    if override is not None and override.deny:
+        deny_tokens = tuple(override.deny)
+    sub_args = _build_transition_sub_args(
+        command_prefix,
+        effective_status,
+        selector,
+        actor=base_actor,
+        message=message,
+        repo_root=repo_root,
+        commit_flag=commit_flag,
+        effective_overrides=verdict.effective_overrides,
+        deny_overrides=deny_tokens,
+        extra_args=extra_args,
+    )
+    eff_cwd = repo_root if cwd is None else cwd
+    cmd = list(argv_builder(sub_args))
+    used_fallback = False
+    try:
+        res = run_checked(cmd, cwd=eff_cwd)
+    except (FileNotFoundError, OSError):
+        if not allow_console_fallback:
+            raise
+        if not shutil.which("aw"):
+            raise FileNotFoundError(
+                f"Unable to run 'aw {' '.join(sub_args[:3])}': aw command not available"
+            )
+        cmd = ["aw", *sub_args]
+        used_fallback = True
+        res = run_checked(cmd, cwd=eff_cwd)
+
+    return TransitionOutcome(
+        permitted=True,
+        site_id=site_id,
+        verdict=verdict,
+        closure_kind=None,
+        reason=verdict.reason,
+        remedy_flag=None,
+        effective_target_status=effective_status,
+        effective_overrides=verdict.effective_overrides,
+        command=tuple(cmd),
+        result=res,
+        used_console_fallback=used_fallback,
+    )
+
+
 __all__ = [
     "ALLOW",
     "AUTOMATED_TRANSITION_INVENTORY",
@@ -1052,6 +1261,7 @@ __all__ = [
     "PolicyOverride",
     "PolicyVerdict",
     "REFUSE",
+    "TransitionOutcome",
     "actor_is_human_looking",
     "evaluate_transition",
     "format_transition_key",
@@ -1059,4 +1269,5 @@ __all__ = [
     "is_automated_sibling_status",
     "matches_transition_key",
     "parse_transition_key",
+    "perform_policy_transition",
 ]

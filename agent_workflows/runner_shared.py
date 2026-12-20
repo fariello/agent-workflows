@@ -155,6 +155,7 @@ from collections.abc import (
 )
 from pathlib import Path, PurePosixPath
 from typing import (
+    TYPE_CHECKING,
     Any,
     Callable,
     NamedTuple,
@@ -162,6 +163,9 @@ from typing import (
     TextIO,
     cast,
 )
+
+if TYPE_CHECKING:
+    from agent_workflows.lifecycle_policy import PolicyOverride, TransitionOutcome
 
 # artifact-ids Order 06 (`45fij-nif38`): module-level import of `artifact_core` is safe because
 # `artifact_core` is already loaded transitively when `runner_shared` is imported (through
@@ -51465,6 +51469,7 @@ def _initialize_run_core_once(
         initial_session = getattr(args, "session", None)
         set_sessions: dict[str, str] = {}
         queue: list[dict[str, Any]] = []
+        queue_build_policy_events: list[dict[str, Any]] = []
         full_auto = getattr(args, "full_auto", False)
         unresolvable_ipds: list[tuple[str, str, str]] = []
         for position, id6 in enumerate(queue_ids, start=1):
@@ -51496,6 +51501,7 @@ def _initialize_run_core_once(
                     status = "approved"
 
                 kind = resolve_manifest_kind(plan, p_path)
+                auto_approve_refusal: dict[str, Any] | None = None
                 if normalized_action == "validate":
                     action = "validate"
                 elif id6 in rereview_ids:
@@ -51504,11 +51510,59 @@ def _initialize_run_core_once(
                     if status == "reviewed" and full_auto and p_path:
                         try:
                             if is_plan_review_approved_fn(p_path):
-                                set_plan_approved_fn(repo, id6)
-                                _scan_selectors.drop_scan()
-                                status = "auto-approved"
-                        except Exception:
-                            pass
+                                outcome = set_plan_approved_fn(repo, id6)
+                                if outcome is not None and not getattr(
+                                    outcome, "permitted", True
+                                ):
+                                    refusal_site = getattr(
+                                        outcome,
+                                        "site_id",
+                                        "full_auto.set_plan_approved",
+                                    )
+                                    refusal_kind = getattr(
+                                        outcome, "closure_kind", None
+                                    )
+                                    refusal_reason = getattr(outcome, "reason", "")
+                                    auto_approve_refusal = {
+                                        "site_id": refusal_site,
+                                        "closure_kind": refusal_kind,
+                                        "reason": refusal_reason,
+                                    }
+                                    remedy = getattr(outcome, "remedy_flag", None)
+                                    if remedy:
+                                        auto_approve_refusal["remedy_flag"] = remedy
+                                    ev: dict[str, Any] = {
+                                        "at": utc_now(),
+                                        "event": "ipd-auto-approve-refused",
+                                        "id6": id6,
+                                        "site_id": refusal_site,
+                                        "closure_kind": refusal_kind,
+                                        "reason": refusal_reason,
+                                        "phase": "queue-build",
+                                    }
+                                    if remedy:
+                                        ev["remedy_flag"] = remedy
+                                    queue_build_policy_events.append(ev)
+                                else:
+                                    _scan_selectors.drop_scan()
+                                    status = "auto-approved"
+                        except Exception as exc:
+                            auto_approve_refusal = {
+                                "site_id": "full_auto.set_plan_approved",
+                                "closure_kind": "error",
+                                "reason": str(exc),
+                            }
+                            queue_build_policy_events.append(
+                                {
+                                    "at": utc_now(),
+                                    "event": "ipd-auto-approve-refused",
+                                    "id6": id6,
+                                    "site_id": "full_auto.set_plan_approved",
+                                    "closure_kind": "error",
+                                    "reason": str(exc),
+                                    "phase": "queue-build",
+                                }
+                            )
 
                     norm_st = (status or "approved").strip().lower()
                     complete = None
@@ -51561,6 +51615,9 @@ def _initialize_run_core_once(
                 }
                 if id6 in rereview_ids:
                     q_entry["rereview"] = True
+                if auto_approve_refusal is not None:
+                    q_entry["auto_approve_refused"] = auto_approve_refusal
+                    q_entry["policy_refusal_reason"] = auto_approve_refusal["reason"]
                 hold_attended_plan(
                     q_entry, p_path, interactive=is_interactive_run(args)
                 )
@@ -51688,7 +51745,7 @@ def _initialize_run_core_once(
                 color=_init_color_override,
             )
 
-    preflight_events: list[dict[str, Any]] = []
+    preflight_events: list[dict[str, Any]] = list(queue_build_policy_events)
     unanswered_preflight: list[tuple[dict[str, Any], PreflightQuestion]] = []
     current_hashes: dict[str, str] = {}
 
@@ -52859,8 +52916,9 @@ def set_plan_approved(
     labels: HostLabels,
     argv_builder: Callable[[Sequence[str]], list[str]],
     run_checked: Callable[..., Any],
-) -> None:
-    """Transition a reviewed plan to `auto-approved` via `aw set` - NOT to human `approved`.
+    policy_override: Optional[PolicyOverride] = None,
+) -> TransitionOutcome:
+    """Transition a reviewed plan to `auto-approved` via `lifecycle_policy.perform_policy_transition`.
 
     fullauto Order 01 (62haf-ser76), OQ-02, resolved by the maintainer: this used to shell out to
     `aw set approved --by-human`, so the MACHINE asserted the human-approval attestation whose
@@ -52874,9 +52932,13 @@ def set_plan_approved(
     flag was invented; the actor string carries the automated provenance instead, leaving an audit
     trail that never claims a human approved something no human approved.
 
-    NOTE the general question the maintainer raised - a CONFIGURABLE, per-transition policy for how far
-    automation may advance an artifact along the whole pipeline - is deliberately NOT built here; it
-    spans every lifecycle verb and is tracked as backlog `82nuy-jaw33`.
+    lifepol Order 03 (`39jox-yih87`, spec `96neb-muh63` Sections 3.1, 5.2, 7.3): governed by the
+    single driver-agnostic `lifecycle_policy.perform_policy_transition` call under registered
+    inventory site `"full_auto.set_plan_approved"`. Under the shipped default policy,
+    `ipd:reviewed->auto-approved` remains permitted so `--full-auto` behavior is unchanged; when
+    `.aw/config/project.json` closes `ipd:reviewed->auto-approved` (or a tightening override applies),
+    policy evaluation refuses BEFORE acquiring `integration_lock` and returns a refused
+    `TransitionOutcome(permitted=False, ...)` with zero subprocesses invoked.
 
     THE ONE DEFINITION SINCE hostdedup Order 01 (`54zay-qid96`), and the hardest symbol in that tranche
     despite its two bodies having been BYTE-IDENTICAL. The identity was real and the safety it implied
@@ -52909,75 +52971,53 @@ def set_plan_approved(
     impossible inside the body, so a host that forgot to bind its own wrapper fails loudly at the call
     rather than silently using an unpinned one.
     """
+    from agent_workflows import lifecycle_policy as _lp
+
     # lanetruth Order 01 (22dup-cut82): pinned to the runner's OWN tooling, not the cwd's copy.
     # Commit the auto-approved transition on real Git repositories (serialized under the repository
     # integration lock) so `--full-auto` never leaves the plan file dirty on `main` and sabotages
     # its own execute-lane merge with `main tree has un-owned dirty paths overlapping the incoming
-    # change`.
+    # change`. Wrapping `run_checked` defers `integration_lock` acquisition until after policy
+    # evaluation permits the transition, so refused paths touch neither the lock nor git.
     is_git_repo = (Path(repo) / ".git").exists()
     commit_flag = "--commit" if is_git_repo else "--no-commit"
-    lock_cm: Any = (
-        integration_lock(repo, holder_label=labels.full_auto_actor)
-        if is_git_repo
-        else contextlib.nullcontext(None)
-    )
-    cmd = argv_builder(
-        [
-            "set",
+
+    def _locked_run_checked(argv: Sequence[str], *, cwd: Any = None) -> Any:
+        lock_cm: Any = (
+            integration_lock(repo, holder_label=labels.full_auto_actor)
+            if is_git_repo
+            else contextlib.nullcontext(None)
+        )
+        with lock_cm as lock_outcome:
+            if lock_outcome is not None and not getattr(lock_outcome, "acquired", True):
+                raise DriverError(
+                    f"Unable to acquire repository integration lock before auto-approving {id6}: "
+                    f"held by {getattr(lock_outcome, 'holder', '') or 'another process'}"
+                )
+            return run_checked(argv, cwd=cwd)
+
+    try:
+        return _lp.perform_policy_transition(
+            "full_auto.set_plan_approved",
+            repo,
+            "ipd",
+            "reviewed",
             "auto-approved",
             id6,
-            "--actor",
-            labels.full_auto_actor,
-            "--yes",
-            commit_flag,
-            "--dir",
-            str(repo),
-            "-m",
-            message,
-        ]
-    )
-    with lock_cm as lock_outcome:
-        if lock_outcome is not None and not getattr(lock_outcome, "acquired", True):
-            raise DriverError(
-                f"Unable to acquire repository integration lock before auto-approving {id6}: "
-                f"held by {getattr(lock_outcome, 'holder', '') or 'another process'}"
-            )
-        try:
-            run_checked(cmd, cwd=repo)
-            return
-        except (FileNotFoundError, OSError):
-            pass
-        # lanetruth Order 01 (22dup-cut82) E-06: CONSOLE-SCRIPT FALLBACK, and it is deliberately NOT
-        # rewritten. A bare `aw` argv can carry no interpreter flag, so the suppressing half of the
-        # pin cannot be expressed here -- but it is not needed: a console script puts its OWN
-        # directory, not the cwd, at the head of `sys.path`. MEASURED: from a cwd containing a decoy
-        # `agent_workflows/`, `aw --version` reported the real installed version while
-        # `python3 -m agent_workflows` from that same cwd imported the decoy. So this site is
-        # genuinely IMMUNE to the lane-shadowing defect. It still routes through `run_checked`, which
-        # supplies the pinned env (E-05), giving defence in depth for free. DO NOT delete this
-        # fallback believing it is the hijack vector -- it is not; the `-m` form was.
-        if shutil.which("aw"):
-            run_checked(
-                [
-                    "aw",
-                    "set",
-                    "auto-approved",
-                    id6,
-                    "--actor",
-                    labels.full_auto_actor,
-                    "--yes",
-                    commit_flag,
-                    "--dir",
-                    str(repo),
-                    "-m",
-                    message,
-                ],
-                cwd=repo,
-            )
-        else:
-            raise DriverError(
-                f"Unable to run 'aw set auto-approved {id6}': aw command not available"
-            )
+            actor=labels.full_auto_actor,
+            message=message,
+            condition_state=_lp.ConditionState(is_automated=True),
+            override=policy_override,
+            argv_builder=argv_builder,
+            run_checked=_locked_run_checked,
+            commit_flag=commit_flag,
+            cwd=repo,
+            allow_console_fallback=True,
+        )
+    except FileNotFoundError as exc:
+        raise DriverError(
+            f"Unable to run 'aw set auto-approved {id6}': aw command not available"
+        ) from exc
 
 
 class StallWatchdog:
@@ -59155,15 +59195,18 @@ def execute_item_core(
     set_plan_approved = getattr(
         driver_module,
         "set_plan_approved",
-        lambda repo, id6, message=FULL_AUTO_APPROVAL_MESSAGE: globals()[
-            "set_plan_approved"
-        ](
+        lambda repo,
+        id6,
+        message=FULL_AUTO_APPROVAL_MESSAGE,
+        *,
+        policy_override=None: globals()["set_plan_approved"](
             repo,
             id6,
             message,
             labels=host_labels,
             argv_builder=globals()["pinned_module_argv"],
             run_checked=run_checked,
+            policy_override=policy_override,
         ),
     )
     is_plan_review_approved = getattr(
@@ -67932,6 +67975,7 @@ def execute_item_core(
 
         full_auto = state.get("options", {}).get("full_auto", False)
         auto_approved = False
+        auto_approve_refused: dict[str, Any] | None = None
         if (
             is_review
             and queue_entry_type(item) == "ipd"
@@ -67944,23 +67988,53 @@ def execute_item_core(
             )
             if is_plan_review_approved(plan_curr):
                 try:
-                    set_plan_approved(repo, item["id6"])
-                    run_action = state.get("options", {}).get("action")
-                    if run_action != "review":
-                        kind = item.get("kind") or plan_kind_from_file(plan_curr)
-                        item["action"] = action_for(kind, "auto-approved")
-                        item["status"] = "queued"
-                    item["auto_approved"] = True
-                    auto_approved = True
-                    save_state(run_dir, state)
-                    append_jsonl(
-                        run_dir / "events.jsonl",
-                        {
+                    outcome = set_plan_approved(repo, item["id6"])
+                    if outcome is not None and not getattr(outcome, "permitted", True):
+                        refusal_site = getattr(
+                            outcome, "site_id", "full_auto.set_plan_approved"
+                        )
+                        refusal_kind = getattr(outcome, "closure_kind", None)
+                        refusal_reason = getattr(outcome, "reason", "")
+                        auto_approve_refused = {
+                            "site_id": refusal_site,
+                            "closure_kind": refusal_kind,
+                            "reason": refusal_reason,
+                        }
+                        remedy = getattr(outcome, "remedy_flag", None)
+                        if remedy:
+                            auto_approve_refused["remedy_flag"] = remedy
+                        item[NEEDS_INPUT_KEY] = True
+                        item["auto_approve_refused"] = auto_approve_refused
+                        item["policy_refusal_reason"] = refusal_reason
+                        save_state(run_dir, state)
+                        ev: dict[str, Any] = {
                             "at": utc_now(),
-                            "event": "ipd-auto-approved",
+                            "event": "ipd-auto-approve-refused",
                             "id6": item["id6"],
-                        },
-                    )
+                            "site_id": refusal_site,
+                            "closure_kind": refusal_kind,
+                            "reason": refusal_reason,
+                        }
+                        if remedy:
+                            ev["remedy_flag"] = remedy
+                        append_jsonl(run_dir / "events.jsonl", ev)
+                    else:
+                        run_action = state.get("options", {}).get("action")
+                        if run_action != "review":
+                            kind = item.get("kind") or plan_kind_from_file(plan_curr)
+                            item["action"] = action_for(kind, "auto-approved")
+                            item["status"] = "queued"
+                        item["auto_approved"] = True
+                        auto_approved = True
+                        save_state(run_dir, state)
+                        append_jsonl(
+                            run_dir / "events.jsonl",
+                            {
+                                "at": utc_now(),
+                                "event": "ipd-auto-approved",
+                                "id6": item["id6"],
+                            },
+                        )
                 except Exception as exc:
                     print(
                         pal(
@@ -68025,6 +68099,15 @@ def execute_item_core(
                     f"  \u2713 IPD {item['id6']} auto-approved (review readiness cleared, "
                     f"NOT human approval); {next_step}",
                     "cyan",
+                )
+            )
+        elif auto_approve_refused is not None:
+            print(
+                pal(
+                    f"  ! IPD {item['id6']} auto-approve refused "
+                    f"({auto_approve_refused.get('closure_kind') or 'policy-closed'}): "
+                    f"{auto_approve_refused.get('reason', '')}",
+                    "yellow",
                 )
             )
         elif queue_entry_type(item) == "spec" and disposition == "reviewed":

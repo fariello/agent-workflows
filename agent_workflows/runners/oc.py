@@ -22,7 +22,10 @@ import sys
 import time
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any, Callable
+
+if TYPE_CHECKING:
+    from agent_workflows.lifecycle_policy import PolicyOverride, TransitionOutcome
 
 # The interactive streaming render layer (Palette/render_event/Heartbeat and the
 # coupled ANSI/status helpers) lives in the shared ``render_stream`` module so it is
@@ -1113,17 +1116,19 @@ FULL_AUTO_APPROVAL_MESSAGE = runner_shared.FULL_AUTO_APPROVAL_MESSAGE
 
 
 def set_plan_approved(
-    repo: Path, id6: str, message: str = FULL_AUTO_APPROVAL_MESSAGE
-) -> None:
-    """Transition a reviewed plan to `auto-approved` via `aw set` - NOT to human `approved`.
+    repo: Path,
+    id6: str,
+    message: str = FULL_AUTO_APPROVAL_MESSAGE,
+    *,
+    policy_override: PolicyOverride | None = None,
+) -> TransitionOutcome:
+    """Transition a reviewed plan to `auto-approved` via `runner_shared.set_plan_approved`.
 
-    hostdedup Order 01 (`54zay-qid96`) E-02/E-08: now a thin wrapper over the ONE definition in
-    `runner_shared`, which holds the full rationale. THE ACTOR IS PASSED AS DATA, through
-    `OC_HOST_LABELS.full_auto_actor`, and that is the whole reason this symbol needed a decision rather
-    than a verbatim move: its two host bodies WERE byte-identical, yet each read a module-level
-    `FULL_AUTO_ACTOR` resolving to a DIFFERENT string, and that string lands in a plan's permanent
-    `## Workflow history` through `--actor`. This module's `FULL_AUTO_ACTOR` is retained below as the
-    single source of that value and is still asserted by `tests/test_oc_runipd.py`.
+    hostdedup Order 01 (`54zay-qid96`) E-02/E-08 and lifepol Order 03 (`39jox-yih87`) E-03: thin
+    wrapper over the single definition in `runner_shared` (which delegates to
+    `lifecycle_policy.perform_policy_transition`). THE ACTOR IS PASSED AS DATA through
+    `OC_HOST_LABELS.full_auto_actor`. This module's `FULL_AUTO_ACTOR` is retained as the single
+    source of that value and is still asserted by `tests/test_oc_runipd.py`.
     """
     return runner_shared.set_plan_approved(
         repo,
@@ -1132,6 +1137,7 @@ def set_plan_approved(
         labels=runner_shared.OC_HOST_LABELS,
         argv_builder=pinned_module_argv,
         run_checked=run_checked,
+        policy_override=policy_override,
     )
 
 
