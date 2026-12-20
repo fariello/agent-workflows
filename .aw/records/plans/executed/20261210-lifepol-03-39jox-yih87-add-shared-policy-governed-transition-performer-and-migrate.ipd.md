@@ -1,6 +1,6 @@
 ---
 id: 39jox-yih87
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/39jox-yih87.jsonl; use `aw show 39jox-yih87`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add shared policy-governed transition performer and migrate --full-auto across all runner hosts
