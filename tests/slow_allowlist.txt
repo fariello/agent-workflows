@@ -535,3 +535,13 @@ tests/test_runner_fullauto_and_sweep_fixes.py::FullAutoOrchestratorRoutingTests:
 tests/test_spec_review_attestation.py::GrandfatheringAndCheckerTests::test_every_real_spec_in_this_repository_still_conforms	Observed >2s under make test-all on combined HEAD
 tests/test_specs_releases_unsafe_field.py::TestSpecsReleasesUnsafeField::test_non_regression_live_committed_release	Observed >2s under make test-all on combined HEAD
 tests/test_usage_refusal_agent_record.py::test_flag_after_double_dash_forwarding	Observed >2s under make test-all on combined HEAD
+tests/test_production_fix_it.py::TestProductionFixIt::test_e10_05_budget_zero_no_fix_it_turn	Observed >2s under make test-all on combined HEAD
+tests/test_production_fix_it.py::TestProductionFixIt::test_e10_10_review_item_stalled_ends_interrupted_no_turn_correction	Observed >2s under make test-all on combined HEAD
+tests/test_production_fix_it.py::TestProductionFixIt::test_e11_reclaimed_lane_not_in_report_preserved_lane_is	Observed >2s under make test-all on combined HEAD
+tests/test_turn_fix_it.py::TestTurnFixIt::test_01_nonzero_exit_no_outcome_then_success	Observed >2s under make test-all on combined HEAD
+tests/test_turn_fix_it.py::TestTurnFixIt::test_02_nonzero_exit_with_commit_rung5_then_success	Observed >2s under make test-all on combined HEAD
+tests/test_turn_fix_it.py::TestTurnFixIt::test_03_stall_then_success	Observed >2s under make test-all on combined HEAD
+tests/test_turn_fix_it.py::TestTurnFixIt::test_04_turn_limit_expiry	Observed >2s under make test-all on combined HEAD
+tests/test_turn_fix_it.py::TestTurnFixIt::test_05_missing_host_binary_exhausts_and_continues_next_item	Observed >2s under make test-all on combined HEAD
+tests/test_turn_fix_it.py::TestTurnFixIt::test_06_budget_0_no_fix_it_turn	Observed >2s under make test-all on combined HEAD
+tests/test_turn_fix_it.py::TestTurnFixIt::test_10_correction_turn_reuses_lane_but_starts_a_fresh_session_by_default	Observed >2s under make test-all on combined HEAD
