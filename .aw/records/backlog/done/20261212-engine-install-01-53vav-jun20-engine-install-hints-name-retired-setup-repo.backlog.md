@@ -1,6 +1,6 @@
 ---
 id: 53vav-jun20
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/53vav-jun20.jsonl; use `aw show 53vav-jun20`; agents read .aw/AGENT_QUICKSTART.md -->
 
