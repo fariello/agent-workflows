@@ -1,6 +1,6 @@
 ---
 id: 33neb-cev11
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/33neb-cev11.jsonl; use `aw show 33neb-cev11`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Update workflow bodies and docs, resync repo shims and skills, and validate Set awnamespace
