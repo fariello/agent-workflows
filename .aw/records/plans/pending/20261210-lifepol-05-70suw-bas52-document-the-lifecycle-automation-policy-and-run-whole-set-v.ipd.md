@@ -51,12 +51,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: Every lifecycle-policy, conformance, and regression test suite, mypy, bare full pytest, `aw specs check`, `aw attention --check`, `aw check all --agent`, `aw sanitize --agent`, and four-file documentation dash check passes cleanly, and the exact maintainer spec-completion command is recorded in `V-04`.
   - Execution state: performed
 
-- [ ] E-05 Commit only modified files in declared `scope_paths` (plus this plan) using `aw commit 70suw-bas52 -- <paths>`.
+- [x] E-05 Commit only modified files in declared `scope_paths` (plus this plan) using `aw commit 70suw-bas52 -- <paths>`.
   1. Verify `git status --short` and `git diff --name-only` show only the four declared documentation files and this plan (with no stray untracked files).
   2. Run `aw commit 70suw-bas52 -- docs/artifact-lifecycles.md docs/cli-output-contract.md .aw/records/plans/README.md CHANGELOG.md .aw/records/plans/pending/20261210-lifepol-05-70suw-bas52-document-the-lifecycle-automation-policy-and-run-whole-set-v.ipd.md`.
   - Depends on: E-04
   - Expected outcome: A single path-scoped commit lands in the lane worktree with zero unintended files staged.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -275,10 +275,32 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     ```
   - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste `git status --short` (clean except declared paths) and `git show --stat HEAD` confirming only `docs/artifact-lifecycles.md`, `docs/cli-output-contract.md`, `.aw/records/plans/README.md`, `CHANGELOG.md`, and this plan were committed via `aw commit 70suw-bas52 -- <paths>`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ git status --short (immediately before aw commit)
+     M .aw/records/plans/README.md
+     M .aw/records/plans/pending/20261210-lifepol-05-70suw-bas52-document-the-lifecycle-automation-policy-and-run-whole-set-v.ipd.md
+     M CHANGELOG.md
+     M docs/artifact-lifecycles.md
+     M docs/cli-output-contract.md
+
+    $ aw commit 70suw-bas52 -m "docs(lifecycle-policy): document lifecycle automation policy and update CHANGELOG (70suw-bas52)" -- docs/artifact-lifecycles.md docs/cli-output-contract.md .aw/records/plans/README.md CHANGELOG.md .aw/records/plans/pending/20261210-lifepol-05-70suw-bas52-document-the-lifecycle-automation-policy-and-run-whole-set-v.ipd.md
+    aw commit: committed 5 path(s): f4505974f247be9d6f8b14095a2d214491f5042c
+
+    $ git status --short (after aw commit)
+    (clean)
+
+    $ git show --stat f4505974f247be9d6f8b14095a2d214491f5042c
+     .aw/records/plans/README.md                        |  25 ++-
+     ...le-automation-policy-and-run-whole-set-v.ipd.md | 179 ++++++++++++++++++---
+     CHANGELOG.md                                       |   2 +
+     docs/artifact-lifecycles.md                        | 137 +++++++++++++++-
+     docs/cli-output-contract.md                        |  92 +++++++++++
+     5 files changed, 411 insertions(+), 24 deletions(-)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
