@@ -1,7 +1,7 @@
 """Behavioral tests for the dormant `aw meta log-review` and `aw walkthrough new` commands (IPD `76wad-sax64`).
 
-`aw meta log-review` is the review-event writer formerly spelled `aw reviews record`; plan
-`66kos-fij26` moved it under `aw meta` and retired the top-level `aw reviews` command.
+`aw meta log-review` is the schema-2 review-event writer moved under `aw meta` by plan
+`66kos-fij26`, which retired the top-level `aw reviews` command.
 
 Spec `45xew-rij49` 4.1a (typed review events), 4.2 (review payload, SHORT DESCRIPTION) and 4.6 (a
 walkthrough needs a log). Each migrated fixture is a real `git init` repository under `tmp_path`

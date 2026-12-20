@@ -342,8 +342,8 @@ def test_reviews_record_review_normalizes_subject_writes_canonical_log_and_refus
     assert res_legacy.exit_code == 0, res_legacy.summary
     assert res_legacy.data["subject"] == ID6_LEGACY
 
-    # Malformed lookup inputs are refused with rule meta-log-review.invalid-id6 (the `aw meta log-review`
-    # writer, formerly `aw reviews record`) and updated message.
+    # Malformed lookup inputs are refused with rule meta-log-review.invalid-id6 (the relocated
+    # `aw meta log-review` writer from plan `66kos-fij26`) and updated message.
     for bad_subject in MALFORMED_LOOKUP_IDS:
         res_bad = reviews.record_review(
             tmp_path,

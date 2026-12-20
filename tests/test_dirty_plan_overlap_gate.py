@@ -135,7 +135,7 @@ def _make_v2_plan(
         next_seq = int(last_ev["seq"]) + 1
         next_append = int(last_ev.get("append", next_seq)) + 1
         rev_ev = {
-            "actor": {"tool": "aw reviews record"},
+            "actor": {"tool": "aw meta log-review"},
             "append": next_append,
             "at": "2026-12-10T05:30:00+00:00",
             "findings_summary": "0 findings",

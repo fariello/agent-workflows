@@ -449,6 +449,7 @@ R1. A new event type `op: review` (added to the `op` list in 4.2). It has `round
    matches the file's `## Round <n>` heading), `verdict` (typed by `review_kind`, as amended in K1 to K5),
    `reviewer`, and, for a gate review of a plan, `readiness`. A tool writes the verdict. Today the verdict is a
    hand-editable `- Verdict:` line.
+   AMENDED 2026-12-20 (backlog `28jiz-mif11`, Set `renamerevie`, plan `66kos-fij26`): `aw meta log-review` is the canonical Command-Line Interface (CLI) writer for `op: review` events (relocated from `aw reviews record`, which was removed along with top-level `aw reviews`).
 R2. The review FILE keeps its `## Round <n>`, `### Findings` and `### Decisions` TABLES as readable text (N3). Their shape does
    not change, and `review_findings` still parses those body sections, while reading the file's front matter (`subject`, `subject_type` and optional `ref`) and the subject's replayed review verdicts through `artifact_meta` (deleting `review_findings._META_RE`, AC-1). The file's front matter is `subject: <id6>`
    and `subject_type: <ipd|spec>` (plus optional `ref`), NOT `id:`. So no tool can mistake the file for an artifact with
@@ -574,8 +575,8 @@ spec owns it.
     (an imported legacy history day, 4.2a), plus checkpoint `last_history_day` (4.4).
     New creations use a full timestamp, not `created_day`.
   - `actor`: an OBJECT, not a string (round 8, finding SR-702). Keys:
-    - `tool`: the `aw` command or workflow that wrote the event, for example `aw specs set` or
-      `/spec-review`. Always present.
+    - `tool`: the `aw` command or workflow that wrote the event, for example `aw specs set`,
+      `aw meta log-review`, `aw meta repair`, or `/spec-review`. Always present.
     - `ace`: the agent environment, for example `opencode` or `antigravity`.
     - `host`: the runner host id, for example `oc` or `agy`.
     - `model`: the model that ACTUALLY ran (the resolved model id).
@@ -1358,7 +1359,7 @@ and `aw meta repair --apply` can repair each one.
 
 - Every metadata change goes through one of these: `aw set`, `aw specs set`, `aw backlog set`,
   `aw prompts new`, `aw prompts set`, the walkthrough-creating command (4.2 SHORT DESCRIPTION),
-  `aw ipd ...`, `aw group`, `aw rename`, `aw archive plans` (`rename` events with verb
+  `aw ipd ...`, `aw meta log-review` (canonical `op: review` writer; amended 2026-12-20 under backlog `28jiz-mif11`, Set `renamerevie`, plan `66kos-fij26`), `aw meta repair`, `aw group`, `aw rename`, `aw archive plans` (`rename` events with verb
   `archive`, 4.2), the research shelf moves (`transition` events that carry `path`), finalize (including its scope fields; spec `34yef-mak44` adds its `finalize` event, OQ-29), orchestrator rollup retirement (`transition` to `executed` with `path`, spec `95mon-hep29`), the
   coverage recorder, the short-description setter, and the writers that spec `34yef-mak44` adds (runner
   drivers and its crash importer). These already
@@ -1369,7 +1370,8 @@ and `aw meta repair --apply` can repair each one.
   (4.2, 5.2 step 2).
   This agrees with `24mob-sas93` 3a, which leaves storage to this spec.
 - ADD `--history` and `--format json` to the existing `aw show` command. (Today, `aw show <action_ref>`
-  prints the full content of a record and has no `--history` option.) Add `aw meta repair` and
+  prints the full content of a record and has no `--history` option.) Add `aw meta repair`,
+  `aw meta log-review` (amended 2026-12-20 under backlog `28jiz-mif11`, Set `renamerevie`), and
   `aw check meta`. Do not create a second `show` command.
 - The toolkit extends the optional hooks. A hook refuses a staged change to `meta/*.jsonl` unless the
   change only adds valid events at the end of the log.

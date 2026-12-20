@@ -1313,7 +1313,7 @@ class TestSection94NoGoClearing(unittest.TestCase):
                     "message": "/plan-review (test): APPROVE WITH REVISIONS APPLIED",
                 }
             ],
-            actor={"tool": "aw reviews record"},
+            actor={"tool": "aw meta log-review"},
             project_context=ctx,
         )
 

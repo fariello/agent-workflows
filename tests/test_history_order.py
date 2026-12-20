@@ -956,7 +956,7 @@ class ArtifactMetaHistoryMigrationTests(unittest.TestCase):
                 "seq": 4,
                 "op": "review",
                 "at": "2026-11-02T00:02:00Z",
-                "actor": {"tool": "aw reviews record"},
+                "actor": {"tool": "aw meta log-review"},
                 "verdict": "APPROVE",
             },
             {
