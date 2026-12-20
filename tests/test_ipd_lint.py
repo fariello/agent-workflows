@@ -27,6 +27,7 @@ assertion is over CLI output rather than a `LintResult`.
 from __future__ import annotations
 
 import argparse
+import functools
 import io
 import json
 import re
@@ -57,6 +58,48 @@ SPEC = next(
         "20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md"
     )
 )
+
+
+@functools.lru_cache(maxsize=1)
+def _cached_corpus_plans() -> tuple[Path, ...]:
+    """Process-local read-only cache of tracked plan paths under SOURCE_PLANS."""
+    return tuple(sorted((REPO_ROOT / SOURCE_PLANS).rglob("*.ipd.md")))
+
+
+def _corpus_plans() -> list[Path]:
+    return list(_cached_corpus_plans())
+
+
+def _corpus_shards(num_shards: int = 4) -> list[list[Path]]:
+    plans = _corpus_plans()
+    return [plans[i::num_shards] for i in range(num_shards)]
+
+
+_CORPUS_TEXT_CACHE: dict[Path, str] = {}
+_CORPUS_PARSE_CACHE: dict[Path, L.ParsedDoc] = {}
+
+
+def _corpus_plan_text(path: Path) -> str:
+    """Process-local read-only cache for tracked live-corpus plan file text reads."""
+    text = _CORPUS_TEXT_CACHE.get(path)
+    if text is None:
+        text = path.read_text(encoding="utf-8")
+        _CORPUS_TEXT_CACHE[path] = text
+    return text
+
+
+def _parse_corpus_plan(path: Path) -> L.ParsedDoc:
+    """Process-local read-only cache for unpatched default L.parse(text) on tracked plans.
+
+    Only caches calls using the unmodified default parser configuration. Callers that
+    patch parser globals (for example ``_CONTINUATION_SUBFIELDS``) must call
+    ``L.parse(text)`` directly so mocked runs are never served from cache.
+    """
+    doc = _CORPUS_PARSE_CACHE.get(path)
+    if doc is None:
+        doc = L.parse(_corpus_plan_text(path))
+        _CORPUS_PARSE_CACHE[path] = doc
+    return doc
 
 
 _CONFORMING_CHILD_BODY = """## Goal
@@ -1040,8 +1083,8 @@ class ReadinessAttestationTests(unittest.TestCase):
         coverage silently narrows.
         """
         offenders = []
-        for plan in sorted((REPO_ROOT / SOURCE_PLANS).rglob("*.ipd.md")):
-            doc = L.parse(plan.read_text(encoding="utf-8"))
+        for plan in _corpus_plans():
+            doc = _parse_corpus_plan(plan)
             if not L.check_readiness_attestation(doc):
                 continue
             offenders.append(plan.name)
@@ -1320,7 +1363,7 @@ class ReadinessRequiredTests(unittest.TestCase):
     def test_every_nonterminal_plan_at_gated_status_carries_readiness(self):
         """Corpus regression guard: every nonterminal tracked plan at reviewed or ready-to-execute status must carry - Readiness: (IPD-M113)."""
         offenders = []
-        plans = sorted((REPO_ROOT / SOURCE_PLANS).rglob("*.ipd.md"))
+        plans = _corpus_plans()
         if (migrations_chain.read_metadata_schema(REPO_ROOT) or 1) >= 2:
             with (
                 selectors.scan_once(),
@@ -1341,8 +1384,11 @@ class ReadinessRequiredTests(unittest.TestCase):
                         offenders.append(plan.name)
         else:
             for plan in plans:
-                text = plan.read_text(encoding="utf-8")
-                res = L.lint_text(text, checkpoint="author", directory=plan.parent.name)
+                text = _corpus_plan_text(plan)
+                doc = _parse_corpus_plan(plan)
+                res = L.lint_text(
+                    text, checkpoint="author", directory=plan.parent.name, doc=doc
+                )
                 if res.disposition in (
                     S.DISPOSITION_LEGACY,
                     S.DISPOSITION_QUARANTINED,
@@ -2878,12 +2924,22 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
         citations = 0
         flagged = 0
         for path in plans:
-            text = path.read_text(encoding="utf-8")
+            text = _corpus_plan_text(path)
             for _lineno, line in L._structural_lines(text):
+                if ":" not in line or "." not in line:
+                    continue
                 for unit in L._citation_units(line):
-                    citations += len(L._CITATION_RE.findall(unit))
-                    if L._CITATION_RE.search(unit) and not L._has_durable_anchor(unit):
-                        flagged += len(L._CITATION_RE.findall(unit))
+                    if (
+                        ":" not in unit
+                        or "." not in unit
+                        or not L._CITATION_QUICK_RE.search(unit)
+                    ):
+                        continue
+                    n = len(L._CITATION_RE.findall(unit))
+                    if n:
+                        citations += n
+                        if not L._has_durable_anchor(unit):
+                            flagged += n
         # THE FLOOR IS 100, NOT 500 (lowered 2026-09-24; backlog `31coc-dod68`). This assertion's own
         # docstring above says the bound is "a wide BAND rather than a fixed number on purpose"
         # because "the corpus moves hourly ... while pinning an exact count would make this test a
@@ -4431,15 +4487,6 @@ class AllRootRegressionTests(unittest.TestCase):
             self.assertIn("error=0", out)
 
 
-def _corpus_plans():
-    return sorted((REPO_ROOT / SOURCE_PLANS).rglob("*.ipd.md"))
-
-
-def _corpus_shards(num_shards: int = 4):
-    plans = _corpus_plans()
-    return [plans[i::num_shards] for i in range(num_shards)]
-
-
 class ContinuationSubfieldOutcomeTests(unittest.TestCase):
     """obsevcont 47rap-wit47 (E-02, E-03): continuation read on Observed evidence and Execution note."""
 
@@ -4765,8 +4812,8 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
         self.assertGreater(len(plans), 0, "must find tracked plans in shard")
         mismatches = []
         for plan in plans:
-            text = plan.read_text(encoding="utf-8")
-            doc_widened = L.parse(text)
+            text = _corpus_plan_text(plan)
+            doc_widened = _parse_corpus_plan(plan)
             with mock.patch.object(
                 L, "_CONTINUATION_SUBFIELDS", frozenset(), create=True
             ):
