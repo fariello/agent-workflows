@@ -8345,6 +8345,22 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         nargs=argparse.REMAINDER,
         help="Arguments forwarded verbatim to the agy sessions tool.",
     )
+    p_agy_clean_sessions = agy_sub.add_parser(
+        "clean-sessions",
+        help="Clean old Antigravity sessions created by aw runners and workflows.",
+        add_help=False,
+        description=(
+            "Delete old Antigravity conversation sessions created by aw runners and workflows, "
+            "enforcing a minimum age threshold (--older-than, default 4h) and protecting active, "
+            "locked, current, and live-run sessions. Previews by default; pass --apply to delete. "
+            "ALL arguments are forwarded verbatim to the underlying tool, so see its own `--help`."
+        ),
+    )
+    p_agy_clean_sessions.add_argument(
+        "clean_sessions_args",
+        nargs=argparse.REMAINDER,
+        help="Arguments forwarded verbatim to the agy clean-sessions tool.",
+    )
     p_agy_view = agy_sub.add_parser(
         "view",
         aliases=["view-antigravity-jsonl"],
@@ -29253,6 +29269,14 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         if (
             len(argv_list) >= 2
             and argv_list[0] in ("agy", "antigravity")
+            and argv_list[1] in ("clean-sessions",)
+        ):
+            from agent_workflows import agy_clean_sessions
+
+            return agy_clean_sessions.main(list(argv_list[2:]))
+        if (
+            len(argv_list) >= 2
+            and argv_list[0] in ("agy", "antigravity")
             and argv_list[1] in ("view", "view-antigravity-jsonl")
         ):
             from agent_workflows import agy_view
@@ -30007,6 +30031,12 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             from agent_workflows import agy_sessions
 
             return agy_sessions.main(list(getattr(args, "sessions_args", []) or []))
+        if agy_cmd == "clean-sessions":
+            from agent_workflows import agy_clean_sessions
+
+            return agy_clean_sessions.main(
+                list(getattr(args, "clean_sessions_args", []) or [])
+            )
         if agy_cmd in ("view", "view-antigravity-jsonl"):
             from agent_workflows import agy_view
 
