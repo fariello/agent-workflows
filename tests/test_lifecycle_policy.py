@@ -165,6 +165,10 @@ class DefaultClosesContractClosedTests(unittest.TestCase):
             policy = config.read_lifecycle_automation_policy(tmp)
         self.assertEqual(policy.errors, ())
         self.assertEqual(
+            lp.CONTRACT_CLOSED_TRANSITIONS,
+            ("ipd:*->approved", "spec:*->approved"),
+        )
+        self.assertEqual(
             set(lp.DEFAULT_CLOSED_TRANSITIONS), set(lp.CONTRACT_CLOSED_TRANSITIONS)
         )
         for row in lp.CONTRACT_CLOSED_TRANSITIONS:
@@ -190,7 +194,7 @@ class DefaultClosesContractClosedTests(unittest.TestCase):
         )
         self.assertEqual(v.verdict, lp.PERMIT)
         v = lp.evaluate_transition(
-            "spec", "implementing", "implemented", _human(), actor=HUMAN
+            "spec", "reviewed", "approved", _human(by_human=True), actor=HUMAN
         )
         self.assertEqual(v.verdict, lp.PERMIT)
 
@@ -205,7 +209,7 @@ class ContractClosedOverrideTests(unittest.TestCase):
         attempts = {
             "default": None,
             "config-allow": _policy(
-                {"ipd:*->approved": "allow", "spec:*->implemented": "allow"}
+                {"ipd:*->approved": "allow", "spec:*->approved": "allow"}
             ),
             "malformed-config": broken,
         }
@@ -243,7 +247,7 @@ class ContractClosedOverrideTests(unittest.TestCase):
             errors=(config.LifecyclePolicyConfigError("x", "bad", "broken"),)
         )
         v = lp.evaluate_transition(
-            "spec", "approved", "implemented", _auto(), broken, actor=BOT
+            "spec", "reviewed", "approved", _auto(), broken, actor=BOT
         )
         self.assertEqual(v.closure_kind, "contract-closed")
 
@@ -440,6 +444,55 @@ class OverrideTests(unittest.TestCase):
             ).verdict,
             lp.PERMIT,
         )
+
+    def test_spec_implemented_is_policy_governed_under_c7(self) -> None:
+        default_v = lp.evaluate_transition(
+            "spec", "implementing", "implemented", _auto(), None, actor=BOT
+        )
+        self.assertEqual(default_v.verdict, lp.PERMIT_WITH_ATTESTATION)
+        self.assertIsNone(default_v.closure_kind)
+
+        deny_pair = _policy({"spec:*->implemented": "deny"})
+        refused_pair = lp.evaluate_transition(
+            "spec", "implementing", "implemented", _auto(), deny_pair, actor=BOT
+        )
+        self.assertEqual(refused_pair.verdict, lp.REFUSE)
+        self.assertEqual(refused_pair.closure_kind, "policy-closed")
+        self.assertEqual(
+            refused_pair.remedy_flag, "--policy-allow spec:implementing->implemented"
+        )
+        opened_pair = lp.evaluate_transition(
+            "spec",
+            "implementing",
+            "implemented",
+            _auto(),
+            deny_pair,
+            lp.PolicyOverride(allow=("spec:implementing->implemented",)),
+            BOT,
+        )
+        self.assertEqual(opened_pair.verdict, lp.PERMIT_WITH_ATTESTATION)
+        self.assertEqual(
+            opened_pair.effective_overrides, ("spec:implementing->implemented",)
+        )
+
+        deny_c7 = _policy(conditions={"C-7": "deny"})
+        refused_c7 = lp.evaluate_transition(
+            "spec", "implementing", "implemented", _auto(), deny_c7, actor=BOT
+        )
+        self.assertEqual(refused_c7.verdict, lp.REFUSE)
+        self.assertEqual(refused_c7.closure_kind, "policy-closed")
+        self.assertEqual(refused_c7.remedy_flag, "--policy-allow C-7")
+        opened_c7 = lp.evaluate_transition(
+            "spec",
+            "implementing",
+            "implemented",
+            _auto(),
+            deny_c7,
+            lp.PolicyOverride(allow=("C-7",)),
+            BOT,
+        )
+        self.assertEqual(opened_c7.verdict, lp.PERMIT_WITH_ATTESTATION)
+        self.assertEqual(opened_c7.effective_overrides, ("C-7",))
 
     def test_c6_done_gate_is_an_invariant(self) -> None:
         v = lp.evaluate_transition(

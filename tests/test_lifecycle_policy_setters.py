@@ -12,6 +12,7 @@ ambient role would assert against whatever launched the suite.
 
 from __future__ import annotations
 
+import argparse
 import io
 import json
 import tempfile
@@ -22,7 +23,7 @@ from unittest.mock import patch
 
 import pytest
 
-from agent_workflows import artifact_meta, check_engine, cli
+from agent_workflows import artifact_meta, check_engine, cli, status_set
 from agent_workflows import ipd_lifecycle as LC
 from agent_workflows import lifecycle_policy as lp
 from tests import support
@@ -217,7 +218,7 @@ class DefaultPolicyKeepsShippedBehavior(_SetterCase):
 
 
 class ContractClosedPairsRefuseAutomatedActors(_SetterCase):
-    """Criterion 6: `ipd:*->approved`, `spec:*->approved`, `spec:*->implemented` stay closed."""
+    """Criterion 6: `ipd:*->approved` and `spec:*->approved` stay contract-closed; worker `spec:*->implemented` is C-8 refused."""
 
     def test_automated_plan_approval_is_contract_closed_even_with_policy_allow(
         self,
@@ -280,9 +281,9 @@ class ContractClosedPairsRefuseAutomatedActors(_SetterCase):
                 self.assertIn("contract-closed", out)
         self.assertEqual(_status(self.repo_root, "ls0001"), "reviewed")
 
-    def test_worker_spec_implemented_is_contract_closed(self) -> None:
+    def test_worker_spec_implemented_is_refused_by_c8_invariant(self) -> None:
         support.declare_execution_role(self, "worker")
-        self.create_spec(
+        spec_path = self.create_spec(
             "20260822-lpspec-02-ls0002-spec.spec.md",
             "ls0002",
             "lpspec",
@@ -295,7 +296,12 @@ class ContractClosedPairsRefuseAutomatedActors(_SetterCase):
             "executed",
             disposition="executed",
         )
-        rc, out = _run(
+        ev = ".aw/records/plans/executed/20260822-lpset-02-lp0002-evidence.ipd.md"
+        before_spec = spec_path.read_bytes()
+        meta_path = self.repo_root / ".aw" / "records" / "meta" / "ls0002.jsonl"
+        before_meta = meta_path.read_bytes()
+
+        for argv in (
             [
                 "specs",
                 "set",
@@ -303,14 +309,233 @@ class ContractClosedPairsRefuseAutomatedActors(_SetterCase):
                 "ls0002",
                 "--yes",
                 "--evidence",
-                ".aw/records/plans/executed/20260822-lpset-02-lp0002-evidence.ipd.md",
+                ev,
+                "--policy-allow",
+                "spec:*->implemented",
+                "--dir",
+                self.d,
+            ],
+            [
+                "specs",
+                "set",
+                "ls0002",
+                "--status",
+                "implemented",
+                "--yes",
+                "--evidence",
+                ev,
+                "--policy-allow",
+                "spec:*->implemented",
+                "--dir",
+                self.d,
+            ],
+            [
+                "set",
+                "implemented",
+                "ls0002",
+                "--yes",
+                "--evidence",
+                ev,
+                "--policy-allow",
+                "spec:*->implemented",
+                "--dir",
+                self.d,
+            ],
+        ):
+            with self.subTest(argv=argv[:4]):
+                rc, out = _run(argv)
+                self.assertEqual(rc, 1, out)
+                self.assertIn("C-8", out)
+                self.assertIn("AW_EXECUTION_ROLE=worker", out)
+                self.assertEqual(_status(self.repo_root, "ls0002"), "implementing")
+                self.assertEqual(spec_path.read_bytes(), before_spec)
+                self.assertEqual(meta_path.read_bytes(), before_meta)
+
+        rec = status_set.read_artifact_record(spec_path, self.repo_root)
+        self.assertIsNotNone(rec)
+        direct_args = argparse.Namespace(
+            actor="aw specs",
+            by_human=False,
+            evidence=ev,
+            message="direct worker call",
+            policy_allow=["spec:*->implemented"],
+            policy_deny=[],
+        )
+        with self.assertRaises(ValueError) as exc_ctx:
+            status_set.apply_status_change(
+                rec, "implemented", self.repo_root, direct_args
+            )
+        self.assertIn("C-8", str(exc_ctx.exception))
+        self.assertIn("AW_EXECUTION_ROLE=worker", str(exc_ctx.exception))
+        self.assertEqual(_status(self.repo_root, "ls0002"), "implementing")
+        self.assertEqual(spec_path.read_bytes(), before_spec)
+        self.assertEqual(meta_path.read_bytes(), before_meta)
+
+        # Explicit env= kwarg on validate_transition_allowed works and overrides process env.
+        ok_w, err_w = status_set.validate_transition_allowed(
+            rec,
+            "implemented",
+            direct_args,
+            self.repo_root,
+            env={"AW_EXECUTION_ROLE": "worker"},
+        )
+        self.assertFalse(ok_w)
+        self.assertIn("C-8", str(err_w))
+        ok_nw, err_nw = status_set.validate_transition_allowed(
+            rec, "implemented", direct_args, self.repo_root, env={}
+        )
+        self.assertTrue(ok_nw, err_nw)
+
+        # Same-status note on an already-implemented spec stays allowed under worker role.
+        already_impl = self.create_spec(
+            "20260822-lpspec-07-ls0007-spec.spec.md",
+            "ls0007",
+            "lpspec",
+            "implemented",
+        )
+        impl_rec = status_set.read_artifact_record(already_impl, self.repo_root)
+        self.assertIsNotNone(impl_rec)
+        note_args = argparse.Namespace(
+            actor="aw specs",
+            by_human=False,
+            evidence=None,
+            message="same-status note on implemented spec",
+            policy_allow=[],
+            policy_deny=[],
+        )
+        res_path, res_status = status_set.apply_status_change(
+            impl_rec, "implemented", self.repo_root, note_args
+        )
+        self.assertEqual(res_status, "implemented")
+        self.assertEqual(_status(self.repo_root, "ls0007"), "implemented")
+
+    def test_automated_non_worker_spec_implemented_follows_c7_policy(self) -> None:
+        support.declare_execution_role(self)
+        self.create_plan(
+            "20260822-lpset-02-lp0002-evidence.ipd.md",
+            "lp0002",
+            "lpset",
+            "executed",
+            disposition="executed",
+        )
+        ev = ".aw/records/plans/executed/20260822-lpset-02-lp0002-evidence.ipd.md"
+        close_actor = "aw driver run step=spec-close"
+
+        # 1. Default policy permits automated non-worker spec closeout.
+        self.create_spec(
+            "20260822-lpspec-04-ls0004-spec.spec.md",
+            "ls0004",
+            "lpspec",
+            "implementing",
+        )
+        rc, out = _run(
+            [
+                "set",
+                "implemented",
+                "ls0004",
+                "--yes",
+                "--actor",
+                close_actor,
+                "--evidence",
+                ev,
                 "--dir",
                 self.d,
             ]
         )
-        self.assertEqual(rc, 1, out)
-        self.assertIn("contract-closed", out)
-        self.assertEqual(_status(self.repo_root, "ls0002"), "implementing")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(_status(self.repo_root, "ls0004"), "implemented")
+
+        # 2. Configured spec:*->implemented: deny refuses policy-closed; --policy-allow opens it.
+        self.create_spec(
+            "20260822-lpspec-05-ls0005-spec.spec.md",
+            "ls0005",
+            "lpspec",
+            "implementing",
+        )
+        _write_policy(self.repo_root, {"transitions": {"spec:*->implemented": "deny"}})
+        rc_ref, out_ref = _run(
+            [
+                "set",
+                "implemented",
+                "ls0005",
+                "--yes",
+                "--actor",
+                close_actor,
+                "--evidence",
+                ev,
+                "--dir",
+                self.d,
+            ]
+        )
+        self.assertEqual(rc_ref, 1, out_ref)
+        self.assertIn("policy-closed", out_ref)
+        self.assertIn("--policy-allow spec:implementing->implemented", out_ref)
+        self.assertEqual(_status(self.repo_root, "ls0005"), "implementing")
+
+        rc_open, out_open = _run(
+            [
+                "set",
+                "implemented",
+                "ls0005",
+                "--yes",
+                "--actor",
+                close_actor,
+                "--evidence",
+                ev,
+                "--policy-allow",
+                "spec:implementing->implemented",
+                "--dir",
+                self.d,
+            ]
+        )
+        self.assertEqual(rc_open, 0, out_open)
+        self.assertEqual(_status(self.repo_root, "ls0005"), "implemented")
+
+        # 3. Configured C-7: deny refuses policy-closed; --policy-allow C-7 opens it.
+        self.create_spec(
+            "20260822-lpspec-06-ls0006-spec.spec.md",
+            "ls0006",
+            "lpspec",
+            "implementing",
+        )
+        _write_policy(self.repo_root, {"conditions": {"C-7": "deny"}})
+        rc_c7_ref, out_c7_ref = _run(
+            [
+                "set",
+                "implemented",
+                "ls0006",
+                "--yes",
+                "--actor",
+                close_actor,
+                "--evidence",
+                ev,
+                "--dir",
+                self.d,
+            ]
+        )
+        self.assertEqual(rc_c7_ref, 1, out_c7_ref)
+        self.assertIn("policy-closed", out_c7_ref)
+        self.assertIn("--policy-allow C-7", out_c7_ref)
+        self.assertEqual(_status(self.repo_root, "ls0006"), "implementing")
+
+        rc_c7_open, out_c7_open = _run(
+            [
+                "set",
+                "implemented",
+                "ls0006",
+                "--yes",
+                "--actor",
+                close_actor,
+                "--evidence",
+                ev,
+                "--policy-allow",
+                "C-7",
+                "--dir",
+                self.d,
+            ]
+        )
+        self.assertEqual(rc_c7_open, 0, out_c7_open)
+        self.assertEqual(_status(self.repo_root, "ls0006"), "implemented")
 
 
 class PolicyClosedTransitionsRefuseAndNameTheRemedy(_SetterCase):

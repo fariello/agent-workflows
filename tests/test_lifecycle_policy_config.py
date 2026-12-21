@@ -165,12 +165,15 @@ class ErrorTests(unittest.TestCase):
             "ipd:to-review->approved",
             "spec:*->approved",
             "spec:reviewed->approved",
-            "spec:*->implemented",
-            "spec:implementing->implemented",
         ):
             result = _read({KEY: {"transitions": {key: "allow"}}})
             self.assertEqual(self._codes(result), ["contract-closed"], key)
             self.assertEqual(result.transitions, {}, key)
+        for key in ("spec:*->implemented", "spec:implementing->implemented"):
+            for action in ("allow", "deny"):
+                result = _read({KEY: {"transitions": {key: action}}})
+                self.assertEqual(result.errors, (), (key, action))
+                self.assertEqual(result.transitions, {key: action}, (key, action))
 
     def test_every_invariant_key_is_an_error(self) -> None:
         for inv in ("C-4", "C-5-DEMAND", "C-6-DONE", "C-8", "C-9", "C-10", "c-9"):

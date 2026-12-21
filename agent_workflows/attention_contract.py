@@ -672,14 +672,17 @@ TRANSITION_AUTHORITY: Dict[str, Dict[str, object]] = {
         "contract_closed": True,
         "automated_sibling_status": None,
     },
-    # An agent may not set `implemented` (Section 6.4 row 3).
+    # Deterministic tool-owned spec closeout (backlog 24nub-wum69; spec 96neb-muh63 Section 6.4
+    # amendment): governed by policy condition C-7 (not contract-closed), while managed worker
+    # lanes (AW_EXECUTION_ROLE=worker) remain blocked fail-closed by the C-8 worker-role invariant
+    # in status_set, and the --evidence and [Deferred]-ID invariants remain non-overridable.
     "spec:*->implemented": {
         "who": "executor",
         "by_human": False,
         "human_token": False,
         "evidence": True,
         "terminal": True,
-        "contract_closed": True,
+        "contract_closed": False,
         "automated_sibling_status": None,
     },
     # Automated backlog close (Sections 3.4, 3.5, 3.10 A-5): POLICY (C-7) plus the C-6 `->done` invariant.

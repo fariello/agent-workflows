@@ -243,6 +243,13 @@ transition-performing call and not only the decision.
 NOTE THIS SETTER IS ALSO WHERE THE `draft` -> `to-review` PROMOTION WOULD HAPPEN if the runner's draft
 admission gate ever performed one; Section 4.4 records that it currently does not.
 
+POST-AMENDMENT STATUS (plan `62gey-hos57`, backlog `24nub-wum69`): the table above preserves the HEAD
+`2c316ef0` snapshot. Both spec-setting CLI spellings now delegate to `status_set.run_set_command`, and
+`spec:*->implemented` is governed under policy condition `C-7` (Section 6.4) while managed worker
+lanes (`AW_EXECUTION_ROLE=worker`) remain blocked fail-closed by the `C-8` worker-role invariant in
+`status_set.validate_transition_allowed` and `status_set._prepare_status_change`. The `--evidence`
+and `[Deferred]`-ID invariants remain non-overridable.
+
 ### 3.8 Three measured divergences the policy must not inherit
 
 | # | Divergence | Evidence |
@@ -348,8 +355,8 @@ A condition on the policy surface is, by construction, one a maintainer can turn
 | C-4 | A stale `aw ipd begin` receipt | `ipd_lifecycle.finalize_precheck` (`:1919-1963`) | INVARIANT | A stale receipt means the frozen contract the execution was authorized against is not the contract now written down, so the scope delta finalize computes is meaningless. This is not a risk appetite question; it is a correctness precondition for the computation. Note the ONE accepted mismatch class (an additive `Scope-Paths` widening with every other frozen category byte-identical) is already specified and is not an override |
 | C-5 | Out-of-scope changed paths needing `--scope-reason` | `ipd_lifecycle.finalize` (`:3437-3460`), `_compute_scope_reconciliation` on the driver side (`oc_runipd.py:1355`) | INVARIANT that the DEMAND is made; POLICY whether an automated actor may ANSWER it | The demand for a reason is not negotiable: a silent out-of-scope edit is the thing the gate exists to surface. But TODAY the driver answers it programmatically and unattended, which is a real automation decision presently hardcoded. That half belongs on the policy surface |
 | C-6 | A `Blocks-Release` gate on the artifact | `check_engine.evaluate_blocking_close` (`:2539`), three surfaces | INVARIANT for `->done`; POLICY for the warned transitions | The `->done` branch fails closed and offers three explicit fixes, one of which (`--blocks-release -`) already de-gates deliberately. An override that let automation close a gated item WITHOUT one of the three fixes would make the release-blocker set unreliable, which is the one property the field exists to provide. The `->parked` and priority-demotion branches already only WARN, and whether they should refuse is a genuine policy question |
-| C-7 | Whether an automated actor may write a TERMINAL state at all | Nowhere as a single question; answered per site (3.3, 3.4, 3.6) | POLICY | This is the item's sharpest question and it is a policy one: automation writes terminal states today (3.6), a maintainer might reasonably forbid it, and both postures are coherent. Section 6.4 keeps the two transitions that must never be automated out of reach regardless |
-| C-8 | The worker/coordinator ROLE and plan HOLDER status | `ipd_lifecycle.worker_role_active` and `runner_shared.plan_holder` in `begin`, `finalize`, and `retire_orchestrator` | INVARIANT | A worker-role process must not create lifecycle authority, and a plan held by a live run refuses lifecycle transitions for any other caller unless overridden with `--take-over`. These are containment and concurrency invariants (spec `50wuq-buw14`), not lifecycle-advance judgements, and a policy that could relax them would let a lane grant itself authority its container denies or let two runs clobber each other's plans |
+| C-7 | Whether an automated actor may write a TERMINAL state at all | Nowhere as a single question at HEAD `2c316ef0`; answered per site (3.3, 3.4, 3.6, plus deterministic spec closeout per backlog `24nub-wum69`) | POLICY | This is the item's sharpest question and it is a policy one: automation writes terminal states today (3.6, plus deterministic spec closeout), a maintainer might reasonably forbid it, and both postures are coherent. Section 6.4 keeps the two transitions that must never be automated out of reach regardless |
+| C-8 | The worker/coordinator ROLE and plan HOLDER status | `ipd_lifecycle.worker_role_active` and `runner_shared.plan_holder` in `begin`, `finalize`, and `retire_orchestrator`, plus `status_set` (`spec:*->implemented` worker-role refusal) | INVARIANT | A worker-role process must not create lifecycle authority or self-declare a specification `implemented`, and a plan held by a live run refuses lifecycle transitions for any other caller unless overridden with `--take-over`. These are containment and concurrency invariants (spec `50wuq-buw14`), not lifecycle-advance judgements, and a policy that could relax them would let a lane grant itself authority its container denies or let two runs clobber each other's plans |
 | C-9 | The ACTOR being non-empty and parenthesis-free | `attention_contract.actor_refusal`, backstopped in `status_set.apply_status_change` (`:658-662`) | INVARIANT | An unattributed record is not a record. Nothing is gained by making this settable |
 | C-10 | Nested tool identity | `runner_shared.assert_child_tool_identity`, item-local: the item fails `fail-gate`, independent items continue (spec `76hik-sih74` 4.1, `87ric-cus70` OQ-02 Option B, plan `56sez-hen74`) | INVARIANT | If the tooling performing a transition is not the tooling that gated it, every gate in this document is void. The probe still gates every transition the item would perform; what changed is only the blast radius |
 
@@ -614,21 +621,24 @@ pair is PERMITTED, so a row naming only one source would leave every other legal
 target open to automation: `attention_contract.SPEC_TRANSITIONS` admits `deferred -> approved` as well
 as `reviewed -> approved`, and `ipd_lifecycle._LEGAL_BACKWARD_EDGES` lets a plan re-enter earlier
 statuses from which another route to `approved` exists. The shipped enforcement already has this shape
-(`TRANSITION_AUTHORITY` is keyed `->approved` / `->implemented`, independent of source), so the
-wildcard matches today's behavior rather than tightening it. A wildcard here is the `*` source of the
-5.1 pair key, and an implementation MUST evaluate it against every legal source for that type.
+(`TRANSITION_AUTHORITY` is keyed `->approved`, independent of source), so the wildcard matches today's
+behavior rather than tightening it. A wildcard here is the `*` source of the 5.1 pair key, and an
+implementation MUST evaluate it against every legal source for that type.
 
 | Transition | Why no override may open it |
 |---|---|
 | `ipd:*->approved` (human `approved`, from ANY source status) | `approved` REQUIRES the human `Approval:` field (`ipd_schema.py:400-405`) and `->approved` carries `by_human: True` in `TRANSITION_AUTHORITY`. An automated actor writing it asserts a human approved something no human approved. The honest automated route already exists and is `auto-approved` |
 | `spec:*->approved` (from ANY source status, e.g. `reviewed` and `deferred`) | The anti-self-approval FLOOR. `aw specs set` refuses without `--by-human` on BOTH surfaces (`specs.py:525-540`, `status_set.py:523-540`), and the floor's own text says a plain set without it "stops and refuses" |
-| `spec:*->implemented` (from ANY source status) | An agent may not set `implemented`; it requires a resolvable evidence citation (`specs.py:543-549`), and the repository instructions state the prohibition directly |
 
 NOTE WHAT IS NOT IN THIS SET, because the omissions are deliberate and each is a judgement a reviewer
 may dispute. `ipd:*->executed` is NOT contract-closed: automation performs it today through the gated
 `finalize` (3.3) and through the rollup retirement (3.6), and both are attributed honestly. Neither is
-`backlog:*->done` (3.4). Those are POLICY questions (C-7), so a maintainer may close them and a
-recorded override may reopen them.
+`backlog:*->done` (3.4), nor is `spec:*->implemented` (amended by plan `62gey-hos57` for backlog
+`24nub-wum69`). All three are POLICY questions under condition `C-7`, so deterministic tool-owned
+closeout can advance completed specifications under maintainer-configurable policy, a maintainer may
+close them, and a recorded override may reopen them. For `spec:*->implemented`, managed worker lanes
+(`AW_EXECUTION_ROLE=worker`) remain blocked fail-closed by the `C-8` worker-role invariant in
+`status_set`, and the `--evidence` and `[Deferred]`-ID invariants remain non-overridable.
 
 ### 6.5 Fail-closed from the start
 

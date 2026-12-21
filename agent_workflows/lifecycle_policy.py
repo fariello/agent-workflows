@@ -88,12 +88,13 @@ DENY = "deny"
 # Transition sets (spec Sections 6.4 and 6.5)
 # --------------------------------------------------------------------------------------
 
-#: The CLOSED contract-closed enumeration of Section 6.4. Adding a row is a spec amendment. Each row is
-#: a wildcard-source key, evaluated against every legal source for its type.
+#: The CLOSED contract-closed enumeration of amended Section 6.4 of specification ``96neb-muh63``
+#: (backlog ``24nub-wum69`` moved ``spec:*->implemented`` to policy condition ``C-7`` with a
+#: fail-closed ``C-8`` worker-role invariant in ``status_set``). Adding a row is a spec amendment.
+#: Each row is a wildcard-source key, evaluated against every legal source for its type.
 CONTRACT_CLOSED_TRANSITIONS: Tuple[str, ...] = (
     "ipd:*->approved",
     "spec:*->approved",
-    "spec:*->implemented",
 )
 
 #: The shipped default fail-closed set (Section 6.5; plan OQ-01). It is exactly the contract-closed set,

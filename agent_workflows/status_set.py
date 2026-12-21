@@ -1563,11 +1563,41 @@ def format_policy_refusal(verdict: Any) -> str:
     return text
 
 
+def _spec_implemented_worker_refusal(
+    rec: ArtifactRecord,
+    norm_status: str,
+    *,
+    env: Mapping[str, str] | None = None,
+) -> str | None:
+    """Return a fail-closed refusal when a managed worker lane attempts ``spec:*->implemented``.
+
+    Invariant C-8 (spec ``96neb-muh63`` Sections 4.1 and 6.4; backlog ``24nub-wum69``): a managed
+    worker lane (``AW_EXECUTION_ROLE=worker``) must not self-declare a specification implemented,
+    regardless of ``--evidence`` or ``--policy-allow``.
+    """
+    if rec.record_type != "specs" or norm_status.strip().lower() != "implemented":
+        return None
+    import os as _os
+
+    from agent_workflows import ipd_lifecycle as _life
+
+    if not _life.worker_role_active(_os.environ if env is None else env):
+        return None
+    return (
+        "refusing spec -> implemented under worker-role invariant C-8 "
+        "(AW_EXECUTION_ROLE=worker): a managed worker lane may not mark a specification "
+        "implemented regardless of --evidence or --policy-allow; deterministic tool-owned "
+        "closeout or a non-worker caller owns this transition"
+    )
+
+
 def validate_transition_allowed(
     rec: ArtifactRecord,
     target_status: str,
     args: argparse.Namespace,
     repo_root: Path | None = None,
+    *,
+    env: Mapping[str, str] | None = None,
 ) -> tuple[bool, str | None]:
     """Validate that the target status is valid and permitted for the record.
 
@@ -1693,6 +1723,9 @@ def validate_transition_allowed(
         if old_status and old_status != norm_status:
             if not ac.transition_allowed(old_status, norm_status):
                 return False, f"Illegal spec transition {old_status} -> {norm_status}"
+            worker_refusal = _spec_implemented_worker_refusal(rec, norm_status, env=env)
+            if worker_refusal is not None:
+                return False, worker_refusal
             auth = ac.TRANSITION_AUTHORITY.get(f"->{norm_status}", {})
             if (auth.get("by_human") or auth.get("human_token")) and not getattr(
                 args, "by_human", False
@@ -1961,7 +1994,7 @@ def validate_transition_allowed(
     # Consulted LAST, after every shipped gate above has had its say, so an existing refusal keeps its
     # own wording and the policy only adds closures. Refused here, in the shared pre-flight, so a batch
     # containing one refused record writes none of them.
-    _verdict = evaluate_status_policy(rec, target_status, args, repo_root)
+    _verdict = evaluate_status_policy(rec, target_status, args, repo_root, env=env)
     if _verdict is not None and not _verdict.permitted:
         return False, format_policy_refusal(_verdict)
 
@@ -2679,6 +2712,11 @@ def _prepare_status_change(
             message = f"{message} (override: {_sentinel_override})"
         else:
             message = f"{default_message} (override: {_sentinel_override})"
+
+    if not is_same_status:
+        _worker_spec_refusal = _spec_implemented_worker_refusal(rec, norm_status)
+        if _worker_spec_refusal is not None:
+            raise ValueError(_worker_spec_refusal)
 
     # lifepol `73gon-zom99` E-02 step 3: the policy verdict, re-evaluated here as the fail-closed
     # backstop for a direct caller that skips `validate_transition_allowed`, and the source of the

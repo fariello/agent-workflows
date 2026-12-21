@@ -76,7 +76,7 @@ class PairLookupTests(unittest.TestCase):
         got = A.transition_authority_for("specs", "implementing", "implemented")
         self.assertEqual(got["matched_keys"], ("->implemented", "spec:*->implemented"))
         self.assertTrue(got["evidence"])
-        self.assertTrue(got["contract_closed"])
+        self.assertFalse(got["contract_closed"])
         self.assertTrue(got["terminal"])
 
     def test_contract_closed_set_matches_the_table(self) -> None:
