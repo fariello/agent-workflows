@@ -160,8 +160,9 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     tests/test_run_index_cli_and_coverage.py::test_query_api_empty_runs_root_reports_unknown_coverage PASSED
     tests/test_run_index_cli_and_coverage.py::test_query_api_populated_runs_joins_all_tables_with_local_source_tag PASSED
     tests/test_run_index_cli_and_coverage.py::test_ambiguous_event_join_surfaces_in_query_and_show_with_runs PASSED
+    tests/test_run_index_cli_and_coverage.py::test_multi_item_set_run_with_distinct_id6s_does_not_flag_false_ambiguity PASSED
     tests/test_run_index_cli_and_coverage.py::test_tracked_34yef_mak44_tables_labeled_tracked_alongside_local_runs PASSED
-    8 passed in 2.95s
+    9 passed in 2.56s
     ```
   - Result: pass
 
@@ -171,7 +172,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     ```text
     $ python3 -m pytest -o addopts="" -v tests/test_run_index_cli_and_coverage.py
     tests/test_run_index_cli_and_coverage.py::test_index_rebuild_empty_populated_and_malformed_runs PASSED
-    8 passed in 2.95s
+    9 passed in 2.56s
     ```
   - Result: pass
 
@@ -184,13 +185,14 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     tests/test_run_index_cli_and_coverage.py::test_show_with_runs_empty_clone_all_spellings_and_formats PASSED
     tests/test_run_index_cli_and_coverage.py::test_show_and_find_with_runs_populated_and_empty_find PASSED
     tests/test_run_index_cli_and_coverage.py::test_ambiguous_event_join_surfaces_in_query_and_show_with_runs PASSED
+    tests/test_run_index_cli_and_coverage.py::test_multi_item_set_run_with_distinct_id6s_does_not_flag_false_ambiguity PASSED
     tests/test_run_index_cli_and_coverage.py::test_tracked_34yef_mak44_tables_labeled_tracked_alongside_local_runs PASSED
-    8 passed in 2.95s
+    9 passed in 2.56s
 
     $ python3 -m pytest -o addopts="" -q -n auto tests/test_run_index_cli_and_coverage.py tests/test_run_index_core.py tests/test_cli_quality_gates.py tests/test_command_surface_declarations.py
-    ...............................                                          [100%]
+    ................................                                         [100%]
     0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
-    31 passed in 2.85s
+    32 passed in 5.42s
     ```
   - Result: pass
 
@@ -199,20 +201,21 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
     ```text
     $ python3 -m pytest -o addopts="" -v tests/test_run_index_cli_and_coverage.py
-    collected 8 items
+    collected 9 items
 
-    tests/test_run_index_cli_and_coverage.py::test_show_with_runs_refuses_non_artifact_views PASSED [ 12%]
-    tests/test_run_index_cli_and_coverage.py::test_tracked_34yef_mak44_tables_labeled_tracked_alongside_local_runs PASSED [ 25%]
-    tests/test_run_index_cli_and_coverage.py::test_query_api_empty_runs_root_reports_unknown_coverage PASSED [ 37%]
-    tests/test_run_index_cli_and_coverage.py::test_index_rebuild_empty_populated_and_malformed_runs PASSED [ 50%]
-    tests/test_run_index_cli_and_coverage.py::test_query_api_populated_runs_joins_all_tables_with_local_source_tag PASSED [ 62%]
-    tests/test_run_index_cli_and_coverage.py::test_ambiguous_event_join_surfaces_in_query_and_show_with_runs PASSED [ 75%]
-    tests/test_run_index_cli_and_coverage.py::test_show_with_runs_empty_clone_all_spellings_and_formats PASSED [ 87%]
-    tests/test_run_index_cli_and_coverage.py::test_show_and_find_with_runs_populated_and_empty_find PASSED [100%]
+    tests/test_run_index_cli_and_coverage.py::test_multi_item_set_run_with_distinct_id6s_does_not_flag_false_ambiguity PASSED [ 11%]
+    tests/test_run_index_cli_and_coverage.py::test_query_api_empty_runs_root_reports_unknown_coverage PASSED [ 22%]
+    tests/test_run_index_cli_and_coverage.py::test_show_with_runs_refuses_non_artifact_views PASSED [ 33%]
+    tests/test_run_index_cli_and_coverage.py::test_show_and_find_with_runs_populated_and_empty_find PASSED [ 44%]
+    tests/test_run_index_cli_and_coverage.py::test_index_rebuild_empty_populated_and_malformed_runs PASSED [ 55%]
+    tests/test_run_index_cli_and_coverage.py::test_show_with_runs_empty_clone_all_spellings_and_formats PASSED [ 66%]
+    tests/test_run_index_cli_and_coverage.py::test_query_api_populated_runs_joins_all_tables_with_local_source_tag PASSED [ 77%]
+    tests/test_run_index_cli_and_coverage.py::test_tracked_34yef_mak44_tables_labeled_tracked_alongside_local_runs PASSED [ 88%]
+    tests/test_run_index_cli_and_coverage.py::test_ambiguous_event_join_surfaces_in_query_and_show_with_runs PASSED [100%]
     ============================== SLOW TESTS REPORT ===============================
 
     0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
-    ============================== 8 passed in 2.95s ===============================
+    ============================== 9 passed in 2.56s ===============================
     ```
   - Result: pass
 
@@ -221,20 +224,20 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
     ```text
     $ python3 -m pytest -o addopts="" -q -n auto tests/test_run_index_cli_and_coverage.py tests/test_run_index_core.py tests/test_cli_quality_gates.py tests/test_command_surface_declarations.py
-    31 passed in 2.85s
+    32 passed in 5.42s
 
     $ python3 -m mypy agent_workflows/run_index.py agent_workflows/artifact_meta.py agent_workflows/meta_cli.py agent_workflows/cli.py agent_workflows/command_surface.py
     Success: no issues found in 5 source files
 
     $ python3 -m pytest
     0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
-    3687 passed, 1 skipped, 7 warnings in 23.69s
+    3688 passed, 1 skipped, 7 warnings in 22.95s
 
     $ aw sanitize --agent
-    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12369,"findings":0,"evidence":["leak-scan"],"next":null}
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12370,"findings":0,"evidence":["leak-scan"],"next":null}
 
     $ git diff --cached --name-only (before aw commit 57faf-dun31)
-    (empty index; path-scoped aw commit 57faf-dun31 stages only the 7 declared paths: agent_workflows/run_index.py, agent_workflows/artifact_meta.py, agent_workflows/meta_cli.py, agent_workflows/cli.py, agent_workflows/command_surface.py, tests/test_run_index_cli_and_coverage.py, .aw/records/plans/pending/20261219-runindex-03-57faf-dun31-add-run-index-query-api-unknown-coverage-disclosure-and-cli.ipd.md)
+    (empty index; path-scoped aw commit 57faf-dun31 stages only the declared scope paths)
     ```
   - Result: pass
 

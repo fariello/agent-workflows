@@ -3889,30 +3889,39 @@ def join_event_attempt(
     attempt: int,
     *,
     item_position: int | None = None,
+    id6: str | None = None,
     runs_root: Path | str | None = None,
+    incomplete_runs: Sequence[IncompleteRun | Mapping[str, Any]] = (),
 ) -> AttemptJoinResult:
     """Join an event's ``(run_id, attempt)`` to ``attempts``, surfacing ambiguity explicitly."""
     runs_indexed = int(conn.execute("SELECT COUNT(*) FROM runs").fetchone()[0])
     resolved_runs_root = (
         str(runs_root) if runs_root is not None else _read_meta_value(conn, "runs_root")
     )
-    coverage_status = "unknown" if runs_indexed == 0 else "complete"
+    inc_tuple = _coerce_incomplete_runs(incomplete_runs)
+    if runs_indexed == 0:
+        coverage_status = "unknown"
+    elif inc_tuple:
+        coverage_status = "incomplete"
+    else:
+        coverage_status = "complete"
 
     cols_sql = ", ".join(_ATTEMPT_COLUMNS)
+    where_parts = ["run_id = ?", "attempt_no = ?"]
+    params: list[Any] = [run_id, int(attempt)]
     if item_position is not None:
-        raw_rows = conn.execute(
-            f"SELECT {cols_sql} FROM attempts "
-            "WHERE run_id = ? AND item_position = ? AND attempt_no = ? "
-            "ORDER BY item_position",
-            (run_id, int(item_position), int(attempt)),
-        ).fetchall()
-    else:
-        raw_rows = conn.execute(
-            f"SELECT {cols_sql} FROM attempts "
-            "WHERE run_id = ? AND attempt_no = ? "
-            "ORDER BY item_position",
-            (run_id, int(attempt)),
-        ).fetchall()
+        where_parts.append("item_position = ?")
+        params.append(int(item_position))
+    if id6 is not None:
+        where_parts.append("id6 = ?")
+        params.append(_normalize_query_id6(id6))
+
+    raw_rows = conn.execute(
+        f"SELECT {cols_sql} FROM attempts "
+        f"WHERE {' AND '.join(where_parts)} "
+        "ORDER BY item_position",
+        tuple(params),
+    ).fetchall()
 
     rows = tuple(dict(zip(_ATTEMPT_COLUMNS, raw_row)) for raw_row in raw_rows)
     if item_position is None and len(rows) > 1:
@@ -3938,6 +3947,7 @@ def join_event_attempt(
         runs_indexed=runs_indexed,
         runs_root=resolved_runs_root,
         coverage_status=coverage_status,
+        incomplete_runs=inc_tuple,
     )
 
 
@@ -4388,7 +4398,9 @@ def query_artifact_runs(
                 conn,
                 str(ev_run_id),
                 att_int,
+                id6=target_id6,
                 runs_root=coverage.runs_root,
+                incomplete_runs=coverage.incomplete_runs,
             )
             if join_res.ambiguous:
                 ambiguous_joins.append(join_res)

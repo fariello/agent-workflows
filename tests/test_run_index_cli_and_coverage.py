@@ -790,6 +790,96 @@ def test_ambiguous_event_join_surfaces_in_query_and_show_with_runs(
     assert "Ambiguous join:" in out_t
 
 
+def test_multi_item_set_run_with_distinct_id6s_does_not_flag_false_ambiguity(
+    tmp_path: Path,
+) -> None:
+    repo = _init_git_repo(tmp_path)
+    run_id = "run-20261219T123000Z-set"
+    run_dir = repo / ".aw" / "records" / "runs" / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    _write_json(
+        run_dir / "state.json",
+        {
+            "schema_version": 1,
+            "run_id": run_id,
+            "repo": str(repo),
+            "created_at": "2026-12-19T12:30:00Z",
+            "updated_at": "2026-12-19T12:40:00Z",
+            "driver": {"id": "oc_runipd", "sha256": "bb" * 32},
+            "queue": [
+                {
+                    "position": 1,
+                    "id6": "11bab-bob22",
+                    "artifact_type": "ipd",
+                    "action": "execute",
+                    "status": "executed",
+                    "attempts": [
+                        {"number": 1, "action": "execute", "disposition": "executed"}
+                    ],
+                },
+                {
+                    "position": 2,
+                    "id6": "22cac-dod33",
+                    "artifact_type": "ipd",
+                    "action": "execute",
+                    "status": "executed",
+                    "attempts": [
+                        {"number": 1, "action": "execute", "disposition": "executed"}
+                    ],
+                },
+            ],
+        },
+    )
+
+    meta_log = repo / ".aw" / "records" / "meta" / "11bab-bob22.jsonl"
+    existing_lines = [
+        json.loads(line)
+        for line in meta_log.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    next_seq = max(int(ev["seq"]) for ev in existing_lines) + 1
+    ev = {
+        "v": 1,
+        "seq": next_seq,
+        "append": next_seq,
+        "at": "2026-12-19T12:35:00Z",
+        "actor": {"tool": "oc_runipd", "run_id": run_id, "attempt": 1},
+        "op": "note",
+        "message": "single-position artifact in multi-item set run",
+    }
+    with meta_log.open("a", encoding="utf-8") as fh:
+        fh.write(artifact_meta.encode_event(ev))
+
+    rc_rb, _, _ = _run_cli(repo, ["index", "rebuild", "--json"])
+    assert rc_rb == 0
+
+    conn = artifact_meta.open_cache(repo / ".aw" / "records", repo / ".aw" / "state")
+    try:
+        # Artifact-scoped query resolves uniquely to position 1 (no false ambiguity).
+        res = artifact_meta.query_artifact_runs(
+            conn, "11bab-bob22", repo, refresh=False
+        )
+        assert res.ambiguous_joins == ()
+
+        # Explicit id6-scoped join is unambiguous; unscoped join without id6 still sees both rows.
+        scoped = artifact_meta.join_event_attempt(conn, run_id, 1, id6="11bab-bob22")
+        assert scoped.ambiguous is False
+        assert [r["item_position"] for r in scoped.rows] == [1]
+
+        unscoped = artifact_meta.join_event_attempt(conn, run_id, 1)
+        assert unscoped.ambiguous is True
+        assert [r["item_position"] for r in unscoped.rows] == [1, 2]
+    finally:
+        conn.close()
+
+    rc_s, out_s, _ = _run_cli(
+        repo, ["show", "11bab-bob22", "--with-runs", "--format", "json"]
+    )
+    assert rc_s == 0
+    runs = json.loads(out_s)["data"]["records"][0]["runs"]
+    assert "ambiguous_joins" not in runs
+
+
 def test_tracked_34yef_mak44_tables_labeled_tracked_alongside_local_runs(
     tmp_path: Path,
 ) -> None:

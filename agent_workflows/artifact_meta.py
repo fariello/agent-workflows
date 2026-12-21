@@ -10880,7 +10880,9 @@ def join_event_attempt(
     attempt: int,
     *,
     item_position: Optional[int] = None,
+    id6: Optional[str] = None,
     runs_root: Optional[Union[Path, str]] = None,
+    incomplete_runs: Sequence[Any] = (),
 ) -> Any:
     """Join (run_id, attempt) to indexed attempts rows, surfacing ambiguity explicitly."""
     return _run_index.join_event_attempt(
@@ -10888,7 +10890,9 @@ def join_event_attempt(
         run_id,
         attempt,
         item_position=item_position,
+        id6=id6,
         runs_root=runs_root,
+        incomplete_runs=incomplete_runs,
     )
 
 
