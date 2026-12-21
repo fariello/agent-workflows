@@ -1,6 +1,6 @@
 ---
 id: 68jot-noy13
-status: reviewed
+status: to-review
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/68jot-noy13.jsonl; use `aw show 68jot-noy13`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Keep Kiro review-sweep sessions resumable and recover from unavailable sessions
@@ -61,10 +61,10 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 4: Specification and changelog
 
-- [ ] E-04 Amend specification `72zaw-gop28` (`.aw/records/specs/approved/20261204-kirov3runner-01-72zaw-gop28-kiro-cli-v3-runner.spec.md`) R-03 and R-05 to state the session-to-`KIRO_HOME` binding and the unavailable-session recovery rule, and add a `Fixed:` entry to `CHANGELOG.md`.
+- [ ] E-04 Amend specification `72zaw-gop28` (`.aw/records/specs/implemented/20261204-kirov3runner-01-72zaw-gop28-kiro-cli-v3-runner.spec.md`) R-03 and R-05 to state the session-to-`KIRO_HOME` binding and the unavailable-session recovery rule, and add a `Fixed:` entry to `CHANGELOG.md`.
   - Depends on: E-01, E-02
   - Expected outcome:
-    1. R-03 gains two bullets. First: a resumed executor-side turn must launch with the lane-contained `KIRO_HOME` that created the session. Second: when Kiro reports a resumed session as unavailable, the runner clears its stale references and retries a review once in a fresh session using the self-contained primary review prompt, never a prompt that assumes earlier conversation. In every other case it fails the turn and names the session. R-05 gains one sentence: a session-bound `KIRO_HOME` is reused only when it stays inside the turn's lane-scratch or run-sessions boundary. Record the amendment with `aw specs note 72zaw-gop28 --message "..."` naming plan `68jot-noy13` and backlog `39dam-gud72`. The spec's status stays `approved`.
+    1. R-03 gains two bullets. First: a resumed executor-side turn must launch with the lane-contained `KIRO_HOME` that created the session. Second: when Kiro reports a resumed session as unavailable, the runner clears its stale references and retries a review once in a fresh session using the self-contained primary review prompt, never a prompt that assumes earlier conversation. In every other case it fails the turn and names the session. R-05 gains one sentence: a session-bound `KIRO_HOME` is reused only when it stays inside the turn's lane-scratch or run-sessions boundary. Record the amendment with `aw specs note 72zaw-gop28 --message "..."` naming plan `68jot-noy13` and backlog `39dam-gud72`. The spec's status stays `implemented` (moved from `approved` in `768502bed`).
     2. `CHANGELOG.md`, under `## 2.0.0 (pending)`, gains a `- Fixed:` entry naming `agent_workflows/runners/kiro.py`, the review-sweep session-not-found failure, the fresh-session recovery, and backlog `39dam-gud72`. The entry uses no em or en dashes.
   - Execution state: pending
 
@@ -206,7 +206,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: Paste `git diff -- .aw/records/specs/approved/20261204-kirov3runner-01-72zaw-gop28-kiro-cli-v3-runner.spec.md CHANGELOG.md` showing the R-03 and R-05 amendments and the `Fixed:` entry, the `aw specs note 72zaw-gop28` output, `aw show 72zaw-gop28` showing status still `approved` with the new note, and `grep -nP "\x{2014}|\x{2013}" CHANGELOG.md` output showing no dash characters on the new entry's lines.
+  - Required evidence: Paste `git diff -- .aw/records/specs/implemented/20261204-kirov3runner-01-72zaw-gop28-kiro-cli-v3-runner.spec.md CHANGELOG.md` showing the R-03 and R-05 amendments and the `Fixed:` entry, the `aw specs note 72zaw-gop28` output, `aw show 72zaw-gop28` showing status still `implemented` with the new note, and `grep -nP "\x{2014}|\x{2013}" CHANGELOG.md` output showing no dash characters on the new entry's lines.
   - Observed evidence:
   - Result: pending
 
@@ -227,8 +227,8 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Cohesion rationale: not required
 
 Execution contract:
-1. **Approval and open questions:** Execute this plan only after human approval (`status: approved` in `aw show 68jot-noy13`); open questions: none blocking (`OQ-01` resolved, `OQ-02` deferred to E-05). Note for unattended runner execution: this plan declares approved specification `.aw/records/specs/approved/20261204-kirov3runner-01-72zaw-gop28-kiro-cli-v3-runner.spec.md` in `scope_paths`, so unattended runs require `--ack-spec-edits <justification>` (specification `76hik-sih74` Section 2.5c). Work in an isolated git worktree under `.aw/worktrees/`, never directly on `main`.
-2. **Scope fence:** Declared `scope_paths` (`.aw/records/meta/68jot-noy13.jsonl`) are `agent_workflows/runners/kiro.py`, `tests/fake_kiro_cli.py`, `tests/test_kiro_review_session_continuity.py`, `.aw/records/specs/approved/20261204-kirov3runner-01-72zaw-gop28-kiro-cli-v3-runner.spec.md`, `.aw/records/meta/72zaw-gop28.jsonl`, and `CHANGELOG.md`, plus this plan (and, implicitly, `.aw/records/meta/68jot-noy13.jsonl`). Justify any edit outside declared `scope_paths` (for example `agent_workflows/host_capability_registry.py` if needed) with `--scope-reason` at finalize, and acknowledge any declared path left unmodified with `--scope-ack`. Do not edit `agent_workflows/runner_shared.py` without amending this plan first.
+1. **Approval and open questions:** Execute this plan only after human approval (`status: approved` in `aw show 68jot-noy13`); open questions: none blocking (`OQ-01` resolved, `OQ-02` deferred to E-05). Note for unattended runner execution: this plan declares implemented specification `.aw/records/specs/implemented/20261204-kirov3runner-01-72zaw-gop28-kiro-cli-v3-runner.spec.md` in `scope_paths`, so unattended runs require `--ack-spec-edits <justification>` (specification `76hik-sih74` Section 2.5c). Work in an isolated git worktree under `.aw/worktrees/`, never directly on `main`.
+2. **Scope fence:** Declared `scope_paths` (`.aw/records/meta/68jot-noy13.jsonl`) are `agent_workflows/runners/kiro.py`, `tests/fake_kiro_cli.py`, `tests/test_kiro_review_session_continuity.py`, `.aw/records/specs/implemented/20261204-kirov3runner-01-72zaw-gop28-kiro-cli-v3-runner.spec.md`, `.aw/records/meta/72zaw-gop28.jsonl`, and `CHANGELOG.md`, plus this plan (and, implicitly, `.aw/records/meta/68jot-noy13.jsonl`). Justify any edit outside declared `scope_paths` (for example `agent_workflows/host_capability_registry.py` if needed) with `--scope-reason` at finalize, and acknowledge any declared path left unmodified with `--scope-ack`. Do not edit `agent_workflows/runner_shared.py` without amending this plan first.
 3. **Isolation is not negotiable:** Do not weaken `validate_kiro_resume_worktree`, the verifier fresh-session refusal, or `Path.is_relative_to` lane containment of `KIRO_HOME` to make a test pass.
 4. **Verification honesty:** You MUST paste verbatim command output from real commands run in this lane for every `V-*` item; never claim that an unrun check passed, and do not claim the real incident cause is proven unless a live run shows it (`OQ-02`).
 5. **Live host use:** The E-05 live run uses the real `kiro-cli` only in a disposable repository outside this checkout, only when the availability check passes, and never against the preserved comparison clone.
