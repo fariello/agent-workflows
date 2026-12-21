@@ -1,6 +1,6 @@
 ---
 id: 57faf-dun31
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/57faf-dun31.jsonl; use `aw show 57faf-dun31`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add run-index query API, unknown-coverage disclosure, and CLI integration

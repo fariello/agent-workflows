@@ -1,6 +1,6 @@
 ---
 id: 34mub-ses61
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/34mub-ses61.jsonl; use `aw show 34mub-ses61`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Index run outcomes, v1 and v2 questions, telemetry, and 34yef-mak44-parity turn steps

@@ -1,6 +1,6 @@
 ---
 id: 87nuf-yiz96
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/87nuf-yiz96.jsonl; use `aw show 87nuf-yiz96`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add nine run-index SQLite tables, recursive privacy filter, and core run indexer

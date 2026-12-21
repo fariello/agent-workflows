@@ -1,6 +1,6 @@
 ---
 id: 29sux-cuz87
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/29sux-cuz87.jsonl; use `aw show 29sux-cuz87`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set runindex to implement spec 54kat-nex28 (read-only SQLite run index)

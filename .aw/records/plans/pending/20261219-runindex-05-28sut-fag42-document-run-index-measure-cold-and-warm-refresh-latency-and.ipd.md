@@ -1,6 +1,6 @@
 ---
 id: 28sut-fag42
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/28sut-fag42.jsonl; use `aw show 28sut-fag42`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Document run index, measure cold and warm refresh latency, and validate Set runindex
