@@ -121,6 +121,7 @@ flowchart TD
   - Carrier: 71dum-mag86
 - The required-evidence wording in runner prompts that let `39zuj-qah75` mark `V-04` as passed: owned by plan `41cas-tex81`.
   - Carrier: 41cas-tex81
+  - Carrier-Evidence: .aw/records/plans/executed/20261212-quickproof-01-41cas-tex81-record-the-missing-v-04-evidence-for-39zuj-qah75-and-make-ru.ipd.md
 - Editing executed plan `39zuj-qah75`: forbidden by the execution contract.
   - Carrier-Declined: The executed record stays unchanged; E-02 records new evidence separately.
 

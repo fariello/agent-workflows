@@ -100,6 +100,7 @@ flowchart TD
 
 - Changing the runner execute and verifier prompts so that `Required evidence` decides which result counts: owned by plan `41cas-tex81` E-04. This plan waits for it (OQ-02) and confirms coverage (E-06).
   - Carrier: 41cas-tex81
+  - Carrier-Evidence: .aw/records/plans/executed/20261212-quickproof-01-41cas-tex81-record-the-missing-v-04-evidence-for-39zuj-qah75-and-make-ru.ipd.md
 - Recording new evidence for executed plan `80dew-xag29` and closing its backlog item: owned separately (F-07).
   - Carrier: 41yat-gen18
 - Resolving the `check.scope-drift` finding on plan `85suh-gof99`: owned by that plan's execution and finalization.

@@ -89,6 +89,7 @@ flowchart TD
 
 - Adding the required-evidence rule to the runner execute, verifier and audit prompts: owned by plan `41cas-tex81` E-04 and E-05; this plan depends on it and confirms coverage in E-04.
   - Carrier: 41cas-tex81
+  - Carrier-Evidence: .aw/records/plans/executed/20261212-quickproof-01-41cas-tex81-record-the-missing-v-04-evidence-for-39zuj-qah75-and-make-ru.ipd.md
 - Changing `ipd_lint.check_checkpoint` to compare `Observed evidence` with `Required evidence`: deliberately not done (F-06).
   - Carrier-Declined: The checkpoint follows spec `41tav-mey84`; judging evidence against a prose demand is the verifier's job (GUIDING_PRINCIPLES sections 11 and 15).
 - Refusing or downgrading a `VERIFIED` verdict, or an executor's `executed` disposition, when its self-report lists a nonzero exit: deliberately not done (F-07).
