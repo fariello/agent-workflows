@@ -1486,6 +1486,7 @@ class _ShowViewOrArtifactSubParsersAction(argparse._SubParsersAction):
             # Snapshot parent-parsed flags before argparse's subparser copy overwrites defaults.
             parent_dir = getattr(namespace, "dir", None)
             parent_history = bool(getattr(namespace, "history", False))
+            parent_with_runs = bool(getattr(namespace, "with_runs", False))
             parent_format = getattr(namespace, "format", None)
             parent_fields = getattr(namespace, "fields", None)
             parent_title_style = getattr(namespace, "title_style", None)
@@ -1503,7 +1504,26 @@ class _ShowViewOrArtifactSubParsersAction(argparse._SubParsersAction):
             parse_tokens = list(collected)
 
             if not wants_help:
-                if leaf == "stale-reviews":
+                has_tail_with_runs = "--with-runs" in tail_head
+                if leaf != "artifact" and (parent_with_runs or has_tail_with_runs):
+                    usage_error = (
+                        f"show {leaf}",
+                        f"--with-runs is not valid with 'aw show {leaf}'; "
+                        "use 'aw show <id6> --with-runs' or 'aw show artifact <id6> --with-runs'",
+                        "aw show <id6> --with-runs",
+                    )
+                    if has_tail_with_runs:
+                        pt_stop = (
+                            parse_tokens.index("--")
+                            if "--" in parse_tokens
+                            else len(parse_tokens)
+                        )
+                        parse_tokens = (
+                            [parse_tokens[0]]
+                            + [t for t in parse_tokens[1:pt_stop] if t != "--with-runs"]
+                            + parse_tokens[pt_stop:]
+                        )
+                elif leaf == "stale-reviews":
                     has_tail_history = "--history" in tail_head
                     if parent_history or has_tail_history:
                         usage_error = (
@@ -1603,6 +1623,8 @@ class _ShowViewOrArtifactSubParsersAction(argparse._SubParsersAction):
                 namespace.format = parent_format
             if parent_history and leaf == "artifact":
                 namespace.history = True
+            if parent_with_runs and leaf == "artifact":
+                namespace.with_runs = True
             if leaf in (
                 "stale-reviews",
                 "review-decisions",
@@ -1633,6 +1655,7 @@ class _ShowViewOrArtifactSubParsersAction(argparse._SubParsersAction):
         if artifact_p is None:
             raise RuntimeError("artifact_parser was never wired for `aw show`")
 
+        parent_with_runs = bool(getattr(namespace, "with_runs", False))
         stop = collected.index("--") if "--" in collected else len(collected)
         head = collected[:stop]
         wants_help = any(tok in ("-h", "--help") for tok in head)
@@ -1652,6 +1675,8 @@ class _ShowViewOrArtifactSubParsersAction(argparse._SubParsersAction):
                 t for i, t in enumerate(collected) if not (i < stop and t == "--diff")
             ]
         artifact_p.parse_args(parse_tokens, namespace)
+        if parent_with_runs:
+            namespace.with_runs = True
 
 
 class _ShowArgumentParser(_AwArgumentParser):
@@ -6333,6 +6358,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "  aw show to-review                    # records with status to-review (exits 0 if none)\n"
         "  aw show <id6> --history              # durable metadata history, one row per event\n"
         "  aw show <id6> --format json          # replayed metadata state as JSON\n"
+        "  aw show <id6> --with-runs            # artifact plus local run-index joins and coverage\n"
     )
     _prev_show_parser_class = sub._parser_class
     try:
@@ -6369,6 +6395,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             default=None,
             help="Output format: 'json' prints the replayed metadata state (with --history, the events too).",
         )
+        p_show.add_argument(
+            "--with-runs",
+            action="store_true",
+            default=False,
+            help="Include local run-index joins and explicit run coverage metadata (runs_indexed, runs_root, coverage_status).",
+        )
         _show_selectors.add_selector_args(p_show)
 
         # Sibling fallback artifact-lookup parser invoked by `_ShowViewOrArtifactSubParsersAction`
@@ -6400,6 +6432,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             choices=("text", "json"),
             default=None,
             help="Output format: 'json' prints the replayed metadata state (with --history, the events too).",
+        )
+        _p_show_artifact_fallback.add_argument(
+            "--with-runs",
+            action="store_true",
+            default=False,
+            help="Include local run-index joins and explicit run coverage metadata (runs_indexed, runs_root, coverage_status).",
         )
         _show_selectors.add_selector_args(_p_show_artifact_fallback)
         _ShowViewOrArtifactSubParsersAction.artifact_parser = _p_show_artifact_fallback
@@ -6564,6 +6602,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             choices=("text", "json"),
             default=None,
             help="Output format: 'json' prints the replayed metadata state (with --history, the events too).",
+        )
+        p_show_artifact.add_argument(
+            "--with-runs",
+            action="store_true",
+            default=False,
+            help="Include local run-index joins and explicit run coverage metadata (runs_indexed, runs_root, coverage_status).",
         )
         _show_selectors.add_selector_args(p_show_artifact)
 
@@ -6866,6 +6910,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
                 default=None,
                 metavar="N",
                 help="Limit search to N directory levels below each record root (0 = the root itself).",
+            )
+            _p.add_argument(
+                "--with-runs",
+                action="store_true",
+                default=False,
+                help="Include local run-index counts and explicit run coverage metadata (runs_indexed, runs_root, coverage_status).",
             )
         elif _verb not in ("search", "find", "check"):
             _p.add_argument(
@@ -18760,6 +18810,7 @@ def _run_show(
     # through `meta_cli`; the no-flag path below is unchanged.
     want_history = bool(getattr(args, "history", False))
     want_json_state = getattr(args, "format", None) == "json"
+    want_runs = bool(getattr(args, "with_runs", False))
 
     if want_history or want_json_state:
         return _run_show_meta(
@@ -18770,6 +18821,7 @@ def _run_show(
             ref,
             want_history=want_history,
             want_json_state=want_json_state,
+            want_runs=want_runs,
         )
     record_types = (
         "plans",
@@ -18794,6 +18846,28 @@ def _run_show(
         )
         unique = [r.source_path for r in kept_recs if r.source_path is not None]
     if unique:
+        runs_cov: Any = None
+        runs_by_id: Dict[str, Dict[str, Any]] = {}
+        matched_ids: List[Optional[str]] = []
+        if want_runs:
+            from agent_workflows import meta_cli as _show_meta_cli
+
+            show_sel_recs = selectors.selector_records(repo_root, unique)
+            id_by_path: Dict[Path, Optional[str]] = {
+                r.source_path: r.id for r in show_sel_recs if r.source_path is not None
+            }
+            meta_ctx_for_ids = _show_meta_cli.meta_context(repo_root)
+            for p in unique:
+                art_id = id_by_path.get(p)
+                if not art_id:
+                    found_ids = _show_meta_cli.resolve_selector(
+                        meta_ctx_for_ids, str(p)
+                    )
+                    art_id = found_ids[0] if found_ids else None
+                matched_ids.append(art_id)
+            runs_cov, runs_by_id = _show_meta_cli.query_runs_for_ids(
+                repo_root, [i for i in matched_ids if i]
+            )
         if ctx.is_agent or ctx.is_json:
             contents = {}
             for p in unique:
@@ -18801,25 +18875,115 @@ def _run_show(
                     contents[str(p)] = p.read_text(encoding="utf-8")
                 except OSError:
                     pass
+            evidence: List[Evidence] = [
+                Evidence(
+                    key="show-match",
+                    value={"count": len(unique)},
+                    status="verified",
+                )
+            ]
+            data: Dict[str, Any] = {
+                "matches": [str(p) for p in unique],
+                "contents": contents,
+            }
+            if want_runs and runs_cov is not None:
+                cov_dict = runs_cov.to_dict()
+                evidence.append(
+                    Evidence(
+                        key="runs_indexed",
+                        value=int(cov_dict["runs_indexed"]),
+                        status="verified",
+                    )
+                )
+                evidence.append(
+                    Evidence(
+                        key="runs_root",
+                        value=str(cov_dict["runs_root"]),
+                        status="verified",
+                    )
+                )
+                evidence.append(
+                    Evidence(
+                        key="run_coverage_status",
+                        value=str(cov_dict["coverage_status"]),
+                        status="verified",
+                    )
+                )
+                if cov_dict.get("incomplete_runs"):
+                    evidence.append(
+                        Evidence(
+                            key="incomplete_runs",
+                            value=len(cov_dict["incomplete_runs"]),
+                            status="unverified",
+                        )
+                    )
+                records_payload: List[Dict[str, Any]] = []
+                for p, art_id in zip(unique, matched_ids):
+                    run_info = (
+                        runs_by_id.get(art_id)
+                        if art_id
+                        else {**cov_dict, "local_runs": []}
+                    )
+                    records_payload.append(
+                        {"id6": art_id, "path": str(p), "runs": run_info}
+                    )
+                    if art_id and isinstance(run_info, dict):
+                        evidence.append(
+                            Evidence(
+                                key=f"{art_id}-local-runs",
+                                value=len(run_info.get("local_runs") or []),
+                                status="verified",
+                            )
+                        )
+                        if run_info.get("ambiguous_joins"):
+                            evidence.append(
+                                Evidence(
+                                    key=f"{art_id}-ambiguous-joins",
+                                    value=len(run_info["ambiguous_joins"]),
+                                    status="unverified",
+                                )
+                            )
+                        tracked_exec = run_info.get("tracked_execution")
+                        if isinstance(tracked_exec, dict) and tracked_exec:
+                            evidence.append(
+                                Evidence(
+                                    key=f"{art_id}-tracked-rows",
+                                    value=sum(len(v) for v in tracked_exec.values()),
+                                    status="verified",
+                                )
+                            )
+                data["records"] = records_payload
+                if len(records_payload) == 1 and isinstance(
+                    records_payload[0].get("runs"), dict
+                ):
+                    data["runs"] = records_payload[0]["runs"]
+                else:
+                    data["runs"] = {**cov_dict, "by_id6": runs_by_id}
             res = CommandResult(
                 command="show",
                 status="clean",
                 exit_code=0,
                 summary=f"matched {len(unique)} artifact(s)",
-                evidence=[
-                    Evidence(
-                        key="show-match",
-                        value={"count": len(unique)},
-                        status="verified",
-                    )
-                ],
-                data={"matches": [str(p) for p in unique], "contents": contents},
+                evidence=evidence,
+                data=data,
+                repo_root=repo_root,
             )
             return get_renderer(ctx).emit(res, ctx)
 
-        for p in unique:
+        for idx, p in enumerate(unique):
             term.heading(str(p))
             print(p.read_text(encoding="utf-8"))
+            if want_runs and runs_cov is not None:
+                from agent_workflows import meta_cli as _show_meta_cli
+
+                art_id = matched_ids[idx] if idx < len(matched_ids) else None
+                run_info = (
+                    runs_by_id.get(art_id)
+                    if art_id
+                    else {**runs_cov.to_dict(), "local_runs": []}
+                )
+                if isinstance(run_info, dict):
+                    print(_show_meta_cli.render_artifact_runs_human(run_info))
         return 0
 
     if unfiltered_count > 0 and not selector_spec.is_empty:
@@ -19222,6 +19386,7 @@ def _run_show_meta(
     *,
     want_history: bool,
     want_json_state: bool,
+    want_runs: bool = False,
 ) -> int:
     """`aw show <ref> --history` / `--format json` (metastore `90pak-fox29` E-03, spec `45xew-rij49` 4.8).
 
@@ -19237,9 +19402,11 @@ def _run_show_meta(
     from agent_workflows.renderers import JsonRenderer, get_renderer
 
     if want_json_state:
-        res = meta_cli.show_json(repo_root, ref, history=want_history)
+        res = meta_cli.show_json(
+            repo_root, ref, history=want_history, with_runs=want_runs
+        )
     else:
-        res = meta_cli.show_history(repo_root, ref)
+        res = meta_cli.show_history(repo_root, ref, with_runs=want_runs)
 
     if not res.data.get("records"):
         refusable = selector_tokens_naming_no_artifact(repo_root, [ref])
@@ -23087,6 +23254,8 @@ def _build_find_continuation_parts(
         parts.append(f"--topic {_sanitize(args.topic)}")
     if getattr(args, "disposition", None):
         parts.append(f"--disposition {_sanitize(args.disposition)}")
+    if getattr(args, "with_runs", False):
+        parts.append("--with-runs")
     return parts
 
 
@@ -23453,7 +23622,8 @@ def _run_find_impl(
             unindexed_batch,
         )
 
-        need_structured_items = bool(ctx.is_agent or ctx.is_json)
+        want_runs = bool(getattr(args, "with_runs", False))
+        need_structured_items = bool(ctx.is_agent or ctx.is_json or want_runs)
         for t in types:
             res = _find_type_records(
                 repo_root_res,
@@ -23491,6 +23661,41 @@ def _run_find_impl(
             all_paths = [all_paths[i] for i in kept_idx]
             if all_items:
                 all_items = [all_items[i] for i in kept_idx]
+
+        run_coverage_dict: Optional[Dict[str, Any]] = None
+        run_by_id6: Dict[str, Dict[str, Any]] = {}
+        if want_runs:
+            run_item_id6s = [
+                str(it["id6"])
+                for it in all_items
+                if it.get("id6") and str(it["id6"]) != "-"
+            ]
+            run_conn, run_should_close = _batch_meta._open_for_read(
+                batch_records_root, Path(batch_ctx.logical_roots["state"])
+            )
+            try:
+                run_summary = _batch_meta.query_artifacts_run_summary(
+                    run_conn,
+                    run_item_id6s,
+                    repo_root_res,
+                    refresh=True,
+                )
+            finally:
+                if run_should_close:
+                    run_conn.close()
+            run_coverage_dict = run_summary.coverage.to_dict()
+            run_by_id6 = {k: dict(v) for k, v in run_summary.by_id6.items()}
+            for it in all_items:
+                raw_it_id = str(it.get("id6") or "")
+                norm_it_id = (
+                    _find_core.normalize_artifact_id_lookup(raw_it_id)
+                    or raw_it_id.strip()
+                )
+                info = run_by_id6.get(norm_it_id)
+                it["local_run_count"] = int(info["local_run_count"]) if info else 0
+                it["local_attempt_count"] = (
+                    int(info["local_attempt_count"]) if info else 0
+                )
 
     remaining_incomplete = sorted(
         inc_id
@@ -23765,7 +23970,63 @@ def _run_find_impl(
         ]
 
         renderer = AgentRenderer()
-        if has_withheld:
+        if want_runs and run_coverage_dict is not None:
+            agent_run_coverage: Dict[str, Any] = {
+                "runs_indexed": int(run_coverage_dict["runs_indexed"]),
+                "runs_root": _schema.redact_home_paths(
+                    str(run_coverage_dict["runs_root"])
+                ),
+                "coverage_status": str(run_coverage_dict["coverage_status"]),
+            }
+            if run_coverage_dict.get("incomplete_runs"):
+                agent_run_coverage["incomplete_runs"] = [
+                    {
+                        "run_id": str(inc["run_id"]),
+                        "reason": _schema.redact_home_paths(str(inc["reason"])),
+                    }
+                    for inc in run_coverage_dict["incomplete_runs"]
+                ]
+            tot = len(all_items)
+            limit = ctx.limit
+            if limit is not None and limit < tot:
+                emitted_items = all_items[:limit]
+                omitted = tot - len(emitted_items)
+                summary_complete = False
+                summary_next: Optional[str] = next_tmpl.format(limit=tot)
+            else:
+                emitted_items = all_items
+                omitted = 0
+                summary_complete = not has_withheld
+                summary_next = "aw check meta --agent" if has_withheld else None
+            summary_outcome = "partial" if has_withheld else "clean"
+            parts = [renderer.render_item(it, "find", ctx) for it in emitted_items]
+            summary_rec: Dict[str, Any] = {
+                "schema": _schema.SCHEMA_VERSION,
+                "kind": "summary",
+                "cmd": "find",
+                "outcome": summary_outcome,
+                "exit": 0,
+                "total": tot,
+                "emitted": len(emitted_items),
+                "omitted": omitted,
+                "complete": summary_complete,
+                "run_coverage": agent_run_coverage,
+            }
+            if summary_next is not None:
+                summary_rec["next"] = summary_next
+            if summary_diags:
+                summary_rec["diagnostics"] = list(summary_diags)
+            if ctx.fields:
+                filtered_sum = _schema.filter_record_fields(summary_rec, ctx.fields)
+                if summary_next is not None and "next" not in filtered_sum:
+                    filtered_sum["next"] = summary_next
+                if summary_diags and "diagnostics" not in filtered_sum:
+                    filtered_sum["diagnostics"] = list(summary_diags)
+                filtered_sum["run_coverage"] = agent_run_coverage
+                summary_rec = filtered_sum
+            parts.append(_schema.render_guarded_jsonl_record(summary_rec))
+            text = "".join(parts)
+        elif has_withheld:
             # Anti-Greenwashing Invariant: withheld records produce a partial answer, so emit
             # complete=False / outcome="partial" directly without altering AgentRenderer.render_stream.
             tot = len(all_items)
@@ -23857,6 +24118,58 @@ def _run_find_impl(
             if has_withheld
             else [NextAction(command=next_cmd, description=next_desc)]
         )
+        json_evidence = [
+            Evidence(
+                key="find-count",
+                value={
+                    "count": len(all_lines),
+                    "type": norm,
+                    "selectors": selectors,
+                },
+                status="verified",
+            )
+        ]
+        json_data: Dict[str, Any] = {
+            "matches": all_lines,
+            "paths": all_paths,
+            "type": norm,
+            "selectors": selectors,
+            "count": len(all_lines),
+            "filters": filters_dict,
+        }
+        if want_runs and run_coverage_dict is not None:
+            json_data["run_coverage"] = run_coverage_dict
+            json_data["items"] = all_items
+            json_data["runs_by_id6"] = run_by_id6
+            json_evidence.append(
+                Evidence(
+                    key="runs_indexed",
+                    value=int(run_coverage_dict["runs_indexed"]),
+                    status="verified",
+                )
+            )
+            json_evidence.append(
+                Evidence(
+                    key="runs_root",
+                    value=str(run_coverage_dict["runs_root"]),
+                    status="verified",
+                )
+            )
+            json_evidence.append(
+                Evidence(
+                    key="run_coverage_status",
+                    value=str(run_coverage_dict["coverage_status"]),
+                    status="verified",
+                )
+            )
+            if run_coverage_dict.get("incomplete_runs"):
+                json_evidence.append(
+                    Evidence(
+                        key="incomplete_runs",
+                        value=len(run_coverage_dict["incomplete_runs"]),
+                        status="unverified",
+                    )
+                )
         res = CommandResult(
             command="find",
             status="partial" if has_withheld else "clean",
@@ -23871,28 +24184,26 @@ def _run_find_impl(
             # needed. `find`'s parser already accepts `--check` and this deliberately leaves that
             # flag INERT rather than quietly giving it meaning (87muw-vax54 F-14).
             diagnostics=json_diagnostics,
-            evidence=[
-                Evidence(
-                    key="find-count",
-                    value={
-                        "count": len(all_lines),
-                        "type": norm,
-                        "selectors": selectors,
-                    },
-                    status="verified",
-                )
-            ],
+            evidence=json_evidence,
             next_actions=json_next_actions,
-            data={
-                "matches": all_lines,
-                "paths": all_paths,
-                "type": norm,
-                "selectors": selectors,
-                "count": len(all_lines),
-                "filters": filters_dict,
-            },
+            data=json_data,
         )
         return get_renderer(ctx).emit(res, ctx)
+
+    def _find_run_coverage_footer(cov: Dict[str, Any]) -> str:
+        n_runs = int(cov.get("runs_indexed", 0))
+        r_root = str(cov.get("runs_root", ""))
+        c_status = str(cov.get("coverage_status", "unknown"))
+        if n_runs == 0:
+            footer = f"Run history: unknown (0 local runs indexed under {r_root})"
+        else:
+            footer = (
+                f"Run history: {c_status} ({n_runs} local runs indexed under {r_root})"
+            )
+        inc_runs = cov.get("incomplete_runs") or []
+        if inc_runs:
+            footer += f"; incomplete_runs: {len(inc_runs)}"
+        return footer
 
     if not all_lines:
         term.empty_result(
@@ -23900,6 +24211,9 @@ def _run_find_impl(
             filters=filters_dict,
             next_action=NextAction(command=next_cmd, description=next_desc),
         )
+        if want_runs and run_coverage_dict is not None:
+            term.line("")
+            term.line(_find_run_coverage_footer(run_coverage_dict))
         for inv in all_invalid_records:
             term.line("")
             term.line(_find_invalid_record_message(inv))
@@ -23911,8 +24225,24 @@ def _run_find_impl(
     lines_to_print = all_lines[:limit] if bounded else all_lines
 
     # IPD 43woc-xak29 E-03: --agent and human bound the same first N rows in matching order.
-    for line in lines_to_print:
+    show_per_line_runs = bool(
+        want_runs
+        and run_coverage_dict is not None
+        and int(run_coverage_dict.get("runs_indexed", 0)) > 0
+        and len(all_items) == len(all_lines)
+    )
+    for idx, line in enumerate(lines_to_print):
+        if show_per_line_runs:
+            it = all_items[idx]
+            line = (
+                f"{line}  [runs={it.get('local_run_count', 0)}, "
+                f"attempts={it.get('local_attempt_count', 0)}]"
+            )
         term.line(line)
+
+    if want_runs and run_coverage_dict is not None:
+        term.line("")
+        term.line(_find_run_coverage_footer(run_coverage_dict))
 
     if bounded:
         omitted = total - len(lines_to_print)

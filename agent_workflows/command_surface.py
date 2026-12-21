@@ -316,8 +316,15 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         mutation_gate="none",
         empty_error_renderer="shared_empty_result",
         # Carries bare `aw show <selector>`'s artifact-lookup contract (metastore `90pak-fox29`
-        # `--history` / `--format json` and zero-match exit 2).
-        legacy_flags=("--json", "--agent", "--dir", "--history", "--format"),
+        # `--history` / `--format json`, runindex `57faf-dun31` `--with-runs`, and zero-match exit 2).
+        legacy_flags=(
+            "--json",
+            "--agent",
+            "--dir",
+            "--history",
+            "--format",
+            "--with-runs",
+        ),
         exit_contract=(0, 2),
     ),
     CommandDeclaration(
@@ -639,7 +646,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         agent_record_kind="result",
         mutation_gate="none",
         empty_error_renderer="shared_empty_result",
-        legacy_flags=("--json", "--agent"),
+        legacy_flags=("--json", "--agent", "--with-runs"),
         exit_contract=(0, 2),
     ),
     CommandDeclaration(

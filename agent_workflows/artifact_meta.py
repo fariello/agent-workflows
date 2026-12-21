@@ -10890,3 +10890,61 @@ def join_event_attempt(
         item_position=item_position,
         runs_root=runs_root,
     )
+
+
+def read_run_coverage(
+    conn: sqlite3.Connection,
+    repo_root: Union[Path, str],
+    *,
+    runs_root: Optional[Union[Path, str]] = None,
+    incomplete_runs: Sequence[Any] = (),
+) -> Any:
+    """Read local run-index coverage metadata via lazy run_index import."""
+    return _run_index.read_run_coverage(
+        conn,
+        repo_root,
+        runs_root=runs_root,
+        incomplete_runs=incomplete_runs,
+    )
+
+
+def query_artifact_runs(
+    conn: sqlite3.Connection,
+    id6: str,
+    repo_root: Union[Path, str],
+    *,
+    runs_root: Optional[Union[Path, str]] = None,
+    refresh: bool = True,
+    include_tracked: bool = True,
+    incomplete_runs: Sequence[Any] = (),
+) -> Any:
+    """Query local run-index rows, ambiguous joins, and optional tracked rows for *id6*."""
+    return _run_index.query_artifact_runs(
+        conn,
+        id6,
+        repo_root,
+        runs_root=runs_root,
+        refresh=refresh,
+        include_tracked=include_tracked,
+        incomplete_runs=incomplete_runs,
+    )
+
+
+def query_artifacts_run_summary(
+    conn: sqlite3.Connection,
+    id6s: Sequence[str],
+    repo_root: Union[Path, str],
+    *,
+    runs_root: Optional[Union[Path, str]] = None,
+    refresh: bool = True,
+    incomplete_runs: Sequence[Any] = (),
+) -> Any:
+    """Return per-id6 local run/attempt counts plus one shared RunCoverage envelope."""
+    return _run_index.query_artifacts_run_summary(
+        conn,
+        id6s,
+        repo_root,
+        runs_root=runs_root,
+        refresh=refresh,
+        incomplete_runs=incomplete_runs,
+    )
