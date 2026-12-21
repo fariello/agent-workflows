@@ -17,21 +17,21 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: End-to-end runner simulation and whole-Set verification
 
-- [ ] E-01 Create end-to-end runner simulation tests in `tests/test_quick_pipeline_simulation.py` driving a scratch git repository with stubbed host turns (zero live LLM spawns) through the real `runner_shared` queue, state ledger, and worktree lifecycle (`96kuv-bif43 R-08`, `96kuv-bif43 R-09`, `96kuv-bif43 R-10`).
+- [x] E-01 Create end-to-end runner simulation tests in `tests/test_quick_pipeline_simulation.py` driving a scratch git repository with stubbed host turns (zero live LLM spawns) through the real `runner_shared` queue, state ledger, and worktree lifecycle (`96kuv-bif43 R-08`, `96kuv-bif43 R-09`, `96kuv-bif43 R-10`).
   1. Simulate a quick plan created via `aw ipd quick` whose review turn records `review_depth: standard` and approving readiness: assert the plan stops at `reviewed` for normal approval (or standard `--full-auto`), and assert its `review_depth`, event-log workflow history, and review record are unchanged by any quick-pipeline code.
   2. Simulate the Part 2 auto-approval matrix under the resolved 2026-12-12 `OQ-05` Option (a) rule implemented in `21wid-qam78` (`quickpipe.auto_approve_without_full_auto: true` in `.aw/config/project.json` without `--full-auto`, while keeping `--full-auto` unchanged): assert that a qualifying `simple` quick plan with approving readiness and opt-in enabled transitions to `auto-approved` (never `approved`, attributed to `quick-pipeline` rather than `--full-auto`) and emits `ipd-auto-approved` in `events.jsonl`; assert that the same plan when `quickpipe.auto_approve_without_full_auto` is absent or `false` (without `--full-auto`), with `readiness: no-go`, with `review_depth: standard`, without `pipeline: quick`, edited after creation to fail a Section 3.2 rule (for example 3 `E-*` items, an excluded path, or an unresolved `format: v2` metadata-log blocking open question), or under a `.aw/config/project.json` `lifecycle_policy` denying `ipd:reviewed->auto-approved` is NOT auto-approved and remains `reviewed` (and on `lifecycle_policy` denial logs `ipd-auto-approve-refused` and does not re-dispatch `action: execute`).
   3. Simulate a contiguous review-then-execute run (without `--full-auto`, opt-in enabled) on a qualifying `simple` quick plan: assert the run ledger (`state.json` `attempts`) records two distinct attempts (review attempt followed by execution attempt), the execution attempt runs in its own isolated lane worktree (`isolate_worktree`, distinct from the main checkout), and the finalized plan keeps its `.ipd.md` file, event-log workflow history, review record, and `E-*`/`V-*` evidence intact.
   - Depends on: none
   - Expected outcome: End-to-end runner simulation tests verify fallback preservation, every Part 2 opt-in, auto-approval, and refusal branch (including `format: v2` blocking open questions and `lifecycle_policy` denial), separate review/execution ledger attempts, isolated lane worktree execution, and full artifact retention (`96kuv-bif43 R-08`, `96kuv-bif43 R-09`, `96kuv-bif43 R-10`).
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Run whole-Set validation across all Part 1 and Part 2 quick-pipeline test suites, static type checks, repository health checks, and commit path-scoped via `aw commit 47rut-naz27 -- <paths>` (`96kuv-bif43 R-01`, `96kuv-bif43 R-10`).
+- [x] E-02 Run whole-Set validation across all Part 1 and Part 2 quick-pipeline test suites, static type checks, repository health checks, and commit path-scoped via `aw commit 47rut-naz27 -- <paths>` (`96kuv-bif43 R-01`, `96kuv-bif43 R-10`).
   1. Run `python3 -m pytest -v tests/test_quick_pipeline_admission.py tests/test_ipd_quick_cli.py tests/test_plan_bug_release_gate.py tests/test_quick_pipeline_runner.py tests/test_quick_pipeline_simulation.py` (plus `tests/test_ipd_set_approved_by_human.py` only if optional sibling `69xaf-fov13` was reopened and reached `executed`).
   2. Run `python3 -m mypy agent_workflows`, bare `python3 -m pytest`, `aw check release-gates`, `aw attention --check`, and `aw sanitize --agent`.
   3. Confirm every executed child plan in Set `qpipe` (`90bof-xow27`, `39zuj-qah75`, `29mem-vag24`, `21wid-qam78`) executed strictly through the approved-plan lifecycle (`96kuv-bif43 R-01`; optional sibling `69xaf-fov13` was declined per the 2026-12-12 `OQ-03` decision and is retired `not-executed`), and commit `tests/test_quick_pipeline_simulation.py` (plus this plan) via `aw commit 47rut-naz27 -- <paths>`.
   - Depends on: E-01
   - Expected outcome: Combined Set `qpipe` tests, full mypy, bare full pytest, `aw check release-gates`, `aw attention --check`, and `aw sanitize --agent` pass with zero failures, and a clean path-scoped commit lands (`96kuv-bif43 R-01`, `96kuv-bif43 R-10`).
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -91,15 +91,54 @@ No open questions on this plan. Prerequisite child `21wid-qam78` (Order 05) carr
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste full verbose pytest output from `python3 -m pytest -v tests/test_quick_pipeline_simulation.py` showing 0 failures across: (a) `standard`-tier quick plan stopping at `reviewed` with unchanged `review_depth`, workflow history, and review record (`96kuv-bif43 AC-04`), (b) Part 2 auto-approval matrix under resolved `OQ-05` Option (a) covering qualifying `simple` plan with opt-in enabled (`auto-approved`, attributed to `quick-pipeline`, never `approved`), opt-in absent/false without `--full-auto`, `no-go`, `standard` tier, non-quick plan, post-creation Section 3.2 violation (including a `format: v2` metadata-log blocking open question), and `96neb-muh63` `lifecycle_policy` denial (`ipd-auto-approve-refused`, no re-dispatch) (`96kuv-bif43 AC-06`), and (c) contiguous run ledger (`state.json` attempts and worktree path) proving review and execution are separate attempts with execution in its own isolated lane worktree (`96kuv-bif43 AC-07`). Code path: `tests/test_quick_pipeline_simulation.py` (added by E-01) driving `agent_workflows/runner_shared.py`, `agent_workflows/quick_pipeline.py`, and `agent_workflows/config.py`.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -v tests/test_quick_pipeline_simulation.py` (exit 0):
+      ```text
+      6 workers [13 items]
+      .............                                                            [100%]
+      ============================== 13 passed in 4.77s ==============================
+      ```
+    - Per-test verbose run `python3 -m pytest -o addopts="" -v tests/test_quick_pipeline_simulation.py` after committing `tests/test_quick_pipeline_simulation.py` (exit 0):
+      ```text
+      collected 13 items
 
-- [ ] V-02 validates E-02
+      tests/test_quick_pipeline_simulation.py::test_simulation_part2_disqualifying_matrix_remains_reviewed_without_execute[post_creation_v2_blocking_oq-project_cfg7-True-simple-go-pending-approval-None-True] PASSED [  7%]
+      tests/test_quick_pipeline_simulation.py::test_simulation_part2_disqualifying_matrix_remains_reviewed_without_execute[post_creation_3_e_items-project_cfg5-True-simple-go-pending-approval-_mutate_add_three_e_items-False] PASSED [ 15%]
+      tests/test_quick_pipeline_simulation.py::test_simulation_lifecycle_policy_denial_logs_refusal_and_blocks_execute PASSED [ 23%]
+      tests/test_quick_pipeline_simulation.py::test_simulation_part2_qualifying_simple_quick_plan_auto_approves_without_full_auto PASSED [ 30%]
+      tests/test_quick_pipeline_simulation.py::test_simulation_standard_tier_fallback_preserves_depth_history_and_review_record PASSED [ 38%]
+      tests/test_quick_pipeline_simulation.py::test_simulation_full_auto_behavior_unchanged_with_quick_opt_in_disabled PASSED [ 46%]
+      tests/test_quick_pipeline_simulation.py::test_simulation_part2_disqualifying_matrix_remains_reviewed_without_execute[opt_in_false-project_cfg1-True-simple-go-pending-approval-None-False] PASSED [ 53%]
+      tests/test_quick_pipeline_simulation.py::test_simulation_part2_disqualifying_matrix_remains_reviewed_without_execute[readiness_no_go-project_cfg2-True-simple-no-go-None-False] PASSED [ 61%]
+      tests/test_quick_pipeline_simulation.py::test_simulation_part2_disqualifying_matrix_remains_reviewed_without_execute[review_depth_standard-project_cfg3-True-standard-go-pending-approval-None-False] PASSED [ 69%]
+      tests/test_quick_pipeline_simulation.py::test_simulation_contiguous_review_then_execute_ledger_worktree_and_retention PASSED [ 76%]
+      tests/test_quick_pipeline_simulation.py::test_simulation_part2_disqualifying_matrix_remains_reviewed_without_execute[without_pipeline_quick-project_cfg4-False-simple-go-pending-approval-None-False] PASSED [ 84%]
+      tests/test_quick_pipeline_simulation.py::test_simulation_part2_disqualifying_matrix_remains_reviewed_without_execute[post_creation_excluded_path-project_cfg6-True-simple-go-pending-approval-_mutate_add_excluded_scope-False] PASSED [ 92%]
+      tests/test_quick_pipeline_simulation.py::test_simulation_part2_disqualifying_matrix_remains_reviewed_without_execute[opt_in_absent-None-True-simple-go-pending-approval-None-False] PASSED [100%]
+      ============================= 13 passed in 14.04s ==============================
+      ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste outputs and exit codes from the combined Set `qpipe` pytest run (`tests/test_quick_pipeline_admission.py`, `tests/test_ipd_quick_cli.py`, `tests/test_plan_bug_release_gate.py`, `tests/test_quick_pipeline_runner.py`, `tests/test_quick_pipeline_simulation.py`, plus `tests/test_ipd_set_approved_by_human.py` only if `69xaf-fov13` was reopened and executed), `python3 -m mypy agent_workflows` (exit 0), bare `python3 -m pytest` (0 failures), `aw check release-gates` (exit 0), `aw attention --check` (exit 0), `aw sanitize --agent` (clean), and `git show --stat HEAD` confirming only declared `scope_paths` (plus this plan) were committed via `aw commit 47rut-naz27 -- <paths>`.
   - Observed evidence:
-  - Result: pending
+    - Combined Set `qpipe` pytest run (`python3 -m pytest -v tests/test_quick_pipeline_admission.py tests/test_ipd_quick_cli.py tests/test_plan_bug_release_gate.py tests/test_quick_pipeline_runner.py tests/test_quick_pipeline_simulation.py`; optional sibling `69xaf-fov13` remains `not-executed` per 2026-12-12 `OQ-03` decision): exit 0, `188 passed in 9.80s`.
+    - `python3 -m mypy agent_workflows`: exit 0, `Success: no issues found in 249 source files`.
+    - Bare `python3 -m pytest`: exit 0, `3788 passed, 1 skipped, 7 warnings in 26.62s` (`0 unlisted slow tests`, within 30.00s core wall-time budget).
+    - `aw check release-gates`: exit 0, `CONFORMS  84 release-gates checked` (`backlog 19, specs 5, plans 59, releases 1; errors 0, warnings 0, info 0`).
+    - `aw attention --check`: exit 0, `aw attention --check: the view is valid. 4100 items checked, 0 violations.`
+    - `aw sanitize --agent`: exit 0, `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12490,"findings":0,"evidence":["leak-scan"],"next":null}`.
+    - Set `qpipe` child lifecycle audit (`aw show <id6> --history`): `90bof-xow27`, `39zuj-qah75`, `29mem-vag24`, and `21wid-qam78` all moved strictly through `draft -> to-review -> reviewed -> approved -> executed`; optional sibling `69xaf-fov13` moved `draft -> to-review -> reviewed -> not-executed`.
+    - `git show --stat HEAD` after `aw commit 47rut-naz27 -- tests/test_quick_pipeline_simulation.py` (`05425fb6608dcbd13a4bbd1e76c260e0cc983f5d`):
+      ```text
+      commit 05425fb6608dcbd13a4bbd1e76c260e0cc983f5d (HEAD -> aw/lane/47rut-naz27)
+          test(qpipe): add Part 2 runner simulation tests (47rut-naz27)
+       tests/test_quick_pipeline_simulation.py | 1160 +++++++++++++++++++++++++++++++
+       1 file changed, 1160 insertions(+)
+      ```
+  - Result: pass
 
 ## Approval and execution gate
 
