@@ -1,6 +1,6 @@
 ---
 id: 80sud-kik75
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/80sud-kik75.jsonl; use `aw show 80sud-kik75`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set qpipe to implement the quick pipeline for small changes (spec 96kuv-bif43)
@@ -12,6 +12,9 @@ status: approved
 Coordinate five active child Implementation Plan Documents (IPDs) in Set `qpipe` to implement specification `96kuv-bif43` (the quick pipeline for small changes; approved 2026-10-25, currently `implementing`) in two independent parts (optional standalone child `69xaf-fov13` for `OQ-03` was declined by the maintainer on 2026-12-12 and retired `not-executed` on 2026-12-19). Part 1 delivers `Pipeline` metadata, `quickpipe.excluded_paths` configuration, pure Section 3.2 admission rules, and `IPD-M114` lint fallback advisories (`90bof-xow27`), the `aw ipd quick` Command-Line Interface (CLI) verb and `aw ipd scaffold --quick` alias with `backlog.decide_gate_default` (`39zuj-qah75`), and the `check.live-plan-bug-ungated` release-gate check plus Part 1 documentation (`29mem-vag24`). Part 2 delivers runner auto-approval integration through `lifecycle_policy` (`21wid-qam78`) plus end-to-end simulation and whole-Set verification (`47rut-naz27`) once Set `lifepol` executes and the maintainer answers `OQ-05`.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
