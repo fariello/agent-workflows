@@ -1,6 +1,6 @@
 ---
 id: 42nik-xuq14
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/42nik-xuq14.jsonl; use `aw show 42nik-xuq14`; agents read .aw/AGENT_QUICKSTART.md -->
 
