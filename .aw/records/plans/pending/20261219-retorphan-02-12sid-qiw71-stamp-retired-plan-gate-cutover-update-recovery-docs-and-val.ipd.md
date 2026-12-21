@@ -106,6 +106,7 @@ flowchart LR
 
 - Implementation of `--supersedes`, `check.superseded-plan-release-gate-dropped`, `check.ipd-dependency-retired-target`, and `tests/test_retired_plan_orphan_checks.py`: owned by prerequisite sibling child `99xak-miq88`.
   - Carrier: 99xak-miq88
+  - Carrier-Evidence: .aw/records/plans/executed/20261219-retorphan-01-99xak-miq88-add-supersedes-flag-and-checks-for-dropped-release-gates-and.ipd.md
 - Authoring `.aw/system/workflows/plan-review/rejected-plan-recovery.md` and `tests/test_rejected_review_recovery.py`: owned by prerequisite plan `50zuw-hom86`.
   - Carrier: 50zuw-hom86
   - Carrier-Evidence: .aw/records/plans/executed/20261213-revrecover-01-50zuw-hom86-define-and-test-the-manual-recovery-procedure-for-a-rejected.ipd.md
