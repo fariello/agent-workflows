@@ -515,14 +515,45 @@ execution unless `--full-auto` is used.
 
 When R6 recommends a split and S7 writes `no-go`, the runner schedules a split step for the plan.
 
+```mermaid
+flowchart TD
+    Start["R6 recommends split and S7 writes no-go"] --> Gate{"Refusal case or Bound? (Step 1, Step 8)"}
+    Gate -->|Yes| Keep["Preserve original in pending/"]
+    Gate -->|No| Auth["Step 2: Authoring and structural checks"]
+    Auth -->|Fails or edits original| Fail["Step 6: Failure and rollback"]
+    Auth -->|Passes| Cov["Step 4: Coverage map and independent judge"]
+    Cov -->|Not covered / error| Fail
+    Cov -->|Covered + id6/digest match| Graph["Step 3: Graph changes and Step 5: Retirement"]
+    Graph -->|Fails| Fail
+    Graph -->|Succeeds| Queue["Step 7: Report new Set in next actions"]
+```
+
 1. **Refusal case.** If the plan was `approved` when the review began, the runner does not split it.
    The `no-go` and the proposed breakdown stay for a human.
 2. **Authoring.** An agent writes the new plans in full: an orchestrator at Order 00 and children at
    Order 01 and above, under a NEW Set id. Each new plan must pass `aw ipd lint --phase author` with
    no errors, be set to `to-review` with `aw ipd set`, and the orchestrator must pass
-   `aw ipd coverage` before step 4. Scaffold output alone is
+   `aw ipd coverage` before step 4 (Coverage). Scaffold output alone is
    not enough, because scaffolded plans carry `TODO` placeholders and
    `- Item-Dependencies: unresolved`.
+
+   The new orchestrator must carry a `## Split coverage` table placed after
+   `## Cross-IPD validation` and before `## Deferred / out of scope (with reason)`. The table must
+   contain one row per original `E-*` item, `## Deferred / out of scope (with reason)` row, and open
+   question with status `open` or `deferred` (including metadata-log `format: v2` questions). Each
+   row's `Disposition` must be either:
+   - `covered`, naming a replacement child id6 in `Carrier` and one or more comma-separated `E-*`
+     ids present in that child in `Replacement item`; or
+   - `deferred`, which is allowed only for an original deferred row or live open question and only
+     when it keeps the disposition the original already had: the same `Carrier` id6 set when the
+     original named a `Carrier`, or `Carrier` `-` when the original carried only `Carrier-Declined`
+     or `Carrier-Evidence`.
+
+   Re-homing an obligation to another carrier, marking a carrier-less row `deferred`, marking an
+   `E-*` item `deferred`, or using any other disposition (such as `declined` or `dropped`) is
+   refused as a scope reduction requiring a human. The authoring agent must not modify the original
+   plan file or the original's metadata log (`.aw/records/meta/<id6>.jsonl`); if either changes,
+   the split fails and rolls back.
 3. **Graph changes.** In the same transaction:
    - The new plans take the original's `From-Backlog`, `From-Spec`, and `Blocks-Release` values, and
      those fields are removed from the original. Otherwise the superseded original stays a carrier
@@ -530,22 +561,53 @@ When R6 recommends a split and S7 writes `no-go`, the runner schedules a split s
      (`agent_workflows/check_engine.py::_carrier_is_executed`).
    - Every other plan whose `- Item-Dependencies:` names the original is changed to name the new
      orchestrator.
-   - The original's prerequisites move to the child plans that need them.
-4. **Retirement.** The original moves to `.aw/records/plans/superseded/` through the existing tooled
+   - Every child plan must carry every one of the original's `item_dependencies` edges with the same
+     condition, normalized target type, status, and target id6 before any graph mutation runs. A
+     child with no listed dependencies fails for every original edge, and an edge to the same target
+     under a different condition does not count.
+4. **Coverage.** Coverage runs after Authoring validation (step 2) and before the
+   graph-changes-and-retirement transaction (steps 3 and 5) mutates any record. The runner checks
+   the `## Split coverage` map against the original's pre-authoring text and metadata-log open
+   questions. It then asks an independent, session-free model turn (on an excerpt built from the
+   same obligation inventory, including metadata-log `format: v2` questions, bounded to 100,000
+   characters and 100,000 UTF-8 bytes) whether the replacement Set as a whole requires every
+   outcome, constraint, and deferral of the original, with `QUOTE:` lines grounded strictly against
+   the `ORIGINAL PLAN` part (`original_part`). The runner retires the original only when the answer
+   is `covered`, the original's SHA-256 digest still matches, and the evidence's `original_id6`
+   matches the target original. An `uncovered` answer with grounded quotes, an `unknown` answer, a
+   judge that could not be reached after the run's retry budget (`could-not-ask`), an excerpt over
+   the 100,000-character or 100,000-UTF-8-byte limit, a host with no session-free turn (today `kiro`
+   and `codex`), and missing, mismatched-`original_id6`, or stale evidence all preserve the
+   original. No flag overrides this gate. A narrower replacement is a human decision made outside
+   the automatic split. `aw ipd lint`, `aw ipd set to-review`, and `aw ipd coverage` on the new
+   orchestrator prove structure and the new Set's internal coverage only; they are not evidence that
+   the original plan is covered.
+5. **Retirement.** The original moves to `.aw/records/plans/superseded/` through the existing tooled
    setter, `aw ipd set superseded <id6> -m "split into Set <new-setid>"`. That setter already
    relocates the file, appends the history entry, and updates the original Set's orchestrator history
    (`agent_workflows/status_set.py`, the block commented "When a child plan is retired"; verified by
    a `--dry-run` at spec review). It does not write the `RETIRED YYYY-MM-DD: ...` header that
    `.aw/records/plans/README.md` asks for; Order 06 makes the split write that header (or makes the
    setter write it) so the successor Set is named in the plan body, not only in history.
-5. **Failure.** If step 2 or 3 fails, the new files are deleted and the original stays in
-   `pending/`.
-6. **Queue.** Under spec `76hik-sih74` Section 2.6, new plans never join a run already in progress. The
+6. **Failure.** If step 2, 3, 4, or 5 fails, the new files are deleted and the original stays in
+   `pending/`. The original keeps its location in `pending/`, its metadata log bytes,
+   `From-Backlog`, `From-Spec`, `Blocks-Release`, and dependency edges, and other plans' edges to
+   it are unchanged.
+7. **Queue.** Under spec `76hik-sih74` Section 2.6, new plans never join a run already in progress. The
    new plans are reported as next actions and reviewed in the next run.
-7. **Bound.** A plan created by a split cannot itself be split automatically.
+8. **Bound.** A plan created by a split cannot itself be split automatically.
 
 Under spec `45xew-rij49`, the field changes in step 3 are writes through the metadata API instead of
 text edits (Section 12).
+
+To verify semantic split coverage and obligation mapping, a reviewer reads five shipped records:
+the `review-split-coverage-judged` event in the run's `events.jsonl` carrying the
+`SplitCoverageEvidence` fields (`answer`, `original_id6`, `original_digest`, `host`, `detail`,
+`quotes`, `mapping`); the `review-split-completed` and `review-split-failed` events in
+`events.jsonl` each carrying `coverage_mapping`; `attempt["review_split_coverage"]` and
+`attempt["review_split_coverage_mapping"]` in run state; the `## Split coverage` table on the new
+orchestrator; and the durable `split coverage of <original-id6>` note in the new orchestrator's
+metadata log (`aw show <id6> --history`).
 
 ## 11. Code citations
 
@@ -772,6 +834,18 @@ its evidence is pasted test output that names the fixture and the observed resul
   score, run-to-run spread, judge disagreement and self-scoring, and the MD-20 gate decision under
   Section 13.5. If the sized run is run, the report also records its sample-size calculation and
   result. Evidence: the research report's path and decision lines. (G4)
+- AC-18: A split whose replacement omits an original `E-*` item, maps it to no child `E-*` item,
+  re-homes an original deferral to another carrier, or modifies the original plan file or its
+  metadata log during authoring is refused before any record changes. The original stays in
+  `pending/` with its links, and the new files are deleted. A split whose map (including Carrier
+  `-` for declined-only or evidence-only original deferrals) and judgment both report `covered`
+  retires the original. (Section 10, steps 2 and 4)
+- AC-19: A split is refused, and the original preserved, when the coverage judge answers
+  `uncovered`, `unknown`, or `could-not-ask`, when the evidence is missing or names a different
+  `original_id6`, and when the original changed after the judgment. (Section 10, step 4)
+- AC-20: A split is refused when a child carries an original prerequisite under a weaker condition to
+  the same target, or when any one of several children lacks it. A split where every child carries
+  the exact edge proceeds. (Section 10, step 3)
 
 ## 15. Work breakdown (proposed Set `revsteps`)
 
