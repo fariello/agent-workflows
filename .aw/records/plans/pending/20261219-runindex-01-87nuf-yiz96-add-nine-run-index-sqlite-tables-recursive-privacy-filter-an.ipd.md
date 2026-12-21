@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: SQLite run-table schema and `artifact_meta` boundary
 
-- [ ] E-01 Register all nine run tables, their indexes, a monotonic `LOADER_VERSION` bump (`"log_v8"` from `"log_v7"`, or `"log_v<N+1>"` if already advanced), and lazy `run_index` entry points in `agent_workflows/artifact_meta.py` (`54kat-nex28 G1`, `54kat-nex28 R-02`, `54kat-nex28 R-03`).
+- [x] E-01 Register all nine run tables, their indexes, a monotonic `LOADER_VERSION` bump (`"log_v8"` from `"log_v7"`, or `"log_v<N+1>"` if already advanced), and lazy `run_index` entry points in `agent_workflows/artifact_meta.py` (`54kat-nex28 G1`, `54kat-nex28 R-02`, `54kat-nex28 R-03`).
   1. Add the nine table names (`attempts`, `run_events`, `run_files`, `run_items`, `run_outcomes`, `run_questions`, `run_telemetry`, `runs`, `turn_steps`) to `CACHE_TABLES_4_5A` in sorted order (increasing the table count from 31 to 40) and add a `RUN_INDEX_TABLES` constant tuple listing those nine table names.
   2. Bump `LOADER_VERSION` monotonically by 1 from `HEAD`'s current version (`"log_v7"` to `"log_v8"`, or `"log_v8"` to `"log_v9"` if concurrent reviewed plan `99dob-kab27` has already landed) with a module comment explaining that this version adds the nine local run-index tables and indexes so `compute_schema_hash` rebuilds pre-existing `.aw/state/index.db` caches automatically.
   3. Add `CREATE TABLE IF NOT EXISTS` statements in `generate_schema` for all nine tables with exact column names, types, and primary keys matching `54kat-nex28` Sections 5.1 and 5.2, including the `45xew-rij49` Section 4.5c source-key renames (`plan_role`, `set_id`, `order_nn`, `lane_id`, `prompt_digest`), `extra_json` on the eight structured-record tables (`payload_json` on `run_events`), and fixed columns only on `run_files`. Add indexes: `idx_run_items_id6` on `run_items(id6)`, `idx_attempts_id6` on `attempts(id6)`, `idx_attempts_run_attempt` on `attempts(run_id, attempt_no)`, `idx_run_events_id6` on `run_events(id6)`, `idx_run_questions_id6` on `run_questions(id6)`, and `idx_turn_steps_join` on `turn_steps(run_id, item_position, attempt_no, turn_role, turn_index)`.
@@ -25,11 +25,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Add `_run_index = _lazy_module("agent_workflows.run_index")` and thin delegation helpers `refresh_run_index` and `join_event_attempt` on `artifact_meta.py` so `artifact_meta` never imports `runner_shared` at module import time (`54kat-nex28 R-02`).
   - Depends on: none
   - Expected outcome: `artifact_meta.generate_schema()` defines all 40 tables and run-index indexes, `LOADER_VERSION` advances monotonically (`>= 8`), and importing `artifact_meta` creates no cycle with `runner_shared`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Privacy boundary, read-only discovery, and fingerprinting
 
-- [ ] E-02 Create `agent_workflows/run_index.py` with the recursive privacy filter, path relativizer, read-only `runs_root` discovery, and deterministic run-index fingerprinting (`54kat-nex28 G2`, `54kat-nex28 G3`, `54kat-nex28 G4`, `54kat-nex28 R-01`, `54kat-nex28 R-04`, `54kat-nex28 R-07`).
+- [x] E-02 Create `agent_workflows/run_index.py` with the recursive privacy filter, path relativizer, read-only `runs_root` discovery, and deterministic run-index fingerprinting (`54kat-nex28 G2`, `54kat-nex28 G3`, `54kat-nex28 G4`, `54kat-nex28 R-01`, `54kat-nex28 R-04`, `54kat-nex28 R-07`).
   1. Define `RUN_READER_VERSION = "1.0.0"` and typed result containers `IncompleteRun(run_id, reason)`, `RunIndexRefreshResult(runs_indexed, runs_root, coverage_status, incomplete_runs, refreshed_runs, skipped_runs, deleted_runs, reset_triggered)`, and `AttemptJoinResult(run_id, attempt, item_position, rows, ambiguous, ambiguity_reason, runs_indexed, runs_root, coverage_status, incomplete_runs)`.
   2. Implement `resolve_runs_root(repo_root, runs_root=None)` by delegating to `runner_shared.state_root(repo_root)` when `runs_root` is `None`, honoring `records_backend` (`repository`, `companion`, or `home`). Implement `discover_run_dirs(runs_root, repo_root=None)` so that when `runs_root` does not exist it returns empty without creating any directory; when `runs_root` exists it enumerates direct child directories, skips any directory where `runner_shared.path_is_within_analytics(child, repo_root)` is true OR `child.name == runner_shared.ANALYTICS_DIRNAME` (covering `<runs_root>/analytics/`, `analytics/cache/`, and `analytics/snapshots/run-*` even when an explicit `runs_root` is not named `"runs"`), never descends into `analytics/`, checks `state.json` explicitly with `OSError`/`PermissionError` handling (rather than letting `Path.is_file()` swallow unreadable run directories so unreadable candidates surface in `incomplete_runs`), and never creates, modifies, or deletes any file or lock under `runs_root`.
   3. Implement `run_index_relevant_files(run_dir)` and `compute_source_fingerprint(run_dir, *, run_reader_version=RUN_READER_VERSION)` following `run_analytics_cache.source_fingerprint`: hash a canonical sorted JSON payload containing `run_reader_version`, `is_terminal` (from `run_analytics_cache.run_is_terminal(run_dir)`), and sorted `(rel_path, size, mtime_ns)` entries for the union of all structured inputs (`state.json`, `events.jsonl`, `manifest.json`, `outcomes/*.json`, `telemetry/*.jsonl`, `telemetry.jsonl`, `questions/*.json`, `answers/*.json`, `collections/*.json`) and all uncopied text files indexed into `run_files` (including `sessions/`, `prompts/`, and top-level or lane markdown reports), explicitly ignoring `driver.lock` and any path within `analytics/`.
@@ -39,11 +39,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Build a per-refresh privacy detector context once (avoiding repeated subprocesses or sibling-directory false positives from `leak_sanitizer.derive_warn_tokens`) using `leak_sanitizer.HOME_PATH_RULES`, current username/`Path.home().name` (length >= 3 and not in `leak_sanitizer._GENERIC_DERIVED_TOKENS`), and local hostname tokens (`socket.gethostname()`, short hostname label, and `leak_sanitizer._cached_getfqdn()`), and scrub or drop any string value containing the local username, a home-directory prefix, or a local hostname so bare hostnames, usernames, and external paths never reach SQLite.
   - Depends on: E-01
   - Expected outcome: `run_index.py` resolves `runs_root` read-only, skips `analytics/` under both canonical and custom roots, surfaces unreadable run directories, computes deterministic fingerprints covering all nine tables' inputs, and recursively removes every excluded privacy class including `set_sessions` and `session_turn_counts`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Core extractors, atomic refresh, and ambiguous-join reporting
 
-- [ ] E-03 Implement the core five table extractors (`runs`, `run_items`, `attempts`, `run_events`, `run_files`), atomic incremental `refresh_run_index`, and `join_event_attempt` in `agent_workflows/run_index.py` (`54kat-nex28 R-02`, `54kat-nex28 R-03`, `54kat-nex28 R-04`, `54kat-nex28 R-05`, `54kat-nex28 R-06`).
+- [x] E-03 Implement the core five table extractors (`runs`, `run_items`, `attempts`, `run_events`, `run_files`), atomic incremental `refresh_run_index`, and `join_event_attempt` in `agent_workflows/run_index.py` (`54kat-nex28 R-02`, `54kat-nex28 R-03`, `54kat-nex28 R-04`, `54kat-nex28 R-05`, `54kat-nex28 R-06`).
   1. Reuse existing readers (`runner_shared.load_state`, `run_analytics_sources.driver_generation`, `run_analytics_sources.iter_event_lines`, `run_analytics_cache.run_is_terminal`, `lane_containment.item_slug`, `lane_containment.collection_receipt_path`) rather than writing a second parser. Record `runs.driver` from `driver_generation(state)` (`NULL` when absent or `unknown` on older runs), and map `driver.id` or `driver.path` basename to `runs.host` across `oc`/`oc_runipd`/`runipd`/`ipdrunner` -> `"oc"`, `agy`/`agy_runipd` -> `"agy"`, `kiro`/`kiro_runipd` -> `"kiro"`, `codex`/`codex_runipd` -> `"codex"`, and future registered hosts (`<host>_runipd` -> `<host>`), keeping `driver_sha256` and never storing `driver.path`. Accept both canonical `id10` and legacy 6-character `id6` values via `artifact_core.is_valid_artifact_id`.
   2. Implement table extractors:
      - `runs`: extract all named columns from `state.json` and `manifest.json` (`manifest_sha256` from `state.json` or SHA-256 of `manifest.json`), `terminal = 1 if run_is_terminal else 0`, `source_fingerprint`, and remaining filtered structured keys in `extra_json`.
@@ -61,11 +61,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. Implement `join_event_attempt(conn, run_id, attempt, *, item_position=None, runs_root=None)` (`54kat-nex28 R-06`): when `item_position` is provided, return the exact `(run_id, item_position, attempt_no)` row; when `item_position` is omitted and multiple queue positions in `run_id` have `attempt_no == attempt`, return all matching rows ordered by `item_position` with `ambiguous=True` and an explicit `ambiguity_reason` naming the matching positions and `id6` values, never picking one by row order or inventing an `item_position`.
   - Depends on: E-02
   - Expected outcome: `refresh_run_index` indexes core run tables atomically, isolates damaged or live runs without blocking or committing broken terminal rows, handles root changes and deletions cleanly, and `join_event_attempt` surfaces ambiguous joins explicitly.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Core tests and existing schema-count updates
 
-- [ ] E-04 Update the four existing `CACHE_TABLES_4_5A` length assertions and add `tests/test_run_index_core.py` (`54kat-nex28 R-01`, `54kat-nex28 R-03`, `54kat-nex28 R-04`, `54kat-nex28 R-05`, `54kat-nex28 R-06`, `54kat-nex28 R-07`).
+- [x] E-04 Update the four existing `CACHE_TABLES_4_5A` length assertions and add `tests/test_run_index_core.py` (`54kat-nex28 R-01`, `54kat-nex28 R-03`, `54kat-nex28 R-04`, `54kat-nex28 R-05`, `54kat-nex28 R-06`, `54kat-nex28 R-07`).
   1. Update `assert len(meta.CACHE_TABLES_4_5A) == 31` to `40` in `tests/test_artifact_meta_cache.py`, `tests/test_artifact_meta_body_cache.py`, `tests/test_artifact_meta_read.py`, and `tests/test_open_questions_index.py`, and add a pre-run-index (`log_v7` / prior version) to current `LOADER_VERSION` (`>= 8`) auto-rebuild test in `tests/test_artifact_meta_cache.py` confirming all nine run tables are created cleanly.
   2. Create `tests/test_run_index_core.py` (marked `pytestmark = pytest.mark.core`) with behavioral tests covering:
      - Multi-host fixture indexing (`oc`/`oc_runipd`, legacy `runipd`/`ipdrunner`, `agy`/`agy_runipd`, `kiro`/`kiro_runipd`, `codex`/`codex_runipd`) with both canonical `id10` and legacy 6-character `id6` artifact IDs, dict-shaped `attempts.host_posture`, verifying `runs`, `run_items`, `attempts` (with `collections/` under `extra_json.collection`), `run_events`, and `run_files`, source-key renames (`plan_role`, `set_id`, `order_nn`, `lane_id`, `prompt_digest`), and preserved historical legacy `item_status`/`disposition` tokens.
@@ -76,16 +76,16 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Freshness, deletion, root switch, version bump, and isolation: modify `manifest.json`, `collections/`, `questions/`, `answers/`, session log, and prompt file individually and prove each invalidates `source_fingerprint` and refreshes the run while an unchanged terminal run is skipped; hold a live `platform_lock` on `driver.lock` for a non-terminal run and prove refresh re-indexes without blocking; delete a run directory and prove its rows vanish from all nine tables; switch `runs_root` to a second directory containing a colliding `run_id` and bump `run_reader_version` and prove all prior rows clear before re-indexing; seed a malformed JSON `state.json` and a truncated `events.jsonl` line beside healthy sibling runs and prove only the damaged runs appear in `incomplete_runs`, healthy runs index cleanly, and a subsequent refresh re-attempts the damaged runs (succeeding once repaired).
   - Depends on: E-03
   - Expected outcome: all updated cache tests and all new core run-index tests pass and fail when any corresponding requirement is broken.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run targeted tests, type checks, full core suite, leak sanitizer, and commit path-scoped.
+- [x] E-05 Run targeted tests, type checks, full core suite, leak sanitizer, and commit path-scoped.
   1. Run `python3 -m pytest -o addopts="" -q -n auto tests/test_run_index_core.py tests/test_artifact_meta_cache.py tests/test_artifact_meta_body_cache.py tests/test_artifact_meta_read.py tests/test_open_questions_index.py`.
   2. Run `python3 -m mypy agent_workflows/artifact_meta.py agent_workflows/run_index.py`.
   3. Run bare `python3 -m pytest` and `aw sanitize --agent`.
   4. Verify `git diff --cached --name-only` and commit only this plan's declared scope paths plus this plan through `aw commit 87nuf-yiz96 -- <paths>`.
   - Depends on: E-04
   - Expected outcome: all test suites, mypy, and the sanitizer pass cleanly, and one path-scoped commit lands.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -185,30 +185,55 @@ flowchart TD
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_artifact_meta_cache.py` confirming `LOADER_VERSION` advanced monotonically (`>= 8`, `"log_v8"` from `"log_v7"`), all 40 tables in `CACHE_TABLES_4_5A` (including all nine run tables) exist in `sqlite_master` with expected columns and indexes, and upgrading an existing pre-run-index (`log_v7` or prior) `index.db` rebuilds cleanly with all nine run tables present (`54kat-nex28 AC-01`, `54kat-nex28 AC-08`). Also paste output of `python3 -c "import agent_workflows.artifact_meta, agent_workflows.runner_shared; print('ok')"` proving zero import cycle.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -o addopts="" -v tests/test_artifact_meta_cache.py -k log_v7_cache_rebuilds_automatically_to_log_v8`:
+      `tests/test_artifact_meta_cache.py::test_log_v7_cache_rebuilds_automatically_to_log_v8_with_run_index_tables PASSED [100%]`
+      `1 passed, 26 deselected in 0.20s`
+    - `python3 -c "import agent_workflows.artifact_meta, agent_workflows.runner_shared; print('ok')"`:
+      `ok`
+    - `python3 -c "import sys, agent_workflows.artifact_meta; assert 'agent_workflows.runner_shared' not in sys.modules; assert 'agent_workflows.run_index' not in sys.modules; import agent_workflows.runner_shared; print('clean boundary ok')"`:
+      `clean boundary ok`
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_run_index_core.py` proving: (a) byte-for-byte and `mtime_ns` snapshot equality before and after indexing under `runs_root` (zero created, modified, or deleted files, including on an absent `runs_root`); (b) `analytics/`, `analytics/cache/`, and `analytics/snapshots/run-*` directories are skipped under both canonical and custom `runs_root` names with zero rows and zero `incomplete_runs` warnings (`54kat-nex28 AC-01`); and (c) recursive privacy filtering strips forbidden keys (including `set_sessions`, `session_turn_counts`, `session_id`, `verify_session_id`, `argv`, and prompt keys), local username/hostname, and external paths while relativizing in-tree paths.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -o addopts="" -v tests/test_run_index_core.py`:
+      `tests/test_run_index_core.py::test_read_only_guarantee_on_existing_and_absent_runs_root PASSED [ 33%]`
+      `tests/test_run_index_core.py::test_recursive_privacy_filtering_and_path_relativization PASSED [ 66%]`
+      `tests/test_run_index_core.py::test_reserved_analytics_subtree_skipped_under_canonical_and_custom_roots PASSED [ 83%]`
+      `6 passed in 0.90s`
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste pytest output from `tests/test_run_index_core.py` proving: (a) multi-host (`oc` including legacy `runipd`/`ipdrunner`, `agy`, `kiro`, `codex`), dict-shaped `host_posture`, and `id10`/legacy `id6` indexing populates `runs`, `run_items`, `attempts` (with `extra_json.collection`), `run_events`, and `run_files` with source-key renames and verbatim legacy status tokens (`54kat-nex28 AC-01`); (b) duplicate `id6` queue positions keep distinct `item_position` and attempt 1, mismatched explicit `attempts.id6` is caught, and `join_event_attempt` without `item_position` returns all matching rows with `ambiguous=True` (`54kat-nex28 AC-02`); and (c) fingerprint invalidation on `manifest.json`/`collections/`/`questions/`/`answers/`/session/prompt edits, terminal skip, non-terminal re-index under held `driver.lock` without blocking, deleted-run cleanup, `runs_root` switch and `run_reader_version` bump reset with colliding `run_id`, and `incomplete_runs` isolation of malformed `state.json` and truncated `events.jsonl` beside healthy siblings with re-attempt on subsequent refresh (`54kat-nex28 AC-03`).
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -o addopts="" -v tests/test_run_index_core.py`:
+      `tests/test_run_index_core.py::test_duplicate_id6_queue_positions_mismatched_attempt_id6_and_ambiguous_join PASSED [ 16%]`
+      `tests/test_run_index_core.py::test_multi_host_core_tables_renames_legacy_tokens_and_collections PASSED [ 50%]`
+      `tests/test_run_index_core.py::test_freshness_live_lock_deletion_root_switch_version_bump_and_isolation PASSED [100%]`
+      `6 passed in 0.90s`
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste pytest output showing all tests in `tests/test_artifact_meta_cache.py`, `tests/test_artifact_meta_body_cache.py`, `tests/test_artifact_meta_read.py`, `tests/test_open_questions_index.py`, and `tests/test_run_index_core.py` passing (`54kat-nex28 AC-01`, `54kat-nex28 AC-02`, `54kat-nex28 AC-03`).
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -o addopts="" -q -n auto tests/test_run_index_core.py tests/test_artifact_meta_cache.py tests/test_artifact_meta_body_cache.py tests/test_artifact_meta_read.py tests/test_open_questions_index.py`:
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `80 passed in 3.42s`
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste final summary lines of the targeted pytest run, `python3 -m mypy agent_workflows/artifact_meta.py agent_workflows/run_index.py`, bare `python3 -m pytest`, `aw sanitize --agent`, and `git diff --cached --name-only` recorded before `aw commit 87nuf-yiz96`.
   - Observed evidence:
-  - Result: pending
+    - Targeted pytest: `80 passed in 3.42s` (exit 0).
+    - `python3 -m mypy agent_workflows/artifact_meta.py agent_workflows/run_index.py`: `Success: no issues found in 2 source files` (exit 0).
+    - Bare `python3 -m pytest`: `3672 passed, 1 skipped, 7 warnings in 21.92s` (exit 0; core tier under 30.00s budget).
+    - `aw sanitize --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12365,"findings":0,"evidence":["leak-scan"],"next":null}` (exit 0).
+    - `git diff --cached --name-only`: `(index empty before aw commit)` — committed path-scoped via `aw commit 87nuf-yiz96 -- agent_workflows/artifact_meta.py agent_workflows/run_index.py tests/test_run_index_core.py tests/test_artifact_meta_cache.py tests/test_artifact_meta_body_cache.py tests/test_artifact_meta_read.py tests/test_open_questions_index.py .aw/records/plans/pending/20261219-runindex-01-87nuf-yiz96-add-nine-run-index-sqlite-tables-recursive-privacy-filter-an.ipd.md`.
+  - Result: pass
 
 ## Approval and execution gate
 

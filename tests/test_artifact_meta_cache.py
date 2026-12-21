@@ -1188,7 +1188,7 @@ def test_log_v6_cache_rebuilds_automatically_to_log_v7_with_declared_id6(
 
     assert meta.LOADER_VERSION.startswith("log_v")
     assert int(meta.LOADER_VERSION.removeprefix("log_v")) >= 7
-    assert len(meta.CACHE_TABLES_4_5A) == 31
+    assert len(meta.CACHE_TABLES_4_5A) == 40
 
     records_root = tmp_path / "repo" / ".aw" / "records"
     state_root = tmp_path / "repo" / ".aw" / "state"
@@ -1436,3 +1436,222 @@ def test_query_record_files_preserves_collisions_validates_roles_and_forces_fres
         # With force_freshness=True, check_freshness runs and observes the new declared_id6.
         forced_read = meta.query_record_files(project_context=ctx, force_freshness=True)
         assert [e.declared_id6 for e in forced_read] == ["11bab-bob11", "22dad-dod22"]
+
+
+# --------------------------------------------------------------------------------------
+# IPD 87nuf-yiz96: Nine run-index SQLite tables, indexes, and log_v7 -> log_v8 rebuild
+# --------------------------------------------------------------------------------------
+
+
+def test_log_v7_cache_rebuilds_automatically_to_log_v8_with_run_index_tables(
+    tmp_path: Path,
+):
+    import hashlib
+    import json
+
+    assert meta.LOADER_VERSION.startswith("log_v")
+    assert int(meta.LOADER_VERSION.removeprefix("log_v")) >= 8
+    assert len(meta.CACHE_TABLES_4_5A) == 40
+    assert list(meta.CACHE_TABLES_4_5A) == sorted(meta.CACHE_TABLES_4_5A)
+    expected_run_tables = (
+        "attempts",
+        "run_events",
+        "run_files",
+        "run_items",
+        "run_outcomes",
+        "run_questions",
+        "run_telemetry",
+        "runs",
+        "turn_steps",
+    )
+    assert meta.RUN_INDEX_TABLES == expected_run_tables
+    for tbl in expected_run_tables:
+        assert tbl in meta.CACHE_TABLES_4_5A
+
+    records_root = tmp_path / "repo" / ".aw" / "records"
+    state_root = tmp_path / "repo" / ".aw" / "state"
+    records_root.mkdir(parents=True)
+    state_root.mkdir(parents=True)
+
+    items = []
+    for t in sorted(meta.REGISTRY.keys()):
+        field_items = []
+        for f in sorted(meta.REGISTRY[t].keys()):
+            fdef = meta.REGISTRY[t][f]
+            vals = sorted(list(fdef.allowed_values)) if fdef.allowed_values else []
+            field_items.append((f, fdef.value_type, fdef.ownership, vals))
+        items.append((t, field_items))
+    log_v7_hash = hashlib.sha256(
+        json.dumps(
+            {"version": meta.LAYOUT_VERSION, "loader": "log_v7", "registry": items},
+            sort_keys=True,
+        ).encode("utf-8")
+    ).hexdigest()
+
+    # Build a synthetic pre-run-index log_v7 index.db without the nine run tables.
+    db_file = state_root / "index.db"
+    conn1 = sqlite3.connect(str(db_file))
+    try:
+        conn1.executescript(
+            """
+            CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
+            CREATE TABLE artifacts (id6 TEXT PRIMARY KEY);
+            """
+        )
+        conn1.execute(
+            "INSERT INTO meta (key, value) VALUES ('schema_hash', ?)",
+            (log_v7_hash,),
+        )
+        conn1.commit()
+        before_tables = {
+            r[0]
+            for r in conn1.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+        }
+        for tbl in expected_run_tables:
+            assert tbl not in before_tables
+    finally:
+        conn1.close()
+
+    # Re-opening must rebuild automatically with all 40 tables, 9 run tables, and 6 run indexes.
+    conn2 = meta.open_cache(records_root, state_root)
+    try:
+        after_tables = sorted(
+            r[0]
+            for r in conn2.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+            if not r[0].startswith("sqlite_")
+        )
+        assert after_tables == sorted(meta.CACHE_TABLES_4_5A)
+        assert len(after_tables) == 40
+
+        indexes = {
+            r[0]
+            for r in conn2.execute(
+                "SELECT name FROM sqlite_master WHERE type='index'"
+            ).fetchall()
+            if r[0] and not r[0].startswith("sqlite_")
+        }
+        expected_run_indexes = {
+            "idx_run_items_id6",
+            "idx_attempts_id6",
+            "idx_attempts_run_attempt",
+            "idx_run_events_id6",
+            "idx_run_questions_id6",
+            "idx_turn_steps_join",
+        }
+        assert expected_run_indexes.issubset(indexes)
+
+        # Spot-check key columns and 4.5c renames across all nine run tables.
+        expected_cols = {
+            "runs": {
+                "run_id",
+                "host",
+                "driver",
+                "driver_sha256",
+                "terminal",
+                "source_fingerprint",
+                "options_json",
+                "extra_json",
+            },
+            "run_items": {
+                "run_id",
+                "position",
+                "id6",
+                "item_status",
+                "plan_role",
+                "set_id",
+                "order_nn",
+                "extra_json",
+            },
+            "attempts": {
+                "run_id",
+                "item_position",
+                "attempt_no",
+                "id6",
+                "lane_id",
+                "host_posture",
+                "prompt_digest",
+                "disposition",
+                "extra_json",
+            },
+            "turn_steps": {
+                "run_id",
+                "item_position",
+                "attempt_no",
+                "turn_role",
+                "turn_index",
+                "step_index",
+                "cost_amount",
+                "cost_currency",
+                "item_id",
+                "extra_json",
+            },
+            "run_events": {
+                "run_id",
+                "ordinal",
+                "at",
+                "event",
+                "id6",
+                "position",
+                "payload_json",
+            },
+            "run_outcomes": {
+                "run_id",
+                "item_position",
+                "attempt_no",
+                "outcome_role",
+                "summary_digest",
+                "extra_json",
+            },
+            "run_questions": {
+                "run_id",
+                "question_id",
+                "item_position",
+                "id6",
+                "status",
+                "gates_verdict",
+                "extra_json",
+            },
+            "run_telemetry": {
+                "run_id",
+                "execution_id",
+                "event_kind",
+                "phase",
+                "cpu_seconds",
+                "rss_bytes",
+                "extra_json",
+            },
+            "run_files": {
+                "run_id",
+                "rel_path",
+                "file_role",
+                "size",
+                "content_digest",
+            },
+        }
+        for tbl, cols in expected_cols.items():
+            actual_cols = {
+                r[1] for r in conn2.execute(f"PRAGMA table_info({tbl})").fetchall()
+            }
+            assert cols.issubset(actual_cols), f"{tbl} missing {cols - actual_cols}"
+        # run_files carries fixed columns only (no extra_json).
+        run_files_cols = {
+            r[1] for r in conn2.execute("PRAGMA table_info(run_files)").fetchall()
+        }
+        assert run_files_cols == {
+            "run_id",
+            "rel_path",
+            "file_role",
+            "size",
+            "content_digest",
+        }
+
+        meta_rows = dict(conn2.execute("SELECT key, value FROM meta").fetchall())
+        assert meta_rows["schema_hash"] == meta.compute_schema_hash()
+        assert meta_rows["runs_root"] == ""
+        assert meta_rows["run_reader_version"] == meta.RUN_READER_VERSION
+    finally:
+        conn2.close()

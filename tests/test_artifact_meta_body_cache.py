@@ -113,7 +113,7 @@ def test_schema_tables_indexes_and_loader_version(tmp_path: Path) -> None:
     records_root.mkdir()
     assert meta.LOADER_VERSION.startswith("log_v")
     assert int(meta.LOADER_VERSION.removeprefix("log_v")) >= 2
-    assert len(meta.CACHE_TABLES_4_5A) == 31
+    assert len(meta.CACHE_TABLES_4_5A) == 40
     for tbl in (
         "body_metrics",
         "open_questions",

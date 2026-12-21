@@ -63,6 +63,7 @@ if TYPE_CHECKING:
     from agent_workflows import research_contract as _res_contract
     from agent_workflows import research_index as _res_index
     from agent_workflows import review_findings as _rev_findings
+    from agent_workflows import run_index as _run_index
 else:
     from agent_workflows._lazy import lazy_module as _lazy_module
 
@@ -78,6 +79,7 @@ else:
     _res_contract = _lazy_module("agent_workflows.research_contract")
     _res_index = _lazy_module("agent_workflows.research_index")
     _rev_findings = _lazy_module("agent_workflows.review_findings")
+    _run_index = _lazy_module("agent_workflows.run_index")
 
 # --------------------------------------------------------------------------------------
 # 1. Field Registry and Constants (E-01, E-18, 4.2c, 4.5c)
@@ -3208,13 +3210,32 @@ LAYOUT_VERSION = "layout_v1"
 #: for `artifact` and `walkthrough` rows so `query_record_files` preserves multi-file `id6`
 #: collisions and keeps declared IDs separate from filename-only fallback IDs; rebuilds
 #: pre-existing caches automatically via `compute_schema_hash`.
-LOADER_VERSION = "log_v7"
+#: "log_v8" (87nuf-yiz96): adds the nine read-only local run-index tables (`runs`, `run_items`,
+#: `attempts`, `run_events`, `run_outcomes`, `run_questions`, `run_telemetry`, `turn_steps`,
+#: `run_files`) and their six indexes from specification `54kat-nex28`, so `compute_schema_hash`
+#: rebuilds pre-existing `.aw/state/index.db` caches automatically.
+LOADER_VERSION = "log_v8"
 
-# The cache table set (4.5a core + 68guy-yox20 body/citation/staleness + 93gim-xeb44 open_questions): 31 tables
+RUN_READER_VERSION = "1.0.0"
+
+RUN_INDEX_TABLES: Tuple[str, ...] = (
+    "attempts",
+    "run_events",
+    "run_files",
+    "run_items",
+    "run_outcomes",
+    "run_questions",
+    "run_telemetry",
+    "runs",
+    "turn_steps",
+)
+
+# The cache table set (4.5a core + 68guy-yox20 body/citation/staleness + 93gim-xeb44 open_questions + 87nuf-yiz96 run index): 40 tables
 CACHE_TABLES_4_5A: Tuple[str, ...] = (
     "actors",
     "artifact_paths",
     "artifacts",
+    "attempts",
     "backlog",
     "body_metrics",
     "dependencies",
@@ -3239,9 +3260,17 @@ CACHE_TABLES_4_5A: Tuple[str, ...] = (
     "review_staleness_cache",
     "reviews",
     "roadmap",
+    "run_events",
+    "run_files",
+    "run_items",
+    "run_outcomes",
+    "run_questions",
+    "run_telemetry",
+    "runs",
     "scope_exceptions",
     "scope_paths",
     "spec",
+    "turn_steps",
     "walkthrough",
 )
 
@@ -3537,6 +3566,178 @@ def generate_schema(registry: Optional[Dict[str, Dict[str, FieldDef]]] = None) -
             source_seq INTEGER,
             PRIMARY KEY (artifact_id, qid)
         );""",
+            # Local run-index tables (spec 54kat-nex28, IPD 87nuf-yiz96)
+            """CREATE TABLE IF NOT EXISTS runs (
+            run_id TEXT PRIMARY KEY,
+            host TEXT,
+            driver TEXT,
+            driver_sha256 TEXT,
+            schema_version INTEGER,
+            created_at TEXT,
+            updated_at TEXT,
+            terminal INTEGER,
+            source_fingerprint TEXT,
+            selectors_json TEXT,
+            options_json TEXT,
+            run_order TEXT,
+            driver_restarts INTEGER,
+            git_commit TEXT,
+            aw_version TEXT,
+            git_dirty INTEGER,
+            manifest_sha256 TEXT,
+            runbook_sha256 TEXT,
+            host_capabilities_json TEXT,
+            extra_json TEXT
+        );""",
+            """CREATE TABLE IF NOT EXISTS run_items (
+            run_id TEXT NOT NULL,
+            position INTEGER NOT NULL,
+            id6 TEXT,
+            artifact_type TEXT,
+            action TEXT,
+            initial_status TEXT,
+            item_status TEXT,
+            plan_role TEXT,
+            set_id TEXT,
+            order_nn INTEGER,
+            from_backlog TEXT,
+            needs_input INTEGER,
+            run_state_status TEXT,
+            dependencies_json TEXT,
+            extra_json TEXT,
+            PRIMARY KEY (run_id, position)
+        );""",
+            """CREATE TABLE IF NOT EXISTS attempts (
+            run_id TEXT NOT NULL,
+            item_position INTEGER NOT NULL,
+            attempt_no INTEGER NOT NULL,
+            id6 TEXT,
+            action TEXT,
+            lane_id TEXT,
+            worktree_branch TEXT,
+            worktree_base TEXT,
+            worktree_disposition TEXT,
+            starting_head TEXT,
+            ending_head TEXT,
+            starting_status TEXT,
+            ending_status TEXT,
+            model TEXT,
+            model_source TEXT,
+            host_posture TEXT,
+            prompt_digest TEXT,
+            started_at TEXT,
+            ended_at TEXT,
+            exit_code INTEGER,
+            disposition TEXT,
+            finalized TEXT,
+            integrated TEXT,
+            integration_signal TEXT,
+            integration_detail TEXT,
+            corrections_made INTEGER,
+            corroboration_verdict TEXT,
+            verify_model TEXT,
+            verify_exit_code INTEGER,
+            verify_has_evidence INTEGER,
+            verify_verdict_state TEXT,
+            verify_verdict_recognized INTEGER,
+            verification_status TEXT,
+            questions_verdict TEXT,
+            tests_run_json TEXT,
+            extra_json TEXT,
+            PRIMARY KEY (run_id, item_position, attempt_no)
+        );""",
+            """CREATE TABLE IF NOT EXISTS turn_steps (
+            run_id TEXT NOT NULL,
+            item_position INTEGER NOT NULL,
+            attempt_no INTEGER NOT NULL,
+            turn_role TEXT NOT NULL,
+            turn_index INTEGER NOT NULL,
+            step_index INTEGER NOT NULL,
+            at TEXT,
+            step_type TEXT,
+            tool_name TEXT,
+            duration_seconds REAL,
+            tokens_input INTEGER,
+            tokens_output INTEGER,
+            tokens_cache_read INTEGER,
+            tokens_cache_write INTEGER,
+            tokens_reasoning INTEGER,
+            tokens_total INTEGER,
+            cost_amount TEXT,
+            cost_currency TEXT,
+            item_id TEXT,
+            extra_json TEXT,
+            PRIMARY KEY (run_id, item_position, attempt_no, turn_role, turn_index, step_index)
+        );""",
+            """CREATE TABLE IF NOT EXISTS run_events (
+            run_id TEXT NOT NULL,
+            ordinal INTEGER NOT NULL,
+            at TEXT,
+            event TEXT,
+            id6 TEXT,
+            position INTEGER,
+            payload_json TEXT,
+            PRIMARY KEY (run_id, ordinal)
+        );""",
+            """CREATE TABLE IF NOT EXISTS run_outcomes (
+            run_id TEXT NOT NULL,
+            item_position INTEGER NOT NULL,
+            attempt_no INTEGER NOT NULL,
+            outcome_role TEXT NOT NULL,
+            disposition TEXT,
+            summary_digest TEXT,
+            files_changed_json TEXT,
+            tests_json TEXT,
+            commits_json TEXT,
+            starting_head TEXT,
+            ending_head TEXT,
+            pushed INTEGER,
+            verdict TEXT,
+            corrections_made INTEGER,
+            extra_json TEXT,
+            PRIMARY KEY (run_id, item_position, attempt_no, outcome_role)
+        );""",
+            """CREATE TABLE IF NOT EXISTS run_questions (
+            run_id TEXT NOT NULL,
+            question_id TEXT NOT NULL,
+            item_position INTEGER,
+            id6 TEXT,
+            oq_id TEXT,
+            action TEXT,
+            created_at TEXT,
+            answered_at TEXT,
+            status TEXT,
+            gates_verdict INTEGER,
+            fingerprint TEXT,
+            artifact_hash TEXT,
+            extra_json TEXT,
+            PRIMARY KEY (run_id, question_id)
+        );""",
+            """CREATE TABLE IF NOT EXISTS run_telemetry (
+            run_id TEXT NOT NULL,
+            execution_id TEXT NOT NULL,
+            event_kind TEXT NOT NULL,
+            phase TEXT,
+            item_position INTEGER,
+            attempt_no INTEGER,
+            at TEXT,
+            duration_seconds REAL,
+            cpu_seconds REAL,
+            rss_bytes INTEGER,
+            load_1m REAL,
+            memory_available_bytes INTEGER,
+            probe_error_count INTEGER,
+            extra_json TEXT,
+            PRIMARY KEY (run_id, execution_id, event_kind)
+        );""",
+            """CREATE TABLE IF NOT EXISTS run_files (
+            run_id TEXT NOT NULL,
+            rel_path TEXT NOT NULL,
+            file_role TEXT,
+            size INTEGER,
+            content_digest TEXT,
+            PRIMARY KEY (run_id, rel_path)
+        );""",
             # Indexes
             "CREATE INDEX IF NOT EXISTS idx_artifacts_path ON artifacts(path);",
             "CREATE INDEX IF NOT EXISTS idx_artifacts_status ON artifacts(status);",
@@ -3555,6 +3756,12 @@ def generate_schema(registry: Optional[Dict[str, Dict[str, FieldDef]]] = None) -
             "CREATE INDEX IF NOT EXISTS idx_open_questions_status_blocking ON open_questions(status, blocking);",
             "CREATE INDEX IF NOT EXISTS idx_open_questions_set_status ON open_questions(set_id, status);",
             "CREATE INDEX IF NOT EXISTS idx_open_questions_artifact ON open_questions(artifact_id);",
+            "CREATE INDEX IF NOT EXISTS idx_run_items_id6 ON run_items(id6);",
+            "CREATE INDEX IF NOT EXISTS idx_attempts_id6 ON attempts(id6);",
+            "CREATE INDEX IF NOT EXISTS idx_attempts_run_attempt ON attempts(run_id, attempt_no);",
+            "CREATE INDEX IF NOT EXISTS idx_run_events_id6 ON run_events(id6);",
+            "CREATE INDEX IF NOT EXISTS idx_run_questions_id6 ON run_questions(id6);",
+            "CREATE INDEX IF NOT EXISTS idx_turn_steps_join ON turn_steps(run_id, item_position, attempt_no, turn_role, turn_index);",
         ]
     )
     ddl = "\n\n".join(statements)
@@ -3598,7 +3805,7 @@ def init_cache(
                 ("built_at", now_str),
                 ("tool_version", "1.0.0"),
                 ("runs_root", ""),
-                ("run_reader_version", "1.0.0"),
+                ("run_reader_version", RUN_READER_VERSION),
             ),
         )
 
@@ -10644,3 +10851,42 @@ def repair(
             conn.close()
 
         return {"repaired": True, "status": state.status, "seq": state.last_seq}
+
+
+# --------------------------------------------------------------------------------------
+# Local run-index lazy entry points (spec 54kat-nex28, IPD 87nuf-yiz96)
+# --------------------------------------------------------------------------------------
+
+
+def refresh_run_index(
+    conn: sqlite3.Connection,
+    repo_root: Union[Path, str],
+    *,
+    runs_root: Optional[Union[Path, str]] = None,
+    force: bool = False,
+) -> Any:
+    """Refresh the nine local run-index tables in SQLite via lazy run_index import."""
+    return _run_index.refresh_run_index(
+        conn,
+        repo_root,
+        runs_root=runs_root,
+        force=force,
+    )
+
+
+def join_event_attempt(
+    conn: sqlite3.Connection,
+    run_id: str,
+    attempt: int,
+    *,
+    item_position: Optional[int] = None,
+    runs_root: Optional[Union[Path, str]] = None,
+) -> Any:
+    """Join (run_id, attempt) to indexed attempts rows, surfacing ambiguity explicitly."""
+    return _run_index.join_event_attempt(
+        conn,
+        run_id,
+        attempt,
+        item_position=item_position,
+        runs_root=runs_root,
+    )
