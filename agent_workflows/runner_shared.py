@@ -52246,6 +52246,14 @@ def _initialize_run_core_once(
         queue: list[dict[str, Any]] = []
         queue_build_policy_events: list[dict[str, Any]] = []
         full_auto = getattr(args, "full_auto", False)
+        from agent_workflows import config as _quick_cfg
+        from agent_workflows import quick_pipeline as _quick_pipeline
+
+        quick_opt_in = (
+            False
+            if full_auto
+            else _quick_cfg.quickpipe_auto_approve_without_full_auto(repo)
+        )
         unresolvable_ipds: list[tuple[str, str, str]] = []
         for position, id6 in enumerate(queue_ids, start=1):
             atype, item_info = lookup_manifest_artifact(manifest, repo, id6)
@@ -52277,15 +52285,50 @@ def _initialize_run_core_once(
 
                 kind = resolve_manifest_kind(plan, p_path)
                 auto_approve_refusal: dict[str, Any] | None = None
+                auto_approved_at_queue_build = False
                 if normalized_action == "validate":
                     action = "validate"
                 elif id6 in rereview_ids:
                     action = "review"
                 else:
-                    if status == "reviewed" and full_auto and p_path:
+                    if status == "reviewed" and p_path and (full_auto or quick_opt_in):
+                        quick_auto_approve = False
+                        should_clear = False
                         try:
-                            if is_plan_review_approved_fn(p_path):
-                                outcome = set_plan_approved_fn(repo, id6)
+                            if full_auto:
+                                check_ready = is_plan_review_approved_fn
+                                if check_ready is None:
+                                    from agent_workflows.plan_readiness import (
+                                        is_plan_review_approved as check_ready,
+                                    )
+                                should_clear = bool(check_ready(p_path))
+                            elif quick_opt_in:
+                                qual = (
+                                    _quick_pipeline.qualifies_for_quick_auto_approval(
+                                        repo, p_path
+                                    )
+                                )
+                                if qual.qualified:
+                                    should_clear = True
+                                    quick_auto_approve = True
+
+                            if should_clear:
+                                if quick_auto_approve:
+                                    outcome = _invoke_set_plan_approved(
+                                        set_plan_approved_fn,
+                                        repo,
+                                        id6,
+                                        message=QUICK_PIPELINE_AUTO_APPROVAL_MESSAGE,
+                                        actor=_quick_pipeline_actor(host, labels),
+                                        labels=labels,
+                                    )
+                                else:
+                                    outcome = _invoke_set_plan_approved(
+                                        set_plan_approved_fn,
+                                        repo,
+                                        id6,
+                                        labels=labels,
+                                    )
                                 if outcome is not None and not getattr(
                                     outcome, "permitted", True
                                 ):
@@ -52315,29 +52358,42 @@ def _initialize_run_core_once(
                                         "reason": refusal_reason,
                                         "phase": "queue-build",
                                     }
+                                    if quick_auto_approve:
+                                        ev["mode"] = "quick-pipeline"
                                     if remedy:
                                         ev["remedy_flag"] = remedy
                                     queue_build_policy_events.append(ev)
                                 else:
                                     _scan_selectors.drop_scan()
                                     status = "auto-approved"
+                                    auto_approved_at_queue_build = True
+                                    approved_ev: dict[str, Any] = {
+                                        "at": utc_now(),
+                                        "event": "ipd-auto-approved",
+                                        "id6": id6,
+                                        "phase": "queue-build",
+                                    }
+                                    if quick_auto_approve:
+                                        approved_ev["mode"] = "quick-pipeline"
+                                    queue_build_policy_events.append(approved_ev)
                         except Exception as exc:
                             auto_approve_refusal = {
                                 "site_id": "full_auto.set_plan_approved",
                                 "closure_kind": "error",
                                 "reason": str(exc),
                             }
-                            queue_build_policy_events.append(
-                                {
-                                    "at": utc_now(),
-                                    "event": "ipd-auto-approve-refused",
-                                    "id6": id6,
-                                    "site_id": "full_auto.set_plan_approved",
-                                    "closure_kind": "error",
-                                    "reason": str(exc),
-                                    "phase": "queue-build",
-                                }
-                            )
+                            err_ev: dict[str, Any] = {
+                                "at": utc_now(),
+                                "event": "ipd-auto-approve-refused",
+                                "id6": id6,
+                                "site_id": "full_auto.set_plan_approved",
+                                "closure_kind": "error",
+                                "reason": str(exc),
+                                "phase": "queue-build",
+                            }
+                            if quick_auto_approve:
+                                err_ev["mode"] = "quick-pipeline"
+                            queue_build_policy_events.append(err_ev)
 
                     norm_st = (status or "approved").strip().lower()
                     complete = None
@@ -52390,6 +52446,8 @@ def _initialize_run_core_once(
                 }
                 if id6 in rereview_ids:
                     q_entry["rereview"] = True
+                if auto_approved_at_queue_build:
+                    q_entry["auto_approved"] = True
                 if auto_approve_refusal is not None:
                     q_entry["auto_approve_refused"] = auto_approve_refusal
                     q_entry["policy_refusal_reason"] = auto_approve_refusal["reason"]
@@ -53682,6 +53740,118 @@ FULL_AUTO_APPROVAL_MESSAGE: str = (
     "auto-approved by --full-auto: review readiness cleared (not human approval)"
 )
 
+#: The canonical quick-pipeline approval message written into a plan's metadata log when
+#: Part 2 quick-pipeline auto-approval clears a qualifying `simple` quick plan without `--full-auto`
+#: (spec `96kuv-bif43` resolved `OQ-05` Option (a); plan `21wid-qam78` E-02).
+QUICK_PIPELINE_AUTO_APPROVAL_MESSAGE: str = (
+    "auto-approved by quick-pipeline: review readiness and Section 3.2 admission cleared "
+    "(not human approval)"
+)
+
+#: Thread- and context-local actor override used when invoking a host wrapper (`oc/agy/kiro/codex.set_plan_approved`)
+#: whose signature predates the optional `actor` keyword parameter on `runner_shared.set_plan_approved`.
+_AUTO_APPROVE_ACTOR_OVERRIDE: contextvars.ContextVar[str | None] = (
+    contextvars.ContextVar("_aw_auto_approve_actor_override", default=None)
+)
+
+
+def _quick_pipeline_actor(host: str | None, labels: HostLabels | None) -> str:
+    """Return the parenthesis-free automated actor string ``aw <host> run quick-pipeline``."""
+    host_key = ""
+    if labels is not None and labels.argv_tokens:
+        host_key = str(labels.argv_tokens[0]).strip()
+    if not host_key and host:
+        resolved = host_labels_for_driver_id(host)
+        if resolved is not None and resolved.argv_tokens:
+            host_key = str(resolved.argv_tokens[0]).strip()
+        else:
+            raw = str(host).strip().split()[0]
+            host_key = raw.replace("(", "").replace(")", "")
+    if not host_key:
+        host_key = "runner"
+    return f"aw {host_key} run quick-pipeline"
+
+
+def _invoke_set_plan_approved(
+    fn: Any,
+    repo: Path,
+    id6: str,
+    *,
+    message: str | None = None,
+    actor: str | None = None,
+    labels: HostLabels | None = None,
+    run_checked_fn: Any = None,
+) -> Any:
+    """Call a host or test-double `set_plan_approved` callable, preserving 2-arg legacy fakes."""
+    if fn is None:
+        if labels is None:
+            raise DriverError(
+                f"Cannot auto-approve {id6}: no set_plan_approved callable or HostLabels available"
+            )
+        rc = run_checked_fn or (
+            lambda argv, cwd=None, env=None: run_checked(
+                argv, cwd=cwd, env=env, env_builder=pinned_child_env
+            )
+        )
+        return set_plan_approved(
+            repo,
+            id6,
+            message if message is not None else FULL_AUTO_APPROVAL_MESSAGE,
+            labels=labels,
+            argv_builder=pinned_module_argv,
+            run_checked=rc,
+            actor=actor,
+        )
+
+    if message is None and actor is None:
+        return fn(repo, id6)
+
+    import inspect as _inspect
+
+    sig_target = fn
+    _se = getattr(fn, "side_effect", None)
+    _wraps = getattr(fn, "_mock_wraps", None)
+    if callable(_se):
+        sig_target = _se
+    elif callable(_wraps):
+        sig_target = _wraps
+
+    accepts_actor = False
+    accepts_message = False
+    try:
+        sig = _inspect.signature(sig_target)
+        params = list(sig.parameters.values())
+        has_var_kw = any(p.kind == _inspect.Parameter.VAR_KEYWORD for p in params)
+        has_var_pos = any(p.kind == _inspect.Parameter.VAR_POSITIONAL for p in params)
+        pos_params = [
+            p
+            for p in params
+            if p.kind
+            in (
+                _inspect.Parameter.POSITIONAL_ONLY,
+                _inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            )
+        ]
+        accepts_actor = has_var_kw or ("actor" in sig.parameters)
+        accepts_message = (
+            has_var_pos or len(pos_params) >= 3 or ("message" in sig.parameters)
+        )
+    except (TypeError, ValueError):
+        accepts_actor = False
+        accepts_message = False
+
+    token = _AUTO_APPROVE_ACTOR_OVERRIDE.set(actor)
+    try:
+        if accepts_actor and accepts_message:
+            return fn(repo, id6, message, actor=actor)
+        if accepts_actor:
+            return fn(repo, id6, actor=actor)
+        if accepts_message:
+            return fn(repo, id6, message)
+        return fn(repo, id6)
+    finally:
+        _AUTO_APPROVE_ACTOR_OVERRIDE.reset(token)
+
 
 def set_plan_approved(
     repo: Path,
@@ -53692,6 +53862,7 @@ def set_plan_approved(
     argv_builder: Callable[[Sequence[str]], list[str]],
     run_checked: Callable[..., Any],
     policy_override: Optional[PolicyOverride] = None,
+    actor: str | None = None,
 ) -> TransitionOutcome:
     """Transition a reviewed plan to `auto-approved` via `lifecycle_policy.perform_policy_transition`.
 
@@ -53756,10 +53927,15 @@ def set_plan_approved(
     # evaluation permits the transition, so refused paths touch neither the lock nor git.
     is_git_repo = (Path(repo) / ".git").exists()
     commit_flag = "--commit" if is_git_repo else "--no-commit"
+    effective_actor = (
+        actor.strip()
+        if isinstance(actor, str) and actor.strip()
+        else (_AUTO_APPROVE_ACTOR_OVERRIDE.get() or labels.full_auto_actor)
+    )
 
     def _locked_run_checked(argv: Sequence[str], *, cwd: Any = None) -> Any:
         lock_cm: Any = (
-            integration_lock(repo, holder_label=labels.full_auto_actor)
+            integration_lock(repo, holder_label=effective_actor)
             if is_git_repo
             else contextlib.nullcontext(None)
         )
@@ -53779,7 +53955,7 @@ def set_plan_approved(
             "reviewed",
             "auto-approved",
             id6,
-            actor=labels.full_auto_actor,
+            actor=effective_actor,
             message=message,
             condition_state=_lp.ConditionState(is_automated=True),
             override=policy_override,
@@ -60052,22 +60228,29 @@ def execute_item_core(
             repo, handle, id6, run_checked=run_checked
         ),
     )
+
+    def _default_set_plan_approved(
+        repo_p: Path,
+        plan_id6: str,
+        message: str = FULL_AUTO_APPROVAL_MESSAGE,
+        *,
+        policy_override: Optional[PolicyOverride] = None,
+        actor: str | None = None,
+    ) -> TransitionOutcome:
+        kw: dict[str, Any] = {
+            "labels": host_labels,
+            "argv_builder": globals()["pinned_module_argv"],
+            "run_checked": run_checked,
+            "policy_override": policy_override,
+        }
+        if actor is not None:
+            kw["actor"] = actor
+        return globals()["set_plan_approved"](repo_p, plan_id6, message, **kw)
+
     set_plan_approved = getattr(
         driver_module,
         "set_plan_approved",
-        lambda repo,
-        id6,
-        message=FULL_AUTO_APPROVAL_MESSAGE,
-        *,
-        policy_override=None: globals()["set_plan_approved"](
-            repo,
-            id6,
-            message,
-            labels=host_labels,
-            argv_builder=globals()["pinned_module_argv"],
-            run_checked=run_checked,
-            policy_override=policy_override,
-        ),
+        _default_set_plan_approved,
     )
     is_plan_review_approved = getattr(
         driver_module, "is_plan_review_approved", is_plan_review_approved
@@ -68893,19 +69076,53 @@ def execute_item_core(
         full_auto = state.get("options", {}).get("full_auto", False)
         auto_approved = False
         auto_approve_refused: dict[str, Any] | None = None
-        if (
-            is_review
-            and queue_entry_type(item) == "ipd"
-            and disposition in ("reviewed", "approved")
-            and full_auto
-            and not item.get("rereview")
-        ):
-            plan_curr = resolve_plan_path(
-                repo, item.get("configured_file", ""), item["id6"]
-            )
-            if is_plan_review_approved(plan_curr):
+        if is_review and queue_entry_type(item) == "ipd" and not item.get("rereview"):
+            quick_auto_approve = False
+            should_clear = False
+            plan_curr: Path | None = None
+            if full_auto and disposition in ("reviewed", "approved"):
+                plan_curr = resolve_plan_path(
+                    repo, item.get("configured_file", ""), item["id6"]
+                )
+                should_clear = bool(is_plan_review_approved(plan_curr))
+            elif not full_auto and disposition == "reviewed":
+                from agent_workflows import config as _quick_cfg
+                from agent_workflows import quick_pipeline as _quick_pipeline
+
+                if _quick_cfg.quickpipe_auto_approve_without_full_auto(repo):
+                    plan_curr = resolve_plan_path(
+                        repo, item.get("configured_file", ""), item["id6"]
+                    )
+                    qual = _quick_pipeline.qualifies_for_quick_auto_approval(
+                        repo, plan_curr
+                    )
+                    if qual.qualified:
+                        should_clear = True
+                        quick_auto_approve = True
+
+            if should_clear and plan_curr is not None:
                 try:
-                    outcome = set_plan_approved(repo, item["id6"])
+                    if quick_auto_approve:
+                        quick_actor = _quick_pipeline_actor(
+                            (state.get("driver") or {}).get("id"), host_labels
+                        )
+                        outcome = _invoke_set_plan_approved(
+                            set_plan_approved,
+                            repo,
+                            item["id6"],
+                            message=QUICK_PIPELINE_AUTO_APPROVAL_MESSAGE,
+                            actor=quick_actor,
+                            labels=host_labels,
+                            run_checked_fn=run_checked,
+                        )
+                    else:
+                        outcome = _invoke_set_plan_approved(
+                            set_plan_approved,
+                            repo,
+                            item["id6"],
+                            labels=host_labels,
+                            run_checked_fn=run_checked,
+                        )
                     if outcome is not None and not getattr(outcome, "permitted", True):
                         refusal_site = getattr(
                             outcome, "site_id", "full_auto.set_plan_approved"
@@ -68932,6 +69149,8 @@ def execute_item_core(
                             "closure_kind": refusal_kind,
                             "reason": refusal_reason,
                         }
+                        if quick_auto_approve:
+                            ev["mode"] = "quick-pipeline"
                         if remedy:
                             ev["remedy_flag"] = remedy
                         append_jsonl(run_dir / "events.jsonl", ev)
@@ -68944,14 +69163,14 @@ def execute_item_core(
                         item["auto_approved"] = True
                         auto_approved = True
                         save_state(run_dir, state)
-                        append_jsonl(
-                            run_dir / "events.jsonl",
-                            {
-                                "at": utc_now(),
-                                "event": "ipd-auto-approved",
-                                "id6": item["id6"],
-                            },
-                        )
+                        approved_ev: dict[str, Any] = {
+                            "at": utc_now(),
+                            "event": "ipd-auto-approved",
+                            "id6": item["id6"],
+                        }
+                        if quick_auto_approve:
+                            approved_ev["mode"] = "quick-pipeline"
+                        append_jsonl(run_dir / "events.jsonl", approved_ev)
                 except Exception as exc:
                     print(
                         pal(

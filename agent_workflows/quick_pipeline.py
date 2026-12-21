@@ -22,6 +22,8 @@ without a cycle.
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
 import re
 from typing import (
     Any,
@@ -421,3 +423,141 @@ def evaluate_plan_admission(
 
     violations.sort(key=lambda v: v.rule)
     return _result(violations)
+
+
+class QuickQualification(NamedTuple):
+    """Runner-side qualification verdict for Part 2 quick-pipeline auto-approval."""
+
+    qualified: bool
+    reasons: Tuple[str, ...]
+
+
+def qualifies_for_quick_auto_approval(
+    repo_root: Union[str, "os.PathLike[str]"],
+    plan_path: Union[str, "os.PathLike[str]"],
+    *,
+    state: Optional[Any] = None,
+) -> QuickQualification:
+    """Return whether a plan currently qualifies for Part 2 quick-pipeline auto-approval.
+
+    Read-only and fail-closed (spec ``96kuv-bif43`` R-03, R-04, R-05, R-08; plan ``21wid-qam78``
+    E-01). Requires ALL of the following on the plan's CURRENT text and authoritative metadata:
+
+    1. ``pipeline == "quick"`` (from ``state.fields["pipeline"]``),
+    2. recorded ``review_depth == "simple"`` (from ``state.fields["review_depth"]``),
+    3. ``plan_readiness.is_plan_review_approved(plan_path)`` is ``True``, and
+    4. ``evaluate_plan_admission`` passes all eight mechanical Section 3.2 rules (including
+       ``format: v2`` metadata-log blocking open questions via ``open_questions.unified_open_questions``).
+
+    Never mutates ``review_depth``, workflow history, review records, or plan status.
+    """
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import artifact_naming as _naming
+    from agent_workflows import config as _config
+    from agent_workflows import open_questions as _oq
+
+    try:
+        repo = Path(repo_root)
+        plan = Path(plan_path)
+        if not plan.is_absolute() and not plan.exists():
+            candidate = repo / plan
+            if candidate.exists():
+                plan = candidate
+        plan_text = plan.read_text(encoding="utf-8")
+    except Exception as exc:
+        return QuickQualification(False, (f"plan file is unreadable: {exc}",))
+
+    id6: Optional[str] = None
+    if state is not None:
+        raw_id = getattr(state, "id6", None) or (
+            getattr(state, "fields", None) or {}
+        ).get("id")
+        if raw_id:
+            id6 = str(raw_id).strip() or None
+    if not id6:
+        try:
+            id6 = _meta.read_mirror_id6(plan_text)
+        except Exception:
+            id6 = None
+    if not id6:
+        parts = _naming.identity_parts(plan.name)
+        if parts is not None:
+            id6 = parts[3]
+
+    if state is None:
+        try:
+            ctx = _meta.legacy_context(repo)
+            records_root = Path(ctx.logical_roots["records"])
+        except Exception as exc:
+            return QuickQualification(
+                False, (f"repository metadata context could not be resolved: {exc}",)
+            )
+        has_meta_log = bool(id6 and (records_root / "meta" / f"{id6}.jsonl").is_file())
+        if has_meta_log and id6 is not None:
+            try:
+                with _meta.ephemeral_if_uninitialized():
+                    state = _meta.read(id6, project_context=ctx)
+            except Exception as exc:
+                return QuickQualification(
+                    False,
+                    (f"authoritative metadata log for {id6} could not be read: {exc}",),
+                )
+        else:
+            try:
+                state = _meta.read_text(plan_text, record_type="ipd")
+            except Exception as exc:
+                return QuickQualification(
+                    False, (f"plan metadata could not be read: {exc}",)
+                )
+
+    try:
+        oqs = _oq.unified_open_questions(repo, plan, plan_text, artifact_id=id6)
+    except Exception as exc:
+        return QuickQualification(
+            False, (f"open questions could not be evaluated: {exc}",)
+        )
+
+    reasons: List[str] = []
+    fields = getattr(state, "fields", None) or {}
+
+    pipeline = str(fields.get("pipeline") or "").strip().lower()
+    if pipeline != "quick":
+        reasons.append(
+            f"pipeline is {pipeline!r}; quick auto-approval requires pipeline 'quick'"
+        )
+
+    review_depth = str(fields.get("review_depth") or "").strip().lower()
+    if review_depth != "simple":
+        reasons.append(
+            f"review_depth is {review_depth!r}; quick auto-approval requires recorded "
+            f"review_depth 'simple'"
+        )
+
+    try:
+        readiness_ok = bool(_readiness.is_plan_review_approved(plan))
+    except Exception as exc:
+        reasons.append(f"review readiness check failed: {exc}")
+    else:
+        if not readiness_ok:
+            reasons.append(
+                "review readiness is not approved (must be attested go or go-pending-approval)"
+            )
+
+    try:
+        excluded = _config.quickpipe_excluded_paths(repo)
+        admission = evaluate_plan_admission(
+            plan_text,
+            state=state,
+            excluded_paths=excluded,
+            open_questions=oqs,
+        )
+    except Exception as exc:
+        reasons.append(f"Section 3.2 admission check failed: {exc}")
+    else:
+        if not admission.admitted:
+            for violation in admission.violations:
+                reasons.append(
+                    f"rule {violation.rule} ({violation.rule_name}): {violation.message}"
+                )
+
+    return QuickQualification(not reasons, tuple(reasons))

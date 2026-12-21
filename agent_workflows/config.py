@@ -2324,6 +2324,7 @@ def read_lifecycle_automation_policy(
 
 QUICKPIPE_CONFIG_KEY = "quickpipe"
 QUICKPIPE_EXCLUDED_PATHS_KEY = "excluded_paths"
+QUICKPIPE_AUTO_APPROVE_KEY = "auto_approve_without_full_auto"
 
 
 def normalize_repo_relative_path(raw: str, *, keep_trailing_slash: bool = False) -> str:
@@ -2421,6 +2422,74 @@ def quickpipe_excluded_paths(
         if norm and norm not in out:
             out.append(norm)
     return tuple(out)
+
+
+def quickpipe_auto_approve_without_full_auto(
+    repo_root: "os.PathLike[str] | str",
+    *,
+    warn: Any = None,
+) -> bool:
+    """Return whether ``quickpipe.auto_approve_without_full_auto`` is strictly ``True``.
+
+    Reads ``.aw/config/project.json`` under ``quickpipe.auto_approve_without_full_auto``
+    (spec ``96kuv-bif43`` resolved ``OQ-05`` Option (a); plan ``21wid-qam78`` E-01).
+    Defaults to ``False`` when the file, the ``quickpipe`` section, or the key is absent.
+    Returns ``True`` only when the configured value is strictly boolean ``True``
+    (``isinstance(val, bool) and val``). Invalid JSON or non-boolean values (such as
+    ``"true"``, ``1``, or ``null``) emit a warning via ``warn`` (default ``sys.stderr``)
+    and fail closed to ``False``. Never raises.
+    """
+    import sys as _sys
+
+    def _emit(message: str) -> None:
+        if warn is None:
+            print(message, file=_sys.stderr)
+        else:
+            warn(message)
+
+    from agent_workflows.project_context import project_config_dir
+
+    try:
+        project_file = project_config_dir(repo_root) / "project.json"
+    except Exception:
+        return False
+    try:
+        data = json.loads(project_file.read_text(encoding="utf-8"))
+    except OSError:
+        return False
+    except ValueError:
+        _emit(
+            f"WARNING: {project_file} is not valid JSON; "
+            f"{QUICKPIPE_CONFIG_KEY}.{QUICKPIPE_AUTO_APPROVE_KEY} defaults to False."
+        )
+        return False
+    if not isinstance(data, dict):
+        _emit(
+            f"WARNING: {project_file} does not contain a JSON object; "
+            f"{QUICKPIPE_CONFIG_KEY}.{QUICKPIPE_AUTO_APPROVE_KEY} defaults to False."
+        )
+        return False
+    if QUICKPIPE_CONFIG_KEY not in data:
+        return False
+    section = data.get(QUICKPIPE_CONFIG_KEY)
+    if section is None:
+        return False
+    if not isinstance(section, dict):
+        _emit(
+            f"WARNING: {QUICKPIPE_CONFIG_KEY} in {project_file} is {section!r}, which is not an "
+            f"object. Using False for {QUICKPIPE_AUTO_APPROVE_KEY} instead."
+        )
+        return False
+    if QUICKPIPE_AUTO_APPROVE_KEY not in section:
+        return False
+    raw = section.get(QUICKPIPE_AUTO_APPROVE_KEY)
+    if isinstance(raw, bool):
+        return raw
+    _emit(
+        f"WARNING: {QUICKPIPE_CONFIG_KEY}.{QUICKPIPE_AUTO_APPROVE_KEY} in {project_file} is "
+        f"{raw!r}, which is not a boolean. Using False instead."
+    )
+    return False
 
 
 # --------------------------------------------------------------------------------------

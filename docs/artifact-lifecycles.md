@@ -240,6 +240,80 @@ while the plan still reads `approved`.
 the queue by dependency, give each plan its own isolated worktree, and retire an orchestrator once
 all of its children are `executed`.
 
+### Quick-pipeline auto-approval
+
+Specification `96kuv-bif43` Part 2 allows a runner to clear a qualifying small plan from `reviewed`
+to `auto-approved` without `--full-auto`, governed by the lifecycle automation policy
+(`96neb-muh63`, Section 9). Existing `--full-auto` behavior stays unchanged whether or not the
+quick-pipeline opt-in is enabled.
+
+#### Repository opt-in (off by default)
+
+Enable quick-pipeline auto-approval per repository in `.aw/config/project.json` under
+`quickpipe.auto_approve_without_full_auto`:
+
+```json
+{
+  "quickpipe": {
+    "auto_approve_without_full_auto": true
+  }
+}
+```
+
+This setting defaults to `false` when the file, the `quickpipe` object, or the key is absent. The
+reader (`config.quickpipe_auto_approve_without_full_auto`) returns `true` only for a strict JSON
+boolean `true`. Invalid JSON or non-boolean values (such as `"true"` or `1`) emit a warning and
+fail closed to `false`.
+
+#### Qualification and policy conditions
+
+When `--full-auto` is not active and `quickpipe.auto_approve_without_full_auto` is `true`, the
+runner clears a `reviewed` plan at queue-build or after a review turn only when all of the
+following hold on the plan's current text and authoritative metadata log:
+
+1. The plan metadata records `pipeline: quick`.
+2. The recorded gate review tier is `review_depth: simple`. The review agent assigns the tier, and
+   the runner never infers or alters it.
+3. The review readiness is attested and approving (`plan_readiness.is_plan_review_approved` returns
+   `true` for `go` or `go-pending-approval`; `no-go` or absent readiness fails closed).
+4. All eight mechanical admission rules of specification `96kuv-bif43` Section 3.2 pass on the
+   plan's current text and metadata (not an orchestrator, no unresolved blocking open questions
+   including `format: v2` metadata-log questions, not `Attended: required`, no `.spec.md` scope
+   entries, no `quickpipe.excluded_paths` matches, explicit non-placeholder `scope_paths`, at most
+   2 `E-*` items and 1 task group, and at most 3 literal scope entries).
+5. The lifecycle automation policy (`lifecycle_policy`) permits `ipd:reviewed->auto-approved`.
+
+```mermaid
+flowchart TD
+    Rev["Plan reaches reviewed"] --> Opt{"--full-auto or repo opt-in?"}
+    Opt -->|Neither| Stop1["Stop at reviewed (human approval required)"]
+    Opt -->|--full-auto + readiness approved| Pol{"lifecycle_policy permits ipd:reviewed->auto-approved?"}
+    Opt -->|Quick opt-in| Qual{"pipeline=quick, review_depth=simple, readiness approved, Section 3.2 passes?"}
+    Qual -->|No| Stop2["Fallback to reviewed (tier, history, review record unchanged)"]
+    Qual -->|Yes| Pol
+    Pol -->|No| Stop3["Stop at reviewed (needs_input=true, ipd-auto-approve-refused)"]
+    Pol -->|Yes| Clear["Set auto-approved (actor: aw <host> run quick-pipeline) and emit ipd-auto-approved"]
+    Clear --> ReQ["Re-queue action=execute in a separate isolated lane worktree"]
+```
+
+#### Clearance, turn isolation, and fallback
+
+- **Honest automated status and attribution:** Quick-pipeline clearance writes `auto-approved`
+  exclusively and never writes human `approved`. The runner records the automated actor
+  `aw <host> run quick-pipeline` (never `--full-auto`), emits `ipd-auto-approved` in
+  `events.jsonl`, and re-queues `action: execute` (unless the run action is `review`).
+- **Separate turns and isolated worktrees:** Review and execution remain separate runner turns.
+  Execution runs in its own isolated lane worktree (`isolate_worktree`), and the plan file,
+  metadata event-log history, review records, and `E-*`/`V-*` evidence stay intact.
+- **Standard-path fallback:** When `quickpipe.auto_approve_without_full_auto` is off, `pipeline`
+  is not `quick`, `review_depth` is not `simple`, `readiness` is not approved, or any Section 3.2
+  rule fails on the current text, the plan stops at `reviewed` awaiting normal approval. No
+  quick-pipeline check modifies `review_depth`, workflow history, or review records.
+- **Policy denial:** When a qualifying quick plan is denied by `lifecycle_policy`
+  (`ipd:reviewed->auto-approved` closed), the plan stays at `reviewed`, the runner does not
+  re-dispatch `action: execute`, sets `needs_input: true`, and appends `ipd-auto-approve-refused`
+  to `events.jsonl`.
+
 ---
 
 ## 2. Specs (`.spec.md`)
