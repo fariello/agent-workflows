@@ -1,6 +1,6 @@
 ---
 id: 99xak-miq88
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/99xak-miq88.jsonl; use `aw show 99xak-miq88`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add --supersedes flag and checks for dropped release gates and retired dependency targets
