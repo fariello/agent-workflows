@@ -12,6 +12,7 @@ import pytest
 
 from agent_workflows import (
     agy_models,
+    artifact_meta,
     cli,
     completion,
     lane_containment,
@@ -23,9 +24,11 @@ from agent_workflows import (
 )
 from agent_workflows.runners import (
     agy as agy_runipd,
+    codex as codex_runipd,
     kiro as kiro_runipd,
     oc as oc_runipd,
 )
+from tests.record_builder import RecordBuilder
 
 
 def _init_git_repo(tmp_path: Path) -> Path:
@@ -231,6 +234,8 @@ class TestSharedEngineAndSessionContinuation:
         assert item["artifact_type"] == "adhoc-prompt"
         assert item["action"] == "prompt"
         assert item["status"] == "queued"
+        assert item["verification_status"] == "unavailable"
+        assert item["transport_only"] is True
 
         in_flight_attempts_seen: list[dict[str, Any]] = []
 
@@ -449,10 +454,11 @@ class TestSharedEngineAndSessionContinuation:
             isolate_worktree=True,
             stdout=out,
         )
-        assert rc == 0
+        assert rc == runner_shared.EXIT_PROMPT_TRANSPORT_OK
         assert len(seen_work_dir) == 1
         assert not seen_work_dir[0].exists()
         output = out.getvalue()
+        assert "Transport: ok (unverified; exit 10, no lifecycle transition)" in output
         assert "Preserved isolated worktree" not in output
         assert "Session ID: ses_clean" in output
         assert "Run dir: .aw/records/runs/" in output
@@ -494,7 +500,7 @@ class TestSharedEngineAndSessionContinuation:
             isolate_worktree=True,
             stdout=out,
         )
-        assert rc == 0
+        assert rc == runner_shared.EXIT_PROMPT_TRANSPORT_OK
         assert len(seen_work_dir) == 1
         assert (seen_work_dir[0] / "dirty.txt").read_text(
             encoding="utf-8"
@@ -547,7 +553,7 @@ class TestSharedEngineAndSessionContinuation:
             isolate_worktree=True,
             stdout=out,
         )
-        assert rc == 0
+        assert rc == runner_shared.EXIT_PROMPT_TRANSPORT_OK
         assert seen_work_dir[0].is_dir()
         assert (seen_work_dir[0] / "committed.txt").is_file()
         output = out.getvalue()
@@ -745,7 +751,7 @@ class TestHostDriversAndCliParity:
                 "Check status",
             ]
         )
-        assert rc == 0
+        assert rc == runner_shared.EXIT_PROMPT_TRANSPORT_OK
         assert len(calls) == 1
         call = calls[0]
         assert call["plan_path"] is None
@@ -883,7 +889,7 @@ class TestHostDriversAndCliParity:
         rc = agy_runipd.main_prompt(
             ["--repo", str(repo), "--session", "conv_1", "Hello"]
         )
-        assert rc == 0
+        assert rc == runner_shared.EXIT_PROMPT_TRANSPORT_OK
         assert seen_opts[0]["model"] == "google/fallback-default"
         assert seen_opts[0]["explicit_model"] is None
 
@@ -1270,7 +1276,7 @@ class TestHostDriversAndCliParity:
             ]
         )
         capsys.readouterr()
-        assert rc_ok == 0
+        assert rc_ok == runner_shared.EXIT_PROMPT_TRANSPORT_OK
         assert delivered == ["<!-- aw-prompt: id=keep -->\nDeliver via --text."]
 
     @pytest.mark.parametrize(
@@ -1282,3 +1288,460 @@ class TestHostDriversAndCliParity:
         candidates = completion.complete_query(["aw", host_token, "prompt", "--"], 3)
         assert "--text" in candidates
         assert "--file" in candidates
+
+
+class TestTransportOnlyUnverifiedContract:
+    """Behavioral contract tests for spec 76hik-sih74 Section 1.3 (`23qup-qot76`)."""
+
+    @pytest.mark.parametrize("host", ["oc", "agy", "kiro", "codex"])
+    def test_all_four_hosts_return_exit_10_unverified_and_emit_notice(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+        host: str,
+    ) -> None:
+        repo = _init_git_repo(tmp_path)
+        monkeypatch.setattr(
+            runner_profiles, "store_path", lambda: tmp_path / "missing-profiles.json"
+        )
+        if host == "oc":
+
+            def fake_oc(
+                state: dict[str, Any],
+                run_dir: Path,
+                item: dict[str, Any],
+                plan_path: Path | None = None,
+                prompt_path: Path | None = None,
+                attempt_no: int = 1,
+                **kwargs: Any,
+            ) -> tuple[int, str | None, Path, list[str]]:
+                log_path = runner_shared.attempt_log_path(run_dir, item, attempt_no)
+                log_path.parent.mkdir(parents=True, exist_ok=True)
+                log_path.write_text("", encoding="utf-8")
+                return 0, "ses_oc_contract", log_path, ["opencode", "run"]
+
+            monkeypatch.setattr(oc_runipd, "run_opencode", fake_oc)
+        elif host == "agy":
+            monkeypatch.setattr(
+                agy_models,
+                "resolve_agy_default_model",
+                lambda: ("google/fallback-default", "settings.json"),
+            )
+
+            def fake_agy(
+                state: dict[str, Any],
+                run_dir: Path,
+                item: dict[str, Any],
+                prompt_path: Path,
+                attempt_no: int,
+                session_id: str | None,
+                use_continue: bool,
+                **kwargs: Any,
+            ) -> tuple[int, str | None, Path, list[str]]:
+                log_path = runner_shared.attempt_log_path(run_dir, item, attempt_no)
+                log_path.parent.mkdir(parents=True, exist_ok=True)
+                log_path.write_text("", encoding="utf-8")
+                return 0, "conv_agy_contract", log_path, ["agy"]
+
+            monkeypatch.setattr(agy_runipd, "run_agy_turn", fake_agy)
+        elif host == "kiro":
+
+            def fake_kiro(
+                state: dict[str, Any],
+                run_dir: Path,
+                item: dict[str, Any],
+                prompt_path: Path,
+                attempt_no: int,
+                **kwargs: Any,
+            ) -> tuple[int, str | None, Path, list[str]]:
+                log_path = runner_shared.attempt_log_path(run_dir, item, attempt_no)
+                log_path.parent.mkdir(parents=True, exist_ok=True)
+                log_path.write_text("", encoding="utf-8")
+                return 0, "ses_kiro_contract", log_path, ["kiro-cli"]
+
+            monkeypatch.setattr(kiro_runipd, "resolve_kiro", lambda _exe: "/fake/kiro")
+            monkeypatch.setattr(
+                kiro_runipd, "preflight_kiro_qualification", lambda **_kw: None
+            )
+            monkeypatch.setattr(kiro_runipd, "run_kiro_turn", fake_kiro)
+        else:
+
+            def fake_codex(
+                state: dict[str, Any],
+                run_dir: Path,
+                item: dict[str, Any],
+                prompt_path: Path,
+                attempt_no: int,
+                **kwargs: Any,
+            ) -> tuple[int, str | None, Path, list[str]]:
+                log_path = runner_shared.attempt_log_path(run_dir, item, attempt_no)
+                log_path.parent.mkdir(parents=True, exist_ok=True)
+                log_path.write_text("", encoding="utf-8")
+                return 0, "019c0de0-contract", log_path, ["codex", "exec"]
+
+            monkeypatch.setattr(
+                codex_runipd, "resolve_codex", lambda _exe: "/fake/codex"
+            )
+            monkeypatch.setattr(codex_runipd, "run_codex_turn", fake_codex)
+
+        rc = cli.main([host, "prompt", "--repo", str(repo), "--text", "Inspect status"])
+        captured = capsys.readouterr()
+
+        assert runner_shared.EXIT_PROMPT_TRANSPORT_OK == 10
+        assert rc == runner_shared.EXIT_PROMPT_TRANSPORT_OK
+        assert rc != 0
+        assert (
+            "Transport: ok (unverified; exit 10, no lifecycle transition)"
+            in captured.out
+        )
+        assert "\u2014" not in captured.out
+        assert "\u2013" not in captured.out
+
+        run_dirs = sorted(runner_shared.state_root(repo).iterdir())
+        assert len(run_dirs) == 1
+        run_dir = run_dirs[0]
+
+        state = runner_shared.load_state(run_dir)
+        item = state["queue"][0]
+        assert item["status"] == "completed"
+        assert item["verification_status"] == "unavailable"
+        assert item["verification_status"] != "verified"
+        assert item["transport_only"] is True
+        assert item["outcome"] == "transport-ok"
+
+        events = [
+            json.loads(line)
+            for line in (run_dir / "events.jsonl")
+            .read_text(encoding="utf-8")
+            .splitlines()
+            if line.strip()
+        ]
+        finished = [ev for ev in events if ev.get("event") == "prompt-run-finished"]
+        assert len(finished) == 1
+        assert finished[0]["verification_status"] == "unavailable"
+        assert finished[0]["outcome"] == "transport-ok"
+        assert finished[0]["transport_only"] is True
+        assert finished[0]["exit_code"] == runner_shared.EXIT_PROMPT_TRANSPORT_OK
+
+        report_text = (run_dir / "execution-report.md").read_text(encoding="utf-8")
+        assert "| completed | unavailable |" in report_text
+        assert "| verified |" not in report_text
+        assert "[verified]" not in report_text
+
+        summary = run_viewer.load_run_summary(run_dir)
+        assert len(summary.steps) == 1
+        assert summary.steps[0].verification_status == "unavailable"
+        assert summary.steps[0].verification_status != "verified"
+
+    def test_child_exit_10_collision_remapped_to_1_and_all_paths_stay_unverified(
+        self, tmp_path: Path
+    ) -> None:
+        repo = _init_git_repo(tmp_path)
+        runs_root = runner_shared.state_root(repo)
+
+        def _make_spawn(
+            returncode: int,
+            *,
+            session_id: str | None = "ses_x",
+            attempt_spoof_verified: bool = False,
+        ) -> Any:
+            def _spawn(
+                *,
+                state: dict[str, Any],
+                run_dir: Path,
+                item: dict[str, Any],
+                prompt_path: Path,
+                attempt_no: int,
+                session_id: str | None = session_id,
+                use_continue: bool = False,
+                work_dir: str | None = None,
+                tracker: Any = None,
+                suffix: str = "",
+            ) -> tuple[int, str | None, Path, list[str]]:
+                if attempt_spoof_verified:
+                    item["verification_status"] = "verified"
+                log_path = runner_shared.attempt_log_path(
+                    run_dir, item, attempt_no, suffix=suffix
+                )
+                log_path.parent.mkdir(parents=True, exist_ok=True)
+                log_path.write_text("", encoding="utf-8")
+                return returncode, "ses_turn", log_path, ["host"]
+
+            return _spawn
+
+        # 1. Failing child returning EXIT_PROMPT_TRANSPORT_OK (10) is remapped to 1.
+        out_col = io.StringIO()
+        rc_col = runner_shared.run_adhoc_prompt_turn(
+            repo=repo,
+            host_labels=runner_shared.OC_HOST_LABELS,
+            options={},
+            prompt_text="Child exits 10",
+            spawn_turn_fn=_make_spawn(runner_shared.EXIT_PROMPT_TRANSPORT_OK),
+            stdout=out_col,
+            stderr=io.StringIO(),
+        )
+        assert rc_col == 1
+        assert "Transport: ok" not in out_col.getvalue()
+        col_dir = sorted(runs_root.iterdir())[-1]
+        col_state = runner_shared.load_state(col_dir)
+        assert col_state["queue"][0]["status"] == "failed"
+        assert col_state["queue"][0]["outcome"] == "failed"
+        assert col_state["queue"][0]["verification_status"] == "unavailable"
+        col_events = [
+            json.loads(line)
+            for line in (col_dir / "events.jsonl")
+            .read_text(encoding="utf-8")
+            .splitlines()
+            if line.strip()
+        ]
+        col_finished = [
+            ev for ev in col_events if ev.get("event") == "prompt-run-finished"
+        ]
+        assert len(col_finished) == 1
+        assert col_finished[0]["exit_code"] == 1
+        assert col_finished[0]["child_returncode"] == 10
+        assert col_finished[0]["verification_status"] == "unavailable"
+        assert col_finished[0]["outcome"] == "failed"
+
+        # 2. --audit Turn 2 exiting 10 is also remapped to 1 and stays unverified.
+        turn_codes = iter([0, runner_shared.EXIT_PROMPT_TRANSPORT_OK])
+
+        def _audit_spawn(
+            *,
+            state: dict[str, Any],
+            run_dir: Path,
+            item: dict[str, Any],
+            prompt_path: Path,
+            attempt_no: int,
+            session_id: str | None,
+            use_continue: bool,
+            work_dir: str | None,
+            tracker: Any,
+            suffix: str = "",
+        ) -> tuple[int, str | None, Path, list[str]]:
+            log_path = runner_shared.attempt_log_path(
+                run_dir, item, attempt_no, suffix=suffix
+            )
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            log_path.write_text("", encoding="utf-8")
+            return next(turn_codes), "ses_audit_col", log_path, ["host"]
+
+        rc_audit_col = runner_shared.run_adhoc_prompt_turn(
+            repo=repo,
+            host_labels=runner_shared.OC_HOST_LABELS,
+            options={},
+            prompt_text="Turn 2 exits 10",
+            spawn_turn_fn=_audit_spawn,
+            audit=True,
+            stdout=io.StringIO(),
+            stderr=io.StringIO(),
+        )
+        assert rc_audit_col == 1
+        audit_col_dir = sorted(runs_root.iterdir())[-1]
+        assert runner_shared.load_state(audit_col_dir)["queue"][0]["status"] == "failed"
+        assert (
+            runner_shared.load_state(audit_col_dir)["queue"][0]["verification_status"]
+            == "unavailable"
+        )
+
+        # 3. Even if a launcher mutates item["verification_status"] = "verified", engine forces "unavailable".
+        rc_spoof = runner_shared.run_adhoc_prompt_turn(
+            repo=repo,
+            host_labels=runner_shared.AGY_HOST_LABELS,
+            options={},
+            prompt_text="Try to spoof verified",
+            spawn_turn_fn=_make_spawn(0, attempt_spoof_verified=True),
+            stdout=io.StringIO(),
+            stderr=io.StringIO(),
+        )
+        assert rc_spoof == runner_shared.EXIT_PROMPT_TRANSPORT_OK
+        spoof_dir = sorted(runs_root.iterdir())[-1]
+        assert (
+            runner_shared.load_state(spoof_dir)["queue"][0]["verification_status"]
+            == "unavailable"
+        )
+        assert (
+            run_viewer.load_run_summary(spoof_dir).steps[0].verification_status
+            == "unavailable"
+        )
+
+        # 4. Interrupt and DriverError paths record verification_status="unavailable" and terminal event.
+        rc_int = runner_shared.run_adhoc_prompt_turn(
+            repo=repo,
+            host_labels=runner_shared.OC_HOST_LABELS,
+            options={},
+            prompt_text="Interrupt path",
+            spawn_turn_fn=lambda **_: (_ for _ in ()).throw(KeyboardInterrupt()),
+            stdout=io.StringIO(),
+            stderr=io.StringIO(),
+        )
+        assert rc_int == 130
+        int_dir = sorted(runs_root.iterdir())[-1]
+        int_item = runner_shared.load_state(int_dir)["queue"][0]
+        assert int_item["status"] == "interrupted"
+        assert int_item["outcome"] == "interrupted"
+        assert int_item["verification_status"] == "unavailable"
+        int_finished = [
+            json.loads(line)
+            for line in (int_dir / "events.jsonl")
+            .read_text(encoding="utf-8")
+            .splitlines()
+            if line.strip() and json.loads(line).get("event") == "prompt-run-finished"
+        ]
+        assert len(int_finished) == 1
+        assert int_finished[0]["outcome"] == "interrupted"
+        assert int_finished[0]["verification_status"] == "unavailable"
+
+        rc_drv = runner_shared.run_adhoc_prompt_turn(
+            repo=repo,
+            host_labels=runner_shared.OC_HOST_LABELS,
+            options={},
+            prompt_text="DriverError path",
+            spawn_turn_fn=lambda **_: (_ for _ in ()).throw(
+                runner_shared.DriverError("boom")
+            ),
+            stdout=io.StringIO(),
+            stderr=io.StringIO(),
+        )
+        assert rc_drv == 2
+        drv_dir = sorted(runs_root.iterdir())[-1]
+        drv_item = runner_shared.load_state(drv_dir)["queue"][0]
+        assert drv_item["status"] == "failed"
+        assert drv_item["outcome"] == "failed"
+        assert drv_item["verification_status"] == "unavailable"
+        drv_finished = [
+            json.loads(line)
+            for line in (drv_dir / "events.jsonl")
+            .read_text(encoding="utf-8")
+            .splitlines()
+            if line.strip() and json.loads(line).get("event") == "prompt-run-finished"
+        ]
+        assert len(drv_finished) == 1
+        assert drv_finished[0]["outcome"] == "failed"
+        assert drv_finished[0]["verification_status"] == "unavailable"
+
+    def test_host_prompt_file_performs_zero_lifecycle_transitions_on_tracked_records(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        repo = _init_git_repo(tmp_path)
+        (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+        (repo / ".aw" / "config" / "project.json").write_text(
+            json.dumps({"metadata_schema": 2}) + "\n", encoding="utf-8"
+        )
+        (repo / ".aw" / "records" / "prompts" / "pending").mkdir(
+            parents=True, exist_ok=True
+        )
+        (repo / ".aw" / "records" / "prompts" / "executed").mkdir(
+            parents=True, exist_ok=True
+        )
+        (repo / ".aw" / "records" / "plans" / "pending").mkdir(
+            parents=True, exist_ok=True
+        )
+        (repo / ".aw" / "records" / "plans" / "executed").mkdir(
+            parents=True, exist_ok=True
+        )
+        monkeypatch.setattr(
+            runner_profiles, "store_path", lambda: tmp_path / "missing-profiles.json"
+        )
+
+        # Create a tracked pending prompt via the CLI.
+        rc_new = cli.main(
+            [
+                "prompt",
+                "new",
+                "--dir",
+                str(repo),
+                "--prompt-kind",
+                "run-once",
+                "--slug",
+                "no-transition-check",
+                "--apply",
+            ]
+        )
+        capsys.readouterr()
+        assert rc_new == 0
+        tracked_prompt = next(
+            (repo / ".aw" / "records" / "prompts" / "pending").glob(
+                "*no-transition-check*.prompt.md"
+            )
+        )
+        tracked_prompt.write_text(
+            tracked_prompt.read_text(encoding="utf-8").rstrip("\n")
+            + "\n\nSummarize README.md.\n",
+            encoding="utf-8",
+        )
+        prompt_id6 = artifact_meta.file_id6(tracked_prompt)
+        assert prompt_id6 is not None
+        prompt_meta = repo / ".aw" / "records" / "meta" / f"{prompt_id6}.jsonl"
+
+        # Create a tracked approved pending plan via RecordBuilder.
+        tracked_plan = Path(
+            RecordBuilder(repo).plan(
+                id6="pln901",
+                set="demo",
+                order=1,
+                status="approved",
+                plan_role="child",
+                title="No-transition plan",
+                when="2026-12-07",
+                slug="no-transition-plan",
+                disposition="pending",
+                scope_paths="none",
+                priority="medium",
+                work_kind="feature",
+                author="test",
+                highest_e_allocated="01",
+                approval="2026-12-07, test approved",
+                readiness="go-pending-approval",
+                item_dependencies="none",
+                history=["- 2026-12-07 approved (test): created."],
+            )
+        )
+        plan_meta = repo / ".aw" / "records" / "meta" / "pln901.jsonl"
+
+        before_prompt_bytes = tracked_prompt.read_bytes()
+        before_prompt_meta = prompt_meta.read_bytes()
+        before_plan_bytes = tracked_plan.read_bytes()
+        before_plan_meta = plan_meta.read_bytes()
+
+        def fake_oc(
+            state: dict[str, Any],
+            run_dir: Path,
+            item: dict[str, Any],
+            plan_path: Path | None = None,
+            prompt_path: Path | None = None,
+            attempt_no: int = 1,
+            **kwargs: Any,
+        ) -> tuple[int, str | None, Path, list[str]]:
+            log_path = runner_shared.attempt_log_path(run_dir, item, attempt_no)
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            log_path.write_text("", encoding="utf-8")
+            return 0, "ses_no_lifecycle", log_path, ["opencode", "run"]
+
+        monkeypatch.setattr(oc_runipd, "run_opencode", fake_oc)
+
+        rc_prompt = cli.main(
+            ["oc", "prompt", "--repo", str(repo), "--file", str(tracked_prompt)]
+        )
+        capsys.readouterr()
+        assert rc_prompt == runner_shared.EXIT_PROMPT_TRANSPORT_OK
+
+        rc_plan = cli.main(
+            ["oc", "prompt", "--repo", str(repo), "--file", str(tracked_plan)]
+        )
+        capsys.readouterr()
+        assert rc_plan == runner_shared.EXIT_PROMPT_TRANSPORT_OK
+
+        assert tracked_prompt.is_file()
+        assert tracked_prompt.read_bytes() == before_prompt_bytes
+        assert prompt_meta.read_bytes() == before_prompt_meta
+        assert list((repo / ".aw" / "records" / "prompts" / "executed").iterdir()) == []
+
+        assert tracked_plan.is_file()
+        assert tracked_plan.read_bytes() == before_plan_bytes
+        assert plan_meta.read_bytes() == before_plan_meta
+        assert list((repo / ".aw" / "records" / "plans" / "executed").iterdir()) == []

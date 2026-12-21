@@ -892,3 +892,59 @@ print({stdout_line!r})
     assert kiro_rec["file_exists"] is True
     assert kiro_rec["file_len"] == len(big_prompt.encode("utf-8"))
     assert not (repo / kiro_rec["rel_path"]).exists()
+
+
+def test_default_host_turn_runner_translates_exit_prompt_transport_ok(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`_default_host_turn_runner` translates `EXIT_PROMPT_TRANSPORT_OK` (10) to 0 and preserves non-ok failures."""
+    import argparse
+
+    from agent_workflows import prompt_run, runner_shared
+
+    repo = _init_meta_v2_repo(tmp_path, monkeypatch)
+    cfg = runner_profiles.load()
+    participant = research_run.parse_participant_spec("opus", cfg)
+    prompt_file = tmp_path / "research-turn.md"
+    prompt_file.write_text("Research prompt body.\n", encoding="utf-8")
+    ns = argparse.Namespace(
+        sandbox=False,
+        add_dir=[],
+        timeout=None,
+        stall_timeout=None,
+    )
+
+    def fake_ok_adapter(argv: list[str]) -> int:
+        assert "--file" in argv
+        print("Transport: ok (unverified; exit 10, no lifecycle transition)")
+        return runner_shared.EXIT_PROMPT_TRANSPORT_OK
+
+    monkeypatch.setattr(
+        prompt_run, "_prompt_adapter_for", lambda _runner: fake_ok_adapter
+    )
+    rc_ok, out_ok = research_run._default_host_turn_runner(
+        participant=participant,
+        work_dir=repo,
+        prompt_file=prompt_file,
+        profile_cfg=cfg,
+        args=ns,
+    )
+    assert rc_ok == 0
+    assert "Transport: ok (unverified; exit 10, no lifecycle transition)" in out_ok
+
+    def fake_fail_adapter(_argv: list[str]) -> int:
+        print("host turn failed")
+        return 1
+
+    monkeypatch.setattr(
+        prompt_run, "_prompt_adapter_for", lambda _runner: fake_fail_adapter
+    )
+    rc_fail, out_fail = research_run._default_host_turn_runner(
+        participant=participant,
+        work_dir=repo,
+        prompt_file=prompt_file,
+        profile_cfg=cfg,
+        args=ns,
+    )
+    assert rc_fail == 1
+    assert "host turn failed" in out_fail

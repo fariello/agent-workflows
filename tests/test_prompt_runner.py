@@ -656,3 +656,53 @@ def test_empty_all_type_prompt_reports_prompt_not_ipds(
     assert "prompt" in msg, f"{host_label}: expected 'prompt' in {msg}"
     assert "IPDs" not in msg
     assert _run_dirs_in(repo) == []
+
+
+def test_prompt_run_translates_exit_prompt_transport_ok_and_marks_executed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _init_meta_v2_repo(tmp_path)
+    id6, prompt_path = _create_tracked_prompt(
+        repo,
+        slug="transport-ok-mark",
+        body="Inspect repository layout and report findings.\n",
+    )
+
+    def fake_transport_ok_adapter(_argv: list[str]) -> int:
+        return runner_shared.EXIT_PROMPT_TRANSPORT_OK
+
+    monkeypatch.setattr(
+        prompt_run, "_prompt_adapter_for", lambda _runner: fake_transport_ok_adapter
+    )
+
+    # Without --mark-executed: exit 10 translates to 0, hint is shown, status stays pending.
+    rc1, out1, err1 = _run_aw(repo, ["prompt", "run", id6, "--host", "oc"])
+    assert rc1 == 0, out1 + err1
+    assert f"Next: aw prompt set executed {id6}" in (out1 + err1)
+    assert prompt_path.exists()
+
+    # With --mark-executed: exit 10 translates to 0 and transitions pending -> executed.
+    rc2, out2, err2 = _run_aw(
+        repo, ["prompt", "run", id6, "--host", "oc", "--mark-executed"]
+    )
+    assert rc2 == 0, out2 + err2
+    assert not prompt_path.exists()
+    executed = list(
+        (repo / ".aw" / "records" / "prompts" / "executed").glob(f"*{id6}*.prompt.md")
+    )
+    assert len(executed) == 1
+
+    # Non-success host exit code (e.g. 1) is preserved and does not mark executed.
+    id6_fail, fail_path = _create_tracked_prompt(
+        repo,
+        slug="transport-fail-no-mark",
+        body="Failing host turn.\n",
+    )
+    monkeypatch.setattr(
+        prompt_run, "_prompt_adapter_for", lambda _runner: (lambda _argv: 1)
+    )
+    rc_fail, out_fail, err_fail = _run_aw(
+        repo, ["prompt", "run", id6_fail, "--host", "oc", "--mark-executed"]
+    )
+    assert rc_fail == 1, out_fail + err_fail
+    assert fail_path.exists()

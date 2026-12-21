@@ -834,9 +834,13 @@ def _default_host_turn_runner(
         profile_name=participant.profile_name,
         profile_cfg=profile_cfg,
     )
+    from agent_workflows import runner_shared as _runner_shared
+
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         rc = adapter_fn(argv)
+    if rc == _runner_shared.EXIT_PROMPT_TRANSPORT_OK:
+        rc = 0
     return rc, buf.getvalue()
 
 

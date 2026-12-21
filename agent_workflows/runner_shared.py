@@ -76596,6 +76596,13 @@ def _format_adhoc_display_path(target: Path, repo: Path) -> str:
         return _redact_absolute_paths(str(target))
 
 
+#: Distinct exit code returned by `aw <host> prompt` when host transport completes cleanly
+#: without run-and-verify verification (specification `76hik-sih74` Section 1.3). Chosen outside
+#: `{0..7}` (used by `run_cli`, `run_evidence`, and Kiro) and outside POSIX timeout/signal codes
+#: `124..255`.
+EXIT_PROMPT_TRANSPORT_OK: int = 10
+
+
 def initialize_adhoc_prompt_run(
     repo: Path,
     *,
@@ -76615,6 +76622,8 @@ def initialize_adhoc_prompt_run(
         "artifact_type": "adhoc-prompt",
         "action": "prompt",
         "status": "queued",
+        "verification_status": "unavailable",
+        "transport_only": True,
         "attempts": [],
     }
     state: dict[str, Any] = {
@@ -76922,6 +76931,59 @@ def run_adhoc_prompt_turn(
                 suffix=suffix,
             )
 
+        def _finish_adhoc_run(
+            *,
+            status: str,
+            outcome: str,
+            exit_code: int,
+            child_returncode: int | None = None,
+            error: str | None = None,
+        ) -> int:
+            assert run_dir is not None and state is not None and item is not None
+            item["status"] = status
+            item["verification_status"] = "unavailable"
+            item["transport_only"] = True
+            item["outcome"] = outcome
+            event_payload: dict[str, Any] = {
+                "at": utc_now(),
+                "event": "prompt-run-finished",
+                "id6": item.get("id6"),
+                "status": status,
+                "outcome": outcome,
+                "verification_status": "unavailable",
+                "transport_only": True,
+                "exit_code": exit_code,
+            }
+            if child_returncode is not None:
+                event_payload["child_returncode"] = child_returncode
+            if error is not None:
+                event_payload["error"] = error
+            append_jsonl(run_dir / "events.jsonl", event_payload)
+            save_state(run_dir, state, write_report=effective_write_report)
+            if outcome == "transport-ok":
+                print(
+                    f"Transport: ok (unverified; exit {EXIT_PROMPT_TRANSPORT_OK}, no lifecycle transition)",
+                    file=out,
+                )
+            return exit_code
+
+        def _finalize_host_rc(host_rc: int) -> int:
+            raw_rc = int(host_rc)
+            if raw_rc == 0:
+                return _finish_adhoc_run(
+                    status="completed",
+                    outcome="transport-ok",
+                    exit_code=EXIT_PROMPT_TRANSPORT_OK,
+                    child_returncode=0,
+                )
+            mapped_rc = 1 if raw_rc == EXIT_PROMPT_TRANSPORT_OK else raw_rc
+            return _finish_adhoc_run(
+                status="failed",
+                outcome="failed",
+                exit_code=mapped_rc,
+                child_returncode=raw_rc,
+            )
+
         if audit_only:
             assert audit_prompt_text is not None
             returncode, turn_session_id, _log_path, _argv = continue_session_turn(
@@ -76940,9 +77002,7 @@ def run_adhoc_prompt_turn(
             )
             if turn_session_id:
                 observed_session_id = turn_session_id
-            item["status"] = "completed" if returncode == 0 else "failed"
-            save_state(run_dir, state, write_report=effective_write_report)
-            return int(returncode)
+            return _finalize_host_rc(returncode)
 
         returncode, turn_session_id, _log_path, _argv = continue_session_turn(
             run_dir=run_dir,
@@ -76960,14 +77020,10 @@ def run_adhoc_prompt_turn(
             observed_session_id = turn_session_id
 
         if not audit:
-            item["status"] = "completed" if returncode == 0 else "failed"
-            save_state(run_dir, state, write_report=effective_write_report)
-            return int(returncode)
+            return _finalize_host_rc(returncode)
 
         if returncode != 0:
-            item["status"] = "failed"
-            save_state(run_dir, state, write_report=effective_write_report)
-            return int(returncode)
+            return _finalize_host_rc(returncode)
 
         audit_session_id = turn_session_id or session_id
         audit_use_continue = bool(use_continue and not audit_session_id)
@@ -77005,9 +77061,7 @@ def run_adhoc_prompt_turn(
         )
         if audit_session_observed:
             observed_session_id = audit_session_observed
-        item["status"] = "completed" if audit_rc == 0 else "failed"
-        save_state(run_dir, state, write_report=effective_write_report)
-        return int(audit_rc)
+        return _finalize_host_rc(audit_rc)
     except (
         KeyboardInterrupt,
         runner_stop.StopNowForce,
@@ -77015,6 +77069,22 @@ def run_adhoc_prompt_turn(
     ):
         if run_dir is not None and state is not None and item is not None:
             item["status"] = "interrupted"
+            item["verification_status"] = "unavailable"
+            item["transport_only"] = True
+            item["outcome"] = "interrupted"
+            append_jsonl(
+                run_dir / "events.jsonl",
+                {
+                    "at": utc_now(),
+                    "event": "prompt-run-finished",
+                    "id6": item.get("id6"),
+                    "status": "interrupted",
+                    "outcome": "interrupted",
+                    "verification_status": "unavailable",
+                    "transport_only": True,
+                    "exit_code": 130,
+                },
+            )
             save_state(run_dir, state, write_report=effective_write_report)
         return 130
     except (
@@ -77024,6 +77094,23 @@ def run_adhoc_prompt_turn(
     ) as exc:
         if run_dir is not None and state is not None and item is not None:
             item["status"] = "failed"
+            item["verification_status"] = "unavailable"
+            item["transport_only"] = True
+            item["outcome"] = "failed"
+            append_jsonl(
+                run_dir / "events.jsonl",
+                {
+                    "at": utc_now(),
+                    "event": "prompt-run-finished",
+                    "id6": item.get("id6"),
+                    "status": "failed",
+                    "outcome": "failed",
+                    "verification_status": "unavailable",
+                    "transport_only": True,
+                    "exit_code": 2,
+                    "error": str(exc),
+                },
+            )
             save_state(run_dir, state, write_report=effective_write_report)
         print(f"{host_labels.id}: {exc}", file=err)
         return 2

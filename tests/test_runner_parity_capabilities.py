@@ -407,7 +407,7 @@ class TestAddDirCapabilities:
                     "hello with dirs",
                 ]
             )
-        assert prompt_rc == 0, err.getvalue()
+        assert prompt_rc == runner_shared.EXIT_PROMPT_TRANSPORT_OK, err.getvalue()
         records = [
             json.loads(line)
             for line in capture.read_text(encoding="utf-8").splitlines()
@@ -717,7 +717,7 @@ class TestAddDirCapabilities:
                     "hello codex with dirs",
                 ]
             )
-        assert prompt_rc == 0, err.getvalue()
+        assert prompt_rc == runner_shared.EXIT_PROMPT_TRANSPORT_OK, err.getvalue()
         invocations = install.read_invocations()
         assert invocations[-1]["add_dirs"] == [str(ext1), str(ext2)]
 
@@ -826,7 +826,7 @@ class TestSharedTurn2PromptAudit:
         with patch_target, redirect_stdout(out), redirect_stderr(err):
             rc = entry(argv)
 
-        assert rc == 0, err.getvalue()
+        assert rc == runner_shared.EXIT_PROMPT_TRANSPORT_OK, err.getvalue()
         assert len(calls) == 2
         assert calls[0]["prompt_text"] == "Implement feature X"
         assert calls[0]["session_id"] is None
@@ -1001,7 +1001,7 @@ class TestSharedTurn2PromptAudit:
             assert "--session" in err.getvalue()
             return
 
-        assert rc == 0, err.getvalue()
+        assert rc == runner_shared.EXIT_PROMPT_TRANSPORT_OK, err.getvalue()
         assert len(calls) == 1
         assert calls[0]["session_id"] == expected_sid
         assert calls[0]["use_continue"] is expected_continue
@@ -1125,7 +1125,7 @@ class TestSharedTurn2PromptAudit:
             redirect_stderr(err),
         ):
             rc = target.main_prompt(["--repo", str(repo), "just one turn"])
-        assert rc == 0, err.getvalue()
+        assert rc == runner_shared.EXIT_PROMPT_TRANSPORT_OK, err.getvalue()
         assert calls == ["just one turn"]
 
 

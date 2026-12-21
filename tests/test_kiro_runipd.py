@@ -706,7 +706,7 @@ class TestKiroTwoLaneEndToEndQueueAndPromptParity:
                     "--quiet",
                 ]
             )
-        assert rc == 0
+        assert rc == runner_shared.EXIT_PROMPT_TRANSPORT_OK
 
         chat_invocations = [
             inv
@@ -784,7 +784,7 @@ class TestKiroTwoLaneEndToEndQueueAndPromptParity:
                     "--quiet",
                 ]
             )
-        assert vo_rc != 0
+        assert vo_rc not in (0, runner_shared.EXIT_PROMPT_TRANSPORT_OK)
         vo_chats = [
             inv
             for inv in install_vo.read_invocations()

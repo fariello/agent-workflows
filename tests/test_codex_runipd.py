@@ -818,7 +818,7 @@ class TestCodexTwoLaneEndToEndQueueAndPromptParity:
                 "--audit",
             ]
         )
-        assert rc_audit == 0
+        assert rc_audit == runner_shared.EXIT_PROMPT_TRANSPORT_OK
 
         # --verify-only resumes the explicit thread ID without a new prompt.
         rc_vo = codex_runner.main_prompt(
@@ -832,7 +832,7 @@ class TestCodexTwoLaneEndToEndQueueAndPromptParity:
                 str(install.executable),
             ]
         )
-        assert rc_vo == 0
+        assert rc_vo == runner_shared.EXIT_PROMPT_TRANSPORT_OK
 
         invs = install.read_invocations()
         assert len(invs) == 3

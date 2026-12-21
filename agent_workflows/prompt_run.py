@@ -499,7 +499,10 @@ def run_prompt_command(
             except OSError:
                 pass
 
-    if rc == 0 and tracked is not None and tracked.status == "pending":
+    from agent_workflows import runner_shared as _runner_shared
+
+    transport_ok = rc in (0, _runner_shared.EXIT_PROMPT_TRANSPORT_OK)
+    if transport_ok and tracked is not None and tracked.status == "pending":
         if getattr(args, "mark_executed", False):
             from agent_workflows import config as _config
             from agent_workflows import lifecycle_policy as _lifecycle_policy
@@ -563,4 +566,4 @@ def run_prompt_command(
                 f"Next: aw prompt set executed {tracked.id6}",
             )
 
-    return rc
+    return 0 if rc == _runner_shared.EXIT_PROMPT_TRANSPORT_OK else rc
