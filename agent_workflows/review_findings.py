@@ -1012,6 +1012,24 @@ class GatingBlock(NamedTuple):
         )
 
 
+def _meta_records_root_for_review(
+    repo_root: Path, subject_id6: str, records_root: Optional[Path]
+) -> Optional[Path]:
+    """Return the companion-staged records root when it holds ``subject_id6``'s log, else ``records_root``."""
+    try:
+        from agent_workflows import lane_containment as _lc
+
+        staged_root = _lc.companion_staged_records_root(Path(repo_root))
+        if (
+            staged_root is not None
+            and (staged_root / "meta" / f"{subject_id6}.jsonl").is_file()
+        ):
+            return staged_root
+    except Exception:
+        pass
+    return records_root
+
+
 def _cached_subject_review_files(
     repo_root: Path, wanted: str
 ) -> Tuple[List[Path], Dict[Path, str]]:
@@ -1099,6 +1117,7 @@ def _cached_subject_review_files(
                 continue
             _add(p)
     else:
+        meta_root = _meta_records_root_for_review(root, wanted, records_root)
         for base in review_dirs(root):
             try:
                 base_res = base.resolve()
@@ -1113,7 +1132,12 @@ def _cached_subject_review_files(
                     continue
                 if (parse_review_file(p).subject_id or "").strip() != wanted:
                     continue
-                _add(p, _am.review_kind_of_file(p.name))
+                _add(
+                    p,
+                    _am.review_kind_for_file(
+                        p, subject_id6=wanted, records_root=meta_root
+                    ),
+                )
 
     out.sort(key=str)
     if scan_cache is not None and cache_key is not None:
@@ -1426,9 +1450,13 @@ def _attestation_review_kinds(
     *,
     cached_kinds: Optional[Dict[Path, str]] = None,
 ) -> Dict[Path, str]:
-    """`review_kind` of each conforming review file: from the `artifact_meta` cache's review rows
-    (gate only when the cached file has `parse_ok`), else the loader's own rule for a file outside the
-    cached records root (a legacy `.agents/reviews` file)."""
+    """Resolve ``review_kind`` for each conforming review file, metadata-first.
+
+    Reads cached ``artifact_meta.review_rows`` entries (which prefer logged ``op: "review"``
+    events and mark unparsed files ``"unparsed"``) for files under ``records_root``, and calls
+    ``artifact_meta.review_kind_for_file`` (checking companion-staged or ``records_root`` metadata
+    logs before explicit path markers) for uncached files outside ``records_root``.
+    """
     from agent_workflows import artifact_meta as _am
 
     if cached_kinds is not None and all(p in cached_kinds for p in paths):
@@ -1436,6 +1464,9 @@ def _attestation_review_kinds(
 
     ctx = _am.legacy_context(Path(repo_root))
     records_root = Path(ctx.logical_roots["records"]).resolve()
+    meta_root = _meta_records_root_for_review(
+        Path(repo_root), subject_id6, records_root
+    )
     try:
         rows = _am.review_rows(subject_id6, project_context=ctx)
     except Exception:
@@ -1455,7 +1486,9 @@ def _attestation_review_kinds(
         if rel is not None and rel in cached:
             out[p] = cached[rel]
         else:
-            out[p] = _am.review_kind_of_file(rel or Path(p).name)
+            out[p] = _am.review_kind_for_file(
+                p, subject_id6=subject_id6, records_root=meta_root
+            )
     return out
 
 

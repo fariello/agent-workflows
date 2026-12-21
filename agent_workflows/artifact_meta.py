@@ -5254,18 +5254,9 @@ def load_legacy_review(
     last_round = max(rounds)
 
     # Binding ref (4.1a K4):
-    review_ref: Optional[str] = None
-    if mirror is not None:
-        explicit_ref = str(mirror.get("ref") or "").strip()
-        if explicit_ref:
-            review_ref = explicit_ref
-        elif filename_id and filename_id != subject_id:
-            review_ref = filename_id
-    else:
-        if filename_id and filename_id != subject_id:
-            review_ref = filename_id
-        elif "Ref" in bullets:
-            review_ref = bullets["Ref"]
+    review_ref = _extract_review_file_ref(
+        filename, subject_id, mirror=mirror, bullets=bullets
+    )
 
     review_file_row = {
         "path": rel_path,
@@ -8810,11 +8801,15 @@ def query_review_files(
     path_contains: Optional[str] = None,
     project_context: Any = None,
 ) -> List[Dict[str, Any]]:
-    """Read-only query over the existing ``review_files`` table with optional filters.
+    """Read-only query over ``review_files`` with metadata-first ``review_kind`` resolution.
 
     Uses parameterized SQLite placeholders (``subject_id6 = ?``, ``INSTR(path, ?) > 0``),
-    ordered by ``path``. Performs zero schema changes and writes nothing under ``.aw/state/``
-    when called inside ``ephemeral_if_uninitialized()``.
+    ordered by ``path``. Resolves each file's ``review_kind`` from logged ``op: "review"`` rows
+    in ``reviews`` (``source_path = ''``, matched by ``(subject_id6, review_ref)``) first,
+    returning ``"gate"`` if any matching logged event is ``"gate"`` and ``"refinement"`` if all
+    matching logged events are ``"refinement"``, and falling back to :func:`review_kind_of_file`
+    only when no matching logged event exists. Performs zero schema changes and writes nothing
+    under ``.aw/state/`` when called inside ``ephemeral_if_uninitialized()``.
     """
     ctx, records_root, state_root = _resolve_ctx_and_roots(project_context)
     scan_repo = _scan_repo_root(ctx, records_root)
@@ -8843,6 +8838,26 @@ def query_review_files(
             f"FROM review_files {where_sql} ORDER BY path",
             params,
         ).fetchall()
+        logged_by_key: Dict[Tuple[str, Optional[str]], List[str]] = {}
+        if rows:
+            rev_sql = (
+                "SELECT DISTINCT subject_id6, review_ref, review_kind FROM reviews "
+                "WHERE source_path = '' AND review_kind IS NOT NULL"
+            )
+            rev_params: List[Any] = []
+            if subject_id6 is not None:
+                rev_sql += " AND subject_id6 = ?"
+                rev_params.append(subject_id6)
+            elif path_contains:
+                rev_sql += (
+                    " AND subject_id6 IN "
+                    "(SELECT subject_id6 FROM review_files WHERE INSTR(path, ?) > 0)"
+                )
+                rev_params.append(str(path_contains))
+            for subj_id, rev_ref, rev_kind in conn.execute(
+                rev_sql, rev_params
+            ).fetchall():
+                logged_by_key.setdefault((subj_id, rev_ref), []).append(rev_kind)
     finally:
         if should_close:
             conn.close()
@@ -8853,7 +8868,9 @@ def query_review_files(
             "review_ref": r[2],
             "round_count": r[3],
             "parse_ok": bool(r[4]),
-            "review_kind": review_kind_of_file(r[0]),
+            "review_kind": _resolve_review_file_kind_from_events(
+                logged_by_key.get((r[1], r[2])), r[0]
+            ),
         }
         for r in rows
     ]
@@ -9032,13 +9049,15 @@ def query_unindexed_record_files(
 def review_rows(
     subject_id6: str, *, project_context: Any = None
 ) -> List[Dict[str, Any]]:
-    """One row per cached review FILE of ``subject_id6``: `path`, `parse_ok`, `review_kind`.
+    """Return one row per cached review file of ``subject_id6`` with metadata-first ``review_kind``.
 
-    The read behind the `->reviewed` attestation (plan 24nef-poc55 E-12, spec 4.4 SR-601). It reads
-    the `review_files` table directly to return one row per file with `parse_ok`, `round_count`,
-    and the loader's per-file `review_kind` (:func:`review_kind_of_file`). The freshness check runs
-    first, so a review file that is still uncommitted in a lane worktree is seen exactly as it is
-    on disk."""
+    The read behind the ``->reviewed`` attestation (spec ``45xew-rij49`` Section 4.4 SR-601).
+    Runs the freshness check first, then reads ``review_files`` and logged ``op: "review"`` rows
+    from ``reviews`` (``source_path = ''``, matched by ``(subject_id6, review_ref)``). Resolves
+    each file's ``review_kind`` from matching logged review events first (``"gate"`` if any
+    matching event is ``"gate"``, else ``"refinement"`` if any is ``"refinement"``) and falls back
+    to :func:`review_kind_of_file` only when no matching logged event exists.
+    """
     ctx, records_root, state_root = _resolve_ctx_and_roots(project_context)
     scan_repo = _scan_repo_root(ctx, records_root)
     cache_key = _scan_root_key(records_root, state_root)
@@ -9053,31 +9072,214 @@ def review_rows(
             cache_key=cache_key,
         )
         rows = conn.execute(
-            "SELECT path, parse_ok, round_count FROM review_files WHERE subject_id6 = ? ORDER BY path",
+            "SELECT path, review_ref, parse_ok, round_count "
+            "FROM review_files WHERE subject_id6 = ? ORDER BY path",
             (subject_id6,),
         ).fetchall()
+        logged_by_ref: Dict[Optional[str], List[str]] = {}
+        if rows:
+            for rev_ref, rev_kind in conn.execute(
+                "SELECT review_ref, review_kind FROM reviews "
+                "WHERE subject_id6 = ? AND source_path = '' AND review_kind IS NOT NULL",
+                (subject_id6,),
+            ).fetchall():
+                logged_by_ref.setdefault(rev_ref, []).append(rev_kind)
     finally:
         if should_close:
             conn.close()
     return [
         {
             "path": r[0],
-            "parse_ok": bool(r[1]),
-            "round_count": r[2],
-            "review_kind": review_kind_of_file(r[0]),
+            "parse_ok": bool(r[2]),
+            "round_count": r[3],
+            "review_kind": _resolve_review_file_kind_from_events(
+                logged_by_ref.get(r[1]), r[0]
+            ),
         }
         for r in rows
     ]
 
 
+def _extract_review_file_ref(
+    filename: str,
+    subject_id: str,
+    *,
+    mirror: Optional[Dict[str, Any]] = None,
+    bullets: Optional[Dict[str, str]] = None,
+) -> Optional[str]:
+    """Compute a review file's binding ``review_ref`` (spec ``45xew-rij49`` Section 4.1a K4)."""
+    m_attr = _naming.parse_attributed(filename)
+    filename_id = m_attr.id6 if m_attr else None
+    if not filename_id:
+        m_c = _naming.parse_clustered(filename)
+        filename_id = m_c.group("id6") if m_c else None
+
+    if mirror is not None:
+        explicit_ref = str(mirror.get("ref") or "").strip()
+        if explicit_ref:
+            return explicit_ref
+        if filename_id and filename_id != subject_id:
+            return filename_id
+        return None
+    if filename_id and filename_id != subject_id:
+        return filename_id
+    if bullets is not None and "Ref" in bullets:
+        return bullets["Ref"]
+    return None
+
+
+def _resolve_review_file_kind_from_events(
+    logged_kinds: Optional[Iterable[str]],
+    path: Union[str, Path],
+) -> str:
+    """Resolve ``review_kind`` from matching logged review events first, else :func:`review_kind_of_file`."""
+    if logged_kinds is not None:
+        has_refinement = False
+        for kind in logged_kinds:
+            norm = kind.strip().lower() if isinstance(kind, str) else ""
+            if norm == "gate":
+                return "gate"
+            if norm == "refinement":
+                has_refinement = True
+        if has_refinement:
+            return "refinement"
+    return review_kind_of_file(path)
+
+
 def review_kind_of_file(path: Union[str, Path]) -> str:
-    """The `review_kind` the legacy loader assigns a review file (`load_legacy_review`'s rule)."""
+    """Classify a review file's fallback ``review_kind`` from explicit path markers only.
+
+    Pure function with zero disk I/O used when no bound logged ``op: "review"`` event supplies
+    ``review_kind``. Returns ``"refinement"`` only when ``path`` carries one of three explicit
+    markers, and ``"gate"`` otherwise:
+
+    1. A subdirectory strictly after the last ``"reviews"`` parent segment equals ``"refinement"``
+       or ``"spec-refinement"`` (case-insensitive); ancestor directories above ``"reviews"`` are
+       ignored.
+    2. A dot-separated filename facet strictly between the first segment and the final ``"md"``
+       segment equals ``"refinement"`` or ``"spec-refinement"`` (case-insensitive).
+    3. The lowercased parsed filename slug (via ``parse_attributed``, then ``parse_clustered``,
+       else the stem before the first ``"."``) equals ``"refinement"`` or ``"spec-refinement"``,
+       starts with ``"spec-refinement-"``, or ends with ``"-spec-refinement"``.
+    """
     p = str(path).replace("\\", "/")
-    return (
-        "refinement"
-        if "spec-refinement" in Path(p).name or "refinement" in p
-        else "gate"
-    )
+    raw_parts = p.split("/")
+    name = raw_parts[-1]
+    parent_parts_lc = [seg.lower() for seg in raw_parts[:-1] if seg and seg != "."]
+
+    last_reviews_idx = -1
+    for idx, seg in enumerate(parent_parts_lc):
+        if seg == "reviews":
+            last_reviews_idx = idx
+    if last_reviews_idx >= 0 and any(
+        seg in ("refinement", "spec-refinement")
+        for seg in parent_parts_lc[last_reviews_idx + 1 :]
+    ):
+        return "refinement"
+
+    name_lc = name.lower()
+    dot_segments = name_lc.split(".")
+    if (
+        len(dot_segments) >= 3
+        and dot_segments[-1] == "md"
+        and any(seg in ("refinement", "spec-refinement") for seg in dot_segments[1:-1])
+    ):
+        return "refinement"
+
+    m_attr = _naming.parse_attributed(name_lc)
+    if m_attr is not None:
+        slug = m_attr.slug
+    else:
+        m_clust = _naming.parse_clustered(name_lc)
+        if m_clust is not None:
+            slug = m_clust.group("slug")
+        else:
+            slug = name_lc.split(".", 1)[0]
+
+    if (
+        slug in ("refinement", "spec-refinement")
+        or slug.startswith("spec-refinement-")
+        or slug.endswith("-spec-refinement")
+    ):
+        return "refinement"
+    return "gate"
+
+
+def review_kind_for_file(
+    path: Union[str, Path],
+    *,
+    subject_id6: Optional[str] = None,
+    records_root: Optional[Path] = None,
+    review_ref: Optional[str] = None,
+    review_text: Optional[str] = None,
+) -> str:
+    """Resolve a review file's ``review_kind`` from logged metadata events first, else explicit markers.
+
+    When ``records_root`` is provided, ``subject_id6`` is a valid artifact id, and
+    ``records_root/meta/<subject_id6>.jsonl`` exists, reads logged ``op: "review"`` events whose
+    ``review_ref`` equals the file's binding ref (exact match including ``None == None``) and
+    resolves via :func:`_resolve_review_file_kind_from_events`. Fails open to
+    :func:`review_kind_of_file` when no metadata log exists, no matching event carries
+    ``review_kind``, or the log cannot be read or decoded.
+    """
+    if (
+        records_root is not None
+        and subject_id6 is not None
+        and _core.is_valid_artifact_id(subject_id6)
+    ):
+        log_path = Path(records_root) / "meta" / f"{subject_id6}.jsonl"
+        try:
+            has_log = log_path.is_file()
+        except OSError:
+            has_log = False
+        if has_log:
+            effective_ref: Optional[str] = review_ref
+            if effective_ref is None:
+                text = review_text
+                if text is None:
+                    try:
+                        text = Path(path).read_text(encoding="utf-8")
+                    except (OSError, UnicodeDecodeError):
+                        text = None
+                mirror: Optional[Dict[str, Any]] = None
+                bullets: Optional[Dict[str, str]] = None
+                if text is not None:
+                    try:
+                        mirror = parse_review_mirror(text)
+                    except ValueError:
+                        mirror = None
+                    if mirror is None:
+                        try:
+                            bullets, _, _ = _parse_bullet_metadata(text)
+                        except Exception:
+                            bullets = None
+                effective_ref = _extract_review_file_ref(
+                    Path(path).name,
+                    subject_id6,
+                    mirror=mirror,
+                    bullets=bullets,
+                )
+
+            try:
+                raw_text = log_path.read_bytes().decode("utf-8").replace("\r\n", "\n")
+                logged_kinds: List[str] = []
+                for line in _split_lf_lines_keepends(raw_text):
+                    if not line.strip():
+                        continue
+                    ev = decode_line(line)
+                    if ev.get("op") != "review":
+                        continue
+                    if ev.get("review_ref") != effective_ref:
+                        continue
+                    kind = ev.get("review_kind")
+                    if isinstance(kind, str) and kind:
+                        logged_kinds.append(kind)
+            except (OSError, UnicodeDecodeError, ValueError):
+                return review_kind_of_file(path)
+
+            return _resolve_review_file_kind_from_events(logged_kinds, path)
+
+    return review_kind_of_file(path)
 
 
 @dataclasses.dataclass

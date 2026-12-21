@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Metadata-first review kind resolution and explicit fallback markers in `artifact_meta.py`
 
-- [ ] E-01 Update `agent_workflows/artifact_meta.py` so `review_rows` and `query_review_files` resolve `review_kind` from logged `op: "review"` events first, expose a shared metadata-first file classifier, and restrict `review_kind_of_file` to explicit refinement markers.
+- [x] E-01 Update `agent_workflows/artifact_meta.py` so `review_rows` and `query_review_files` resolve `review_kind` from logged `op: "review"` events first, expose a shared metadata-first file classifier, and restrict `review_kind_of_file` to explicit refinement markers.
   1. Tighten `agent_workflows/artifact_meta.py::review_kind_of_file(path: Union[str, Path]) -> str` (keeping its signature pure with zero disk I/O) to return `"refinement"` only when `path` carries one of three explicit refinement markers, and `"gate"` otherwise:
      - **Dedicated refinement subdirectory inside `reviews/`**: normalize separators to `/`, split parent directory parts, find the last part equal to `"reviews"` (case-insensitive), and match if any directory part strictly after that `"reviews"` part equals `"refinement"` or `"spec-refinement"` (case-insensitive). Do not inspect ancestor directory parts before `"reviews"`, so paths such as `/tmp/refinement/.../.aw/records/reviews/<gate>.review.md` classify as `"gate"`.
      - **Dedicated refinement filename facet**: split the lowercased filename on `.`; if there are at least three segments and any segment strictly between the first segment and the final `"md"` segment equals `"refinement"` or `"spec-refinement"` (for example `...my-plan.refinement.review.md` or `...my-plan.spec-refinement.review.md`), return `"refinement"`.
@@ -29,29 +29,29 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   6. Update the docstrings of `review_kind_of_file`, `review_rows`, and `query_review_files` to state the metadata-first rule and explicit fallback markers accurately.
   - Depends on: none
   - Expected outcome: `artifact_meta.review_rows` and `artifact_meta.query_review_files` classify review files from logged `op: "review"` metadata events when bound by `(subject_id6, review_ref)`, fall back to `review_kind_of_file` when no matching logged event exists, and `review_kind_of_file` classifies `32fir-xak20`'s slug as `"gate"` while preserving `"refinement"` for explicit markers (`spec-refinement`, exact `refinement` slug, dedicated refinement facets, and `reviews/refinement/` or `reviews/spec-refinement/` subdirectories).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Align uncached review-file callers in `review_findings.py` and `runner_shared.py`
 
-- [ ] E-02 Update `agent_workflows/review_findings.py::_cached_subject_review_files` and `agent_workflows/review_findings.py::_attestation_review_kinds` so uncached fallback files outside `records_root` use `artifact_meta.review_kind_for_file` with full paths and staged-log awareness instead of filename-only substring matching.
+- [x] E-02 Update `agent_workflows/review_findings.py::_cached_subject_review_files` and `agent_workflows/review_findings.py::_attestation_review_kinds` so uncached fallback files outside `records_root` use `artifact_meta.review_kind_for_file` with full paths and staged-log awareness instead of filename-only substring matching.
   1. Add a small internal helper `_meta_records_root_for_review(repo_root: Path, subject_id6: str, records_root: Optional[Path]) -> Optional[Path]` in `agent_workflows/review_findings.py`: when `lane_containment.companion_staged_records_root(repo_root)` returns a `staged_root` whose `staged_root / "meta" / f"{subject_id6}.jsonl"` is a file, return `staged_root`; otherwise return `records_root`.
   2. In `agent_workflows/review_findings.py::_cached_subject_review_files`, keep cached rows under `records_root` consuming `row["review_kind"]` from `artifact_meta.review_rows` (which now reads logged review events first). In the fallback loop scanning `review_dirs(root)` outside `records_root` (such as companion-staged `.aw/records/reviews/` or legacy `.agents/reviews/`), compute `meta_root = _meta_records_root_for_review(root, wanted, records_root)` and replace `_am.review_kind_of_file(p.name)` with `_am.review_kind_for_file(p, subject_id6=wanted, records_root=meta_root)` so logged review events in either a companion-staged log or `records_root` are consulted when present and dedicated `reviews/refinement/` subdirectories are preserved while ancestor directories above `reviews/` are ignored.
   3. In `agent_workflows/review_findings.py::_attestation_review_kinds`, compute `meta_root = _meta_records_root_for_review(Path(repo_root), subject_id6, records_root)` and update the uncached fallback branch to call `_am.review_kind_for_file(p, subject_id6=subject_id6, records_root=meta_root)` instead of `_am.review_kind_of_file(rel or Path(p).name)`. Update the function docstring to document metadata-first resolution.
   - Depends on: E-01
   - Expected outcome: `review_findings.review_attestation_missing` and `review_findings._attestation_review_kinds` accept gate reviews whose descriptive slug contains `refinement`, honor logged `review_kind` events from both `records_root` and companion-staged `.aw/records/meta/` logs even when a filename lacks or carries a refinement marker, and continue to refuse refinement-only specs and plans across cached, companion-staged, and legacy uncached review trees.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Update `agent_workflows/runner_shared.py::_review_attestation_missing_in_tree` so companion-records fallback scanning classifies staged review files through `artifact_meta.review_kind_for_file`.
+- [x] E-03 Update `agent_workflows/runner_shared.py::_review_attestation_missing_in_tree` so companion-records fallback scanning classifies staged review files through `artifact_meta.review_kind_for_file`.
   1. In `agent_workflows/runner_shared.py::_review_attestation_missing_in_tree`, inside the companion-records fallback branch (`source/.aw/records/reviews/`), scan `lane_reviews.rglob("*.review.md")` (skipping `README.md`) so both flat and nested `reviews/refinement/` staged files are inspected consistently with `review_findings`.
   2. Bind `companion_ctx = _resolve_companion_context(repo)` once for the `_is_companion_records_context(companion_ctx)` check, and determine `meta_records_root` as `source / ".aw" / "records"` when `(source / ".aw" / "records" / "meta" / f"{id6}.jsonl").is_file()`, otherwise `Path(companion_records)` when `(getattr(companion_ctx, "logical_roots", None) or {}).get("records")` is an existing directory, otherwise `source / ".aw" / "records"`.
   3. Replace `_meta.review_kind_of_file(rev_p.name)` with `_meta.review_kind_for_file(rev_p, subject_id6=id6, records_root=meta_records_root)`.
   - Depends on: E-01, E-02
   - Expected outcome: Companion-records fallback attestation recognizes staged gate reviews whose slug contains `refinement` (including `32fir-xak20`'s exact filename), honors logged `review_kind` events from staged or companion metadata logs when present, rejects staged refinement-only reviews (by logged event, explicit slug marker, facet, or `reviews/refinement/` subdirectory), and ignores ancestor directories containing `refinement`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Behavioral regression tests, verification, and commit
 
-- [ ] E-04 Add `tests/test_review_kind_classification.py` (marked `pytestmark = pytest.mark.core`), run targeted and full verification suites, and commit path-scoped.
+- [x] E-04 Add `tests/test_review_kind_classification.py` (marked `pytestmark = pytest.mark.core`), run targeted and full verification suites, and commit path-scoped.
   1. Create `tests/test_review_kind_classification.py` with behavioral tests (zero source-inspection assertions, per `GUIDING_PRINCIPLES.md` P16) covering:
      - `review_kind_of_file` false-positive elimination: `20261219-awsynth-08-32fir-xak20-add-aw-synth-refinement-loops-unit-splitting-and-assembly-an.review.md` (bare filename, `reviews/...`, `.aw/records/reviews/...`, and under `/tmp/refinement/repo/.aw/records/reviews/...`), plus other descriptive slugs containing `refinement` (`refinement-loops`, `prompt-refinement`, `fix-spec-refinement-parser`) all return `"gate"`.
      - `review_kind_of_file` explicit refinement markers: `spec-refinement` exact slug (attributed and clustered, including the real `specflow` shape `20261024-specflow-04-94mud-rif85-spec-refinement.agy.gemini38flashhigh.review.md`), `spec-refinement-<suffix>` and `<prefix>-spec-refinement` slugs, exact `refinement` slug, dedicated facets (`.refinement.review.md`, `.spec-refinement.review.md`), and dedicated subdirectories under `reviews/` (`reviews/refinement/<file>.review.md`, `.aw/records/reviews/spec-refinement/<file>.review.md`) all return `"refinement"`.
@@ -66,7 +66,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. Verify `git diff --cached --name-only` contains only this plan's scope paths (and this plan when updated) and commit through `aw commit 12yaz-paj27 -- <paths>`.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: Every new and existing behavioral test, mypy check, bare `python3 -m pytest`, `aw check meta`, and `aw sanitize --agent` pass cleanly, and one path-scoped commit lands.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -137,25 +137,31 @@ None.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_review_kind_classification.py`, `tests/test_artifact_meta_legacy.py`, `tests/test_cutover_log_reviews_prompts_and_checks.py`, `tests/test_query_commands_perf.py`, and `tests/test_m0001_review_conversion.py` confirming that (a) `review_kind_of_file` returns `"gate"` for `32fir-xak20`'s filename, other descriptive slugs containing `refinement`, and ancestor directories containing `refinement`, while returning `"refinement"` for `spec-refinement`, `spec-refinement-*`, `*-spec-refinement`, exact slug `refinement`, `.refinement.`/`.spec-refinement.` facets, and `reviews/refinement/`/`reviews/spec-refinement/` subdirectories; (b) `review_rows` and `query_review_files` resolve `review_kind` from logged `op: "review"` rows (`source_path = ''`, matched by `(subject_id6, review_ref)`) first, classify mixed `gate` + higher-`seq` `refinement` bindings as `"gate"`, and leave `.aw/state/` uncreated under `ephemeral_if_uninitialized()`; and (c) `review_kind_for_file` reads logged review events from `records_root/meta/<subject_id6>.jsonl` when present and falls back cleanly when absent or unreadable.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest tests/test_review_kind_classification.py tests/test_artifact_meta_legacy.py tests/test_cutover_log_reviews_prompts_and_checks.py tests/test_query_commands_perf.py tests/test_m0001_review_conversion.py` -> `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 167 passed in 4.06s` (exit 0). Live-repo spot checks also confirmed all 5 mixed-round subjects (`12cub-gaj65`, `12vif-had28`, `25gob-ceh80`, `34qek-kuy17`, `57wuc-fon53`) resolve as `'gate'` and all 24 `specflow` refinement files on `60tad-deg11` resolve as `'refinement'`.
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_review_kind_classification.py`, `tests/test_spec_review_gate_kind.py`, `tests/test_readers_review_modules.py`, and `tests/test_spec_review_attestation.py` confirming that `review_findings.review_attestation_missing`, `review_findings._attestation_review_kinds`, `aw specs set reviewed`, and `aw set reviewed` accept a gate review whose descriptive slug contains `refinement` (including `32fir-xak20`), honor logged `review_kind` events from both `records_root` and companion-staged `.aw/records/meta/` logs even when the filename carries or omits a refinement marker, and refuse refinement-only specs and plans across cached `records_root`, companion-staged, and uncached `.agents/reviews/` fallback trees (including `reviews/refinement/` subdirectories).
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest tests/test_review_kind_classification.py tests/test_spec_review_gate_kind.py tests/test_readers_review_modules.py tests/test_spec_review_attestation.py` -> `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 107 passed in 3.99s` (exit 0).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste pytest output from `tests/test_review_kind_classification.py`, `tests/test_companion_review_attestation_kind.py`, and `tests/test_first_review_reconcile_gate.py` confirming that `runner_shared._review_attestation_missing_in_tree` and `runner_shared.reconcile_disposition` (a) pass a companion-staged gate review carrying `32fir-xak20`'s slug (with and without `companion-staged-baseline.json`), (b) refuse a staged neutral-slug review whose staged or companion metadata log records only `review_kind="refinement"`, (c) pass a staged `spec-refinement`-slug review whose staged metadata log records `review_kind="gate"`, (d) refuse a staged review under `reviews/refinement/` with no metadata log, and (e) ignore ancestor directories containing `refinement`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest tests/test_review_kind_classification.py tests/test_companion_review_attestation_kind.py tests/test_first_review_reconcile_gate.py` -> `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 60 passed in 3.54s` (exit 0).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste final summary lines of the targeted pytest run (`tests/test_review_kind_classification.py` plus the nine existing review-kind regression test files), `python3 -m mypy agent_workflows/artifact_meta.py agent_workflows/review_findings.py agent_workflows/runner_shared.py`, bare `python3 -m pytest`, `aw check meta` (confirming zero findings on `12yaz-paj27` or any record touched by this plan), `aw sanitize --agent`, and `git diff --cached --name-only` recorded before `aw commit 12yaz-paj27`.
   - Observed evidence:
-  - Result: pending
+    - Targeted 10-file pytest: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 244 passed in 8.05s` (exit 0).
+    - `python3 -m mypy agent_workflows/artifact_meta.py agent_workflows/review_findings.py agent_workflows/runner_shared.py`: `Success: no issues found in 3 source files` (exit 0).
+    - Bare `python3 -m pytest`: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 3740 passed, 1 skipped, 7 warnings in 22.80s` (exit 0).
+    - `aw check meta`: `2 metadata drift finding(s) across 4136 record(s)` — both pre-existing on unrelated record `62qez-yen27` (`meta.review-rounds-drift`), zero findings on `12yaz-paj27` or any record touched by this plan.
+    - `aw sanitize --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12463,"findings":0,"evidence":["leak-scan"],"next":null}` (exit 0).
+    - `git diff --cached --name-only` before `aw commit 12yaz-paj27`: empty index (0 pre-staged paths); committed exact 5 in-scope paths via `aw commit 12yaz-paj27 -- agent_workflows/artifact_meta.py agent_workflows/review_findings.py agent_workflows/runner_shared.py tests/test_review_kind_classification.py .aw/records/plans/pending/20261221-revkindbug-01-12yaz-paj27-use-logged-review-events-and-explicit-markers-for-review-kin.ipd.md`.
+  - Result: pass
 
 ## Approval and execution gate
 

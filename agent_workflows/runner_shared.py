@@ -56817,23 +56817,39 @@ def _review_attestation_missing_in_tree(
     from agent_workflows import review_findings
 
     missing = review_findings.review_attestation_missing(source, id6, subject_type)
+    companion_ctx = _resolve_companion_context(repo) if missing is not None else None
     if (
         missing is not None
-        and _is_companion_records_context(_resolve_companion_context(repo))
+        and _is_companion_records_context(companion_ctx)
         and (source / ".aw" / "records" / "reviews").is_dir()
     ):
         from agent_workflows import artifact_meta as _meta
 
         want_type = (subject_type or "").strip().lower()
-        lane_reviews = source / ".aw" / "records" / "reviews"
-        for rev_p in sorted(lane_reviews.glob("*.review.md")):
+        staged_records = source / ".aw" / "records"
+        lane_reviews = staged_records / "reviews"
+        if (staged_records / "meta" / f"{id6}.jsonl").is_file():
+            meta_records_root = staged_records
+        else:
+            companion_records = (
+                getattr(companion_ctx, "logical_roots", None) or {}
+            ).get("records")
+            if companion_records and Path(companion_records).is_dir():
+                meta_records_root = Path(companion_records)
+            else:
+                meta_records_root = staged_records
+        for rev_p in sorted(lane_reviews.rglob("*.review.md")):
+            if rev_p.name == "README.md":
+                continue
             doc = review_findings.parse_review_file(rev_p)
             if (
                 (doc.subject_id or "").strip() == id6
                 and (doc.subject_type or "").strip().lower() == want_type
                 and not doc.diagnostics
             ):
-                r_kind = _meta.review_kind_of_file(rev_p.name)
+                r_kind = _meta.review_kind_for_file(
+                    rev_p, subject_id6=id6, records_root=meta_records_root
+                )
                 if r_kind == "gate":
                     return None
     return missing
