@@ -50,6 +50,9 @@ if not any(flag in args for flag in ("--", "-p")):
     sys.stdout.flush()
     sys.exit(0)
 host = os.environ["FAKE_HOST"]
+_start_delay = float(os.environ.get("FAKE_START_DELAY", "0"))
+if _start_delay > 0:
+    time.sleep(_start_delay)
 state_dir = pathlib.Path(os.environ["FAKE_STATE_DIR"])
 state_dir.mkdir(parents=True, exist_ok=True)
 
@@ -1225,6 +1228,23 @@ def test_consecutive_injections_in_one_attempt_both_hosts(
     )
     assert len(item["attempts"]) == 1
     assert len(item["attempts"][0]["injected_prompts"]) == 2
+
+
+@_SKIP_WIN32_SIGINT
+@pytest.mark.slow
+@pytest.mark.timeout(60, wall=390)
+@pytest.mark.parametrize("host", ["oc", "agy"])
+def test_consecutive_injections_survive_slow_host_start_both_hosts(
+    tmp_path: Path, host: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Guard the widened consecutive-injection liveness bounds against a slow host start.
+
+    This test guards the possible slow-start mechanism (F-04) with an 11 s start delay
+    longer than the previous 10.0 s bounds; it does not reproduce the recorded failure
+    from executed plan 39zuj-qah75, whose cause remains unknown.
+    """
+    monkeypatch.setenv("FAKE_START_DELAY", "11")
+    test_consecutive_injections_in_one_attempt_both_hosts(tmp_path, host)
 
 
 @_SKIP_WIN32_SIGINT
