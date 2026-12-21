@@ -34,7 +34,8 @@
     "walkthrough_id6": "2026-09-27",
     "setid_length": "2026-10-01",
     "release_gate_at_rest": "2026-10-01",
-    "graduation_ready": "2026-10-06"
+    "graduation_ready": "2026-10-06",
+    "retired_plan_gate": "2026-12-19"
   },
   "ci_checkup_interval_commits": 250,
   "ci_red_exempt_sets": [

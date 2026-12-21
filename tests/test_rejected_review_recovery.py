@@ -1,9 +1,9 @@
-"""Behavioral tests for manual recovery after a rejected plan review (IPD 50zuw-hom86).
+"""Behavioral tests for manual recovery after a rejected plan review (IPDs 50zuw-hom86 and 12sid-qiw71).
 
 Exercises the shipped CLI verbs and ``runner_shared.dependency_status`` on real temporary
 log-format repositories to verify every claim labeled Implemented in
-``.aw/system/workflows/plan-review/rejected-plan-recovery.md``, plus one characterization
-test for the proposed gate-only retirement check owned by backlog ``93cak-vah64``.
+``.aw/system/workflows/plan-review/rejected-plan-recovery.md``, including the
+retired-plan release-gate and dependency orphan checks from backlog ``93cak-vah64``.
 """
 
 from __future__ import annotations
@@ -39,6 +39,7 @@ def _write_project_config(repo: Path) -> None:
         "cutovers": {
             "graduation_ready": "2026-01-01",
             "release_gate_at_rest": "2026-01-01",
+            "retired_plan_gate": "2026-01-01",
         },
     }
     (cfg_dir / "project.json").write_text(
@@ -500,14 +501,10 @@ def test_abandonment_keeps_the_gate_visible(
     assert close_reopened.returncode != 0
 
 
-def test_known_gap_gate_only_plan_leaves_release_blockers(
+def test_superseded_gate_only_plan_is_flagged_until_replacement_links_with_supersedes(
     tmp_path: Path, _base_fixtures: dict[bool, Path]
 ) -> None:
-    """Characterize the current gap: superseding a gate-only plan drops its release blocker silently.
-
-    Backlog 93cak-vah64 will change this expectation by adding a check or refusal when a
-    retired plan carrying only blocks_release has no live successor.
-    """
+    """Superseding a gate-only plan triggers check.superseded-plan-release-gate-dropped until a replacement links via --supersedes."""
     repo = _copy_fixture(_base_fixtures, tmp_path / "repo", with_backlog=False)
     assert "orig01" in _release_blockers_section(repo)
 
@@ -519,10 +516,151 @@ def test_known_gap_gate_only_plan_leaves_release_blockers(
         "orig01",
         "--message",
         "superseded gate-only plan",
+        "--no-commit",
     )
     assert sup.returncode == 0, sup.stdout + "\n" + sup.stderr
 
     assert "orig01" not in _release_blockers_section(repo)
+    check_err = _run_aw(repo, "check", "all")
+    combined_err = check_err.stdout + "\n" + check_err.stderr
+    assert check_err.returncode != 0, combined_err
+    assert "check.superseded-plan-release-gate-dropped" in combined_err
+    assert "orig01" in combined_err
+    assert "next" in combined_err
+
+    _create_plan_record(
+        repo,
+        id6="repl01",
+        set_id="revrec",
+        order=2,
+        slug="gate-only-replacement-plan",
+        status="draft",
+    )
+
+    link = _run_aw(
+        repo,
+        "ipd",
+        "set",
+        "to-review",
+        "repl01",
+        "--supersedes",
+        "orig01",
+        "--message",
+        "replace gate-only plan",
+        "--no-commit",
+    )
+    assert link.returncode == 0, link.stdout + "\n" + link.stderr
+
+    ctx = artifact_meta.legacy_context(repo)
+    repl_state = artifact_meta.read("repl01", project_context=ctx)
+    assert repl_state.fields.get("supersedes") == "orig01"
+    assert repl_state.fields.get("blocks_release") == "next"
+    assert "repl01" in _release_blockers_section(repo)
+
+    check_ok = _run_aw(repo, "check", "all")
+    assert check_ok.returncode == 0, check_ok.stdout + "\n" + check_ok.stderr
+
+
+def test_retired_dependency_target_is_flagged_until_dependent_retargets(
+    tmp_path: Path, _base_fixtures: dict[bool, Path]
+) -> None:
+    """Live dependents carrying executed:<retired> (superseded or not-executed) fail aw check all until retargeted."""
+    repo = _copy_fixture(_base_fixtures, tmp_path / "repo", with_backlog=False)
+
+    _create_plan_record(
+        repo,
+        id6="orig02",
+        set_id="revrec",
+        order=2,
+        slug="abandoned-prerequisite-plan",
+        status="to-review",
+    )
+    _create_plan_record(
+        repo,
+        id6="repl01",
+        set_id="revrec",
+        order=3,
+        slug="live-replacement-plan",
+        status="draft",
+    )
+    _create_plan_record(
+        repo,
+        id6="dep001",
+        set_id="downstream",
+        order=1,
+        slug="downstream-superseded-dependent",
+        status="to-review",
+        item_dependencies="executed:orig01",
+    )
+    _create_plan_record(
+        repo,
+        id6="dep002",
+        set_id="downstream",
+        order=2,
+        slug="downstream-abandoned-dependent",
+        status="to-review",
+        item_dependencies="executed:orig02",
+    )
+
+    link = _run_aw(
+        repo,
+        "ipd",
+        "set",
+        "to-review",
+        "repl01",
+        "--supersedes",
+        "orig01",
+        "--message",
+        "prepare replacement",
+        "--no-commit",
+    )
+    assert link.returncode == 0, link.stdout + "\n" + link.stderr
+
+    retire_sup = _run_aw(
+        repo,
+        "ipd",
+        "set",
+        "superseded",
+        "orig01",
+        "--message",
+        "retired as superseded",
+        "--no-commit",
+    )
+    assert retire_sup.returncode == 0, retire_sup.stdout + "\n" + retire_sup.stderr
+
+    retire_ne = _run_aw(
+        repo,
+        "ipd",
+        "set",
+        "not-executed",
+        "orig02",
+        "--message",
+        "retired as not-executed",
+        "--no-commit",
+    )
+    assert retire_ne.returncode == 0, retire_ne.stdout + "\n" + retire_ne.stderr
+
+    check_json = _run_aw(repo, "check", "all", "--json")
+    assert check_json.returncode != 0, check_json.stdout + "\n" + check_json.stderr
+    payload = json.loads(check_json.stdout)
+    retired_diags = [
+        d
+        for d in (payload.get("diagnostics") or [])
+        if d.get("rule") == "check.ipd-dependency-retired-target"
+    ]
+    assert len(retired_diags) == 2, payload
+    by_loc = {d["location"]: d["detail"] for d in retired_diags}
+    dep1_detail = next(v for k, v in by_loc.items() if "dep001" in k)
+    dep2_detail = next(v for k, v in by_loc.items() if "dep002" in k)
+    assert "executed:orig01" in dep1_detail and "superseded" in dep1_detail
+    assert "executed:orig02" in dep2_detail and "not-executed" in dep2_detail
+
+    for dep_id in ("dep001", "dep002"):
+        retarget = _run_aw(
+            repo, "ipd", "dependencies", "set", dep_id, "executed:repl01"
+        )
+        assert retarget.returncode == 0, retarget.stdout + "\n" + retarget.stderr
+
     check_ok = _run_aw(repo, "check", "all")
     assert check_ok.returncode == 0, check_ok.stdout + "\n" + check_ok.stderr
 

@@ -196,6 +196,18 @@ while the plan still reads `approved`.
    which append the transition event, update the front-matter mirror, and move the file. Never file
    an un-run plan under `executed/`.
 
+   When you replace a plan by hand, link the replacement with
+   `aw ipd set <status> <replacement-id6> --supersedes <original-id6>` (or
+   `aw set <status> <replacement-id6> --supersedes <original-id6>`). This command records
+   `supersedes` in the replacement metadata log and inherits `blocks_release` from `<original-id6>`
+   unless the replacement already sets a release gate or you pass `--blocks-release` explicitly
+   (use `--blocks-release -` on the superseded plan when de-gating with no replacement gate).
+   `aw check` reports two error rules for orphaned obligations:
+   `check.superseded-plan-release-gate-dropped` flags a post-cutover superseded gate-only plan
+   (`blocks_release` without `from_backlog`) that has no live or executed successor via `supersedes`
+   or `split_from`, and `check.ipd-dependency-retired-target` flags any live plan carrying an
+   `executed:` dependency edge to a `superseded` or `not-executed` plan before any run.
+
 **Moving backwards.** A plan may step back only along enumerated legal backward edges (`reviewed` -> `to-review` to re-review after revision; `approved` -> `reviewed` to recover an approval). An operator may also re-review a `reviewed` or `approved` plan with `aw oc review <id6> --yes` (or `aw agy review <id6> --yes`), which withdraws approval, demotes the plan to `to-review` at runner dispatch, and leaves it at `reviewed` awaiting fresh human approval. Any other backward move is refused by `aw check`. Leaving a terminal directory is refused unless `--allow-terminal-reopen` is given. Do not use it to patch finished work; write a new corrective plan instead.
 
 **Runners.** `aw oc run` and `aw agy run` automate steps 3 to 5 for every `approved` plan. They order

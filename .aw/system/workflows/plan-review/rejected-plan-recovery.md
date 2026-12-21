@@ -4,7 +4,7 @@
 
 ## Scope and labels
 
-This procedure applies to a pending Implementation Plan Document (IPD) whose newest review verdict is `REJECT - NEEDS REPLAN` or whose readiness is `no-go`, when the automatic plan split (specification `34var-nim29` Section 10, `review_split.check_split_eligibility`) did not run or refused. Every behavior claim in this file carries one of two labels. **Implemented** means the behavior exists in the toolkit today and names the test in `tests/test_rejected_review_recovery.py` that demonstrates it. **Proposed** means the behavior is not yet built and names the carrier that owns it: backlog `93cak-vah64`, Set `splitcov` (`37juk-joh93`, `60tay-niz17`, `80wip-kot49`, `40bas-ted77`), or plan `99rup-tof18`.
+This procedure applies to a pending Implementation Plan Document (IPD) whose newest review verdict is `REJECT - NEEDS REPLAN` or whose readiness is `no-go`, when the automatic plan split (specification `34var-nim29` Section 10, `review_split.check_split_eligibility`) did not run or refused. Every behavior claim in this file carries one of two labels. **Implemented** means the behavior exists in the toolkit today and names the test in `tests/test_rejected_review_recovery.py` that demonstrates it (and may also cite supplementary unit coverage in `tests/test_retired_plan_orphan_checks.py`). **Proposed** means the behavior is not yet built and names the still-open carrier that owns it: Set `splitcov` (`37juk-joh93`, `80wip-kot49`, `40bas-ted77`; child `60tay-niz17` is executed) or plan `99rup-tof18`.
 
 ## Find the review and its reasons
 
@@ -94,7 +94,8 @@ This checklist applies to **Redesign** and to a hand **Split**. Complete every i
 6. **Old and new carrier links.** Create each replacement with the correct source link:
    - For a backlog source, run `aw ipd scaffold --from-backlog <source>` so the replacement inherits `priority`, `work_kind`, and `blocks_release`.
    - For a spec source, run `aw ipd scaffold ...` followed by `aw ipd set draft <repl> --from-spec <source>` (`aw ipd scaffold` has no `--from-spec` flag).
-   - If the original carried a release gate that was not inherited from its source, run `aw ipd set <status> <repl> --blocks-release <release>`.
+   - Link the replacement to the original with `aw ipd set <status> <repl> --supersedes <orig>` (or `aw set <status> <repl> --supersedes <orig>`). This command records `supersedes: <orig>` in the replacement metadata log and inherits `blocks_release` from `<orig>` automatically unless the replacement already carries a release gate or you pass `--blocks-release` explicitly (**Implemented**, demonstrated by `test_superseded_gate_only_plan_is_flagged_until_replacement_links_with_supersedes` in `tests/test_rejected_review_recovery.py`, with supplementary unit coverage in `tests/test_retired_plan_orphan_checks.py`).
+   - If you need a different release gate or want to override inheritance, pass `--blocks-release <release>` (or `--blocks-release -` to clear the gate) explicitly.
    - Update the source backlog item's Set list with `aw backlog set graduated <source> --graduated-to <all Sets, comma-separated>`. Note that `--graduated-to` replaces the stored list rather than appending to it, so include every Set ID that should remain listed.
 7. **Prerequisites.** Copy the original plan's prerequisite edges exactly onto the replacement with `aw ipd dependencies set <repl> <edges>`.
 8. **Downstream dependents.** Find every dependent referencing the original with `aw search executed:<orig> --files-with-matches` and retarget each edge with `aw ipd dependencies set <dependent> <edges>` (**Implemented**, demonstrated by `test_manual_replacement_stays_traceable_until_it_ships` in `tests/test_rejected_review_recovery.py`).
@@ -102,7 +103,7 @@ This checklist applies to **Redesign** and to a hand **Split**. Complete every i
    ```sh
    aw ipd set superseded <orig> --from-backlog - --from-spec - --message "superseded by <repl>"
    ```
-   (**Implemented**, demonstrated by `test_manual_replacement_stays_traceable_until_it_ships` in `tests/test_rejected_review_recovery.py`.)
+   (**Implemented**, demonstrated by `test_manual_replacement_stays_traceable_until_it_ships` in `tests/test_rejected_review_recovery.py`.) When retiring a gate-only superseded plan with no replacement gate, de-gate it explicitly with `aw ipd set superseded <orig> --blocks-release - --message "<reason>"` so `check.superseded-plan-release-gate-dropped` does not report a dropped gate.
 10. **Rollback.** If you need to undo retirement before the replacement executes, reopen the original and restore its links and release gate:
     ```sh
     aw ipd set to-review <orig> --allow-terminal-reopen --from-backlog <source> --blocks-release <release> --message "reopened: <reason>"
@@ -110,15 +111,15 @@ This checklist applies to **Redesign** and to a hand **Split**. Complete every i
     Then revert every dependent's edges with `aw ipd dependencies set <dependent> <original-edges>` (**Implemented**, demonstrated by `test_rollback_restores_the_original_as_a_release_blocker` in `tests/test_rejected_review_recovery.py`).
 11. **Final closure.** Once every replacement has reached `executed` and the original is superseded and unlinked, close the source backlog item with `aw backlog set done <source>` (**Implemented**, demonstrated by `test_source_closes_once_the_replacement_is_executed` in `tests/test_rejected_review_recovery.py`).
 
-**Proposed** (carrier backlog `93cak-vah64`): a single-step transfer verb or `--supersedes` setter that moves links and writes the registered `supersedes` metadata field does not exist yet. Run the commands above in order until `93cak-vah64` ships.
-
 ## Retiring a plan that carries a gate or dependents
 
 Follow these three rules whenever retiring a plan (`superseded` or `not-executed`) so that no release gate, backlog item, or downstream plan is silently dropped:
 
 1. **Implemented** (`test_superseding_the_original_does_not_close_its_source` and `test_abandonment_keeps_the_gate_visible` in `tests/test_rejected_review_recovery.py`): while a `superseded` or `not-executed` plan keeps `from_backlog`, its source backlog item cannot close by handoff, and `aw backlog set done <source> --evidence <retired plan>` is refused.
 2. **Implemented** (`test_abandonment_keeps_the_gate_visible` in `tests/test_rejected_review_recovery.py`): when a graduated backlog item's only carrier is retired and unlinked (`--from-backlog -`), `aw check all` reports `check.graduation-incomplete` as an error. Fix the error by running `aw backlog set open <source>`. The reopened backlog item stays in the release-blockers list, and `aw backlog set done <source>` remains refused.
-3. **Proposed** (carrier backlog `93cak-vah64`; current behavior characterized by **Implemented** tests `test_known_gap_gate_only_plan_leaves_release_blockers` and `test_manual_replacement_stays_traceable_until_it_ships` in `tests/test_rejected_review_recovery.py`): a plan that carries only `blocks_release` (with no `from_backlog`) leaves the release-blocker list as soon as it is superseded, and an `executed:<retired id6>` edge strands its dependent because the prerequisite can never reach `executed`. No `aw check` rule reports either case today. Before retiring any plan, check `aw show <id6>` for `blocks_release` and `aw search <id6> --files-with-matches` for `executed:<id6>` edges by hand, and transfer both before retirement.
+3. **Implemented** (`test_superseded_gate_only_plan_is_flagged_until_replacement_links_with_supersedes` and `test_retired_dependency_target_is_flagged_until_dependent_retargets` in `tests/test_rejected_review_recovery.py`, with supplementary unit coverage in `tests/test_retired_plan_orphan_checks.py`): two error-level checks guard plans that carry only a release gate or have downstream dependents:
+   - `check.superseded-plan-release-gate-dropped` (in `aw check release-gates` and `aw check all`, gated by `cutovers.retired_plan_gate`) flags a superseded gate-only plan whose `blocks_release` has no live or executed successor linked through `supersedes` or `split_from`. Link the replacement with `aw ipd set <status> <repl> --supersedes <orig>` (which inherits `blocks_release` automatically unless overridden), or de-gate the superseded plan explicitly with `aw ipd set superseded <orig> --blocks-release - --message "<reason>"` when no replacement gate applies.
+   - `check.ipd-dependency-retired-target` (in `aw check plans`, `aw check all`, `aw ipd lint`, runner preflight, and the pre-commit dependency hook) flags any live plan carrying an `executed:<retired id6>` edge to a `superseded` or `not-executed` plan before any run. Retarget each affected dependent with `aw ipd dependencies set <dependent> <edges>`.
 
 ## Uncertain coverage and human-owned scope
 
@@ -134,4 +135,4 @@ The maintainer ruling for `OQ-01` of plan `50zuw-hom86` (resolved `2026-12-14`, 
 
 ## Relation to the automatic split
 
-The automatic plan split (specification `34var-nim29` Section 10) runs only after a steps-mode review returns `no-go` with an R6 split recommendation, and `review_split.check_split_eligibility` refuses plans that were approved before review (`split-refused-approved`) and plans already created by a split (`split-refused-already-split`). When the automatic split did not run or refused, apply the hand split procedure in this file. **Proposed** (carrier Set `splitcov`: `37juk-joh93`, `60tay-niz17`, `80wip-kot49`, `40bas-ted77`): changes to the automatic split itself, including automatic obligation-coverage checks and model-judged coverage gates, are owned by Set `splitcov` and are not restated here.
+The automatic plan split (specification `34var-nim29` Section 10) runs only after a steps-mode review returns `no-go` with an R6 split recommendation, and `review_split.check_split_eligibility` refuses plans that were approved before review (`split-refused-approved`) and plans already created by a split (`split-refused-already-split`). When the automatic split did not run or refused, apply the hand split procedure in this file. **Proposed** (carrier Set `splitcov`: `37juk-joh93`, `80wip-kot49`, `40bas-ted77`; child `60tay-niz17` is executed): changes to the automatic split itself, including automatic obligation-coverage checks and model-judged coverage gates, are owned by Set `splitcov` and are not restated here.
