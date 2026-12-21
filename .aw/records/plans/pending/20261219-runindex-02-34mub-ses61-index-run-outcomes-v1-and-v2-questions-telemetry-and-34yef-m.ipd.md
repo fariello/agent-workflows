@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Outcome, question, and telemetry table extractors
 
-- [ ] E-01 Implement `run_outcomes` and `run_questions` extractors in `agent_workflows/run_index.py` and wire them into `refresh_run_index` (`54kat-nex28 R-02`, `54kat-nex28 R-05`, `54kat-nex28 R-07`, `54kat-nex28 R-09`).
+- [x] E-01 Implement `run_outcomes` and `run_questions` extractors in `agent_workflows/run_index.py` and wire them into `refresh_run_index` (`54kat-nex28 R-02`, `54kat-nex28 R-05`, `54kat-nex28 R-07`, `54kat-nex28 R-09`).
   1. Implement `_extract_run_outcomes(run_dir, run_id, state, repo_root, runs_root)`:
      - Read execute and verify outcome JSON files via `run_analytics_sources.read_outcomes(run_dir)` (`outcomes/<NN>-<id6>.json` and `outcomes/<NN>-<id6>-verification.json`), plus any attempt-scoped outcome files when present (`outcomes/<NN>-<id6>-attempt-<N>.json` and `outcomes/<NN>-<id6>-attempt-<N>-verification.json` or submission outcome paths recorded on an attempt). If `read_outcomes` returns non-empty `warnings` (such as `"outcome-unreadable"` or `"outcome-not-an-object"`) or an attempt-scoped outcome file is unreadable/malformed JSON, raise the per-run isolation error so the run lands in `incomplete_runs` (`54kat-nex28 R-05`).
      - Determine `item_position` from the filename `<NN>` prefix (matching owning `state["queue"]`) and `attempt_no` from the attempt-scoped filename/path when present; for legacy flat outcome files without an attempt number, use the owning queue item's highest attempt number at index time (or `1` when the item has no recorded attempts).
@@ -30,19 +30,19 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Strip all question and answer prose and identity keys (`text`, `subject_and_purpose`, `options` including every option `label` and `description`, `option_details`, `recommendation`, `recommendation_absence_reason`, `uncertainty`, `evidence`, `evidence_none_reason`, `artifact_summary`, `answer`, `previous_answer`, `sender`) and relativize or drop `artifact_path` through the recursive privacy filter so zero prose, identity handles, or external paths enter `run_questions`.
   - Depends on: none
   - Expected outcome: `refresh_run_index` populates `run_outcomes` and `run_questions` across flat/attempt-scoped outcomes and `aw.question/v1`/`v2` records with accurate `gates_verdict` mapping, corrupt-file isolation, and zero prose or path leakage.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Implement `_extract_run_telemetry(run_dir, run_id, repo_root, runs_root)` in `agent_workflows/run_index.py` and wire it into `refresh_run_index` (`54kat-nex28 R-02`, `54kat-nex28 R-03`, `54kat-nex28 R-05`, `54kat-nex28 R-07`).
+- [x] E-02 Implement `_extract_run_telemetry(run_dir, run_id, repo_root, runs_root)` in `agent_workflows/run_index.py` and wire it into `refresh_run_index` (`54kat-nex28 R-02`, `54kat-nex28 R-03`, `54kat-nex28 R-05`, `54kat-nex28 R-07`).
   1. Read telemetry events through `run_analytics_sources.read_telemetry_events(run_dir)` (covering both `telemetry/*.jsonl` and top-level `telemetry.jsonl`). If `warnings` is non-empty (such as `"telemetry-line-unparseable"`), raise the per-run isolation error so the run lands in `incomplete_runs` (`54kat-nex28 R-05`).
   2. Restrict kept top-level keys strictly to `run_analytics_telemetry.ALLOWED_FIELDS`, nested `resources` keys strictly to `run_analytics_telemetry.ALLOWED_RESOURCE_FIELDS`, and nested `accelerators[]` entries strictly to `run_analytics_telemetry.ALLOWED_ACCELERATOR_FIELDS` (plus recursive privacy filtering) so unknown or sensitive keys can never enter `run_telemetry`.
   3. Filter to `event_kind in ("start", "end")` (skipping periodic `"sample"` telemetry records from `run_analytics_telemetry.EVENT_KINDS` so multiple samples never collide on primary key `(run_id, execution_id, event_kind)` per `54kat-nex28` Section 5.1) and index `start` and `end` records with `phase` (`"execute"` or `"validate"`), `item_position` (from `position`), `attempt_no` (from `attempt`), `at` (from `wall_timestamp`), `duration_seconds`, `cpu_seconds` (`resources.process_cpu_seconds`), `rss_bytes` (`resources.process_rss_bytes`), `load_1m` (`resources.load_average_1m`), `memory_available_bytes` (`resources.memory_available_bytes`), `probe_error_count`, and remaining allowlisted fields in `extra_json`.
   - Depends on: E-01
   - Expected outcome: `refresh_run_index` populates `run_telemetry` using `run_analytics_sources.read_telemetry_events` and all three `run_analytics_telemetry` allowlists without crashing on `"sample"` records.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: `turn_steps` extractor with `34yef-mak44` parity
 
-- [ ] E-03 Implement `_extract_turn_steps(run_dir, run_id, state, repo_root, runs_root)` in `agent_workflows/run_index.py` matching `34yef-mak44` parity rules and wire it into `refresh_run_index` (`54kat-nex28 G1`, `54kat-nex28 G3`, `54kat-nex28 R-02`, `54kat-nex28 R-08`).
+- [x] E-03 Implement `_extract_turn_steps(run_dir, run_id, state, repo_root, runs_root)` in `agent_workflows/run_index.py` matching `34yef-mak44` parity rules and wire it into `refresh_run_index` (`54kat-nex28 G1`, `54kat-nex28 G3`, `54kat-nex28 R-02`, `54kat-nex28 R-08`).
   1. Reuse `run_dashboard.session_event_host`, `run_dashboard.tool_call_from_event`, and `run_dashboard._SESSION_NAME_RE` to discover and parse OpenCode (`oc`), Antigravity (`agy`), and Codex (`codex`) session JSONL logs (`sessions/*.jsonl`) without duplicating host-detection logic; when `session_event_host` returns `""` (for Kiro (`kiro`) or future registered hosts), fall back to a generic structured step/usage reader supporting standard `step_type`/`type`, `tool_name`, `duration_seconds`, `usage`/`tokens`, and `cost` fields rather than dropping those host logs.
   2. Define the closed `TURN_ROLES` tuple matching `34yef-mak44` R-03: `("execute", "verify", "correction", "carrier-verification", "gate-answer", "merge-conflict", "defect-reask", "questions-reask", "combined-red", "spec-anchor", "hook-refusal", "audit", "review", "review-step", "produce")`. Map session `log_suffix` (both `_SESSION_NAME_RE` `vpre == "verify"` and `role` groups) and queue-item `action` deterministically to `turn_role`: `review-orchestrator-correction-N`, `set-correction-N`, `conformance-correction-N`, and correction-packet suffixes map to `"correction"`; `review-step-NN-<label>` (including `-reask` and S6 pass `p02+`) maps to `"review-step"`; `questions-reask` maps to `"questions-reask"`; verify logs (`vpre == "verify"` or `role == "verify"`) map to `"verify"`; primary attempt logs map from item `action` (`"execute"`, `"review"`, `"produce"`, `"audit"`).
   3. Implement `34var-nim29` Prompt 1 deduplication: when both `<NN>-<id6>-attempt-<N>.jsonl` and `<NN>-<id6>-attempt-<N>-review-step-01-<label>.jsonl` exist for the same `(item_position, attempt_no)`, index that Prompt 1 turn once (preferring the `review-step-01` role when paired) rather than emitting duplicate rows. Assign 1-based dispatch-order `turn_index` among turns sharing `(run_id, item_position, attempt_no, turn_role)` and 1-based monotonic `step_index` per turn session.
@@ -52,11 +52,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   7. Populate PK `(run_id, item_position, attempt_no, turn_role, turn_index, step_index)` with `at`, `step_type`, `tool_name` (name only, zero arguments/output), `duration_seconds`, token columns, `cost_amount`, `cost_currency`, `item_id`, and filtered non-text structured metadata in `extra_json`. Keep `turn_steps.attempt_no` compatible with `34yef-mak44` `turns.attempt` join semantics.
   - Depends on: E-02
   - Expected outcome: `turn_steps` indexes deduplicated per-step rows across `oc`, `agy`, `codex`, and `kiro`/generic hosts with exact `34yef-mak44` parity and zero message text or tool I/O copied.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Table parity tests and seeded privacy-canary audit
 
-- [ ] E-04 Add `tests/test_run_index_tables.py` and `tests/test_run_index_privacy.py` covering all nine tables, `turn_steps` parity, and seeded privacy-canary verification (`54kat-nex28 R-07`, `54kat-nex28 R-08`, `54kat-nex28 R-09`).
+- [x] E-04 Add `tests/test_run_index_tables.py` and `tests/test_run_index_privacy.py` covering all nine tables, `turn_steps` parity, and seeded privacy-canary verification (`54kat-nex28 R-07`, `54kat-nex28 R-08`, `54kat-nex28 R-09`).
   1. Create `tests/test_run_index_tables.py` (marked `pytestmark = pytest.mark.core`) proving:
      - All nine run tables populate from a comprehensive multi-host fixture run and every non-excluded structured field exposed by `runner_shared.load_state` (run, item, attempt) and `collections/` appears either in a named column or in `extra_json`.
      - Every valid `events.jsonl` line produces one `run_events` row.
@@ -70,16 +70,16 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - After indexing into a real on-disk SQLite `.aw/state/index.db`, assert via BOTH (a) direct SQLite scan of every column of every row across all nine run tables AND (b) raw-byte scan of the SQLite `.aw/state/index.db` file bytes (`index_db.read_bytes()`) that zero seeded canary strings appear anywhere in the database (avoiding sole reliance on `aw sanitize`, which treats bare hostnames as `WARN` per `54kat-nex28` Section 9).
   - Depends on: E-03
   - Expected outcome: both test modules pass, proving complete nine-table coverage, `turn_steps` parity, and zero canary leakage in SQLite rows or raw database bytes.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run targeted tests, type checks, bare core suite, leak sanitizer, and commit path-scoped.
+- [x] E-05 Run targeted tests, type checks, bare core suite, leak sanitizer, and commit path-scoped.
   1. Run `python3 -m pytest -o addopts="" -q -n auto tests/test_run_index_core.py tests/test_run_index_tables.py tests/test_run_index_privacy.py`.
   2. Run `python3 -m mypy agent_workflows/run_index.py`.
   3. Run bare `python3 -m pytest` and `aw sanitize --agent`.
   4. Verify `git diff --cached --name-only` and commit only this plan's declared scope paths plus this plan through `aw commit 34mub-ses61 -- <paths>`.
   - Depends on: E-04
   - Expected outcome: all listed suites, mypy, and the sanitizer pass, and one path-scoped commit lands.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -164,30 +164,50 @@ None open on this plan. Every schema column, `turn_role` token, `AW-ITEM` rule, 
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_run_index_tables.py` showing `run_outcomes` (flat legacy fallback to last attempt, attempt-scoped path precedence, SHA-256 `summary_digest` with zero summary prose) and `run_questions` (`aw.question/v1` and `aw.question/v2`, `status` in `VALID_QUESTION_STATUSES`, integer `0`/`1` `gates_verdict`, `answered_at` populated or `NULL`) passing (`54kat-nex28 AC-01`, `54kat-nex28 AC-05`).
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -o addopts="" -v tests/test_run_index_tables.py tests/test_run_index_privacy.py`:
+      `tests/test_run_index_tables.py::test_run_outcomes_flat_fallback_attempt_scoped_precedence_and_summary_digest PASSED [100%]`
+      `tests/test_run_index_tables.py::test_run_questions_v1_and_v2_statuses_gates_verdict_and_isolation PASSED [ 42%]`
+      `7 passed in 0.64s`
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_run_index_tables.py` showing `run_telemetry` indexing `start` and `end` records across `execute` and `validate` phases, skipping `"sample"` records without PK collision, and dropping unallowlisted top-level, `resources`, and `accelerators` fields (`54kat-nex28 AC-01`, `54kat-nex28 AC-05`).
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -o addopts="" -v tests/test_run_index_tables.py tests/test_run_index_privacy.py`:
+      `tests/test_run_index_tables.py::test_run_telemetry_allowlists_phases_sample_skip_and_isolation PASSED [ 71%]`
+      `7 passed in 0.64s`
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste pytest output from `tests/test_run_index_tables.py` proving `turn_steps` parity: `34var-nim29` Prompt 1 deduplication (`attempt-N.jsonl` + `attempt-N-review-step-01-<label>.jsonl` indexed once), closed `turn_role` mapping (including both verify log filename forms), 1-based `turn_index` and `step_index`, unfenced `AW-ITEM` attribution (`item_id` vs `unattributed`), Antigravity unchanged `output_tokens` without double-counting `thinking_tokens`, generic Kiro fallback, SQL `NULL` for unreported tokens (never `0`), and canonical non-scientific base-10 decimal `cost_amount` (`"0.00005"` for `5e-05`) with ISO 4217 `cost_currency` (`54kat-nex28 AC-06`).
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -o addopts="" -v tests/test_run_index_tables.py tests/test_run_index_privacy.py`:
+      `tests/test_run_index_tables.py::test_turn_steps_parity_across_hosts_dedup_roles_aw_item_tokens_and_cost PASSED [ 57%]`
+      `7 passed in 0.64s`
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste pytest output from `tests/test_run_index_tables.py` (all nine tables populated, all non-excluded `load_state` and `collections/` fields present, all `events.jsonl` lines indexed, all uncopied text files in `run_files` excluding `driver.lock`, `analytics/`, and structured inputs) (`54kat-nex28 AC-05`) AND from `tests/test_run_index_privacy.py` proving the raw-fixture control assertion passed and zero seeded canaries (`session_id`, `verify_session_id`, `set_sessions`, `session_turn_counts`, `argv`, `carrier_verification_prompt`, `defect_reask_prompt`, session text, tool I/O, v1/v2 question/answer prose and identity fields including `options`, `artifact_summary`, `previous_answer`, `sender`, username, bare hostname, external absolute paths) appeared in any SQLite column, `extra_json`, `payload_json`, or raw `index.db` bytes (`54kat-nex28 AC-07`).
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -o addopts="" -v tests/test_run_index_tables.py tests/test_run_index_privacy.py`:
+      `tests/test_run_index_tables.py::test_all_nine_tables_populated_load_state_coverage_events_and_run_files PASSED [ 85%]`
+      `tests/test_run_index_privacy.py::test_seeded_privacy_canaries_zero_leak_in_sqlite_rows_and_raw_db_bytes PASSED [ 14%]`
+      `tests/test_run_index_privacy.py::test_real_os_username_and_bare_hostname_never_leak_into_index_db PASSED [ 28%]`
+      `7 passed in 0.64s`
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste final summary lines of the targeted pytest run, `python3 -m mypy agent_workflows/run_index.py`, bare `python3 -m pytest`, `aw sanitize --agent`, and `git diff --cached --name-only` recorded before `aw commit 34mub-ses61`.
   - Observed evidence:
-  - Result: pending
+    - Targeted pytest (`python3 -m pytest -o addopts="" -q -n auto tests/test_run_index_core.py tests/test_run_index_tables.py tests/test_run_index_privacy.py`): `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `13 passed in 4.75s` (exit 0).
+    - `python3 -m mypy agent_workflows/run_index.py`: `Success: no issues found in 1 source file` (exit 0).
+    - Bare `python3 -m pytest`: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `3679 passed, 1 skipped, 7 warnings in 23.70s` (exit 0; core tier under 30.00s budget).
+    - `aw sanitize --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12367,"findings":0,"evidence":["leak-scan"],"next":null}` (exit 0).
+    - `git diff --cached --name-only`: `(empty index before aw commit)` — committed path-scoped via `aw commit 34mub-ses61 -- agent_workflows/run_index.py tests/test_run_index_tables.py tests/test_run_index_privacy.py .aw/records/plans/pending/20261219-runindex-02-34mub-ses61-index-run-outcomes-v1-and-v2-questions-telemetry-and-34yef-m.ipd.md`.
+  - Result: pass
 
 ## Approval and execution gate
 

@@ -18,9 +18,12 @@ Stdlib only (plus intra-package imports).
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 import getpass
 import hashlib
 import json
+import math
 import os
 import re
 import socket
@@ -34,14 +37,18 @@ from agent_workflows import (
     artifact_core,
     lane_containment,
     leak_sanitizer,
+    question_inbox,
     run_analytics_cache,
     run_analytics_sources,
+    run_analytics_telemetry,
+    run_dashboard,
     runner_shared,
 )
 
 __all__ = [
     "RUN_READER_VERSION",
     "RUN_INDEX_TABLES",
+    "TURN_ROLES",
     "FORBIDDEN_KEYS",
     "PATH_FIELD_KEYS",
     "RunIndexIsolationError",
@@ -52,6 +59,7 @@ __all__ = [
     "build_privacy_context",
     "relativize_or_drop_path",
     "sanitize_structured_value",
+    "format_canonical_decimal",
     "resolve_runs_root",
     "format_runs_root",
     "discover_run_dirs",
@@ -74,6 +82,170 @@ RUN_INDEX_TABLES: tuple[str, ...] = (
     "run_telemetry",
     "runs",
     "turn_steps",
+)
+
+# Closed turn_role registry matching spec 34yef-mak44 R-03.
+TURN_ROLES: tuple[str, ...] = (
+    "execute",
+    "verify",
+    "correction",
+    "carrier-verification",
+    "gate-answer",
+    "merge-conflict",
+    "defect-reask",
+    "questions-reask",
+    "combined-red",
+    "spec-anchor",
+    "hook-refusal",
+    "audit",
+    "review",
+    "review-step",
+    "produce",
+)
+_TURN_ROLES_SET: frozenset[str] = frozenset(TURN_ROLES)
+
+_OUTCOME_STEM_RE = re.compile(
+    rf"\A(?P<pos>\d+)-(?P<id6>{artifact_core.ARTIFACT_ID_PATTERN})"
+    r"(?:-attempt-(?P<att>\d+))?"
+    r"(?P<ver>-verification)?\Z",
+    re.ASCII,
+)
+_OUTCOME_ATTEMPT_RE = re.compile(r"-attempt-(?P<att>\d+)(?:-verification)?\Z", re.ASCII)
+_LEADING_POS_RE = re.compile(r"\A(?P<pos>\d+)-", re.ASCII)
+
+_OUTCOME_NAMED_KEYS: frozenset[str] = frozenset(
+    {
+        "run_id",
+        "position",
+        "item_position",
+        "attempt",
+        "attempt_no",
+        "outcome_role",
+        "disposition",
+        "summary",
+        "files_changed",
+        "tests",
+        "commits",
+        "starting_head",
+        "ending_head",
+        "pushed",
+        "verdict",
+        "corrections_made",
+    }
+)
+
+_QUESTION_NAMED_KEYS: frozenset[str] = frozenset(
+    {
+        "run_id",
+        "question_id",
+        "qid",
+        "position",
+        "item_position",
+        "artifact_id6",
+        "artifact_id",
+        "id6",
+        "oq_id",
+        "action",
+        "created_at",
+        "answered_at",
+        "status",
+        "blocking",
+        "gates_verdict",
+        "fingerprint",
+        "artifact_hash",
+    }
+)
+
+_QUESTION_FORBIDDEN_KEYS: frozenset[str] = frozenset(
+    {
+        "text",
+        "subject_and_purpose",
+        "options",
+        "label",
+        "description",
+        "option_details",
+        "recommendation",
+        "recommendation_absence_reason",
+        "uncertainty",
+        "evidence",
+        "evidence_none_reason",
+        "artifact_summary",
+        "answer",
+        "previous_answer",
+        "sender",
+        "summary",
+    }
+)
+
+_OUTCOME_FORBIDDEN_KEYS: frozenset[str] = _QUESTION_FORBIDDEN_KEYS
+
+_TELEMETRY_NAMED_KEYS: frozenset[str] = frozenset(
+    {
+        "run_id",
+        "execution_id",
+        "event_kind",
+        "phase",
+        "position",
+        "attempt",
+        "wall_timestamp",
+        "duration_seconds",
+        "probe_error_count",
+    }
+)
+
+_TELEMETRY_NAMED_RESOURCE_KEYS: frozenset[str] = frozenset(
+    {
+        "process_cpu_seconds",
+        "process_rss_bytes",
+        "load_average_1m",
+        "memory_available_bytes",
+    }
+)
+
+_ISO_CURRENCY_RE = re.compile(r"\A[A-Z]{3}\Z", re.ASCII)
+_AW_ITEM_LINE_RE = re.compile(r"\A[ \t]*AW-ITEM:[ \t]*([^\s]+)[ \t]*\Z")
+_VALID_AW_ITEM_ID_RE = re.compile(r"\A[EV]-\d+[a-z]?\Z")
+_FENCE_LINE_RE = re.compile(r"\A[ \t]*(`{3,}|~{3,})(.*)\Z")
+_PROMPT1_REVIEW_STEP_RE = re.compile(r"\Areview-step-0?1-[a-z0-9-]+\Z", re.ASCII)
+_NATURAL_NUM_SPLIT_RE = re.compile(r"(\d+)")
+
+_STEP_FORBIDDEN_KEYS: frozenset[str] = frozenset(
+    {
+        "text",
+        "content",
+        "message",
+        "response",
+        "thinking",
+        "reasoning_text",
+        "tool_input",
+        "tool_output",
+        "input",
+        "output",
+        "arguments",
+        "parameters",
+        "params",
+        "command",
+        "commandline",
+        "aggregated_output",
+        "result",
+        "error",
+        "stdout",
+        "stderr",
+        "prompt",
+        "changes",
+        "diff",
+        "patch",
+        "part",
+        "step_update",
+        "tool_info",
+        "item",
+        "usage",
+        "tokens",
+        "cost",
+        "cost_amount",
+        "cost_currency",
+        "currency",
+    }
 )
 
 # Keys dropped case-insensitively at every dict nesting depth (spec 54kat-nex28 R-07).
@@ -692,6 +864,79 @@ def _as_int(value: Any) -> int | None:
         return int(value)
     except (TypeError, ValueError):
         return None
+
+
+def _as_float(value: Any) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        num = float(value)
+        if math.isnan(num) or math.isinf(num):
+            return None
+        return num
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return None
+    if math.isnan(num) or math.isinf(num):
+        return None
+    return num
+
+
+def _as_nonneg_int(value: Any) -> int | None:
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value if value >= 0 else None
+    if isinstance(value, float):
+        if math.isnan(value) or math.isinf(value) or value < 0:
+            return None
+        return int(value)
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        return None
+    return parsed if parsed >= 0 else None
+
+
+def format_canonical_decimal(value: Any) -> str | None:
+    """Format a non-negative numeric cost as an exact canonical base-10 decimal string.
+
+    Matches spec ``34yef-mak44`` R-06: ``^(0|[1-9][0-9]*)(\\.[0-9]+)?$`` with no scientific
+    notation and no redundant trailing fractional zeros (e.g. ``5e-05`` -> ``"0.00005"``,
+    ``1.50`` -> ``"1.5"``, ``0.0`` -> ``"0"``). Returns ``None`` for ``None`` or blank text.
+    """
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, Decimal):
+        dec = value
+    elif isinstance(value, int):
+        dec = Decimal(value)
+    elif isinstance(value, float):
+        if math.isnan(value) or math.isinf(value):
+            raise ValueError(f"non-finite decimal value: {value!r}")
+        dec = Decimal(repr(value))
+    elif isinstance(value, str):
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        try:
+            dec = Decimal(cleaned)
+        except InvalidOperation as exc:
+            raise ValueError(f"invalid decimal value: {value!r}") from exc
+    else:
+        raise ValueError(f"unsupported decimal value type: {type(value).__name__}")
+
+    if dec.is_nan() or dec.is_infinite():
+        raise ValueError(f"non-finite decimal value: {value!r}")
+    if dec < 0:
+        raise ValueError(f"negative decimal value: {value!r}")
+    if dec == 0:
+        return "0"
+    rendered = format(dec, "f")
+    if "." in rendered:
+        rendered = rendered.rstrip("0").rstrip(".")
+    return rendered
 
 
 def _as_count(value: Any) -> int | None:
@@ -1521,7 +1766,194 @@ def _extract_run_file_rows(
     return rows
 
 
-# --- Extension hooks populated by sibling child 34mub-ses61 ------------------------------------
+# --- Outcome, question, telemetry, and turn-step extractors (34mub-ses61) ----------------------
+
+
+def _queue_attempt_metadata(
+    state: Mapping[str, Any],
+) -> tuple[
+    dict[int, int],
+    dict[str, list[int]],
+    dict[int, str],
+    dict[int, list[tuple[int, Mapping[str, Any]]]],
+]:
+    """Return ``(last_attempt_by_pos, positions_by_id6, action_by_pos, attempts_by_pos)``."""
+    last_attempt_by_pos: dict[int, int] = {}
+    positions_by_id6: dict[str, list[int]] = {}
+    action_by_pos: dict[int, str] = {}
+    attempts_by_pos: dict[int, list[tuple[int, Mapping[str, Any]]]] = {}
+
+    queue = state.get("queue")
+    if not isinstance(queue, Sequence) or isinstance(queue, (str, bytes)):
+        return last_attempt_by_pos, positions_by_id6, action_by_pos, attempts_by_pos
+
+    for idx, item in enumerate(queue, start=1):
+        if not isinstance(item, Mapping):
+            continue
+        raw_pos = item.get("position")
+        pos = _as_int(raw_pos) if raw_pos is not None else idx
+        if pos is None:
+            continue
+
+        raw_id6 = str(item.get("id6") or "").strip()
+        if raw_id6:
+            positions_by_id6.setdefault(raw_id6, []).append(pos)
+
+        raw_action = str(item.get("action") or "").strip().lower()
+        if raw_action:
+            action_by_pos[pos] = raw_action
+
+        highest = 0
+        raw_attempts = item.get("attempts")
+        att_entries: list[tuple[int, Mapping[str, Any]]] = []
+        if isinstance(raw_attempts, Sequence) and not isinstance(
+            raw_attempts, (str, bytes)
+        ):
+            for att_idx, att in enumerate(raw_attempts, start=1):
+                if not isinstance(att, Mapping):
+                    continue
+                raw_no = att.get("number")
+                if raw_no is None:
+                    raw_no = att.get("attempt")
+                if raw_no is None:
+                    raw_no = att.get("attempt_no")
+                att_no = _as_int(raw_no) if raw_no is not None else att_idx
+                if att_no is not None and att_no >= 1:
+                    if att_no > highest:
+                        highest = att_no
+                    att_entries.append((att_no, att))
+        last_attempt_by_pos[pos] = highest if highest >= 1 else 1
+        attempts_by_pos[pos] = att_entries
+
+    return last_attempt_by_pos, positions_by_id6, action_by_pos, attempts_by_pos
+
+
+def _parse_outcome_stem(
+    stem: str,
+    payload: Mapping[str, Any],
+    positions_by_id6: Mapping[str, list[int]],
+) -> tuple[int, int | None, str]:
+    """Parse ``(item_position, explicit_attempt_no, outcome_role)`` from an outcome stem."""
+    m = _OUTCOME_STEM_RE.match(stem)
+    if m:
+        pos = int(m.group("pos"))
+        att_s = m.group("att")
+        att = int(att_s) if att_s is not None else None
+        role = "verify" if m.group("ver") else "execute"
+        return pos, att, role
+
+    role = "verify" if stem.endswith("-verification") else "execute"
+    m_att = _OUTCOME_ATTEMPT_RE.search(stem)
+    att = int(m_att.group("att")) if m_att else None
+
+    resolved_pos: int | None = None
+    m_pos = _LEADING_POS_RE.match(stem)
+    if m_pos:
+        resolved_pos = int(m_pos.group("pos"))
+    if resolved_pos is None:
+        raw_pos = payload.get("position")
+        if raw_pos is None:
+            raw_pos = payload.get("item_position")
+        resolved_pos = _as_int(raw_pos)
+    if resolved_pos is None:
+        raw_id6 = str(payload.get("id6") or payload.get("artifact_id") or "").strip()
+        if raw_id6 and len(positions_by_id6.get(raw_id6, [])) == 1:
+            resolved_pos = positions_by_id6[raw_id6][0]
+    if resolved_pos is None:
+        raise RunIndexIsolationError(
+            f"outcome file stem {stem!r} cannot be mapped to a queue item position"
+        )
+    return resolved_pos, att, role
+
+
+def _build_outcome_row(
+    run_id: str,
+    item_position: int,
+    attempt_no: int,
+    outcome_role: str,
+    payload: Mapping[str, Any],
+    ctx: PrivacyContext,
+) -> dict[str, Any]:
+    raw_summary = payload.get("summary")
+    if isinstance(raw_summary, str) and raw_summary:
+        summary_digest: str | None = hashlib.sha256(
+            raw_summary.encode("utf-8")
+        ).hexdigest()
+    else:
+        summary_digest = None
+
+    raw_files_changed = payload.get("files_changed")
+    if raw_files_changed is None:
+        files_changed_json: str | None = None
+    elif isinstance(raw_files_changed, Sequence) and not isinstance(
+        raw_files_changed, (str, bytes)
+    ):
+        cleaned_files: list[Any] = []
+        for entry in raw_files_changed:
+            if isinstance(entry, str):
+                rel = relativize_or_drop_path(
+                    entry,
+                    repo_root=ctx.repo_root,
+                    runs_root=ctx.runs_root,
+                    privacy_ctx=ctx,
+                )
+                if rel is not None:
+                    cleaned_files.append(rel)
+            else:
+                san = _sanitize_inner(
+                    entry,
+                    ctx,
+                    key_hint="files_changed",
+                    extra_forbidden_keys=_OUTCOME_FORBIDDEN_KEYS,
+                )
+                if san is not _DROP:
+                    cleaned_files.append(san)
+        files_changed_json = _canonical_json(cleaned_files)
+    else:
+        files_changed_json = _as_sanitized_json(
+            raw_files_changed, ctx, key_hint="files_changed"
+        )
+
+    raw_pushed = payload.get("pushed")
+    pushed_bool = _as_bool_int(raw_pushed)
+    if pushed_bool is not None:
+        pushed_val = pushed_bool
+    else:
+        pushed_val = 1 if bool(raw_pushed) else 0
+
+    extra_raw = {
+        str(k): v for k, v in payload.items() if str(k) not in _OUTCOME_NAMED_KEYS
+    }
+    extra_sanitized = sanitize_structured_value(
+        extra_raw,
+        repo_root=ctx.repo_root,
+        runs_root=ctx.runs_root,
+        privacy_ctx=ctx,
+        extra_forbidden_keys=_OUTCOME_FORBIDDEN_KEYS,
+    )
+    extra_json = _canonical_json(
+        extra_sanitized if isinstance(extra_sanitized, dict) else {}
+    )
+
+    return {
+        "run_id": run_id,
+        "item_position": item_position,
+        "attempt_no": attempt_no,
+        "outcome_role": outcome_role,
+        "disposition": _as_sanitized_text(payload.get("disposition"), ctx),
+        "summary_digest": summary_digest,
+        "files_changed_json": files_changed_json,
+        "tests_json": _as_sanitized_json(payload.get("tests"), ctx, key_hint="tests"),
+        "commits_json": _as_sanitized_json(
+            payload.get("commits"), ctx, key_hint="commits"
+        ),
+        "starting_head": _as_sanitized_text(payload.get("starting_head"), ctx),
+        "ending_head": _as_sanitized_text(payload.get("ending_head"), ctx),
+        "pushed": pushed_val,
+        "verdict": _as_sanitized_text(payload.get("verdict"), ctx),
+        "corrections_made": _as_count(payload.get("corrections_made")),
+        "extra_json": extra_json,
+    }
 
 
 def _extract_run_outcomes(
@@ -1530,10 +1962,172 @@ def _extract_run_outcomes(
     state: Mapping[str, Any],
     repo_root: Path,
     runs_root: Path,
+    *,
+    privacy_ctx: PrivacyContext | None = None,
 ) -> list[dict[str, Any]]:
-    """Extension hook for ``run_outcomes`` (implemented by child ``34mub-ses61``)."""
-    _ = (run_dir, run_id, state, repo_root, runs_root)
-    return []
+    """Extract ``run_outcomes`` rows from ``outcomes/*.json`` and attempt submission paths."""
+    ctx = (
+        privacy_ctx
+        if privacy_ctx is not None
+        else build_privacy_context(repo_root, runs_root)
+    )
+
+    outcomes_dir = run_dir / "outcomes"
+    try:
+        st = outcomes_dir.stat()
+    except (FileNotFoundError, NotADirectoryError):
+        st = None
+    except OSError as exc:
+        raise RunIndexIsolationError(
+            f"outcomes directory unreadable: {exc.strerror or exc}"
+        ) from exc
+
+    if st is not None and stat.S_ISDIR(st.st_mode):
+        try:
+            list(outcomes_dir.iterdir())
+        except OSError as exc:
+            raise RunIndexIsolationError(
+                f"outcomes directory unreadable: {exc.strerror or exc}"
+            ) from exc
+
+    outcomes_by_stem, warnings = run_analytics_sources.read_outcomes(run_dir)
+    if warnings:
+        raise RunIndexIsolationError(
+            f"outcomes unreadable or malformed: {', '.join(warnings)}"
+        )
+
+    last_attempt_by_pos, positions_by_id6, _action_by_pos, attempts_by_pos = (
+        _queue_attempt_metadata(state)
+    )
+
+    rows_by_key: dict[tuple[int, int, str], dict[str, Any]] = {}
+    flat_candidates: list[tuple[int, int, str, Mapping[str, Any]]] = []
+
+    # 1. Process outcomes/*.json: attempt-scoped files immediately, flat files deferred.
+    for stem in sorted(outcomes_by_stem.keys()):
+        payload = outcomes_by_stem[stem]
+        pos, explicit_att, role = _parse_outcome_stem(stem, payload, positions_by_id6)
+        if explicit_att is not None:
+            if explicit_att < 1:
+                raise RunIndexIsolationError(
+                    f"outcome file {stem!r} has invalid attempt number {explicit_att}"
+                )
+            rows_by_key[(pos, explicit_att, role)] = _build_outcome_row(
+                run_id, pos, explicit_att, role, payload, ctx
+            )
+        else:
+            fallback_att = last_attempt_by_pos.get(pos, 1)
+            flat_candidates.append((pos, fallback_att, role, payload))
+
+    # 2. Process explicit attempt-scoped submission outcome paths recorded on attempts.
+    for pos, att_entries in sorted(attempts_by_pos.items()):
+        for att_no, att in att_entries:
+            for key_name, role in (
+                ("outcome_path", "execute"),
+                ("verify_outcome_path", "verify"),
+                ("verification_outcome_path", "verify"),
+            ):
+                raw_path = att.get(key_name)
+                if not isinstance(raw_path, str) or not raw_path.strip():
+                    continue
+                cand = Path(raw_path.strip())
+                if not cand.is_absolute():
+                    in_run = run_dir / cand
+                    try:
+                        in_run_st = in_run.stat()
+                        resolved = (
+                            in_run
+                            if stat.S_ISREG(in_run_st.st_mode)
+                            else (repo_root / cand)
+                        )
+                    except FileNotFoundError:
+                        resolved = repo_root / cand
+                    except OSError as exc:
+                        raise RunIndexIsolationError(
+                            f"attempt outcome unreadable: {exc.strerror or exc}"
+                        ) from exc
+                else:
+                    resolved = cand
+
+                try:
+                    file_st = resolved.stat()
+                except (FileNotFoundError, NotADirectoryError):
+                    continue
+                except OSError as exc:
+                    raise RunIndexIsolationError(
+                        f"attempt outcome unreadable: {exc.strerror or exc}"
+                    ) from exc
+
+                if not stat.S_ISREG(file_st.st_mode):
+                    continue
+
+                try:
+                    loaded = json.loads(resolved.read_text(encoding="utf-8"))
+                except (OSError, ValueError) as exc:
+                    raise RunIndexIsolationError(
+                        f"attempt outcome malformed: {exc}"
+                    ) from exc
+                if not isinstance(loaded, Mapping):
+                    raise RunIndexIsolationError("attempt outcome is not a JSON object")
+
+                key = (pos, att_no, role)
+                if key not in rows_by_key:
+                    rows_by_key[key] = _build_outcome_row(
+                        run_id, pos, att_no, role, loaded, ctx
+                    )
+
+    # 3. Process flat legacy outcomes only when no attempt-scoped row already owns the key.
+    for pos, fallback_att, role, payload in flat_candidates:
+        key = (pos, fallback_att, role)
+        if key not in rows_by_key:
+            rows_by_key[key] = _build_outcome_row(
+                run_id, pos, fallback_att, role, payload, ctx
+            )
+
+    return [rows_by_key[k] for k in sorted(rows_by_key.keys())]
+
+
+def _validate_json_dict_dir(subdir: Path, label: str) -> list[str]:
+    """Verify every non-hidden ``*.json`` file in *subdir* parses as a JSON dict.
+
+    Returns the sorted list of file stems matching the iteration order of
+    ``question_inbox.read_questions`` / ``read_answers``. Raises
+    :class:`RunIndexIsolationError` if the directory or any JSON file is unreadable
+    or malformed.
+    """
+    try:
+        st = subdir.stat()
+    except (FileNotFoundError, NotADirectoryError):
+        return []
+    except OSError as exc:
+        raise RunIndexIsolationError(
+            f"{label} directory unreadable: {exc.strerror or exc}"
+        ) from exc
+
+    if not stat.S_ISDIR(st.st_mode):
+        return []
+
+    try:
+        paths = sorted(subdir.glob("*.json"))
+    except OSError as exc:
+        raise RunIndexIsolationError(
+            f"{label} directory unreadable: {exc.strerror or exc}"
+        ) from exc
+
+    stems: list[str] = []
+    for path in paths:
+        if path.name.startswith("."):
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise RunIndexIsolationError(
+                f"{label}/{path.name} unreadable or malformed JSON: {exc}"
+            ) from exc
+        if not isinstance(data, dict):
+            raise RunIndexIsolationError(f"{label}/{path.name} is not a JSON object")
+        stems.append(path.stem)
+    return stems
 
 
 def _extract_run_questions(
@@ -1541,10 +2135,203 @@ def _extract_run_questions(
     run_id: str,
     repo_root: Path,
     runs_root: Path,
+    *,
+    privacy_ctx: PrivacyContext | None = None,
 ) -> list[dict[str, Any]]:
-    """Extension hook for ``run_questions`` (implemented by child ``34mub-ses61``)."""
-    _ = (run_dir, run_id, repo_root, runs_root)
-    return []
+    """Extract ``run_questions`` rows for both ``aw.question/v1`` and ``aw.question/v2``."""
+    ctx = (
+        privacy_ctx
+        if privacy_ctx is not None
+        else build_privacy_context(repo_root, runs_root)
+    )
+
+    q_stems = _validate_json_dict_dir(run_dir / "questions", "questions")
+    a_stems = _validate_json_dict_dir(run_dir / "answers", "answers")
+
+    questions = question_inbox.read_questions(run_dir)
+    answers = question_inbox.read_answers(run_dir)
+
+    answers_by_qid: dict[str, dict[str, Any]] = {}
+    for idx, ans in enumerate(answers):
+        fallback_stem = a_stems[idx] if idx < len(a_stems) else ""
+        aqid = str(ans.get("question_id") or ans.get("qid") or fallback_stem).strip()
+        if aqid:
+            answers_by_qid[aqid] = ans
+
+    rows: list[dict[str, Any]] = []
+    seen_qids: set[str] = set()
+    for idx, q in enumerate(questions):
+        fallback_stem = q_stems[idx] if idx < len(q_stems) else ""
+        qid = str(q.get("question_id") or q.get("qid") or fallback_stem).strip()
+        if not qid:
+            raise RunIndexIsolationError("question record missing question_id")
+        if qid in seen_qids:
+            raise RunIndexIsolationError(f"duplicate question_id {qid!r}")
+        seen_qids.add(qid)
+
+        item_position: int | None = None
+        if "position" in q and q.get("position") is not None:
+            item_position = _as_int(q.get("position"))
+        elif "item_position" in q and q.get("item_position") is not None:
+            item_position = _as_int(q.get("item_position"))
+        if item_position is None:
+            m_pos = _LEADING_POS_RE.match(qid)
+            if m_pos:
+                item_position = int(m_pos.group("pos"))
+
+        raw_id6 = (
+            q.get("artifact_id6")
+            if "artifact_id6" in q and q.get("artifact_id6") is not None
+            else (
+                q.get("artifact_id")
+                if "artifact_id" in q and q.get("artifact_id") is not None
+                else q.get("id6")
+            )
+        )
+        id6 = _as_artifact_id(raw_id6, ctx)
+        oq_id = _as_sanitized_text(q.get("oq_id"), ctx)
+        action = _as_sanitized_text(q.get("action"), ctx)
+        created_at = _as_sanitized_text(q.get("created_at"), ctx)
+
+        ans = answers_by_qid.get(qid)
+        raw_status = q.get("status")
+        if raw_status is not None and str(raw_status).strip() != "":
+            status_str = str(raw_status).strip()
+            if status_str not in question_inbox.VALID_QUESTION_STATUSES:
+                raise RunIndexIsolationError(
+                    f"question {qid!r} has invalid status {status_str!r}"
+                )
+            if status_str == question_inbox.QUESTION_STATUS_OPEN and ans is not None:
+                status = question_inbox.QUESTION_STATUS_ANSWERED
+            else:
+                status = status_str
+        else:
+            status = (
+                question_inbox.QUESTION_STATUS_ANSWERED
+                if ans is not None
+                else question_inbox.QUESTION_STATUS_OPEN
+            )
+
+        if ans is not None:
+            answered_at = _as_sanitized_text(ans.get("answered_at"), ctx)
+        elif status == question_inbox.QUESTION_STATUS_ANSWERED:
+            answered_at = _as_sanitized_text(q.get("answered_at"), ctx)
+        else:
+            answered_at = None
+
+        if "blocking" in q and q["blocking"] is not None:
+            raw_gates = q["blocking"]
+        elif "gates_verdict" in q and q["gates_verdict"] is not None:
+            raw_gates = q["gates_verdict"]
+        else:
+            raw_gates = True
+        gates_verdict = 1 if bool(raw_gates) else 0
+
+        fingerprint = _as_sanitized_text(q.get("fingerprint"), ctx)
+        artifact_hash = _as_sanitized_text(
+            q.get("artifact_hash") or (ans.get("artifact_hash") if ans else None),
+            ctx,
+        )
+
+        extra_raw: dict[str, Any] = {
+            str(k): v for k, v in q.items() if str(k) not in _QUESTION_NAMED_KEYS
+        }
+        if ans is not None:
+            ans_extra = {
+                str(k): v
+                for k, v in ans.items()
+                if str(k) not in {"question_id", "qid", "answered_at", "artifact_hash"}
+            }
+            if ans_extra:
+                extra_raw["answer_meta"] = ans_extra
+
+        extra_sanitized = sanitize_structured_value(
+            extra_raw,
+            repo_root=ctx.repo_root,
+            runs_root=ctx.runs_root,
+            privacy_ctx=ctx,
+            extra_forbidden_keys=_QUESTION_FORBIDDEN_KEYS,
+        )
+        if (
+            isinstance(extra_sanitized, dict)
+            and extra_sanitized.get("answer_meta") == {}
+        ):
+            extra_sanitized.pop("answer_meta", None)
+        extra_json = _canonical_json(
+            extra_sanitized if isinstance(extra_sanitized, dict) else {}
+        )
+
+        rows.append(
+            {
+                "run_id": run_id,
+                "question_id": qid,
+                "item_position": item_position,
+                "id6": id6,
+                "oq_id": oq_id,
+                "action": action,
+                "created_at": created_at,
+                "answered_at": answered_at,
+                "status": status,
+                "gates_verdict": gates_verdict,
+                "fingerprint": fingerprint,
+                "artifact_hash": artifact_hash,
+                "extra_json": extra_json,
+            }
+        )
+
+    return rows
+
+
+def _verify_telemetry_readable(run_dir: Path) -> None:
+    """Raise :class:`RunIndexIsolationError` if any telemetry dir or file is unreadable."""
+    t_dir = run_dir / run_analytics_sources.ARTIFACT_NAMES["telemetry"]
+    try:
+        st = t_dir.stat()
+    except (FileNotFoundError, NotADirectoryError):
+        st = None
+    except OSError as exc:
+        raise RunIndexIsolationError(
+            f"telemetry directory unreadable: {exc.strerror or exc}"
+        ) from exc
+
+    if st is not None and stat.S_ISDIR(st.st_mode):
+
+        def _onerror(exc: OSError) -> None:
+            raise exc
+
+        try:
+            for dirpath, _dirnames, filenames in os.walk(
+                t_dir, topdown=True, onerror=_onerror, followlinks=False
+            ):
+                cur = Path(dirpath)
+                for fname in sorted(filenames):
+                    if not fname.endswith(".jsonl"):
+                        continue
+                    with (cur / fname).open("r", encoding="utf-8"):
+                        pass
+        except OSError as exc:
+            raise RunIndexIsolationError(
+                f"telemetry file unreadable: {exc.strerror or exc}"
+            ) from exc
+
+    single = run_dir / "telemetry.jsonl"
+    try:
+        single_st = single.stat()
+    except (FileNotFoundError, NotADirectoryError):
+        single_st = None
+    except OSError as exc:
+        raise RunIndexIsolationError(
+            f"telemetry.jsonl unreadable: {exc.strerror or exc}"
+        ) from exc
+
+    if single_st is not None and stat.S_ISREG(single_st.st_mode):
+        try:
+            with single.open("r", encoding="utf-8"):
+                pass
+        except OSError as exc:
+            raise RunIndexIsolationError(
+                f"telemetry.jsonl unreadable: {exc.strerror or exc}"
+            ) from exc
 
 
 def _extract_run_telemetry(
@@ -1552,10 +2339,937 @@ def _extract_run_telemetry(
     run_id: str,
     repo_root: Path,
     runs_root: Path,
+    *,
+    privacy_ctx: PrivacyContext | None = None,
 ) -> list[dict[str, Any]]:
-    """Extension hook for ``run_telemetry`` (implemented by child ``34mub-ses61``)."""
-    _ = (run_dir, run_id, repo_root, runs_root)
-    return []
+    """Extract allowlisted ``start``/``end`` telemetry records into ``run_telemetry``."""
+    ctx = (
+        privacy_ctx
+        if privacy_ctx is not None
+        else build_privacy_context(repo_root, runs_root)
+    )
+
+    _verify_telemetry_readable(run_dir)
+    events, warnings = run_analytics_sources.read_telemetry_events(run_dir)
+    if warnings:
+        raise RunIndexIsolationError(
+            f"telemetry unreadable or malformed: {', '.join(warnings)}"
+        )
+
+    rows: list[dict[str, Any]] = []
+    for ev in events:
+        if not isinstance(ev, Mapping):
+            raise RunIndexIsolationError("telemetry entry is not a JSON object")
+
+        raw_kind = ev.get("event_kind")
+        if raw_kind == "sample":
+            continue
+        if raw_kind not in ("start", "end"):
+            if raw_kind not in run_analytics_telemetry.EVENT_KINDS:
+                raise RunIndexIsolationError(
+                    f"telemetry event has unsupported event_kind {raw_kind!r}"
+                )
+            continue
+
+        # Restrict strictly to the three run_analytics_telemetry allowlists.
+        allowed_ev: dict[str, Any] = {
+            str(k): v
+            for k, v in ev.items()
+            if str(k) in run_analytics_telemetry.ALLOWED_FIELDS
+        }
+
+        res_allowed: dict[str, Any] = {}
+        raw_res = allowed_ev.get("resources")
+        if isinstance(raw_res, Mapping):
+            res_allowed = {
+                str(k): v
+                for k, v in raw_res.items()
+                if str(k) in run_analytics_telemetry.ALLOWED_RESOURCE_FIELDS
+            }
+
+        acc_allowed: list[dict[str, Any]] | None = None
+        raw_acc = allowed_ev.get("accelerators")
+        if isinstance(raw_acc, Sequence) and not isinstance(raw_acc, (str, bytes)):
+            acc_allowed = []
+            for entry in raw_acc:
+                if isinstance(entry, Mapping):
+                    acc_allowed.append(
+                        {
+                            str(k): v
+                            for k, v in entry.items()
+                            if str(k)
+                            in run_analytics_telemetry.ALLOWED_ACCELERATOR_FIELDS
+                        }
+                    )
+
+        execution_id = _as_sanitized_text(allowed_ev.get("execution_id"), ctx)
+        if not execution_id:
+            raise RunIndexIsolationError("telemetry event missing execution_id")
+
+        extra_raw: dict[str, Any] = {}
+        for k, v in allowed_ev.items():
+            if k in _TELEMETRY_NAMED_KEYS or k in ("resources", "accelerators"):
+                continue
+            extra_raw[k] = v
+
+        res_extra = {
+            k: v
+            for k, v in res_allowed.items()
+            if k not in _TELEMETRY_NAMED_RESOURCE_KEYS
+        }
+        if res_extra:
+            extra_raw["resources"] = res_extra
+        if acc_allowed is not None:
+            extra_raw["accelerators"] = acc_allowed
+
+        extra_sanitized = sanitize_structured_value(
+            extra_raw,
+            repo_root=ctx.repo_root,
+            runs_root=ctx.runs_root,
+            privacy_ctx=ctx,
+        )
+        extra_json = _canonical_json(
+            extra_sanitized if isinstance(extra_sanitized, dict) else {}
+        )
+
+        rows.append(
+            {
+                "run_id": run_id,
+                "execution_id": execution_id,
+                "event_kind": str(raw_kind),
+                "phase": _as_sanitized_text(allowed_ev.get("phase"), ctx),
+                "item_position": _as_int(allowed_ev.get("position")),
+                "attempt_no": _as_int(allowed_ev.get("attempt")),
+                "at": _as_sanitized_text(allowed_ev.get("wall_timestamp"), ctx),
+                "duration_seconds": _as_float(allowed_ev.get("duration_seconds")),
+                "cpu_seconds": _as_float(res_allowed.get("process_cpu_seconds")),
+                "rss_bytes": _as_int(res_allowed.get("process_rss_bytes")),
+                "load_1m": _as_float(res_allowed.get("load_average_1m")),
+                "memory_available_bytes": _as_int(
+                    res_allowed.get("memory_available_bytes")
+                ),
+                "probe_error_count": _as_int(allowed_ev.get("probe_error_count")),
+                "extra_json": extra_json,
+            }
+        )
+
+    return rows
+
+
+def _parse_timestamp_epoch(raw: Any) -> float | None:
+    """Parse an ISO-8601 string or numeric epoch (seconds or milliseconds) to UTC epoch seconds."""
+    if raw is None or isinstance(raw, bool):
+        return None
+    if isinstance(raw, (int, float)):
+        val = float(raw)
+        if math.isnan(val) or math.isinf(val) or val < 0:
+            return None
+        return val / 1000.0 if val >= 1e12 else val
+    if isinstance(raw, str):
+        text = raw.strip()
+        if not text:
+            return None
+        try:
+            num = float(text)
+            if not (math.isnan(num) or math.isinf(num)) and num >= 0:
+                return num / 1000.0 if num >= 1e12 else num
+        except ValueError:
+            pass
+        iso = f"{text[:-1]}+00:00" if text.endswith(("Z", "z")) else text
+        try:
+            dt = datetime.fromisoformat(iso)
+        except ValueError:
+            return None
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.timestamp()
+    return None
+
+
+def _parse_timestamp_iso(raw: Any, ctx: PrivacyContext) -> str | None:
+    """Normalize a step timestamp to a sanitized UTC ISO-8601 string."""
+    if raw is None or isinstance(raw, bool):
+        return None
+    if isinstance(raw, str):
+        text = raw.strip()
+        if not text:
+            return None
+        # Keep existing ISO string if valid, else convert numeric strings.
+        iso_check = f"{text[:-1]}+00:00" if text.endswith(("Z", "z")) else text
+        try:
+            datetime.fromisoformat(iso_check)
+            return _as_sanitized_text(text, ctx)
+        except ValueError:
+            epoch = _parse_timestamp_epoch(text)
+            if epoch is None:
+                return None
+            dt = datetime.fromtimestamp(epoch, tz=timezone.utc)
+            return dt.isoformat().replace("+00:00", "Z")
+    epoch = _parse_timestamp_epoch(raw)
+    if epoch is None:
+        return None
+    dt = datetime.fromtimestamp(epoch, tz=timezone.utc)
+    return dt.isoformat().replace("+00:00", "Z")
+
+
+def _extract_cost_and_currency(
+    raw_cost: Any,
+    *containers: Mapping[str, Any],
+) -> tuple[str | None, str | None]:
+    """Extract canonical decimal ``(cost_amount, cost_currency)`` or ``(None, None)``."""
+    if raw_cost is None or isinstance(raw_cost, bool):
+        return None, None
+
+    currency_cand: Any = None
+    amount_raw: Any = raw_cost
+    if isinstance(raw_cost, Mapping):
+        amount_raw = raw_cost.get("amount")
+        currency_cand = raw_cost.get("currency")
+    if amount_raw is None or isinstance(amount_raw, bool):
+        return None, None
+
+    try:
+        amount_str = format_canonical_decimal(amount_raw)
+    except ValueError:
+        return None, None
+    if amount_str is None:
+        return None, None
+
+    if currency_cand is None:
+        for container in containers:
+            if not isinstance(container, Mapping):
+                continue
+            for key in ("cost_currency", "currency"):
+                val = container.get(key)
+                if isinstance(val, str) and val.strip():
+                    currency_cand = val.strip()
+                    break
+            if currency_cand is not None:
+                break
+
+    if isinstance(currency_cand, str):
+        cur_up = currency_cand.strip().upper()
+        if _ISO_CURRENCY_RE.match(cur_up):
+            return amount_str, cur_up
+    return amount_str, "USD"
+
+
+def _map_turn_role(
+    vpre: str | None,
+    role_suffix: str | None,
+    item_action: str | None,
+) -> str:
+    """Deterministically map session filename groups and item action to ``TURN_ROLES``."""
+    if vpre == "verify" or role_suffix == "verify":
+        return "verify"
+
+    if not role_suffix:
+        act = (item_action or "").strip().lower()
+        if act in ("execute", "review", "produce", "audit", "verify", "correction"):
+            return act
+        if act in ("plan", "graduate"):
+            return "produce"
+        return "execute"
+
+    low = role_suffix.strip().lower()
+    if low in _TURN_ROLES_SET:
+        return low
+    if low.startswith("review-step-"):
+        return "review-step"
+    if (
+        low.startswith(
+            (
+                "review-orchestrator-correction-",
+                "set-correction-",
+                "conformance-correction-",
+                "correction-",
+            )
+        )
+        or low.endswith("-correction")
+        or "correction" in low
+    ):
+        return "correction"
+    if low.startswith("questions-reask"):
+        return "questions-reask"
+    if low.startswith("defect-reask"):
+        return "defect-reask"
+    if low.startswith("gate-answer"):
+        return "gate-answer"
+    if low.startswith("merge-conflict"):
+        return "merge-conflict"
+    if low.startswith("combined-red"):
+        return "combined-red"
+    if low.startswith("carrier-verification"):
+        return "carrier-verification"
+    if low.startswith("spec-anchor"):
+        return "spec-anchor"
+    if low.startswith("hook-refusal"):
+        return "hook-refusal"
+    if low.startswith("verify"):
+        return "verify"
+    if low.startswith("audit"):
+        return "audit"
+    if low.startswith("review"):
+        return "review"
+    if low.startswith("produce"):
+        return "produce"
+    return _map_turn_role(None, None, item_action)
+
+
+def _natural_sort_key(text: str) -> tuple[tuple[int, int | str], ...]:
+    parts: list[tuple[int, int | str]] = []
+    for chunk in _NATURAL_NUM_SPLIT_RE.split(text):
+        if not chunk:
+            continue
+        if chunk.isdigit():
+            parts.append((0, int(chunk)))
+        else:
+            parts.append((1, chunk))
+    return tuple(parts)
+
+
+class _AwItemTracker:
+    """Track active ``AW-ITEM: <E-nn|V-nn>`` outside fenced code blocks for one turn."""
+
+    def __init__(self) -> None:
+        self.active_item_id: str = "unattributed"
+        self._in_fence: bool = False
+        self._fence_char: str = ""
+        self._fence_len: int = 0
+
+    def reset_fence(self) -> None:
+        self._in_fence = False
+        self._fence_char = ""
+        self._fence_len = 0
+
+    def feed_text(self, text: Any, *, keep_fence: bool = False) -> None:
+        if not isinstance(text, str) or not text:
+            return
+        for line in text.splitlines():
+            m_fence = _FENCE_LINE_RE.match(line)
+            if m_fence:
+                marker = m_fence.group(1)
+                rest = m_fence.group(2)
+                if not self._in_fence:
+                    self._in_fence = True
+                    self._fence_char = marker[0]
+                    self._fence_len = len(marker)
+                    continue
+                if (
+                    marker[0] == self._fence_char
+                    and len(marker) >= self._fence_len
+                    and not rest.strip()
+                ):
+                    self._in_fence = False
+                    self._fence_char = ""
+                    self._fence_len = 0
+                    continue
+            if self._in_fence:
+                continue
+            m_item = _AW_ITEM_LINE_RE.match(line)
+            if m_item:
+                token = m_item.group(1).strip()
+                if _VALID_AW_ITEM_ID_RE.match(token):
+                    self.active_item_id = token
+                else:
+                    self.active_item_id = "unattributed"
+        if not keep_fence:
+            self.reset_fence()
+
+
+def _parse_session_steps(
+    session_path: Path,
+    ctx: PrivacyContext,
+) -> tuple[float | None, list[dict[str, Any]]]:
+    """Parse one host session JSONL file into normalized per-step dicts.
+
+    Returns ``(first_event_epoch, steps)``. Never copies assistant text or tool I/O.
+    """
+    try:
+        raw_text = session_path.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        raise RunIndexIsolationError(
+            f"session log unreadable ({session_path.name}): {exc.strerror or exc}"
+        ) from exc
+
+    tracker = _AwItemTracker()
+    steps: list[dict[str, Any]] = []
+    first_epoch: float | None = None
+    last_oc_step_start: float | None = None
+
+    def _note_epoch(ts_raw: Any) -> float | None:
+        nonlocal first_epoch
+        ep = _parse_timestamp_epoch(ts_raw)
+        if ep is not None and first_epoch is None:
+            first_epoch = ep
+        return ep
+
+    def _make_step(
+        *,
+        at: str | None,
+        step_type: str | None,
+        tool_name: str | None,
+        duration_seconds: float | None,
+        tokens_input: int | None = None,
+        tokens_output: int | None = None,
+        tokens_cache_read: int | None = None,
+        tokens_cache_write: int | None = None,
+        tokens_reasoning: int | None = None,
+        tokens_total: int | None = None,
+        cost_amount: str | None = None,
+        cost_currency: str | None = None,
+        item_id: str,
+        extra: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        extra_sanitized = sanitize_structured_value(
+            dict(extra) if extra else {},
+            repo_root=ctx.repo_root,
+            runs_root=ctx.runs_root,
+            privacy_ctx=ctx,
+            extra_forbidden_keys=_STEP_FORBIDDEN_KEYS,
+        )
+        extra_json = _canonical_json(
+            extra_sanitized if isinstance(extra_sanitized, dict) else {}
+        )
+        return {
+            "at": at,
+            "step_type": _as_sanitized_text(step_type, ctx),
+            "tool_name": _as_sanitized_text(tool_name, ctx),
+            "duration_seconds": duration_seconds,
+            "tokens_input": tokens_input,
+            "tokens_output": tokens_output,
+            "tokens_cache_read": tokens_cache_read,
+            "tokens_cache_write": tokens_cache_write,
+            "tokens_reasoning": tokens_reasoning,
+            "tokens_total": tokens_total,
+            "cost_amount": cost_amount,
+            "cost_currency": cost_currency if cost_amount is not None else None,
+            "item_id": item_id,
+            "extra_json": extra_json,
+        }
+
+    for line in raw_text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped[0] != "{":
+            continue
+        try:
+            obj = json.loads(stripped)
+        except ValueError:
+            continue
+        if not isinstance(obj, dict):
+            continue
+
+        host_fmt = run_dashboard.session_event_host(obj)
+
+        if host_fmt == "oc":
+            kind = obj.get("type")
+            part: Mapping[str, Any] = (
+                obj["part"] if isinstance(obj.get("part"), Mapping) else {}
+            )
+            ts_raw = obj.get("timestamp")
+            ep = _note_epoch(ts_raw)
+            if kind == "step_start":
+                last_oc_step_start = ep
+                continue
+            if kind == "text":
+                tracker.feed_text(part.get("text"))
+                continue
+            if kind == "tool_use":
+                tracker.reset_fence()
+                tc = run_dashboard.tool_call_from_event(obj)
+                if tc is not None:
+                    st_obj = (
+                        part.get("state")
+                        if isinstance(part.get("state"), Mapping)
+                        else {}
+                    )
+                    time_obj = (
+                        st_obj.get("time")
+                        if isinstance(st_obj.get("time"), Mapping)
+                        else None
+                    )
+                    dur = _as_float(part.get("duration_seconds"))
+                    if (
+                        dur is None
+                        and time_obj is not None
+                        and time_obj.get("start") is not None
+                        and time_obj.get("end") is not None
+                    ):
+                        dur = tc.seconds
+                    extra_meta: dict[str, Any] = {"host_format": "oc"}
+                    if tc.error:
+                        extra_meta["is_error"] = True
+                    if tc.delegation:
+                        extra_meta["delegation"] = True
+                    steps.append(
+                        _make_step(
+                            at=_parse_timestamp_iso(ts_raw, ctx),
+                            step_type="tool",
+                            tool_name=tc.tool,
+                            duration_seconds=dur,
+                            item_id=tracker.active_item_id,
+                            extra=extra_meta,
+                        )
+                    )
+                continue
+            if kind == "step_finish":
+                tracker.reset_fence()
+                dur = _as_float(part.get("duration_seconds"))
+                if (
+                    dur is None
+                    and last_oc_step_start is not None
+                    and ep is not None
+                    and ep >= last_oc_step_start
+                ):
+                    dur = ep - last_oc_step_start
+                last_oc_step_start = None
+
+                toks = (
+                    part.get("tokens")
+                    if isinstance(part.get("tokens"), Mapping)
+                    else None
+                )
+                t_in = t_out = t_cr = t_cw = t_reas = t_tot = None
+                if toks is not None:
+                    t_in = _as_nonneg_int(toks.get("input"))
+                    t_out = _as_nonneg_int(toks.get("output"))
+                    t_reas = _as_nonneg_int(toks.get("reasoning"))
+                    if t_reas is None:
+                        t_reas = _as_nonneg_int(toks.get("reasoning_tokens"))
+                    cache = toks.get("cache")
+                    if isinstance(cache, Mapping):
+                        t_cr = _as_nonneg_int(cache.get("read"))
+                        t_cw = _as_nonneg_int(cache.get("write"))
+                    elif cache is not None:
+                        t_cr = _as_nonneg_int(cache)
+                    else:
+                        t_cr = _as_nonneg_int(toks.get("cache_read"))
+                        t_cw = _as_nonneg_int(toks.get("cache_write"))
+                    t_tot = _as_nonneg_int(toks.get("total"))
+                    if t_tot is None:
+                        reported = [
+                            v
+                            for v in (t_in, t_out, t_cr, t_cw, t_reas)
+                            if v is not None
+                        ]
+                        if reported:
+                            t_tot = sum(reported)
+
+                raw_cost = part.get("cost") if "cost" in part else obj.get("cost")
+                cost_amt, cost_cur = _extract_cost_and_currency(raw_cost, part, obj)
+                extra_meta = {"host_format": "oc"}
+                if isinstance(part.get("reason"), str) and part["reason"].strip():
+                    extra_meta["finish_reason"] = part["reason"].strip()
+                steps.append(
+                    _make_step(
+                        at=_parse_timestamp_iso(ts_raw, ctx),
+                        step_type="step_finish",
+                        tool_name=None,
+                        duration_seconds=dur,
+                        tokens_input=t_in,
+                        tokens_output=t_out,
+                        tokens_cache_read=t_cr,
+                        tokens_cache_write=t_cw,
+                        tokens_reasoning=t_reas,
+                        tokens_total=t_tot,
+                        cost_amount=cost_amt,
+                        cost_currency=cost_cur,
+                        item_id=tracker.active_item_id,
+                        extra=extra_meta,
+                    )
+                )
+            continue
+
+        if host_fmt == "agy":
+            ev_name = obj.get("event")
+            if ev_name == "result":
+                res = obj.get("result")
+                if isinstance(res, Mapping):
+                    for key in ("text", "response", "message", "output"):
+                        tracker.feed_text(res.get(key))
+                continue
+            su = obj.get("step_update")
+            if not isinstance(su, Mapping):
+                continue
+            ts_raw = (
+                su.get("timestamp")
+                or obj.get("timestamp")
+                or su.get("at")
+                or obj.get("at")
+            )
+            _note_epoch(ts_raw)
+            state_val = su.get("state")
+            if state_val not in run_dashboard.AGY_TERMINAL_STATES:
+                continue
+            stype = su.get("step_type")
+            if stype == "agent_response":
+                for key in ("text", "response", "message", "content"):
+                    tracker.feed_text(su.get(key))
+                usage = (
+                    su.get("usage") if isinstance(su.get("usage"), Mapping) else None
+                )
+                t_in = t_out = t_cr = t_cw = t_reas = t_tot = None
+                if usage is not None:
+                    t_in = _as_nonneg_int(usage.get("input_tokens"))
+                    # Per 34yef-mak44 R-03: record Antigravity output_tokens unchanged,
+                    # and derive fallback tokens_total as input_tokens + output_tokens
+                    # without adding thinking_tokens twice.
+                    t_out = _as_nonneg_int(usage.get("output_tokens"))
+                    t_cr = _as_nonneg_int(usage.get("cache_read_tokens"))
+                    t_cw = _as_nonneg_int(usage.get("cache_write_tokens"))
+                    t_reas = _as_nonneg_int(usage.get("thinking_tokens"))
+                    if t_reas is None:
+                        t_reas = _as_nonneg_int(usage.get("reasoning_tokens"))
+                    t_tot = _as_nonneg_int(usage.get("total_tokens"))
+                    if t_tot is None and (t_in is not None or t_out is not None):
+                        t_tot = (t_in or 0) + (t_out or 0)
+
+                raw_cost = (
+                    su.get("cost")
+                    if "cost" in su
+                    else (
+                        usage.get("cost")
+                        if usage is not None and "cost" in usage
+                        else obj.get("cost")
+                    )
+                )
+                cost_amt, cost_cur = _extract_cost_and_currency(
+                    raw_cost, su, usage or {}, obj
+                )
+                steps.append(
+                    _make_step(
+                        at=_parse_timestamp_iso(ts_raw, ctx),
+                        step_type="agent_response",
+                        tool_name=None,
+                        duration_seconds=_as_float(su.get("duration_seconds")),
+                        tokens_input=t_in,
+                        tokens_output=t_out,
+                        tokens_cache_read=t_cr,
+                        tokens_cache_write=t_cw,
+                        tokens_reasoning=t_reas,
+                        tokens_total=t_tot,
+                        cost_amount=cost_amt,
+                        cost_currency=cost_cur,
+                        item_id=tracker.active_item_id,
+                        extra={"host_format": "agy", "state": str(state_val)},
+                    )
+                )
+                continue
+            if stype in ("tool", "subagent"):
+                tracker.reset_fence()
+                tc = run_dashboard.tool_call_from_event(obj)
+                if tc is not None:
+                    extra_meta = {"host_format": "agy", "state": str(state_val)}
+                    if tc.error:
+                        extra_meta["is_error"] = True
+                    if tc.delegation:
+                        extra_meta["delegation"] = True
+                    steps.append(
+                        _make_step(
+                            at=_parse_timestamp_iso(ts_raw, ctx),
+                            step_type=str(stype),
+                            tool_name=tc.tool,
+                            duration_seconds=_as_float(su.get("duration_seconds")),
+                            item_id=tracker.active_item_id,
+                            extra=extra_meta,
+                        )
+                    )
+            continue
+
+        if host_fmt == "codex":
+            kind = obj.get("type")
+            ts_raw = obj.get("timestamp") or obj.get("at")
+            _note_epoch(ts_raw)
+            if kind == "item.completed":
+                item = obj.get("item") if isinstance(obj.get("item"), Mapping) else {}
+                if item.get("type") == "agent_message":
+                    tracker.feed_text(item.get("text"))
+                    continue
+                tc = run_dashboard.tool_call_from_event(obj)
+                if tc is not None:
+                    tracker.reset_fence()
+                    dur = _as_float(item.get("duration_seconds"))
+                    if dur is None and tc.seconds > 0:
+                        dur = tc.seconds
+                    extra_meta = {"host_format": "codex"}
+                    if tc.error:
+                        extra_meta["is_error"] = True
+                    if tc.delegation:
+                        extra_meta["delegation"] = True
+                    steps.append(
+                        _make_step(
+                            at=_parse_timestamp_iso(ts_raw, ctx),
+                            step_type="tool",
+                            tool_name=tc.tool,
+                            duration_seconds=dur,
+                            item_id=tracker.active_item_id,
+                            extra=extra_meta,
+                        )
+                    )
+                continue
+            if kind == "turn.completed":
+                tracker.reset_fence()
+                usage = (
+                    obj.get("usage") if isinstance(obj.get("usage"), Mapping) else None
+                )
+                t_in = t_out = t_cr = t_cw = t_reas = t_tot = None
+                if usage is not None:
+                    raw_in = _as_nonneg_int(usage.get("input_tokens"))
+                    t_cr = _as_nonneg_int(usage.get("cached_input_tokens"))
+                    if t_cr is None:
+                        t_cr = _as_nonneg_int(usage.get("cache_read_tokens"))
+                    if raw_in is not None:
+                        t_in = max(0, raw_in - t_cr) if t_cr is not None else raw_in
+                    t_cw = _as_nonneg_int(usage.get("cache_write_tokens"))
+                    t_out = _as_nonneg_int(usage.get("output_tokens"))
+                    t_reas = _as_nonneg_int(usage.get("reasoning_tokens"))
+                    t_tot = _as_nonneg_int(usage.get("total_tokens"))
+                    if t_tot is None:
+                        reported = [
+                            v
+                            for v in (t_in, t_out, t_cr, t_cw, t_reas)
+                            if v is not None
+                        ]
+                        if reported:
+                            t_tot = sum(reported)
+                raw_cost = (
+                    obj.get("cost")
+                    if "cost" in obj
+                    else (
+                        usage.get("cost")
+                        if usage is not None and "cost" in usage
+                        else None
+                    )
+                )
+                cost_amt, cost_cur = _extract_cost_and_currency(
+                    raw_cost, obj, usage or {}
+                )
+                steps.append(
+                    _make_step(
+                        at=_parse_timestamp_iso(ts_raw, ctx),
+                        step_type="turn.completed",
+                        tool_name=None,
+                        duration_seconds=_as_float(obj.get("duration_seconds")),
+                        tokens_input=t_in,
+                        tokens_output=t_out,
+                        tokens_cache_read=t_cr,
+                        tokens_cache_write=t_cw,
+                        tokens_reasoning=t_reas,
+                        tokens_total=t_tot,
+                        cost_amount=cost_amt,
+                        cost_currency=cost_cur,
+                        item_id=tracker.active_item_id,
+                        extra={"host_format": "codex"},
+                    )
+                )
+            continue
+
+        # Generic structured-event fallback (Kiro and future registered hosts).
+        ts_raw = obj.get("at") or obj.get("timestamp") or obj.get("ts")
+        _note_epoch(ts_raw)
+
+        # Scan assistant text (top-level or ACP sessionUpdate chunk) for AW-ITEM.
+        is_text_chunk = False
+        acp_params = (
+            obj.get("params") if isinstance(obj.get("params"), Mapping) else None
+        )
+        acp_update = (
+            acp_params.get("update")
+            if acp_params is not None and isinstance(acp_params.get("update"), Mapping)
+            else None
+        )
+        if (
+            acp_update is not None
+            and acp_update.get("sessionUpdate") == "agent_message_chunk"
+        ):
+            is_text_chunk = True
+            acp_content = acp_update.get("content")
+            if isinstance(acp_content, Mapping):
+                tracker.feed_text(acp_content.get("text"), keep_fence=True)
+            elif isinstance(acp_content, str):
+                tracker.feed_text(acp_content, keep_fence=True)
+        for text_key in ("text", "message", "content", "response"):
+            raw_t = obj.get(text_key)
+            if isinstance(raw_t, str):
+                tracker.feed_text(raw_t, keep_fence=is_text_chunk)
+
+        raw_tool_name: str | None = None
+        if acp_update is not None and acp_update.get("sessionUpdate") in (
+            "tool_call",
+            "tool_call_update",
+        ):
+            for k in ("toolName", "tool", "name", "title"):
+                v = acp_update.get(k)
+                if isinstance(v, str) and v.strip():
+                    raw_tool_name = v.strip()
+                    break
+        if raw_tool_name is None:
+            for k in ("tool_name", "toolName", "tool"):
+                v = obj.get(k)
+                if isinstance(v, str) and v.strip():
+                    raw_tool_name = v.strip()
+                    break
+
+        usage_obj: Mapping[str, Any] | None = None
+        if isinstance(obj.get("usage"), Mapping):
+            usage_obj = obj["usage"]
+        elif isinstance(obj.get("tokens"), Mapping):
+            usage_obj = obj["tokens"]
+        elif isinstance(obj.get("data"), Mapping) and isinstance(
+            obj["data"].get("usage"), Mapping
+        ):
+            usage_obj = obj["data"]["usage"]
+
+        raw_cost = None
+        if "cost" in obj and obj.get("cost") is not None:
+            raw_cost = obj.get("cost")
+        elif "cost_amount" in obj and obj.get("cost_amount") is not None:
+            raw_cost = obj.get("cost_amount")
+        elif (
+            usage_obj is not None
+            and "cost" in usage_obj
+            and usage_obj.get("cost") is not None
+        ):
+            raw_cost = usage_obj.get("cost")
+
+        raw_step_type = obj.get("step_type") or obj.get("type") or obj.get("kind")
+        step_type_str = (
+            str(raw_step_type).strip()
+            if isinstance(raw_step_type, str) and raw_step_type.strip()
+            else None
+        )
+
+        is_step = bool(
+            raw_tool_name is not None
+            or usage_obj is not None
+            or raw_cost is not None
+            or (
+                step_type_str is not None
+                and step_type_str.lower()
+                in {
+                    "agent_response",
+                    "step",
+                    "step_finish",
+                    "turn_complete",
+                    "complete",
+                    "completed",
+                    "tool",
+                    "tool_use",
+                    "tool_call",
+                    "model_step",
+                }
+            )
+        )
+        if not is_step:
+            continue
+
+        tracker.reset_fence()
+        t_in = t_out = t_cr = t_cw = t_reas = t_tot = None
+        if usage_obj is not None:
+            for k in ("input_tokens", "inputTokens", "prompt_tokens", "input"):
+                t_in = _as_nonneg_int(usage_obj.get(k))
+                if t_in is not None:
+                    break
+            for k in ("output_tokens", "outputTokens", "completion_tokens", "output"):
+                t_out = _as_nonneg_int(usage_obj.get(k))
+                if t_out is not None:
+                    break
+            for k in (
+                "cache_read_tokens",
+                "cacheReadTokens",
+                "cached_input_tokens",
+                "cache_tokens",
+                "cacheTokens",
+                "cache_read",
+            ):
+                t_cr = _as_nonneg_int(usage_obj.get(k))
+                if t_cr is not None:
+                    break
+            for k in ("cache_write_tokens", "cacheWriteTokens", "cache_write"):
+                t_cw = _as_nonneg_int(usage_obj.get(k))
+                if t_cw is not None:
+                    break
+            cache_val = usage_obj.get("cache")
+            if isinstance(cache_val, Mapping):
+                if t_cr is None:
+                    t_cr = _as_nonneg_int(cache_val.get("read"))
+                if t_cw is None:
+                    t_cw = _as_nonneg_int(cache_val.get("write"))
+            elif cache_val is not None and t_cr is None:
+                t_cr = _as_nonneg_int(cache_val)
+            for k in (
+                "reasoning_tokens",
+                "reasoningTokens",
+                "thinking_tokens",
+                "thinkingTokens",
+                "reasoning",
+            ):
+                t_reas = _as_nonneg_int(usage_obj.get(k))
+                if t_reas is not None:
+                    break
+            for k in ("total_tokens", "totalTokens", "total"):
+                t_tot = _as_nonneg_int(usage_obj.get(k))
+                if t_tot is not None:
+                    break
+            if t_tot is None:
+                reported = [
+                    v for v in (t_in, t_out, t_cr, t_cw, t_reas) if v is not None
+                ]
+                if reported:
+                    t_tot = sum(reported)
+
+        cost_amt, cost_cur = _extract_cost_and_currency(raw_cost, obj, usage_obj or {})
+        dur = _as_float(obj.get("duration_seconds"))
+        if dur is None and obj.get("duration_ms") is not None:
+            ms_val = _as_float(obj.get("duration_ms"))
+            if ms_val is not None:
+                dur = ms_val / 1000.0
+
+        generic_extra = {
+            str(k): v
+            for k, v in obj.items()
+            if str(k).lower()
+            not in (
+                _STEP_FORBIDDEN_KEYS
+                | {
+                    "at",
+                    "timestamp",
+                    "ts",
+                    "step_type",
+                    "type",
+                    "kind",
+                    "tool_name",
+                    "toolname",
+                    "tool",
+                    "duration_seconds",
+                    "duration_ms",
+                    "data",
+                }
+            )
+        }
+        generic_extra["host_format"] = "generic"
+
+        steps.append(
+            _make_step(
+                at=_parse_timestamp_iso(ts_raw, ctx),
+                step_type=step_type_str
+                or ("tool" if raw_tool_name else "agent_response"),
+                tool_name=raw_tool_name,
+                duration_seconds=dur,
+                tokens_input=t_in,
+                tokens_output=t_out,
+                tokens_cache_read=t_cr,
+                tokens_cache_write=t_cw,
+                tokens_reasoning=t_reas,
+                tokens_total=t_tot,
+                cost_amount=cost_amt,
+                cost_currency=cost_cur,
+                item_id=tracker.active_item_id,
+                extra=generic_extra,
+            )
+        )
+
+    return first_epoch, steps
 
 
 def _extract_turn_steps(
@@ -1564,10 +3278,115 @@ def _extract_turn_steps(
     state: Mapping[str, Any],
     repo_root: Path,
     runs_root: Path,
+    *,
+    privacy_ctx: PrivacyContext | None = None,
 ) -> list[dict[str, Any]]:
-    """Extension hook for ``turn_steps`` (implemented by child ``34mub-ses61``)."""
-    _ = (run_dir, run_id, state, repo_root, runs_root)
-    return []
+    """Extract ``turn_steps`` rows with ``34yef-mak44`` parity from ``sessions/*.jsonl``."""
+    ctx = (
+        privacy_ctx
+        if privacy_ctx is not None
+        else build_privacy_context(repo_root, runs_root)
+    )
+
+    sessions_dir = run_dir / "sessions"
+    try:
+        st = sessions_dir.stat()
+    except (FileNotFoundError, NotADirectoryError):
+        return []
+    except OSError as exc:
+        raise RunIndexIsolationError(
+            f"sessions directory unreadable: {exc.strerror or exc}"
+        ) from exc
+
+    if not stat.S_ISDIR(st.st_mode):
+        return []
+
+    try:
+        session_files = sorted(sessions_dir.glob("*.jsonl"), key=lambda p: p.name)
+    except OSError as exc:
+        raise RunIndexIsolationError(
+            f"sessions directory unreadable: {exc.strerror or exc}"
+        ) from exc
+
+    _last_att, _pos_by_id6, action_by_pos, _attempts_by_pos = _queue_attempt_metadata(
+        state
+    )
+
+    # Match filenames via run_dashboard._SESSION_NAME_RE.
+    parsed_sessions: list[tuple[Path, int, int, str | None, str | None]] = []
+    prompt1_step_pairs: set[tuple[int, int]] = set()
+    for path in session_files:
+        m = run_dashboard._SESSION_NAME_RE.match(path.name)
+        if not m:
+            continue
+        pos = int(m.group("pos"))
+        att = int(m.group("att"))
+        vpre = m.group("vpre")
+        role_suffix = m.group("role")
+        if (
+            vpre is None
+            and role_suffix is not None
+            and _PROMPT1_REVIEW_STEP_RE.match(role_suffix)
+            and not role_suffix.endswith("-reask")
+        ):
+            prompt1_step_pairs.add((pos, att))
+        parsed_sessions.append((path, pos, att, vpre, role_suffix))
+
+    # Apply 34var-nim29 Prompt 1 deduplication: when both attempt-N.jsonl and
+    # attempt-N-review-step-01-<label>.jsonl exist for (pos, att), prefer review-step-01.
+    grouped_turns: dict[
+        tuple[int, int, str],
+        list[
+            tuple[
+                float | None,
+                tuple[
+                    tuple[tuple[int, int | str], ...], tuple[tuple[int, int | str], ...]
+                ],
+                list[dict[str, Any]],
+            ]
+        ],
+    ] = {}
+    for path, pos, att, vpre, role_suffix in parsed_sessions:
+        if vpre is None and role_suffix is None and (pos, att) in prompt1_step_pairs:
+            continue
+        turn_role = _map_turn_role(vpre, role_suffix, action_by_pos.get(pos))
+        first_epoch, steps = _parse_session_steps(path, ctx)
+        if not steps:
+            continue
+        sort_label = role_suffix or (vpre or "")
+        grouped_turns.setdefault((pos, att, turn_role), []).append(
+            (
+                first_epoch,
+                (_natural_sort_key(sort_label), _natural_sort_key(path.name)),
+                steps,
+            )
+        )
+
+    rows: list[dict[str, Any]] = []
+    for pos, att, turn_role in sorted(grouped_turns.keys()):
+        turns = grouped_turns[(pos, att, turn_role)]
+        turns.sort(
+            key=lambda entry: (
+                0 if entry[0] is not None else 1,
+                entry[0] if entry[0] is not None else 0.0,
+                entry[1],
+            )
+        )
+        for turn_index, (_first_ep, _name_key, steps) in enumerate(turns, start=1):
+            for step_index, step in enumerate(steps, start=1):
+                rows.append(
+                    {
+                        "run_id": run_id,
+                        "item_position": pos,
+                        "attempt_no": att,
+                        "turn_role": turn_role,
+                        "turn_index": turn_index,
+                        "step_index": step_index,
+                        **step,
+                    }
+                )
+
+    return rows
 
 
 # --- SQLite mutation helpers -------------------------------------------------------------------
@@ -1892,16 +3711,34 @@ def refresh_run_index(
             event_rows = _extract_run_event_rows(run_dir, run_id, ctx=privacy_ctx)
             file_rows = _extract_run_file_rows(run_dir, run_id, ctx=privacy_ctx)
             outcome_rows = _extract_run_outcomes(
-                run_dir, run_id, state, repo_p, resolved_runs_root
+                run_dir,
+                run_id,
+                state,
+                repo_p,
+                resolved_runs_root,
+                privacy_ctx=privacy_ctx,
             )
             question_rows = _extract_run_questions(
-                run_dir, run_id, repo_p, resolved_runs_root
+                run_dir,
+                run_id,
+                repo_p,
+                resolved_runs_root,
+                privacy_ctx=privacy_ctx,
             )
             telemetry_rows = _extract_run_telemetry(
-                run_dir, run_id, repo_p, resolved_runs_root
+                run_dir,
+                run_id,
+                repo_p,
+                resolved_runs_root,
+                privacy_ctx=privacy_ctx,
             )
             step_rows = _extract_turn_steps(
-                run_dir, run_id, state, repo_p, resolved_runs_root
+                run_dir,
+                run_id,
+                state,
+                repo_p,
+                resolved_runs_root,
+                privacy_ctx=privacy_ctx,
             )
         except (
             RunIndexIsolationError,
