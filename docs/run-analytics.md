@@ -1,9 +1,11 @@
 # Run analytics
 
-What this feature does: it reads the driver run directories this repository already writes, turns them
-into a normalized fact table, caches that table incrementally, and publishes a self-contained offline
-report plus a machine-readable query surface. Everything it produces stays on your machine, inside one
-reserved, gitignored directory, unless you personally choose to share a bundle.
+What this feature does: it reads the driver run directories this repository already writes, indexes
+their structured data into nine read-only SQLite tables inside `.aw/state/index.db`, turns them into
+a normalized fact table, caches that table incrementally, and publishes a self-contained offline
+report plus a machine-readable query surface. Everything it produces stays on your machine inside
+local, gitignored storage (`.aw/state/index.db` and `<resolved-runs-root>/analytics/`) unless you
+personally choose to share a bundle.
 
 This document is written for four audiences at once, and each section says which it is for: an
 operator running the commands, an agent consuming the records, a reviewer judging the privacy
@@ -23,27 +25,73 @@ is nothing optional to add: the setup wizard gates ENABLEMENT, not code presence
 matters because a wizard that appeared to install something would leave you wondering whether a
 missing number meant missing code.
 
-`aw runs analyze` is the only analytics command that writes anything during normal use. It never
-prompts, never touches a source run directory, never commits, and never reaches the network.
+`aw runs analyze` is the only analytics command that writes report and analytics-cache outputs during
+normal use. It refreshes `.aw/state/index.db` alongside `<resolved-runs-root>/analytics/`, never
+prompts, never touches a source run directory outside `analytics/`, never commits, and never reaches
+the network.
 
 ## Where everything is stored, and that it is disposable
 
-Every artifact lives under the resolved runs root, in a reserved namespace:
+Every analytics publication artifact lives under the resolved runs root (`<resolved-runs-root>`,
+typically `.aw/records/runs/`, resolved through `runner_shared` according to `records_backend`), in a
+reserved namespace:
 
 ```text
-.aw/records/runs/analytics/
-  cache/        one entry per analyzed run, keyed by a pseudonymous root id
+<resolved-runs-root>/analytics/
+  cache/        compatibility per-run cache entries, keyed by a pseudonymous root id
   index.html    the latest published report
   analysis.json the latest report's data, as JSON
   snapshots/    immutable labeled copies you asked for with --keep-snapshot
   exports/      bundles written by `aw runs export --apply`
 ```
 
-THE WHOLE TREE IS GITIGNORED AND DISPOSABLE. `.aw/records/runs/` is excluded from version control, so
-nothing here is ever committed, and nothing here is a permanent record. Delete it and the next
-`aw runs analyze` rebuilds it from the run directories. Two consequences worth stating plainly: do not
-cite a file under this tree as durable evidence in a plan or a review, and do not expect anything here
-to survive a clean checkout.
+Structured run records also live in the local, gitignored, disposable SQLite metadata cache at
+`.aw/state/index.db`, alongside tracked artifact metadata. Nine read-only SQLite run tables store the
+indexed run corpus:
+
+- `runs`: one row per discovered run directory, with host, driver, timestamps, terminal flag, and
+  deterministic `source_fingerprint`.
+- `run_items`: one row per queue position inside a run.
+- `attempts`: one row per attempt at a queue position, including lane collection fields under
+  `extra_json.collection`.
+- `run_events`: one row per valid JSONL line of `events.jsonl`.
+- `run_outcomes`: one row per execute or verify outcome JSON file, storing `summary_digest` instead of
+  summary prose.
+- `run_questions`: one row per mid-run question/answer pair across `aw.question/v1` and `aw.question/v2`
+  without copying prose.
+- `run_telemetry`: one row per resource telemetry `start` or `end` record.
+- `turn_steps`: one row per model step from local host session logs, sharing the `turn_role`,
+  `turn_index`, deduplication, `AW-ITEM`, and canonical decimal cost rules of specification
+  `34yef-mak44`.
+- `run_files`: relative path, role, byte size, and SHA-256 content digest for uncopied text files
+  (prompts, session logs, and markdown reports), excluding `driver.lock` and `analytics/`.
+
+```mermaid
+erDiagram
+    artifacts |o--o{ run_items : "queued as"
+    runs ||--o{ run_items : "contains"
+    run_items ||--o{ attempts : "executes"
+    attempts ||--o{ turn_steps : "records steps"
+    attempts ||--o{ run_outcomes : "reports"
+    runs ||--o{ run_events : "logs"
+    runs ||--o{ run_questions : "asks"
+    runs ||--o{ run_telemetry : "measures"
+    runs ||--o{ run_files : "inventories"
+```
+
+Run-index refreshes read `<resolved-runs-root>` strictly read-only: they write nothing under
+`<resolved-runs-root>` (no lock files, no temp files, no metadata files) and skip
+`<resolved-runs-root>/analytics/` (including nested `analytics/snapshots/run-*` directories) via
+`runner_shared.path_is_within_analytics`. During a canonical sweep over `<resolved-runs-root>`,
+`aw runs analyze` refreshes `.aw/state/index.db` alongside `analytics/` and reads structured run facts
+through `artifact_meta`.
+
+BOTH TREES ARE GITIGNORED AND DISPOSABLE. `.aw/records/runs/` and `.aw/state/index.db` are excluded
+from version control, so nothing here is ever committed, and nothing here is a permanent record.
+Delete either one and the next `aw runs analyze` or `aw index rebuild` rebuilds it from the source
+records and run directories. Two consequences worth stating plainly: do not cite a file under either
+tree as durable evidence in a plan or a review, and do not expect anything here to survive a clean
+checkout.
 
 To remove it deliberately, use the wizard's deletion planner rather than a manual `rm`, so the plan is
 shown before anything is unlinked.
@@ -52,7 +100,7 @@ shown before anything is unlinked.
 
 | Command | Writes? | What it is for |
 | --- | --- | --- |
-| `aw runs analyze` | yes, inside `analytics/` | update the cache and publish the report |
+| `aw runs analyze` | yes, inside `analytics/` and `.aw/state/index.db` | refresh the SQLite run index, update the analytics cache, and publish the report |
 | `aw runs analyze --path` | no | print the latest report's path |
 | `aw runs analyze --list` | no | list published artifacts and the cache summary |
 | `aw runs analyze --rebuild` | yes | discard cached entries and recompute |
@@ -61,6 +109,30 @@ shown before anything is unlinked.
 | `aw runs query <view>` | no | structured facts, findings and refusals |
 | `aw runs export` | only with `--apply` | build an inspectable, tiered bundle |
 | `aw runs submit` | writes a local receipt | would transmit a bundle; refuses today |
+| `aw index rebuild` | yes, inside `.aw/state/index.db` only | rebuild tracked artifact metadata and refresh all nine SQLite run tables |
+| `aw show <selector> --with-runs` | yes, refreshes `.aw/state/index.db` | inspect an artifact joined with its local run history and coverage metadata |
+| `aw show artifact <selector> --with-runs` | yes, refreshes `.aw/state/index.db` | collision-safe artifact lookup joined with local run history |
+| `aw find --with-runs` | yes, refreshes `.aw/state/index.db` | attach local run summaries and coverage metadata to matching artifacts |
+
+Command-Line Interface (CLI) join and rebuild surfaces follow three explicit rules:
+
+- `aw index rebuild` refreshes the nine run tables alongside tracked artifact metadata, writes nothing
+  under `<resolved-runs-root>`, and keeps exit `0` when `<resolved-runs-root>` is empty or when only
+  warning-level `incomplete_runs` diagnostics occur (exiting `1` only when tracked artifact records are
+  invalid).
+- `aw show <selector> --with-runs` and `aw show artifact <selector> --with-runs` join an artifact to
+  its local runs, attempts, outcomes, questions, and steps in text, `--json`, and `--agent` output.
+  Passing `--with-runs` to non-artifact `aw show` views (such as `aw show board`, `aw show runs`, or
+  `aw show history`) is refused with exit `2`.
+- `aw find --with-runs` attaches local run summaries and coverage metadata to matching artifacts across
+  text, `--json`, and `--agent` output.
+
+Every command or Application Programming Interface (API) answer reading the nine run tables states
+`runs_indexed` and the resolved `runs_root` explicitly. When `runs_indexed == 0` (for example in a
+fresh clone or an isolated worktree with no local runs), the coverage status is reported as `unknown`,
+never "never ran". When tracked execution tables from specification `34yef-mak44` (`turns`,
+`turn_items`, `changed_paths`, `plan_items`) are present, those rows carry an explicit `tracked` label
+to distinguish them from local run-index rows.
 
 Flag precedence on `analyze` is deliberate: `--path` and `--list` are read-only and are honored FIRST,
 so asking where the report is never triggers a sweep.
@@ -231,10 +303,19 @@ The views are `overview`, `schema`, `metrics`, `distributions`, `slices`, `findi
 `data-quality`, `cache-status` and `explain`. Run `aw runs query schema` to print the live list along
 with every allowlisted filter field, grouping field, metric and statistic.
 
-Queries are ALLOWLISTED, not expressive: there is no SQL, no expression evaluation, no unrestricted
-field projection, and no filesystem path outside the resolved analytics roots. Results are bounded by
-default and report `total`, `emitted` and `omitted` plus the exact command that continues the page,
-because a silently truncated answer is indistinguishable from a complete one.
+`aw runs analyze` refreshes the nine SQLite run tables in `.aw/state/index.db` alongside `analytics/`
+and reads canonical run facts through `artifact_meta`. Even with the SQLite run index in place,
+`aw runs query` remains ALLOWLISTED, not expressive: there is no Structured Query Language (SQL) input, no expression evaluation,
+no unrestricted field projection, and no filesystem path outside the resolved analytics roots. Results
+are bounded by default and report `total`, `emitted` and `omitted` plus the exact command that
+continues the page, because a silently truncated answer is indistinguishable from a complete one.
+
+For artifact-to-run joins, agents can call `aw index rebuild`, `aw show <selector> --with-runs` (or
+`aw show artifact <selector> --with-runs`, refused on non-artifact `aw show` views), and
+`aw find --with-runs` with `--json`, `--agent`, or text output. Every join output reports
+`runs_indexed`, `runs_root`, and coverage status (`unknown` whenever `runs_indexed == 0`, never
+"never ran"), surfaces `incomplete_runs` and ambiguous `(run_id, attempt)` joins explicitly, and marks
+`34yef-mak44` tracked execution rows with the `tracked` label when present.
 
 ## Reading a number honestly
 
@@ -311,8 +392,28 @@ reporting a zero.
 
 ## The cache, and when it rebuilds
 
-The cache holds one entry per run, and a sweep decides HIT or REBUILD per run with a reason code you
-can read in `aw runs query cache-status`:
+Two local disposable cache layers cooperate during analytics and artifact-to-run queries:
+
+1. **The SQLite run index (`.aw/state/index.db`).** Canonical `aw runs analyze` sweeps over
+   `<resolved-runs-root>`, `aw index rebuild`, `aw show --with-runs`, and `aw find --with-runs` read
+   structured run facts through `artifact_meta` from the nine SQLite run tables (`runs`, `run_items`,
+   `attempts`, `run_events`, `run_outcomes`, `run_questions`, `run_telemetry`, `turn_steps`,
+   `run_files`). Each run directory gets a deterministic `source_fingerprint` covering all indexed
+   inputs (`state.json`, `events.jsonl`, `manifest.json`, `outcomes/`, `telemetry/`, `questions/`,
+   `answers/`, `collections/`, session logs, prompts, and reports, ignoring `driver.lock` and
+   `analytics/`). A refresh skips a run only when `run_is_terminal` is true and its stored
+   `source_fingerprint` matches; non-terminal runs re-index on every pass without acquiring blocking
+   locks. Deleted run directories are removed from all nine tables, switching `runs_root` or bumping
+   `run_reader_version` clears all nine tables before indexing, unreadable or malformed runs are
+   isolated in `incomplete_runs`, and bumping `artifact_meta.LOADER_VERSION` triggers an automatic
+   full rebuild of `.aw/state/index.db`.
+2. **The `run_analytics_cache` compatibility layer (`<resolved-runs-root>/analytics/cache/`).**
+   `run_analytics_cache` is retained as a thin compatibility layer for `aw runs query`,
+   `aw runs export`, and external `--runs-dir` inputs while canonical `aw runs analyze` reads
+   structured run facts from `.aw/state/index.db` through `artifact_meta`.
+
+The per-run analytics cache holds one entry per run, and a sweep decides HIT or REBUILD per run with a
+reason code you can read in `aw runs query cache-status`:
 
 | Situation | Decision | Reason |
 | --- | --- | --- |
@@ -379,6 +480,18 @@ bug reports.
 ## The privacy boundary: what is guaranteed, what is detected, and what is neither
 
 THIS IS THE MOST IMPORTANT SECTION IN THIS DOCUMENT, so it states its limits before its assurances.
+
+**The SQLite run-index privacy boundary is recursive, minimized, and redacted, NOT anonymous.** Before
+any row enters `.aw/state/index.db`, the run indexer recursively filters nested dictionaries and lists
+across every column, `extra_json`, and `payload_json`. It strips session IDs (`session_id`,
+`verify_session_id`), command lines (`argv`), text bodies (prompts, session messages, tool input and
+output, `aw.question/v1` and `v2` question and answer prose, and markdown reports), usernames, and
+hostnames, and it relativizes every path field to `<resolved-runs-root>` or the repository root (or
+drops external absolute paths that lie outside both). Uncopied text files are recorded only as
+relative paths, file roles, byte sizes, and SHA-256 digests in `run_files`. Even with recursive
+filtering, `.aw/state/index.db` is minimized and redacted, NOT anonymous and NOT cleared for public
+export without `aw runs export`, because timestamps, durations, artifact IDs, and cost magnitudes
+retain residual re-identification risk.
 
 **The guarantee is STRUCTURAL.** Facts reach the cache through a write-side ALLOWLIST that REFUSES an
 unnamed key rather than dropping it, so sensitive content cannot arrive under a field nobody
