@@ -3278,7 +3278,9 @@ LAYOUT_VERSION = "layout_v1"
 #: rebuilds pre-existing `.aw/state/index.db` caches automatically.
 #: "log_v9" (92gum-yiz22): adds the append-only `review_rebind` event operation to `replay()` so
 #: existing SQLite caches rebuild with replayed `reviews.review_ref` bindings.
-LOADER_VERSION = "log_v9"
+#: "log_v10" (99dob-kab27): discards cached `review_staleness_cache` rows computed before the
+#: migrated-baseline fix so pre-fix verdicts are never served and `open_cache` rebuilds `index.db`.
+LOADER_VERSION = "log_v10"
 
 RUN_READER_VERSION = "1.0.0"
 
@@ -8707,7 +8709,10 @@ def _open_existing_staleness_db(
     """Open or reuse an already-existing on-disk ``index.db`` for ``review_staleness_cache``.
 
     Never creates ``.aw/state/`` or ``index.db``. Returns ``(None, False)`` when in-memory
-    cache mode is forced, ``index.db`` does not exist, or SQLite cannot open the file.
+    cache mode is forced, ``index.db`` does not exist, SQLite cannot open the file, or the
+    stored ``meta.schema_hash`` row is missing, unreadable, or does not match
+    :func:`compute_schema_hash`. An active ``scan_once`` connection is reused directly because
+    :func:`open_cache` already validated its ``schema_hash``.
     """
     if _FORCE_IN_MEMORY.get():
         return None, False
@@ -8732,9 +8737,21 @@ def _open_existing_staleness_db(
     try:
         conn = sqlite3.connect(str(db_path), timeout=_SQLITE_CONNECT_TIMEOUT)
         conn.execute(f"PRAGMA busy_timeout={_SQLITE_BUSY_TIMEOUT_MS};")
-        return conn, True
     except (sqlite3.Error, OSError):
         return None, False
+    try:
+        row = conn.execute(
+            "SELECT value FROM meta WHERE key = 'schema_hash'"
+        ).fetchone()
+    except sqlite3.Error:
+        with contextlib.suppress(sqlite3.Error):
+            conn.close()
+        return None, False
+    if row is None or row[0] != compute_schema_hash():
+        with contextlib.suppress(sqlite3.Error):
+            conn.close()
+        return None, False
+    return conn, True
 
 
 def read_review_staleness_cache(
