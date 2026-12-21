@@ -9,10 +9,12 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +39,8 @@ _INITIAL_HISTORY_PATH = (
 
 DEFAULT_CACHE_PATHS: tuple[Path, ...] = _INITIAL_DEFAULT_CACHE_PATHS
 HISTORY_PATH: Path = _INITIAL_HISTORY_PATH
+DB_STALE_THRESHOLD_SECS = 18 * 60.0
+DB_HISTORY_AGE_SECS = 7 * 86_400
 MAX_HISTORY_AGE_SECS = 6 * 3600
 MAX_HISTORY_SAMPLES = 720
 RECENT_BURN_WINDOW_SECS = 4 * 3600.0
@@ -66,6 +70,233 @@ def _resolve_history_path() -> Path:
     if HISTORY_PATH != _INITIAL_HISTORY_PATH:
         return HISTORY_PATH
     return Path.home() / ".gemini" / "antigravity-cli" / "quota_history.json"
+
+
+def resolve_db_path(custom_db: str | Path | None = None) -> Path:
+    """Resolve the longitudinal collector SQLite database path."""
+    if custom_db:
+        return Path(custom_db).expanduser()
+    env_db = os.environ.get("AGY_QUOTA_DB", "").strip()
+    if env_db:
+        return Path(env_db).expanduser()
+    return Path.home() / ".local" / "share" / "agy-quota" / "quota_history.db"
+
+
+def _open_db_readonly(db_path: Path) -> sqlite3.Connection:
+    """Open the collector SQLite database strictly read-only."""
+    uri = f"{db_path.resolve().as_uri()}?mode=ro"
+    return sqlite3.connect(uri, uri=True, timeout=5.0)
+
+
+def check_db_health(
+    db_path: Path | None = None,
+    now_ts: float | None = None,
+    stale_threshold_secs: float = DB_STALE_THRESHOLD_SECS,
+) -> dict[str, Any]:
+    """Inspect collector SQLite DB freshness and flag stale, missing, or failing states."""
+    path = resolve_db_path() if db_path is None else Path(db_path)
+    ref = time.time() if now_ts is None else float(now_ts)
+    base: dict[str, Any] = {
+        "db_path": str(path),
+        "exists": path.is_file(),
+        "stale": False,
+        "reason": "ok",
+        "stale_threshold_seconds": int(stale_threshold_secs),
+        "age_seconds": None,
+        "last_ok_epoch": None,
+        "last_ok_utc": None,
+        "last_ok_local": None,
+        "last_ok_source": None,
+        "total_polls": 0,
+        "ok_polls": 0,
+        "last_error": None,
+        "last_error_local": None,
+        "warning": None,
+    }
+    if not path.is_file():
+        base["stale"] = True
+        base["reason"] = "missing"
+        base["warning"] = (
+            f"Quota collector DB is MISSING ({path}). "
+            "Check: systemctl --user status agy-quota-collector.timer agy-quota-collector.service"
+        )
+        return base
+
+    try:
+        conn = _open_db_readonly(path)
+        try:
+            counts = conn.execute(
+                "SELECT COUNT(*), COALESCE(SUM(CASE WHEN ok = 1 THEN 1 ELSE 0 END), 0) FROM polls"
+            ).fetchone()
+            if counts:
+                base["total_polls"] = int(counts[0] or 0)
+                base["ok_polls"] = int(counts[1] or 0)
+
+            last_ok = conn.execute(
+                """
+                SELECT ts_epoch, ts_utc, ts_local, source
+                FROM polls
+                WHERE ok = 1
+                ORDER BY ts_epoch DESC, poll_id DESC
+                LIMIT 1
+                """
+            ).fetchone()
+
+            last_any = conn.execute(
+                """
+                SELECT ok, ts_epoch, ts_local, error_text
+                FROM polls
+                ORDER BY ts_epoch DESC, poll_id DESC
+                LIMIT 1
+                """
+            ).fetchone()
+
+            hb_rows = conn.execute(
+                "SELECT key, value FROM meta WHERE key IN ('last_heartbeat_epoch', 'last_heartbeat_reason')"
+            ).fetchall()
+            hb_map = {str(k): str(v) for k, v in hb_rows}
+        finally:
+            conn.close()
+    except Exception as exc:
+        base["stale"] = True
+        base["reason"] = "unreadable"
+        base["last_error"] = sanitize_text(str(exc))
+        base["warning"] = (
+            f"Quota collector DB is UNREADABLE ({path}: {base['last_error']}). "
+            "Check: journalctl --user -u agy-quota-collector.service -n 20"
+        )
+        return base
+
+    if last_any and int(last_any[0]) == 0:
+        base["last_error"] = sanitize_text(
+            str(last_any[3] or "unknown collector error")
+        )
+        base["last_error_local"] = sanitize_text(str(last_any[2] or ""))
+
+    if not last_ok:
+        base["stale"] = True
+        base["reason"] = "empty"
+        err_part = f" Last error: {base['last_error']}." if base["last_error"] else ""
+        base["warning"] = (
+            f"Quota collector DB has 0 successful polls ({path}).{err_part} "
+            "Check: systemctl --user status agy-quota-collector.timer agy-quota-collector.service"
+        )
+        return base
+
+    last_ok_epoch = float(last_ok[0])
+    hb_epoch: float | None = None
+    try:
+        if hb_map.get("last_heartbeat_epoch"):
+            hb_epoch = float(hb_map["last_heartbeat_epoch"])
+    except (TypeError, ValueError):
+        hb_epoch = None
+    effective_epoch = (
+        max(last_ok_epoch, hb_epoch) if hb_epoch is not None else last_ok_epoch
+    )
+    age_secs = max(0.0, ref - effective_epoch)
+    base["last_ok_epoch"] = last_ok_epoch
+    base["last_ok_utc"] = sanitize_text(str(last_ok[1] or ""))
+    base["last_ok_local"] = sanitize_text(str(last_ok[2] or ""))
+    base["last_ok_source"] = sanitize_text(str(last_ok[3] or ""))
+    base["last_heartbeat_epoch"] = hb_epoch
+    base["last_heartbeat_reason"] = (
+        sanitize_text(hb_map["last_heartbeat_reason"])
+        if "last_heartbeat_reason" in hb_map
+        else None
+    )
+    base["age_seconds"] = round(age_secs, 1)
+
+    if age_secs >= stale_threshold_secs:
+        base["stale"] = True
+        base["reason"] = "stale"
+        age_min = int(age_secs // 60)
+        age_rem = int(age_secs % 60)
+        age_human = (
+            f"{age_min}m{age_rem:02d}s"
+            if age_min < 60
+            else format_duration(int(age_secs))
+        )
+        thresh_min = round(stale_threshold_secs / 60.0)
+        err_part = (
+            f" Last failed poll ({base['last_error_local']}): {base['last_error']}."
+            if base["last_error"]
+            else ""
+        )
+        base["warning"] = (
+            f"QUOTA COLLECTOR DB STALE: last successful update was {age_human} ago "
+            f"(limit: {thresh_min}m; last ok: {base['last_ok_local']}).{err_part} "
+            "Check: systemctl --user status agy-quota-collector.timer && "
+            "journalctl --user -u agy-quota-collector.service -n 20"
+        )
+    return base
+
+
+def format_db_stale_banner(
+    health: dict[str, Any] | None, color_enabled: bool = True
+) -> str:
+    """Render a prominent warning banner when the longitudinal quota DB is stale/broken."""
+    if not health or not health.get("stale"):
+        return ""
+    reason = sanitize_text(str(health.get("reason") or "stale")).upper()
+    age = health.get("age_seconds")
+    thresh_min = round(
+        float(health.get("stale_threshold_seconds") or DB_STALE_THRESHOLD_SECS) / 60.0
+    )
+    if reason == "STALE" and isinstance(age, (int, float)):
+        age_min = int(age // 60)
+        age_sec = int(age % 60)
+        age_str = (
+            f"{age_min}m{age_sec:02d}s" if age_min < 60 else format_duration(int(age))
+        )
+        headline = f"!!! WARNING: QUOTA DB HAS NOT UPDATED IN {age_str} (THRESHOLD: {thresh_min}m) !!!"
+    else:
+        headline = (
+            f"!!! WARNING: QUOTA COLLECTOR DB {reason} (THRESHOLD: {thresh_min}m) !!!"
+        )
+
+    detail_lines = [headline]
+    if health.get("last_ok_local"):
+        detail_lines.append(
+            f"  DB: {health.get('db_path')}  (last ok: {health.get('last_ok_local')})"
+        )
+    else:
+        detail_lines.append(f"  DB: {health.get('db_path')}")
+    if health.get("last_error"):
+        err_when = (
+            f" at {health['last_error_local']}"
+            if health.get("last_error_local")
+            else ""
+        )
+        detail_lines.append(f"  Last collector error{err_when}: {health['last_error']}")
+    detail_lines.append(
+        "  Run: systemctl --user status agy-quota-collector.timer && "
+        "journalctl --user -u agy-quota-collector.service -n 20"
+    )
+
+    if not color_enabled:
+        border = "!" * 92
+        return "\n".join([border] + detail_lines + [border])
+
+    c_bg_red = "\033[1;97;41m"
+    c_red_bold = "\033[1;38;5;196m"
+    c_yel = "\033[1;38;5;226m"
+    top = f"{c_bg_red} {headline:<90} {RESET}"
+    body = [
+        f"{c_red_bold}{line}{RESET}"
+        if idx < len(detail_lines) - 2
+        else f"{c_yel}{line}{RESET}"
+        for idx, line in enumerate(detail_lines[1:])
+    ]
+    rule = f"{c_red_bold}{'!' * 92}{RESET}"
+    return "\n".join([rule, top] + body + [rule])
+
+
+def emit_db_stale_stderr(health: dict[str, Any] | None) -> None:
+    """Emit a warning to stderr whenever the collector DB has not updated past its threshold."""
+    if not health or not health.get("stale"):
+        return
+    msg = health.get("warning") or f"QUOTA COLLECTOR DB STALE ({health.get('db_path')})"
+    print(f"WARNING: {msg}", file=sys.stderr)
 
 
 def sanitize_text(value: Any) -> str:
@@ -403,10 +634,199 @@ def atomic_write_json(path: Path, data: dict[str, Any]) -> None:
                 tmp_path.unlink(missing_ok=True)
 
 
+def _load_session_metadata_from_caches() -> dict[str, Any]:
+    """Read non-quota session metadata (plan_tier, email, model, context_window) from local caches."""
+    best: dict[str, Any] = _default_session_metadata()
+    best_ts = -1.0
+    for p in _resolve_default_cache_paths():
+        if not p.is_file():
+            continue
+        with contextlib.suppress(OSError, ValueError, TypeError):
+            data = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                ts = float(data.get("quota_updated_at") or p.stat().st_mtime)
+                if ts > best_ts:
+                    best_ts = ts
+                    best = dict(data)
+    return best
+
+
+def load_quota_from_db(
+    db_path: Path | None = None,
+    now_ts: float | None = None,
+) -> tuple[dict[str, Any] | None, float | None]:
+    """Load the latest successful quota snapshot (and AI credits) from the collector SQLite DB."""
+    path = resolve_db_path() if db_path is None else Path(db_path)
+    if not path.is_file():
+        return None, None
+    ref = time.time() if now_ts is None else float(now_ts)
+    try:
+        conn = _open_db_readonly(path)
+        try:
+            existing_cols = {
+                str(r[1]) for r in conn.execute("PRAGMA table_info(polls)").fetchall()
+            }
+            has_credits_col = "remaining_credits" in existing_cols
+            poll_row = conn.execute(
+                """
+                SELECT poll_id, ts_epoch, plan_tier
+                FROM polls
+                WHERE ok = 1
+                ORDER BY ts_epoch DESC, poll_id DESC
+                LIMIT 1
+                """
+            ).fetchone()
+            if not poll_row:
+                return None, None
+            poll_id, ts_epoch, plan_tier = (
+                int(poll_row[0]),
+                float(poll_row[1]),
+                poll_row[2],
+            )
+            b_rows = conn.execute(
+                """
+                SELECT bucket_id, remaining_fraction, reset_time_utc
+                FROM bucket_samples
+                WHERE poll_id = ?
+                """,
+                (poll_id,),
+            ).fetchall()
+            cr_row = None
+            if has_credits_col:
+                cr_row = conn.execute(
+                    """
+                    SELECT remaining_credits, ts_epoch, credits_source
+                    FROM polls
+                    WHERE remaining_credits IS NOT NULL
+                    ORDER BY ts_epoch DESC, poll_id DESC
+                    LIMIT 1
+                    """
+                ).fetchone()
+        finally:
+            conn.close()
+    except Exception:
+        return None, None
+
+    if not b_rows:
+        return None, None
+
+    quota: dict[str, dict[str, Any]] = {}
+    for bid, rem_frac, reset_str in b_rows:
+        entry: dict[str, Any] = {
+            "remaining_fraction": float(rem_frac),
+            "reset_time": sanitize_text(reset_str or ""),
+        }
+        entry["reset_in_seconds"] = compute_reset_in_seconds(entry, ref)
+        quota[sanitize_text(bid)] = entry
+
+    merged = _load_session_metadata_from_caches()
+    if plan_tier and not merged.get("plan_tier"):
+        merged["plan_tier"] = sanitize_text(plan_tier)
+    merged["quota"] = quota
+    merged["quota_updated_at"] = ts_epoch
+    if cr_row is not None:
+        merged["credits"] = {
+            "remaining": float(cr_row[0]),
+            "updated_at": float(cr_row[1]),
+            "source": sanitize_text(cr_row[2] or "db"),
+        }
+    return merged, ts_epoch
+
+
+def load_credits_history_from_db(
+    db_path: Path | None = None,
+    now_ts: float | None = None,
+    max_age_secs: float = DB_HISTORY_AGE_SECS,
+) -> list[dict[str, Any]]:
+    """Load longitudinal AI credits samples from the collector SQLite DB."""
+    path = resolve_db_path() if db_path is None else Path(db_path)
+    if not path.is_file():
+        return []
+    ref = time.time() if now_ts is None else float(now_ts)
+    cutoff = ref - float(max_age_secs)
+    try:
+        conn = _open_db_readonly(path)
+        try:
+            existing_cols = {
+                str(r[1]) for r in conn.execute("PRAGMA table_info(polls)").fetchall()
+            }
+            if "remaining_credits" not in existing_cols:
+                return []
+            rows = conn.execute(
+                """
+                SELECT ts_epoch, remaining_credits, COALESCE(credits_is_topup, 0),
+                       credits_dt_seconds, credits_delta, credits_burn_per_hr
+                FROM polls
+                WHERE remaining_credits IS NOT NULL AND ts_epoch >= ?
+                ORDER BY ts_epoch ASC, poll_id ASC
+                """,
+                (cutoff,),
+            ).fetchall()
+        finally:
+            conn.close()
+    except Exception:
+        return []
+    return [
+        {
+            "ts": float(r[0]),
+            "remaining": float(r[1]),
+            "is_topup": int(r[2] or 0),
+            "dt_seconds": float(r[3]) if r[3] is not None else None,
+            "delta": float(r[4]) if r[4] is not None else None,
+            "burn_per_hr": float(r[5]) if r[5] is not None else None,
+        }
+        for r in rows
+    ]
+
+
+def load_history_from_db(
+    db_path: Path | None = None,
+    now_ts: float | None = None,
+    max_age_secs: float = DB_HISTORY_AGE_SECS,
+) -> tuple[list[dict[str, Any]], dict[str, dict[str, float]]]:
+    """Load longitudinal quota samples from the collector SQLite DB."""
+    path = resolve_db_path() if db_path is None else Path(db_path)
+    if not path.is_file():
+        return [], {}
+    ref = time.time() if now_ts is None else float(now_ts)
+    cutoff = ref - float(max_age_secs)
+    try:
+        conn = _open_db_readonly(path)
+        try:
+            rows = conn.execute(
+                """
+                SELECT p.poll_id, p.ts_epoch, b.bucket_id, b.remaining_fraction, b.reset_time_utc
+                FROM polls p
+                JOIN bucket_samples b ON b.poll_id = p.poll_id
+                WHERE p.ok = 1 AND p.ts_epoch >= ?
+                ORDER BY p.ts_epoch ASC, p.poll_id ASC
+                """,
+                (cutoff,),
+            ).fetchall()
+        finally:
+            conn.close()
+    except Exception:
+        return [], {}
+
+    by_poll: dict[int, dict[str, Any]] = {}
+    order: list[int] = []
+    for poll_id, ts_epoch, bid, rem_frac, reset_str in rows:
+        pid = int(poll_id)
+        if pid not in by_poll:
+            by_poll[pid] = {"ts": float(ts_epoch), "quota": {}}
+            order.append(pid)
+        by_poll[pid]["quota"][sanitize_text(bid)] = {
+            "remaining_fraction": float(rem_frac),
+            "reset_time": sanitize_text(reset_str or ""),
+        }
+    return [by_poll[pid] for pid in order], {}
+
+
 def load_quota_payload(
     custom_path: str | None = None,
+    db_path: Path | None = None,
 ) -> tuple[dict[str, Any] | None, Path | None, float | None]:
-    """Locate and load the freshest Antigravity quota JSON payload and its update timestamp."""
+    """Locate and load the freshest Antigravity quota payload from DB (preferred) or local caches."""
     if custom_path:
         p = Path(custom_path)
         if not p.is_file():
@@ -422,8 +842,16 @@ def load_quota_payload(
 
     if "AGY_QUOTA_FILE" in os.environ and os.environ["AGY_QUOTA_FILE"].strip():
         candidates: tuple[Path, ...] = (Path(os.environ["AGY_QUOTA_FILE"]),)
+        use_db = False
     else:
         candidates = _resolve_default_cache_paths()
+        use_db = True
+
+    if use_db:
+        resolved_db = resolve_db_path() if db_path is None else Path(db_path)
+        db_data, db_ts = load_quota_from_db(resolved_db)
+        if db_data is not None and db_ts is not None:
+            return db_data, resolved_db, db_ts
 
     best_data: dict[str, Any] | None = None
     best_path: Path | None = None
@@ -460,11 +888,70 @@ def _default_session_metadata() -> dict[str, Any]:
     return meta
 
 
+def fetch_live_credits(timeout: float = 15.0) -> tuple[float | None, str | None]:
+    """Query live remaining AI credits via `agy -p /credits --output-format json`."""
+    try:
+        proc = subprocess.run(
+            [
+                "agy",
+                "-p",
+                "/credits",
+                "--output-format",
+                "json",
+                "--print-timeout",
+                "12s",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return None, "agy -p /credits timed out"
+    except OSError as exc:
+        return (
+            None,
+            f"agy -p /credits could not start: {exc.strerror or type(exc).__name__}",
+        )
+
+    raw_out = (proc.stdout or "").strip()
+    parsed: dict[str, Any] | None = None
+    if raw_out:
+        try:
+            obj = json.loads(raw_out)
+            if isinstance(obj, dict):
+                parsed = obj
+        except ValueError:
+            for line in reversed(raw_out.splitlines()):
+                line = line.strip()
+                if line.startswith("{") and line.endswith("}"):
+                    try:
+                        obj = json.loads(line)
+                        if isinstance(obj, dict):
+                            parsed = obj
+                            break
+                    except ValueError:
+                        continue
+    if not parsed or parsed.get("status") != "SUCCESS":
+        err_lines = (
+            (proc.stderr or raw_out or f"exit {proc.returncode}").strip().splitlines()
+        )
+        return None, (err_lines[-1] if err_lines else f"exit {proc.returncode}")
+    rem = ((parsed.get("command") or {}).get("data") or {}).get("remaining_credits")
+    if rem is None or isinstance(rem, bool):
+        return None, "agy -p /credits returned no remaining_credits"
+    try:
+        return float(rem), None
+    except (TypeError, ValueError):
+        return None, f"invalid remaining_credits: {rem!r}"
+
+
 def refresh_quota(
     base_payload: dict[str, Any] | None = None,
     write_caches: bool = True,
+    include_credits: bool = False,
 ) -> tuple[dict[str, Any] | None, str | None]:
-    """Get quota through the official Antigravity CLI."""
+    """Get quota (and optionally AI credits) through the official Antigravity CLI."""
     try:
         proc = subprocess.run(
             ["agy", "usage", "--output-format", "json"],
@@ -527,6 +1014,14 @@ def refresh_quota(
     )
     merged["quota"] = quota
     merged["quota_updated_at"] = now_ts
+    if include_credits:
+        cr_val, _cr_err = fetch_live_credits()
+        if cr_val is not None:
+            merged["credits"] = {
+                "remaining": float(cr_val),
+                "updated_at": time.time(),
+                "source": "agy-cli",
+            }
     if write_caches:
         override = os.environ.get("AGY_QUOTA_FILE", "").strip()
         targets = (Path(override),) if override else _resolve_default_cache_paths()
@@ -536,9 +1031,18 @@ def refresh_quota(
     return merged, None
 
 
-def load_history_samples(now_ts: float | None = None) -> list[dict[str, Any]]:
-    """Load rolling quota history samples from disk within the last 6 hours."""
+def load_history_samples(
+    now_ts: float | None = None,
+    db_path: Path | None = None,
+) -> list[dict[str, Any]]:
+    """Load longitudinal quota history samples from SQLite DB (falling back to 6h JSON)."""
     ref = time.time() if now_ts is None else now_ts
+    resolved_db = resolve_db_path() if db_path is None else Path(db_path)
+    if not os.environ.get("AGY_QUOTA_FILE", "").strip() and resolved_db.is_file():
+        db_samples, _emp = load_history_from_db(resolved_db, now_ts=ref)
+        if db_samples:
+            return db_samples
+
     cutoff = ref - MAX_HISTORY_AGE_SECS
     hist_path = _resolve_history_path()
     if not hist_path.is_file():
@@ -565,9 +1069,14 @@ def record_history_sample(
     quota: dict[str, Any] | None,
     persist: bool = True,
     existing: list[dict[str, Any]] | None = None,
+    db_path: Path | None = None,
 ) -> list[dict[str, Any]]:
-    """Append a quota sample if its timestamp is distinct and optionally persist to disk."""
-    samples = list(existing) if existing is not None else load_history_samples(ts)
+    """Merge a quota sample into in-memory history (without mutating the collector DB)."""
+    samples = (
+        list(existing)
+        if existing is not None
+        else load_history_samples(ts, db_path=db_path)
+    )
     if not isinstance(quota, dict) or not quota:
         return samples
 
@@ -582,7 +1091,11 @@ def record_history_sample(
     if not compact:
         return samples
 
-    cutoff = ts - MAX_HISTORY_AGE_SECS
+    resolved_db = resolve_db_path() if db_path is None else Path(db_path)
+    using_db = (
+        not os.environ.get("AGY_QUOTA_FILE", "").strip() and resolved_db.is_file()
+    )
+    cutoff = ts - (DB_HISTORY_AGE_SECS if using_db else MAX_HISTORY_AGE_SECS)
     samples = [s for s in samples if float(s.get("ts", 0.0)) >= cutoff]
 
     if any(abs(ts - float(s.get("ts", 0.0))) < 2.0 for s in samples[-5:]):
@@ -590,10 +1103,10 @@ def record_history_sample(
 
     samples.append({"ts": ts, "quota": compact})
     samples.sort(key=lambda s: float(s.get("ts", 0.0)))
-    if len(samples) > MAX_HISTORY_SAMPLES:
+    if not using_db and len(samples) > MAX_HISTORY_SAMPLES:
         samples = samples[-MAX_HISTORY_SAMPLES:]
 
-    if persist and not os.environ.get("AGY_QUOTA_FILE", "").strip():
+    if persist and not using_db and not os.environ.get("AGY_QUOTA_FILE", "").strip():
         atomic_write_json(_resolve_history_path(), {"samples": samples})
     return samples
 
@@ -601,9 +1114,11 @@ def record_history_sample(
 def obtain_quota_payload(
     custom_path: str | None,
     max_staleness: float,
+    db_path: Path | None = None,
+    include_credits: bool = False,
 ) -> tuple[dict[str, Any] | None, Path | None, float | None, str | None]:
-    """Return quota payload, refreshing through agy when the cache is stale."""
-    payload, path, updated_ts = load_quota_payload(custom_path)
+    """Return quota payload from collector DB/cache, refreshing via agy when older than max_staleness."""
+    payload, path, updated_ts = load_quota_payload(custom_path, db_path=db_path)
     if custom_path or max_staleness < 0:
         return payload, path, updated_ts, None
 
@@ -615,7 +1130,9 @@ def obtain_quota_payload(
     if not needs_refresh:
         return payload, path, updated_ts, None
 
-    refreshed, err = refresh_quota(payload, write_caches=True)
+    refreshed, err = refresh_quota(
+        payload, write_caches=True, include_credits=include_credits
+    )
     if refreshed is not None:
         if "AGY_QUOTA_FILE" in os.environ and os.environ["AGY_QUOTA_FILE"].strip():
             target_path = Path(os.environ["AGY_QUOTA_FILE"])
@@ -651,6 +1168,7 @@ def format_single_status_bar(
     color_enabled: bool = True,
     gemini_only: bool = False,
     tp_only: bool = False,
+    db_health: dict[str, Any] | None = None,
 ) -> str:
     """Format single-line status bar string matching agy's statusLine."""
     quota = payload.get("quota") or {}
@@ -792,8 +1310,35 @@ def format_single_status_bar(
         parts.append(f"{tp_label}{tp_5h}")
         parts.append(tp_weekly)
 
+    if not gemini_only and not tp_only:
+        cr_obj = payload.get("credits")
+        if isinstance(cr_obj, dict) and cr_obj.get("remaining") is not None:
+            cr_rem = float(cr_obj["remaining"])
+            cr_num = f"{cr_rem:,.0f}"
+            if not color_enabled:
+                parts.append(f"Cr:{cr_num}")
+            else:
+                cr_col = (
+                    "\033[1;38;5;78m"
+                    if cr_rem >= 1000
+                    else ("\033[1;38;5;226m" if cr_rem >= 250 else "\033[1;38;5;196m")
+                )
+                parts.append(f"\033[1;38;5;220mCr{c_bdr}:{cr_col}{cr_num}{RESET}")
+
     sep = "|" if not color_enabled else f"{c_bdr}|{RESET}"
-    return sep.join(parts)
+    bar_text = sep.join(parts)
+    if db_health and db_health.get("stale"):
+        reason = sanitize_text(str(db_health.get("reason") or "stale")).upper()
+        age = db_health.get("age_seconds")
+        if reason == "STALE" and isinstance(age, (int, float)):
+            tag = f"!DB STALE {format_duration(int(age))}"
+        else:
+            tag = f"!DB {reason}"
+        if color_enabled:
+            bar_text = f"\033[1;97;41m {tag} {RESET}{sep}{bar_text}"
+        else:
+            bar_text = f"[{tag}]{sep}{bar_text}"
+    return bar_text
 
 
 class BrailleCanvas:
@@ -1605,6 +2150,164 @@ def render_watch_forecast_panel(
     return "\n".join(out)
 
 
+def _ols_rate_units_per_hr(points: Sequence[tuple[float, float]]) -> float | None:
+    """Compute non-negative downward OLS slope in units/hour over (ts_epoch, remaining) points."""
+    if len(points) < 2:
+        return None
+    span = points[-1][0] - points[0][0]
+    if span < 60.0:
+        return None
+    n = float(len(points))
+    mean_t = sum(p[0] for p in points) / n
+    mean_y = sum(p[1] for p in points) / n
+    denom = sum((p[0] - mean_t) ** 2 for p in points)
+    if denom <= 1e-9:
+        return None
+    slope = sum((p[0] - mean_t) * (p[1] - mean_y) for p in points) / denom
+    return max(0.0, -slope * 3600.0)
+
+
+def analyze_credits(
+    credits_obj: dict[str, Any] | None,
+    credit_samples: Sequence[dict[str, Any]],
+    now_ts: float,
+) -> dict[str, Any]:
+    """Analyze AI Credits balance, 4-hour/average burn rate, and zero-exhaustion ETA."""
+    pts: list[tuple[float, float, int]] = []
+    for s in credit_samples:
+        if not isinstance(s, dict) or s.get("remaining") is None:
+            continue
+        pts.append((float(s["ts"]), float(s["remaining"]), int(s.get("is_topup") or 0)))
+    pts.sort(key=lambda x: x[0])
+
+    if isinstance(credits_obj, dict) and credits_obj.get("remaining") is not None:
+        cur_rem = float(credits_obj["remaining"])
+        cur_ts = float(credits_obj.get("updated_at") or now_ts)
+        if not pts or abs(cur_ts - pts[-1][0]) >= 2.0:
+            is_top = 1 if (pts and cur_rem > pts[-1][1]) else 0
+            pts.append((cur_ts, cur_rem, is_top))
+    elif pts:
+        cur_ts, cur_rem, _ = pts[-1]
+    else:
+        return {"available": False}
+
+    last_topup_idx = 0
+    for idx, (_t, _r, is_top) in enumerate(pts):
+        if is_top:
+            last_topup_idx = idx
+    cycle_pts = [(t, r) for (t, r, _top) in pts[last_topup_idx:]]
+
+    baseline = max((r for (_t, r) in cycle_pts), default=cur_rem)
+    burned_since_topup = max(0.0, baseline - cur_rem)
+
+    cutoff_24h = now_ts - 86_400.0
+    burned_24h = 0.0
+    covered_24h_secs = 0.0
+    for i in range(1, len(pts)):
+        t0, r0, _ = pts[i - 1]
+        t1, r1, is_top = pts[i]
+        if t1 < cutoff_24h or is_top:
+            continue
+        dt = t1 - t0
+        if dt > 0:
+            covered_24h_secs += dt
+            if r0 > r1:
+                burned_24h += r0 - r1
+
+    cycle_span = (cycle_pts[-1][0] - cycle_pts[0][0]) if len(cycle_pts) >= 2 else 0.0
+    if cycle_span >= 60.0:
+        avg_per_hr = max(0.0, (burned_since_topup / cycle_span) * 3600.0)
+    elif covered_24h_secs >= 60.0:
+        avg_per_hr = max(0.0, (burned_24h / covered_24h_secs) * 3600.0)
+    else:
+        avg_per_hr = 0.0
+
+    credit_segs: list[list[tuple[float, float]]] = []
+    for t_val, r_val, is_top in pts:
+        if not credit_segs or is_top:
+            credit_segs.append([(t_val, r_val)])
+        else:
+            credit_segs[-1].append((t_val, r_val))
+
+    cutoff_4h = now_ts - RECENT_BURN_WINDOW_SECS
+    cr_num = 0.0
+    cr_den = 0.0
+    recent_span = 0.0
+    for seg in credit_segs:
+        seg_pts = [p for p in seg if p[0] >= cutoff_4h]
+        if len(seg_pts) < 2:
+            continue
+        sp = seg_pts[-1][0] - seg_pts[0][0]
+        if sp < 60.0:
+            continue
+        n_s = float(len(seg_pts))
+        mt = sum(p[0] for p in seg_pts) / n_s
+        my = sum(p[1] for p in seg_pts) / n_s
+        cr_num += sum((p[0] - mt) * (p[1] - my) for p in seg_pts)
+        cr_den += sum((p[0] - mt) ** 2 for p in seg_pts)
+        recent_span += sp
+
+    raw_ols: float | None = (
+        max(0.0, -(cr_num / cr_den) * 3600.0) if cr_den > 1e-9 else None
+    )
+    if raw_ols is None and len(cycle_pts) >= 2:
+        recent = cycle_pts[-min(6, len(cycle_pts)) :]
+        raw_ols = _ols_rate_units_per_hr(recent)
+        recent_span = (recent[-1][0] - recent[0][0]) if len(recent) >= 2 else 0.0
+
+    if raw_ols is not None:
+        if recent_span < 300.0 and avg_per_hr > 0.0:
+            w = (recent_span - 60.0) / 240.0
+            burn_per_hr = w * raw_ols + (1.0 - w) * avg_per_hr
+        else:
+            burn_per_hr = raw_ols
+    else:
+        burn_per_hr = avg_per_hr
+
+    burn_per_min = burn_per_hr / 60.0
+    forecast_rate = burn_per_hr
+
+    if cur_rem <= 0.0:
+        status = "exhausted"
+        secs_to_zero: float | None = 0.0
+        zero_ts: float | None = now_ts
+    elif forecast_rate < 0.05:
+        status = "idle"
+        secs_to_zero = None
+        zero_ts = None
+    else:
+        status = "burning"
+        secs_to_zero = (cur_rem / forecast_rate) * 3600.0
+        zero_ts = now_ts + secs_to_zero
+
+    eta_iso = (
+        datetime.datetime.fromtimestamp(zero_ts, tz=datetime.timezone.utc).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        )
+        if zero_ts is not None
+        else None
+    )
+    return {
+        "available": True,
+        "remaining": round(cur_rem, 2),
+        "baseline": round(baseline, 2),
+        "burned_since_topup": round(burned_since_topup, 2),
+        "burned_24h": round(burned_24h, 2),
+        "burn_rate_per_hr": round(burn_per_hr, 2),
+        "burn_rate_per_min": round(burn_per_min, 3),
+        "avg_per_hr": round(avg_per_hr, 2),
+        "avg_per_day": round(avg_per_hr * 24.0, 1),
+        "forecast_rate_per_hr": round(forecast_rate, 2),
+        "status": status,
+        "seconds_to_zero": round(secs_to_zero) if secs_to_zero is not None else None,
+        "zero_ts": zero_ts,
+        "eta_zero_iso": eta_iso,
+        "sample_count": len(cycle_pts),
+        "span_seconds": round(cycle_span),
+        "updated_at": cur_ts,
+    }
+
+
 def render_dashboard(
     payload: dict[str, Any],
     source_path: Path | None,
@@ -1615,6 +2318,8 @@ def render_dashboard(
     watch_samples: list[dict[str, Any]] | None = None,
     show_charts: bool = False,
     show_context: bool = False,
+    db_health: dict[str, Any] | None = None,
+    credit_samples: Sequence[dict[str, Any]] | None = None,
 ) -> str:
     """Render full formatted CLI dashboard matching the unified status bar box style."""
     now_ts = time.time()
@@ -1743,6 +2448,49 @@ def render_dashboard(
             render_upper_row(
                 m_col, "Claude/GPT", quota.get("3p-5h"), quota.get("3p-weekly")
             )
+        )
+
+    c_cr = "\033[1;38;5;220m" if color_enabled else ""
+    cr_info = (
+        analyze_credits(payload.get("credits"), credit_samples or [], now_ts)
+        if (not gemini_only and not tp_only)
+        else {"available": False}
+    )
+    if cr_info.get("available"):
+        cr_rem = float(cr_info["remaining"])
+        cr_base = float(cr_info["baseline"])
+        cr_burned_24h = float(cr_info["burned_24h"])
+        cr_burned_top = float(cr_info["burned_since_topup"])
+        cr_pct = round((cr_rem / cr_base) * 100.0) if cr_base > 0 else 100
+        cr_bar_c, _ = format_bar(cr_pct, total_cells=10, color_enabled=color_enabled)
+        cr_num_col = (
+            (
+                "\033[1;38;5;78m"
+                if cr_rem >= 1000
+                else ("\033[1;38;5;226m" if cr_rem >= 250 else c_warn)
+            )
+            if color_enabled
+            else ""
+        )
+        if color_enabled:
+            cr_line_body = (
+                f"{pad_cell(f'{c_cr}AI Credits{c_reset}', c1)}"
+                f"{cr_bar_c} {cr_num_col}{cr_rem:,.0f}{c_reset} {c_hdr}remaining{c_reset}"
+            )
+            if cr_burned_top >= 0.5:
+                cr_line_body += f"  {c_dim}(-{cr_burned_top:,.0f} from {cr_base:,.0f} peak; -{cr_burned_24h:,.0f} last 24h){c_reset}"
+            else:
+                cr_line_body += (
+                    f"  {c_dim}(no burn observed yet; tracked every 15m){c_reset}"
+                )
+        else:
+            cr_line_body = f"{'AI Credits':<{c1}}{cr_bar_c} {cr_rem:,.0f} remaining"
+            if cr_burned_top >= 0.5:
+                cr_line_body += f"  (-{cr_burned_top:,.0f} from {cr_base:,.0f} peak; -{cr_burned_24h:,.0f} last 24h)"
+            else:
+                cr_line_body += "  (no burn observed yet; tracked every 15m)"
+        upper_rows.append(
+            f"{c_bdr}{c_v}{c_reset}{pad_cell(cr_line_body, w_inner)}{c_bdr}{c_v}{c_reset}"
         )
 
     div1 = f"{c_bdr}{c_ml}{c_h * w_inner}{c_mr}{c_reset}"
@@ -1923,15 +2671,94 @@ def render_dashboard(
             f"{c_bdr}{c_v}{c_reset}"
         )
 
+    if cr_info.get("available"):
+        cr_rem = float(cr_info["remaining"])
+        cr_bhr = float(cr_info["burn_rate_per_hr"])
+        cr_bmin = float(cr_info["burn_rate_per_min"])
+        cr_ave = float(cr_info["avg_per_hr"])
+        cr_status = str(cr_info["status"])
+        cr_secs_zero = cr_info["seconds_to_zero"]
+        cr_zero_ts = cr_info["zero_ts"]
+
+        f_m = pad_cell(
+            f"{c_cr}AI Credits{c_reset}" if color_enabled else "AI Credits", lc1
+        )
+        f_bhr = pad_cell(
+            f"{c_target}{cr_bhr:.1f}c{c_reset}" if color_enabled else f"{cr_bhr:.1f}c",
+            lc2,
+            "right",
+        )
+        f_bmin = pad_cell(
+            f"{c_target}{cr_bmin:.2f}c{c_reset}"
+            if color_enabled
+            else f"{cr_bmin:.2f}c",
+            lc3,
+            "right",
+        )
+        f_ave = pad_cell(
+            f"{c_target}{cr_ave:.1f}c{c_reset}" if color_enabled else f"{cr_ave:.1f}c",
+            lc4,
+            "right",
+        )
+
+        if cr_status == "exhausted":
+            eta_val = (
+                f"{c_warn}EXHAUSTED (0 cr now){c_reset}"
+                if color_enabled
+                else "EXHAUSTED (0 cr now)"
+            )
+        elif cr_status == "idle" or cr_secs_zero is None or cr_zero_ts is None:
+            eta_val = f"{c_dim}∞{c_reset}" if color_enabled else "∞"
+        else:
+            dur_c, dur_p = format_duration_cell(cr_secs_zero, color_enabled)
+            z_dt = datetime.datetime.fromtimestamp(
+                cr_zero_ts, tz=datetime.timezone.utc
+            ).astimezone()
+            dt_str = z_dt.strftime("%b %d %H:%M")
+            tz_str = _abbreviate_timezone(z_dt.strftime("%Z"))
+            if color_enabled:
+                eta_val = f"{dur_c} {c_date}{dt_str}{c_reset} {c_hdr}{tz_str}{c_reset}"
+            else:
+                eta_val = f"{dur_p} {dt_str} {tz_str}"
+        f_eta = pad_cell(eta_val, mid_w - 1, "right") + " "
+
+        cr_num_col = (
+            (
+                "\033[1;38;5;78m"
+                if cr_rem >= 1000
+                else ("\033[1;38;5;226m" if cr_rem >= 250 else c_warn)
+            )
+            if color_enabled
+            else ""
+        )
+        rem_label = (
+            f"{cr_num_col}{cr_rem:,.0f}{c_reset} {c_dim}cr (no reset){c_reset}"
+            if color_enabled
+            else f"{cr_rem:,.0f} cr (no reset)"
+        )
+        f_rem = pad_cell(rem_label, right_w - 1, "right") + " "
+        lower_rows.append(
+            f"{c_bdr}{c_v}{c_reset}{f_m}{f_bhr}{f_bmin}{f_ave} "
+            f"{c_bdr}{c_v}{c_reset}{f_eta}"
+            f"{c_bdr}{c_v}{c_reset}{f_rem}"
+            f"{c_bdr}{c_v}{c_reset}"
+        )
+
     bot_line = f"{c_bdr}{c_bl}{c_h * left_w}{c_t_up}{c_h * mid_w}{c_t_up}{c_h * right_w}{c_br}{c_reset}"
 
-    lines = (
+    box_lines = (
         [top_line, u_hdr]
         + upper_rows
         + [div1, sub_line, div2, l_hdr]
         + lower_rows
         + [bot_line]
     )
+    lines: list[str] = []
+    stale_banner = format_db_stale_banner(db_health, color_enabled=color_enabled)
+    if stale_banner:
+        lines.append(stale_banner)
+        lines.append("")
+    lines.extend(box_lines)
 
     # Context Window Section (only when explicitly requested via --context and present in payload)
     if show_context and not gemini_only and not tp_only:
@@ -1973,12 +2800,36 @@ def render_dashboard(
             lines.append(chart_panel)
 
     # Footer metadata
-    if not gemini_only and not tp_only and mtime:
-        age_seconds = time.time() - mtime
-        age_str = format_relative_time(age_seconds)
-        src_name = sanitize_text(source_path.name) if source_path else "cache"
-        lines.append("")
-        lines.append(f"{c_dim}Data Source: {src_name} (updated {age_str}){c_reset}")
+    if not gemini_only and not tp_only and (mtime or db_health):
+        footer_parts: list[str] = []
+        if db_health:
+            db_name = sanitize_text(
+                Path(str(db_health.get("db_path") or resolve_db_path())).name
+            )
+            if db_health.get("age_seconds") is not None:
+                db_age = format_relative_time(float(db_health["age_seconds"]))
+                ok_polls = int(db_health.get("ok_polls") or 0)
+                footer_parts.append(
+                    f"DB: {db_name} ({ok_polls} polls, updated {db_age})"
+                )
+            else:
+                footer_parts.append(
+                    f"DB: {db_name} ({sanitize_text(db_health.get('reason', 'unavailable'))})"
+                )
+        if mtime:
+            age_seconds = time.time() - mtime
+            age_str = format_relative_time(age_seconds)
+            src_name = sanitize_text(source_path.name) if source_path else "cache"
+            if not db_health:
+                footer_parts.append(f"{src_name} (updated {age_str})")
+            elif (
+                src_name != Path(str(db_health.get("db_path") or "")).name
+                or age_seconds < float(db_health.get("age_seconds") or 0) - 5
+            ):
+                footer_parts.append(f"Live: {src_name} (updated {age_str})")
+        if footer_parts:
+            lines.append("")
+            lines.append(f"{c_dim}Data Source: {' · '.join(footer_parts)}{c_reset}")
 
     return "\n".join(lines).rstrip()
 
@@ -1989,6 +2840,7 @@ def build_json_forecast(
     now_ts: float,
     gemini_only: bool = False,
     tp_only: bool = False,
+    credit_samples: Sequence[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Return clean JSON-serializable burn-rate and 0%-exhaustion forecast dict."""
     quota = payload.get("quota") or {}
@@ -2012,6 +2864,12 @@ def build_json_forecast(
         info.pop("_segments", None)
         info.pop("zero_ts", None)
         res[key] = info
+    if not gemini_only and not tp_only:
+        cr_info = analyze_credits(payload.get("credits"), credit_samples or [], now_ts)
+        if cr_info.get("available"):
+            cr_out = dict(cr_info)
+            cr_out.pop("zero_ts", None)
+            res["ai-credits"] = cr_out
     return res
 
 
@@ -2060,14 +2918,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="Live auto-refresh mode (default interval: 2 seconds)",
     )
     parser.add_argument(
+        "-r",
+        "--refresh",
+        "--live",
+        dest="live",
+        action="store_true",
+        help="Force a live quota + credits refresh via agy (default reads 15-minute collector DB/cache only)",
+    )
+    parser.add_argument(
         "-m",
         "--max-staleness",
         type=float,
-        default=60.0,
+        default=-1.0,
         metavar="SECS",
         help=(
             "Refresh live quota through agy if cached data has not updated for at least "
-            "SECS seconds (default: 60; 0 forces refresh; negative disables live refresh)"
+            "SECS seconds (default: -1, collector DB/cache only; 0 forces refresh)"
         ),
     )
     parser.add_argument(
@@ -2097,6 +2963,14 @@ def build_parser() -> argparse.ArgumentParser:
         "-f",
         "--file",
         help="Path to quota JSON file to read instead of default caches",
+    )
+    parser.add_argument(
+        "--db",
+        default=None,
+        help=(
+            "Path to longitudinal quota SQLite DB "
+            "(default: ~/.local/share/agy-quota/quota_history.db, or AGY_QUOTA_DB)"
+        ),
     )
     return parser
 
@@ -2135,16 +3009,41 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(_normalize_negative_option_args(raw_argv))
 
     color_enabled = supports_color(args.no_color, force_color_flag=args.color)
+    db_path = resolve_db_path(args.db)
+    explicit_db = bool(args.db) or bool(os.environ.get("AGY_QUOTA_DB", "").strip())
+    use_db_health = (
+        not bool(args.file)
+        and not bool(os.environ.get("AGY_QUOTA_FILE", "").strip())
+        and (explicit_db or db_path.is_file())
+    )
+    effective_max_staleness = 0.0 if args.live else args.max_staleness
 
     try:
         if args.watch is not None:
             interval = max(0.5, float(args.watch))
             session_samples: list[dict[str, Any]] | None = [] if args.file else None
+            last_stderr_warn_ts = 0.0
             try:
                 while True:
+                    now_ts = time.time()
+                    db_health = (
+                        check_db_health(db_path, now_ts=now_ts)
+                        if use_db_health
+                        else None
+                    )
+                    if (
+                        db_health
+                        and db_health.get("stale")
+                        and (now_ts - last_stderr_warn_ts) >= 60.0
+                    ):
+                        emit_db_stale_stderr(db_health)
+                        last_stderr_warn_ts = now_ts
+
                     payload, path, updated_ts, refresh_err = obtain_quota_payload(
                         args.file,
-                        args.max_staleness,
+                        effective_max_staleness,
+                        db_path=db_path,
+                        include_credits=bool(args.live),
                     )
                     if not payload:
                         detail = f" ({refresh_err})" if refresh_err else ""
@@ -2157,19 +3056,27 @@ def main(argv: list[str] | None = None) -> int:
                         sample_ts = (
                             float(updated_ts) if updated_ts is not None else now_ts
                         )
+                        credit_samples: list[dict[str, Any]] = []
                         if args.file:
                             session_samples = record_history_sample(
                                 sample_ts,
                                 payload.get("quota"),
                                 persist=False,
                                 existing=session_samples,
+                                db_path=db_path,
                             )
                             samples = session_samples
                         else:
+                            db_hist, _emp = load_history_from_db(db_path, now_ts=now_ts)
+                            credit_samples = load_credits_history_from_db(
+                                db_path, now_ts=now_ts
+                            )
                             samples = record_history_sample(
                                 sample_ts,
                                 payload.get("quota"),
                                 persist=True,
+                                existing=db_hist if db_hist else None,
+                                db_path=db_path,
                             )
 
                         if args.bar:
@@ -2178,6 +3085,7 @@ def main(argv: list[str] | None = None) -> int:
                                 color_enabled=color_enabled,
                                 gemini_only=args.gemini,
                                 tp_only=args.tp_only,
+                                db_health=db_health,
                             )
                             panel = render_watch_forecast_panel(
                                 payload,
@@ -2187,11 +3095,17 @@ def main(argv: list[str] | None = None) -> int:
                                 gemini_only=args.gemini,
                                 tp_only=args.tp_only,
                             )
-                            out_text = f"{line}\n\n{panel}" if panel else line
+                            banner = format_db_stale_banner(
+                                db_health, color_enabled=color_enabled
+                            )
+                            parts_out = [p for p in (banner, line, panel) if p]
+                            out_text = "\n\n".join(parts_out)
                             sys.stdout.write("\033[2J\033[H" + out_text + "\n")
                             sys.stdout.flush()
                         elif args.json:
                             enriched = dict(payload)
+                            if db_health is not None:
+                                enriched["collector_health"] = db_health
                             if args.gemini or args.tp_only:
                                 enriched["quota"] = _filter_quota_dict(
                                     payload.get("quota") or {},
@@ -2204,6 +3118,7 @@ def main(argv: list[str] | None = None) -> int:
                                 now_ts,
                                 gemini_only=args.gemini,
                                 tp_only=args.tp_only,
+                                credit_samples=credit_samples,
                             )
                             sys.stdout.write(
                                 "\033[2J\033[H" + json.dumps(enriched, indent=2) + "\n"
@@ -2220,6 +3135,8 @@ def main(argv: list[str] | None = None) -> int:
                                 watch_samples=samples,
                                 show_charts=True,
                                 show_context=args.context,
+                                db_health=db_health,
+                                credit_samples=credit_samples,
                             )
                             sys.stdout.write("\033[2J\033[H" + dashboard + "\n")
                             sys.stdout.flush()
@@ -2228,9 +3145,16 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
 
         # Single-shot mode
+        now_ts = time.time()
+        db_health = check_db_health(db_path, now_ts=now_ts) if use_db_health else None
+        if db_health and db_health.get("stale"):
+            emit_db_stale_stderr(db_health)
+
         payload, path, updated_ts, refresh_err = obtain_quota_payload(
             args.file,
-            args.max_staleness,
+            effective_max_staleness,
+            db_path=db_path,
+            include_credits=bool(args.live),
         )
         if refresh_err and payload:
             print(
@@ -2248,25 +3172,34 @@ def main(argv: list[str] | None = None) -> int:
                 print(
                     "Error: No Antigravity quota status data found.\n"
                     f"{err_line}"
-                    "Checked location:\n"
-                    "  - ~/.gemini/antigravity-cli/last_quota.json",
+                    "Checked locations:\n"
+                    f"  - {db_path}\n"
+                    "  - ~/.gemini/antigravity-cli/last_quota.json\n"
+                    "Run with --live (-r) to fetch live quota via agy.",
                     file=sys.stderr,
                 )
             return 1
 
         now_ts = time.time()
         sample_ts = float(updated_ts) if updated_ts is not None else now_ts
+        credit_samples = []
         if args.file:
-            samples = load_history_samples(now_ts)
+            samples = load_history_samples(now_ts, db_path=db_path)
         else:
+            db_hist, _emp = load_history_from_db(db_path, now_ts=now_ts)
+            credit_samples = load_credits_history_from_db(db_path, now_ts=now_ts)
             samples = record_history_sample(
                 sample_ts,
                 payload.get("quota"),
                 persist=True,
+                existing=db_hist if db_hist else None,
+                db_path=db_path,
             )
 
         if args.json:
             enriched = dict(payload)
+            if db_health is not None:
+                enriched["collector_health"] = db_health
             if args.gemini or args.tp_only:
                 enriched["quota"] = _filter_quota_dict(
                     payload.get("quota") or {},
@@ -2279,6 +3212,7 @@ def main(argv: list[str] | None = None) -> int:
                 now_ts,
                 gemini_only=args.gemini,
                 tp_only=args.tp_only,
+                credit_samples=credit_samples,
             )
             _write_stdout(json.dumps(enriched, indent=2))
             return 0
@@ -2290,6 +3224,7 @@ def main(argv: list[str] | None = None) -> int:
                     color_enabled=color_enabled,
                     gemini_only=args.gemini,
                     tp_only=args.tp_only,
+                    db_health=db_health,
                 )
             )
             return 0
@@ -2305,6 +3240,8 @@ def main(argv: list[str] | None = None) -> int:
                 watch_samples=samples,
                 show_charts=args.plot,
                 show_context=args.context,
+                db_health=db_health,
+                credit_samples=credit_samples,
             )
         )
         return 0

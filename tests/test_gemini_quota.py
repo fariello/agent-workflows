@@ -873,3 +873,152 @@ def test_four_hour_burn_window_for_weekly_and_mid_window_reset() -> None:
     assert h5_info["sample_span_seconds"] >= 3 * 3600 - 120
     assert h5_info["seconds_to_zero"] is not None
     assert abs(h5_info["seconds_to_zero"] - 23 * 3600) <= 120
+
+
+def test_collector_db_integration_credits_and_stale_banner(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from agent_workflows import agy_quota_collector
+
+    _isolate_home(monkeypatch, tmp_path)
+    monkeypatch.delenv("AGY_QUOTA_DB", raising=False)
+    now_ts = 1_764_260_000.0
+    monkeypatch.setattr(gemini_quota.time, "time", lambda: now_ts)
+
+    db_path = tmp_path / "quota_history.db"
+    conn = agy_quota_collector.open_db(db_path)
+    try:
+        wk_reset = _iso_from_ts(now_ts + 4 * 86_400)
+        h5_reset = _iso_from_ts(now_ts + 3 * 3600)
+        # Seed 5 hourly polls spanning 4h: credits drop 10c/hr, weekly drops 1%/hr, 5h drops 4%/hr
+        for i in range(5):
+            ts_i = now_ts - (4 - i) * 3600.0
+            agy_quota_collector.record_poll(
+                conn,
+                ts_epoch=ts_i,
+                ok=True,
+                source="agy-cli",
+                plan_tier="Google AI Ultra",
+                buckets={
+                    "gemini-5h": {
+                        "remaining_fraction": 0.96 - 0.04 * i,
+                        "reset_time": h5_reset,
+                    },
+                    "gemini-weekly": {
+                        "remaining_fraction": 0.80 - 0.01 * i,
+                        "reset_time": wk_reset,
+                    },
+                    "3p-5h": {"remaining_fraction": 1.0, "reset_time": ""},
+                    "3p-weekly": {"remaining_fraction": 1.0, "reset_time": ""},
+                },
+                remaining_credits=140.0 - 10.0 * i,
+                credits_source="agy-cli",
+            )
+    finally:
+        conn.close()
+
+    # Default run reads DB only (zero agy subprocess calls) and renders AI Credits cleanly
+    def _forbid_agy(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError(
+            "agy must not be called when reading collector DB by default"
+        )
+
+    monkeypatch.setattr(gemini_quota.subprocess, "run", _forbid_agy)
+
+    rc = gemini_quota.main(["--db", str(db_path), "--no-color"])
+    assert rc == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert "AI Credits" in captured.out
+    assert "100 remaining" in captured.out
+    assert "10.0c" in captured.out
+    assert "DB: quota_history.db (5 polls" in captured.out
+    for line in captured.out.splitlines():
+        if line and line[0] in "╭├│╰":
+            assert gemini_quota.visible_width(line) == 92
+
+    # --bar includes Cr:100
+    rc_bar = gemini_quota.main(["--db", str(db_path), "--bar", "--no-color"])
+    assert rc_bar == 0
+    assert "Cr:100" in capsys.readouterr().out
+
+    # --json includes collector_health and ai-credits 4h burnout ETA (100c / 10c/hr = 10h)
+    rc_json = gemini_quota.main(["--db", str(db_path), "--json"])
+    assert rc_json == 0
+    jdata = json.loads(capsys.readouterr().out)
+    assert jdata["collector_health"]["stale"] is False
+    assert abs(jdata["burn_forecast"]["ai-credits"]["burn_rate_per_hr"] - 10.0) < 0.1
+    assert (
+        abs(jdata["burn_forecast"]["ai-credits"]["seconds_to_zero"] - 10 * 3600) <= 60
+    )
+
+    # Advancing time 25 minutes past last poll flags DB as stale on stderr and dashboard banner
+    monkeypatch.setattr(gemini_quota.time, "time", lambda: now_ts + 25 * 60.0)
+    rc_stale = gemini_quota.main(["--db", str(db_path), "--no-color"])
+    assert rc_stale == 0
+    stale_cap = capsys.readouterr()
+    assert "QUOTA COLLECTOR DB STALE" in stale_cap.err
+    assert "WARNING: QUOTA DB HAS NOT UPDATED" in stale_cap.out
+
+
+def test_live_flag_refreshes_quota_and_credits(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _isolate_home(monkeypatch, tmp_path)
+    monkeypatch.delenv("AGY_QUOTA_DB", raising=False)
+    now_ts = 1_764_260_000.0
+    monkeypatch.setattr(gemini_quota.time, "time", lambda: now_ts)
+
+    calls: list[list[str]] = []
+
+    def fake_run(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        calls.append(list(args))
+        if args[:2] == ["agy", "usage"]:
+            return subprocess.CompletedProcess(
+                args,
+                0,
+                json.dumps(
+                    {
+                        "status": "SUCCESS",
+                        "command": {
+                            "data": {
+                                "groups": [
+                                    {
+                                        "buckets": [
+                                            {
+                                                "id": "gemini-5h",
+                                                "remaining_fraction": 0.9,
+                                                "reset_time": _iso_from_ts(
+                                                    now_ts + 7200
+                                                ),
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        },
+                    }
+                ),
+                "",
+            )
+        if args[:3] == ["agy", "-p", "/credits"]:
+            return subprocess.CompletedProcess(
+                args,
+                0,
+                json.dumps(
+                    {
+                        "status": "SUCCESS",
+                        "command": {"data": {"remaining_credits": 504}},
+                    }
+                ),
+                "",
+            )
+        raise AssertionError(f"unexpected subprocess args: {args}")
+
+    monkeypatch.setattr(gemini_quota.subprocess, "run", fake_run)
+    rc = gemini_quota.main(["--live", "--json"])
+    assert rc == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["credits"]["remaining"] == 504.0
+    assert data["burn_forecast"]["ai-credits"]["remaining"] == 504.0
+    assert len(calls) == 2

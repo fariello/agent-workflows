@@ -117,6 +117,14 @@ MORE_EXTRAS: tuple[ExtraTool, ...] = (
             "burn-rate forecast CLI)"
         ),
     ),
+    ExtraTool(
+        name="agy-quota-collector",
+        module="agent_workflows.agy_quota_collector",
+        entrypoint="main",
+        description=(
+            "Longitudinal Antigravity quota, AI credits, and host-load SQLite collector"
+        ),
+    ),
 )
 
 

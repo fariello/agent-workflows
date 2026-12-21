@@ -135,6 +135,7 @@ def test_extra_tool_validation_and_launcher_rendering() -> None:
     names = [e.name for e in install_more.MORE_EXTRAS]
     assert "gemini-quota" in names
     assert "agy-quota" in names
+    assert "agy-quota-collector" in names
 
     with pytest.raises(install_more.InstallMoreError):
         install_more.ExtraTool("../escape", "agent_workflows.gemini_quota", "main", "x")
@@ -210,25 +211,30 @@ def test_interactive_accept_installs_executable_launchers_and_decline_writes_not
     monkeypatch.setattr(term_mod, "is_interactive", lambda *a, **kw: True)
 
     # Decline all extras -> directory is never created
-    answers_no: Iterator[str] = iter(["n", ""])
+    answers_no: Iterator[str] = iter(["n", "", "n"])
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers_no))
     rc, stdout, _stderr = _run_cli(["install", "more"])
     assert rc == 0
     assert not bin_dir_decline.exists()
     assert "Skipped gemini-quota" in stdout
     assert "Skipped agy-quota" in stdout
+    assert "Skipped agy-quota-collector" in stdout
 
     # Accept all extras -> executable sentinel-guarded launchers installed and runnable
     bin_dir_accept = tmp_path / "bin-accept"
     monkeypatch.setenv("XDG_BIN_HOME", str(bin_dir_accept))
     monkeypatch.setenv("PATH", "")  # trigger PATH guidance without editing dotfiles
-    answers_yes: Iterator[str] = iter(["y", "yes"])
+    answers_yes: Iterator[str] = iter(["y", "yes", "y"])
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers_yes))
     rc, stdout, _stderr = _run_cli(["install", "more"])
     assert rc == 0
     assert install_more.format_path_hint(bin_dir_accept) in stdout
 
-    for tool_name in ("gemini-quota", "agy-quota"):
+    for tool_name, expected_prog in (
+        ("gemini-quota", "gemini-quota"),
+        ("agy-quota", "gemini-quota"),
+        ("agy-quota-collector", "agy-quota-collector"),
+    ):
         launcher = install_more._launcher_path(bin_dir_accept, tool_name)
         assert launcher.is_file()
         content = launcher.read_text(encoding="utf-8")
@@ -252,7 +258,7 @@ def test_interactive_accept_installs_executable_launchers_and_decline_writes_not
             check=False,
         )
         assert proc.returncode == 0, f"{tool_name} --help failed: {proc.stderr}"
-        assert "gemini-quota" in proc.stdout
+        assert expected_prog in proc.stdout
 
 
 # ---------------------------------------------------------------------------
@@ -378,8 +384,8 @@ def test_foreign_collision_force_backup_symlink_and_uninstall(
     # Interactive confirm backs up foreign file to .bak and installs managed launcher
     monkeypatch.setattr(term_mod, "is_interactive", lambda *a, **kw: True)
     answers: Iterator[str] = iter(
-        ["y", "y", "n"]
-    )  # gemini-quota yes, backup yes, agy-quota no
+        ["y", "y", "n", "n"]
+    )  # gemini-quota yes, backup yes, agy-quota no, agy-quota-collector no
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers))
     rc, _stdout, _stderr = _run_cli(["install", "more"])
     assert rc == 0
