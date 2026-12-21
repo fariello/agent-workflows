@@ -1,6 +1,6 @@
 ---
 id: 48fid-gey73
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/48fid-gey73.jsonl; use `aw show 48fid-gey73`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix orchestrator child-table fixtures in lifecycle policy tests and add fallback regression coverage

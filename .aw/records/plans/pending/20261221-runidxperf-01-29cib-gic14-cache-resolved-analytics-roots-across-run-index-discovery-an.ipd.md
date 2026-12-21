@@ -1,6 +1,6 @@
 ---
 id: 29cib-gic14
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/29cib-gic14.jsonl; use `aw show 29cib-gic14`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Cache resolved analytics roots across run-index discovery and file walks
