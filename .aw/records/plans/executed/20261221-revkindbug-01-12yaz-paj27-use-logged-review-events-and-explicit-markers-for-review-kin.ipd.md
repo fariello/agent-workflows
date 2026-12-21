@@ -1,6 +1,6 @@
 ---
 id: 12yaz-paj27
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/12yaz-paj27.jsonl; use `aw show 12yaz-paj27`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Use logged review events and explicit markers for review_kind classification
