@@ -783,6 +783,12 @@ class VocabularyAndInventoryTests(unittest.TestCase):
         "review_split.retire_original": {"ipd:*->superseded"},
         "prompt_run.mark_executed": {"prompt:pending->executed"},
         "oc.finalize_orchestrator_legacy": {"ipd:*->executed"},
+        "autoclose.close_backlog_item": {
+            "backlog:open->done",
+            "backlog:graduated->done",
+        },
+        "autoclose.spec_implementing": {"spec:approved->implementing"},
+        "autoclose.spec_implemented": {"spec:implementing->implemented"},
     }
 
     def test_resolver_mapping_matches_run_selection_policy(self) -> None:

@@ -31,6 +31,7 @@ from unittest import mock
 from agent_workflows import (
     artifact_meta,
     attention_contract as ac,
+    autoclose,
     ipd_lifecycle,
     lifecycle_policy as lp,
     production_checks,
@@ -87,6 +88,9 @@ class InventoryDataContractTests(unittest.TestCase):
             "review_split.retire_original",
             "prompt_run.mark_executed",
             "oc.finalize_orchestrator_legacy",
+            "autoclose.close_backlog_item",
+            "autoclose.spec_implementing",
+            "autoclose.spec_implemented",
         }
     )
 
@@ -507,6 +511,47 @@ class BehavioralLiveEntrypointSpyTests(unittest.TestCase):
             status="pending",
             prompt_kind="run-once",
             body="Hello.\n",
+        )
+        RecordBuilder(self.repo).backlog(
+            id6="spy013",
+            set="spyset13",
+            order=1,
+            slug="spy-autoclose-bkl",
+            status="graduated",
+            summary="Autoclose backlog spy",
+        )
+        RecordBuilder(self.repo).plan(
+            title="Spy autoclose backlog plan",
+            when="2026-12-10",
+            id6="spy131",
+            set="spyset13",
+            order=1,
+            slug="spy-autoclose-bkl-plan",
+            status="executed",
+            disposition="executed",
+            from_backlog="spy013",
+            scope_paths="src.txt",
+        )
+        RecordBuilder(self.repo).spec(
+            title="Spy autoclose spec",
+            when="2026-12-10",
+            id6="spy014",
+            set="spyset14",
+            order=1,
+            slug="spy-autoclose-spec",
+            status="approved",
+        )
+        RecordBuilder(self.repo).plan(
+            title="Spy autoclose spec plan",
+            when="2026-12-10",
+            id6="spy141",
+            set="spyset14",
+            order=1,
+            slug="spy-autoclose-spec-plan",
+            status="executed",
+            disposition="executed",
+            from_spec="spy014",
+            scope_paths="src.txt",
         )
         _git(self.repo, "add", ".aw")
         _git(self.repo, "commit", "-m", "seed spy fixtures")
@@ -970,6 +1015,24 @@ class BehavioralLiveEntrypointSpyTests(unittest.TestCase):
             # 13. oc.finalize_orchestrator_legacy
             with mock.patch.object(oc_runner, "run_checked", return_value="ok"):
                 oc_runner.finalize_orchestrator(self.repo, "spy003", "legacy rollup")
+
+            # 14. autoclose.close_backlog_item
+            bkl_ac_res = autoclose.close_backlog_autoclose(
+                self.repo,
+                "spy013",
+                triggering_plan_id6="spy131",
+                commit_mode="defer",
+            )
+            self.assertTrue(bkl_ac_res.closed, bkl_ac_res.reason)
+
+            # 15 & 16. autoclose.spec_implementing and autoclose.spec_implemented
+            spec_ac_res = autoclose.close_spec_autoclose(
+                self.repo,
+                "spy014",
+                triggering_plan_id6="spy141",
+                commit_mode="defer",
+            )
+            self.assertTrue(spec_ac_res.closed, spec_ac_res.reason)
 
         declared = {s.site_id for s in lp.AUTOMATED_TRANSITION_INVENTORY}
         self.assertEqual(

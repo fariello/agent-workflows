@@ -998,6 +998,33 @@ AUTOMATED_TRANSITION_INVENTORY: Tuple[AutomatedTransitionSite, ...] = (
         "96neb-muh63 3.6 (callerless sibling, governed if ever wired up)",
         live=False,
     ),
+    AutomatedTransitionSite(
+        "autoclose.close_backlog_item",
+        "agent_workflows.autoclose",
+        "close_backlog_autoclose",
+        "backlog",
+        ("backlog:open->done", "backlog:graduated->done"),
+        "aw autoclose run",
+        "96neb-muh63 4.1 C-7 and backlog 24nub-wum69 (deterministic backlog auto-closeout)",
+    ),
+    AutomatedTransitionSite(
+        "autoclose.spec_implementing",
+        "agent_workflows.autoclose",
+        "close_spec_autoclose",
+        "spec",
+        ("spec:approved->implementing",),
+        "aw autoclose run",
+        "96neb-muh63 4.1 C-7 and backlog 24nub-wum69 (deterministic spec auto-closeout step 1)",
+    ),
+    AutomatedTransitionSite(
+        "autoclose.spec_implemented",
+        "agent_workflows.autoclose",
+        "close_spec_autoclose",
+        "spec",
+        ("spec:implementing->implemented",),
+        "aw autoclose run",
+        "96neb-muh63 4.1 C-7 and backlog 24nub-wum69 (deterministic spec auto-closeout step 2)",
+    ),
 )
 
 #: Hits of the exhaustiveness search that are NOT automated lifecycle-status writes, each with why.

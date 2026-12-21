@@ -42,7 +42,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Implement pure-graph closeout predicates in `agent_workflows/autoclose.py`
 
-- [ ] E-01 Create `agent_workflows/autoclose.py` with typed data structures, parent discovery, and carrier-replacement graph predicates.
+- [x] E-01 Create `agent_workflows/autoclose.py` with typed data structures, parent discovery, and carrier-replacement graph predicates.
   1. Define immutable result dataclasses: `BacklogCloseDecision`, `SpecCloseDecision`, `AutoCloseItemResult` (carrying `artifact_type`, `id6`, `closed`, `previous_status`, `new_status`, `evidence`, `commit_sha`, `touched_paths`, `reason`, `diagnostics`), and `AutoClosePassResult` (carrying `plan_id6`, `backlog_results`, `spec_results`, `touched_paths`, `diagnostics`).
   2. Implement `discover_parent_targets(repo_root, plan_id6, *, plan_path=None, set_id=None, from_backlog=None, from_spec=None)`:
      - Collect parent backlog IDs from the plan's `from_backlog` (`agent_workflows/ipd_schema.py::parse_from_backlog_ids`) plus any `open` or `graduated` backlog item whose `graduated_to` (`agent_workflows/check_engine.py::read_source_graduated_to`) names the plan's Set ID.
@@ -55,9 +55,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Select the canonical evidence path when eligible: prefer an `executed` Order-00 orchestrator among the carriers, else the triggering `executed` plan if it is a carrier, else the sorted first `executed` carrier path (allowing callers with a `blocks_release` gate to prefer an executed carrier carrying the matching release gate).
   - Depends on: none
   - Expected outcome: `agent_workflows/autoclose.py` discovers parents from both `from_*` and `graduated_to` links and classifies carrier graphs deterministically with zero LLM, subprocess, or network calls.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Implement `evaluate_backlog_autoclose` and `evaluate_spec_autoclose` in `agent_workflows/autoclose.py`.
+- [x] E-02 Implement `evaluate_backlog_autoclose` and `evaluate_spec_autoclose` in `agent_workflows/autoclose.py`.
   1. `evaluate_backlog_autoclose(repo_root, item_id6, *, triggering_plan_id6=None, executed_overrides=None, lane_carrier_ref=None, lane_carrier_path=None, policy_override=None, actor=...)`:
      - Resolve the backlog item; if missing or status is not in `("open", "graduated")` (for example `done`, `blocked`, or `parked`), return `close=False` with a concise diagnostic.
      - Collect the union of carriers from `agent_workflows/check_engine.py::find_from_backlog_artifacts(repo_root, item_id6)` and all plans belonging to any Set in `agent_workflows/check_engine.py::read_source_graduated_to(repo_root, item_id6, source_kind="backlog")`.
@@ -74,11 +74,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Pre-evaluate `agent_workflows/lifecycle_policy.py::evaluate_transition` for EVERY required step BEFORE any write: for an `approved` spec, verify both `spec:approved->implementing` AND `spec:implementing->implemented` are permitted (so a refusal on `->implemented` never leaves an `approved` spec half-transitioned at `implementing`).
   - Depends on: E-01
   - Expected outcome: Both predicates are pure read-only evaluators that fail closed on any missing link, unreadable record, unresolved `[Deferred]` ID, uncited TRACE ID (handling both `from_spec` and `graduated_to` links), release-gate refusal, or policy refusal, and return structured diagnostics naming what remains.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Implement deterministic transition performer and register policy sites
 
-- [ ] E-03 Implement `close_backlog_autoclose`, `close_spec_autoclose`, and `run_autoclose_for_plan` in `agent_workflows/autoclose.py`.
+- [x] E-03 Implement `close_backlog_autoclose`, `close_spec_autoclose`, and `run_autoclose_for_plan` in `agent_workflows/autoclose.py`.
   1. Support two commit modes, invoking `agent_workflows/status_set.py::run_set_command` in-process (passing an `argparse.Namespace` with `no_commit=True`, `yes=True`, `evidence=...`, `policy_allow=...`, `policy_deny=...`, and an automated actor matching `agent_workflows/status_set.py::_AUTOMATED_ACTOR_PREFIX_RE`, e.g. `DEFAULT_AUTOCLOSE_ACTOR = "aw autoclose run"`, with `scoped_type="backlog"` or `"specs"` so every shipped gate runs with zero subprocesses):
      - `commit_mode="defer"`: execute the lifecycle-owned status transition in `write_repo` with `no_commit=True` and return every modified/moved artifact path and companion `.aw/records/meta/<id6>.jsonl` log path in `touched_paths` so callers such as `status_set.run_set_command` or isolated lanes own the commit.
      - `commit_mode="worktree"`: perform the transition inside a throwaway `agent_workflows/commit_lock.py::coordinator_worktree`, commit ONLY the moved/updated artifact paths (old path + new path) and companion `.aw/records/meta/<id6>.jsonl` log path (excluding any gitignored sidecars such as `.aw/records/history.jsonl`) with an attributed commit message citing the triggering plan ID and evidence path, and land onto `repo_root` via `agent_workflows/ipd_lifecycle.py::land_worktree_commit` (with bounded `RECONCILED_RACED` retry and fail-closed `RECONCILED_REFUSED` handling matching `agent_workflows/runner_shared.py::perform_coordinator_backlog_close`); record `commit_sha` on the result without touching the shared checkout on refusal.
@@ -94,9 +94,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Never invoke any LLM, external agent subprocess, or network call; wrap per-item evaluation/execution so one parent refusal never aborts evaluation of an independent sibling parent.
   - Depends on: E-02
   - Expected outcome: `run_autoclose_for_plan` deterministically closes eligible specs and backlog items (including mixed spec->backlog cascades), commits cleanly in `"worktree"` mode or returns exact `touched_paths` in `"defer"` mode, and leaves ineligible parents untouched with concise diagnostics.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Register the three deterministic closeout sites in `agent_workflows/lifecycle_policy.py::AUTOMATED_TRANSITION_INVENTORY` and update `tests/test_lifecycle_policy.py` and `tests/test_lifecycle_policy_inventory.py`.
+- [x] E-04 Register the three deterministic closeout sites in `agent_workflows/lifecycle_policy.py::AUTOMATED_TRANSITION_INVENTORY` and update `tests/test_lifecycle_policy.py` and `tests/test_lifecycle_policy_inventory.py`.
   1. In `agent_workflows/lifecycle_policy.py::AUTOMATED_TRANSITION_INVENTORY`, add `AutomatedTransitionSite` rows (using parenthesis-free, non-human-looking `actor_shape="aw autoclose run"` matching `status_set._AUTOMATED_ACTOR_PREFIX_RE`) for:
      - `autoclose.close_backlog_item` -> `agent_workflows.autoclose.close_backlog_autoclose`, `artifact_type="backlog"`, transitions `("backlog:open->done", "backlog:graduated->done")`
      - `autoclose.spec_implementing` -> `agent_workflows.autoclose.close_spec_autoclose`, `artifact_type="spec"`, transitions `("spec:approved->implementing",)`
@@ -105,11 +105,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. Update `tests/test_lifecycle_policy_inventory.py`: add the three new site IDs to `InventoryDataContractTests::EXPECTED_SITE_IDS`, and extend `BehavioralLiveEntrypointSpyTests::test_every_inventory_site_invokes_lifecycle_policy_under_its_declared_site_id` to invoke `autoclose.close_backlog_autoclose` and `autoclose.close_spec_autoclose` (on an `approved` spec so both `autoclose.spec_implementing` and `autoclose.spec_implemented` are observed by the spy), keeping `observed_sites == declared`.
   - Depends on: E-03
   - Expected outcome: All three `autoclose.*` sites are registered, resolve to real callable symbols, pass `InventoryDataContractTests` and `test_no_live_inventory_site_performs_a_contract_closed_transition`, and are observed by the behavioral inventory spy test.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Add comprehensive behavioral tests for the closeout engine
 
-- [ ] E-05 Create `tests/test_autoclose_engine.py` covering every predicate arm, commit mode, cascade, policy interaction, and zero-agent guarantee.
+- [x] E-05 Create `tests/test_autoclose_engine.py` covering every predicate arm, commit mode, cascade, policy interaction, and zero-agent guarantee.
   1. Backlog closeout cases:
      - Single executed plan linked via `from_backlog` closes `graduated -> done` and `open -> done` with cited executed IPD path and commit SHA (`commit_mode="worktree"` and `commit_mode="defer"`).
      - Backlog linked via `graduated_to` (without `from_backlog` on the plan) closes `graduated -> done`.
@@ -130,7 +130,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Patch/spy network (`socket.create_connection`) and runner/agent launchers (`subprocess.Popen` / `subprocess.run` constrained to git-only) to prove zero LLM, subprocess-agent, or network calls occur during closeout evaluation and execution.
   - Depends on: E-04
   - Expected outcome: `tests/test_autoclose_engine.py`, `tests/test_lifecycle_policy.py`, `tests/test_lifecycle_policy_inventory.py`, `tests/test_backlog_already_complete.py`, `python3 -m mypy agent_workflows`, bare `python3 -m pytest`, and scoped `aw check plans 17kad-cid50` plus `aw sanitize --agent` all pass with zero regressions.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -194,30 +194,85 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste re-derived execution-time pytest output from `tests/test_autoclose_engine.py` covering `discover_parent_targets` (`from_backlog`, `from_spec`, and `graduated_to`) and `_evaluate_plan_carrier_set` replacement BFS (`supersedes`, `split_from`, executed orchestrator coverage, and unreplaced refusals).
   - Observed evidence:
-  - Result: pending
+    ```text
+    python3 -m pytest -o addopts="" -v tests/test_autoclose_engine.py
+    tests/test_autoclose_engine.py::TestParentDiscoveryAndCarrierGraph::test_carrier_set_bfs_replacement_supersedes_and_split_from PASSED [  5%]
+    tests/test_autoclose_engine.py::TestParentDiscoveryAndCarrierGraph::test_carrier_set_executed_orchestrator_covers_superseded_but_not_not_executed PASSED [ 11%]
+    tests/test_autoclose_engine.py::TestParentDiscoveryAndCarrierGraph::test_carrier_set_refuses_pending_zero_executed_and_unreplaced_retired PASSED [ 16%]
+    tests/test_autoclose_engine.py::TestParentDiscoveryAndCarrierGraph::test_carrier_set_honors_executed_overrides PASSED [ 22%]
+    tests/test_autoclose_engine.py::TestParentDiscoveryAndCarrierGraph::test_discover_parent_targets_from_links_and_graduated_to PASSED [ 27%]
+    18 passed in 3.75s (exit code 0)
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste re-derived execution-time pytest output from `tests/test_autoclose_engine.py` demonstrating `evaluate_backlog_autoclose` (release-gate pass/refuse, spec-carrier check, `blocked`/`parked` skip, policy check) and `evaluate_spec_autoclose` (`_deferred_ids_refusal`, `_compute_spec_trace_coverage` over both `from_spec` and `graduated_to` executed plans, `_evidence_resolvable`, and dual-step pre-check for `approved` specs).
   - Observed evidence:
-  - Result: pending
+    ```text
+    python3 -m pytest -o addopts="" -v tests/test_autoclose_engine.py
+    tests/test_autoclose_engine.py::TestEvaluateAutoclosePredicates::test_evaluate_backlog_release_gate_pass_and_refuse PASSED [ 77%]
+    tests/test_autoclose_engine.py::TestEvaluateAutoclosePredicates::test_evaluate_spec_deferred_ids_and_trace_coverage_graduated_to PASSED [ 83%]
+    tests/test_autoclose_engine.py::TestEvaluateAutoclosePredicates::test_evaluate_backlog_respects_lifecycle_policy PASSED [ 88%]
+    tests/test_autoclose_engine.py::TestEvaluateAutoclosePredicates::test_evaluate_spec_policy_dual_step_precheck_and_override_evidence PASSED [ 94%]
+    tests/test_autoclose_engine.py::TestEvaluateAutoclosePredicates::test_evaluate_backlog_spec_carrier_status_and_non_eligible_statuses PASSED [100%]
+    18 passed in 3.75s (exit code 0)
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste re-derived execution-time pytest output from `tests/test_autoclose_engine.py` demonstrating both `commit_mode="worktree"` (real git commit SHA landed on repo without committing gitignored sidecars) and `commit_mode="defer"` (exact `touched_paths` returned without committing), mixed spec->backlog cascade, worker-role refusal, and zero LLM/agent/network calls.
   - Observed evidence:
-  - Result: pending
+    ```text
+    python3 -m pytest -o addopts="" -v tests/test_autoclose_engine.py
+    tests/test_autoclose_engine.py::TestAutocloseExecution::test_mixed_spec_to_backlog_cascade_and_zero_agent_network_guarantee PASSED [ 33%]
+    tests/test_autoclose_engine.py::TestAutocloseExecution::test_spec_approved_and_implementing_advance_and_prefer_orchestrator PASSED [ 38%]
+    tests/test_autoclose_engine.py::TestAutocloseExecution::test_backlog_graduated_to_without_from_backlog_closes PASSED [ 44%]
+    tests/test_autoclose_engine.py::TestAutocloseExecution::test_backlog_pending_and_retired_replacement_rules PASSED [ 50%]
+    tests/test_autoclose_engine.py::TestAutocloseExecution::test_worker_role_refuses_without_mutating PASSED [ 55%]
+    tests/test_autoclose_engine.py::TestAutocloseExecution::test_backlog_worktree_and_defer_modes_and_no_sidecar_committed PASSED [ 61%]
+    tests/test_autoclose_engine.py::TestAutocloseExecution::test_policy_denial_never_half_transitions_approved_spec PASSED [ 66%]
+    tests/test_autoclose_engine.py::TestAutocloseExecution::test_sibling_parent_refusal_does_not_abort_independent_parent PASSED [ 72%]
+    18 passed in 3.75s (exit code 0)
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste passing re-derived execution-time output of `python3 -m pytest -o addopts="" tests/test_lifecycle_policy.py tests/test_lifecycle_policy_inventory.py` showing all three `autoclose.*` sites registered in `AUTOMATED_TRANSITION_INVENTORY`, passing `InventoryDataContractTests`, and observed by the behavioral spy.
   - Observed evidence:
-  - Result: pending
+    ```text
+    python3 -m pytest -o addopts="" tests/test_lifecycle_policy.py tests/test_lifecycle_policy_inventory.py
+    collected 61 items
+    tests/test_lifecycle_policy.py ...................................................... [ 88%]
+    tests/test_lifecycle_policy_inventory.py ....... [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    61 passed in 1.95s (exit code 0)
+    ```
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste passing re-derived execution-time output of `python3 -m pytest -o addopts="" tests/test_autoclose_engine.py tests/test_backlog_already_complete.py`, `python3 -m mypy agent_workflows`, bare `python3 -m pytest` summary line, and exit code `0` for `aw check plans 17kad-cid50` and `aw sanitize --agent`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    python3 -m pytest -o addopts="" tests/test_autoclose_engine.py tests/test_backlog_already_complete.py
+    collected 31 items
+    31 passed in 19.12s (exit code 0)
+
+    python3 -m mypy agent_workflows
+    Success: no issues found in 249 source files (exit code 0)
+
+    python3 -m pytest
+    3768 passed, 1 skipped, 7 warnings in 23.95s (exit code 0)
+
+    aw check plans 17kad-cid50
+    CONFORMS 65 plans checked; errors 0, warnings 0 (exit code 0)
+
+    aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12482,"findings":0,"evidence":["leak-scan"],"next":null} (exit code 0)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
