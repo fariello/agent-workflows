@@ -1,6 +1,6 @@
 ---
 id: 22cof-yat71
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/22cof-yat71.jsonl; use `aw show 22cof-yat71`; agents read .aw/AGENT_QUICKSTART.md -->
 
