@@ -47,6 +47,8 @@ __all__ = [
     "resolve_selector",
     "show_history",
     "show_json",
+    "query_runs_for_ids",
+    "render_artifact_runs_human",
     "index_rebuild",
     "index_alias",
     "render_history_human",
@@ -299,8 +301,109 @@ def _state_dict(st: Any) -> Dict[str, Any]:
 # --------------------------------------------------------------------------------------------------
 
 
+def query_runs_for_ids(
+    repo_root: Path, id6s: Sequence[str]
+) -> Tuple[Any, Dict[str, Dict[str, Any]]]:
+    """Refresh local run tables once and return ``(coverage, {id6: runs_dict})``."""
+    ctx = meta_context(repo_root)
+    with _meta.ephemeral_if_uninitialized():
+        conn, should_close = _meta._open_for_read(ctx.records_root, ctx.state_root)
+        try:
+            _meta._maybe_check_freshness(
+                conn,
+                ctx.records_root,
+                ctx.state_root,
+                project_context=ctx,
+                repo_root=_meta._scan_repo_root(ctx, ctx.records_root),
+            )
+            refresh_res = _meta.refresh_run_index(conn, ctx.repo_root)
+            coverage = _meta.read_run_coverage(
+                conn,
+                ctx.repo_root,
+                incomplete_runs=refresh_res.incomplete_runs,
+            )
+            results: Dict[str, Dict[str, Any]] = {}
+            for raw_id in id6s:
+                if not raw_id:
+                    continue
+                run_res = _meta.query_artifact_runs(
+                    conn,
+                    raw_id,
+                    ctx.repo_root,
+                    refresh=False,
+                    include_tracked=True,
+                    incomplete_runs=refresh_res.incomplete_runs,
+                )
+                results[raw_id] = run_res.to_dict()
+            return coverage, results
+        finally:
+            if should_close:
+                conn.close()
+
+
+def render_artifact_runs_human(runs_dict: Dict[str, Any]) -> str:
+    """Render an artifact's ``runs`` section for human text output (never says 'never ran')."""
+    runs_indexed = int(runs_dict.get("runs_indexed", 0))
+    runs_root = _safe(str(runs_dict.get("runs_root", "")))
+    coverage_status = _safe(str(runs_dict.get("coverage_status", "unknown")))
+    lines: List[str] = []
+    if runs_indexed == 0:
+        lines.append(f"Run history: unknown (0 local runs indexed under {runs_root})")
+    else:
+        lines.append(
+            f"Run history: {coverage_status} ({runs_indexed} local runs indexed under {runs_root})"
+        )
+    for inc in runs_dict.get("incomplete_runs") or ():
+        lines.append(
+            f"  Incomplete run: {_safe(str(inc.get('run_id', '')))}: "
+            f"{_safe(str(inc.get('reason', '')))}"
+        )
+    local_runs = runs_dict.get("local_runs") or []
+    if local_runs:
+        for lr in local_runs:
+            att_list = lr.get("attempts") or []
+            q_list = lr.get("questions") or []
+            src = _safe(str(lr.get("source") or "local-run-index"))
+            lines.append(
+                f"  - [source: {src}] run={_safe(str(lr.get('run_id') or '-'))} "
+                f"pos={lr.get('item_position')} host={_safe(str(lr.get('host') or '-'))} "
+                f"action={_safe(str(lr.get('action') or '-'))} "
+                f"status={_safe(str(lr.get('item_status') or '-'))} "
+                f"attempts={len(att_list)} questions={len(q_list)}"
+            )
+            for att in att_list:
+                steps_n = len(att.get("turn_steps") or [])
+                outcomes_n = len(att.get("outcomes") or [])
+                att_src = _safe(str(att.get("source") or "local-run-index"))
+                lines.append(
+                    f"      attempt {att.get('attempt_no')}: "
+                    f"disposition={_safe(str(att.get('disposition') or '-'))} "
+                    f"exit={att.get('exit_code')} "
+                    f"model={_safe(str(att.get('model') or '-'))} "
+                    f"outcomes={outcomes_n} turn_steps={steps_n} "
+                    f"[source: {att_src}]"
+                )
+    elif runs_indexed > 0:
+        lines.append("  No local run rows matched this artifact in the indexed runs.")
+    for aj in runs_dict.get("ambiguous_joins") or ():
+        lines.append(
+            f"  Ambiguous join: {_safe(str(aj.get('ambiguity_reason') or ''))}"
+        )
+    tracked = runs_dict.get("tracked_execution") or {}
+    if tracked:
+        lines.append("Tracked execution [source: tracked]:")
+        for tbl, rows in tracked.items():
+            lines.append(f"  - {tbl}: {len(rows)} row(s) [source: tracked]")
+    return "\n".join(lines)
+
+
 def _collect(
-    repo_root: Path, ref: str, *, with_history: bool, with_state: bool
+    repo_root: Path,
+    ref: str,
+    *,
+    with_history: bool,
+    with_state: bool,
+    with_runs: bool = False,
 ) -> Tuple[List[Dict[str, Any]], List[Diagnostic]]:
     ctx = meta_context(repo_root)
     records: List[Dict[str, Any]] = []
@@ -334,6 +437,12 @@ def _collect(
             entry["defect"] = detail
             entry["path"] = path
         records.append(entry)
+    if with_runs and records:
+        _cov, runs_by_id = query_runs_for_ids(
+            repo_root, [str(r["id6"]) for r in records]
+        )
+        for rec in records:
+            rec["runs"] = runs_by_id.get(str(rec["id6"]))
     return records, defects
 
 
@@ -344,6 +453,7 @@ def _result(
     defects: List[Diagnostic],
     *,
     what: str,
+    repo_root: Optional[Path] = None,
 ) -> CommandResult:
     if defects:
         return CommandResult(
@@ -358,9 +468,11 @@ def _result(
             verified=False,
             complete=False,
             data={"selector": ref, "records": records},
+            repo_root=repo_root,
             next_actions=[NextAction(command="aw index rebuild")],
         )
     evidence = [Evidence(key="show-match", value=len(records), status="verified")]
+    coverage_emitted = False
     for rec in records:
         # A compact agent record carries no free-form data, so each record's id6, status and
         # event count travel as evidence items (`<id6>-status:<status>`, `<id6>-events:<n>`).
@@ -380,6 +492,63 @@ def _result(
                     status="verified",
                 )
             )
+        runs_info = rec.get("runs")
+        if isinstance(runs_info, dict):
+            if not coverage_emitted:
+                evidence.append(
+                    Evidence(
+                        key="runs_indexed",
+                        value=int(runs_info.get("runs_indexed", 0)),
+                        status="verified",
+                    )
+                )
+                evidence.append(
+                    Evidence(
+                        key="runs_root",
+                        value=str(runs_info.get("runs_root", "")),
+                        status="verified",
+                    )
+                )
+                evidence.append(
+                    Evidence(
+                        key="run_coverage_status",
+                        value=str(runs_info.get("coverage_status", "unknown")),
+                        status="verified",
+                    )
+                )
+                if runs_info.get("incomplete_runs"):
+                    evidence.append(
+                        Evidence(
+                            key="incomplete_runs",
+                            value=len(runs_info["incomplete_runs"]),
+                            status="unverified",
+                        )
+                    )
+                coverage_emitted = True
+            evidence.append(
+                Evidence(
+                    key=f"{rec['id6']}-local-runs",
+                    value=len(runs_info.get("local_runs") or []),
+                    status="verified",
+                )
+            )
+            if runs_info.get("ambiguous_joins"):
+                evidence.append(
+                    Evidence(
+                        key=f"{rec['id6']}-ambiguous-joins",
+                        value=len(runs_info["ambiguous_joins"]),
+                        status="unverified",
+                    )
+                )
+            tracked_exec = runs_info.get("tracked_execution")
+            if isinstance(tracked_exec, dict) and tracked_exec:
+                evidence.append(
+                    Evidence(
+                        key=f"{rec['id6']}-tracked-rows",
+                        value=sum(len(rows) for rows in tracked_exec.values()),
+                        status="verified",
+                    )
+                )
     return CommandResult(
         command=command,
         status="clean",
@@ -387,6 +556,7 @@ def _result(
         summary=f"{what} for {len(records)} artifact(s) matching '{ref}'",
         evidence=evidence,
         data={"selector": ref, "records": records},
+        repo_root=repo_root,
     )
 
 
@@ -511,24 +681,44 @@ def _apply_rename_map(text: str, rename_map: Optional[Dict[str, str]]) -> str:
     return _rename_pattern(keys).sub(lambda m: rename_map[m.group(0)], text)
 
 
-def show_history(repo_root: Path, ref: str) -> CommandResult:
+def show_history(
+    repo_root: Path, ref: str, *, with_runs: bool = False
+) -> CommandResult:
     """The event history of every artifact ``ref`` names, in `seq` order (4.8).
 
     The returned result also carries, outside its serialized `data`, the display-only map of
     renamed historical filenames that `render_history_human` uses (spec `45xew-rij49` AC-41 case 4).
     """
     with _meta.scan_once():
-        records, defects = _collect(repo_root, ref, with_history=True, with_state=False)
+        records, defects = _collect(
+            repo_root,
+            ref,
+            with_history=True,
+            with_state=False,
+            with_runs=with_runs,
+        )
         rename_map = _historical_filename_map(meta_context(repo_root))
-    res = _result("show", ref, records, defects, what="history")
+    res = _result("show", ref, records, defects, what="history", repo_root=repo_root)
     setattr(res, _RENAME_MAP_ATTR, rename_map)
     return res
 
 
-def show_json(repo_root: Path, ref: str, *, history: bool = False) -> CommandResult:
-    """The replayed state of every artifact ``ref`` names, plus its history when asked (4.8)."""
-    records, defects = _collect(repo_root, ref, with_history=history, with_state=True)
-    return _result("show", ref, records, defects, what="state")
+def show_json(
+    repo_root: Path,
+    ref: str,
+    *,
+    history: bool = False,
+    with_runs: bool = False,
+) -> CommandResult:
+    """The replayed state of every artifact ``ref`` names, plus history and runs when asked (4.8)."""
+    records, defects = _collect(
+        repo_root,
+        ref,
+        with_history=history,
+        with_state=True,
+        with_runs=with_runs,
+    )
+    return _result("show", ref, records, defects, what="state", repo_root=repo_root)
 
 
 def _fmt_event_row(
@@ -623,9 +813,12 @@ def render_history_human(
         events = rec.get("history", [])
         if not events:
             lines.append("   (no history recorded)")
-            continue
-        lines.append(f"{'seq':>4}  {'at':<25}  {'op':<10}  detail")
-        lines.extend(_fmt_event_row(ev, rename_map) for ev in events)
+        else:
+            lines.append(f"{'seq':>4}  {'at':<25}  {'op':<10}  detail")
+            lines.extend(_fmt_event_row(ev, rename_map) for ev in events)
+        runs_info = rec.get("runs")
+        if isinstance(runs_info, dict):
+            lines.append(render_artifact_runs_human(runs_info))
     if not result.data.get("records"):
         lines.append(f"no artifact history for '{result.data.get('selector')}'")
     return "\n".join(lines) + "\n"
@@ -744,6 +937,7 @@ def index_rebuild(repo_root: Path, *, explicit_dir: bool = False) -> CommandResu
         _meta.check_freshness(
             conn, ctx.records_root, force=True, repo_root=ctx.repo_root
         )
+        run_res = _meta.refresh_run_index(conn, ctx.repo_root, force=True)
 
         def one(sql: str) -> int:
             row = conn.execute(sql).fetchone()
@@ -777,6 +971,11 @@ def index_rebuild(repo_root: Path, *, explicit_dir: bool = False) -> CommandResu
         cache_rel = (ctx.state_root / "index.db").relative_to(ctx.repo_root).as_posix()
     except ValueError:
         cache_rel = (ctx.state_root / "index.db").as_posix()
+    runs_indexed = int(run_res.runs_indexed)
+    runs_root_display = str(run_res.runs_root)
+    run_coverage_status = str(run_res.coverage_status)
+    incomplete_runs_list = [r.to_dict() for r in run_res.incomplete_runs]
+
     diags = [
         Diagnostic(
             location=str(r[1] or r[0]),
@@ -786,14 +985,61 @@ def index_rebuild(repo_root: Path, *, explicit_dir: bool = False) -> CommandResu
         )
         for r in invalid_rows
     ]
-    data = {**counts, "cache": cache_rel, "in_memory_fallback": in_memory}
+    for inc in run_res.incomplete_runs:
+        inc_loc = (
+            f"{runs_root_display}/{inc.run_id}" if runs_root_display else inc.run_id
+        )
+        diags.append(
+            Diagnostic(
+                location=inc_loc,
+                rule="run-index.incomplete-run",
+                detail=_safe(f"{inc.run_id}: {inc.reason}"),
+                severity="warning",
+            )
+        )
+
+    data: Dict[str, Any] = {
+        **counts,
+        "cache": cache_rel,
+        "in_memory_fallback": in_memory,
+        "runs_indexed": runs_indexed,
+        "runs_root": runs_root_display,
+        "run_coverage_status": run_coverage_status,
+    }
+    if incomplete_runs_list:
+        data["incomplete_runs"] = incomplete_runs_list
+
     evidence = [Evidence(key=k, value=v, status="verified") for k, v in counts.items()]
+    evidence.append(Evidence(key="runs_indexed", value=runs_indexed, status="verified"))
+    evidence.append(
+        Evidence(key="runs_root", value=runs_root_display, status="verified")
+    )
+    evidence.append(
+        Evidence(
+            key="run_coverage_status", value=run_coverage_status, status="verified"
+        )
+    )
+    if incomplete_runs_list:
+        evidence.append(
+            Evidence(
+                key="incomplete_runs",
+                value=len(incomplete_runs_list),
+                status="unverified",
+                detail=", ".join(str(r["run_id"]) for r in incomplete_runs_list),
+            )
+        )
+
+    run_part = (
+        f"runs: {runs_indexed} ({run_coverage_status}, runs_root: {runs_root_display})"
+    )
+    if incomplete_runs_list:
+        run_part += f", incomplete_runs: {len(incomplete_runs_list)}"
     summary = (
         f"rebuilt {cache_rel}: {counts['artifacts']} artifacts, {counts['walkthroughs']} "
         f"walkthroughs, {counts['review_files']} review files, {counts['events']} events; "
-        f"valid: {counts['valid']}, invalid: {counts['invalid']}"
+        f"valid: {counts['valid']}, invalid: {counts['invalid']}; {run_part}"
     )
-    if diags:
+    if any(d.severity == "error" for d in diags):
         return CommandResult(
             command="index rebuild",
             status="findings",
@@ -802,6 +1048,7 @@ def index_rebuild(repo_root: Path, *, explicit_dir: bool = False) -> CommandResu
             diagnostics=diags,
             evidence=evidence,
             data=data,
+            repo_root=ctx.repo_root,
             next_actions=[NextAction(command="aw show <id6> --history")],
         )
     return CommandResult(
@@ -809,8 +1056,10 @@ def index_rebuild(repo_root: Path, *, explicit_dir: bool = False) -> CommandResu
         status="ok",
         exit_code=0,
         summary=summary,
+        diagnostics=diags,
         evidence=evidence,
         data=data,
+        repo_root=ctx.repo_root,
     )
 
 

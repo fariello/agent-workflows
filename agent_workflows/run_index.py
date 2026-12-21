@@ -29,7 +29,7 @@ import re
 import socket
 import sqlite3
 import stat
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any, Mapping, Sequence
 
@@ -54,8 +54,11 @@ __all__ = [
     "RunIndexIsolationError",
     "PrivacyContext",
     "IncompleteRun",
+    "RunCoverage",
     "RunIndexRefreshResult",
     "AttemptJoinResult",
+    "ArtifactRunsResult",
+    "ArtifactsRunSummary",
     "build_privacy_context",
     "relativize_or_drop_path",
     "sanitize_structured_value",
@@ -67,7 +70,10 @@ __all__ = [
     "compute_source_fingerprint",
     "derive_host_and_driver",
     "refresh_run_index",
+    "read_run_coverage",
     "join_event_attempt",
+    "query_artifact_runs",
+    "query_artifacts_run_summary",
 ]
 
 RUN_READER_VERSION: str = "1.0.0"
@@ -499,6 +505,26 @@ class IncompleteRun:
 
 
 @dataclass(frozen=True)
+class RunCoverage:
+    """Explicit coverage disclosure for any answer reading the nine run tables."""
+
+    runs_indexed: int
+    runs_root: str
+    coverage_status: str
+    incomplete_runs: tuple[IncompleteRun, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "runs_indexed": self.runs_indexed,
+            "runs_root": self.runs_root,
+            "coverage_status": self.coverage_status,
+        }
+        if self.incomplete_runs:
+            out["incomplete_runs"] = [r.to_dict() for r in self.incomplete_runs]
+        return out
+
+
+@dataclass(frozen=True)
 class RunIndexRefreshResult:
     """Summary returned by :func:`refresh_run_index`."""
 
@@ -551,6 +577,54 @@ class AttemptJoinResult:
             "runs_root": self.runs_root,
             "coverage_status": self.coverage_status,
             "incomplete_runs": [r.to_dict() for r in self.incomplete_runs],
+        }
+
+
+@dataclass(frozen=True)
+class ArtifactRunsResult:
+    """Artifact-to-run join result with explicit coverage, ambiguity, and tracked rows."""
+
+    id6: str
+    coverage: RunCoverage
+    local_runs: tuple[dict[str, Any], ...]
+    ambiguous_joins: tuple[AttemptJoinResult, ...] = ()
+    tracked_execution: Mapping[str, tuple[dict[str, Any], ...]] = field(
+        default_factory=dict
+    )
+
+    def to_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "id6": self.id6,
+            "runs_indexed": self.coverage.runs_indexed,
+            "runs_root": self.coverage.runs_root,
+            "coverage_status": self.coverage.coverage_status,
+            "local_runs": [dict(r) for r in self.local_runs],
+        }
+        if self.coverage.incomplete_runs:
+            out["incomplete_runs"] = [
+                r.to_dict() for r in self.coverage.incomplete_runs
+            ]
+        if self.ambiguous_joins:
+            out["ambiguous_joins"] = [j.to_dict() for j in self.ambiguous_joins]
+        if self.tracked_execution:
+            out["tracked_execution"] = {
+                table: [dict(r) for r in rows]
+                for table, rows in self.tracked_execution.items()
+            }
+        return out
+
+
+@dataclass(frozen=True)
+class ArtifactsRunSummary:
+    """Per-artifact local run/attempt counts paired with one shared RunCoverage envelope."""
+
+    coverage: RunCoverage
+    by_id6: Mapping[str, dict[str, Any]]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "run_coverage": self.coverage.to_dict(),
+            "by_id6": {k: dict(v) for k, v in self.by_id6.items()},
         }
 
 
@@ -3817,30 +3891,39 @@ def join_event_attempt(
     attempt: int,
     *,
     item_position: int | None = None,
+    id6: str | None = None,
     runs_root: Path | str | None = None,
+    incomplete_runs: Sequence[IncompleteRun | Mapping[str, Any]] = (),
 ) -> AttemptJoinResult:
     """Join an event's ``(run_id, attempt)`` to ``attempts``, surfacing ambiguity explicitly."""
     runs_indexed = int(conn.execute("SELECT COUNT(*) FROM runs").fetchone()[0])
     resolved_runs_root = (
         str(runs_root) if runs_root is not None else _read_meta_value(conn, "runs_root")
     )
-    coverage_status = "unknown" if runs_indexed == 0 else "complete"
+    inc_tuple = _coerce_incomplete_runs(incomplete_runs)
+    if runs_indexed == 0:
+        coverage_status = "unknown"
+    elif inc_tuple:
+        coverage_status = "incomplete"
+    else:
+        coverage_status = "complete"
 
     cols_sql = ", ".join(_ATTEMPT_COLUMNS)
+    where_parts = ["run_id = ?", "attempt_no = ?"]
+    params: list[Any] = [run_id, int(attempt)]
     if item_position is not None:
-        raw_rows = conn.execute(
-            f"SELECT {cols_sql} FROM attempts "
-            "WHERE run_id = ? AND item_position = ? AND attempt_no = ? "
-            "ORDER BY item_position",
-            (run_id, int(item_position), int(attempt)),
-        ).fetchall()
-    else:
-        raw_rows = conn.execute(
-            f"SELECT {cols_sql} FROM attempts "
-            "WHERE run_id = ? AND attempt_no = ? "
-            "ORDER BY item_position",
-            (run_id, int(attempt)),
-        ).fetchall()
+        where_parts.append("item_position = ?")
+        params.append(int(item_position))
+    if id6 is not None:
+        where_parts.append("id6 = ?")
+        params.append(_normalize_query_id6(id6))
+
+    raw_rows = conn.execute(
+        f"SELECT {cols_sql} FROM attempts "
+        f"WHERE {' AND '.join(where_parts)} "
+        "ORDER BY item_position",
+        tuple(params),
+    ).fetchall()
 
     rows = tuple(dict(zip(_ATTEMPT_COLUMNS, raw_row)) for raw_row in raw_rows)
     if item_position is None and len(rows) > 1:
@@ -3866,4 +3949,566 @@ def join_event_attempt(
         runs_indexed=runs_indexed,
         runs_root=resolved_runs_root,
         coverage_status=coverage_status,
+        incomplete_runs=inc_tuple,
     )
+
+
+# Allowlisted sibling spec 34yef-mak44 tracked execution tables (static SQL only; never interpolate).
+_TRACKED_EXECUTION_QUERIES: tuple[tuple[str, str], ...] = (
+    ("turns", "SELECT * FROM turns WHERE id6 = ?"),
+    ("turn_items", "SELECT * FROM turn_items WHERE id6 = ?"),
+    ("changed_paths", "SELECT * FROM changed_paths WHERE id6 = ?"),
+    ("plan_items", "SELECT * FROM plan_items WHERE id6 = ?"),
+)
+
+
+def _decode_json_col(raw: Any) -> Any:
+    if raw is None or not isinstance(raw, str):
+        return raw
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return raw
+
+
+def _coerce_incomplete_runs(
+    incomplete_runs: Sequence[IncompleteRun | Mapping[str, Any]],
+) -> tuple[IncompleteRun, ...]:
+    out: list[IncompleteRun] = []
+    for entry in incomplete_runs:
+        if isinstance(entry, IncompleteRun):
+            out.append(entry)
+        elif isinstance(entry, Mapping):
+            out.append(
+                IncompleteRun(
+                    run_id=str(entry.get("run_id") or ""),
+                    reason=str(entry.get("reason") or ""),
+                )
+            )
+    return tuple(out)
+
+
+def read_run_coverage(
+    conn: sqlite3.Connection,
+    repo_root: Path | str,
+    *,
+    runs_root: Path | str | None = None,
+    incomplete_runs: Sequence[IncompleteRun | Mapping[str, Any]] = (),
+) -> RunCoverage:
+    """Read local run-index coverage metadata from SQLite (0 indexed runs is always ``unknown``)."""
+    repo_p = Path(repo_root).expanduser().resolve()
+    runs_indexed = int(conn.execute("SELECT COUNT(*) FROM runs").fetchone()[0])
+
+    if runs_root is not None:
+        resolved_root = resolve_runs_root(repo_p, runs_root=runs_root)
+        runs_root_str = format_runs_root(resolved_root, repo_p)
+    else:
+        stored_root = _read_meta_value(conn, "runs_root").strip()
+        if stored_root:
+            if (
+                _looks_like_absolute_path(stored_root)
+                or Path(stored_root).is_absolute()
+            ):
+                runs_root_str = format_runs_root(
+                    Path(stored_root).expanduser().resolve(), repo_p
+                )
+            else:
+                runs_root_str = PurePosixPath(stored_root.replace("\\", "/")).as_posix()
+        else:
+            resolved_root = resolve_runs_root(repo_p)
+            runs_root_str = format_runs_root(resolved_root, repo_p)
+
+    inc_tuple = _coerce_incomplete_runs(incomplete_runs)
+    if runs_indexed == 0:
+        coverage_status = "unknown"
+    elif inc_tuple:
+        coverage_status = "incomplete"
+    else:
+        coverage_status = "complete"
+
+    return RunCoverage(
+        runs_indexed=runs_indexed,
+        runs_root=runs_root_str,
+        coverage_status=coverage_status,
+        incomplete_runs=inc_tuple,
+    )
+
+
+def _normalize_query_id6(id6: str) -> str:
+    norm = artifact_core.normalize_artifact_id_lookup(id6)
+    return norm if norm is not None else str(id6).strip()
+
+
+def _existing_tables(
+    conn: sqlite3.Connection, names: tuple[str, ...]
+) -> frozenset[str]:
+    placeholders = ", ".join("?" for _ in names)
+    rows = conn.execute(
+        f"SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ({placeholders})",
+        names,
+    ).fetchall()
+    return frozenset(str(r[0]) for r in rows)
+
+
+def query_artifact_runs(
+    conn: sqlite3.Connection,
+    id6: str,
+    repo_root: Path | str,
+    *,
+    runs_root: Path | str | None = None,
+    refresh: bool = True,
+    include_tracked: bool = True,
+    incomplete_runs: Sequence[IncompleteRun | Mapping[str, Any]] = (),
+) -> ArtifactRunsResult:
+    """Query local run-index rows, ambiguous event joins, and optional tracked rows for *id6*."""
+    target_id6 = _normalize_query_id6(id6)
+
+    if refresh:
+        refresh_res = refresh_run_index(conn, repo_root, runs_root=runs_root)
+        coverage = read_run_coverage(
+            conn,
+            repo_root,
+            runs_root=runs_root,
+            incomplete_runs=refresh_res.incomplete_runs,
+        )
+    else:
+        coverage = read_run_coverage(
+            conn,
+            repo_root,
+            runs_root=runs_root,
+            incomplete_runs=incomplete_runs,
+        )
+
+    # 1. Load run_items joined with runs metadata for target_id6.
+    item_rows = conn.execute(
+        """
+        SELECT
+            ri.run_id, ri.position, ri.id6, ri.artifact_type, ri.action,
+            ri.initial_status, ri.item_status, ri.plan_role, ri.set_id,
+            ri.order_nn, ri.from_backlog, ri.needs_input, ri.run_state_status,
+            ri.dependencies_json, ri.extra_json,
+            r.host, r.driver, r.created_at, r.updated_at, r.terminal
+        FROM run_items ri
+        LEFT JOIN runs r ON r.run_id = ri.run_id
+        WHERE ri.id6 = ?
+        ORDER BY COALESCE(r.created_at, ''), ri.run_id, ri.position
+        """,
+        (target_id6,),
+    ).fetchall()
+
+    # 2. Load attempts for target_id6.
+    att_cols_sql = ", ".join(_ATTEMPT_COLUMNS)
+    attempt_raw_rows = conn.execute(
+        f"SELECT {att_cols_sql} FROM attempts "
+        "WHERE id6 = ? ORDER BY run_id, item_position, attempt_no",
+        (target_id6,),
+    ).fetchall()
+
+    # 3. Load run_outcomes for any (run_id, item_position) belonging to target_id6.
+    outcome_raw_rows = conn.execute(
+        """
+        SELECT
+            ro.run_id, ro.item_position, ro.attempt_no, ro.outcome_role,
+            ro.disposition, ro.summary_digest, ro.files_changed_json,
+            ro.tests_json, ro.commits_json, ro.starting_head, ro.ending_head,
+            ro.pushed, ro.verdict, ro.corrections_made, ro.extra_json
+        FROM run_outcomes ro
+        WHERE EXISTS (
+            SELECT 1 FROM run_items ri
+            WHERE ri.run_id = ro.run_id
+              AND ri.position = ro.item_position
+              AND ri.id6 = ?
+        ) OR EXISTS (
+            SELECT 1 FROM attempts a
+            WHERE a.run_id = ro.run_id
+              AND a.item_position = ro.item_position
+              AND a.id6 = ?
+        )
+        ORDER BY ro.run_id, ro.item_position, ro.attempt_no, ro.outcome_role
+        """,
+        (target_id6, target_id6),
+    ).fetchall()
+
+    # 4. Load run_questions for target_id6.
+    question_raw_rows = conn.execute(
+        """
+        SELECT
+            run_id, question_id, item_position, id6, oq_id, action,
+            created_at, answered_at, status, gates_verdict,
+            fingerprint, artifact_hash, extra_json
+        FROM run_questions
+        WHERE id6 = ?
+        ORDER BY run_id, COALESCE(item_position, -1), question_id
+        """,
+        (target_id6,),
+    ).fetchall()
+
+    # 5. Load turn_steps for any (run_id, item_position) belonging to target_id6.
+    step_raw_rows = conn.execute(
+        """
+        SELECT
+            ts.run_id, ts.item_position, ts.attempt_no, ts.turn_role,
+            ts.turn_index, ts.step_index, ts.at, ts.step_type, ts.tool_name,
+            ts.duration_seconds, ts.tokens_input, ts.tokens_output,
+            ts.tokens_cache_read, ts.tokens_cache_write, ts.tokens_reasoning,
+            ts.tokens_total, ts.cost_amount, ts.cost_currency, ts.item_id,
+            ts.extra_json
+        FROM turn_steps ts
+        WHERE EXISTS (
+            SELECT 1 FROM run_items ri
+            WHERE ri.run_id = ts.run_id
+              AND ri.position = ts.item_position
+              AND ri.id6 = ?
+        ) OR EXISTS (
+            SELECT 1 FROM attempts a
+            WHERE a.run_id = ts.run_id
+              AND a.item_position = ts.item_position
+              AND a.id6 = ?
+        )
+        ORDER BY ts.run_id, ts.item_position, ts.attempt_no,
+                 ts.turn_role, ts.turn_index, ts.step_index
+        """,
+        (target_id6, target_id6),
+    ).fetchall()
+
+    outcomes_by_attempt: dict[tuple[str, int, int], list[dict[str, Any]]] = {}
+    for row in outcome_raw_rows:
+        run_id_v = str(row[0])
+        pos_v = int(row[1])
+        att_v = int(row[2])
+        outcome_dict: dict[str, Any] = {
+            "source": "local-run-index",
+            "run_id": run_id_v,
+            "item_position": pos_v,
+            "attempt_no": att_v,
+            "outcome_role": row[3],
+            "disposition": row[4],
+            "summary_digest": row[5],
+            "files_changed": _decode_json_col(row[6]),
+            "tests": _decode_json_col(row[7]),
+            "commits": _decode_json_col(row[8]),
+            "starting_head": row[9],
+            "ending_head": row[10],
+            "pushed": bool(row[11]) if row[11] is not None else None,
+            "verdict": row[12],
+            "corrections_made": row[13],
+            "extra": _decode_json_col(row[14]),
+        }
+        outcomes_by_attempt.setdefault((run_id_v, pos_v, att_v), []).append(
+            outcome_dict
+        )
+
+    steps_by_attempt: dict[tuple[str, int, int], list[dict[str, Any]]] = {}
+    for row in step_raw_rows:
+        run_id_v = str(row[0])
+        pos_v = int(row[1])
+        att_v = int(row[2])
+        step_dict: dict[str, Any] = {
+            "source": "local-run-index",
+            "run_id": run_id_v,
+            "item_position": pos_v,
+            "attempt_no": att_v,
+            "turn_role": row[3],
+            "turn_index": row[4],
+            "step_index": row[5],
+            "at": row[6],
+            "step_type": row[7],
+            "tool_name": row[8],
+            "duration_seconds": row[9],
+            "tokens_input": row[10],
+            "tokens_output": row[11],
+            "tokens_cache_read": row[12],
+            "tokens_cache_write": row[13],
+            "tokens_reasoning": row[14],
+            "tokens_total": row[15],
+            "cost_amount": row[16],
+            "cost_currency": row[17],
+            "item_id": row[18],
+            "extra": _decode_json_col(row[19]),
+        }
+        steps_by_attempt.setdefault((run_id_v, pos_v, att_v), []).append(step_dict)
+
+    attempts_by_item: dict[tuple[str, int], list[dict[str, Any]]] = {}
+    consumed_outcome_keys: set[tuple[str, int, int]] = set()
+    for raw_att in attempt_raw_rows:
+        att_dict = dict(zip(_ATTEMPT_COLUMNS, raw_att))
+        run_id_v = str(att_dict["run_id"])
+        pos_v = int(att_dict["item_position"])
+        att_v = int(att_dict["attempt_no"])
+        key3 = (run_id_v, pos_v, att_v)
+        consumed_outcome_keys.add(key3)
+        att_dict["source"] = "local-run-index"
+        att_dict["tests_run"] = _decode_json_col(att_dict.pop("tests_run_json", None))
+        att_dict["extra"] = _decode_json_col(att_dict.pop("extra_json", None))
+        att_dict["outcomes"] = outcomes_by_attempt.get(key3, [])
+        att_dict["turn_steps"] = steps_by_attempt.get(key3, [])
+        attempts_by_item.setdefault((run_id_v, pos_v), []).append(att_dict)
+
+    questions_by_item: dict[tuple[str, int | None], list[dict[str, Any]]] = {}
+    for row in question_raw_rows:
+        run_id_v = str(row[0])
+        pos_opt = int(row[2]) if row[2] is not None else None
+        q_dict: dict[str, Any] = {
+            "source": "local-run-index",
+            "run_id": run_id_v,
+            "question_id": row[1],
+            "item_position": pos_opt,
+            "id6": row[3],
+            "oq_id": row[4],
+            "action": row[5],
+            "created_at": row[6],
+            "answered_at": row[7],
+            "status": row[8],
+            "gates_verdict": bool(row[9]) if row[9] is not None else None,
+            "fingerprint": row[10],
+            "artifact_hash": row[11],
+            "extra": _decode_json_col(row[12]),
+        }
+        questions_by_item.setdefault((run_id_v, pos_opt), []).append(q_dict)
+
+    local_runs_list: list[dict[str, Any]] = []
+    seen_item_keys: set[tuple[str, int | None]] = set()
+    seen_run_ids: set[str] = set()
+
+    for row in item_rows:
+        run_id_v = str(row[0])
+        pos_v = int(row[1])
+        seen_item_keys.add((run_id_v, pos_v))
+        seen_run_ids.add(run_id_v)
+        item_attempts = attempts_by_item.get((run_id_v, pos_v), [])
+        item_questions = list(questions_by_item.get((run_id_v, pos_v), []))
+        # Attach any run-level questions without item_position for this run once.
+        if (run_id_v, None) in questions_by_item and (
+            run_id_v,
+            None,
+        ) not in seen_item_keys:
+            item_questions.extend(questions_by_item[(run_id_v, None)])
+            seen_item_keys.add((run_id_v, None))
+        orphan_outcomes = [
+            oc
+            for (o_rid, o_pos, o_att), ocs in outcomes_by_attempt.items()
+            if o_rid == run_id_v
+            and o_pos == pos_v
+            and (o_rid, o_pos, o_att) not in consumed_outcome_keys
+            for oc in ocs
+        ]
+        item_entry: dict[str, Any] = {
+            "source": "local-run-index",
+            "run_id": run_id_v,
+            "host": row[15],
+            "driver": row[16],
+            "created_at": row[17],
+            "updated_at": row[18],
+            "terminal": bool(row[19]) if row[19] is not None else None,
+            "item_position": pos_v,
+            "id6": row[2],
+            "artifact_type": row[3],
+            "action": row[4],
+            "initial_status": row[5],
+            "item_status": row[6],
+            "plan_role": row[7],
+            "set_id": row[8],
+            "order_nn": row[9],
+            "from_backlog": row[10],
+            "needs_input": bool(row[11]) if row[11] is not None else None,
+            "run_state_status": row[12],
+            "dependencies": _decode_json_col(row[13]),
+            "extra": _decode_json_col(row[14]),
+            "attempts": item_attempts,
+            "questions": item_questions,
+        }
+        if orphan_outcomes:
+            item_entry["outcomes"] = orphan_outcomes
+        local_runs_list.append(item_entry)
+
+    # Preserve any attempts or questions whose (run_id, item_position) lacked a run_items row.
+    for (run_id_v, pos_v), att_list in sorted(attempts_by_item.items()):
+        if (run_id_v, pos_v) in seen_item_keys:
+            continue
+        seen_item_keys.add((run_id_v, pos_v))
+        seen_run_ids.add(run_id_v)
+        r_meta = conn.execute(
+            "SELECT host, driver, created_at, updated_at, terminal FROM runs WHERE run_id = ?",
+            (run_id_v,),
+        ).fetchone()
+        local_runs_list.append(
+            {
+                "source": "local-run-index",
+                "run_id": run_id_v,
+                "host": r_meta[0] if r_meta else None,
+                "driver": r_meta[1] if r_meta else None,
+                "created_at": r_meta[2] if r_meta else None,
+                "updated_at": r_meta[3] if r_meta else None,
+                "terminal": (
+                    bool(r_meta[4]) if (r_meta and r_meta[4] is not None) else None
+                ),
+                "item_position": pos_v,
+                "id6": target_id6,
+                "attempts": att_list,
+                "questions": list(questions_by_item.get((run_id_v, pos_v), [])),
+            }
+        )
+
+    for (run_id_v, pos_opt), q_list in sorted(
+        questions_by_item.items(),
+        key=lambda kv: (kv[0][0], -1 if kv[0][1] is None else kv[0][1]),
+    ):
+        if (run_id_v, pos_opt) in seen_item_keys:
+            continue
+        seen_item_keys.add((run_id_v, pos_opt))
+        r_meta = conn.execute(
+            "SELECT host, driver, created_at, updated_at, terminal FROM runs WHERE run_id = ?",
+            (run_id_v,),
+        ).fetchone()
+        local_runs_list.append(
+            {
+                "source": "local-run-index",
+                "run_id": run_id_v,
+                "host": r_meta[0] if r_meta else None,
+                "driver": r_meta[1] if r_meta else None,
+                "created_at": r_meta[2] if r_meta else None,
+                "updated_at": r_meta[3] if r_meta else None,
+                "terminal": (
+                    bool(r_meta[4]) if (r_meta and r_meta[4] is not None) else None
+                ),
+                "item_position": pos_opt,
+                "id6": target_id6,
+                "attempts": [],
+                "questions": list(q_list),
+            }
+        )
+
+    # 6. Surface ambiguous (run_id, attempt) joins from tracked events (54kat-nex28 R-06).
+    ambiguous_joins: list[AttemptJoinResult] = []
+    if {"events", "actors"} <= _existing_tables(conn, ("events", "actors")):
+        ev_pairs = conn.execute(
+            """
+            SELECT DISTINCT a.run_id, a.attempt
+            FROM events e
+            JOIN actors a ON e.actor_id = a.actor_id
+            WHERE e.id6 = ? AND a.run_id IS NOT NULL AND a.attempt IS NOT NULL
+            ORDER BY a.run_id, a.attempt
+            """,
+            (target_id6,),
+        ).fetchall()
+        for ev_run_id, ev_attempt in ev_pairs:
+            try:
+                att_int = int(ev_attempt)
+            except (TypeError, ValueError):
+                continue
+            join_res = join_event_attempt(
+                conn,
+                str(ev_run_id),
+                att_int,
+                id6=target_id6,
+                runs_root=coverage.runs_root,
+                incomplete_runs=coverage.incomplete_runs,
+            )
+            if join_res.ambiguous:
+                ambiguous_joins.append(join_res)
+
+    # 7. Read sibling spec 34yef-mak44 tracked execution tables when present (54kat-nex28 R-10).
+    tracked_execution: dict[str, tuple[dict[str, Any], ...]] = {}
+    if include_tracked:
+        present_tracked = _existing_tables(
+            conn, ("turns", "turn_items", "changed_paths", "plan_items")
+        )
+        for table_name, sql in _TRACKED_EXECUTION_QUERIES:
+            if table_name not in present_tracked:
+                continue
+            cur = conn.execute(sql, (target_id6,))
+            col_names = [desc[0] for desc in (cur.description or ())]
+            tagged_rows: list[dict[str, Any]] = []
+            for raw_row in cur.fetchall():
+                row_dict = dict(zip(col_names, raw_row))
+                if "source" in row_dict and row_dict["source"] != "tracked":
+                    row_dict["record_source"] = row_dict["source"]
+                row_dict["source"] = "tracked"
+                tagged_rows.append(row_dict)
+            if tagged_rows:
+                tracked_execution[table_name] = tuple(tagged_rows)
+
+    return ArtifactRunsResult(
+        id6=target_id6,
+        coverage=coverage,
+        local_runs=tuple(local_runs_list),
+        ambiguous_joins=tuple(ambiguous_joins),
+        tracked_execution=tracked_execution,
+    )
+
+
+def query_artifacts_run_summary(
+    conn: sqlite3.Connection,
+    id6s: Sequence[str],
+    repo_root: Path | str,
+    *,
+    runs_root: Path | str | None = None,
+    refresh: bool = True,
+    incomplete_runs: Sequence[IncompleteRun | Mapping[str, Any]] = (),
+) -> ArtifactsRunSummary:
+    """Return per-id6 local run/attempt counts plus one shared RunCoverage envelope."""
+    if refresh:
+        refresh_res = refresh_run_index(conn, repo_root, runs_root=runs_root)
+        coverage = read_run_coverage(
+            conn,
+            repo_root,
+            runs_root=runs_root,
+            incomplete_runs=refresh_res.incomplete_runs,
+        )
+    else:
+        coverage = read_run_coverage(
+            conn,
+            repo_root,
+            runs_root=runs_root,
+            incomplete_runs=incomplete_runs,
+        )
+
+    unique_ids: list[str] = []
+    seen_ids: set[str] = set()
+    for raw_id in id6s:
+        norm = _normalize_query_id6(str(raw_id))
+        if norm and norm not in seen_ids:
+            seen_ids.add(norm)
+            unique_ids.append(norm)
+
+    if not unique_ids:
+        return ArtifactsRunSummary(coverage=coverage, by_id6={})
+
+    by_id6: dict[str, dict[str, Any]] = {
+        art_id: {
+            "local_run_count": 0,
+            "local_attempt_count": 0,
+            "source": "local-run-index",
+        }
+        for art_id in unique_ids
+    }
+
+    chunk_size = 400
+    for idx in range(0, len(unique_ids), chunk_size):
+        chunk = unique_ids[idx : idx + chunk_size]
+        placeholders = ", ".join("?" for _ in chunk)
+        run_counts = conn.execute(
+            f"""
+            SELECT id6, COUNT(DISTINCT run_id) FROM (
+                SELECT id6, run_id FROM run_items WHERE id6 IN ({placeholders})
+                UNION
+                SELECT id6, run_id FROM attempts WHERE id6 IN ({placeholders})
+            ) GROUP BY id6
+            """,
+            (*chunk, *chunk),
+        ).fetchall()
+        for art_id, cnt in run_counts:
+            key = str(art_id)
+            if key in by_id6:
+                by_id6[key]["local_run_count"] = int(cnt or 0)
+
+        att_counts = conn.execute(
+            f"SELECT id6, COUNT(*) FROM attempts WHERE id6 IN ({placeholders}) GROUP BY id6",
+            tuple(chunk),
+        ).fetchall()
+        for art_id, cnt in att_counts:
+            key = str(art_id)
+            if key in by_id6:
+                by_id6[key]["local_attempt_count"] = int(cnt or 0)
+
+    return ArtifactsRunSummary(coverage=coverage, by_id6=by_id6)

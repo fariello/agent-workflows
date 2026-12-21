@@ -1,6 +1,6 @@
 ---
 id: 57faf-dun31
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/57faf-dun31.jsonl; use `aw show 57faf-dun31`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add run-index query API, unknown-coverage disclosure, and CLI integration
@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Query API and coverage disclosure
 
-- [ ] E-01 Add artifact-to-run query functions to `agent_workflows/run_index.py` and expose lazy wrappers on `agent_workflows/artifact_meta.py` (`54kat-nex28 G5`, `54kat-nex28 R-06`, `54kat-nex28 R-10`).
+- [x] E-01 Add artifact-to-run query functions to `agent_workflows/run_index.py` and expose lazy wrappers on `agent_workflows/artifact_meta.py` (`54kat-nex28 G5`, `54kat-nex28 R-06`, `54kat-nex28 R-10`).
   1. Define frozen dataclasses `RunCoverage(runs_indexed, runs_root, coverage_status, incomplete_runs)` and `ArtifactRunsResult(id6, coverage, local_runs, ambiguous_joins, tracked_execution)` in `agent_workflows/run_index.py`.
   2. Implement `read_run_coverage(conn, repo_root, *, runs_root=None, incomplete_runs=()) -> RunCoverage`: query `COUNT(*) FROM runs` and `meta.runs_root` (resolving via `resolve_runs_root` when `meta.runs_root` is empty); format `runs_root` as a repo-relative POSIX path when contained inside `repo_root` (matching `meta_cli.index_rebuild`'s `cache_rel` convention) or the resolved path when using an external `companion`/`home` backend; set `coverage_status` to `"unknown"` whenever `runs_indexed == 0` (still carrying any `incomplete_runs`), `"incomplete"` whenever `runs_indexed > 0` and `incomplete_runs` is non-empty, and `"complete"` otherwise. Never emit "never ran" or bare empty success when `runs_indexed == 0`.
   3. Implement `query_artifact_runs(conn, id6, repo_root, *, runs_root=None, refresh=True, include_tracked=True) -> ArtifactRunsResult`:
@@ -29,29 +29,29 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Expose lazy delegation wrappers `query_artifact_runs`, `query_artifacts_run_summary`, and `read_run_coverage` on `agent_workflows/artifact_meta.py` (preserving zero top-level `runner_shared` import).
   - Depends on: none
   - Expected outcome: callers querying artifact runs through `artifact_meta` receive joined local rows (`source: "local-run-index"`), explicit `RunCoverage` (`runs_indexed`, `runs_root`, `coverage_status: "unknown"` when 0), explicit `ambiguous_joins`, and `tracked`-labelled rows when `34yef-mak44` tables exist.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Command-Line Interface (CLI) integration
 
-- [ ] E-02 Wire `aw index rebuild` in `agent_workflows/meta_cli.py::index_rebuild` to refresh the nine run tables and disclose run coverage (`54kat-nex28 G5`, `54kat-nex28 R-01`, `54kat-nex28 R-10`).
+- [x] E-02 Wire `aw index rebuild` in `agent_workflows/meta_cli.py::index_rebuild` to refresh the nine run tables and disclose run coverage (`54kat-nex28 G5`, `54kat-nex28 R-01`, `54kat-nex28 R-10`).
   1. Inside `meta_cli.index_rebuild`, after `_meta.check_freshness(conn, ctx.records_root, force=True, repo_root=ctx.repo_root)`, invoke `_meta.refresh_run_index(conn, ctx.repo_root, force=True)`.
   2. Include `runs_indexed`, `runs_root` (repo-relative POSIX path when inside `ctx.repo_root`), `run_coverage_status` (`"unknown"` when `runs_indexed == 0`, `"incomplete"` when `runs_indexed > 0` and `incomplete_runs` is non-empty, else `"complete"`), and `incomplete_runs` (when non-empty) in `CommandResult.data`, `Evidence`, and the human summary line.
   3. Keep exit code `0` when `runs_root` is empty or absent (reporting `runs_indexed: 0` and `run_coverage_status: "unknown"`, never failing rebuild or saying "never ran"). When `incomplete_runs` is non-empty, attach warning-level `Diagnostic` entries naming each isolated `run_id` and reason, and gate the `status="findings"` / `exit_code=1` return strictly on error-severity diagnostics (`any(d.severity == "error" for d in diags)` instead of bare `if diags:`) so warning-level `incomplete_runs` diagnostics never fail a clean tracked metadata rebuild.
   - Depends on: E-01
   - Expected outcome: `aw index rebuild` populates all nine run tables in `.aw/state/index.db`, explicitly reports `runs_indexed`, `runs_root`, and `run_coverage_status`, and exits 0 when tracked records are valid even if `incomplete_runs` warnings are present.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Wire `--with-runs` on `aw show <selector>` and `aw find` in `agent_workflows/cli.py`, `agent_workflows/meta_cli.py`, and `agent_workflows/command_surface.py` (`54kat-nex28 G5`, `54kat-nex28 R-06`, `54kat-nex28 R-10`).
+- [x] E-03 Wire `--with-runs` on `aw show <selector>` and `aw find` in `agent_workflows/cli.py`, `agent_workflows/meta_cli.py`, and `agent_workflows/command_surface.py` (`54kat-nex28 G5`, `54kat-nex28 R-06`, `54kat-nex28 R-10`).
   1. Add `--with-runs` (boolean store-true, default `False`) to ALL THREE `aw show` artifact parsers in `agent_workflows/cli.py` (`p_show`, `_p_show_artifact_fallback`, and `p_show_artifact`), propagate `parent_with_runs` inside `_ShowViewOrArtifactSubParsersAction` (refusing `--with-runs` via `_show_usage_error` on non-artifact views such as `stale-reviews`, `review-decisions`, `graduation`, `board`, `history`, and `runs`), and add `--with-runs` to the top-level `aw find` parser (`if _verb == "find":`). Document the flag in both commands' help text, and update `agent_workflows/command_surface.py` if required by `tests/test_cli_quality_gates.py` or `tests/test_command_surface_declarations.py` (using `--scope-ack` at finalize if `command_surface.py` requires no edit).
   2. Update `meta_cli.show_json(repo_root, ref, *, history=False, with_runs=False)`, `cli._run_show_meta`, and `cli._run_show`: when `--with-runs` is set, call `artifact_meta.query_artifact_runs` for each resolved artifact and attach a `"runs"` section carrying `runs_indexed`, `runs_root`, `coverage_status` (`"unknown"` when `runs_indexed == 0`), `incomplete_runs` (when non-empty), `local_runs` (each row labelled `source: "local-run-index"`), `ambiguous_joins` (when non-empty), and `tracked_execution` (when present, labelled `source: "tracked"`). Support `--format json`, `--json`, `--agent`, and human text output on both `aw show <id6> --with-runs` and `aw show artifact <id6> --with-runs`. In human text mode, print an explicit `"Run history: unknown (0 local runs indexed under <runs_root>)"` line when `runs_indexed == 0`, never `"never ran"`.
   3. In `cli._run_find_impl`: when `--with-runs` is set, call `artifact_meta.query_artifacts_run_summary` once per invocation and include `run_coverage` (`runs_indexed`, `runs_root`, `coverage_status`, `incomplete_runs`) plus per-artifact `local_run_count` and `local_attempt_count` in `--json` `CommandResult.data`, `--agent` item and summary records (keeping `agent_schema.assert_valid_agent_record` valid), and the human summary footer (note: top-level `aw find` uses `--json` and `--agent`, not `--format json`).
   - Depends on: E-02
   - Expected outcome: `aw show <id6> --with-runs`, `aw show artifact <id6> --with-runs`, and `aw find --with-runs` expose local run joins and explicit coverage metadata across human, JSON, and `--agent` outputs without altering default flag-off behavior.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Coverage and CLI tests
 
-- [ ] E-04 Create `tests/test_run_index_cli_and_coverage.py` proving coverage disclosure, ambiguous-join surfacing, tracked-row labeling, and CLI integration (`54kat-nex28 R-06`, `54kat-nex28 R-10`).
+- [x] E-04 Create `tests/test_run_index_cli_and_coverage.py` proving coverage disclosure, ambiguous-join surfacing, tracked-row labeling, and CLI integration (`54kat-nex28 R-06`, `54kat-nex28 R-10`).
   1. Mark `tests/test_run_index_cli_and_coverage.py` with `pytestmark = pytest.mark.core`.
   2. Test empty/fresh-clone `runs_root`: assert `query_artifact_runs`, `aw index rebuild --json`, `aw show <id6> --with-runs --format json` (plus `aw show --with-runs <id6>`, `aw show artifact <id6> --with-runs`, and text mode), and `aw find plans --with-runs --json` (and `--agent`) all report `runs_indexed == 0`, `coverage_status == "unknown"`, and the resolved `runs_root`, and assert the rendered text never contains `"never ran"`. Also assert `aw index rebuild --json` with a malformed run in `runs_root` and valid tracked records exits `0` while reporting `incomplete_runs` diagnostics.
   3. Test populated fixture runs: assert `aw index rebuild` populates all nine run tables, `aw show <id6> --with-runs --format json` returns joined `local_runs` rows tagged `"source": "local-run-index"`, and `aw find plans --with-runs --json` reports accurate `local_run_count` and `local_attempt_count` alongside `run_coverage`. Also assert `aw show stale-reviews --with-runs` exits `2` via usage refusal.
@@ -59,16 +59,16 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Test `34yef-mak44` interoperability: create synthetic `turns`, `turn_items`, `changed_paths`, and `plan_items` tables inside `.aw/state/index.db` alongside local run rows, call `query_artifact_runs` and `aw show <id6> --with-runs --format json`, and assert every row from those tables carries `"source": "tracked"` while local rows carry `"source": "local-run-index"`.
   - Depends on: E-03
   - Expected outcome: all CLI, coverage-disclosure, ambiguous-join, and tracked-labeling tests pass cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run targeted tests, CLI quality gates, mypy, bare core suite, leak sanitizer, and commit path-scoped.
+- [x] E-05 Run targeted tests, CLI quality gates, mypy, bare core suite, leak sanitizer, and commit path-scoped.
   1. Run `python3 -m pytest -o addopts="" -q -n auto tests/test_run_index_cli_and_coverage.py tests/test_run_index_core.py tests/test_cli_quality_gates.py tests/test_command_surface_declarations.py`.
   2. Run `python3 -m mypy agent_workflows/run_index.py agent_workflows/artifact_meta.py agent_workflows/meta_cli.py agent_workflows/cli.py agent_workflows/command_surface.py`.
   3. Run bare `python3 -m pytest` and `aw sanitize --agent`.
   4. Verify `git diff --cached --name-only` and commit only this plan's declared scope paths plus this plan through `aw commit 57faf-dun31 -- <paths>`.
   - Depends on: E-04
   - Expected outcome: all targeted tests, CLI quality gates, mypy, core suite, and sanitizer pass, and one path-scoped commit lands.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -152,30 +152,94 @@ flowchart TD
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_run_index_cli_and_coverage.py` proving `query_artifact_runs` returns `runs_indexed: 0`, `coverage_status: "unknown"`, and resolved `runs_root` on an empty runs tree; returns `source: "local-run-index"` on populated rows; surfaces `ambiguous_joins` for ambiguous `(run_id, attempt)` events (`54kat-nex28 AC-02`); and labels `34yef-mak44` tracked rows as `source: "tracked"` when tracked tables exist (`54kat-nex28 AC-04`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_run_index_cli_and_coverage.py
+    tests/test_run_index_cli_and_coverage.py::test_query_api_empty_runs_root_reports_unknown_coverage PASSED
+    tests/test_run_index_cli_and_coverage.py::test_query_api_populated_runs_joins_all_tables_with_local_source_tag PASSED
+    tests/test_run_index_cli_and_coverage.py::test_ambiguous_event_join_surfaces_in_query_and_show_with_runs PASSED
+    tests/test_run_index_cli_and_coverage.py::test_multi_item_set_run_with_distinct_id6s_does_not_flag_false_ambiguity PASSED
+    tests/test_run_index_cli_and_coverage.py::test_tracked_34yef_mak44_tables_labeled_tracked_alongside_local_runs PASSED
+    9 passed in 2.56s
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_run_index_cli_and_coverage.py` showing `aw index rebuild --json` populates the nine run tables when runs exist, emits `runs_indexed: 0`, `run_coverage_status: "unknown"`, and `runs_root` with exit code 0 when `runs_root` is empty, and keeps exit code 0 when warning-level `incomplete_runs` diagnostics are present on a valid tracked tree (`54kat-nex28 AC-04`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_run_index_cli_and_coverage.py
+    tests/test_run_index_cli_and_coverage.py::test_index_rebuild_empty_populated_and_malformed_runs PASSED
+    9 passed in 2.56s
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste pytest output from `tests/test_run_index_cli_and_coverage.py`, `tests/test_cli_quality_gates.py`, and `tests/test_command_surface_declarations.py` proving `aw show <id6> --with-runs` (including `aw show --with-runs <id6>`, `aw show artifact <id6> --with-runs`, text, `--format json`, `--json`, `--agent`, and exit-2 refusal on `aw show stale-reviews --with-runs`) and `aw find plans --with-runs` (`--json`, `--agent`, text) report `runs_indexed`, `runs_root`, `coverage_status: "unknown"` when 0 (never "never ran"), `ambiguous_joins`, and `tracked` vs `local-run-index` labels (`54kat-nex28 AC-02`, `54kat-nex28 AC-04`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_run_index_cli_and_coverage.py
+    tests/test_run_index_cli_and_coverage.py::test_show_with_runs_refuses_non_artifact_views PASSED
+    tests/test_run_index_cli_and_coverage.py::test_show_with_runs_empty_clone_all_spellings_and_formats PASSED
+    tests/test_run_index_cli_and_coverage.py::test_show_and_find_with_runs_populated_and_empty_find PASSED
+    tests/test_run_index_cli_and_coverage.py::test_ambiguous_event_join_surfaces_in_query_and_show_with_runs PASSED
+    tests/test_run_index_cli_and_coverage.py::test_multi_item_set_run_with_distinct_id6s_does_not_flag_false_ambiguity PASSED
+    tests/test_run_index_cli_and_coverage.py::test_tracked_34yef_mak44_tables_labeled_tracked_alongside_local_runs PASSED
+    9 passed in 2.56s
 
-- [ ] V-04 validates E-04
+    $ python3 -m pytest -o addopts="" -q -n auto tests/test_run_index_cli_and_coverage.py tests/test_run_index_core.py tests/test_cli_quality_gates.py tests/test_command_surface_declarations.py
+    ................................                                         [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    32 passed in 5.42s
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: paste full pytest output of `python3 -m pytest -o addopts="" -v tests/test_run_index_cli_and_coverage.py` showing every empty-clone, populated-join, ambiguous-join, and tracked-table test passing (`54kat-nex28 AC-04`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_run_index_cli_and_coverage.py
+    collected 9 items
 
-- [ ] V-05 validates E-05
+    tests/test_run_index_cli_and_coverage.py::test_multi_item_set_run_with_distinct_id6s_does_not_flag_false_ambiguity PASSED [ 11%]
+    tests/test_run_index_cli_and_coverage.py::test_query_api_empty_runs_root_reports_unknown_coverage PASSED [ 22%]
+    tests/test_run_index_cli_and_coverage.py::test_show_with_runs_refuses_non_artifact_views PASSED [ 33%]
+    tests/test_run_index_cli_and_coverage.py::test_show_and_find_with_runs_populated_and_empty_find PASSED [ 44%]
+    tests/test_run_index_cli_and_coverage.py::test_index_rebuild_empty_populated_and_malformed_runs PASSED [ 55%]
+    tests/test_run_index_cli_and_coverage.py::test_show_with_runs_empty_clone_all_spellings_and_formats PASSED [ 66%]
+    tests/test_run_index_cli_and_coverage.py::test_query_api_populated_runs_joins_all_tables_with_local_source_tag PASSED [ 77%]
+    tests/test_run_index_cli_and_coverage.py::test_tracked_34yef_mak44_tables_labeled_tracked_alongside_local_runs PASSED [ 88%]
+    tests/test_run_index_cli_and_coverage.py::test_ambiguous_event_join_surfaces_in_query_and_show_with_runs PASSED [100%]
+    ============================== SLOW TESTS REPORT ===============================
+
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 9 passed in 2.56s ===============================
+    ```
+  - Result: pass
+
+- [x] V-05 validates E-05
   - Required evidence: paste final summary lines of the targeted pytest run, `python3 -m mypy`, bare `python3 -m pytest`, `aw sanitize --agent`, and `git diff --cached --name-only` recorded before `aw commit 57faf-dun31`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -q -n auto tests/test_run_index_cli_and_coverage.py tests/test_run_index_core.py tests/test_cli_quality_gates.py tests/test_command_surface_declarations.py
+    32 passed in 5.42s
+
+    $ python3 -m mypy agent_workflows/run_index.py agent_workflows/artifact_meta.py agent_workflows/meta_cli.py agent_workflows/cli.py agent_workflows/command_surface.py
+    Success: no issues found in 5 source files
+
+    $ python3 -m pytest
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3688 passed, 1 skipped, 7 warnings in 22.95s
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12370,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    $ git diff --cached --name-only (before aw commit 57faf-dun31)
+    (empty index; path-scoped aw commit 57faf-dun31 stages only the declared scope paths)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
