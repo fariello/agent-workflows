@@ -1945,6 +1945,8 @@ def review_staleness_from_texts(
     *,
     reviewed_scope_paths: Any = None,
     current_scope_paths: Any = None,
+    reviewed_state: Any = None,
+    current_state: Any = None,
 ) -> Optional[ReviewStaleness]:
     """Determine whether review may be stale by comparing reviewed blob to current text.
 
@@ -1953,6 +1955,8 @@ def review_staleness_from_texts(
         in reviewed_text and reads `Status: resolved` in current_text;
     (b) substantive-edit: `ipd_lifecycle.frozen_region_digest` differs between reviewed and current,
         or normalized non-grandfathered `reviewed_scope_paths` and `current_scope_paths` differ.
+        Each side's digest is computed with that side's metadata state (`reviewed_state` and
+        `current_state`), because a migrated plan's `Scope-Paths` exist only in its metadata log.
 
     Returns None when neither reason holds.
     """
@@ -1963,7 +1967,12 @@ def review_staleness_from_texts(
         if not rev_gf and not cur_gf and rev_norm != cur_norm:
             scope_paths_differ = True
 
-    if reviewed_text == current_text and not scope_paths_differ:
+    states_may_differ = reviewed_state is not current_state
+    if (
+        reviewed_text == current_text
+        and not scope_paths_differ
+        and not states_may_differ
+    ):
         return None
     reviewed_oqs = _extract_oq_states(reviewed_text)
     current_oqs = _extract_oq_states(current_text)
@@ -1978,11 +1987,11 @@ def review_staleness_from_texts(
     from agent_workflows import ipd_lifecycle as _lifecycle
 
     substantive_edit = scope_paths_differ
-    if not substantive_edit and reviewed_text != current_text:
+    if not substantive_edit and (reviewed_text != current_text or states_may_differ):
         try:
             if _lifecycle.frozen_region_digest(
-                reviewed_text
-            ) != _lifecycle.frozen_region_digest(current_text):
+                reviewed_text, state=reviewed_state
+            ) != _lifecycle.frozen_region_digest(current_text, state=current_state):
                 substantive_edit = True
         except Exception:
             pass
@@ -2209,22 +2218,34 @@ def _parse_baseline_candidates_git_log(
     stdout: str,
     candidate_map: Mapping[str, "_StalenessEvalTarget"],
     log_rel_to_plan: Mapping[str, str],
-) -> Tuple[Dict[str, str], Dict[str, List[str]]]:
+) -> Tuple[Dict[str, str], Dict[str, List[str]], Dict[str, List[str]]]:
     """Walk one subject-agnostic ``git log`` to collect each plan's baseline candidates.
 
-    For each plan in ``candidate_map``:
+    Collects all paths touched by each commit before classifying plans in that commit so a
+    commit touching both a plan file and its companion metadata log is never misclassified as
+    a plan-only commit. For each plan in ``candidate_map``:
       - Records the newest commit touching the plan or its companion log whose subject starts
         with ``plan-review:`` in ``plan_review_commits[rel]``.
       - Records strictly newer commits (in newest-first order) that modified ``target.log_rel``
         (or ``rel`` for legacy plans where ``target.log_rel is None``) in
         ``approval_candidates[rel]``.
+      - For plans whose ``target.log_rel`` is set, records non-``plan-review:`` commits newer
+        than the latest ``plan-review:`` commit that modified ``rel`` without modifying
+        ``target.log_rel`` in ``legacy_candidates[rel]`` (newest-first). When at least one
+        ``target.log_rel`` commit was collected, keeps only plan-only commits strictly older
+        than the oldest collected ``target.log_rel`` commit. When no ``target.log_rel`` commit
+        was collected, drops plan-only commits if the ``plan-review:`` commit itself touched
+        ``target.log_rel``, and keeps them otherwise so an uncommitted migration can still find
+        a pre-migration approval.
       - Stops collecting for a plan once its latest ``plan-review:`` commit is seen, and stops
         the walk early once every candidate plan has found one.
-      - Discards collected approval commits for any plan with no ``plan-review:`` commit in its
-        history (an approval never creates a baseline on its own).
+      - Discards collected approval and legacy commits for any plan with no ``plan-review:``
+        commit in its history (an approval never creates a baseline on its own).
     """
     plan_review_commits: Dict[str, str] = {}
     approval_candidates: Dict[str, List[str]] = {}
+    legacy_candidates: Dict[str, List[str]] = {}
+    pr_touched_log: Set[str] = set()
     target_count = len(candidate_map)
     for section in stdout.split("\x01")[1:]:
         lines = section.splitlines()
@@ -2235,37 +2256,47 @@ def _parse_baseline_candidates_git_log(
             continue
         sha, subject = header.split("\x00", 1)
         is_plan_review = subject.startswith("plan-review:")
-        seen_in_commit: Set[str] = set()
-        for raw_line in lines[1:]:
-            f = raw_line.strip()
-            if not f:
+        touched_paths: Set[str] = {
+            raw_line.strip() for raw_line in lines[1:] if raw_line.strip()
+        }
+        touched_plans: Set[str] = set()
+        for f in touched_paths:
+            if f in candidate_map:
+                touched_plans.add(f)
+            elif f in log_rel_to_plan:
+                touched_plans.add(log_rel_to_plan[f])
+        for target_rel in touched_plans:
+            if target_rel in plan_review_commits:
                 continue
+            target = candidate_map[target_rel]
             if is_plan_review:
-                target_rel = f if f in candidate_map else log_rel_to_plan.get(f)
-                if target_rel and target_rel not in plan_review_commits:
-                    plan_review_commits[target_rel] = sha
-            else:
-                target_rel = None
-                if f in log_rel_to_plan:
-                    target_rel = log_rel_to_plan[f]
-                elif f in candidate_map and candidate_map[f].log_rel is None:
-                    target_rel = f
-                if (
-                    target_rel
-                    and target_rel not in plan_review_commits
-                    and target_rel not in seen_in_commit
-                ):
-                    seen_in_commit.add(target_rel)
-                    approval_candidates.setdefault(target_rel, []).append(sha)
+                plan_review_commits[target_rel] = sha
+                if target.log_rel is not None and target.log_rel in touched_paths:
+                    pr_touched_log.add(target_rel)
+            elif target.log_rel is None:
+                approval_candidates.setdefault(target_rel, []).append(sha)
+            elif target.log_rel in touched_paths:
+                approval_candidates.setdefault(target_rel, []).append(sha)
+                # Keep only plan-only commits strictly older than the oldest log commit.
+                legacy_candidates.pop(target_rel, None)
+            elif target_rel in touched_paths:
+                legacy_candidates.setdefault(target_rel, []).append(sha)
         if len(plan_review_commits) == target_count:
             break
-    # Discard approval commits for plans with no plan-review: commit in history.
+    # Discard candidate commits for plans with no plan-review: commit in history.
     filtered_approvals = {
         rel: shas
         for rel, shas in approval_candidates.items()
         if rel in plan_review_commits
     }
-    return plan_review_commits, filtered_approvals
+    filtered_legacy = {
+        rel: shas
+        for rel, shas in legacy_candidates.items()
+        if rel in plan_review_commits
+        and shas
+        and (rel in filtered_approvals or rel not in pr_touched_log)
+    }
+    return plan_review_commits, filtered_approvals, filtered_legacy
 
 
 def _batch_read_git_blobs(
@@ -2481,11 +2512,17 @@ def review_staleness_index(
       (b) any strictly newer committed ``--by-human`` approval or same-status re-affirmation
           commit (subject-agnostic: for metadata-v2 plans, a commit modifying the companion log
           whose replayed status is ``approved`` and whose final ``append`` group carries
-          ``"by_human": True`` with ``transition(to="approved")`` or ``note``; for legacy
-          bullet-format plans, a commit modifying the plan whose status is ``approved`` and whose
-          newest ``## Workflow history`` record matches ``approved|same-status (...--by-human...)``).
-    A plan with no ``plan-review:`` commit in its history stays silent (an approval alone never
-    creates a baseline), and an uncommitted approval does not clear staleness until committed.
+          ``"by_human": True`` with ``transition(to="approved")`` or ``note``, or a pre-log
+          commit committed before the plan had a metadata log whose legacy plan text has status
+          ``approved`` and a newest ``## Workflow history`` record matching
+          ``approved|same-status (...--by-human...)``; for legacy bullet-format plans, a commit
+          modifying the plan with that legacy history record).
+    Each comparison passes both the baseline's metadata state (or ``None`` when the baseline
+    predates the metadata log) and the plan's current metadata state into
+    :func:`review_staleness_from_texts`, so a metadata migration alone never reports a
+    substantive edit. A plan with no ``plan-review:`` commit in its history stays silent (an
+    approval alone never creates a baseline), and an uncommitted approval does not clear
+    staleness until committed.
 
     Keys both in-memory ``_STALENESS_CACHE`` and SQLite ``review_staleness_cache`` by
     ``(head_sha, plan_mtime_ns, plan_size, log_mtime_ns, log_size)`` so warm hits perform zero
@@ -2979,7 +3016,7 @@ def review_staleness_index(
                 if proc.returncode != 0:
                     continue
 
-                plan_review_commits, approval_candidates = (
+                plan_review_commits, approval_candidates, legacy_candidates = (
                     _parse_baseline_candidates_git_log(
                         proc.stdout, candidate_map, log_rel_to_plan
                     )
@@ -3013,6 +3050,10 @@ def review_staleness_index(
                         blob_specs.append((cand_sha, rel))
                         if target.log_rel is not None:
                             blob_specs.append((cand_sha, target.log_rel))
+                    for cand_sha in legacy_candidates.get(rel, ()):
+                        blob_specs.append((cand_sha, rel))
+                        if target.log_rel is not None:
+                            blob_specs.append((cand_sha, target.log_rel))
 
                 blobs = _batch_read_git_blobs(git_root_res, blob_specs)
                 if blobs is None:
@@ -3024,6 +3065,7 @@ def review_staleness_index(
                     reviewed_text: Optional[str] = None
                     rev_sp: Any = None
                     cur_sp: Any = None
+                    rev_state: Any = None
                     approved_baseline_found = False
 
                     if target.log_rel is not None and target.log_id6 is not None:
@@ -3046,8 +3088,48 @@ def review_staleness_index(
                                     cur_sp = (target.cur_log_state.fields or {}).get(
                                         "scope_paths"
                                     )
+                                rev_state = apprv_state
                                 approved_baseline_found = True
                                 break
+                        if not approved_baseline_found and legacy_candidates.get(rel):
+                            prev_newest = _newest_legacy_history_record(
+                                blobs.get((pr_sha, rel))
+                            )
+                            for cand_sha in reversed(legacy_candidates.get(rel, ())):
+                                if blobs.get((cand_sha, target.log_rel)) is not None:
+                                    continue
+                                cand_text = blobs.get((cand_sha, rel))
+                                if cand_text is None:
+                                    continue
+                                cand_newest = _newest_legacy_history_record(cand_text)
+                                if (
+                                    cand_newest != prev_newest
+                                    and _qualifying_human_approval_from_legacy_blob(
+                                        cand_text, newest_record=cand_newest
+                                    )
+                                ):
+                                    baseline_sha = cand_sha
+                                    reviewed_text = cand_text
+                                    approved_baseline_found = True
+                                prev_newest = cand_newest
+                            if approved_baseline_found and reviewed_text is not None:
+                                try:
+                                    rev_sp = (
+                                        _meta.read_text(
+                                            reviewed_text, record_type="ipd"
+                                        ).fields
+                                        or {}
+                                    ).get("scope_paths")
+                                except Exception:
+                                    rev_sp = None
+                                cur_sp = (
+                                    (target.cur_log_state.fields or {}).get(
+                                        "scope_paths"
+                                    )
+                                    if target.cur_log_state is not None
+                                    else None
+                                )
+                                rev_state = None
                     elif target.log_rel is None:
                         prev_newest = _newest_legacy_history_record(
                             blobs.get((pr_sha, rel))
@@ -3102,9 +3184,11 @@ def review_staleness_index(
                                     cur_sp = (target.cur_log_state.fields or {}).get(
                                         "scope_paths"
                                     )
+                                    rev_state = pr_state
                                 except Exception:
                                     rev_sp = None
                                     cur_sp = None
+                                    rev_state = None
                             else:
                                 try:
                                     rev_res = _meta.read_at(
@@ -3124,9 +3208,11 @@ def review_staleness_index(
                                         cur_sp = (
                                             target.cur_log_state.fields or {}
                                         ).get("scope_paths")
+                                        rev_state = rev_res.state
                                 except Exception:
                                     rev_sp = None
                                     cur_sp = None
+                                    rev_state = None
 
                     if reviewed_text is None:
                         _STALENESS_CACHE[target.cache_key] = None
@@ -3149,6 +3235,8 @@ def review_staleness_index(
                         baseline_sha,
                         reviewed_scope_paths=rev_sp,
                         current_scope_paths=cur_sp,
+                        reviewed_state=rev_state,
+                        current_state=target.cur_log_state,
                     )
                     _STALENESS_CACHE[target.cache_key] = stale
                     if stale is not None:
