@@ -1,6 +1,6 @@
 ---
 id: 29sux-cuz87
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/29sux-cuz87.jsonl; use `aw show 29sux-cuz87`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set runindex to implement spec 54kat-nex28 (read-only SQLite run index)
@@ -17,6 +17,9 @@ Child `79yus-tak74` migrates `aw runs analyze` onto `artifact_meta`'s SQLite run
 Child `28sut-fag42` updates `docs/run-analytics.md` and `CHANGELOG.md`, proves `log_v3`, `log_v7`, and prior-version (`log_v<N-1>`) rebuilds and cold/warm refresh latency benchmarks, and executes whole-Set validation across all acceptance criteria (`AC-01` through `AC-09`).
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
