@@ -1,6 +1,6 @@
 ---
 id: 54kat-nex28
-status: implementing
+status: implemented
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/54kat-nex28.jsonl; use `aw show 54kat-nex28`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Run index: read-only cache of local run records
