@@ -16,11 +16,11 @@ Instruction bytes measured with `wc -c` over the files named in each tier's chec
 
 | Tier | Checklist files | Measured bytes | Delta vs pre-change (48,108 bytes) |
 |---|---|---|---|
-| `simple` (without R3) | `_kernel.md`, `p-proofread.md`, `t-tier.md`, `q-quick-risk.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 37,369 | -10,739 bytes (-22.3%) |
-| `simple` (with R3 short) | `_kernel.md`, `p-proofread.md`, `t-tier.md`, `q-quick-risk.md`, `r3-security.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 38,568 | -9,540 bytes (-19.8%) |
-| `standard` | `_kernel.md`, `p-proofread.md`, `t-tier.md`, `r1-references.md`, `r2-executability.md`, `r3-security.md`, `r4-engineering.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 55,590 | +7,482 bytes (+15.6%) |
-| `complex` | `_kernel.md`, `p-proofread.md`, `t-tier.md`, `r1-references.md`, `r2-executability.md`, `r3-security.md`, `r4-engineering.md`, `r5-personas.md`, `r6-decomposition.md`, `r7-cross-plan.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 57,923 | +9,815 bytes (+20.4%) |
-| `orchestrator` | `_kernel.md`, `p-proofread.md`, `r1-references.md`, `r2-executability.md`, `r7-cross-plan.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 49,767 | +1,659 bytes (+3.4%) |
+| `simple` (without R3) | `_kernel.md`, `p-proofread.md`, `t-tier.md`, `q-quick-risk.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 41,559 | -6,549 bytes (-13.6%) |
+| `simple` (with R3 short) | `_kernel.md`, `p-proofread.md`, `t-tier.md`, `q-quick-risk.md`, `r3-security.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 42,758 | -5,350 bytes (-11.1%) |
+| `standard` | `_kernel.md`, `p-proofread.md`, `t-tier.md`, `r1-references.md`, `r2-executability.md`, `r3-security.md`, `r4-engineering.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 61,171 | +13,063 bytes (+27.2%) |
+| `complex` | `_kernel.md`, `p-proofread.md`, `t-tier.md`, `r1-references.md`, `r2-executability.md`, `r3-security.md`, `r4-engineering.md`, `r5-personas.md`, `r6-decomposition.md`, `r7-cross-plan.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 64,569 | +16,461 bytes (+34.2%) |
+| `orchestrator` | `_kernel.md`, `p-proofread.md`, `r1-references.md`, `r2-executability.md`, `r7-cross-plan.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 55,334 | +7,226 bytes (+15.0%) |
 
 ## Old-to-new section map
 

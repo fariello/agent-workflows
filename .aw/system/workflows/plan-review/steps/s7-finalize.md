@@ -119,7 +119,8 @@ Use one verdict:
   valid deferrals only.
 - **`REVIEWED - OPEN QUESTIONS`** - review completed but decisions remain.
 - **`REJECT - NEEDS REPLAN`** - approach is unsound and not repairable with
-  bounded edits.
+  bounded edits. Recovery from this verdict follows `../rejected-plan-recovery.md`,
+  and only a new review clears it.
 
 Readiness (human approval is a SEPARATE step from the review verdict; a reviewed,
 clean plan is `GO - PENDING HUMAN APPROVAL`, never a bare `NO-GO`; reserve `NO-GO`

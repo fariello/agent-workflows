@@ -94,7 +94,10 @@ which delegates to `aw ipd finalize`) where readers will find it.
 
 If the approach is fundamentally unsound and cannot be repaired with bounded
 edits, mark `REPLAN`, explain why, and describe the minimum shape of a sound
-replacement. Do not invent decisions that require the human.
+replacement. Name one recovery case from `../rejected-plan-recovery.md`:
+redesign, split, blocked, or abandonment (bounded revision is not `REPLAN`).
+List every original obligation the replacement must carry, and do not invent
+decisions that require the human.
 
 Make sure that every edit you made in this step conforms to the proofreading instructions.
 

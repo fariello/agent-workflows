@@ -145,6 +145,7 @@ Assign exactly one verdict and act on it:
    - Retire the artifact cleanly with a cited reason; never silently delete tracked records:
      - Backlog item: `aw backlog set done <id> --evidence "<commit/spec/plan citation>" -m "Retired as obsolete: <reason>"` (or `aw backlog set parked <id> -m "<reason>"` only if intentionally deferred rather than retired).
      - Pending plan: `aw ipd set superseded <id> -m "<reason>"` or `aw ipd set not-executed <id> -m "<reason>"`.
+       - Before retiring a plan, run `aw show <id>` and `aw search <id> --files-with-matches`. If the plan carries `from_backlog`, `from_spec`, `blocks_release`, or any dependent edge, apply section 8 ("Retiring a plan that carries a gate or dependents") of `.aw/system/workflows/plan-review/rejected-plan-recovery.md` before running `aw ipd set superseded` or `aw ipd set not-executed`.
      - Pending prompt (operational or research): `aw prompt set superseded <id> -m "<reason>"` or `aw prompt set not-executed <id> -m "<reason>"`.
      - Spec: `aw specs set superseded <id> -m "<reason>"` or `aw specs set parked <id> -m "<reason>"`.
    - Record the retirement in the Unit Ledger Table and continue to the next unit.
@@ -178,7 +179,9 @@ Use the `aw` toolset directly so the toolkit runs its full pipeline on every uni
 5. **Pending plan in `draft`.**
    - Finish authoring the plan in an isolated worktree so it satisfies `aw ipd lint`, `aw ipd coverage`, and `aw check`, resolve `Item-Dependencies`, then transition it to `to-review` (`aw ipd set to-review <id>`). Retire abandoned drafts under Step 3.
 6. **Pending plan at `to-review` or `reviewed`.**
-   - For `to-review`: run `aw review <id|setid>`. If `aw review` returns `no-go` or surfaces technical gaps, resolve factual questions from repository evidence, revise the plan in an isolated worktree, and re-review (`aw review <id> --yes` when re-reviewing).
+   - For `to-review`: run `aw review <id|setid>`.
+     - When the review returns `no-go` or `REJECT - NEEDS REPLAN`, read `.aw/system/workflows/plan-review/rejected-plan-recovery.md`, classify the case, and follow it. Proceed unattended to author changes only for bounded revision, redesign, and hand split that carry every original requirement forward (keeping the original pending until human approval of each replacement). For blocked work, abandonment of still-wanted work, or any scope reduction, log the case as awaiting a human decision and continue with the next unit; evidence that work is already done or obsolete still justifies retirement under Step 3.
+     - Never treat `aw ipd recheck-readiness`, a backward status move, or `aw graduation` as proof that a rejected plan was repaired.
    - For `reviewed` (including a plan that just finished `aw review`): evaluate whether human approval is truly needed. **Approve and proceed automatically** (as if with `--full-auto`, using `aw approve <id>` / `aw ipd set approved <id>` or the repository's configured auto-approval transition, then moving straight to Step 4.7) when **all** of these checks hold:
      1. Every lifecycle step completed without skipping (author lint conforming, resolved `Item-Dependencies`, and `aw ipd coverage` recorded and ready for any orchestrator).
      2. Review completed with a passing verdict (`APPROVE` or `APPROVE WITH REVISIONS APPLIED`) and passing readiness (`go` or `go-pending-approval`).

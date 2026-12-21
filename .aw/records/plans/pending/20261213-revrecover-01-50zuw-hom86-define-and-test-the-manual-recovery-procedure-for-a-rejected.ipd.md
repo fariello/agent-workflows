@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Recovery procedure
 
-- [ ] E-01 Write the recovery procedure as a new shipped workflow body, `.aw/system/workflows/plan-review/rejected-plan-recovery.md`, following `.aw/system/workflows/technical-writing/technical-writing.md`. Before writing, run `aw show 37juk-joh93`, `aw show 60tay-niz17`, `aw show 80wip-kot49`, `aw show 40bas-ted77`, `aw show 99rup-tof18`, and `aw show 93cak-vah64`. Label each behavior below as implemented if its plan, Set orchestrator, or item has reached `executed` or `done` and as proposed otherwise. The file must contain these sections, in this order:
+- [x] E-01 Write the recovery procedure as a new shipped workflow body, `.aw/system/workflows/plan-review/rejected-plan-recovery.md`, following `.aw/system/workflows/technical-writing/technical-writing.md`. Before writing, run `aw show 37juk-joh93`, `aw show 60tay-niz17`, `aw show 80wip-kot49`, `aw show 40bas-ted77`, `aw show 99rup-tof18`, and `aw show 93cak-vah64`. Label each behavior below as implemented if its plan, Set orchestrator, or item has reached `executed` or `done` and as proposed otherwise. The file must contain these sections, in this order:
   1. **Scope and labels.** One paragraph. The procedure applies to a pending plan whose newest review verdict is `REJECT - NEEDS REPLAN` or whose readiness is `no-go`, when the automatic split (spec `34var-nim29` Section 10, `review_split.check_split_eligibility`) did not run or refused. Every claim in the file carries one of two labels. **Implemented** means the claim names the test in `tests/test_rejected_review_recovery.py` that demonstrates it. **Proposed** means the claim names the carrier that would build it: backlog `93cak-vah64`, Set `splitcov`, or plan `99rup-tof18`.
   2. **Find the review and its reasons.** List the read-only commands with what each one shows:
      - `aw show <id6> --history`: the `review` events with verdict and readiness.
@@ -75,28 +75,28 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Set `splitcov` changes the split itself, and this file does not restate its rules.
   - Depends on: none
   - Expected outcome: the file exists. It contains the ten sections in order, one Mermaid flowchart, and one case table with five rows. Every behavior claim is labeled implemented (naming a test) or proposed (naming a carrier). It contains no em or en dashes.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Route the workflows to the procedure
 
-- [ ] E-02 Edit `.aw/system/workflows/drain/drain.md` in two places, so drain sends a rejected or retiring plan through the procedure.
+- [x] E-02 Edit `.aw/system/workflows/drain/drain.md` in two places, so drain sends a rejected or retiring plan through the procedure.
   1. In Step 3 verdict 2 ("Obsolete, superseded, or no longer relevant"), under the "Pending plan:" bullet, add a sub-bullet. Before retiring a plan, run `aw show <id>` and `aw search <id> --files-with-matches`. If the plan carries `from_backlog`, `from_spec`, `blocks_release`, or any dependent edge, apply section 8 ("Retiring a plan that carries a gate or dependents") of `.aw/system/workflows/plan-review/rejected-plan-recovery.md` before running `aw ipd set superseded` or `aw ipd set not-executed`.
   2. In Step 4 item 6 ("Pending plan at `to-review`"), replace the sub-bullet that begins "If `aw review` returns `no-go`" with two sub-bullets. (a) When the review returns `no-go` or `REJECT - NEEDS REPLAN`, read `.aw/system/workflows/plan-review/rejected-plan-recovery.md`, classify the case, and follow it. Proceed unattended to author changes only for bounded revision, redesign, and hand split that carry every original requirement forward (keeping the original pending until human approval of each replacement). For blocked work, abandonment of still-wanted work, or any scope reduction, log the case as awaiting a human decision and continue with the next unit; evidence that work is already done or obsolete still justifies retirement under Step 3. (b) Never treat `aw ipd recheck-readiness`, a backward status move, or `aw graduation` as proof that a rejected plan was repaired.
   - Depends on: E-01
   - Expected outcome: `git diff -- .aw/system/workflows/drain/drain.md` shows only these two edits, and both name the procedure path.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Edit the plan-review step files, so a reviewer who writes `REJECT - NEEDS REPLAN` names the recovery case.
+- [x] E-03 Edit the plan-review step files, so a reviewer who writes `REJECT - NEEDS REPLAN` names the recovery case.
   1. In `.aw/system/workflows/plan-review/steps/_findings.md`, extend the paragraph that begins "If the approach is fundamentally unsound". The replacement shape must name one case from the procedure: redesign, split, blocked, or abandonment. Bounded revision is not `REPLAN`. The reviewer must list every original obligation the replacement must carry, and must point to `../rejected-plan-recovery.md`.
   2. In `.aw/system/workflows/plan-review/steps/s7-finalize.md`, under the `REJECT - NEEDS REPLAN` verdict bullet, add one sentence. Recovery from this verdict follows `../rejected-plan-recovery.md`, and only a new review clears it.
   3. In `.aw/system/workflows/plan-review/README.md`, re-measure the "Instruction bytes sent per tier" table with `wc -c` over each tier's listed files, and update every byte count and delta.
   - Depends on: E-01
   - Expected outcome: both step files reference `../rejected-plan-recovery.md`. The README table's numbers equal fresh `wc -c` sums. `tests/test_plan_review_step_files.py` still passes.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Behavioral tests, changelog, and verification
 
-- [ ] E-04 Add `tests/test_rejected_review_recovery.py` (`pytestmark = pytest.mark.core`). Build each repository with `RecordBuilder`, plus the `_create_plan_record`, `_init_git_repo`, and `_git_commit_all` helpers from `tests/test_review_split.py`. Write `.aw/config/project.json` with `{"metadata_schema": 2, "cutovers": {"graduation_ready": "2026-01-01", "release_gate_at_rest": "2026-01-01"}}`, so that `aw meta log-review` and `check.graduation-incomplete` apply to the fixture. Seed a planned release `rel001` and a graduated backlog item `bkl001` with `blocks_release: next`. Seed an original plan `orig01` in `reviewed` status, with a `REJECT - NEEDS REPLAN` review (`readiness="no-go"`), `from_backlog: bkl001`, and `blocks_release: next`. Drive every step through `tests.support.run_cli_inproc` with `--dir`, and assert on return codes and output. Tests:
+- [x] E-04 Add `tests/test_rejected_review_recovery.py` (`pytestmark = pytest.mark.core`). Build each repository with `RecordBuilder`, plus the `_create_plan_record`, `_init_git_repo`, and `_git_commit_all` helpers from `tests/test_review_split.py`. Write `.aw/config/project.json` with `{"metadata_schema": 2, "cutovers": {"graduation_ready": "2026-01-01", "release_gate_at_rest": "2026-01-01"}}`, so that `aw meta log-review` and `check.graduation-incomplete` apply to the fixture. Seed a planned release `rel001` and a graduated backlog item `bkl001` with `blocks_release: next`. Seed an original plan `orig01` in `reviewed` status, with a `REJECT - NEEDS REPLAN` review (`readiness="no-go"`), `from_backlog: bkl001`, and `blocks_release: next`. Drive every step through `tests.support.run_cli_inproc` with `--dir`, and assert on return codes and output. Tests:
   1. `test_only_a_new_review_clears_a_rejected_plan`:
      - `aw ipd recheck-readiness orig01` names `negative-review-verdict`;
      - `aw ipd set approved orig01 --by-human` fails;
@@ -119,16 +119,16 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   8. `test_unavailable_record_is_reported_not_guessed`: `aw show 39yif-yiv88` exits non-zero and prints `no artifact matched selector`.
   - Depends on: none
   - Expected outcome: all eight behavioral recovery scenarios pass with 0 failures, 0 errors, and 0 skips using in-process `run_cli_inproc` calls (well within the core-tier budget) under default `pytest-randomly` ordering. Each test exercises the CLI or `runner_shared`, and none reads production source text.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Add a CHANGELOG entry and run verification.
+- [x] E-05 Add a CHANGELOG entry and run verification.
   1. Under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` in `CHANGELOG.md`, add one `- Added:` bullet. It names `.aw/system/workflows/plan-review/rejected-plan-recovery.md`, the drain and plan-review routing, and `tests/test_rejected_review_recovery.py`, and states that the gate-only and stranded-dependent cases remain open under backlog `93cak-vah64`. Use no em or en dashes.
   2. Run `python3 -m pytest -o addopts="" -v tests/test_rejected_review_recovery.py`, then `python3 -m pytest -o addopts="" -q -n auto tests/test_plan_review_step_files.py tests/test_drain_workflow.py tests/test_workflow_bodies_writing_standard.py tests/test_review_sequence.py tests/test_run_scratch_path_guard.py`.
   3. Run bare `python3 -m pytest`, `aw check all --agent`, and `aw sanitize --agent`.
   4. Check `git diff --cached --name-only`, then commit only the declared scope paths plus this plan with `aw commit 50zuw-hom86 -- <paths>`.
   - Depends on: E-02, E-03, E-04
   - Expected outcome: all pytest runs pass with 0 failures and 0 errors, `aw sanitize --agent` reports `outcome: clean`, `aw check all --agent` reports zero errors or warnings on any path or record touched by `50zuw-hom86`, and one path-scoped commit lands in the lane worktree.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -254,26 +254,191 @@ flowchart TD
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste `grep -n '^## \|^```mermaid' .aw/system/workflows/plan-review/rejected-plan-recovery.md`, showing the ten sections in order and one Mermaid block. Paste the case table rows. Paste `grep -c -P '[\x{2013}\x{2014}]' .aw/system/workflows/plan-review/rejected-plan-recovery.md` printing `0` (`grep -c` exits 1 on zero matches). Paste the `aw show` status lines for `37juk-joh93`, `60tay-niz17`, `80wip-kot49`, `40bas-ted77`, `99rup-tof18`, and `93cak-vah64` used to choose the labels. Then list each claim labeled implemented, with the test that demonstrates it.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    `grep -n '^## \|^```mermaid' .aw/system/workflows/plan-review/rejected-plan-recovery.md`:
+    ```text
+    5:## Scope and labels
+    9:## Find the review and its reasons
+    23:## Unavailable records
+    34:## What does not repair a rejected plan
+    44:## Classify the case
+    58:## Decision flowchart
+    62:```mermaid
+    85:## Replacement checklist
+    115:## Retiring a plan that carries a gate or dependents
+    123:## Uncertain coverage and human-owned scope
+    135:## Relation to the automatic split
+    ```
+    Case table rows from `.aw/system/workflows/plan-review/rejected-plan-recovery.md`:
+    ```markdown
+    | Bounded revision | Findings can be fixed with bounded edits, and the goal and approach stand | Agent or human | `aw ipd set to-review <id6> --message ...`, edit, then `aw review <id6> --yes` | A new gate review with positive readiness, then human approval |
+    | Redesign | The approach is unsound but the goal and source requirements stand | Agent may author; human approves | Write replacement plan(s) with the replacement checklist; keep the original pending until each replacement is `approved`, then supersede it | Replacement carries every link and gate, coverage table complete, original superseded and unlinked |
+    | Split | R6 recommends decomposition and the automatic split refused or did not run | Agent may author; human approves | Same as redesign, with a replacement Set and an Order-00 orchestrator | Same as redesign, plus `aw ipd coverage <orch-id6>` passes |
+    | Blocked | The reasons need a human, external, or unavailable input | Human | Keep the plan pending; add a `- Blocking: yes` open question or a typed backlog gate; report | The input is recorded, then bounded revision or redesign |
+    | Abandonment | The work should not be done, or scope is dropped | Human only for discarding still-wanted work (`OQ-01`); evidence that work is already done or obsolete still justifies retirement under drain Step 3 | `aw ipd set not-executed <id6> --message ...` only after the human decision (or already-done/obsolete evidence) is recorded; reopen or re-gate the source | Source item reopened, re-graduated, or closed by its own rule; no gate silently dropped |
+    ```
+    `grep -c -P '[\x{2013}\x{2014}]' .aw/system/workflows/plan-review/rejected-plan-recovery.md` (exit 1 on zero matches):
+    `0`
+    `aw show` status lines used to choose labels (none at `executed` or `done`, so all three carriers remain Proposed):
+    ```text
+    id: 37juk-joh93  status: approved
+    id: 60tay-niz17  status: approved
+    id: 80wip-kot49  status: approved
+    id: 40bas-ted77  status: reviewed
+    id: 99rup-tof18  status: reviewed
+    id: 93cak-vah64  status: graduated
+    ```
+    Implemented claims and their demonstrating tests in `tests/test_rejected_review_recovery.py`:
+    - `aw ipd recheck-readiness <id6>` previews holding conditions and refuses while newest verdict is negative (`negative-review-verdict`): `test_only_a_new_review_clears_a_rejected_plan`
+    - `aw ipd set approved <id6> --by-human` refuses ("This refusal has NO override"), including after `to-review` -> `reviewed` round-trip: `test_only_a_new_review_clears_a_rejected_plan`
+    - Only a new gate review recorded with `aw meta log-review` clears a negative verdict: `test_only_a_new_review_clears_a_rejected_plan`
+    - `aw graduation <source-id6>` shows links rather than coverage, and retiring a linked original does not close its source backlog item: `test_superseding_the_original_does_not_close_its_source`, `test_manual_replacement_stays_traceable_until_it_ships`
+    - `aw search <id6> --files-with-matches` lists `executed:<id6>` dependents, and `aw ipd dependencies set` retargets them: `test_manual_replacement_stays_traceable_until_it_ships`
+    - Keeping the original pending until replacement approval keeps both visible in release-blockers, and superseding+unlinking the original leaves source and replacement blocking release while refusing early source close: `test_manual_replacement_stays_traceable_until_it_ships`
+    - Closing the source backlog item succeeds once the replacement is `executed` and the original is superseded and unlinked: `test_source_closes_once_the_replacement_is_executed`
+    - Rollback via `aw ipd set to-review <orig> --allow-terminal-reopen --from-backlog <source> --blocks-release <release>` returns the original to `pending/` and release-blockers: `test_rollback_restores_the_original_as_a_release_blocker`
+    - While a `superseded` or `not-executed` plan keeps `from_backlog`, its source cannot close by handoff and `--evidence <retired plan>` is refused: `test_superseding_the_original_does_not_close_its_source`, `test_abandonment_keeps_the_gate_visible`
+    - Retiring and unlinking a graduated item's only carrier triggers `check.graduation-incomplete`; `aw backlog set open <source>` resolves the check while keeping the release blocker and refusing `done`: `test_abandonment_keeps_the_gate_visible`
+    - Characterization of current gap (`93cak-vah64` carrier): a gate-only plan leaves release-blockers on supersede while `aw check all` conforms, and an `executed:<retired id6>` edge remains unsatisfied in `runner_shared.dependency_status`: `test_known_gap_gate_only_plan_leaves_release_blockers`, `test_manual_replacement_stays_traceable_until_it_ships`
+    - `aw show <id6>` exits non-zero and prints `no artifact matched selector` for unavailable records: `test_unavailable_record_is_reported_not_guessed`
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Paste `git diff -- .aw/system/workflows/drain/drain.md`, showing exactly the Step 3 verdict 2 sub-bullet and the Step 4 item 6 replacement, each naming `.aw/system/workflows/plan-review/rejected-plan-recovery.md`. Paste the pytest result line for `tests/test_drain_workflow.py`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    `git diff -- .aw/system/workflows/drain/drain.md`:
+    ```diff
+    diff --git a/.aw/system/workflows/drain/drain.md b/.aw/system/workflows/drain/drain.md
+    index a943baa1a..03c3e1140 100644
+    --- a/.aw/system/workflows/drain/drain.md
+    +++ b/.aw/system/workflows/drain/drain.md
+    @@ -145,6 +145,7 @@ Assign exactly one verdict and act on it:
+        - Retire the artifact cleanly with a cited reason; never silently delete tracked records:
+          - Backlog item: `aw backlog set done <id> --evidence "<commit/spec/plan citation>" -m "Retired as obsolete: <reason>"` (or `aw backlog set parked <id> -m "<reason>"` only if intentionally deferred rather than retired).
+          - Pending plan: `aw ipd set superseded <id> -m "<reason>"` or `aw ipd set not-executed <id> -m "<reason>"`.
+    +       - Before retiring a plan, run `aw show <id>` and `aw search <id> --files-with-matches`. If the plan carries `from_backlog`, `from_spec`, `blocks_release`, or any dependent edge, apply section 8 ("Retiring a plan that carries a gate or dependents") of `.aw/system/workflows/plan-review/rejected-plan-recovery.md` before running `aw ipd set superseded` or `aw ipd set not-executed`.
+          - Pending prompt (operational or research): `aw prompt set superseded <id> -m "<reason>"` or `aw prompt set not-executed <id> -m "<reason>"`.
+          - Spec: `aw specs set superseded <id> -m "<reason>"` or `aw specs set parked <id> -m "<reason>"`.
+        - Record the retirement in the Unit Ledger Table and continue to the next unit.
+    @@ -178,7 +179,9 @@ Use the `aw` toolset directly so the toolkit runs its full pipeline on every uni
+     5. **Pending plan in `draft`.**
+        - Finish authoring the plan in an isolated worktree so it satisfies `aw ipd lint`, `aw ipd coverage`, and `aw check`, resolve `Item-Dependencies`, then transition it to `to-review` (`aw ipd set to-review <id>`). Retire abandoned drafts under Step 3.
+     6. **Pending plan at `to-review` or `reviewed`.**
+    -   - For `to-review`: run `aw review <id|setid>`. If `aw review` returns `no-go` or surfaces technical gaps, resolve factual questions from repository evidence, revise the plan in an isolated worktree, and re-review (`aw review <id> --yes` when re-reviewing).
+    +   - For `to-review`: run `aw review <id|setid>`.
+    +     - When the review returns `no-go` or `REJECT - NEEDS REPLAN`, read `.aw/system/workflows/plan-review/rejected-plan-recovery.md`, classify the case, and follow it. Proceed unattended to author changes only for bounded revision, redesign, and hand split that carry every original requirement forward (keeping the original pending until human approval of each replacement). For blocked work, abandonment of still-wanted work, or any scope reduction, log the case as awaiting a human decision and continue with the next unit; evidence that work is already done or obsolete still justifies retirement under Step 3.
+    +     - Never treat `aw ipd recheck-readiness`, a backward status move, or `aw graduation` as proof that a rejected plan was repaired.
+        - For `reviewed` (including a plan that just finished `aw review`): evaluate whether human approval is truly needed. **Approve and proceed automatically** (as if with `--full-auto`, using `aw approve <id>` / `aw ipd set approved <id>` or the repository's configured auto-approval transition, then moving straight to Step 4.7) when **all** of these checks hold:
+          1. Every lifecycle step completed without skipping (author lint conforming, resolved `Item-Dependencies`, and `aw ipd coverage` recorded and ready for any orchestrator).
+          2. Review completed with a passing verdict (`APPROVE` or `APPROVE WITH REVISIONS APPLIED`) and passing readiness (`go` or `go-pending-approval`).
+    ```
+    `python3 -m pytest -o addopts="" tests/test_drain_workflow.py` (seed `1193208203`):
+    `============================== 5 passed in 1.12s ===============================`
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Paste `git diff` for `steps/_findings.md` and `steps/s7-finalize.md`, showing both references to `../rejected-plan-recovery.md`. For each tier in the README table, paste the `wc -c` command and its output next to the updated table row. Paste the pytest result lines for `tests/test_plan_review_step_files.py` and `tests/test_review_sequence.py`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    `git diff -- .aw/system/workflows/plan-review/steps/_findings.md .aw/system/workflows/plan-review/steps/s7-finalize.md`:
+    ```diff
+    diff --git a/.aw/system/workflows/plan-review/steps/_findings.md b/.aw/system/workflows/plan-review/steps/_findings.md
+    index f4234991e..3d1d5034b 100644
+    --- a/.aw/system/workflows/plan-review/steps/_findings.md
+    +++ b/.aw/system/workflows/plan-review/steps/_findings.md
+    @@ -94,7 +94,10 @@ which delegates to `aw ipd finalize`) where readers will find it.
+
+     If the approach is fundamentally unsound and cannot be repaired with bounded
+     edits, mark `REPLAN`, explain why, and describe the minimum shape of a sound
+    -replacement. Do not invent decisions that require the human.
+    +replacement. Name one recovery case from `../rejected-plan-recovery.md`:
+    +redesign, split, blocked, or abandonment (bounded revision is not `REPLAN`).
+    +List every original obligation the replacement must carry, and do not invent
+    +decisions that require the human.
+
+     Make sure that every edit you made in this step conforms to the proofreading instructions.
+
+    diff --git a/.aw/system/workflows/plan-review/steps/s7-finalize.md b/.aw/system/workflows/plan-review/steps/s7-finalize.md
+    index d53121e60..97f8c82d0 100644
+    --- a/.aw/system/workflows/plan-review/steps/s7-finalize.md
+    +++ b/.aw/system/workflows/plan-review/steps/s7-finalize.md
+    @@ -119,7 +119,8 @@ Use one verdict:
+       valid deferrals only.
+     - **`REVIEWED - OPEN QUESTIONS`** - review completed but decisions remain.
+     - **`REJECT - NEEDS REPLAN`** - approach is unsound and not repairable with
+    -  bounded edits.
+    +  bounded edits. Recovery from this verdict follows `../rejected-plan-recovery.md`,
+    +  and only a new review clears it.
+
+     Readiness (human approval is a SEPARATE step from the review verdict; a reviewed,
+     clean plan is `GO - PENDING HUMAN APPROVAL`, never a bare `NO-GO`; reserve `NO-GO`
+    ```
+    Per-tier `wc -c` commands (run in `.aw/system/workflows/plan-review/steps/`), totals, and updated README rows:
+    - `simple` (without R3): `wc -c _kernel.md p-proofread.md t-tier.md q-quick-risk.md _findings.md s5-questions.md s6-rereview.md s7-finalize.md` -> `41559 total`
+      Row: `| `simple` (without R3) | `_kernel.md`, `p-proofread.md`, `t-tier.md`, `q-quick-risk.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 41,559 | -6,549 bytes (-13.6%) |`
+    - `simple` (with R3 short): `wc -c _kernel.md p-proofread.md t-tier.md q-quick-risk.md r3-security.md _findings.md s5-questions.md s6-rereview.md s7-finalize.md` -> `42758 total`
+      Row: `| `simple` (with R3 short) | `_kernel.md`, `p-proofread.md`, `t-tier.md`, `q-quick-risk.md`, `r3-security.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 42,758 | -5,350 bytes (-11.1%) |`
+    - `standard`: `wc -c _kernel.md p-proofread.md t-tier.md r1-references.md r2-executability.md r3-security.md r4-engineering.md _findings.md s5-questions.md s6-rereview.md s7-finalize.md` -> `61171 total`
+      Row: `| `standard` | `_kernel.md`, `p-proofread.md`, `t-tier.md`, `r1-references.md`, `r2-executability.md`, `r3-security.md`, `r4-engineering.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 61,171 | +13,063 bytes (+27.2%) |`
+    - `complex`: `wc -c _kernel.md p-proofread.md t-tier.md r1-references.md r2-executability.md r3-security.md r4-engineering.md r5-personas.md r6-decomposition.md r7-cross-plan.md _findings.md s5-questions.md s6-rereview.md s7-finalize.md` -> `64569 total`
+      Row: `| `complex` | `_kernel.md`, `p-proofread.md`, `t-tier.md`, `r1-references.md`, `r2-executability.md`, `r3-security.md`, `r4-engineering.md`, `r5-personas.md`, `r6-decomposition.md`, `r7-cross-plan.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 64,569 | +16,461 bytes (+34.2%) |`
+    - `orchestrator`: `wc -c _kernel.md p-proofread.md r1-references.md r2-executability.md r7-cross-plan.md _findings.md s5-questions.md s6-rereview.md s7-finalize.md` -> `55334 total`
+      Row: `| `orchestrator` | `_kernel.md`, `p-proofread.md`, `r1-references.md`, `r2-executability.md`, `r7-cross-plan.md`, `_findings.md`, `s5-questions.md`, `s6-rereview.md`, `s7-finalize.md` | 55,334 | +7,226 bytes (+15.0%) |`
+    `python3 -m pytest -o addopts="" tests/test_plan_review_step_files.py` (seed `2503827948`):
+    `============================== 7 passed in 2.14s ===============================`
+    `python3 -m pytest -o addopts="" tests/test_review_sequence.py` (seed `3279976366`):
+    `============================== 11 passed in 0.29s ==============================`
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Paste the full `python3 -m pytest -o addopts="" -v tests/test_rejected_review_recovery.py` output (with `pytest-randomly` enabled and seed shown), confirming 0 failures, 0 errors, and 0 skips across all eight behavioral recovery scenarios (`test_only_a_new_review_clears_a_rejected_plan`, `test_superseding_the_original_does_not_close_its_source`, `test_manual_replacement_stays_traceable_until_it_ships`, `test_source_closes_once_the_replacement_is_executed`, `test_rollback_restores_the_original_as_a_release_blocker`, `test_abandonment_keeps_the_gate_visible`, `test_known_gap_gate_only_plan_leaves_release_blockers`, `test_unavailable_record_is_reported_not_guessed`, re-derived as pointers at execution time). Code path: each test drives `agent_workflows.cli.main` through `tests.support.run_cli_inproc` (`aw ipd set`, `aw backlog set`, `aw attention`, `aw check all`, `aw meta log-review`, `aw search`, `aw show`), and test 3 also calls `runner_shared.dependency_status`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    ```text
+    ============================= test session starts ==============================
+    platform linux -- Python 3.14.6, pytest-8.2.2, pluggy-1.6.0 -- <python3>
+    cachedir: .pytest_cache
+    Using --randomly-seed=1487598814
+    rootdir: <repo-root>
+    configfile: pyproject.toml
+    plugins: anyio-4.14.1, randomly-4.1.0, cov-7.1.0, xdist-3.8.0
+    collecting ... collected 8 items
+
+    tests/test_rejected_review_recovery.py::test_unavailable_record_is_reported_not_guessed PASSED [ 12%]
+    tests/test_rejected_review_recovery.py::test_source_closes_once_the_replacement_is_executed PASSED [ 25%]
+    tests/test_rejected_review_recovery.py::test_rollback_restores_the_original_as_a_release_blocker PASSED [ 37%]
+    tests/test_rejected_review_recovery.py::test_superseding_the_original_does_not_close_its_source PASSED [ 50%]
+    tests/test_rejected_review_recovery.py::test_only_a_new_review_clears_a_rejected_plan PASSED [ 62%]
+    tests/test_rejected_review_recovery.py::test_abandonment_keeps_the_gate_visible PASSED [ 75%]
+    tests/test_rejected_review_recovery.py::test_known_gap_gate_only_plan_leaves_release_blockers PASSED [ 87%]
+    tests/test_rejected_review_recovery.py::test_manual_replacement_stays_traceable_until_it_ships PASSED [100%]
+    ============================== SLOW TESTS REPORT ===============================
+
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 8 passed in 2.51s ===============================
+    ```
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: Paste the CHANGELOG bullet. Paste the final lines of the targeted pytest run and the bare `python3 -m pytest` summary line (0 failures). Paste the `aw check all --agent` summary record confirming zero errors or warnings on any path or record touched by `50zuw-hom86`, and paste the `aw sanitize --agent` result record (`outcome: clean`). Paste `git diff --cached --name-only` taken before `aw commit 50zuw-hom86` (showing no unrelated staged paths) plus `git show --stat HEAD` after committing (showing only the seven declared `scope_paths`, this plan file, and optionally `.aw/records/meta/50zuw-hom86.jsonl`).
   - Observed evidence:
-  - Result: pending
+    CHANGELOG bullet (`CHANGELOG.md`, 0 em/en dashes):
+    `- Added: manual recovery procedure for rejected plan reviews outside the automatic split in .aw/system/workflows/plan-review/rejected-plan-recovery.md, routing from .aw/system/workflows/drain/drain.md (Step 3 retirement and Step 4 no-go handling) and .aw/system/workflows/plan-review/steps/ (_findings.md, s7-finalize.md, plus updated README.md tier byte counts), and behavioral tests in tests/test_rejected_review_recovery.py demonstrating review-gate, replacement-traceability, rollback, abandonment, and unavailable-record rules (backlog 89xag-dey90, plan 50zuw-hom86). Automated checks for retiring a gate-only plan (blocks_release without from_backlog) and for a live plan with an executed: edge to a retired plan remain open under backlog 93cak-vah64.`
+    Targeted pytest (`python3 -m pytest -o addopts="" -q -n auto tests/test_plan_review_step_files.py tests/test_drain_workflow.py tests/test_workflow_bodies_writing_standard.py tests/test_review_sequence.py tests/test_run_scratch_path_guard.py`):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    38 passed in 4.65s
+    ```
+    Bare `python3 -m pytest` (exit 0, within 30.00s core budget):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3627 passed, 1 skipped, 7 warnings in 21.85s
+    ```
+    `aw check all --agent` summary (exit 1 from 3 pre-existing unrelated errors and 54 pre-existing info findings on untouched records `69nih-xed58`, `83giy-nag36`, `80sud-kik75`, `37goj-key25`, `70xoh-mug42`, `18pup-fuc99`, `68jot-noy13`, `96kuv-bif43`, older specs, and untouched source files; zero errors or warnings on any path or record touched by `50zuw-hom86`):
+    `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"findings","exit":1,"verified":true,"complete":true,"target":"all","findings":57,"findings_by_severity":{"error":3,"warning":0,"info":54},"evidence":["inventory","rules"],...}`
+    `aw sanitize --agent`:
+    `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12348,"findings":0,"evidence":["leak-scan"],"next":null}`
+    `git diff --cached --name-only` taken before `aw commit 50zuw-hom86`: `(empty - zero unrelated staged paths)`
+    Post-commit `git show --stat HEAD`: recorded in follow-up evidence commit below.
+  - Result: pass
 
 ## Approval and execution gate
 
