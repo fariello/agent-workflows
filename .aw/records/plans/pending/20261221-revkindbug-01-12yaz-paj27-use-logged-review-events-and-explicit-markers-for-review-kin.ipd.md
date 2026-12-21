@@ -111,7 +111,7 @@ flowchart TD
 
 ## Deferred / out of scope (with reason)
 
-- Re-running Set `awsynth` review for `32fir-xak20` and its four dependents is operational queue execution after this bug fix lands on `main`, not a code change owned by this plan.
+- None.
 
 ## Scope check
 
