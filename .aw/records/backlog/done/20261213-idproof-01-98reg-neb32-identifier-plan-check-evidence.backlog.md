@@ -1,6 +1,6 @@
 ---
 id: 98reg-neb32
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/98reg-neb32.jsonl; use `aw show 98reg-neb32`; agents read .aw/AGENT_QUICKSTART.md -->
 

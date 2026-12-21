@@ -1,6 +1,6 @@
 ---
 id: 18wan-tow45
-status: open
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/18wan-tow45.jsonl; use `aw show 18wan-tow45`; agents read .aw/AGENT_QUICKSTART.md -->
 
