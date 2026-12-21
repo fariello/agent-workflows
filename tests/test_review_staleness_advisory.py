@@ -849,8 +849,10 @@ class TestCliSurfaces(unittest.TestCase):
         self.assertEqual(
             res_json.returncode, 0, f"attention json failed: {res_json.stderr}"
         )
+        from agent_workflows import attention as _att
+
         data = json.loads(res_json.stdout)
-        self.assertEqual(data.get("schema_version"), 8)
+        self.assertEqual(data.get("schema_version"), _att.SCHEMA_VERSION)
 
         items = data.get("items", [])
         stale_item = next((it for it in items if it.get("id") == "stale1"), None)

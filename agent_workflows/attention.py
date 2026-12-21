@@ -67,7 +67,8 @@ from agent_workflows import term as T
 # for Set orchestrators waiting exclusively on attended children). BUMPED on the same additive precedent.
 # 7 (orchcovfix): items gained plan_role ("child" or "orchestrator" for plans, null for non-plans). BUMPED on the same additive precedent.
 # 8 (multifrombk `87qas-dah17` E-01): items gained `gate_discharged` ({"target_id", "target_type", "target_status"} or null) for blocked backlog items and deferred specs whose artifact gate target has reached a terminal DONE status. BUMPED on the same additive precedent.
-SCHEMA_VERSION = 8
+# 9 (revattention `99rup-tof18` E-02): under `--details`, items gain optional `review_context` (versioned object for applicable no-go plans, null for non-applicable items; omitted without `--details`). BUMPED on the same additive precedent.
+SCHEMA_VERSION = 9
 # MAPPING_VERSION is deliberately UNCHANGED at 1. It versions the native-status -> attention-class
 # mapping, and no existing `(tree, native_status)` pair maps anywhere new: `attention_contract`'s new
 # `lanes` fragment adds a SYNTHETIC tree whose states never previously had a class at all, and no
@@ -4163,6 +4164,623 @@ def render_stranded_lane_section(drift: List[core.Drift]) -> str:
 
 
 # --------------------------------------------------------------------------------------
+# Opt-in review context for no-go plans (Set revattention, plan 99rup-tof18)
+# --------------------------------------------------------------------------------------
+
+REVIEW_CONTEXT_VERSION = 1
+_REVIEW_CONTEXT_MAX_LINE_CHARS = 300
+_REVIEW_CONTEXT_TRUNC_MARKER = " ... [truncated]"
+_REVIEW_CONTEXT_MAX_LIST_ITEMS = 20
+_SAFE_CLI_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+
+def _is_review_context_applicable(it: Item) -> bool:
+    """Return True iff ``it`` is a plan whose review readiness is ``no-go``."""
+    return it.tree == "plans" and it.readiness == "no-go"
+
+
+def _safe_resolve_path(p: Path) -> Path:
+    try:
+        return p.resolve()
+    except OSError:
+        return p
+
+
+def _scrub_review_context_paths(
+    text: str,
+    *,
+    repo_root: Optional[Path] = None,
+    records_root: Optional[Path] = None,
+    plan_abs: Optional[Path] = None,
+    plan_rel: Optional[str] = None,
+) -> str:
+    """Replace local absolute paths with repo-relative paths and redact home prefixes."""
+    from agent_workflows import agent_schema as _agent_schema
+
+    if not text:
+        return ""
+    out = text
+    replacements: List[Tuple[str, str]] = []
+    seen_prefixes: set = set()
+
+    def _add(prefix: str, repl: str) -> None:
+        if prefix and prefix not in seen_prefixes:
+            seen_prefixes.add(prefix)
+            replacements.append((prefix, repl))
+
+    if plan_abs is not None and plan_rel:
+        for cand in (plan_abs, _safe_resolve_path(plan_abs)):
+            _add(str(cand), plan_rel)
+            _add(cand.as_posix(), plan_rel)
+    if records_root is not None:
+        for cand in (records_root, _safe_resolve_path(records_root)):
+            posix_r = cand.as_posix().rstrip("/")
+            if posix_r:
+                _add(posix_r + "/", ".aw/records/")
+                _add(posix_r, ".aw/records")
+            raw_r = str(cand).rstrip("/\\")
+            if raw_r and raw_r != posix_r:
+                _add(raw_r + os.sep, ".aw/records/")
+                _add(raw_r, ".aw/records")
+    if repo_root is not None:
+        for cand in (repo_root, _safe_resolve_path(repo_root)):
+            posix_r = cand.as_posix().rstrip("/")
+            if posix_r:
+                _add(posix_r + "/", "")
+                _add(posix_r, ".")
+            raw_r = str(cand).rstrip("/\\")
+            if raw_r and raw_r != posix_r:
+                _add(raw_r + os.sep, "")
+                _add(raw_r, ".")
+
+    replacements.sort(key=lambda pair: len(pair[0]), reverse=True)
+    for prefix, repl in replacements:
+        if prefix in out:
+            out = out.replace(prefix, repl)
+
+    return str(_agent_schema.redact_home_paths(out))
+
+
+def _bound_review_context_line(
+    text: str,
+    *,
+    repo_root: Optional[Path] = None,
+    records_root: Optional[Path] = None,
+    plan_abs: Optional[Path] = None,
+    plan_rel: Optional[str] = None,
+) -> str:
+    """Produce one control-char-neutralized, path-safe line of at most 300 chars."""
+    scrubbed = _scrub_review_context_paths(
+        str(text or ""),
+        repo_root=repo_root,
+        records_root=records_root,
+        plan_abs=plan_abs,
+        plan_rel=plan_rel,
+    )
+    neutralized = A.neutralize_control_characters(scrubbed).strip()
+    if len(neutralized) <= _REVIEW_CONTEXT_MAX_LINE_CHARS:
+        return neutralized
+    keep = _REVIEW_CONTEXT_MAX_LINE_CHARS - len(_REVIEW_CONTEXT_TRUNC_MARKER)
+    return neutralized[:keep].rstrip() + _REVIEW_CONTEXT_TRUNC_MARKER
+
+
+def _bound_review_context_list(
+    entries: Sequence[str],
+    *,
+    repo_root: Optional[Path] = None,
+    records_root: Optional[Path] = None,
+    plan_abs: Optional[Path] = None,
+    plan_rel: Optional[str] = None,
+) -> List[str]:
+    """Bound a list of review-context strings to 20 entries, each at most 300 chars."""
+    cleaned: List[str] = []
+    for entry in entries:
+        line = _bound_review_context_line(
+            entry,
+            repo_root=repo_root,
+            records_root=records_root,
+            plan_abs=plan_abs,
+            plan_rel=plan_rel,
+        )
+        if line:
+            cleaned.append(line)
+    if len(cleaned) <= _REVIEW_CONTEXT_MAX_LIST_ITEMS:
+        return cleaned
+    keep_n = _REVIEW_CONTEXT_MAX_LIST_ITEMS - 1
+    omitted = len(cleaned) - keep_n
+    return cleaned[:keep_n] + [f"... ({omitted} more omitted)"]
+
+
+def _resolve_plan_disk_path(
+    repo_root: Path,
+    it: Item,
+    *,
+    meta_ctx: Any = None,
+    records_root: Optional[Path] = None,
+    state_by_rel: Optional[Mapping[str, Any]] = None,
+) -> Path:
+    """Resolve an attention plan item's physical path through active records storage."""
+    if state_by_rel is not None and records_root is not None:
+        st = state_by_rel.get(it.path)
+        if st is not None and getattr(st, "path", None):
+            from agent_workflows import artifact_meta as _meta
+
+            scan_repo = (
+                _meta._scan_repo_root(meta_ctx, records_root)
+                if meta_ctx is not None
+                else repo_root
+            )
+            return _meta.source_path(st.path, records_root, scan_repo)
+    return resolve_logical_record_path(repo_root, it.path, records_root=records_root)
+
+
+def _is_terminal_plan_for_context(it: Item, refusals: Sequence[str]) -> bool:
+    """Return True when ``it`` is in a terminal disposition or carries a terminal refusal."""
+    if it.attention_class in (A.DONE, A.PARKED):
+        return True
+    if plans_mod.normalize_status(it.native_status) in plans_mod.TERMINAL:
+        return True
+    disp = _plan_disposition_from_rel(it.path)
+    if disp and plans_mod.normalize_status(disp) in plans_mod.TERMINAL:
+        return True
+    return any("terminal disposition" in str(r).lower() for r in refusals)
+
+
+def _inspection_command_for_plan(
+    it: Item,
+    *,
+    snap_id6: Optional[str],
+    refusals: Sequence[str],
+) -> Optional[str]:
+    """Return conservative read-only recheck inspection command, or None when inapplicable."""
+    if _is_terminal_plan_for_context(it, refusals):
+        return None
+    plan_id = (it.id or snap_id6 or "").strip()
+    if not plan_id or not _SAFE_CLI_ID_RE.match(plan_id):
+        return None
+    return f"aw ipd recheck-readiness {plan_id}"
+
+
+def _build_review_context(
+    it: Item,
+    *,
+    repo_root: Optional[Path],
+    meta_ctx: Any = None,
+    records_root: Optional[Path] = None,
+    state_by_rel: Optional[Mapping[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Build bounded, read-only review context for one applicable ``no-go`` plan."""
+    from agent_workflows import config as _cfg
+    from agent_workflows import plan_readiness as _pr
+    from agent_workflows import review_findings as _rf
+
+    stale_reasons = _bound_review_context_list(
+        list(it.review_stale),
+        repo_root=repo_root,
+        records_root=records_root,
+        plan_rel=it.path,
+    )
+
+    def _unreadable(reason_msg: str, plan_abs: Optional[Path] = None) -> Dict[str, Any]:
+        bounded = _bound_review_context_line(
+            reason_msg,
+            repo_root=repo_root,
+            records_root=records_root,
+            plan_abs=plan_abs,
+            plan_rel=it.path,
+        )
+        refusals_out = _bound_review_context_list(
+            [bounded],
+            repo_root=repo_root,
+            records_root=records_root,
+            plan_abs=plan_abs,
+            plan_rel=it.path,
+        )
+        return {
+            "version": REVIEW_CONTEXT_VERSION,
+            "verdict": None,
+            "conditions": [
+                {
+                    "code": _pr.C_BLOCKING_QUESTION,
+                    "state": "unknown",
+                    "reason": bounded,
+                },
+                {
+                    "code": _pr.C_GATING_FINDING,
+                    "state": "unknown",
+                    "reason": bounded,
+                },
+                {
+                    "code": _pr.C_NEGATIVE_VERDICT,
+                    "state": "unknown",
+                    "reason": bounded,
+                },
+            ],
+            "refusals": refusals_out,
+            "stale_reasons": stale_reasons,
+            "inspection_command": _inspection_command_for_plan(
+                it, snap_id6=None, refusals=refusals_out
+            ),
+        }
+
+    if repo_root is None:
+        return _unreadable(
+            f"plan file {it.path} could not be read because repository root is unavailable"
+        )
+
+    eff_meta_ctx = meta_ctx
+    eff_records_root = records_root
+    if eff_records_root is None:
+        try:
+            from agent_workflows import artifact_meta as _meta
+
+            if eff_meta_ctx is None:
+                eff_meta_ctx = _meta.legacy_context(repo_root)
+            eff_records_root = Path(eff_meta_ctx.logical_roots["records"])
+        except Exception:
+            eff_records_root = None
+
+    try:
+        plan_abs = _resolve_plan_disk_path(
+            repo_root,
+            it,
+            meta_ctx=eff_meta_ctx,
+            records_root=eff_records_root,
+            state_by_rel=state_by_rel,
+        )
+    except Exception as exc:
+        return _unreadable(f"plan path {it.path} could not be resolved: {exc}")
+
+    try:
+        plan_text = plan_abs.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        return _unreadable(
+            f"plan file {it.path} could not be read: {exc}",
+            plan_abs=plan_abs,
+        )
+
+    try:
+        snap = _pr._read_readiness_and_review(repo_root, plan_abs, plan_text)
+        recheck = _pr.recheck_conditions(repo_root, plan_abs, plan_text=plan_text)
+    except Exception as exc:
+        return _unreadable(
+            f"review context for {it.path} could not be evaluated: {exc}",
+            plan_abs=plan_abs,
+        )
+
+    if len(recheck.conditions) < 3:
+        msg = (
+            recheck.refusals[0]
+            if recheck.refusals
+            else f"plan file {it.path} could not be evaluated"
+        )
+        return _unreadable(msg, plan_abs=plan_abs)
+
+    cond_by_name = {c.name: c for c in recheck.conditions}
+    c1_raw = cond_by_name.get(_pr.C_BLOCKING_QUESTION)
+    c2_raw = cond_by_name.get(_pr.C_GATING_FINDING)
+
+    # Condition 1: unresolved-blocking-question
+    if c1_raw is None:
+        c1_state = "unknown"
+        c1_reason = "blocking open-question condition could not be evaluated"
+    elif c1_raw.holds:
+        c1_state = "holding"
+        c1_reason = c1_raw.reason
+    else:
+        c1_state = "clear"
+        c1_reason = c1_raw.reason
+
+    # Condition 2: unresolved-gating-finding
+    # Independently distinguish disabled gate, missing typed review, lookup errors,
+    # and malformed typed reviews so none of them are reported as clear.
+    plan_id = (snap.id6 or it.id or "").strip()
+    threshold_err: Optional[str] = None
+    threshold: Optional[str] = None
+    try:
+        threshold = str(_cfg.findings_gate_threshold(repo_root)).strip().lower()
+    except Exception as exc:
+        threshold_err = str(exc)
+
+    if threshold_err is not None:
+        c2_state = "unknown"
+        c2_reason = (
+            f"findings gate threshold could not be read ({threshold_err}); "
+            "cannot verify whether gating findings are resolved"
+        )
+    elif threshold in ("off", ""):
+        c2_state = "disabled"
+        c2_reason = (
+            "findings gate is disabled (review_findings_gate.block_at is 'off'); "
+            "unresolved review findings are not evaluated"
+        )
+    elif not plan_id:
+        c2_state = "unknown"
+        c2_reason = "plan has no artifact id, so typed review records cannot be matched"
+    else:
+        records_err: Optional[str] = None
+        review_records: Tuple[Path, ...] = ()
+        try:
+            review_records = tuple(_rf.subject_review_records(repo_root, plan_id))
+        except Exception as exc:
+            records_err = str(exc)
+
+        blocks_err: Optional[str] = None
+        gating_blocks: Tuple[Any, ...] = ()
+        if records_err is None:
+            try:
+                gating_blocks = tuple(
+                    _rf.subject_gating_blocks(repo_root, plan_id, threshold)
+                )
+            except Exception as exc:
+                blocks_err = str(exc)
+
+        if records_err is not None:
+            c2_state = "unknown"
+            c2_reason = (
+                f"typed review lookup failed ({records_err}); "
+                "cannot verify whether gating findings are resolved"
+            )
+        elif blocks_err is not None:
+            c2_state = "unknown"
+            c2_reason = (
+                f"gating findings lookup failed ({blocks_err}); "
+                "cannot verify whether gating findings are resolved"
+            )
+        else:
+            finding_blocks = [
+                b for b in gating_blocks if getattr(b, "kind", "") == "finding"
+            ]
+            malformed_blocks = [
+                b for b in gating_blocks if getattr(b, "kind", "") == "malformed"
+            ]
+            parse_problems: List[str] = []
+            for rp in review_records:
+                try:
+                    doc = _rf.parse_review_file(rp)
+                except Exception as exc:
+                    parse_problems.append(f"{rp}: {exc}")
+                    continue
+                if doc.diagnostics:
+                    diag_summary = "; ".join(
+                        f"{d.code} ({d.message})" for d in doc.diagnostics[:3]
+                    )
+                    parse_problems.append(f"{rp}: {diag_summary}")
+
+            if finding_blocks:
+                c2_state = "holding"
+                c2_reason = (
+                    "typed review records unresolved gating finding(s): "
+                    + "; ".join(b.describe() for b in finding_blocks)
+                )
+            elif malformed_blocks or parse_problems:
+                c2_state = "unknown"
+                if parse_problems:
+                    c2_reason = (
+                        "typed review artifact is malformed and cannot be verified: "
+                        + "; ".join(parse_problems)
+                    )
+                else:
+                    c2_reason = (
+                        "typed review artifact is malformed and cannot be verified: "
+                        + "; ".join(b.describe() for b in malformed_blocks)
+                    )
+            elif not review_records:
+                c2_state = "unknown"
+                c2_reason = (
+                    f"no typed review record found for {plan_id} (absent or unreadable); "
+                    "findings clearance cannot be established"
+                )
+            elif c2_raw is not None and c2_raw.holds:
+                c2_state = "unknown"
+                c2_reason = c2_raw.reason
+            else:
+                c2_state = "clear"
+                c2_reason = (
+                    f"no unresolved gating finding at threshold '{threshold}' in "
+                    f"{len(review_records)} typed review record(s)"
+                )
+
+    # Condition 3: negative-review-verdict
+    verdict_token: Optional[str] = (
+        snap.verdict_token
+        if (snap.verdict_token and snap.verdict_token in _pr.VERDICTS)
+        else None
+    )
+    if snap.verdict_polarity == _pr.NEGATIVE:
+        c3_state = "holding"
+        v_label = verdict_token or "negative verdict"
+        c3_reason = (
+            f"newest review verdict is {v_label}; revise or replace the plan and run "
+            "a new review (applying recheck-readiness cannot substitute for a new review)"
+        )
+    elif verdict_token is not None and snap.verdict_polarity in (
+        _pr.POSITIVE,
+        _pr.NEUTRAL,
+    ):
+        c3_state = "clear"
+        c3_reason = (
+            f"newest review verdict is {verdict_token} "
+            f"({snap.verdict_polarity}, not negative)"
+        )
+    else:
+        c3_state = "unknown"
+        if (
+            snap.has_log
+            and snap.readiness is None
+            and snap.readiness_present
+            and not snap.reviewed_entry
+        ):
+            c3_reason = (
+                "companion metadata log could not be read or has invalid readiness; "
+                "review verdict is unknown"
+            )
+        elif snap.reviewed_entry:
+            c3_reason = (
+                "newest review record carries no recognized verdict token "
+                f"({', '.join(_pr.VERDICTS)}); review verdict is unknown"
+            )
+        else:
+            c3_reason = (
+                "no review record found in metadata log or workflow history; "
+                "review verdict is unknown"
+            )
+
+    conditions_out = [
+        {
+            "code": _pr.C_BLOCKING_QUESTION,
+            "state": c1_state,
+            "reason": _bound_review_context_line(
+                c1_reason,
+                repo_root=repo_root,
+                records_root=eff_records_root,
+                plan_abs=plan_abs,
+                plan_rel=it.path,
+            ),
+        },
+        {
+            "code": _pr.C_GATING_FINDING,
+            "state": c2_state,
+            "reason": _bound_review_context_line(
+                c2_reason,
+                repo_root=repo_root,
+                records_root=eff_records_root,
+                plan_abs=plan_abs,
+                plan_rel=it.path,
+            ),
+        },
+        {
+            "code": _pr.C_NEGATIVE_VERDICT,
+            "state": c3_state,
+            "reason": _bound_review_context_line(
+                c3_reason,
+                repo_root=repo_root,
+                records_root=eff_records_root,
+                plan_abs=plan_abs,
+                plan_rel=it.path,
+            ),
+        },
+    ]
+
+    refusals_out = _bound_review_context_list(
+        recheck.refusals,
+        repo_root=repo_root,
+        records_root=eff_records_root,
+        plan_abs=plan_abs,
+        plan_rel=it.path,
+    )
+    verdict_out = (
+        _bound_review_context_line(
+            verdict_token,
+            repo_root=repo_root,
+            records_root=eff_records_root,
+            plan_abs=plan_abs,
+            plan_rel=it.path,
+        )
+        if verdict_token is not None
+        else None
+    )
+
+    return {
+        "version": REVIEW_CONTEXT_VERSION,
+        "verdict": verdict_out,
+        "conditions": conditions_out,
+        "refusals": refusals_out,
+        "stale_reasons": stale_reasons,
+        "inspection_command": _inspection_command_for_plan(
+            it, snap_id6=snap.id6, refusals=recheck.refusals
+        ),
+    }
+
+
+def _collect_review_contexts(
+    items: Sequence[Item],
+    *,
+    repo_root: Optional[Path],
+    meta_ctx: Any = None,
+    records_root: Optional[Path] = None,
+    state_by_rel: Optional[Mapping[str, Any]] = None,
+) -> Dict[str, Dict[str, Any]]:
+    """Enrich only applicable ``no-go`` plans in ``items`` (read-only, keyed by ``it.path``)."""
+    out: Dict[str, Dict[str, Any]] = {}
+    for it in items:
+        if not _is_review_context_applicable(it):
+            continue
+        if it.path in out:
+            continue
+        out[it.path] = _build_review_context(
+            it,
+            repo_root=repo_root,
+            meta_ctx=meta_ctx,
+            records_root=records_root,
+            state_by_rel=state_by_rel,
+        )
+    return out
+
+
+def _format_review_context_lines(
+    review_context: Mapping[str, Any],
+    *,
+    term: T.Term,
+    colored: bool,
+) -> List[str]:
+    """Render bounded, Markdown-escaped review-context lines beneath an applicable human row."""
+    lines: List[str] = []
+
+    def _emit(tag: str, text: str, *, text_color: int = 250) -> None:
+        safe = _safe_detail(text)
+        if colored:
+            lines.append(
+                f"      {term.color256(f'{tag}:', 244)} {term.color256(safe, text_color)}"
+            )
+        else:
+            lines.append(f"      {tag}: {safe}")
+
+    verdict = review_context.get("verdict")
+    verdict_txt = verdict if isinstance(verdict, str) and verdict else "none"
+    _emit("review-verdict", verdict_txt)
+
+    state_colors = {
+        "holding": 203,
+        "clear": 40,
+        "unknown": 214,
+        "disabled": 244,
+    }
+    for cond in review_context.get("conditions") or ():
+        code = str(cond.get("code") or "")
+        state = str(cond.get("state") or "unknown")
+        reason = str(cond.get("reason") or "")
+        safe_code = _safe_detail(code)
+        safe_reason = _safe_detail(reason)
+        if colored:
+            tag_txt = term.color256("review-condition:", 244)
+            st_txt = term.color256(
+                f"({state})",
+                state_colors.get(state, 244),
+                bold=(state == "holding"),
+            )
+            code_txt = term.color256(safe_code, 250)
+            reason_txt = term.color256(safe_reason, 250)
+            lines.append(f"      {tag_txt} {code_txt} {st_txt}: {reason_txt}")
+        else:
+            lines.append(
+                f"      review-condition: {safe_code} ({state}): {safe_reason}"
+            )
+
+    for refusal in review_context.get("refusals") or ():
+        _emit("review-refusal", str(refusal), text_color=203)
+
+    for stale in review_context.get("stale_reasons") or ():
+        _emit("review-stale", str(stale), text_color=214)
+
+    inspect_cmd = review_context.get("inspection_command")
+    if isinstance(inspect_cmd, str) and inspect_cmd:
+        _emit("review-inspect", inspect_cmd, text_color=39)
+
+    return lines
+
+
+# --------------------------------------------------------------------------------------
 # Renderers (deterministic)
 # --------------------------------------------------------------------------------------
 
@@ -4172,6 +4790,9 @@ def render_json(
     drift: List[core.Drift],
     repo_root: Path | None = None,
     parked_questions: List[Dict[str, Any]] | None = None,
+    *,
+    details: bool = False,
+    review_contexts: Optional[Mapping[str, Dict[str, Any]]] = None,
 ) -> str:
     if parked_questions is None:
         if repo_root is not None:
@@ -4181,6 +4802,14 @@ def render_json(
             ]
         else:
             parked_questions = []
+
+    eff_review_contexts: Optional[Mapping[str, Dict[str, Any]]] = None
+    if details:
+        eff_review_contexts = (
+            review_contexts
+            if review_contexts is not None
+            else _collect_review_contexts(items, repo_root=repo_root)
+        )
 
     obj = {
         "schema_version": SCHEMA_VERSION,
@@ -4214,6 +4843,17 @@ def render_json(
                 **(
                     {"last_history_precision": it.last_history_precision}
                     if it.last_history_precision is not None
+                    else {}
+                ),
+                **(
+                    {
+                        "review_context": (
+                            eff_review_contexts.get(it.path)
+                            if eff_review_contexts is not None
+                            else None
+                        )
+                    }
+                    if details
                     else {}
                 ),
             }
@@ -4888,6 +5528,7 @@ def _render_item_row(
     gate_in_header: bool = False,
     runs_mode: bool = False,
     run_state: Optional[str] = None,
+    review_context: Optional[Mapping[str, Any]] = None,
 ) -> str:
     """Render ONE board row for an item, in the compact columnar human form (colored) or the
     stable machine form (uncolored). Extracted so the release-blockers section renders items
@@ -4971,6 +5612,12 @@ def _render_item_row(
             safe_text = _safe_detail(it.detail_text)
             detail_txt = term.color256(safe_text, 250)
             line += f"\n      {tag_txt} {detail_txt}"
+        if details and review_context:
+            rc_lines = _format_review_context_lines(
+                review_context, term=term, colored=True
+            )
+            if rc_lines:
+                line += "\n" + "\n".join(rc_lines)
         return line
     suffix = ""
     if it.gate:
@@ -4994,6 +5641,12 @@ def _render_item_row(
     if details and it.detail_text:
         tag = it.detail_kind or "summary"
         line += f"\n      {tag}: {_safe_detail(it.detail_text)}"
+    if details and review_context:
+        rc_lines = _format_review_context_lines(
+            review_context, term=term, colored=False
+        )
+        if rc_lines:
+            line += "\n" + "\n".join(rc_lines)
     return line
 
 
@@ -5481,6 +6134,7 @@ def _render_table_row(
     run_state: Optional[str] = None,
     columns: Optional[Sequence[str]] = None,
     status_w: int = 8,
+    review_context: Optional[Mapping[str, Any]] = None,
 ) -> str:
     st_raw = _abbrev_status(it.native_status)
     # ONE resolution per row, from the shared resolver (R10.3). Computed even when `colored` is
@@ -5782,6 +6436,12 @@ def _render_table_row(
         tag_txt = term.color256(f"{tag}:", 244) if colored else f"{tag}:"
         detail_txt = term.color256(safe_text, 250) if colored else safe_text
         row_line += f"\n      {tag_txt} {detail_txt}"
+    if details and review_context:
+        rc_lines = _format_review_context_lines(
+            review_context, term=term, colored=colored
+        )
+        if rc_lines:
+            row_line += "\n" + "\n".join(rc_lines)
 
     return row_line
 
@@ -6199,6 +6859,7 @@ def render_table(
     run_map: Optional[Dict[str, str]] = None,
     directly_named: Optional[Collection[str]] = None,
     columns: Optional[Sequence[str]] = None,
+    review_contexts: Optional[Mapping[str, Dict[str, Any]]] = None,
 ) -> str:
     """Render items in a compact columnar table for interactive/TTY viewing.
 
@@ -6389,6 +7050,14 @@ def render_table(
     header = " ".join(col_headers[c] for c in active_cols if c in col_headers)
     lines.append(term.colorize(header, "bold") if colored else header)
 
+    eff_review_contexts: Optional[Mapping[str, Dict[str, Any]]] = None
+    if details:
+        eff_review_contexts = (
+            review_contexts
+            if review_contexts is not None
+            else _collect_review_contexts(visible, repo_root=repo_root)
+        )
+
     for it, run_st in zip(visible, visible_run_states):
         lines.append(
             _render_table_row(
@@ -6413,6 +7082,11 @@ def render_table(
                 run_state=run_st,
                 columns=active_cols,
                 status_w=status_w,
+                review_context=(
+                    eff_review_contexts.get(it.path)
+                    if eff_review_contexts is not None
+                    else None
+                ),
             )
         )
 
@@ -6468,6 +7142,7 @@ def render_board(
     run_map: Optional[Dict[str, str]] = None,
     directly_named: Optional[Collection[str]] = None,
     columns: Optional[Sequence[str]] = None,
+    review_contexts: Optional[Mapping[str, Dict[str, Any]]] = None,
 ) -> str:
     """Render the attention board.
 
@@ -6497,12 +7172,26 @@ def render_board(
             run_map=run_map,
             directly_named=directly_named,
             columns=columns,
+            review_contexts=review_contexts,
         )
     runs_mode = bool(runs_mode)
     if legend is None:
         legend = colored
 
     direct_set = set(directly_named) if directly_named else set()
+    eff_review_contexts: Optional[Mapping[str, Dict[str, Any]]] = None
+    if details:
+        if review_contexts is not None:
+            eff_review_contexts = review_contexts
+        else:
+            visible_for_ctx = [
+                it
+                for it in items
+                if _is_item_visible(it, show_all=show_all, directly_named=direct_set)
+            ]
+            eff_review_contexts = _collect_review_contexts(
+                visible_for_ctx, repo_root=repo_root
+            )
     lines: List[str] = []
     # Match `render_json`'s `valid` and `core.drift_exit_code`: advisory `info` drift (such as
     # `attention.lane-superseded`) must NOT mark the human board `VIEW INVALID`.
@@ -6538,6 +7227,11 @@ def render_board(
                     gate_in_header=False,
                     runs_mode=runs_mode,
                     run_state=run_st,
+                    review_context=(
+                        eff_review_contexts.get(it.path)
+                        if eff_review_contexts is not None
+                        else None
+                    ),
                 )
             )
         if legend and any(it.gate_discharged for it in visible):
@@ -6581,6 +7275,11 @@ def render_board(
                             gate_in_header=False,
                             runs_mode=runs_mode,
                             run_state=run_st,
+                            review_context=(
+                                eff_review_contexts.get(it.path)
+                                if eff_review_contexts is not None
+                                else None
+                            ),
                         )
                     )
             if hidden_in_cls > 0 and not colored:
@@ -6611,6 +7310,11 @@ def render_board(
                     gate_in_header=bool(shared_gate),
                     runs_mode=runs_mode,
                     run_state=run_st,
+                    review_context=(
+                        eff_review_contexts.get(it.path)
+                        if eff_review_contexts is not None
+                        else None
+                    ),
                 )
             )
     if colored and legend:
@@ -7695,6 +8399,7 @@ def _run_with_scan_once(
         CommandResult,
         Diagnostic,
         Evidence,
+        NextAction,
     )
 
     if selector_spec is None:
@@ -8455,6 +9160,43 @@ def _run_with_scan_once(
         except Exception:
             pass
 
+        details_flag = bool(getattr(args, "details", False))
+        next_actions: List[NextAction] = []
+        if details_flag:
+            applicable_items = [it for it in items if _is_review_context_applicable(it)]
+            applicable_count = len(applicable_items)
+            evidence.append(
+                Evidence(
+                    key="review-context-plans",
+                    value=applicable_count,
+                )
+            )
+            if ctx.verbose:
+                agent_review_contexts = _collect_review_contexts(
+                    applicable_items,
+                    repo_root=repo_root,
+                    meta_ctx=meta_ctx,
+                    records_root=records_root,
+                    state_by_rel=state_by_rel,
+                )
+                for it in applicable_items:
+                    rc = agent_review_contexts.get(it.path)
+                    if rc is not None:
+                        evidence.append(
+                            Evidence(
+                                key="review-context",
+                                value={"id": it.id, "review_context": rc},
+                                status="verified",
+                            )
+                        )
+            elif applicable_count > 0 and exit_code != 2 and not next_actions:
+                next_actions.append(
+                    NextAction(
+                        command="aw attention --agent --verbose --details",
+                        description="Inspect full per-plan review context",
+                    )
+                )
+
         res = CommandResult(
             command="attention",
             status=status,
@@ -8462,6 +9204,7 @@ def _run_with_scan_once(
             summary=summary,
             diagnostics=diagnostics,
             evidence=evidence,
+            next_actions=next_actions,
             data={
                 "items": [_item_dict(it) for it in items],
                 "drift": [d._asdict() for d in drift],
@@ -8470,7 +9213,27 @@ def _run_with_scan_once(
         return get_renderer(ctx).emit(res, ctx)
 
     if fmt == "json" or ctx.is_json:
-        sys.stdout.write(render_json(items, drift, repo_root=repo_root))
+        details_flag = bool(getattr(args, "details", False))
+        json_review_contexts = (
+            _collect_review_contexts(
+                items,
+                repo_root=repo_root,
+                meta_ctx=meta_ctx,
+                records_root=records_root,
+                state_by_rel=state_by_rel,
+            )
+            if details_flag
+            else None
+        )
+        sys.stdout.write(
+            render_json(
+                items,
+                drift,
+                repo_root=repo_root,
+                details=details_flag,
+                review_contexts=json_review_contexts,
+            )
+        )
     else:
         # Color only for a real TTY (should_color honors NO_COLOR/FORCE_COLOR/TERM/isatty);
         # --no-color forces plain, which also yields the machine-readable [tree] form.
@@ -8483,6 +9246,22 @@ def _run_with_scan_once(
         long = getattr(args, "long", False)
         show_all = effective_show_all
         details = getattr(args, "details", False)
+        human_review_contexts: Optional[Dict[str, Dict[str, Any]]] = None
+        if details:
+            visible_for_ctx = [
+                it
+                for it in items
+                if _is_item_visible(
+                    it, show_all=show_all, directly_named=directly_named
+                )
+            ]
+            human_review_contexts = _collect_review_contexts(
+                visible_for_ctx,
+                repo_root=repo_root,
+                meta_ctx=meta_ctx,
+                records_root=records_root,
+                state_by_rel=state_by_rel,
+            )
         show_table = bool(colored or selected_columns is not None)
         if selected_columns is not None:
             runs_mode = "run" in selected_columns
@@ -8510,6 +9289,7 @@ def _run_with_scan_once(
                     runs_mode=runs_mode,
                     run_map=run_map,
                     directly_named=directly_named,
+                    review_contexts=human_review_contexts,
                 )
             else:
                 blockers = release_blockers(items, repo_root)
@@ -8529,6 +9309,7 @@ def _run_with_scan_once(
                     runs_mode=runs_mode,
                     run_map=run_map,
                     directly_named=directly_named,
+                    review_contexts=human_review_contexts,
                 )
                 if blockers:
                     # Name the release the blockers gate (id6 + version), not just a count, so the
@@ -8556,6 +9337,11 @@ def _run_with_scan_once(
                                 details=details,
                                 runs_mode=runs_mode,
                                 run_state=run_st,
+                                review_context=(
+                                    human_review_contexts.get(it.path)
+                                    if human_review_contexts is not None
+                                    else None
+                                ),
                             )
                             + "\n"
                         )
@@ -8592,6 +9378,7 @@ def _run_with_scan_once(
                 run_map=run_map,
                 directly_named=directly_named,
                 columns=selected_columns,
+                review_contexts=human_review_contexts,
             )
 
         total_matching = len(items)

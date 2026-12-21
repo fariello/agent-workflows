@@ -7865,7 +7865,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "--desc",
         dest="details",
         action="store_true",
-        help="Show summary, scope, or description details beneath each item.",
+        help=(
+            "Show summary, scope, or description details beneath each item, plus "
+            "read-only review context (verdict, gating conditions, refusals, stale "
+            "reasons, and inspection command) for visible no-go plans across human, "
+            "JSON, and agent views."
+        ),
     )
     p_attention.add_argument(
         "-desc",

@@ -404,13 +404,13 @@ def test_attention_and_ipd_board_surface_attended_plans_and_orchestrators(
         status="approved",
     )
 
-    # 2a. `aw att -t plan --format json` (schema_version 8)
+    # 2a. `aw att -t plan --format json`
     rc_json, out_json, _ = _run_cli(
         ["att", "-t", "plan", "--format", "json", "--dir", str(repo)]
     )
     assert rc_json == 0
     payload = json.loads(out_json)
-    assert payload["schema_version"] == 8
+    assert payload["schema_version"] == attention.SCHEMA_VERSION
     assert payload["valid"] is True
     by_id = {it["id"]: it for it in payload["items"]}
     assert by_id["chl101"]["attended"] == "required"

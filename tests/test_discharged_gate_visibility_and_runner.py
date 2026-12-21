@@ -399,18 +399,18 @@ def test_discharged_gates_scan_db_first_json_agent_and_readonly(tmp_path: Path) 
     )
     assert rc_narrow == 0, err_narrow
     narrow_payload = json.loads(out_narrow)
-    assert narrow_payload["schema_version"] == 8
+    assert narrow_payload["schema_version"] == att.SCHEMA_VERSION
     assert narrow_payload["mapping_version"] == 1
     narrow_by_id = {it["id"]: it["gate_discharged"] for it in narrow_payload["items"]}
     assert narrow_by_id[BKL_BLOCKED_ON_PLAN] == expected_discharged[BKL_BLOCKED_ON_PLAN]
     assert narrow_by_id[BKL_BLOCKED_ON_PENDING] is None
 
-    # 1c. --format json and --json emit schema_version 8 and gate_discharged
+    # 1c. --format json and --json emit current schema_version and gate_discharged
     for extra_args in (["--format", "json"], ["--json"]):
         rc, out, err = _run_cli(["attention", "--dir", str(repo), *extra_args])
         assert rc == 0, err
         payload = json.loads(out)
-        assert payload["schema_version"] == 8
+        assert payload["schema_version"] == att.SCHEMA_VERSION
         assert payload["mapping_version"] == 1
         assert payload["valid"] is True
         by_id = {it["id"]: it for it in payload["items"]}

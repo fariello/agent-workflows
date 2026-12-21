@@ -714,9 +714,34 @@ Per-command exceptions:
   matching the requested role and excludes non-plan trees. `--not-kind` excludes plans matching
   the requested role and keeps all other plans and non-plan items. Unrecognized or empty values
   fail closed with exit code 2 (`cannot-run` in `--agent` and `--json` modes; diagnostic stderr
-  and empty stdout in human and list modes). The attention JSON payload uses `schema_version` 7,
-  which adds `plan_role` (`"child"` or `"orchestrator"` for plans, `null` for non-plan items) to
-  each item.
+  and empty stdout in human and list modes). The attention JSON payload uses `schema_version` 9
+  (preserving `mapping_version` 1, `plan_role` from schema version 7, and `gate_discharged` from
+  schema version 8).
+- **Attention class `ready` versus plan review readiness (`aw attention --details`)**:
+  The cross-tree attention class (`mapping_version` 1) depends only on artifact tree and native
+  status. A `reviewed` plan therefore maps to `ready` even when its review readiness is `no-go`.
+  Class `ready` means an operator can act on the artifact now; it is not execution authorization.
+  Plan review readiness (`go`, `go-pending-approval`, `no-go`) is separate and records whether a
+  review cleared the plan. To inspect why a visible `no-go` plan needs attention without mutating
+  records, pass `--details` (or `--desc` / `-desc`):
+  - **Human table and Markdown board** (including `## release-blockers` rows): appends bounded,
+    Markdown-escaped `review-verdict`, `review-condition`, `review-refusal`, `review-stale`, and
+    `review-inspect` lines beneath each visible `no-go` plan.
+  - **JSON (`--format json --details` and `--json --details`)**: adds `review_context` to each
+    item (`null` for non-applicable items; a `version: 1` object with `verdict`, the three
+    ordered `conditions` carrying `code`, `state` in `holding | clear | unknown | disabled`, and
+    `reason`, `refusals`, `stale_reasons`, and `inspection_command` for `no-go` plans). Without
+    `--details`, `review_context` is omitted.
+  - **Agent (`--agent --details` and `--agent --verbose --details`)**: compact mode emits a scalar
+    `review-context-plans:<N>` `Evidence` count and sets `next` to
+    `aw attention --agent --verbose --details` when applicable plans exist (without overriding an
+    existing error `next` or inventing diagnostics). Verbose mode emits structured per-plan
+    `{"id": <id>, "review_context": <obj>}` `Evidence` items.
+  - **Read-only inspection and next step**: for a non-terminal `no-go` plan with an id,
+    `inspection_command` points to `aw ipd recheck-readiness <id6>` (read-only dry run; `null`
+    when no id exists or a terminal-disposition refusal applies). When the newest verdict is
+    negative (for example `REJECT - NEEDS REPLAN`), revise or replace the plan and run a new
+    review rather than applying a recheck as a substitute for review.
 - `aw partition`: keeps its single-tree `-t`/`--type`/`--tree` option and offers no `-T` /
   `--not-type` because one partition run schedules one tree.
 - `aw ipd board`, `aw show board`, and `aw show stale-reviews`: span plans only and offer no
