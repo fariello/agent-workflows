@@ -254,7 +254,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     ?? .aw/records/research/20261220-docproof-01-36ban-dew44-doc-plan-attention-evidence.findings.md
     ```
   - Result: pass
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste `aw show 41cas-tex81` showing status `executed`; for the execute, in-run verifier, and audit prompts rendered for `OC_HOST_LABELS`, the lines that state the required-evidence rule, `Result: failed` or `Result: blocked`, and the other-lanes `aw attention --check` case, plus the `CORRECTION_REQUIRED` line in both verifier renderings; the `python3 -m pytest tests/test_prompt_required_evidence.py tests/test_suite_cache.py` summary with 0 failures and 0 errors and its exit code (0); the findings-record lines of the fifth section stating that the rule covers the `80dew-xag29` case; `aw sanitize --agent` output with `"outcome":"clean"` for the final tree; and `git show --stat HEAD` after `aw commit 37goj-key25 -- <paths>` showing only declared `scope_paths`, this plan file, and optionally `.aw/records/meta/37goj-key25.jsonl`. If any rendered line is missing or the test run fails, this item is `failed`.
   - Observed evidence:
     ```text
@@ -288,8 +288,28 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     136:24 passed in 16.26s
     142:**Covered.** The rule shipped by executed plan `41cas-tex81` covers the `80dew-xag29` `V-04` case across all three prompt surfaces (`execute`, in-run `verify`, and `audit`):
     147:4. `python3 -m pytest tests/test_prompt_required_evidence.py tests/test_suite_cache.py` passed (`24 passed in 16.26s`, exit `0`).
+
+    $ aw sanitize --agent; echo rc=$?
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12357,"findings":0,"evidence":["leak-scan"],"next":null}
+    rc=0
+
+    $ git show --stat HEAD
+    commit e4be0356da982e5921bac5ce53e644280f4c1474 (HEAD -> aw/lane/37goj-key25)
+    Author: <redacted-author>
+    Date:   Sun Dec 20 21:56:41 2026 -0500
+
+        docproof(37goj-key25): record 80dew-xag29 V-04 attention evidence and 41cas-tex81 rule coverage
+
+        AW-Run: run-20261220T232021Z-2962121
+        AW-Item: 37goj-key25
+        AW-Runner: aw agy run
+
+     .aw/records/meta/36ban-dew44.jsonl                 |   2 +
+     ...y-wide-attention-check-for-executed-plan.ipd.md | 165 +++++++++++++++++++--
+     ...n-dew44-doc-plan-attention-evidence.findings.md | 148 ++++++++++++++++++
+     3 files changed, 301 insertions(+), 14 deletions(-)
     ```
-  - Result: pending
+  - Result: pass
 
 ## Approval and execution gate
 
