@@ -1,6 +1,6 @@
 ---
 id: 80wip-kot49
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/80wip-kot49.jsonl; use `aw show 80wip-kot49`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Judge split coverage with an independent model and refuse retirement on any doubt
