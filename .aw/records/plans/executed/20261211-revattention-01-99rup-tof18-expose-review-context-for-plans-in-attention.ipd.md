@@ -1,6 +1,6 @@
 ---
 id: 99rup-tof18
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/99rup-tof18.jsonl; use `aw show 99rup-tof18`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Expose review context for plans in attention
