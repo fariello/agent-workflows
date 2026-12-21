@@ -404,7 +404,23 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
     3627 passed, 1 skipped, 7 warnings in 25.50s
     ```
-    3. Post-commit `aw commit` and `git show --stat HEAD` outputs recorded in the follow-up docs commit immediately after `aw commit 55got-wup99`.
+    3. `aw commit 55got-wup99 -- agent_workflows/runner_shared.py tests/test_driver_restart.py .aw/records/plans/pending/20261219-restartguard-01-55got-wup99-fail-closed-on-unexpected-decision-in-restart-on-new-code-if.ipd.md` output and `git show --stat HEAD`:
+    ```text
+    aw commit: committed 3 path(s): e0da2dfe21e05e056f6c1a57b9603eac428e6b55
+    ```
+    ```text
+    commit e0da2dfe21e05e056f6c1a57b9603eac428e6b55 (HEAD -> aw/lane/55got-wup99)
+        fix(restartguard): fail closed on unexpected decision in restart_on_new_code_if_needed (55got-wup99)
+
+        AW-Run: run-20261220T232021Z-2962121
+        AW-Item: 55got-wup99
+        AW-Runner: aw agy run
+
+     ...ected-decision-in-restart-on-new-code-if.ipd.md | 294 ++++++++++++++++++++-
+     agent_workflows/runner_shared.py                   |   8 +
+     tests/test_driver_restart.py                       | 181 +++++++++++++
+     3 files changed, 471 insertions(+), 12 deletions(-)
+    ```
   - Result: pass
 
 
