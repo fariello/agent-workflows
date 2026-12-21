@@ -94,3 +94,82 @@ AW-REVIEW: DONE
 | PR-003 | MEDIUM | UNDER-SCOPE | Un-scoped spec metadata log `.aw/records/meta/72zaw-gop28.jsonl` (R2) | `.aw/records/meta/68jot-noy13.jsonl` `scope_paths`; `68jot-noy13` `E-04.1`, `E-06`; `agent_workflows/ipd_lifecycle.py::_is_implicitly_allowed` | `E-04.1` runs `aw specs note 72zaw-gop28`, mutating `.aw/records/meta/72zaw-gop28.jsonl`, which is NOT implicitly allowed for plan `68jot-noy13` and was omitted from `scope_paths`, risking an out-of-scope finalize refusal. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Added `.aw/records/meta/72zaw-gop28.jsonl` to `scope_paths` via `aw ipd set to-review` and updated `Scope check`, `E-06`, `V-06`, and gate item 2. |
 | PR-004 | MEDIUM | IN-SCOPE | Validation and execution-gate completeness (R2/S7) | `68jot-noy13` `E-06`, `V-06`, `## Approval and execution gate`; `steps/s7-finalize.md`; spec `76hik-sih74` Section 2.5c | `E-06`/`V-06` omitted `mypy`, `--agent` check flags, unrelated `aw check meta` drift handling, and `git show --stat HEAD`; gate omitted `--ack-spec-edits`, open-questions status, worktree isolation, `--scope-ack`, implicit `.aw/records/meta/68jot-noy13.jsonl`, hard-MUST honesty wording, and raw `git mv` prohibition. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Added `mypy`, `--agent` checks, and `git show --stat HEAD` to `E-06`/`V-06` and completed `## Approval and execution gate`. |
 | PR-005 | LOW | IN-SCOPE | Stale backlog path, host-specific temp dir, and `OQ-01` owner (P/R1/S5) | `.aw/records/backlog/graduated/20261212-kirosession-01-39dam-gud72-review-session-not-found.backlog.md`; `68jot-noy13` `## Goal:10`, `E-05.1`, `OQ-01:169`; `steps/s5-questions.md` rule 5 | `## Goal` pointed to `.aw/records/backlog/open/...` after graduation; `E-05.1` suggested host-specific `/tmp/opencode/kirosession-<random>/`; `OQ-01` recorded `- Owner: none` on a resolved question. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated backlog path to `graduated/`, changed `E-05.1` to host-neutral `tempfile.mkdtemp(prefix="kirosession-")`, and set `OQ-01` `- Owner: plan author`. |
+
+
+## Round 2
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+| --- | --- | --- | --- |
+| `E-01.1` | Recorded `state["kiro_session_scratch"]` only in `run_kiro_turn`, omitting init/resume initialization and host-switch reset (`if switched:`) | Added `state.setdefault("kiro_session_scratch", {})` alongside `kiro_session_worktrees` on run init and resume, and `state["kiro_session_scratch"] = {}` on host switch (`if switched:`) | Prevents stale Kiro scratch bindings from surviving a host switch (`PR-202`) |
+| `E-02.3` | Mutated `state` to clear stale session references and set `attempt["kiro_fresh_session_retry"]` without persisting `state.json` before launching the fresh-session retry | Added `save_state(run_dir, state)` immediately after clearing stale session references and before launching the retry | Ensures a crash or timeout mid-retry leaves no stale session references on disk (`PR-203`) |
+| `E-06`, `V-06` | Demanded `aw attention --check --agent` pass without accounting for unrelated pre-existing stranded-lane errors | Added the same unrelated pre-existing stranded-lane drift carve-out already used for `aw check meta --agent` (`0 findings on 68jot-noy13 and 72zaw-gop28`, reporting any unrelated pre-existing stranded-lane drift honestly) | `aw attention --check --agent` currently exits `1` on HEAD due to 3 unrelated stranded lanes (`21wid-qam78`, `28sut-fag42`, `29mem-vag24`) (`PR-201`) |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+| --- | --- | --- | --- | --- | --- |
+| (none) | (none) | No unresolved proofreading ambiguity remains. `IPD-Z603` info advisory notes 6 E-items (guidance: <= 5) across 6 `scope_paths`; re-evaluated in Step R6 (`Split-Recommended: no`). | None | None | strong |
+
+### Step T
+
+1. Yes. Amends implemented specification `.aw/records/specs/implemented/20261204-kirov3runner-01-72zaw-gop28-kiro-cli-v3-runner.spec.md` (`72zaw-gop28`, `R-03` and `R-05`, moved from `approved/` to `implemented/` in `768502bed`), introduces `state["kiro_session_scratch"]` and `kiro-resume-session-unavailable` / `kiro-session-scratch-binding-ignored` events, and adds a `CHANGELOG.md` entry.
+2. No. Touches none of the listed guard modules directly, though it governs lane-scratch `KIRO_HOME` containment in `agent_workflows/runners/kiro.py`.
+3. Moderate. Six execution items across five task groups touching six `scope_paths` (single production file `agent_workflows/runners/kiro.py`).
+4. Yes. `scope_paths` in `.aw/records/meta/68jot-noy13.jsonl` explicitly lists all six work files, updated on 2026-12-21 to point at `.aw/records/specs/implemented/20261204-kirov3runner-01-72zaw-gop28-kiro-cli-v3-runner.spec.md`.
+5. Yes (moderate). Leaving stale `kiro_session_scratch` bindings across a host switch or weakening `KIRO_HOME` containment would break session recovery or leak cross-lane Kiro session state.
+- Selected tier: `complex` (amends implemented specification `72zaw-gop28` and modifies lane-isolated Kiro session resumption).
+
+AW-TIER: complex
+
+### Step R1
+
+- Checked: target plan `.aw/records/plans/pending/20261212-kirosession-01-68jot-noy13-keep-kiro-review-sweep-sessions-resumable-and-recover-from-u.ipd.md` and `.aw/records/meta/68jot-noy13.jsonl`, Round 1 review record `.aw/records/reviews/20261212-kirosession-01-68jot-noy13-keep-kiro-review-sweep-sessions-resumable-and-recover-from-u.review.md`, commit `768502bed` confirming `72zaw-gop28` transitioned to `implemented/`, spec `.aw/records/specs/implemented/20261204-kirov3runner-01-72zaw-gop28-kiro-cli-v3-runner.spec.md` (`R-03`, `R-05`, `R-06`, Section 5), backlog `.aw/records/backlog/graduated/20261212-kirosession-01-39dam-gud72-review-session-not-found.backlog.md`, `agent_workflows/runners/kiro.py` (`_lane_kiro_paths:1324`, `run_kiro_turn:1358`, `kiro_session_worktrees` init/switch/resume sites `:1950`, `:2428`, `:2997`, `:3046`, `_build_host_queue_binding._spawn_executor:2016`), `agent_workflows/runner_shared.py` (`REVIEW_SWEEP_SESSION_KEY:5127`, `HostSpawnError` handler `:59491`, sweep session check `:62465-62515`), `agent_workflows/host_capability_registry.py` (`KIRO_OUTCOME_RUN_ERROR`, `classify_kiro_jsonl_stream`, `KiroStreamClassification`), `tests/fake_kiro_cli.py`, `tests/test_kiro_runipd.py`, `CHANGELOG.md`, and existence of all six cited existing test files.
+- Verified zero lingering `approved/` spec path references remain after the 2026-12-21 path update. Caught missing `kiro_session_scratch` reset on host switch (`PR-202`), missing `save_state` before fresh-session retry (`PR-203`), and live `aw attention --check --agent` exit 1 on unrelated stranded lanes (`PR-201`).
+
+### Step R2
+
+- Checked: `E-01`..`E-06` to `V-01`..`V-06` 1:1 bijection, `scope_paths` (all 6 paths verified against disk including `.aw/records/specs/implemented/20261204-kirov3runner-01-72zaw-gop28-kiro-cli-v3-runner.spec.md` and `.aw/records/meta/72zaw-gop28.jsonl`), `item_dependencies` (`none`), `aw ipd lint --phase author --agent` and `--phase review-finalize --agent` (`outcome: clean`, exit `0`, 0 errors/0 warnings, 1 `IPD-Z603` info advisory), `aw check plans 68jot-noy13 --agent` (`outcome: conforms`, exit `0`), `aw specs check --agent` (`outcome: clean`, exit `0`), `aw attention --check --agent` (exit `1` on 3 unrelated stranded lanes, fixed in `PR-201`), `aw sanitize --agent` (`outcome: clean`, exit `0`), `IPD-Q502`, runtime-demonstration reachability, and `## Approval and execution gate` (including `--ack-spec-edits` for implemented spec `72zaw-gop28`).
+
+### Step R3
+
+- Checked (full form): `Path.is_relative_to` + `is_dir()` lane-scratch containment in `_lane_kiro_paths`, `classification.ok` guard on `kiro_session_scratch` recording, `validate_kiro_resume_worktree` cross-worktree refusal, verifier fresh-session isolation, redaction of error snippets via `last_kiro_classification`, and host-switch session clearing. Fixed `PR-202` so `state["kiro_session_scratch"] = {}` is also cleared on host switch (`if switched:`), matching `state["kiro_session_worktrees"] = {}`.
+
+### Step R4
+
+- Checked: correctness and crash-consistency (`PR-203` persists cleared session state via `save_state(run_dir, state)` before launching the fresh-session retry), anti-regression (all six existing Kiro/queue/sweep suites plus new `tests/test_kiro_review_session_continuity.py`), KISS (zero changes to `runner_shared.py`, honoring `72zaw-gop28` `R-06`), and spec/doc sync (`72zaw-gop28` `R-03`/`R-05` + `aw specs note 72zaw-gop28` + `CHANGELOG.md` under `## 2.0.0 (pending)` with zero em or en dashes).
+
+### Step R5
+
+- Checked: evaluated through all eight reviewer personas by reference to `.aw/system/workflows/release-review/00-run-protocol.md#Review mindset: the eight reviewer personas`. QA/QC and testing personas verified `aw attention --check --agent` live failure (`PR-201`); architect and software-engineer personas verified host-switch state symmetry (`PR-202`) and crash-safe state persistence before retry (`PR-203`); novice, power-user, UI/UX, and stakeholder personas verified spec-status accuracy (`implemented` per `768502bed`), honest live-vs-fake cause reporting (`OQ-02`), and clean `--ack-spec-edits` gate documentation.
+
+### Step R6
+
+- Checked: `IPD-Z603` info advisory (6 E-items vs guidance <= 5 across 6 `scope_paths`). Production code edits remain confined to a single file (`agent_workflows/runners/kiro.py`), and the 6 E-items represent one cohesive release-blocking bug fix (`39dam-gud72`). Splitting remains unnecessary.
+- Split-Recommended: no
+
+### Step R7
+
+- Checked: `kirosession` remains a single-child Set (`68jot-noy13` only). Provenance (`from_backlog: 39dam-gud72`, `blocks_release: next`, `work_kind: bug`) and updated `scope_paths` are consistent.
+
+### Step S5
+
+- Checked: `OQ-01` (`Blocking: no`, `Status: resolved`, `Owner: plan author`), `OQ-02` (`Blocking: no`, `Status: deferred`, `- Carrier-Declined:`), all four `## Deferred / out of scope` rows (all carry `- Carrier-Declined:`), and all three Round 2 findings (`PR-201`..`PR-203`).
+- All three Round 2 findings have `Overall: Low` remediation risk and were fixed in place. Zero findings remain `OPEN` or `DEFERRED`, zero open questions were resolved by Round 2 (so `### Decisions` is omitted), and zero blocking human questions are emitted (`questions: []` in the outcome JSON).
+
+### Step S6
+
+- Checked: Round 2 edits added or removed zero `E-*` or `V-*` items, left `scope_paths` and `item_dependencies` unchanged, introduced zero new questions or structural ambiguities, and passed `aw ipd lint --phase review-finalize --agent` (`outcome: clean`, exit `0`, 0 errors/0 warnings). No second pass is needed.
+
+AW-REVIEW: DONE
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PR-201 | HIGH | IN-SCOPE | Unsatisfiable `aw attention --check --agent` bar on HEAD (R1/R2) | `.aw/records/plans/pending/20261212-kirosession-01-68jot-noy13-keep-kiro-review-sweep-sessions-resumable-and-recover-from-u.ipd.md` `E-06`, `V-06`; live `aw attention --check --agent` exit `1` (`attention.lane-stranded` on `aw/lane/21wid-qam78`, `aw/lane/28sut-fag42`, `aw/lane/29mem-vag24`) | `E-06` and `V-06` required `aw attention --check --agent` to pass without an unrelated-drift carve-out, even though `aw attention --check --agent` currently exits `1` on HEAD due to three unrelated pre-existing stranded lanes. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Added the explicit carve-out in `E-06` and `V-06` requiring `0 findings on 68jot-noy13 and 72zaw-gop28` and honest reporting of any unrelated pre-existing stranded-lane drift, matching `aw check meta --agent` beside it (recommendation strength: `very strong`). |
+| PR-202 | MEDIUM | UNDER-SCOPE | Missing `kiro_session_scratch` initialization and host-switch reset symmetry (R1/R3/R4) | `agent_workflows/runners/kiro.py:2428,2997,3046` (`kiro_session_worktrees` init, `if switched:` reset, resume init); `.aw/records/plans/pending/20261212-kirosession-01-68jot-noy13-keep-kiro-review-sweep-sessions-resumable-and-recover-from-u.ipd.md` `E-01.1` | `E-01.1` recorded `state["kiro_session_scratch"]` beside `kiro_session_worktrees` in `run_kiro_turn`, but omitted initializing `state.setdefault("kiro_session_scratch", {})` on run init/resume and clearing `state["kiro_session_scratch"] = {}` on host switch (`if switched:`), leaving stale scratch bindings surviving a host switch. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `E-01.1` to initialize `state.setdefault("kiro_session_scratch", {})` on run init and resume and reset `state["kiro_session_scratch"] = {}` alongside `state["kiro_session_worktrees"] = {}` on host switch (`if switched:`) (recommendation strength: `strong`). |
+| PR-203 | LOW | IN-SCOPE | Crash-safe persistence of cleared session state before retry (R4) | `agent_workflows/runners/kiro.py::_build_host_queue_binding._spawn_executor:2016`; `.aw/records/plans/pending/20261212-kirosession-01-68jot-noy13-keep-kiro-review-sweep-sessions-resumable-and-recover-from-u.ipd.md` `E-02.3` | `E-02.3` cleared stale sweep, set, and binding references and set `attempt["kiro_fresh_session_retry"]` in memory without calling `save_state(run_dir, state)` before launching the fresh-session retry, so a crash or kill mid-retry could leave the dead session recorded in `state.json`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `E-02.3` to call `save_state(run_dir, state)` immediately after clearing stale session references and setting `attempt["kiro_fresh_session_retry"]`, before invoking the fresh-session `run_kiro_turn` retry (recommendation strength: `strong`). |
