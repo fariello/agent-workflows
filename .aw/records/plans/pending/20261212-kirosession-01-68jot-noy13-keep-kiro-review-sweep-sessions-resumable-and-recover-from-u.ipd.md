@@ -349,7 +349,20 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
        agent_workflows/runners/kiro.py                    | 250 ++++++++++++++++++++-
        tests/fake_kiro_cli.py                             |  15 +-
       ```
-    - Pending commit hash and `git show --stat HEAD` appended immediately after `aw commit 68jot-noy13`.
+    - `aw commit 68jot-noy13` implementation commit: `5f35de2f1d75dab41ef51c0c55e47e3f5b6d95ef`
+    - `git show --stat 5f35de2f1d75dab41ef51c0c55e47e3f5b6d95ef` (all 7 paths match declared `scope_paths` plus this plan):
+      ```text
+       .aw/records/meta/72zaw-gop28.jsonl                 |   1 +
+       ...ep-sessions-resumable-and-recover-from-u.ipd.md | 190 ++++-
+       ...unner-01-72zaw-gop28-kiro-cli-v3-runner.spec.md |   4 +-
+       CHANGELOG.md                                       |   2 +
+       agent_workflows/runners/kiro.py                    | 249 +++++-
+       tests/fake_kiro_cli.py                             |  15 +-
+       tests/test_kiro_review_session_continuity.py       | 936 +++++++++++++++++++++
+       7 files changed, 1358 insertions(+), 39 deletions(-)
+      ```
+    - Post-format re-verification (`python3 -m pytest -o addopts="" -v tests/test_kiro_review_session_continuity.py` + `python3 -m mypy agent_workflows/runners/kiro.py`, exit 0): `6 passed in 6.54s`, `0 unlisted slow tests`, `Success: no issues found in 1 source file`.
+    - `aw ipd lint --phase pre-transition` on `68jot-noy13` (exit 0): conforming (only pre-existing advisory `IPD-Z603`).
   - Result: pass
 
 
