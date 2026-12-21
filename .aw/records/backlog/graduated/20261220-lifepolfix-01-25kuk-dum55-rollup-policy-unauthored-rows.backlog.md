@@ -1,6 +1,6 @@
 ---
 id: 25kuk-dum55
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/25kuk-dum55.jsonl; use `aw show 25kuk-dum55`; agents read .aw/AGENT_QUICKSTART.md -->
 
