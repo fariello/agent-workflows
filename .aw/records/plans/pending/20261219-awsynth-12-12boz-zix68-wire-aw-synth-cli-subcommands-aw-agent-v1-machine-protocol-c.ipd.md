@@ -1,6 +1,6 @@
 ---
 id: 12boz-zix68
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/12boz-zix68.jsonl; use `aw show 12boz-zix68`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Wire aw synth CLI subcommands, aw.agent/v1 machine protocol, command declarations, epilogs, and completion
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Create `agent_workflows/synth_cli.py` and integrate the complete `aw synth` command family into `agent_workflows/cli.py`, `agent_workflows/command_surface.py`, and `agent_workflows/completion.py`, ensuring every leaf adheres to the `aw.agent/v1` machine protocol (exits `0`, `1`, `2` only; single `result` record on stdout; human or JSONL progress on stderr), declares a `CommandDeclaration`, adds cross-noun help epilogs, and supports fast dynamic `<run>` completion.
+Create `agent_workflows/synth_cli.py` and integrate the complete `aw synth` Command-Line Interface (CLI) command family into `agent_workflows/cli.py`, `agent_workflows/command_surface.py`, and `agent_workflows/completion.py`, ensuring every leaf adheres to approved specification `37jip-mej96` and the `aw.agent/v1` machine protocol (exits `0`, `1`, `2` only; single redacted `result` or `error` record on stdout; human or JSON Lines (JSONL) progress on stderr), declares a reachable `CommandDeclaration`, adds cross-noun help epilogs, and supports fast dynamic `<run>` completion.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -17,67 +17,73 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: `aw synth` CLI adapter and `aw.agent/v1` machine protocol
 
-- [ ] E-01 Create `agent_workflows/synth_cli.py` implementing handlers for every `aw synth` leaf, human rendering, TTY confirmation guard, and `aw.agent/v1` output formatting (`37jip-mej96 R-100`, `37jip-mej96 R-101`, `37jip-mej96 R-102`, `37jip-mej96 R-103`).
-  1. Implement dispatchers for every leaf of the canonical grammar: `spec`, `research`, `import` (candidates and `<run> --returns`), `status` (`--plan`, `--explicit`, `--export-config`), `list`, `findings`, `resume`, `accept`, `reject`, `decide` (`--choose`, `--recover-result`, `--abandon-attempt`), `cancel`, `finalize`, `config` (`show`, `init`, `set`, `unset`, `roster set`, `roster rm`), and `prune`.
-  2. Enforce exit codes `0`, `1`, `2` only (`R-100`), carrying finer run states in `state`, and mapping outcomes per `R-102` (`preview` -> 0; clean `ready-to-finalize` or `finalized-clean` -> `ok`/`complete: true`/0; warning/limitation `ready-to-finalize` or `finalized-with-limitations` -> `findings`/1; `waiting-for-human`/`capped`/`interrupted`/`prepared`/`cancelled`/`superseded` -> `partial`/`complete: false`/1; `failed` -> `kind: error`/`error`/2; refusal -> `kind: error`/`cannot-run`/2; preserving `data.engine_exit` when mapping reused run-family errors).
-  3. Under `--agent` (`R-101`), emit exactly one `aw.agent/v1` `result` (or `error`) JSON line to stdout validated via `agent_schema.validate_agent_record` and passed through `project_context.redact_public_context`, writing nothing else to stdout. Route stage transitions to stderr (`human` lines by default; `aw.agent/v1` `item` JSONL records with `run`, `stage`, `doc`, `participant`, `event` under `--progress jsonl`).
-  4. Include `next` and `next_actions` on every result (`R-103`), follow house human render order (title, outcome banner, findings with `Fix:`, changes, evidence, `Next`, always naming states as words without color-only signals), and ask `Start run with up to <W> dispatches? [y/N]` on interactive TTY starts with `--apply` when `W > 40` unless `--yes` or `--no-interactive` is passed.
-  5. Keep `status` and `list` read-only over the event log and manifest within the warm-cache 300 ms latency target for 50-dispatch runs, and ensure `status --explicit` and `status --export-config` reproduce identical frozen request digests when fed back into a new `--prepare-only --apply` start.
+- [ ] E-01 Create `agent_workflows/synth_cli.py` implementing handlers for every `aw synth` leaf, human rendering, interactive terminal (TTY) confirmation guard, and `aw.agent/v1` output formatting (`37jip-mej96 R-09`, `37jip-mej96 R-19a`, `37jip-mej96 R-88`, `37jip-mej96 R-100`, `37jip-mej96 R-101`, `37jip-mej96 R-102`, `37jip-mej96 R-103`).
+  1. Implement dispatchers for all nineteen leaves of the `37jip-mej96` Section 3.2 canonical grammar: `spec`, `research`, `import` (dual mode: `--kind`/`--brief`/`--candidate` vs `<run> --returns <manifest.json>`, refusing ambiguous or missing combinations with exit 2), `status` (`--plan`, `--explicit`, `--export-config`, defaulting `<run>` to `last`), `list`, `findings`, `resume`, `accept`, `reject`, `decide` (triple mode: `--choose`, `--recover-result`, or `--abandon-attempt`, enforcing mutual exclusivity with exit 2), `cancel`, `finalize`, `config` (`show`, `init`, `set`, `unset`, `roster set`, `roster rm`), and `prune`.
+  2. Enforce exit codes `0`, `1`, `2` only (`R-100`), carrying finer run states in `state`, and mapping outcomes per `R-102` and `agent_workflows/agent_schema.py::validate_agent_record` (`preview` -> `kind: result`, `outcome: preview`, `applied: False`, `verified: True`, `complete: False`, exit 0; clean `ready-to-finalize` or `finalized-clean` -> `kind: result`, `outcome: ok`, `verified: True`, `complete: True`, exit 0; warning/limitation `ready-to-finalize` or `finalized-with-limitations` -> `kind: result`, `outcome: findings`, `verified: True`, `complete: True`, exit 1; `waiting-for-human`/`capped`/`interrupted`/`prepared`/`cancelled`/`superseded` -> `kind: result`, `outcome: partial`, `verified: True`, `complete: False`, exit 1; `failed` -> `kind: error`, `outcome: error`, `complete: False`, exit 2; refusal -> `kind: error`, `outcome: cannot-run`, `complete: False`, exit 2; preserving `data.engine_exit` when mapping reused run-family errors). Ensure empty-state read leaves (`list`, `status` with no runs, `config show` without a preferences file) emit schema-valid `aw.agent/v1` records with exit-code parity for `tests/test_agent_surface_conformance.py`.
+  3. Under `--agent` (`R-101`), emit exactly one `aw.agent/v1` `result` or `error` JavaScript Object Notation (JSON) line to stdout after redacting through `agent_workflows/project_context.py::redact_public_context` and `agent_workflows/agent_schema.py::redact_home_paths`, applying `--fields` via `agent_workflows/agent_schema.py::filter_record_fields`, and validating via `agent_workflows/agent_schema.py::validate_agent_record` (zero ANSI escape codes or home paths), writing nothing else to stdout. Support `--json` for structured JSON output. Route stage transitions to stderr (`human` lines by default; validated `aw.agent/v1` `item` JSONL records with `schema`, `kind`, `cmd`, `run`, `stage`, `doc`, `participant`, and `event` under `--progress jsonl`).
+  4. Include `next` and `next_actions` on every result (`R-103`), follow house human render order (title, outcome banner, findings with `Fix:`, changes, evidence, `Next`, honoring `--no-color`/`NO_COLOR`/non-TTY and always naming states as words without color-only signals), and on an interactive TTY start with `--apply` when `W > 40` (and none of `--yes`, `--no-interactive`, `--agent`, or `--json` is set) ask `Start run with up to <W> dispatches? [y/N]` (aborting cleanly without creating a run or launching dispatches when declined).
+  5. Keep `status` and `list` read-only over the event log and manifest within the warm-cache 300 ms latency target for 50-dispatch runs, and ensure `status --explicit` and `status --export-config` reproduce identical frozen request digests when fed back into a new `--prepare-only --apply` start (`R-09`, `R-19a`).
   - Depends on: none
-  - Expected outcome: `synth_cli.py` handles every `aw synth` leaf with validated `aw.agent/v1` output, exact exit/outcome mapping, redacted machine output, and accessible human output.
+  - Expected outcome: `agent_workflows/synth_cli.py` handles all nineteen `aw synth` leaves with validated, redacted `aw.agent/v1` output, `--fields`/`--json` support, exact exit/outcome mapping, interactive `W > 40` guard, and accessible human output.
   - Execution state: pending
 
 ### Task group 2: Parser wiring, `CommandDeclaration` entries, epilogs, and completion
 
-- [ ] E-02 Wire the `aw synth` parser tree into `agent_workflows/cli.py`, register all declarations in `agent_workflows/command_surface.py`, and add `<run>` dynamic completion in `agent_workflows/completion.py` (`37jip-mej96 R-104`).
-  1. Add the `synth` top-level subparser and all leaf subparsers (including nested `config` and `config roster`) in `agent_workflows/cli.py`, inheriting global `common` and presentation flags (`--agent`, `--json`, `--fields`, `--verbose`, `--[no-]color`, `--[no-]interactive`) and attaching epilogs with `EXAMPLES`, `SAFETY & DEFAULTS`, and `OUTPUT & EXITS` to every leaf. Never spell an ACE persona option as `--agent`.
-  2. Add the exact epilog line `Multi-model drafting: aw synth spec|research --help` to `aw specs --help`, `aw research --help`, and `aw run --help` (`R-104`).
-  3. Add one `CommandDeclaration` per `aw synth` leaf in `agent_workflows/command_surface.py` so the command-surface quality gate reports zero undeclared leaves and zero drift.
-  4. Register dynamic `<run>` completion in `agent_workflows/completion.py` listing active runs from the runs root within the 50 ms completion budget.
+- [ ] E-02 Wire the `aw synth` parser tree into `agent_workflows/cli.py`, register all nineteen leaf declarations in `agent_workflows/command_surface.py`, and add active synth `<run>` dynamic completion in `agent_workflows/completion.py` (`37jip-mej96 R-104`).
+  1. Add the `synth` top-level subparser and all nineteen leaf subparsers (including nested `config` and `config roster`) in `agent_workflows/cli.py` using `_AwArgumentParser` and `_AlphaHelpFormatter` (preserving strict `_handle_conflict_error`, never `conflict_handler="resolve"`): pass `parents=[common]` (which already inherits `presentation`, avoiding duplicate-option errors under `tests/test_cli_parser_conflict_policy.py`), assign distinct nested subparser `dest`s (`synth_command`, `synth_config_command`, `synth_roster_command`) to satisfy `tests/test_cli_dest_shadowing.py`, wire `synth` into `_build_parser_impl(_only_cmd)` and lazy-import `agent_workflows.synth_cli` inside dispatch to satisfy `tests/test_cli_lazy_startup.py`, accept optional `<brief>` (`nargs="?"`) alongside `--brief-text` and accept `--synthesizers` so `synth_config` returns `deferred-feature` (`R-45`), attach epilogs with `EXAMPLES`, `SAFETY & DEFAULTS`, and `OUTPUT & EXITS` to every leaf, and never spell an Agent Coding Environment (ACE) persona option as `--agent`.
+  2. Add the exact epilog line `Multi-model drafting: aw synth spec|research --help` to `p_specs` (`aw specs --help`), `p_research` (`aw research --help`), and `p_run` (`aw run --help`) in `agent_workflows/cli.py` (`R-104`).
+  3. Add all nineteen leaf `CommandDeclaration` entries to `agent_workflows/command_surface.py::COMMAND_INVENTORY` with exact `command_class`, `human_recipe`, `agent_record_kind`, `mutation_gate`, and `exit_contract` (subset of `(0, 1, 2)` containing `0` and `2`, never signal-derived codes `130`/`143`) so `tests/test_command_surface_declarations.py`, `tests/test_conformance_matrix_structure.py`, `tests/test_agent_surface_conformance.py`, and `tests/test_exit_contract_conformance.py` report zero undeclared leaves, zero unreachable declarations, and zero conformance drift.
+  4. Add `synth_active_run_candidates(repo_root)` in `agent_workflows/completion.py` (scanning synth `run-*` directories under `agent_workflows/runner_shared.py::state_root` with `driver.id == "synth"` and non-terminal state without building the full parser) and wire it into `agent_workflows/completion.py::complete_query` for `words[1] == "synth"` and `words[2]` in `("status", "findings", "resume", "accept", "reject", "decide", "cancel", "finalize", "import")` at `cword == 3` within the 50 ms completion budget.
   - Depends on: E-01
-  - Expected outcome: `aw synth --help` lists every leaf, command-surface checks pass with zero undeclared leaves, cross-noun epilogs appear on `specs`, `research`, and `run`, and completion lists active runs quickly.
+  - Expected outcome: `aw synth --help` lists all nineteen leaves, all CLI declaration, dest-shadowing, conflict-policy, lazy-startup, exit-contract, and agent-surface conformance gates pass, cross-noun epilogs appear on `specs`, `research`, and `run`, and completion lists active synth runs within 50 ms.
   - Execution state: pending
 
 ### Task group 3: Behavioral tests and verification
 
-- [ ] E-03 Add `tests/test_synth_cli_and_protocol.py`, run full verification, and commit path-scoped (`37jip-mej96 R-100`, `37jip-mej96 R-101`, `37jip-mej96 R-102`, `37jip-mej96 R-103`, `37jip-mej96 R-104`).
+- [ ] E-03 Add `tests/test_synth_cli_and_protocol.py`, run full verification, and commit path-scoped (`37jip-mej96 R-09`, `37jip-mej96 R-19a`, `37jip-mej96 R-88`, `37jip-mej96 R-100`, `37jip-mej96 R-101`, `37jip-mej96 R-102`, `37jip-mej96 R-103`, `37jip-mej96 R-104`).
   1. Create `tests/test_synth_cli_and_protocol.py` (marked `pytestmark = pytest.mark.core`) proving:
-     - `aw synth --help` lists every leaf of the canonical grammar, command-surface verification reports zero undeclared leaves, and `aw specs --help`, `aw research --help`, and `aw run --help` each print `Multi-model drafting: aw synth spec|research --help`;
-     - under `--agent`, stdout contains exactly one `result` (or `error`) line passing `agent_schema.validate_agent_record` across preview (exit 0), capped run (`outcome: partial`, `complete: false`, `exit: 1`, process exit 1), ready-to-finalize with limitations (`findings`, exit 1), finalized-clean (`ok`, exit 0), and refusal (`cannot-run`, exit 2), while `--progress jsonl` emits valid `aw.agent/v1` `item` records on stderr;
+     - `aw synth --help` lists every leaf of the canonical grammar, `command_surface.find_undeclared_leaves` reports zero undeclared leaves, and `aw specs --help`, `aw research --help`, and `aw run --help` each print `Multi-model drafting: aw synth spec|research --help`;
+     - under `--agent`, stdout contains exactly one `result` or `error` line passing `agent_schema.validate_agent_record` (with zero ANSI escapes or home paths) across preview (`outcome: preview`, `applied: False`, exit 0), capped run (`outcome: partial`, `complete: false`, `exit: 1`, process exit 1), ready-to-finalize with limitations (`findings`, exit 1), finalized-clean (`ok`, exit 0), refusal (`cannot-run`, exit 2, including `--synthesizers` -> `deferred-feature` and `data.engine_exit` preservation on mapped run-family errors), and empty-state `list`/`status`/`config show`, while `--fields` projects keys cleanly, `--json` emits valid JSON, and `--progress jsonl` emits valid `aw.agent/v1` `item` records on stderr;
+     - dual-mode `import`, triple-mode `decide`, and optional `<brief>` with `--brief-text` dispatch cleanly and refuse invalid mode combinations with exit 2;
+     - TTY start with `--apply` and `W > 40` prompts `Start run with up to <W> dispatches? [y/N]` (declining creates no run), while `--yes`, `--no-interactive`, and `--agent` skip the prompt;
      - `aw synth status <run> --explicit` prints a start command whose `--prepare-only --apply` run yields the identical frozen request digest; `aw synth status <run> --export-config` piped to `--config` with `--prepare-only --apply` also yields the identical request digest including participant budgets; and every result carries `next` and `next_actions`;
-     - warm-cache `aw synth status` and `aw synth list` on a 50-dispatch fixture run complete under 300 ms, and dynamic `<run>` completion returns active runs without exceeding the budget.
-  2. Run targeted pytest (`tests/test_synth_cli_and_protocol.py`, `tests/test_cli_quality_gates.py`, `tests/test_command_surface*.py`), `mypy`, bare `python3 -m pytest`, and `aw sanitize --agent`, verify `git diff --cached --name-only`, and commit via `aw commit 12boz-zix68 -- <paths>`.
+     - warm-cache `aw synth status` and `aw synth list` on a 50-dispatch fixture run complete under 300 ms, and dynamic `<run>` completion returns active synth runs only (excluding non-synth and terminal runs) within the 50 ms budget.
+  2. Run targeted pytest (`tests/test_synth_cli_and_protocol.py`, `tests/test_cli_quality_gates.py`, `tests/test_command_surface_declarations.py`, `tests/test_conformance_matrix_structure.py`, `tests/test_agent_surface_conformance.py`, `tests/test_exit_contract_conformance.py`, `tests/test_cli_dest_shadowing.py`, `tests/test_cli_lazy_startup.py`, `tests/test_cli_parser_conflict_policy.py`, `tests/test_completion.py`), `mypy`, bare `python3 -m pytest`, and `aw sanitize --agent`, verify `git diff --cached --name-only`, and commit via `aw commit 12boz-zix68 -- <paths>`.
   - Depends on: E-02
-  - Expected outcome: All targeted tests, CLI quality gates, full test suite, type checks, and leak sanitizer pass cleanly, and one path-scoped commit lands.
+  - Expected outcome: All targeted tests, CLI conformance and quality gates, full test suite, type checks, and leak sanitizer pass cleanly, and one path-scoped commit lands.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
 
-- `agent_workflows/command_surface.py` enforces a strict bijection between argparse parser leaves and `CommandDeclaration` rows, verified by `tests/test_cli_quality_gates.py`.
-- `agent_workflows/agent_schema.py::validate_agent_record` validates every `aw.agent/v1` record (`result`, `summary`, `item`, `error`) and enforces exit codes in `{0, 1, 2}`.
-- `agent_workflows/project_context.py::redact_public_context` redacts local paths, user names, and host names from machine output.
+- `agent_workflows/command_surface.py::COMMAND_INVENTORY` and `find_undeclared_leaves` enforce a strict bijection between argparse parser leaves and `CommandDeclaration` rows, verified by `tests/test_command_surface_declarations.py`, `tests/test_conformance_matrix_structure.py`, `tests/test_agent_surface_conformance.py`, `tests/test_exit_contract_conformance.py`, and `tests/test_cli_quality_gates.py`.
+- `agent_workflows/cli.py::_build_parser_impl` builds `common = _AwArgumentParser(add_help=False, parents=[presentation])`, so leaf subparsers pass `parents=[common]` only (avoiding duplicate-option `ArgumentError` under `tests/test_cli_parser_conflict_policy.py`), use distinct nested `dest` names (`tests/test_cli_dest_shadowing.py`), and lazy-load verb handlers inside dispatch (`tests/test_cli_lazy_startup.py`).
+- `agent_workflows/agent_schema.py::validate_agent_record` validates every `aw.agent/v1` record (`result`, `summary`, `item`, `error`), enforces exit codes in `(0, 1, 2)`, requires boolean `verified`/`complete` on `result` and `complete != True` on `error`, and rejects ANSI escapes and unsanitized home paths recursively across all string values.
+- `agent_workflows/project_context.py::redact_public_context` and `agent_workflows/agent_schema.py::redact_home_paths` / `filter_record_fields` handle redaction and `--fields` projection.
+- `agent_workflows/completion.py::complete_query` serves dynamic completions without building the full CLI parser to stay within the 50 ms budget; existing `run_id_candidates` returns all `run-*` directories, so synth `<run>` completion adds `synth_active_run_candidates` filtered to non-terminal `driver.id == "synth"` runs.
 
 ## Findings
 
 | Id | Evidence | Finding |
 | --- | --- | --- |
-| F-01 | `agent_workflows/cli.py` and `command_surface.py` | Every leaf parser under `aw synth` (including `config show|init|set|unset` and `config roster set|rm`) needs both an epilog (`EXAMPLES`, `SAFETY & DEFAULTS`, `OUTPUT & EXITS`) and a matching `CommandDeclaration` to keep `tests/test_cli_quality_gates.py` green. |
-| F-02 | `37jip-mej96` `R-101` | Keeping stdout strictly to one JSON line under `--agent` while sending `--progress jsonl` `item` records to stderr allows callers to parse the final outcome without filtering streaming progress lines. |
+| F-01 | `agent_workflows/cli.py::_build_parser_impl`, `agent_workflows/command_surface.py::COMMAND_INVENTORY`, and `tests/test_command_surface_declarations.py` | All nineteen leaf parsers under `aw synth` (including `config show|init|set|unset` and `config roster set|rm`) must pass `parents=[common]` only, use distinct nested `dest` names, lazy-load `synth_cli`, carry epilogs (`EXAMPLES`, `SAFETY & DEFAULTS`, `OUTPUT & EXITS`), and register matching `CommandDeclaration` rows to keep all CLI conformance gates green. |
+| F-02 | `37jip-mej96` `R-101` and `agent_workflows/agent_schema.py::validate_agent_record` | Keeping stdout strictly to one redacted, schema-validated JSON line under `--agent` while sending validated `--progress jsonl` `item` records to stderr allows callers to parse the final outcome without filtering streaming progress lines. |
+| F-03 | `agent_workflows/completion.py::run_id_candidates` and `complete_query` | `run_id_candidates` lists every `run-*` directory (including non-synth and terminal runs), so adding `synth_active_run_candidates` filtered to active `driver.id == "synth"` runs satisfies `37jip-mej96` Section 3.6 within the 50 ms budget. |
 
 ## Proposed changes (ordered, validatable)
 
-1. `E-01`: Create `agent_workflows/synth_cli.py` for all `aw synth` leaf handlers, `aw.agent/v1` encoding, outcome/exit mapping, and human rendering.
-2. `E-02`: Wire `synth` subparsers and cross-noun epilogs in `cli.py`, register all declarations in `command_surface.py`, and add `<run>` completion in `completion.py`.
-3. `E-03`: Add `tests/test_synth_cli_and_protocol.py`, run full verification including `tests/test_cli_quality_gates.py`, and commit path-scoped.
+1. `E-01`: Create `agent_workflows/synth_cli.py` for all nineteen `aw synth` leaf handlers, `aw.agent/v1` validation/redaction/`--fields`/`--json`, outcome/exit mapping, TTY `W > 40` guard, and accessible human rendering.
+2. `E-02`: Wire `synth` subparsers (`parents=[common]`, distinct `dest`s, lazy dispatch) and cross-noun epilogs (`p_specs`, `p_research`, `p_run`) in `agent_workflows/cli.py`, register all nineteen `CommandDeclaration` rows in `agent_workflows/command_surface.py`, and add `synth_active_run_candidates` in `agent_workflows/completion.py`.
+3. `E-03`: Add `tests/test_synth_cli_and_protocol.py`, run full verification across all CLI conformance and completion suites, and commit path-scoped.
 
 ```mermaid
 flowchart LR
-    CLI["cli.py (aw synth ...), command_surface.py, completion.py"] --> Adapter["synth_cli.py"]
+    CLI["cli.py (19 aw synth leaves), command_surface.py, completion.py"] --> Adapter["synth_cli.py (lazy import)"]
     Adapter --> Engine["synth_config, synth_engine, synth_finalize"]
-    Engine --> Out{"--agent?"}
-    Out -->|Yes| Stdout["stdout: 1 aw.agent/v1 result/error (redacted)"]
-    Out -->|Yes| Stderr["stderr: human or --progress jsonl items"]
-    Out -->|No| Human["Human banner, findings, changes, Next"]
+    Engine --> Out{"--agent or --json?"}
+    Out -->|"--agent"| Stdout["stdout: 1 redacted aw.agent/v1 result/error"]
+    Out -->|"--agent"| Stderr["stderr: human or --progress jsonl items"]
+    Out -->|"--json"| JsonOut["stdout: structured JSON"]
+    Out -->|Human| Human["Human banner, findings, changes, Next (no color-only signals)"]
 ```
 
 ## Deferred / out of scope (with reason)
@@ -87,18 +93,18 @@ flowchart LR
 
 ## Scope check
 
-- Over-scope: none. Only `synth_cli.py`, `cli.py`, `command_surface.py`, `completion.py`, and the CLI protocol test file are in scope.
+- Over-scope: none. Only `agent_workflows/synth_cli.py`, `agent_workflows/cli.py`, `agent_workflows/command_surface.py`, `agent_workflows/completion.py`, and `tests/test_synth_cli_and_protocol.py` are in scope.
 - Under-scope: none.
 
 ## Required tests / validation
 
-- `python3 -m pytest -o addopts="" -q -n auto tests/test_synth_cli_and_protocol.py tests/test_cli_quality_gates.py` (`V-01` through `V-03`).
-- `python3 -m mypy agent_workflows/synth_cli.py agent_workflows/command_surface.py agent_workflows/completion.py` (`V-03`).
+- `python3 -m pytest -o addopts="" -q -n auto tests/test_synth_cli_and_protocol.py tests/test_cli_quality_gates.py tests/test_command_surface_declarations.py tests/test_conformance_matrix_structure.py tests/test_agent_surface_conformance.py tests/test_exit_contract_conformance.py tests/test_cli_dest_shadowing.py tests/test_cli_lazy_startup.py tests/test_cli_parser_conflict_policy.py tests/test_completion.py` (`V-01` through `V-03`).
+- `python3 -m mypy agent_workflows/synth_cli.py agent_workflows/cli.py agent_workflows/command_surface.py agent_workflows/completion.py` (`V-03`).
 - Bare `python3 -m pytest` and `aw sanitize --agent` (`V-03`).
 
 ## Spec / documentation sync
 
-- Implements specification `37jip-mej96` CLI and machine-protocol requirements (`R-100` through `R-104`).
+- Implements specification `37jip-mej96` CLI, protocol, and completion requirements (`R-09` CLI export/explicit round-trip, `R-19a` CLI `--config` round-trip, `R-88` CLI output redaction, `R-100` through `R-104`).
 
 ## Open questions
 
@@ -109,17 +115,17 @@ None.
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste pytest output from `tests/test_synth_cli_and_protocol.py` proving: (a) `--agent` stdout holds exactly one `result` line passing `agent_schema.validate_agent_record` (including capped run `outcome: partial`, `complete: false`, `exit: 1`, process exit 1) and `--progress jsonl` emits valid `item` records on stderr (`37jip-mej96 AC-53`); and (b) `status --explicit` and `status --export-config` -> `--config` reproduce identical frozen request digests including participant budgets, and every result carries `next` and `next_actions` (`37jip-mej96 AC-59`).
+  - Required evidence: paste pytest output from `tests/test_synth_cli_and_protocol.py` proving: (a) `--agent` stdout holds exactly one redacted `result` or `error` line passing `agent_schema.validate_agent_record` (including preview `applied: False`, capped run `outcome: partial`, `complete: false`, `exit: 1`, process exit 1, refusal `cannot-run` with `--synthesizers` -> `deferred-feature` and `data.engine_exit` preservation, and empty-state `list`/`status`/`config show`), `--fields` projects keys, `--json` emits valid JSON, and `--progress jsonl` emits valid `item` records on stderr (`37jip-mej96 AC-53`); (b) dual-mode `import`, triple-mode `decide`, optional `<brief>` with `--brief-text`, and TTY `W > 40` prompt (declining creates no run; `--yes`/`--no-interactive`/`--agent` skip it) behave as specified; and (c) `status --explicit` and `status --export-config` -> `--config` reproduce identical frozen request digests including participant budgets, every result carries `next` and `next_actions`, and warm-cache `status`/`list` on a 50-dispatch fixture complete under 300 ms (`37jip-mej96 AC-59`).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste pytest output from `tests/test_synth_cli_and_protocol.py` and `tests/test_cli_quality_gates.py` proving `aw synth --help` lists every leaf, command-surface check reports zero undeclared leaves, and `aw specs --help`, `aw research --help`, and `aw run --help` each print `Multi-model drafting: aw synth spec|research --help` (`37jip-mej96 AC-107`).
+  - Required evidence: paste pytest output from `tests/test_synth_cli_and_protocol.py`, `tests/test_cli_quality_gates.py`, `tests/test_command_surface_declarations.py`, `tests/test_conformance_matrix_structure.py`, `tests/test_agent_surface_conformance.py`, `tests/test_exit_contract_conformance.py`, `tests/test_cli_dest_shadowing.py`, `tests/test_cli_lazy_startup.py`, `tests/test_cli_parser_conflict_policy.py`, and `tests/test_completion.py` proving `aw synth --help` lists all nineteen leaves, command-surface and conformance checks report zero undeclared or unreachable leaves, `aw specs --help`, `aw research --help`, and `aw run --help` each print `Multi-model drafting: aw synth spec|research --help` (`37jip-mej96 AC-107`), and dynamic `<run>` completion returns active synth runs only within the 50 ms budget.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: paste final summary lines of `python3 -m pytest -o addopts="" -q -n auto tests/test_synth_cli_and_protocol.py tests/test_cli_quality_gates.py`, `python3 -m mypy`, bare `python3 -m pytest`, `aw sanitize --agent`, and `git diff --cached --name-only` recorded before `aw commit 12boz-zix68`.
+  - Required evidence: paste final summary lines of the targeted pytest run (`tests/test_synth_cli_and_protocol.py` and the CLI conformance/completion suites), `python3 -m mypy agent_workflows/synth_cli.py agent_workflows/cli.py agent_workflows/command_surface.py agent_workflows/completion.py`, bare `python3 -m pytest`, `aw sanitize --agent`, and `git diff --cached --name-only` recorded before `aw commit 12boz-zix68`.
   - Observed evidence:
   - Result: pending
 
@@ -128,4 +134,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execute only after human approval (`Status: approved`) or an authorized automated clear (`Status: auto-approved`) and after prerequisite child `95wan-xax29` reaches `executed`. Scope fence (declared `scope_paths`, inspect with `aw show 12boz-zix68`): `agent_workflows/synth_cli.py`, `agent_workflows/cli.py`, `agent_workflows/command_surface.py`, `agent_workflows/completion.py`, `tests/test_synth_cli_and_protocol.py`, plus this plan; do not expand scope casually. This plan has no blocking open questions. Paste actual command output for every `V-*` item; never claim that an unrun check passed. Commit only this plan's changed files through `aw commit 12boz-zix68 -- <paths>`; never push without an explicit human instruction. Lifecycle transition: when running as an isolated runner worker (`AW_EXECUTION_ROLE=worker`), fill the `E-*` and `V-*` items, commit, and leave finalization to the runner. When running standalone, after `aw ipd lint --phase pre-transition` conforms and every `V-*` reads `pass`, run `aw ipd finalize 12boz-zix68 --actor <agent/model> --message "<summary>" --apply`; never hand-run `git mv` to `executed/`.
+Execute only after human approval (`Status: approved`) or an authorized automated clear (`Status: auto-approved`) and after prerequisite child `95wan-xax29` (which brings in transitive prerequisites `58xac-woj13`, `67ras-gic15`, `32wis-suh39`, `28quq-num96`, `38cay-zon70`, `80kev-sec91`, `99bog-fut54`, `32fir-xak20`, `46cap-zar80`, and `18piz-mus56`) reaches `executed`. Scope fence (declared `scope_paths`, inspect with `aw show 12boz-zix68`): `agent_workflows/synth_cli.py`, `agent_workflows/cli.py`, `agent_workflows/command_surface.py`, `agent_workflows/completion.py`, `tests/test_synth_cli_and_protocol.py`, plus this plan; justify any out-of-scope edit with `--scope-reason` and any declared-but-unmodified path with `--scope-ack` on `aw ipd finalize`. This plan has no blocking open questions. Paste actual command output for every `V-*` item; never claim that an unrun check passed. Commit only this plan's changed files through `aw commit 12boz-zix68 -- <paths>`; never push without an explicit human instruction. Lifecycle transition: when running as an isolated runner worker (`AW_EXECUTION_ROLE=worker`), fill the `E-*` and `V-*` items, commit, and leave finalization to the runner. When running standalone, after `aw ipd lint --phase pre-transition` conforms and every `V-*` reads `pass`, run `aw ipd finalize 12boz-zix68 --actor <agent/model> --message "<summary>" --apply`; never hand-run `git mv` to `executed/`.
