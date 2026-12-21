@@ -552,7 +552,7 @@ def review_readiness(
             active_membership = _rs.read_set_membership(repo_path, setid)
 
         unauthored_tokens, parsed = _rs.find_unauthored_child_rows(
-            text, active_membership
+            text, active_membership, repo=repo_path
         )
         if not parsed:
             findings.append(
@@ -586,22 +586,55 @@ def review_readiness(
 
         # Condition 2: children status and lint
         if parsed:
-            declared, _ = _rs.parse_declared_child_orders(text)
+            from agent_workflows import ipd_schema as _ipd_schema
+
+            declared_rows, _ = _rs.parse_declared_child_rows(text)
             children_by_order: dict[int, list[_rs.SetMember]] = {}
             for c in active_membership.children:
                 if c.order is not None:
                     children_by_order.setdefault(c.order, []).append(c)
-            children_by_id6 = {c.id6: c for c in active_membership.children}
+            children_by_id6 = {c.id6.lower(): c for c in active_membership.children}
+            parent_id6_lower = id6.lower()
+
+            def _is_retired_member(member: _rs.SetMember) -> bool:
+                eff_status = (
+                    status_overrides.get(member.id6)
+                    if (status_overrides and member.id6 in status_overrides)
+                    else member.status
+                )
+                in_term = _rsp.is_in_terminal_directory(member.path)
+                is_exec_dir = (
+                    member.path.parent.name == "executed"
+                    or "/executed/" in member.path.as_posix()
+                )
+                if eff_status == "executed" and in_term and is_exec_dir:
+                    return False
+                return bool(eff_status in _ipd_schema.TERMINAL or in_term)
 
             checked_child_ids: set[str] = set()
-            for token in declared:
+            for row in declared_rows:
                 matched_children: list[_rs.SetMember] = []
-                m_ord = _ORDER_TOKEN_RE.match(token)
-                if m_ord is not None:
-                    ord_val = int(m_ord.group("order"))
-                    matched_children.extend(children_by_order.get(ord_val, []))
-                elif token.lower() in children_by_id6:
-                    matched_children.append(children_by_id6[token.lower()])
+                if row.id6 is not None:
+                    # Resolve by the row's explicitly declared id6 rather than by order number,
+                    # so a split row reassigned to a replacement Set orchestrator does not pull in
+                    # the retired same-order child from the original Set.
+                    if row.id6 in children_by_id6:
+                        matched_children.append(children_by_id6[row.id6])
+                    elif row.id6 != parent_id6_lower:
+                        ext_member = _rs.resolve_plan_member_by_id6(repo_path, row.id6)
+                        if ext_member is not None:
+                            matched_children.append(ext_member)
+                else:
+                    m_ord = _ORDER_TOKEN_RE.match(row.order_token)
+                    if m_ord is not None:
+                        ord_val = int(m_ord.group("order"))
+                        order_members = children_by_order.get(ord_val, [])
+                        active_members = [
+                            c for c in order_members if not _is_retired_member(c)
+                        ]
+                        matched_children.extend(
+                            active_members if active_members else order_members
+                        )
 
                 for child in matched_children:
                     if child.id6 in checked_child_ids:
@@ -621,7 +654,6 @@ def review_readiness(
                     if child_status == "executed" and in_terminal and is_executed_dir:
                         # A child under executed/ with Status: executed is ready without being linted
                         continue
-                    from agent_workflows import ipd_schema as _ipd_schema
 
                     if child_status in _ipd_schema.TERMINAL or in_terminal:
                         findings.append(

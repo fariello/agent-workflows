@@ -26611,6 +26611,145 @@ def child_table_rows(
     return tuple(rows)
 
 
+class DeclaredChildRow(NamedTuple):
+    """One declared row of an orchestrator's `## Child IPDs` table."""
+
+    order_token: str
+    id6: str | None = None
+
+
+_DECLARED_BACKTICK_TOKEN_RE = re.compile(r"`([^`]+)`")
+
+
+def _extract_declared_id6_from_cell(cell: str) -> str | None:
+    """Extract an explicit artifact ID from an orchestrator child-table `Id` cell.
+
+    Uses the same narrow rule as `ipd_lint._child_id6_index`: only a backticked token that passes
+    `artifact_core.is_valid_artifact_id`, or the stripped cell as a whole. Prose words such as
+    "before" or "pending" are never mistaken for an artifact ID.
+    """
+    from agent_workflows import artifact_core as _core
+
+    candidates = [t.strip() for t in _DECLARED_BACKTICK_TOKEN_RE.findall(cell)]
+    candidates.append(cell.strip())
+    for cand in candidates:
+        if _core.is_valid_artifact_id(cand):
+            return cand.lower()
+    return None
+
+
+def parse_declared_child_rows(
+    orchestrator_text: str,
+) -> tuple[tuple[DeclaredChildRow, ...], bool]:
+    """Read `(order_token, declared_id6)` rows from an orchestrator's child table.
+
+    Uses `child_table_rows(..., backtick_aware=True)` so backticked pipes in earlier columns never
+    shift the `Id` column index. `declared_id6` is populated when the table has an `Id` header
+    column whose cell carries a valid artifact ID (or when cell 0 itself is an artifact ID);
+    otherwise `declared_id6` is `None` (an order-only row).
+    """
+    from agent_workflows import artifact_core as _core
+
+    rows_out: list[DeclaredChildRow] = []
+    saw_row = False
+    id_col_idx: int | None = None
+    for cells in child_table_rows(orchestrator_text, backtick_aware=True):
+        first = cells[0] if cells else ""
+        if not first:
+            continue
+        saw_row = True
+        token = first.strip("`*_ ").strip()
+        if not token:
+            continue
+        if token.lower() in {"order", "orders"}:
+            lowered = [c.strip().strip("`").strip().lower() for c in cells]
+            if "id" in lowered:
+                id_col_idx = lowered.index("id")
+            continue
+        declared_id6: str | None = None
+        if id_col_idx is not None and id_col_idx < len(cells):
+            declared_id6 = _extract_declared_id6_from_cell(cells[id_col_idx])
+        elif _ORDER_TOKEN_RE.match(token) is None and _core.is_valid_artifact_id(token):
+            declared_id6 = token.lower()
+        rows_out.append(DeclaredChildRow(order_token=token, id6=declared_id6))
+    return tuple(rows_out), saw_row
+
+
+def resolve_plan_member_by_id6(repo: Path, id6: str) -> SetMember | None:
+    """Resolve one plan in `repo` by exact `id6` (including cross-Set split replacements)."""
+    from agent_workflows import artifact_core as _core
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import lane_containment as _lane_containment
+    from agent_workflows import layout as _layout
+    from agent_workflows import selectors as _selectors
+
+    norm = _core.normalize_artifact_id_lookup(id6) or id6.strip().lower()
+    if not norm:
+        return None
+
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        staged_root = _lane_containment.companion_staged_records_root(repo)
+        if staged_root is not None:
+            staged_plans = staged_root / "plans"
+            if staged_plans.is_dir():
+                with _meta.force_in_memory_cache():
+                    for sp in sorted(staged_plans.rglob("*.md")):
+                        if sp.name in _selectors._SKIP_NAMES or not sp.is_file():
+                            continue
+                        try:
+                            rel_parts = sp.relative_to(staged_plans).parts[:-1]
+                        except ValueError:
+                            continue
+                        if any(
+                            part in _layout.RECORD_SCAN_EXCLUDED_DIRS
+                            for part in rel_parts
+                        ):
+                            continue
+                        st, _raw = _read_state_for_path(repo, sp, record_type="ipd")
+                        member = _set_member_from_state(sp, st)
+                        if member is not None and member.id6.lower() == norm:
+                            return member
+
+        resolution = _selectors.resolve(
+            repo, "plans", norm, allow=frozenset({_selectors.MATCH_ID6})
+        )
+        for path in sorted(resolution.paths):
+            st, _raw = _read_state_for_path(repo, path, record_type="ipd", id6=norm)
+            member = _set_member_from_state(path, st)
+            if member is not None and member.id6.lower() == norm:
+                return member
+    return None
+
+
+def _declared_external_child_members(
+    repo: Path,
+    orchestrator_text: str,
+    membership: SetMembership,
+) -> tuple[SetMember, ...]:
+    """Return resolved cross-Set plans explicitly named by `id6` in the child table."""
+    declared_rows, parsed = parse_declared_child_rows(orchestrator_text)
+    if not parsed:
+        return ()
+    same_set_ids = {m.id6.lower() for m in membership.children if m.id6}
+    orch_id6 = (
+        membership.orchestrator.id6.lower()
+        if membership.orchestrator and membership.orchestrator.id6
+        else ""
+    )
+    seen: set[str] = set()
+    external: list[SetMember] = []
+    for row in declared_rows:
+        if row.id6 is None or row.id6 in same_set_ids or row.id6 == orch_id6:
+            continue
+        if row.id6 in seen:
+            continue
+        seen.add(row.id6)
+        member = resolve_plan_member_by_id6(repo, row.id6)
+        if member is not None:
+            external.append(member)
+    return tuple(external)
+
+
 def parse_declared_child_orders(orchestrator_text: str) -> tuple[tuple[str, ...], bool]:
     """Read the Order tokens an orchestrator's child table DECLARES.
 
@@ -26663,7 +26802,10 @@ def parse_declared_child_orders(orchestrator_text: str) -> tuple[tuple[str, ...]
 
 
 def find_unauthored_child_rows(
-    orchestrator_text: str, membership: SetMembership
+    orchestrator_text: str,
+    membership: SetMembership,
+    *,
+    repo: Path | None = None,
 ) -> tuple[tuple[str, ...], bool]:
     """Return `(unauthored_tokens, parsed)`: the declared rows that resolve to NO plan (spec R-3).
 
@@ -26674,23 +26816,49 @@ def find_unauthored_child_rows(
     refuse a legitimately-extended Set forever. That direction is R-2's business anyway - an extra
     child is simply not `executed` yet - not R-3's.
 
+    When a row explicitly declares a child `id6` (for example a replacement Set orchestrator created
+    by `review_split.apply_split_graph_and_retire`), resolution checks that explicit `id6` first in
+    `membership.children` and then across `repo` when `repo` is provided, rather than masking a
+    missing replacement with a retired same-order sibling.
+
     A non-numeric or open-ended token (`03+`, `last`) can never resolve to an Order, so it lands in
     `unauthored_tokens` and refuses. Per spec OQ-2 the maintainer accepted that explicitly: the worst
     case is a FALSE REFUSAL, in which an orchestrator lingers exactly as it does today.
     """
 
-    declared, parsed = parse_declared_child_orders(orchestrator_text)
+    declared_rows, parsed = parse_declared_child_rows(orchestrator_text)
     if not parsed:
         return (), False
-    present = {m.order for m in membership.children if m.order is not None}
+    present_orders = {m.order for m in membership.children if m.order is not None}
+    present_ids = {m.id6.lower() for m in membership.children if m.id6}
+    orch_id6 = (
+        membership.orchestrator.id6.lower()
+        if membership.orchestrator and membership.orchestrator.id6
+        else ""
+    )
     unauthored: list[str] = []
-    for token in declared:
-        match = _ORDER_TOKEN_RE.match(token)
+    for row in declared_rows:
+        match = _ORDER_TOKEN_RE.match(row.order_token)
         if match is None:
-            unauthored.append(token)  # `03+`, `last`, or anything else unresolvable
+            unauthored.append(
+                row.order_token
+            )  # `03+`, `last`, or anything else unresolvable
             continue
-        if int(match.group("order")) not in present:
-            unauthored.append(token)
+        if row.id6 is not None:
+            if row.id6 == orch_id6:
+                unauthored.append(row.order_token)
+                continue
+            if row.id6 in present_ids:
+                continue
+            if repo is not None:
+                if resolve_plan_member_by_id6(repo, row.id6) is None:
+                    unauthored.append(row.order_token)
+                continue
+            if int(match.group("order")) not in present_orders:
+                unauthored.append(row.order_token)
+            continue
+        if int(match.group("order")) not in present_orders:
+            unauthored.append(row.order_token)
     return tuple(unauthored), True
 
 
@@ -26782,7 +26950,7 @@ def evaluate_set_retirement(repo: Path, setid: str) -> RetirementDecision:
             ),
         )
 
-    unauthored, parsed = find_unauthored_child_rows(orch_text, membership)
+    unauthored, parsed = find_unauthored_child_rows(orch_text, membership, repo=repo)
     if not parsed:
         return RetirementDecision(
             eligible=False,
@@ -26807,16 +26975,38 @@ def evaluate_set_retirement(repo: Path, setid: str) -> RetirementDecision:
             ),
         )
 
+    # Also enforce terminal completion for any cross-Set replacement child explicitly named by id6
+    # in the orchestrator's `## Child IPDs` table (for example a replacement Set Order-00
+    # orchestrator created by `review_split.apply_split_graph_and_retire`).
+    external_children = _declared_external_child_members(repo, orch_text, membership)
+    unfinished_external = tuple(
+        (m.id6, m.status or "<no Status:>")
+        for m in external_children
+        if m.status not in _terminal
+    )
+    if unfinished_external:
+        listed = ", ".join(f"{i} ({s})" for i, s in unfinished_external)
+        return RetirementDecision(
+            eligible=False,
+            reason=RETIRE_REFUSED_UNFINISHED_CHILDREN,
+            setid=token,
+            unfinished=unfinished_external,
+            detail=(
+                f"Set {token!r} has {len(unfinished_external)} replacement child(ren) declared "
+                f"in '{_CHILD_IPDS_HEADING}' that have not reached a terminal status "
+                f"({', '.join(sorted(_terminal))}): {listed}"
+            ),
+        )
+
     # backlog `69sig-vom95`: NAME EACH CHILD'S ACTUAL DISPOSITION rather than asserting they all executed.
     # Since a Set may now retire with a `superseded`/`not-executed` child, the old wording would state
     # something FALSE about a retired one, and this string is what a human reads to decide whether a
     # retirement was legitimate.
-    landed = [
-        m.id6 for m in membership.children if m.status == SET_RETIREMENT_DONE_STATUS
-    ]
+    all_children = tuple(membership.children) + external_children
+    landed = [m.id6 for m in all_children if m.status == SET_RETIREMENT_DONE_STATUS]
     retired = [
         (m.id6, m.status or "<no Status:>")
-        for m in membership.children
+        for m in all_children
         if m.status != SET_RETIREMENT_DONE_STATUS
     ]
     parts = []
@@ -26834,7 +27024,7 @@ def evaluate_set_retirement(repo: Path, setid: str) -> RetirementDecision:
         reason=RETIRE_ELIGIBLE,
         setid=token,
         detail=(
-            f"Set {token!r} is complete on disk: all {len(membership.children)} child(ren) are "
+            f"Set {token!r} is complete on disk: all {len(all_children)} child(ren) are "
             f"terminal, {' and '.join(parts)}; and every row of the orchestrator's child table "
             "resolves to a plan"
         ),
@@ -33812,15 +34002,24 @@ def dispatch_orchestrator_item(
                         ),
                     )
                 else:
+                    cur_membership = read_set_membership(repo, setid)
+                    rollup_children = [m.id6 for m in cur_membership.children]
+                    with contextlib.suppress(OSError):
+                        ext_children = _declared_external_child_members(
+                            repo,
+                            plan_path.read_text(encoding="utf-8", errors="replace"),
+                            cur_membership,
+                        )
+                        for ext in ext_children:
+                            if ext.id6 not in rollup_children:
+                                rollup_children.append(ext.id6)
                     result = _lifecycle.retire_orchestrator(
                         repo,
                         plan_path,
                         actor,
                         setid=setid,
                         run_id=str(state.get("run_id") or "") or None,
-                        children=[
-                            m.id6 for m in read_set_membership(repo, setid).children
-                        ],
+                        children=rollup_children,
                         eligibility=eligibility,
                         apply=True,
                         policy_allow=policy_verdict.effective_overrides or None,
@@ -49481,6 +49680,7 @@ def enforce_requested_action(
     items: Sequence[tuple[str, str, str]],
     *,
     labels: HostLabels,
+    stale_ids: Iterable[str] = (),
 ) -> None:
     """FAIL CLOSED when `--action <a>` is illegal for any selected item. Raises `DriverError`.
 
@@ -49500,8 +49700,9 @@ def enforce_requested_action(
     invokes this from `initialize_run` ahead of the run directory's creation, so a refused run leaves
     no host session, no run directory, and no durable state to reconcile.
 
-    An `orchestrate` item satisfies `--action review` NEVER: an orchestrator past review is not
-    agent-executed, so asking to review it is asking for something the driver cannot do at that
+    An `orchestrate` item satisfies `--action review` NEVER unless explicitly admitted as a
+    confirmed `[stale-review]` re-review ahead of this check: a fresh orchestrator past review is
+    not agent-executed, so asking to review it is asking for something the driver cannot do at that
     status, and silently including it would put a non-review turn in a review-spelled run.
 
     TWO NOTES ON THE PROSE, because the Antigravity copy of this docstring carried both claims
@@ -49542,10 +49743,21 @@ def enforce_requested_action(
             f"--action {action} is not implemented yet. Only {avail} is available. No run was started."
         )
     if illegal:
-        detail = ", ".join(
-            f"{id6} (status {status!r} -> action {derived!r})"
-            for id6, status, derived in illegal
-        )
+        stale_set = {str(x).strip().lower() for x in stale_ids if str(x).strip()}
+        if action == "review":
+            detail = ", ".join(
+                (
+                    f"{id6} (status {status!r} -> action {derived!r}, [stale-review])"
+                    if id6.strip().lower() in stale_set
+                    else f"{id6} (status {status!r} -> action {derived!r})"
+                )
+                for id6, status, derived in illegal
+            )
+        else:
+            detail = ", ".join(
+                f"{id6} (status {status!r} -> action {derived!r})"
+                for id6, status, derived in illegal
+            )
         if action == "plan":
             raise DriverError(
                 f"--action plan is illegal for {len(illegal)} selected item(s): {detail}. "
@@ -49561,13 +49773,69 @@ def enforce_requested_action(
                 "No run was started and no session launched. "
                 "To narrow a Set to executed plans only, pass -s executed."
             )
+        stale_illegal_ids = [
+            id6 for id6, _st, _der in illegal if id6.strip().lower() in stale_set
+        ]
+        past_review_ids = [
+            id6
+            for id6, st, der in illegal
+            if st in ("reviewed", "approved", "auto-approved")
+            and der in ("execute", "orchestrate")
+        ]
+        remediation_parts: list[str] = []
+        if stale_illegal_ids:
+            remediation_parts.append(
+                "To re-review [stale-review] plan(s) explicitly, run: "
+                f"{labels.review_command} {' '.join(stale_illegal_ids)} --yes."
+            )
+        if past_review_ids:
+            remediation_parts.append(
+                "To demote a plan to to-review before re-reviewing, run: "
+                f'aw ipd set to-review {past_review_ids[0]} -m "<reason>".'
+            )
+        remediation = (" " + " ".join(remediation_parts)) if remediation_parts else ""
         raise DriverError(
             f"--action review is illegal for {len(illegal)} selected item(s): {detail}. "
             "Review is the next legal action only for a to-review or draft plan; an approved or "
-            "reviewed plan would EXECUTE, which is not what 'review' asks for. No run was started "
-            "and no session launched. To sweep only what actually awaits review, run: "
-            f"{labels.review_command}"
+            "reviewed plan would EXECUTE (or orchestrate for an orchestrator), which is not what "
+            f"'review' asks for.{remediation} No run was started and no session launched. "
+            f"To sweep only what actually awaits review, run: {labels.review_command}"
         )
+
+
+def _stale_review_plan_ids(
+    repo: Path,
+    manifest: dict[str, Any],
+    candidate_ids: Sequence[str],
+) -> set[str]:
+    """Return the subset of `candidate_ids` whose plans are currently `[stale-review]`."""
+    if not candidate_ids:
+        return set()
+    from agent_workflows import artifact_core as _core
+    from agent_workflows import plan_readiness as _plan_readiness
+
+    repo_res = Path(repo).resolve()
+    rel_to_id6: dict[str, str] = {}
+    probe_paths: list[Path] = []
+    for id6 in candidate_ids:
+        atype, item_info = lookup_manifest_artifact(manifest, repo, id6)
+        if atype != "ipd":
+            continue
+        try:
+            p = resolve_plan_path(repo, item_info.get("file", ""), id6)
+        except Exception:
+            continue
+        if not p.is_file():
+            continue
+        probe_paths.append(p)
+        rel_key = _core.repo_relative_posix(p, repo_res)
+        rel_to_id6[rel_key] = id6
+
+    if not probe_paths:
+        return set()
+
+    stale_map = _plan_readiness.review_staleness_index(repo_res, probe_paths)
+    return {rel_to_id6[k] for k in stale_map if k in rel_to_id6}
 
 
 class _ActionPreflightEntry(NamedTuple):
@@ -51325,10 +51593,23 @@ def _initialize_run_core_once(
                         e.artifact_type == "ipd" and e.status.strip().lower() == "draft"
                     )
                 ]
+                status_stale_ids: set[str] = set()
+                if normalized_action == "review":
+                    past_review_status_ids = [
+                        id6
+                        for id6, st, act in non_draft_preflight_items
+                        if act != "review"
+                        and st in ("reviewed", "approved", "auto-approved")
+                    ]
+                    if past_review_status_ids:
+                        status_stale_ids = _stale_review_plan_ids(
+                            repo, manifest, past_review_status_ids
+                        )
                 enforce_requested_action(
                     requested_action,
                     non_draft_preflight_items,
                     labels=action_labels,
+                    stale_ids=status_stale_ids,
                 )
             queue_ids, draft_verdict = enforce_draft_admission_gate(
                 manifest,
@@ -51468,12 +51749,26 @@ def _initialize_run_core_once(
             preflight_items: list[tuple[str, str, str]] = [
                 (e.id6, e.status, e.action) for e in preflight_entries
             ]
+            stale_orchestrator_ids: set[str] = set()
+            if normalized_action == "review" and not is_status_selector(args.selectors):
+                past_review_orchestrator_ids = [
+                    e.id6
+                    for e in preflight_entries
+                    if e.artifact_type == "ipd"
+                    and e.status in ("reviewed", "approved", "auto-approved")
+                    and e.kind == "orchestrator"
+                ]
+                if past_review_orchestrator_ids:
+                    stale_orchestrator_ids = _stale_review_plan_ids(
+                        repo, manifest, past_review_orchestrator_ids
+                    )
+
             rereview_candidates: list[tuple[str, str, str]] = [
                 (e.id6, e.status, e.kind or "")
                 for e in preflight_entries
                 if e.artifact_type == "ipd"
                 and e.status in ("reviewed", "approved", "auto-approved")
-                and e.kind != "orchestrator"
+                and (e.kind != "orchestrator" or e.id6 in stale_orchestrator_ids)
             ]
 
             if normalized_action == "review" and not is_status_selector(args.selectors):
@@ -51488,6 +51783,7 @@ def _initialize_run_core_once(
                     requested_action,
                     provisional_preflight_items,
                     labels=action_labels,
+                    stale_ids=stale_orchestrator_ids,
                 )
                 if skipped_orchestrators:
                     detail = ", ".join(
@@ -51520,6 +51816,7 @@ def _initialize_run_core_once(
                         interactive=interactive,
                         assume_yes=assume_yes,
                         response=response,
+                        stale_ids=stale_orchestrator_ids,
                     )
                     if verdict.refused:
                         raise DriverError(verdict.message or verdict.reason)
@@ -51530,7 +51827,10 @@ def _initialize_run_core_once(
                     ]
 
             enforce_requested_action(
-                requested_action, preflight_items, labels=action_labels
+                requested_action,
+                preflight_items,
+                labels=action_labels,
+                stale_ids=stale_orchestrator_ids,
             )
 
         # specsweep-01 (`88yeq-jaq70`) E-04: THE FULL TYPED PATH SET, not the plan subset. Until `--type`

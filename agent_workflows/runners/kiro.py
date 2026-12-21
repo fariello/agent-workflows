@@ -24,7 +24,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Mapping, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping, Optional, Sequence
 
 if TYPE_CHECKING:
     from agent_workflows.lifecycle_policy import PolicyOverride, TransitionOutcome
@@ -369,9 +369,14 @@ def enforce_dependency_preflight(
 
 
 def enforce_requested_action(
-    requested: str | None, items: list[tuple[str, str, str]]
+    requested: str | None,
+    items: list[tuple[str, str, str]],
+    *,
+    stale_ids: Iterable[str] = (),
 ) -> None:
-    runner_shared.enforce_requested_action(requested, items, labels=KIRO_HOST_LABELS)
+    runner_shared.enforce_requested_action(
+        requested, items, labels=KIRO_HOST_LABELS, stale_ids=stale_ids
+    )
 
 
 def write_report(run_dir: Path, state: dict[str, Any]) -> None:

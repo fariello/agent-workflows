@@ -2111,9 +2111,11 @@ ACTION_IMPLEMENTED = runner_shared.ACTION_IMPLEMENTED
 def enforce_requested_action(
     requested: str | None,
     items: list[tuple[str, str, str]],
+    *,
+    stale_ids: Iterable[str] = (),
 ) -> None:
     runner_shared.enforce_requested_action(
-        requested, items, labels=runner_shared.AGY_HOST_LABELS
+        requested, items, labels=runner_shared.AGY_HOST_LABELS, stale_ids=stale_ids
     )
 
 

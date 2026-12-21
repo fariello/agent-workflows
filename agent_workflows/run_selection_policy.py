@@ -1389,12 +1389,16 @@ def decide_rereview_admission(
     interactive: bool,
     assume_yes: bool = False,
     response: Optional[str] = None,
+    stale_ids: Iterable[str] = (),
 ) -> RereviewVerdict:
     """Decide which candidate items may be admitted for re-review (IPD `16qix-nih81` E-01).
 
     PURE: no TTY, no filesystem, no ledger.
     Candidates are (id6, status, kind) for an IPD whose status is 'reviewed', 'approved' or
-    'auto-approved' and whose kind is not 'orchestrator'. The CALLER decides selector eligibility.
+    'auto-approved'. Non-orchestrator plans are always admissible when explicitly selected;
+    an orchestrator plan is admissible ONLY when its id6 is in ``stale_ids`` (i.e. its review
+    is demonstrably stale, ``[stale-review]``). Non-stale orchestrators remain fail-closed
+    against accidental review/orchestrate confusion. The CALLER decides selector eligibility.
 
     Rules:
       * assume_yes admits all admissible candidates;
@@ -1425,11 +1429,14 @@ def decide_rereview_admission(
             message=None,
         )
 
-    # Kind 'orchestrator' or non-matching status is never admissible for re-review
+    stale_set = {str(x).strip().lower() for x in stale_ids if str(x).strip()}
+    # Non-stale orchestrators and non-matching statuses are never admissible for re-review;
+    # a demonstrably stale ([stale-review]) orchestrator IS admissible behind confirmation.
     admissible: List[Tuple[str, str, str]] = [
         c
         for c in parsed
-        if c[1] in ("reviewed", "approved", "auto-approved") and c[2] != "orchestrator"
+        if c[1] in ("reviewed", "approved", "auto-approved")
+        and (c[2] != "orchestrator" or c[0].strip().lower() in stale_set)
     ]
     ineligible: List[Tuple[str, str, str]] = [c for c in parsed if c not in admissible]
 
