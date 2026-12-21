@@ -1,6 +1,6 @@
 ---
 id: 99dob-kab27
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/99dob-kab27.jsonl; use `aw show 99dob-kab27`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Preserve pre-migration review baselines in the review-staleness advisory
