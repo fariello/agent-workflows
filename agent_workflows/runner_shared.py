@@ -26801,6 +26801,20 @@ def parse_declared_child_orders(orchestrator_text: str) -> tuple[tuple[str, ...]
     return tuple(tokens), saw_row
 
 
+def _is_retired_set_member(member: SetMember) -> bool:
+    """Return True when `member` is retired (`superseded` or `not-executed`)."""
+    st = (member.status or "").strip().lower()
+    if st in ("superseded", "not-executed"):
+        return True
+    posix = member.path.as_posix()
+    parent_name = member.path.parent.name
+    return (
+        parent_name in ("superseded", "not-executed")
+        or "/superseded/" in posix
+        or "/not-executed/" in posix
+    )
+
+
 def find_unauthored_child_rows(
     orchestrator_text: str,
     membership: SetMembership,
@@ -26818,8 +26832,9 @@ def find_unauthored_child_rows(
 
     When a row explicitly declares a child `id6` (for example a replacement Set orchestrator created
     by `review_split.apply_split_graph_and_retire`), resolution checks that explicit `id6` first in
-    `membership.children` and then across `repo` when `repo` is provided, rather than masking a
-    missing replacement with a retired same-order sibling.
+    `membership.children` and then across `repo` when `repo` is provided. If the declared `id6` is
+    absent on disk, a non-retired same-Set child at that order still resolves the row, while a
+    retired (`superseded` / `not-executed`) same-order sibling never masks a missing replacement.
 
     A non-numeric or open-ended token (`03+`, `last`) can never resolve to an Order, so it lands in
     `unauthored_tokens` and refuses. Per spec OQ-2 the maintainer accepted that explicitly: the worst
@@ -26830,6 +26845,11 @@ def find_unauthored_child_rows(
     if not parsed:
         return (), False
     present_orders = {m.order for m in membership.children if m.order is not None}
+    active_orders = {
+        m.order
+        for m in membership.children
+        if m.order is not None and not _is_retired_set_member(m)
+    }
     present_ids = {m.id6.lower() for m in membership.children if m.id6}
     orch_id6 = (
         membership.orchestrator.id6.lower()
@@ -26844,6 +26864,7 @@ def find_unauthored_child_rows(
                 row.order_token
             )  # `03+`, `last`, or anything else unresolvable
             continue
+        ord_val = int(match.group("order"))
         if row.id6 is not None:
             if row.id6 == orch_id6:
                 unauthored.append(row.order_token)
@@ -26851,13 +26872,15 @@ def find_unauthored_child_rows(
             if row.id6 in present_ids:
                 continue
             if repo is not None:
-                if resolve_plan_member_by_id6(repo, row.id6) is None:
+                if resolve_plan_member_by_id6(repo, row.id6) is not None:
+                    continue
+                if ord_val not in active_orders:
                     unauthored.append(row.order_token)
                 continue
-            if int(match.group("order")) not in present_orders:
+            if ord_val not in present_orders:
                 unauthored.append(row.order_token)
             continue
-        if int(match.group("order")) not in present_orders:
+        if ord_val not in present_orders:
             unauthored.append(row.order_token)
     return tuple(unauthored), True
 

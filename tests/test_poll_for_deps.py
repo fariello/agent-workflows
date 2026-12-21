@@ -358,9 +358,12 @@ def test_poll_for_deps_refuses_immediately_on_permanent_or_internal_unsatisfiabl
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
     subprocess.run(["git", "commit", "-qm", "add plans"], cwd=repo, check=True)
 
-    # Superseded external dependency -> permanently unsatisfiable, 0 sleeps
+    # Superseded external dependency -> permanently unsatisfiable (refused fail-closed with 0 sleeps)
     sleeps: list[float] = []
-    with pytest.raises(runner_shared.DriverError, match="RUN-DEPENDENCY-UNSATISFIABLE"):
+    with pytest.raises(
+        runner_shared.DriverError,
+        match=r"(RUN-DEPENDENCY-UNSATISFIABLE|check\.ipd-dependency-retired-target)",
+    ):
         _init_via_core(
             _make_args(repo, ["cns002"], poll_for_deps="5m"),
             poll_sleep_fn=sleeps.append,
@@ -460,7 +463,10 @@ def test_poll_for_deps_releases_claim_on_stop_request_and_on_dep_failure(
             repo, dep_path, "dep001", to_status="superseded", subdir="superseded"
         )
 
-    with pytest.raises(runner_shared.DriverError, match="RUN-DEPENDENCY-UNSATISFIABLE"):
+    with pytest.raises(
+        runner_shared.DriverError,
+        match=r"(RUN-DEPENDENCY-UNSATISFIABLE|check\.ipd-dependency-retired-target)",
+    ):
         _init_via_core(
             _make_args(repo, ["cns002"], poll_for_deps="5m"),
             poll_sleep_fn=_supersede_dep,

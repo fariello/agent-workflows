@@ -617,13 +617,25 @@ def review_readiness(
                 if row.id6 is not None:
                     # Resolve by the row's explicitly declared id6 rather than by order number,
                     # so a split row reassigned to a replacement Set orchestrator does not pull in
-                    # the retired same-order child from the original Set.
+                    # the retired same-order child from the original Set. If the declared id6 does
+                    # not exist on disk at all, fall back ONLY to non-retired same-order children
+                    # (never to a retired sibling).
                     if row.id6 in children_by_id6:
                         matched_children.append(children_by_id6[row.id6])
                     elif row.id6 != parent_id6_lower:
                         ext_member = _rs.resolve_plan_member_by_id6(repo_path, row.id6)
                         if ext_member is not None:
                             matched_children.append(ext_member)
+                        else:
+                            m_ord = _ORDER_TOKEN_RE.match(row.order_token)
+                            if m_ord is not None:
+                                ord_val = int(m_ord.group("order"))
+                                order_members = children_by_order.get(ord_val, [])
+                                matched_children.extend(
+                                    c
+                                    for c in order_members
+                                    if not _is_retired_member(c)
+                                )
                 else:
                     m_ord = _ORDER_TOKEN_RE.match(row.order_token)
                     if m_ord is not None:
