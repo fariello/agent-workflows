@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Align lifecycle policy orchestrator test fixtures with their real child plans
 
-- [ ] E-01 Update `OrchestratorRollupPolicyTests` in `tests/test_lifecycle_policy_automated_advances.py` so `orc000` explicitly declares `orc001` in its child table and checklist, place `orc001` in `disposition="executed"`, and add behavioral tests for retired-child resolution, active-order fallback, and fail-closed `unauthored-child-rows` refusal before `runner.retire_orchestrator`.
+- [x] E-01 Update `OrchestratorRollupPolicyTests` in `tests/test_lifecycle_policy_automated_advances.py` so `orc000` explicitly declares `orc001` in its child table and checklist, place `orc001` in `disposition="executed"`, and add behavioral tests for retired-child resolution, active-order fallback, and fail-closed `unauthored-child-rows` refusal before `runner.retire_orchestrator`.
   1. Add a small local helper (for example `_orchestrator_body_for_child(child_id6: str, child_filename: str = "child.ipd.md") -> str`) in `tests/test_lifecycle_policy_automated_advances.py` that renders a valid orchestrator body whose `E-01` row reads `CONFIRM <child_id6> REACHED executed` and whose `## Child IPDs, sequence, and dependencies` table declares `| 01 | \`<child_id6>\` | \`<child_filename>\` | Child 1. | none |`.
   2. In `OrchestratorRollupPolicyTests.setUp`:
      - Pass `disposition="executed"` when creating `self.child` (`orc001`) so the executed child lives under `.aw/records/plans/executed/` rather than `.aw/records/plans/pending/`.
@@ -28,19 +28,19 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - `test_absent_declared_id6_with_only_retired_same_order_child_terminates_before_policy_site`: create an orchestrator (`oset-unauth`) whose `## Child IPDs` table declares an absent replacement ID (`gho001`) alongside only a retired Order 01 child (`oru001`, `status="superseded"`, `disposition="superseded"`). Spy on `lp.assert_registered_site` and `ipd_lifecycle.retire_orchestrator` and verify that `runner_shared.dispatch_orchestrator_item` returns `ORCH_DISPATCH_TERMINATE` with `reason == runner_shared.RETIRE_REFUSED_UNAUTHORED_CHILD_ROWS` (`"unauthored-child-rows"`), sets `item["status"] = "fail-depend"`, never invokes `lp.assert_registered_site("runner.retire_orchestrator")`, and never calls `ipd_lifecycle.retire_orchestrator`.
   - Depends on: none
   - Expected outcome: All existing and new tests in `tests/test_lifecycle_policy_automated_advances.py::OrchestratorRollupPolicyTests` pass, `orc000` explicitly declares `orc001`, and both the active-order fallback and fail-closed `unauthored-child-rows` boundary before `runner.retire_orchestrator` are proven behaviorally.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Update `BehavioralLiveEntrypointSpyTests.test_every_inventory_site_invokes_lifecycle_policy_under_its_declared_site_id` in `tests/test_lifecycle_policy_inventory.py` so `spy003` explicitly declares `spy004` in its child table and checklist, and assert that `runner_shared.dispatch_orchestrator_item` returns `ORCH_DISPATCH_RETIRE`.
+- [x] E-02 Update `BehavioralLiveEntrypointSpyTests.test_every_inventory_site_invokes_lifecycle_policy_under_its_declared_site_id` in `tests/test_lifecycle_policy_inventory.py` so `spy003` explicitly declares `spy004` in its child table and checklist, and assert that `runner_shared.dispatch_orchestrator_item` returns `ORCH_DISPATCH_RETIRE`.
   1. In `tests/test_lifecycle_policy_inventory.py::BehavioralLiveEntrypointSpyTests.test_every_inventory_site_invokes_lifecycle_policy_under_its_declared_site_id`:
      - Create the Order 01 child `spy004` (`set="spyset3"`, `status="executed"`, `disposition="executed"`) before `orch_plan` (or bind its filename) and pass an explicit orchestrator `body=` when creating `orch_plan` (`spy003`) so `E-01` reads `CONFIRM spy004 REACHED executed` and `## Child IPDs, sequence, and dependencies` declares `| 01 | \`spy004\` | \`<spy004 filename>\` | Orch child. | none |` instead of the default `c0ch01` placeholder.
      - Capture the return value of `runner_shared.dispatch_orchestrator_item(...)` for site 3 (`runner.retire_orchestrator`) and assert `self.assertEqual(orch_decision.outcome, runner_shared.ORCH_DISPATCH_RETIRE, orch_decision.detail)` so any future early termination (such as `unauthored-child-rows`) fails immediately with the dispatch detail.
   - Depends on: none
   - Expected outcome: `tests/test_lifecycle_policy_inventory.py` passes with `spy003` resolving `spy004` directly by exact `id6`, `dispatch_orchestrator_item` returning `ORCH_DISPATCH_RETIRE`, and `"runner.retire_orchestrator"` recorded in `observed_sites`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Lock in commit `a6a1d8e85` active-order fallback and fail-closed retirement coverage
 
-- [ ] E-03 Add behavioral regression tests in `tests/test_post_split_orchestrator_readiness.py` verifying commit `a6a1d8e85`'s active-order fallback and fail-closed retirement boundary across `runner_shared.find_unauthored_child_rows`, `runner_shared.evaluate_set_retirement`, `runner_shared.dispatch_orchestrator_item`, and `orchestrator_readiness.review_readiness`.
+- [x] E-03 Add behavioral regression tests in `tests/test_post_split_orchestrator_readiness.py` verifying commit `a6a1d8e85`'s active-order fallback and fail-closed retirement boundary across `runner_shared.find_unauthored_child_rows`, `runner_shared.evaluate_set_retirement`, `runner_shared.dispatch_orchestrator_item`, and `orchestrator_readiness.review_readiness`.
   1. Add `test_absent_declared_id6_falls_back_to_active_same_order_child_in_retirement_and_readiness`:
      - Create an orchestrator (`par002`, `set="fbset"`, `order=0`, `status="to-review"`) whose `## Child IPDs` table declares an absent placeholder ID (`c0ch01`) at Order 01, plus an active same-Set child (`fbch01`, `set="fbset"`, `order=1`, `status="draft"`).
      - Verify `rs.find_unauthored_child_rows(parent.read_text(encoding="utf-8"), rs.read_set_membership(repo, "fbset"), repo=repo)` returns `((), True)`.
@@ -53,18 +53,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Verify `rs.dispatch_orchestrator_item(...)` returns `ORCH_DISPATCH_TERMINATE` with `reason == rs.RETIRE_REFUSED_UNAUTHORED_CHILD_ROWS` and never invokes `ipd_lifecycle.retire_orchestrator` (verified with a mock spy), leaving the parent orchestrator in `.aw/records/plans/pending/`.
   - Depends on: none
   - Expected outcome: `tests/test_post_split_orchestrator_readiness.py` directly tests both halves of commit `a6a1d8e85` (active same-order fallback and retired-sibling fail-closed refusal) across `find_unauthored_child_rows`, `evaluate_set_retirement`, `dispatch_orchestrator_item`, and `review_readiness`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Full-suite and repository validation
 
-- [ ] E-04 Run the targeted orchestrator and lifecycle policy test suites, bare `python3 -m pytest`, and repository hygiene checks, then commit the three test files path-scoped via `aw commit 48fid-gey73 -- <paths>`.
+- [x] E-04 Run the targeted orchestrator and lifecycle policy test suites, bare `python3 -m pytest`, and repository hygiene checks, then commit the three test files path-scoped via `aw commit 48fid-gey73 -- <paths>`.
   1. Run `python3 -m pytest tests/test_lifecycle_policy_automated_advances.py tests/test_lifecycle_policy_inventory.py tests/test_post_split_orchestrator_readiness.py tests/test_orchestrator_retirement.py tests/test_orchestrator_child_retired.py`.
   2. Run bare `python3 -m pytest` (without `-n0`, extra `-q`, or `-p no:randomly`).
   3. Run `aw check --agent` and `aw sanitize --agent`.
   4. Verify `git diff --cached --name-only` contains only this plan's scope paths before committing through `aw commit 48fid-gey73 -- tests/test_lifecycle_policy_automated_advances.py tests/test_lifecycle_policy_inventory.py tests/test_post_split_orchestrator_readiness.py`.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: Targeted suites, full pytest suite, `aw check --agent`, and `aw sanitize --agent` all exit 0 with zero failures or errors, and changes land cleanly in a path-scoped commit.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -147,25 +147,190 @@ flowchart TD
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste (a) `git diff tests/test_lifecycle_policy_automated_advances.py` hunks showing `orc000` declares `orc001` explicitly and `orc001` uses `disposition="executed"`, and (b) pytest verbose output from `python3 -m pytest -v tests/test_lifecycle_policy_automated_advances.py -k OrchestratorRollupPolicyTests` confirming every test collected at execution time passes with zero failures or skips, covering the existing rollup policy checks plus explicit retired-child resolution, active-order fallback, and fail-closed `unauthored-child-rows` skipping `runner.retire_orchestrator`.
   - Observed evidence:
-  - Result: pending
+    (a) `git diff tests/test_lifecycle_policy_automated_advances.py` hunks (committed in `54c91dda05a43e24aeeb1cd0eb12d9bcb93c517e`):
+    ```diff
+    +def _orchestrator_body_for_child(
+    +    child_id6: str,
+    +    child_filename: str = "child.ipd.md",
+    +) -> str:
+    ...
+    +            f"- [ ] E-01 CONFIRM {child_id6} REACHED executed",
+    ...
+    +            "| Order | Id | File | What it does | Depends on |",
+    +            "|---|---|---|---|---|",
+    +            f"| 01 | `{child_id6}` | `{child_filename}` | Child 1. | none |",
+    ...
+    +        self.child = Path(
+    +            RecordBuilder(self.repo).plan(
+    +                title="Child 1",
+    +                when="2026-12-10",
+    +                id6="orc001",
+    +                set="oset",
+    +                order=1,
+    +                slug="child1",
+    +                status="executed",
+    +                disposition="executed",
+    +                scope_paths="src.txt",
+    +            )
+    +        )
+             self.orch = Path(
+                 RecordBuilder(self.repo).plan(
+                     title="Orchestrator",
+                     when="2026-12-10",
+                     id6="orc000",
+                     set="oset",
+                     order=0,
+                     slug="orch",
+                     status="approved",
+                     plan_role="orchestrator",
+                     scope_paths="src.txt",
+    +                body=_orchestrator_body_for_child("orc001", self.child.name),
+                 )
+             )
+    ```
+    (b) `python3 -m pytest -v tests/test_lifecycle_policy_automated_advances.py -k OrchestratorRollupPolicyTests` (exit 0):
+    ```text
+    6 workers [6 items]
+    ......                                                                   [100%]
+    NOTE: 18 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus', and -k/--deselect also contributed); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 6 passed in 2.99s ===============================
+    ```
+    Per-test verbose output (`python3 -m pytest -o addopts="" -v tests/test_lifecycle_policy_automated_advances.py -k OrchestratorRollupPolicyTests`, exit 0):
+    ```text
+    collected 24 items / 18 deselected / 6 selected
+    tests/test_lifecycle_policy_automated_advances.py::OrchestratorRollupPolicyTests::test_absent_declared_id6_with_only_retired_same_order_child_terminates_before_policy_site PASSED [ 16%]
+    tests/test_lifecycle_policy_automated_advances.py::OrchestratorRollupPolicyTests::test_default_permissive_and_loosening_override_reach_retire_orchestrator PASSED [ 33%]
+    tests/test_lifecycle_policy_automated_advances.py::OrchestratorRollupPolicyTests::test_rollup_refused_policy_from_retire_orchestrator_maps_to_terminate PASSED [ 50%]
+    tests/test_lifecycle_policy_automated_advances.py::OrchestratorRollupPolicyTests::test_absent_placeholder_id6_with_active_same_order_child_uses_fallback_to_reach_policy_site PASSED [ 66%]
+    tests/test_lifecycle_policy_automated_advances.py::OrchestratorRollupPolicyTests::test_policy_closed_maps_to_terminate_without_calling_retire_orchestrator PASSED [ 83%]
+    tests/test_lifecycle_policy_automated_advances.py::OrchestratorRollupPolicyTests::test_explicit_retired_child_id6_still_reaches_retire_orchestrator_policy_site PASSED [100%]
+    ======================= 6 passed, 18 deselected in 0.93s =======================
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste (a) `git diff tests/test_lifecycle_policy_inventory.py` confirming `spy003` explicitly declares `spy004` in `## Child IPDs, sequence, and dependencies` and asserts `orch_decision.outcome == runner_shared.ORCH_DISPATCH_RETIRE`, and (b) pytest verbose output from `python3 -m pytest -v tests/test_lifecycle_policy_inventory.py` confirming all tests pass with `"runner.retire_orchestrator"` observed.
   - Observed evidence:
-  - Result: pending
+    (a) `git diff tests/test_lifecycle_policy_inventory.py` hunks (committed in `54c91dda05a43e24aeeb1cd0eb12d9bcb93c517e`):
+    ```diff
+    +        orch_child = Path(
+    +            RecordBuilder(self.repo).plan(
+    +                title="Orch child",
+    +                when="2026-12-10",
+    +                id6="spy004",
+    +                set="spyset3",
+    +                order=1,
+    +                slug="orch-child",
+    +                status="executed",
+    +                disposition="executed",
+    +                scope_paths="src.txt",
+    +            )
+    +        )
+    +        orch_body = "\n".join(
+    +            [
+    ...
+    +                "- [ ] E-01 CONFIRM spy004 REACHED executed",
+    ...
+    +                "## Child IPDs, sequence, and dependencies",
+    +                "",
+    +                "| Order | Id | File | What it does | Depends on |",
+    +                "|---|---|---|---|---|",
+    +                f"| 01 | `spy004` | `{orch_child.name}` | Orch child. | none |",
+    ...
+             orch_plan = Path(
+                 RecordBuilder(self.repo).plan(
+                     title="Orch plan",
+                     when="2026-12-10",
+                     id6="spy003",
+                     set="spyset3",
+                     order=0,
+                     slug="orch-plan",
+                     status="approved",
+                     plan_role="orchestrator",
+                     scope_paths="src.txt",
+    +                body=orch_body,
+                 )
+             )
+    ...
+    -                runner_shared.dispatch_orchestrator_item(
+    +                orch_decision = runner_shared.dispatch_orchestrator_item(
+                         self.repo,
+                         self.run_dir,
+                         orch_state,
+                         orch_item,
+                         actor="aw oc run model=test",
+                         terminal_states={"executed", "fail-depend"},
+                         success_states={"executed"},
+                     )
+    +            self.assertEqual(
+    +                orch_decision.outcome,
+    +                runner_shared.ORCH_DISPATCH_RETIRE,
+    +                orch_decision.detail,
+    +            )
+    ```
+    (b) `python3 -m pytest -v tests/test_lifecycle_policy_inventory.py` (exit 0):
+    ```text
+    6 workers [7 items]
+    .......                                                                  [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 7 passed in 3.02s ===============================
+    ```
+    Per-test verbose output (`python3 -m pytest -o addopts="" -v tests/test_lifecycle_policy_inventory.py`, exit 0):
+    ```text
+    collected 7 items
+    tests/test_lifecycle_policy_inventory.py::InventoryDataContractTests::test_excluded_operations_are_disjoint_callable_and_documented PASSED [ 14%]
+    tests/test_lifecycle_policy_inventory.py::InventoryDataContractTests::test_every_inventory_row_has_valid_type_keys_callable_symbol_and_actor PASSED [ 28%]
+    tests/test_lifecycle_policy_inventory.py::FailClosedPolicingTests::test_perform_policy_transition_refuses_unregistered_site_without_running_command PASSED [ 42%]
+    tests/test_lifecycle_policy_inventory.py::FailClosedPolicingTests::test_validate_inventory_completeness_passes_on_known_and_fails_on_unlisted_site PASSED [ 57%]
+    tests/test_lifecycle_policy_inventory.py::FailClosedPolicingTests::test_assert_registered_site_refuses_unregistered_and_empty_ids PASSED [ 71%]
+    tests/test_lifecycle_policy_inventory.py::FailClosedPolicingTests::test_validate_inventory_completeness_catches_table_collision_and_duplicates PASSED [ 85%]
+    tests/test_lifecycle_policy_inventory.py::BehavioralLiveEntrypointSpyTests::test_every_inventory_site_invokes_lifecycle_policy_under_its_declared_site_id PASSED [100%]
+    ============================== 7 passed in 1.83s ===============================
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste pytest verbose output from `python3 -m pytest -v tests/test_post_split_orchestrator_readiness.py` confirming every test collected at execution time passes with zero failures or skips, including the new regression tests pinning `a6a1d8e85`'s active-order fallback (in both `find_unauthored_child_rows` and `review_readiness`) and retired-sibling fail-closed refusal (in `find_unauthored_child_rows`, `evaluate_set_retirement`, and `dispatch_orchestrator_item` on Order `03`).
   - Observed evidence:
-  - Result: pending
+    `python3 -m pytest -v tests/test_post_split_orchestrator_readiness.py` (exit 0):
+    ```text
+    6 workers [9 items]
+    .........                                                                [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 9 passed in 4.29s ===============================
+    ```
+    Per-test verbose output (`python3 -m pytest -o addopts="" -v tests/test_post_split_orchestrator_readiness.py`, exit 0):
+    ```text
+    collected 9 items
+    tests/test_post_split_orchestrator_readiness.py::TestPostSplitOrchestratorReadiness::test_before_replacement_ready_draft_replacement_flags_replacement_id6 PASSED [ 11%]
+    tests/test_post_split_orchestrator_readiness.py::TestPostSplitOrchestratorReadiness::test_absent_declared_id6_falls_back_to_active_same_order_child_in_retirement_and_readiness PASSED [ 22%]
+    tests/test_post_split_orchestrator_readiness.py::TestPostSplitOrchestratorReadiness::test_order_only_table_with_only_retired_child_still_fails_closed PASSED [ 33%]
+    tests/test_post_split_orchestrator_readiness.py::TestPostSplitOrchestratorReadiness::test_declared_retired_replacement_id6_fails_closed_with_child_terminal_status PASSED [ 44%]
+    tests/test_post_split_orchestrator_readiness.py::TestPostSplitOrchestratorReadiness::test_declared_nonexistent_replacement_id6_flags_unauthored_not_masked_by_retired PASSED [ 55%]
+    tests/test_post_split_orchestrator_readiness.py::TestPostSplitOrchestratorReadiness::test_absent_declared_id6_with_only_retired_same_order_child_refuses_retirement_and_dispatch PASSED [ 66%]
+    tests/test_post_split_orchestrator_readiness.py::TestPostSplitOrchestratorReadiness::test_after_replacement_executes_coverage_set_and_automatic_retirement_succeed PASSED [ 77%]
+    tests/test_post_split_orchestrator_readiness.py::TestPostSplitOrchestratorReadiness::test_retired_child_still_named_by_id6_still_fails_closed PASSED [ 88%]
+    tests/test_post_split_orchestrator_readiness.py::TestPostSplitOrchestratorReadiness::test_before_replacement_executes_readiness_coverage_set_pass_and_retirement_waits PASSED [100%]
+    ============================== 9 passed in 2.82s ===============================
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste summary lines of (a) `python3 -m pytest tests/test_lifecycle_policy_automated_advances.py tests/test_lifecycle_policy_inventory.py tests/test_post_split_orchestrator_readiness.py tests/test_orchestrator_retirement.py tests/test_orchestrator_child_retired.py`, (b) bare `python3 -m pytest`, (c) `aw check --agent` (exit 0) and `aw sanitize --agent` (exit 0), and (d) `git diff --cached --name-only` recorded before `aw commit 48fid-gey73`.
   - Observed evidence:
-  - Result: pending
+    - (a) `python3 -m pytest tests/test_lifecycle_policy_automated_advances.py tests/test_lifecycle_policy_inventory.py tests/test_post_split_orchestrator_readiness.py tests/test_orchestrator_retirement.py tests/test_orchestrator_child_retired.py` (exit 0): `94 passed in 9.69s` (`0 unlisted slow tests`).
+    - (b) bare `python3 -m pytest` (exit 0): `3743 passed, 1 skipped, 7 warnings in 22.55s` (`0 unlisted slow tests`, within the 30.00s core wall-time budget).
+    - (c) `aw check --agent` (exit 0): `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":55,"findings_by_severity":{"error":0,"warning":0,"info":55},"evidence":["inventory","rules"],...}`.
+      `aw sanitize --agent` (exit 0): `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12464,"findings":0,"evidence":["leak-scan"],"next":null}`.
+    - (d) `git diff --cached --name-only` immediately before `aw commit 48fid-gey73` produced empty output (zero pre-staged paths); `aw commit 48fid-gey73` then committed the 3 scope paths (`tests/test_lifecycle_policy_automated_advances.py`, `tests/test_lifecycle_policy_inventory.py`, `tests/test_post_split_orchestrator_readiness.py`) in commit `54c91dda05a43e24aeeb1cd0eb12d9bcb93c517e`.
+  - Result: pass
 
 
 ## Approval and execution gate
