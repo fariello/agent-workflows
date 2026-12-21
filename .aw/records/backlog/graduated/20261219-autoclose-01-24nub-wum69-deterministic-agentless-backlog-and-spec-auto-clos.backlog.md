@@ -1,6 +1,6 @@
 ---
 id: 24nub-wum69
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/24nub-wum69.jsonl; use `aw show 24nub-wum69`; agents read .aw/AGENT_QUICKSTART.md -->
 
