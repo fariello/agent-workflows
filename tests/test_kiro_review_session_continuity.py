@@ -34,6 +34,7 @@ from tests.test_kiro_runipd import (
     _clean_kiro_env,
     _init_git_repo,
     _lane_outcome_relpath,
+    qualified_v3_registry_path,  # noqa: F401
 )
 
 pytestmark = pytest.mark.core
