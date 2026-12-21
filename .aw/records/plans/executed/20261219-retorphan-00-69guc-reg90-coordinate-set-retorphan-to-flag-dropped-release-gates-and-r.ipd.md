@@ -1,6 +1,6 @@
 ---
 id: 69guc-reg90
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/69guc-reg90.jsonl; use `aw show 69guc-reg90`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set retorphan to flag dropped release gates and retired dependency targets
@@ -12,6 +12,9 @@ status: approved
 Coordinate two child Implementation Plan Documents (IPDs) in Set `retorphan` that graduate backlog item `93cak-vah64`. Today retiring a plan by hand via `aw ipd set superseded` or `aw ipd set not-executed` can drop a gate-only `blocks_release` without any check reporting it, and can leave a live plan with an unsatisfiable `executed:<retired id6>` edge that no `aw check` rule reports before a run. Child `99xak-miq88` adds the `--supersedes` command-line interface (CLI) flag with release-gate inheritance, `check.superseded-plan-release-gate-dropped`, `check.ipd-dependency-retired-target`, and their behavioral tests. Child `12sid-qiw71` stamps `cutovers.retired_plan_gate` in this repository, updates `.aw/system/workflows/plan-review/rejected-plan-recovery.md`, `tests/test_rejected_review_recovery.py`, `docs/artifact-lifecycles.md`, and `CHANGELOG.md` after plan `50zuw-hom86` executes, and runs whole-Set validation against every backlog `93cak-vah64` Acceptance criterion.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
