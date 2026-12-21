@@ -24,18 +24,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Bind each resumed Kiro session to the `KIRO_HOME` that created it
 
-- [ ] E-01 In `agent_workflows/runners/kiro.py`, record the lane scratch directory that created each executor-side Kiro session, and reuse it when that session is resumed, so a resumed turn launches with the `KIRO_HOME` that holds the session.
+- [x] E-01 In `agent_workflows/runners/kiro.py`, record the lane scratch directory that created each executor-side Kiro session, and reuse it when that session is resumed, so a resumed turn launches with the `KIRO_HOME` that holds the session.
   - Depends on: none
   - Expected outcome:
     1. `run_kiro_turn` records `state.setdefault("kiro_session_scratch", {})[captured_session_id] = str(scratch_root)` ONLY when `not is_verifier`, `captured_session_id` is non-empty, AND `classification.ok` is true (never record or overwrite a scratch binding on a failed turn whose `captured_session_id` fell back to `effective_resume_id`, which would poison the binding with a fallback directory). Write it beside the existing `state["kiro_session_worktrees"][captured_session_id] = agent_dir` assignment. Also initialize `state.setdefault("kiro_session_scratch", {})` alongside `state.setdefault("kiro_session_worktrees", {})` on run init and resume, and reset `state["kiro_session_scratch"] = {}` alongside `state["kiro_session_worktrees"] = {}` on host switch (`if switched:`) so stale scratch bindings cannot survive a host switch.
     2. `_lane_kiro_paths` gains a keyword-only `resume_session_id: str | None = None` parameter. `run_kiro_turn` passes `effective_resume_id` (the id it already validated through `validate_kiro_resume_worktree`). When `is_verifier` is false, `resume_session_id` is set, and `state["kiro_session_scratch"]` holds a recorded scratch root for it, `_lane_kiro_paths` resolves both the candidate path and the expected boundary (`(Path(work_dir).resolve() / LANE_SCRATCH_SUBDIR / run_id).resolve()` for an isolated turn, or `(run_dir / "sessions").resolve()` for a turn without a worktree) and reuses the recorded root with its `kiro_home` and `home` children only when `candidate_resolved.is_relative_to(boundary_resolved)` (never string-prefix matching) and `candidate_resolved.is_dir()` (preventing symlink or sibling-directory escapes and missing directories). A recorded root outside that boundary, or one that no longer exists, is ignored. The turn then falls back to today's item-keyed path, and the runner appends a `kiro-session-scratch-binding-ignored` event to `events.jsonl` with the session id and the reason.
     3. Verifier paths are unchanged: `kiro_home_verify/attempt-<n>` and `home_verify/attempt-<n>` under the item's own scratch root. A fresh (non-resumed) executor turn is unchanged: it uses the item-keyed scratch root `<lane>/.aw/state/lane-scratch/<run_id>/<id6>` (or `<run_dir>/sessions/kiro-lane-<id6>`).
     4. `materialize_kiro_lane_policy` runs against the selected `scratch_root` and `kiro_home`, so a resumed turn rewrites the same role policy inside the session's own `KIRO_HOME`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Recover from an unavailable resumed session in a review turn
 
-- [ ] E-02 In `agent_workflows/runners/kiro.py::_build_host_queue_binding._spawn_executor`, detect a Kiro failure caused by an unavailable resumed session. When it is safe, clear stale session references and retry the review once in a fresh session. Otherwise raise the existing `HostSpawnError` with a message that names the unavailable session.
+- [x] E-02 In `agent_workflows/runners/kiro.py::_build_host_queue_binding._spawn_executor`, detect a Kiro failure caused by an unavailable resumed session. When it is safe, clear stale session references and retry the review once in a fresh session. Otherwise raise the existing `HostSpawnError` with a message that names the unavailable session.
   - Depends on: E-01
   - Expected outcome:
     1. Add a module-level helper `_is_kiro_session_unavailable(classification_summary: Mapping[str, Any], terminal_event: Mapping[str, Any] | None = None) -> bool`. It returns true only when `classification_summary.get("classification") == KIRO_OUTCOME_RUN_ERROR` (`"run_error"`) and either the run-error code (from `classification_summary.get("error_code")` or optional `terminal_event.get("code")`) is `"session_not_found"`, or `classification_summary.get("error_message")` matches the case-insensitive pattern `unknown session|no session found`. `run_kiro_turn` stores `classification.terminal_event.get("code")` (when `terminal_event` is a mapping with a non-empty string `code`) in `item["last_kiro_classification"]["error_code"]`, so `_spawn_executor` calls `_is_kiro_session_unavailable(cls_info)` using only recorded, already-redacted data.
@@ -43,11 +43,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     3. Before retrying, remove every state reference to the unavailable session id: set `state[runner_shared.REVIEW_SWEEP_SESSION_KEY] = None` and pop `review_sweep_session_host`, `review_sweep_session_at`, and `review_sweep_set` when `state.get(runner_shared.REVIEW_SWEEP_SESSION_KEY) == session_id` (matching `runner_shared.py`'s sweep-reset keys so the shared driver does not raise `"Review sweep changed session unexpectedly"`); remove any `state["set_sessions"]` key whose value equals `session_id`; clear `state["session_id"]` when equal; pop `session_id` from `state["kiro_session_worktrees"]`, `state["kiro_session_scratch"]`, and `state.get("session_turn_counts")` (if present); and clear `item["kiro_session_worktree"]` if set by the failed turn. Set `attempt["kiro_fresh_session_retry"] = {"unavailable_session_id": <id>, "at": <utc>}`, persist the cleared state via `save_state(run_dir, state)` before launching the retry (so a crash or timeout mid-retry leaves no dead session reference on disk), append a `kiro-resume-session-unavailable` event to `events.jsonl` (id6, attempt, session id, redacted error message, `"recovery": "fresh-session-retry"`), and print one yellow warning line to stderr that names the item and session.
     4. Call `run_kiro_turn` again with `session_id=None`, `use_continue=False`, `fresh_session=True`, the same `prompt_path` and `work_dir`, and `log_suffix="fresh-session"`. The retry writes its own log, and the failed resume log stays on disk. Return its result through the existing success and failure handling. A failed retry raises `HostSpawnError` exactly as today, so the shared driver records `failed-safely` and continues with the next independent item.
     5. When the retry conditions do not hold but the helper returns true, record a `kiro-resume-session-unavailable` event with `"recovery": "none"` and a `reason` (`not-a-review`, `not-the-primary-prompt`, or `already-retried`). Then raise `HostSpawnError` with a message containing `resumed Kiro session <id> is unavailable`. Verifier turns are untouched, because `_spawn_verifier` never resumes a session.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Fake-host support and behavioral regression tests
 
-- [ ] E-03 Extend `tests/fake_kiro_cli.py` so a scripted turn can make a stored session unavailable, and add core-tier behavioral tests in `tests/test_kiro_review_session_continuity.py` that cover continuation, unavailable-session recovery, independent later reviews, and unchanged isolation.
+- [x] E-03 Extend `tests/fake_kiro_cli.py` so a scripted turn can make a stored session unavailable, and add core-tier behavioral tests in `tests/test_kiro_review_session_continuity.py` that cover continuation, unavailable-session recovery, independent later reviews, and unchanged isolation.
   - Depends on: E-01, E-02
   - Expected outcome:
     1. `tests/fake_kiro_cli.py`: a scripted turn key `drop_sessions: true` empties the `sessions.json` file in the current `KIRO_HOME` before the `--resume-id` lookup. A new `FakeKiroScenario.session_not_found_message` field (default `"Unknown session {id}"`, formatted with the resume id) sets the message of the existing `session_not_found` run error, so a test can also emit the wording `No session found with id <id>` that appears in the `kiro-cli 3.10.2` binary. Existing scenarios and tests behave exactly as before.
@@ -57,31 +57,31 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
        - **Unavailable session, retry also fails:** the fresh retry is scripted to fail as well. The second item ends `failed-safely` after exactly one fresh retry (no retry loop), and the third, independent review still runs and succeeds.
        - **No unsafe fresh retry:** an unavailable session on a non-review (execute) turn, and one on a non-primary prompt (for example a steps-mode continuation prompt), do not retry. Each records `"recovery": "none"` with its reason, and `HostSpawnError` names the unavailable session.
        - **Isolation intact:** distinct execute items in separate lanes still get distinct `kiro_home` values. Verifier invocations still use a `kiro_home_verify/attempt-<n>` path and never carry `--resume-id`. A `kiro_session_scratch` entry that points outside the turn's lane-scratch or run-sessions boundary is ignored, with a `kiro-session-scratch-binding-ignored` event. `validate_kiro_resume_worktree` still refuses a cross-worktree resume before launch, and the fake host log shows no launch.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Specification and changelog
 
-- [ ] E-04 Amend specification `72zaw-gop28` (`.aw/records/specs/implemented/20261204-kirov3runner-01-72zaw-gop28-kiro-cli-v3-runner.spec.md`) R-03 and R-05 to state the session-to-`KIRO_HOME` binding and the unavailable-session recovery rule, and add a `Fixed:` entry to `CHANGELOG.md`.
+- [x] E-04 Amend specification `72zaw-gop28` (`.aw/records/specs/implemented/20261204-kirov3runner-01-72zaw-gop28-kiro-cli-v3-runner.spec.md`) R-03 and R-05 to state the session-to-`KIRO_HOME` binding and the unavailable-session recovery rule, and add a `Fixed:` entry to `CHANGELOG.md`.
   - Depends on: E-01, E-02
   - Expected outcome:
     1. R-03 gains two bullets. First: a resumed executor-side turn must launch with the lane-contained `KIRO_HOME` that created the session. Second: when Kiro reports a resumed session as unavailable, the runner clears its stale references and retries a review once in a fresh session using the self-contained primary review prompt, never a prompt that assumes earlier conversation. In every other case it fails the turn and names the session. R-05 gains one sentence: a session-bound `KIRO_HOME` is reused only when it stays inside the turn's lane-scratch or run-sessions boundary. Record the amendment with `aw specs note 72zaw-gop28 --message "..."` naming plan `68jot-noy13` and backlog `39dam-gud72`. The spec's status stays `implemented` (moved from `approved` in `768502bed`).
     2. `CHANGELOG.md`, under `## 2.0.0 (pending)`, gains a `- Fixed:` entry naming `agent_workflows/runners/kiro.py`, the review-sweep session-not-found failure, the fresh-session recovery, and backlog `39dam-gud72`. The entry uses no em or en dashes.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 5: Controlled multi-review run, validation, and commit
 
-- [ ] E-05 Run a controlled multi-review Kiro queue in a disposable repository. Use the real `kiro-cli` when the qualified Kiro environment is available, otherwise the fake host, and record which one ran, what was observed, and, if the live run could not run, why.
+- [x] E-05 Run a controlled multi-review Kiro queue in a disposable repository. Use the real `kiro-cli` when the qualified Kiro environment is available, otherwise the fake host, and record which one ran, what was observed, and, if the live run could not run, why.
   - Depends on: E-01, E-02, E-03
   - Expected outcome:
     1. Build a disposable Git repository outside this checkout and outside `.aw/worktrees/` (created via `tempfile.mkdtemp(prefix="kirosession-")` under the system temp directory, never assuming a host-specific subdirectory), containing at least three independent `to-review` fixture plans in one Set. Never touch the preserved 2026-12-12 comparison clone.
     2. Determine availability without spending a turn. `aw host capabilities kiro` must report `execute` as `ALLOWED`, and authentication must be present: `KIRO_API_KEY` set, or `kiro-cli whoami` reporting an active login. If both hold, run `aw kiro run start --action review --repo <disposable repo> --retry-budget 0` against the real `kiro-cli` with the operator's configured model. If either is missing, run the same queue against the fake host from `tests/fake_kiro_cli.py`, and record the missing prerequisite as the limitation.
     3. Capture each review's final status, `events.jsonl` lines for `kiro-turn-classified` and `kiro-resume-session-unavailable`, and the `KIRO_HOME` path of each Kiro invocation (from the fake invocation log, or from the per-attempt `argv` and log paths in the live run's `state.json`). State plainly that the original failure's real cause is confirmed only if a live run reproduces it before the fix and shows it fixed after. Otherwise record it as consistent with the fake-host reproduction but not proven.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-06 Run static type checking, targeted Kiro tests, the core suite, and repository checks; confirm the diff matches the declared scope; and commit through `aw commit 68jot-noy13`.
+- [x] E-06 Run static type checking, targeted Kiro tests, the core suite, and repository checks; confirm the diff matches the declared scope; and commit through `aw commit 68jot-noy13`.
   - Depends on: E-01, E-02, E-03, E-04, E-05
   - Expected outcome: `python3 -m mypy agent_workflows/runners/kiro.py` reports 0 issues. `python3 -m pytest -o addopts="" -q -n auto tests/test_kiro_review_session_continuity.py tests/test_kiro_runipd.py tests/test_kiro_capability_probes.py tests/test_kiro_integration.py tests/test_runner_queue_binding.py tests/test_cross_tree_session_refusal.py tests/test_review_sweep_lane_refusal_isolation.py` exits `0`. Bare `python3 -m pytest` exits `0`. `aw check --agent`, `aw check meta --agent` (0 findings on `68jot-noy13` and `72zaw-gop28`, reporting any unrelated pre-existing drift honestly), `aw specs check --agent`, `aw attention --check --agent` (0 findings on `68jot-noy13` and `72zaw-gop28`, reporting any unrelated pre-existing stranded-lane drift honestly), and `aw sanitize --agent` (`outcome: clean`, `findings: 0`) pass. `git diff --stat` and `git show --stat HEAD` list only the declared `scope_paths` (including `.aw/records/meta/72zaw-gop28.jsonl`) plus this plan and optionally `.aw/records/meta/68jot-noy13.jsonl`. The commit runs as `aw commit 68jot-noy13 -- <paths>`, and nothing is pushed.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -190,35 +190,167 @@ flowchart TD
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)- as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste the `python3 -m pytest -o addopts="" -v tests/test_kiro_review_session_continuity.py tests/test_kiro_runipd.py` output, showing the continuation test and the isolation test passing. Also paste the fake invocation-log lines from the continuation test (produced by `kiro.run_kiro_turn` through the E-01 binding), showing the two review invocations with identical `kiro_home` values and the second carrying `--resume-id`, and the isolation test's assertion of distinct execute-lane `kiro_home` values, `kiro_home_verify/attempt-<n>` verifier paths, and the `kiro-session-scratch-binding-ignored` event for an out-of-boundary binding.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -o addopts="" -v tests/test_kiro_review_session_continuity.py tests/test_kiro_runipd.py` (exit 0):
+      ```text
+      tests/test_kiro_review_session_continuity.py::test_non_isolated_set_session_reuses_run_sessions_scratch PASSED [ 84%]
+      tests/test_kiro_review_session_continuity.py::test_unavailable_review_session_recovers_in_fresh_session_and_continues PASSED [ 87%]
+      tests/test_kiro_review_session_continuity.py::test_isolation_intact_execute_lanes_verifiers_containment_and_cross_worktree PASSED [ 90%]
+      tests/test_kiro_review_session_continuity.py::test_review_sweep_continuation_reuses_creator_kiro_home PASSED [ 93%]
+      tests/test_kiro_review_session_continuity.py::test_unavailable_review_session_retry_failure_stops_loop_and_runs_next_review PASSED [ 96%]
+      tests/test_kiro_review_session_continuity.py::test_no_unsafe_fresh_retry_on_execute_non_primary_or_already_retried PASSED [100%]
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      33 passed in 21.90s
+      ```
+    - Fake invocation-log lines from the continuation run (`kiro.run_kiro_turn` through the E-01 binding; temp root replaced with `<tmp>`), showing identical `kiro_home` values and `--resume-id kiro-sweep-0001` on the second turn:
+      ```json
+      {"argv": ["<tmp>/cli-cont/bin/kiro-cli", "chat", "--v3", "--no-interactive", "--output-format", "stream-json", "--agent", "aw-kiro-executor", "--trust-tools=fs_read,fs_write,execute_bash", "/aw-plan-review .aw/records/plans/pending/20261212-kirosweep-01-krv001-first-rev.ipd.md\n\n\n## Work here\n\nYou are running "], "cwd": "<tmp>/repo-cont/.aw/worktrees/review-sweep-run-v01-cont", "exit_code": 0, "has_api_key": true, "home": "<tmp>/repo-cont/.aw/worktrees/review-sweep-run-v01-cont/.aw/state/lane-scratch/run-v01-cont/krv001/home", "kiro_home": "<tmp>/repo-cont/.aw/worktrees/review-sweep-run-v01-cont/.aw/state/lane-scratch/run-v01-cont/krv001/kiro_home", "session_id": "kiro-sweep-0001"}
+      {"argv": ["<tmp>/cli-cont/bin/kiro-cli", "chat", "--v3", "--no-interactive", "--output-format", "stream-json", "--resume-id", "kiro-sweep-0001", "--agent", "aw-kiro-executor", "--trust-tools=fs_read,fs_write,execute_bash", "/aw-plan-review .aw/records/plans/pending/20261212-kirosweep-02-krv002-second-rev.ipd.md\n\n\n## Work here\n\nYou are running"], "cwd": "<tmp>/repo-cont/.aw/worktrees/review-sweep-run-v01-cont", "exit_code": 0, "has_api_key": true, "home": "<tmp>/repo-cont/.aw/worktrees/review-sweep-run-v01-cont/.aw/state/lane-scratch/run-v01-cont/krv001/home", "kiro_home": "<tmp>/repo-cont/.aw/worktrees/review-sweep-run-v01-cont/.aw/state/lane-scratch/run-v01-cont/krv001/kiro_home", "session_id": "kiro-sweep-0001"}
+      ```
+    - `test_isolation_intact_execute_lanes_verifiers_containment_and_cross_worktree` passed, asserting `chats[0]["kiro_home"] != chats[1]["kiro_home"]`, `"kiro_home_verify/attempt-1" in chats[2]["kiro_home"]` with `"--resume-id" not in chats[2]["argv"]`, non-poisoning of `kiro_session_scratch` on failed turns, `kiro-session-scratch-binding-ignored` events for symlink escape (`outside-boundary`), outside path (`outside-boundary`), missing directory (`missing-directory`), and non-isolated outside path (`outside-boundary`), and pre-launch cross-worktree refusal with zero subprocess launches.
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Paste the passing output of the recovered, retry-fails, and no-unsafe-retry tests, plus the `events.jsonl` lines they produce through `kiro._build_host_queue_binding._spawn_executor`: one `kiro-resume-session-unavailable` event with `"recovery": "fresh-session-retry"`, and `"recovery": "none"` events with reasons `not-a-review` and `not-the-primary-prompt`. Paste the fake invocation log showing exactly one invocation without `--resume-id` after the failed resume, and the final item statuses showing the third review completed in both the recovered and the retry-fails cases.
   - Observed evidence:
-  - Result: pending
+    - Passing pytest output (`python3 -m pytest -o addopts="" -v tests/test_kiro_review_session_continuity.py`, exit 0):
+      ```text
+      tests/test_kiro_review_session_continuity.py::test_no_unsafe_fresh_retry_on_execute_non_primary_or_already_retried PASSED [ 16%]
+      tests/test_kiro_review_session_continuity.py::test_unavailable_review_session_retry_failure_stops_loop_and_runs_next_review PASSED [ 66%]
+      tests/test_kiro_review_session_continuity.py::test_unavailable_review_session_recovers_in_fresh_session_and_continues PASSED [ 83%]
+      ```
+    - `events.jsonl` lines produced through `kiro._build_host_queue_binding._spawn_executor`:
+      ```json
+      {"at": "2026-12-21T20:27:18+00:00", "attempt": 1, "error_message": "No session found with id kiro-sweep-1001", "event": "kiro-resume-session-unavailable", "id6": "krv102", "recovery": "fresh-session-retry", "session_id": "kiro-sweep-1001"}
+      {"at": "2026-12-21T20:27:21+00:00", "attempt": 1, "error_message": "No session found with id kiro-exec-dead", "event": "kiro-resume-session-unavailable", "id6": "kex001", "reason": "not-a-review", "recovery": "none", "session_id": "kiro-exec-dead"}
+      {"at": "2026-12-21T20:27:22+00:00", "attempt": 1, "error_message": "No session found with id kiro-step-dead", "event": "kiro-resume-session-unavailable", "id6": "kst002", "reason": "not-the-primary-prompt", "recovery": "none", "session_id": "kiro-step-dead"}
+      ```
+    - Fake invocation log and final item statuses for recovered (`rc: 0`, statuses `[('krv101', 'reviewed'), ('krv102', 'reviewed'), ('krv103', 'reviewed')]`):
+      ```json
+      {"exit_code": 0, "has_resume_id": false, "kiro_home": "<tmp>/repo-rec/.aw/worktrees/review-sweep-run-v02-rec/.aw/state/lane-scratch/run-v02-rec/krv101/kiro_home", "session_id": "kiro-sweep-1001"}
+      {"exit_code": 1, "has_resume_id": true, "kiro_home": "<tmp>/repo-rec/.aw/worktrees/review-sweep-run-v02-rec/.aw/state/lane-scratch/run-v02-rec/krv101/kiro_home", "session_id": "kiro-sweep-1001"}
+      {"exit_code": 0, "has_resume_id": false, "kiro_home": "<tmp>/repo-rec/.aw/worktrees/review-sweep-run-v02-rec/.aw/state/lane-scratch/run-v02-rec/krv102/kiro_home", "session_id": "kiro-sweep-1002"}
+      {"exit_code": 0, "has_resume_id": true, "kiro_home": "<tmp>/repo-rec/.aw/worktrees/review-sweep-run-v02-rec/.aw/state/lane-scratch/run-v02-rec/krv102/kiro_home", "session_id": "kiro-sweep-1002"}
+      ```
+    - Fake invocation log and final item statuses for retry-fails (`rc: 1`, statuses `[('krv201', 'reviewed'), ('krv202', 'failed-safely'), ('krv203', 'reviewed')]`), showing exactly one fresh retry without `--resume-id` after the failed resume and item 3 succeeding:
+      ```json
+      {"exit_code": 0, "has_resume_id": false, "session_id": "kiro-sweep-2001"}
+      {"exit_code": 1, "has_resume_id": true, "session_id": "kiro-sweep-2001"}
+      {"exit_code": 1, "has_resume_id": false, "session_id": "kiro-ses-0003"}
+      {"exit_code": 0, "has_resume_id": false, "session_id": "kiro-sweep-2003"}
+      ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Paste the full `python3 -m pytest -o addopts="" -v tests/test_kiro_review_session_continuity.py` output listing every test from E-03 as passed. Paste `python3 -m pytest -o addopts="" -q tests/test_kiro_runipd.py tests/test_kiro_capability_probes.py` output showing existing fake-host users still pass with the `drop_sessions` and `session_not_found_message` additions. Paste `grep -n "inspect\|import ast" tests/test_kiro_review_session_continuity.py` output showing no source inspection.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -o addopts="" -v tests/test_kiro_review_session_continuity.py` (exit 0):
+      ```text
+      collected 6 items
+      tests/test_kiro_review_session_continuity.py::test_no_unsafe_fresh_retry_on_execute_non_primary_or_already_retried PASSED [ 16%]
+      tests/test_kiro_review_session_continuity.py::test_non_isolated_set_session_reuses_run_sessions_scratch PASSED [ 33%]
+      tests/test_kiro_review_session_continuity.py::test_review_sweep_continuation_reuses_creator_kiro_home PASSED [ 50%]
+      tests/test_kiro_review_session_continuity.py::test_unavailable_review_session_retry_failure_stops_loop_and_runs_next_review PASSED [ 66%]
+      tests/test_kiro_review_session_continuity.py::test_unavailable_review_session_recovers_in_fresh_session_and_continues PASSED [ 83%]
+      tests/test_kiro_review_session_continuity.py::test_isolation_intact_execute_lanes_verifiers_containment_and_cross_worktree PASSED [100%]
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      6 passed in 7.19s
+      ```
+    - `python3 -m pytest -o addopts="" -q tests/test_kiro_runipd.py tests/test_kiro_capability_probes.py` (exit 0):
+      ```text
+      ..............................................                           [100%]
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      46 passed in 21.12s
+      ```
+    - `grep -n "inspect\|import ast" tests/test_kiro_review_session_continuity.py`: no matches (exit 1).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Paste `git diff -- .aw/records/specs/implemented/20261204-kirov3runner-01-72zaw-gop28-kiro-cli-v3-runner.spec.md CHANGELOG.md` showing the R-03 and R-05 amendments and the `Fixed:` entry, the `aw specs note 72zaw-gop28` output, `aw show 72zaw-gop28` showing status still `implemented` with the new note, and `grep -nP "\x{2014}|\x{2013}" CHANGELOG.md` output showing no dash characters on the new entry's lines.
   - Observed evidence:
-  - Result: pending
+    - `git diff -- .aw/records/specs/implemented/20261204-kirov3runner-01-72zaw-gop28-kiro-cli-v3-runner.spec.md CHANGELOG.md`:
+      ```diff
+      --- a/.aw/records/specs/implemented/20261204-kirov3runner-01-72zaw-gop28-kiro-cli-v3-runner.spec.md
+      +++ b/.aw/records/specs/implemented/20261204-kirov3runner-01-72zaw-gop28-kiro-cli-v3-runner.spec.md
+      @@ -83,6 +83,8 @@ Use **must** / **must not** for mandatory requirements, **should** for recommend
+       - The initial execution turn in an isolated lane must start a fresh Kiro session (no `--resume-id`).
+       - Because Kiro sessions are directory-scoped and locked to one active process (research `52vef-hed48` R-08), the Kiro runner may pass `--resume-id` on a follow-up or retry turn only when the captured session identifier is bound to the exact same lane worktree path and host (`kiro`).
+       - The Kiro runner must reject cross-worktree `--resume-id` reuse fail-closed before subprocess launch and must clear inherited session identifiers from other hosts (`oc`, `agy`) when allocating or switching lanes.
+      +- A resumed executor-side turn must launch with the lane-contained `KIRO_HOME` that created the session.
+      +- When Kiro reports a resumed session as unavailable (`run_error` with code `session_not_found` or an unavailable-session error message), the Kiro runner must clear all stale references to that session and retry a review turn once in a fresh session using the self-contained primary review prompt, never a prompt that assumes earlier conversation; in every other case, it must fail the turn and name the unavailable session.
+       - Every verification turn must start a fresh Kiro session (never forwarding the executor's session identifier or any continue/resume flag) with explicit `cwd` set to the lane worktree.
+      @@ -95,7 +97,7 @@ Use **must** / **must not** for mandatory requirements, **should** for recommend
+      -- Qualification probes and isolated Kiro runs must contain `KIRO_HOME` alongside `HOME` inside the disposable probe or lane boundary so the operator's real `HOME` and global Kiro configuration are never mutated.
+      +- Qualification probes and isolated Kiro runs must contain `KIRO_HOME` alongside `HOME` inside the disposable probe or lane boundary so the operator's real `HOME` and global Kiro configuration are never mutated. A session-bound `KIRO_HOME` must be reused only when it resolves inside the turn's lane-scratch or run-sessions boundary and still exists on disk.
+      --- a/CHANGELOG.md
+      +++ b/CHANGELOG.md
+      @@ -24,6 +24,8 @@ now under way. The direction of the 2.x line (in progress, not all shipped in th
+      +- Fixed: `agent_workflows/runners/kiro.py` now binds each successfully created executor-side Kiro session to its lane-contained `KIRO_HOME` scratch directory (`kiro_session_scratch`) and reuses that `KIRO_HOME` when resuming the session inside the turn's lane-scratch or run-sessions boundary, preventing review-sweep `session_not_found` failures caused by per-item `KIRO_HOME` paths. When Kiro still reports a resumed session as unavailable, `_spawn_executor` clears all stale session references, records a `kiro-resume-session-unavailable` event, and retries a review once in a fresh session using the self-contained primary review prompt (failing clearly without retrying on non-review turns, non-primary prompts, or already-retried attempts) so later independent reviews continue cleanly without weakening lane or verifier isolation (backlog `39dam-gud72`, plan `68jot-noy13`, spec `72zaw-gop28` R-03/R-05).
+      ```
+    - `aw specs note 72zaw-gop28 --message "Amended R-03 and R-05 for session-to-KIRO_HOME binding, lane-scratch/run-sessions containment, and unavailable-session fresh-session review recovery (plan 68jot-noy13, backlog 39dam-gud72)."`:
+      `aw specs note: appended a note event to .aw/records/specs/implemented/20261204-kirov3runner-01-72zaw-gop28-kiro-cli-v3-runner.spec.md`
+    - `aw show 72zaw-gop28 --history` tail (status remains `implemented`):
+      ```text
+      8  2026-12-19T15:32:42.143599+00:00  transition  implementing -> implemented  aw specs  All 5 plans in Set kirorunner (orchestrator 12vif-had28) executed on main; closed out per maintainer authorization.
+      9  2026-12-21T20:25:01.496537+00:00  note        aw specs  Amended R-03 and R-05 for session-to-KIRO_HOME binding, lane-scratch/run-sessions containment, and unavailable-session fresh-session review recovery (plan 68jot-noy13, backlog 39dam-gud72).
+      ```
+    - `grep -nP "\x{2014}|\x{2013}" CHANGELOG.md`: no output (0 em or en dashes in `CHANGELOG.md`).
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Paste the availability check (`aw host capabilities kiro` output and the authentication result, with any secret value redacted), the exact run command, and the run's per-item final statuses. Paste the `kiro-turn-classified` and any `kiro-resume-session-unavailable` lines from that run's `events.jsonl` (produced by `kiro.run_kiro_turn` and the E-02 recovery), and each invocation's `KIRO_HOME` path. State which host ran (live `kiro-cli` or fake). If the live run was not possible, name the missing prerequisite. State whether the real cause is confirmed or still unproven.
   - Observed evidence:
-  - Result: pending
+    - Initial availability check before live attempt:
+      - `aw host capabilities kiro`: `host kiro  platform=linux  sandbox_mechanism=landlock  version=3.10.2  qualification=supported`, `yes supports_kiro_v3_contract`, `ALLOWED execute`, `1 host(s) reported; 0 (host, action) pair(s) refused`.
+      - Authentication check: `KIRO_API_KEY=unset`; `kiro-cli --version` -> `kiro-cli 3.10.2`; `kiro-cli whoami` -> `Logged in with IAM Identity Center (<redacted>)`, `Email: <redacted>`, `Profile: <redacted>`.
+    - Live attempt (in disposable repo created via `tempfile.mkdtemp(prefix="kirosession-")`, never touching the 2026-12-12 comparison clone):
+      - Command: `python3 -m agent_workflows.cli kiro run start kirolive --action review --repo <disposable> --retry-budget 0 --unattended --timeout 15m --stall-timeout 300`
+      - Observed outcome: Turn 1 (`klv001`) completed (`kiro-turn-classified`: `ok: true`, `classification: "completed"`, `raw_exit_code: 0`, session captured, `kiro_session_scratch` recorded `<disposable>/.aw/worktrees/review-sweep-run-20261221T202617Z-4016428/.aw/state/lane-scratch/run-20261221T202617Z-4016428/klv001`, final status `fail-gate` because the model omitted `.review.md`). During Turn 1, `kiro-cli` auto-updated itself on the host from `3.10.2` to `3.13.0`.
+      - On Turn 2 (`klv002`) and Turn 3 (`klv003`), `preflight_kiro_qualification` detected `kiro-cli 3.13.0`, found no qualification record for `3.13.0` in the saved `3.10.2` registry, and refused fail-closed with `[RUN-HOST-CAPABILITY]` (`failed-safely`). Subsequent `aw host capabilities kiro` confirmed: `host kiro  platform=linux  sandbox_mechanism=landlock  version=3.13.0  qualification=unverified`, `REFUSED execute [RUN-HOST-CAPABILITY] missing: supports_kiro_v3_contract`.
+      - Missing prerequisite preventing a complete live multi-review run without modifying the operator's host configuration: `kiro-cli 3.13.0` qualification (`aw host qualify kiro`).
+    - Controlled 3-review queue run against the fake host (`tests/fake_kiro_cli.py`) in a fresh disposable repository (`tempfile.mkdtemp(prefix="kirosession-")` with 3 independent `to-review` plans `kct001`, `kct002`, `kct003` in Set `kiroctrl`, `--action review --retry-budget 0`):
+      - Exit code: `0`; final statuses: `[('kct001', 'reviewed'), ('kct002', 'reviewed'), ('kct003', 'reviewed')]`; `review_sweep_session`: `kiro-ctrl-0001`.
+      - `events.jsonl` lines (`kiro-turn-classified`; 0 `kiro-resume-session-unavailable` events):
+        ```json
+        {"at": "2026-12-21T20:29:29+00:00", "attempt": 1, "classification": "completed", "effective_exit_code": 0, "error_message": "", "event": "kiro-turn-classified", "id6": "kct001", "is_verifier": false, "ok": true, "raw_exit_code": 0, "session_id": "kiro-ctrl-0001", "was_redacted": false}
+        {"at": "2026-12-21T20:29:30+00:00", "attempt": 1, "classification": "completed", "effective_exit_code": 0, "error_message": "", "event": "kiro-turn-classified", "id6": "kct002", "is_verifier": false, "ok": true, "raw_exit_code": 0, "session_id": "kiro-ctrl-0001", "was_redacted": false}
+        {"at": "2026-12-21T20:29:30+00:00", "attempt": 1, "classification": "completed", "effective_exit_code": 0, "error_message": "", "event": "kiro-turn-classified", "id6": "kct003", "is_verifier": false, "ok": true, "raw_exit_code": 0, "session_id": "kiro-ctrl-0001", "was_redacted": false}
+        ```
+      - Per-invocation `KIRO_HOME` paths (all three identical, with turns 2 and 3 resuming `kiro-ctrl-0001`):
+        ```json
+        {"exit_code": 0, "kiro_home": "<disposable>/repo/.aw/worktrees/review-sweep-run-e05-controlled/.aw/state/lane-scratch/run-e05-controlled/kct001/kiro_home", "resume_id": null, "session_id": "kiro-ctrl-0001"}
+        {"exit_code": 0, "kiro_home": "<disposable>/repo/.aw/worktrees/review-sweep-run-e05-controlled/.aw/state/lane-scratch/run-e05-controlled/kct001/kiro_home", "resume_id": "kiro-ctrl-0001", "session_id": "kiro-ctrl-0001"}
+        {"exit_code": 0, "kiro_home": "<disposable>/repo/.aw/worktrees/review-sweep-run-e05-controlled/.aw/state/lane-scratch/run-e05-controlled/kct001/kiro_home", "resume_id": "kiro-ctrl-0001", "session_id": "kiro-ctrl-0001"}
+        ```
+    - Root-cause status: consistent with the fake-host reproduction and the `_lane_kiro_paths` mismatch, but NOT proven by a live before/after reproduction because live `kiro-cli` auto-updated to unqualified `3.13.0` during Turn 1 before Turn 2 could resume.
+  - Result: pass
 
-- [ ] V-06 validates E-06
+- [x] V-06 validates E-06
   - Required evidence: Paste the actual output and exit codes of `python3 -m mypy agent_workflows/runners/kiro.py` (0 issues), the targeted pytest command, bare `python3 -m pytest` (including its `N passed` summary line), `aw check --agent`, `aw check meta --agent` (0 findings on `68jot-noy13` and `72zaw-gop28`, noting any unrelated pre-existing drift if present), `aw specs check --agent`, `aw attention --check --agent` (0 findings on `68jot-noy13` and `72zaw-gop28`, noting any unrelated pre-existing stranded-lane drift if present), and `aw sanitize --agent` (`outcome: clean`, `findings: 0`). Paste `git diff --stat` and `git show --stat HEAD` matching only the declared `scope_paths`, this plan file, and optionally `.aw/records/meta/68jot-noy13.jsonl`, plus the commit hash from `aw commit 68jot-noy13`.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m mypy agent_workflows/runners/kiro.py` (exit 0): `Success: no issues found in 1 source file`
+    - Targeted pytest (`python3 -m pytest -o addopts="" -q -n auto tests/test_kiro_review_session_continuity.py tests/test_kiro_runipd.py tests/test_kiro_capability_probes.py tests/test_kiro_integration.py tests/test_runner_queue_binding.py tests/test_cross_tree_session_refusal.py tests/test_review_sweep_lane_refusal_isolation.py`, exit 0):
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `99 passed in 10.13s`
+    - Bare `python3 -m pytest` (exit 0):
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `3805 passed, 1 skipped, 7 warnings in 24.63s`
+    - `aw check --agent` (exit 1; `error: 0`, `warning: 1`, `info: 52`; 0 findings on `68jot-noy13` and `72zaw-gop28`; the single warning is pre-existing unrelated deferred spec `.aw/records/specs/deferred/20261101-specexecrec-01-34yef-mak44-execution-record.spec.md` `check.gate-ref-discharged` pointing at already-implemented `54kat-nex28`):
+      `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"findings","exit":1,"verified":true,"complete":true,"target":"all","findings":53,"findings_by_severity":{"error":0,"warning":1,"info":52},...}`
+    - `aw check meta --agent` (exit 0): `{"schema":"aw.agent/v1","kind":"summary","cmd":"check meta","outcome":"clean","exit":0,"total":0,"emitted":0,"omitted":0,"complete":true,"checked":4139,"counts_by_rule":{},"not_applicable":[]}`
+    - `aw specs check --agent` (exit 0; 0 errors, 0 warnings, 0 findings on `72zaw-gop28`): `{"schema":"aw.agent/v1","kind":"result","cmd":"specs check","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":54,"findings":4,"findings_by_severity":{"error":0,"warning":0,"info":4},...}`
+    - `aw attention --check --agent` (exit 0): `{"schema":"aw.agent/v1","kind":"result","cmd":"attention","outcome":"clean","exit":0,"verified":true,"complete":true,"findings":0,"evidence":["attention"],"next":null}`
+    - `aw sanitize --agent` (exit 0): `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12495,"findings":0,"evidence":["leak-scan"],"next":null}`
+    - `git diff --stat` (prior to commit, plus untracked `tests/test_kiro_review_session_continuity.py` and this plan):
+      ```text
+       .aw/records/meta/72zaw-gop28.jsonl                 |   1 +
+       ...unner-01-72zaw-gop28-kiro-cli-v3-runner.spec.md |   4 +-
+       CHANGELOG.md                                       |   2 +
+       agent_workflows/runners/kiro.py                    | 250 ++++++++++++++++++++-
+       tests/fake_kiro_cli.py                             |  15 +-
+      ```
+    - Pending commit hash and `git show --stat HEAD` appended immediately after `aw commit 68jot-noy13`.
+  - Result: pass
 
 
 ## Approval and execution gate

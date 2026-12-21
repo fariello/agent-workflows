@@ -33,6 +33,7 @@ class FakeKiroScenario:
     hang_seconds: float = 0.0
     echo_secret_env: Optional[str] = None
     echo_secret_literal: Optional[str] = None
+    session_not_found_message: str = "Unknown session {id}"
     scripted_turns: List[Dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
@@ -290,11 +291,23 @@ _FAKE_KIRO_BODY = textwrap.dedent(
             return 1
 
         # Session handling (directory-scoped inside KIRO_HOME)
+        if turn_cfg.get("drop_sessions"):
+            _save_sessions({{}})
         sessions = _load_sessions()
         if resume_id is not None:
             rec = sessions.get(resume_id)
             if rec is None:
-                _emit_jsonl({{"type": "runError", "code": "session_not_found", "message": f"Unknown session {{resume_id}}"}})
+                not_found_tmpl = str(
+                    turn_cfg.get(
+                        "session_not_found_message",
+                        cfg.get("session_not_found_message", "Unknown session {{id}}"),
+                    )
+                )
+                try:
+                    not_found_msg = not_found_tmpl.format(id=resume_id)
+                except Exception:
+                    not_found_msg = f"Unknown session {{resume_id}}"
+                _emit_jsonl({{"type": "runError", "code": "session_not_found", "message": not_found_msg}})
                 _append_log({{**log_base, "exit_code": 1, "session_id": resume_id}})
                 return 1
             if rec.get("cwd") != cwd:

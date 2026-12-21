@@ -1321,6 +1321,38 @@ def _augment_policy_with_secret_scanner(base: RedactionPolicy) -> RedactionPolic
     )
 
 
+_KIRO_SESSION_UNAVAILABLE_RE = re.compile(
+    r"unknown session|no session found", re.IGNORECASE
+)
+
+
+def _is_kiro_session_unavailable(
+    classification_summary: Mapping[str, Any],
+    terminal_event: Mapping[str, Any] | None = None,
+) -> bool:
+    """Return True when Kiro failed with a run_error indicating an unavailable session."""
+    if (
+        classification_summary.get("classification")
+        != host_capability_registry.KIRO_OUTCOME_RUN_ERROR
+    ):
+        return False
+    raw_code = classification_summary.get("error_code")
+    if not (isinstance(raw_code, str) and raw_code.strip()) and isinstance(
+        terminal_event, Mapping
+    ):
+        raw_code = terminal_event.get("code")
+        if not (isinstance(raw_code, str) and raw_code.strip()):
+            nested_data = terminal_event.get("data")
+            if isinstance(nested_data, Mapping):
+                raw_code = nested_data.get("code")
+    if isinstance(raw_code, str) and raw_code.strip().lower() == "session_not_found":
+        return True
+    err_msg = classification_summary.get("error_message")
+    if isinstance(err_msg, str) and _KIRO_SESSION_UNAVAILABLE_RE.search(err_msg):
+        return True
+    return False
+
+
 def _lane_kiro_paths(
     state: Mapping[str, Any],
     run_dir: Path,
@@ -1329,14 +1361,55 @@ def _lane_kiro_paths(
     *,
     is_verifier: bool,
     attempt_no: int,
+    resume_session_id: str | None = None,
 ) -> tuple[Path, Path, Path]:
     """Return `(scratch_root, lane_kiro_home, lane_home)` strictly inside lane/run scratch."""
     run_id = str(state.get("run_id") or "run-kiro")
     id6 = str(item.get("id6") or "item")
     if work_dir:
-        scratch_root = Path(work_dir).resolve() / LANE_SCRATCH_SUBDIR / run_id / id6
+        boundary_resolved = (
+            Path(work_dir).resolve() / LANE_SCRATCH_SUBDIR / run_id
+        ).resolve()
+        default_scratch_root = boundary_resolved / id6
     else:
-        scratch_root = run_dir / "sessions" / f"kiro-lane-{id6}"
+        boundary_resolved = (run_dir / "sessions").resolve()
+        default_scratch_root = boundary_resolved / f"kiro-lane-{id6}"
+
+    scratch_root = default_scratch_root
+    if not is_verifier and resume_session_id:
+        recorded_map = state.get("kiro_session_scratch")
+        if isinstance(recorded_map, Mapping):
+            raw_candidate = recorded_map.get(resume_session_id)
+            if (
+                isinstance(raw_candidate, (str, os.PathLike))
+                and str(raw_candidate).strip()
+            ):
+                ignore_reason: str | None = None
+                candidate_resolved: Path | None = None
+                try:
+                    candidate_resolved = Path(str(raw_candidate)).expanduser().resolve()
+                except (OSError, RuntimeError):
+                    ignore_reason = "invalid-path"
+                if ignore_reason is None and candidate_resolved is not None:
+                    if not candidate_resolved.is_relative_to(boundary_resolved):
+                        ignore_reason = "outside-boundary"
+                    elif not candidate_resolved.is_dir():
+                        ignore_reason = "missing-directory"
+                    else:
+                        scratch_root = candidate_resolved
+                if ignore_reason is not None:
+                    with contextlib.suppress(Exception):
+                        append_jsonl(
+                            run_dir / "events.jsonl",
+                            {
+                                "at": utc_now(),
+                                "event": "kiro-session-scratch-binding-ignored",
+                                "id6": item.get("id6"),
+                                "attempt": attempt_no,
+                                "session_id": resume_session_id,
+                                "reason": ignore_reason,
+                            },
+                        )
 
     if is_verifier:
         lane_kiro_home = scratch_root / "kiro_home_verify" / f"attempt-{attempt_no}"
@@ -1429,6 +1502,7 @@ def run_kiro_turn(
         work_dir,
         is_verifier=is_verifier,
         attempt_no=attempt_no,
+        resume_session_id=effective_resume_id,
     )
 
     custom_agent = (
@@ -1949,6 +2023,25 @@ def run_kiro_turn(
     if captured_session_id and not is_verifier:
         state.setdefault("kiro_session_worktrees", {})[captured_session_id] = agent_dir
         item["kiro_session_worktree"] = agent_dir
+        if classification.ok:
+            state.setdefault("kiro_session_scratch", {})[captured_session_id] = str(
+                scratch_root
+            )
+
+    terminal_error_code: str | None = None
+    if isinstance(classification.terminal_event, Mapping):
+        raw_code = classification.terminal_event.get("code")
+        if not (isinstance(raw_code, str) and raw_code.strip()):
+            nested_data = classification.terminal_event.get("data")
+            if isinstance(nested_data, Mapping):
+                raw_code = nested_data.get("code")
+        if isinstance(raw_code, str) and raw_code.strip():
+            safe_code, code_redacted = _redact_kiro_text(
+                raw_code.strip(), effective_redaction_policy
+            )
+            if code_redacted:
+                any_redacted = True
+            terminal_error_code = safe_code
 
     cls_summary: dict[str, Any] = {
         "ok": classification.ok,
@@ -1962,6 +2055,8 @@ def run_kiro_turn(
         "was_redacted": any_redacted,
         "is_verifier": is_verifier,
     }
+    if terminal_error_code:
+        cls_summary["error_code"] = terminal_error_code
     item["last_kiro_classification"] = cls_summary
     attempts = item.get("attempts")
     if isinstance(attempts, list) and attempts and isinstance(attempts[-1], dict):
@@ -2045,15 +2140,150 @@ def _build_host_queue_binding() -> runner_shared.HostQueueBinding:
         cls_info = item.get("last_kiro_classification") or {}
         if rc != 0 or cls_info.get("ok") is False:
             attempts = item.get("attempts")
-            if (
-                isinstance(attempts, list)
+            current_attempt = (
+                attempts[-1]
+                if isinstance(attempts, list)
                 and attempts
                 and isinstance(attempts[-1], dict)
-            ):
-                attempts[-1]["log"] = str(log_path)
-                attempts[-1]["argv"] = list(argv)
+                else None
+            )
+            resumed_sid = str(session_id).strip() if session_id else ""
+            if resumed_sid and _is_kiro_session_unavailable(cls_info):
+                primary_prompt_raw = (
+                    current_attempt.get("prompt")
+                    if current_attempt is not None
+                    else None
+                )
+                is_primary_prompt = False
+                if isinstance(primary_prompt_raw, str) and primary_prompt_raw.strip():
+                    with contextlib.suppress(OSError):
+                        is_primary_prompt = (
+                            Path(prompt_path).expanduser().resolve()
+                            == Path(primary_prompt_raw).expanduser().resolve()
+                        )
+                already_retried = bool(
+                    current_attempt is not None
+                    and current_attempt.get("kiro_fresh_session_retry")
+                )
+                if item.get("action") != "review":
+                    no_retry_reason: str | None = "not-a-review"
+                elif not is_primary_prompt:
+                    no_retry_reason = "not-the-primary-prompt"
+                elif already_retried:
+                    no_retry_reason = "already-retried"
+                else:
+                    no_retry_reason = None
+
+                err_msg = str(cls_info.get("error_message") or f"Kiro turn exited {rc}")
+                if no_retry_reason is not None:
+                    if current_attempt is not None:
+                        current_attempt["log"] = str(log_path)
+                        current_attempt["argv"] = list(argv)
+                        if captured_sid:
+                            current_attempt["session_id"] = captured_sid
+                    with contextlib.suppress(Exception):
+                        append_jsonl(
+                            run_dir / "events.jsonl",
+                            {
+                                "at": utc_now(),
+                                "event": "kiro-resume-session-unavailable",
+                                "id6": item.get("id6"),
+                                "attempt": attempt_no,
+                                "session_id": resumed_sid,
+                                "error_message": err_msg[:300],
+                                "recovery": "none",
+                                "reason": no_retry_reason,
+                            },
+                        )
+                    cls_name = cls_info.get("classification") or f"exit-{rc}"
+                    raise HostSpawnError(
+                        f"Kiro terminal failure ({cls_name}): "
+                        f"resumed Kiro session {resumed_sid} is unavailable ({err_msg})"
+                    )
+
+                # Clear every stale reference to the unavailable session before retrying.
+                if state.get(runner_shared.REVIEW_SWEEP_SESSION_KEY) == resumed_sid:
+                    state[runner_shared.REVIEW_SWEEP_SESSION_KEY] = None
+                    state.pop("review_sweep_session_host", None)
+                    state.pop("review_sweep_session_at", None)
+                    state.pop("review_sweep_set", None)
+                set_sessions = state.get("set_sessions")
+                if isinstance(set_sessions, dict):
+                    for set_key in [
+                        k for k, v in set_sessions.items() if v == resumed_sid
+                    ]:
+                        set_sessions.pop(set_key, None)
+                if state.get("session_id") == resumed_sid:
+                    state["session_id"] = None
+                for map_key in (
+                    "kiro_session_worktrees",
+                    "kiro_session_scratch",
+                    "session_turn_counts",
+                ):
+                    mapping = state.get(map_key)
+                    if isinstance(mapping, dict):
+                        mapping.pop(resumed_sid, None)
+                item.pop("kiro_session_worktree", None)
+
+                retry_at = utc_now()
+                if current_attempt is not None:
+                    current_attempt["kiro_fresh_session_retry"] = {
+                        "unavailable_session_id": resumed_sid,
+                        "at": retry_at,
+                    }
+                save_state(run_dir, state)
+                with contextlib.suppress(Exception):
+                    append_jsonl(
+                        run_dir / "events.jsonl",
+                        {
+                            "at": retry_at,
+                            "event": "kiro-resume-session-unavailable",
+                            "id6": item.get("id6"),
+                            "attempt": attempt_no,
+                            "session_id": resumed_sid,
+                            "error_message": err_msg[:300],
+                            "recovery": "fresh-session-retry",
+                        },
+                    )
+                pal = Palette(
+                    should_color(sys.stderr), use_unicode=should_unicode(sys.stderr)
+                )
+                print(
+                    pal(
+                        f"  ! IPD {item.get('id6', '')} resumed Kiro session {resumed_sid} "
+                        "is unavailable; cleared stale session references and retrying review "
+                        "once in a fresh session",
+                        "yellow",
+                    ),
+                    file=sys.stderr,
+                    flush=True,
+                )
+
+                rc, captured_sid, log_path, argv = run_kiro_turn(
+                    state,
+                    run_dir,
+                    item,
+                    prompt_path,
+                    attempt_no,
+                    session_id=None,
+                    use_continue=False,
+                    fresh_session=True,
+                    is_verifier=False,
+                    log_suffix="fresh-session",
+                    label_suffix="",
+                    work_dir=str(work_dir) if work_dir is not None else None,
+                    tracker=tracker,
+                    telemetry_phase=runner_shared.TELEMETRY_PHASE_EXECUTE,
+                )
+                cls_info = item.get("last_kiro_classification") or {}
+                if rc == 0 and cls_info.get("ok") is not False:
+                    return rc, captured_sid, log_path, argv
+
+            if current_attempt is not None:
+                current_attempt["log"] = str(log_path)
+                current_attempt["argv"] = list(argv)
                 if captured_sid:
-                    attempts[-1]["session_id"] = captured_sid
+                    current_attempt["session_id"] = captured_sid
             cls_name = cls_info.get("classification") or f"exit-{rc}"
             err_msg = cls_info.get("error_message") or f"Kiro turn exited {rc}"
             raise HostSpawnError(f"Kiro terminal failure ({cls_name}): {err_msg}")
@@ -2426,6 +2656,7 @@ def initialize_run(
         "descriptor": caps.to_dict(),
     }
     state.setdefault("kiro_session_worktrees", {})
+    state.setdefault("kiro_session_scratch", {})
     save_state(run_dir, state)
     return run_dir
 
@@ -2995,6 +3226,7 @@ def main(argv: list[str] | None = None) -> int:
                             "options"
                         ].get("model")
                         state["kiro_session_worktrees"] = {}
+                        state["kiro_session_scratch"] = {}
                         save_state(run_dir, state)
                         if switch_notice:
                             print(f"kiro_runipd: {switch_notice}", file=sys.stderr)
@@ -3044,6 +3276,7 @@ def main(argv: list[str] | None = None) -> int:
                         "descriptor": resume_caps.to_dict(),
                     }
                     state.setdefault("kiro_session_worktrees", {})
+                    state.setdefault("kiro_session_scratch", {})
                     save_state(run_dir, state)
 
                     install_stop_triggers(run_dir)

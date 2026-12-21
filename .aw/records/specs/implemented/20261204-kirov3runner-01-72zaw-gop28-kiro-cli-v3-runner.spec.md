@@ -83,6 +83,8 @@ Use **must** / **must not** for mandatory requirements, **should** for recommend
 - The initial execution turn in an isolated lane must start a fresh Kiro session (no `--resume-id`).
 - Because Kiro sessions are directory-scoped and locked to one active process (research `52vef-hed48` R-08), the Kiro runner may pass `--resume-id` on a follow-up or retry turn only when the captured session identifier is bound to the exact same lane worktree path and host (`kiro`).
 - The Kiro runner must reject cross-worktree `--resume-id` reuse fail-closed before subprocess launch and must clear inherited session identifiers from other hosts (`oc`, `agy`) when allocating or switching lanes.
+- A resumed executor-side turn must launch with the lane-contained `KIRO_HOME` that created the session.
+- When Kiro reports a resumed session as unavailable (`run_error` with code `session_not_found` or an unavailable-session error message), the Kiro runner must clear all stale references to that session and retry a review turn once in a fresh session using the self-contained primary review prompt, never a prompt that assumes earlier conversation; in every other case, it must fail the turn and name the unavailable session.
 - Every verification turn must start a fresh Kiro session (never forwarding the executor's session identifier or any continue/resume flag) with explicit `cwd` set to the lane worktree.
 
 ### R-04: Permissions and secrets
@@ -95,7 +97,7 @@ Use **must** / **must not** for mandatory requirements, **should** for recommend
 
 ### R-05: KIRO_HOME and sandboxing
 
-- Qualification probes and isolated Kiro runs must contain `KIRO_HOME` alongside `HOME` inside the disposable probe or lane boundary so the operator's real `HOME` and global Kiro configuration are never mutated.
+- Qualification probes and isolated Kiro runs must contain `KIRO_HOME` alongside `HOME` inside the disposable probe or lane boundary so the operator's real `HOME` and global Kiro configuration are never mutated. A session-bound `KIRO_HOME` must be reused only when it resolves inside the turn's lane-scratch or run-sessions boundary and still exists on disk.
 - Before selecting a per-lane `KIRO_HOME`, qualification evidence must establish that Kiro CLI V3 authenticates in that isolated environment. Any mode requiring isolated Kiro state must verify both current isolated-`KIRO_HOME` authentication evidence and required authentication environment state (`KIRO_API_KEY` or qualified isolated credentials), and must refuse fail-closed before dispatch when either is absent; it must never silently fall back to shared global Kiro session state.
 - When a Kiro run requests either Kiro's `--sandbox` mode or the repository's existing hardened OS execution profile (`agent_workflows/host_sandbox_profile.py::select_execution_profile`, `build_sandbox_plan`, `enter_sandbox`) and that containment mechanism cannot activate, the Kiro runner must refuse before launch rather than silently weakening containment.
 - Operators should enable the hardened OS execution profile or verified Kiro `--sandbox` whenever host OS support is available; neither is silently simulated when unavailable.
