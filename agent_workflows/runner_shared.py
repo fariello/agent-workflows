@@ -43827,8 +43827,10 @@ def run_nogo_answer_clearing(
     """Execute the Section 9.4 no-go clearing path after a blocking question is answered.
 
     Implements spec 34var-nim29 Section 9.4 items 1 to 5 (Set revsteps2, IPD 72gor-hay50):
-    1. Locate ``(baseline_sha, reviewed_text, reviewed_scope_paths)`` from the newest
-       ``plan-review:`` commit via ``plan_readiness.last_plan_review_baseline``.
+    1. Locate ``(baseline_sha, reviewed_text, reviewed_scope_paths, reviewed_state)`` from
+       the newest ``plan-review:`` commit via
+       ``plan_readiness.last_plan_review_baseline_detail``, so the contract comparison uses
+       each side's metadata state.
     2. Prompt the answer-recording agent to resolve the open question, apply any required
        plan edits, and end with a one-sentence reason plus ``AW-MATERIAL: yes|no``.
     3. Evaluate with ``review_rereview.evaluate_nogo_clearing``; on ``reask``, re-ask once
@@ -43889,7 +43891,7 @@ def run_nogo_answer_clearing(
         except Exception:
             return ""
 
-    def _read_current_scope_paths() -> Any:
+    def _read_current_log_state() -> Any:
         try:
             cand_id6: str | None = None
             raw_item_id = str(item.get("id6") or "").strip()
@@ -43910,14 +43912,23 @@ def run_nogo_answer_clearing(
             if not log_p.is_file():
                 return None
             with _am.ephemeral_if_uninitialized():
-                st_val = _am.read(cand_id6, project_context=meta_ctx)
-            return (getattr(st_val, "fields", None) or {}).get("scope_paths")
+                return _am.read(cand_id6, project_context=meta_ctx)
         except Exception:
             return None
 
-    baseline_sha, reviewed_text, reviewed_scope_paths = (
-        plan_readiness.last_plan_review_baseline(target_root, plan_file)
+    baseline_detail = plan_readiness.last_plan_review_baseline_detail(
+        target_root, plan_file
     )
+    if baseline_detail is not None:
+        baseline_sha: str | None = baseline_detail.commit
+        reviewed_text: str | None = baseline_detail.text
+        reviewed_scope_paths: Any = baseline_detail.scope_paths
+        reviewed_state: Any = baseline_detail.state
+    else:
+        baseline_sha = None
+        reviewed_text = None
+        reviewed_scope_paths = None
+        reviewed_state = None
 
     answer_prompt_text = render_nogo_answer_prompt(
         plan_rel, answers, lane_notice=lane_notice
@@ -43958,7 +43969,10 @@ def run_nogo_answer_clearing(
 
     reply_text = _get_reply_text(log_path)
     current_text = plan_file.read_text(encoding="utf-8") if plan_file.is_file() else ""
-    current_scope_paths = _read_current_scope_paths()
+    current_state = _read_current_log_state()
+    current_scope_paths = (getattr(current_state, "fields", None) or {}).get(
+        "scope_paths"
+    )
 
     decision = review_rereview.evaluate_nogo_clearing(
         reviewed_text,
@@ -43967,6 +43981,8 @@ def run_nogo_answer_clearing(
         reviewed_commit=baseline_sha or "baseline",
         reviewed_scope_paths=reviewed_scope_paths,
         current_scope_paths=current_scope_paths,
+        reviewed_state=reviewed_state,
+        current_state=current_state,
         already_reasked=False,
     )
 
@@ -43980,6 +43996,8 @@ def run_nogo_answer_clearing(
                 reviewed_commit=baseline_sha or "baseline",
                 reviewed_scope_paths=reviewed_scope_paths,
                 current_scope_paths=current_scope_paths,
+                reviewed_state=reviewed_state,
+                current_state=current_state,
                 already_reasked=True,
             )
         else:
@@ -44049,7 +44067,10 @@ def run_nogo_answer_clearing(
             current_text = (
                 plan_file.read_text(encoding="utf-8") if plan_file.is_file() else ""
             )
-            current_scope_paths = _read_current_scope_paths()
+            current_state = _read_current_log_state()
+            current_scope_paths = (getattr(current_state, "fields", None) or {}).get(
+                "scope_paths"
+            )
             decision = review_rereview.evaluate_nogo_clearing(
                 reviewed_text,
                 current_text,
@@ -44057,6 +44078,8 @@ def run_nogo_answer_clearing(
                 reviewed_commit=baseline_sha or "baseline",
                 reviewed_scope_paths=reviewed_scope_paths,
                 current_scope_paths=current_scope_paths,
+                reviewed_state=reviewed_state,
+                current_state=current_state,
                 already_reasked=True,
             )
 

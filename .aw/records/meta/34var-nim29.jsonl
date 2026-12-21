@@ -32,3 +32,4 @@
 {"actor":{"tool":"aw set"},"append":31,"at":"2026-12-08T15:49:29.475322+00:00","fields":{"graduated_to":"revsteps"},"op":"set","seq":31,"v":1}
 {"actor":{"tool":"aw set"},"append":31,"at":"2026-12-08T15:49:29.475322+00:00","message":"Backfill graduated_to from m0001 body section (52kup-rir39)","op":"note","seq":32,"v":1}
 {"actor":{"tool":"aw specs"},"append":33,"at":"2026-12-21T18:40:37.263541+00:00","message":"Section 10 and Section 14 amended by plan 40bas-ted77 (Set splitcov, backlog 27nik-res48): split coverage map, own-disposition deferral rule, original plan and metadata-log unchanged check, exact prerequisite carriage on every child, fail-closed coverage judgment.","op":"note","seq":33,"v":1}
+{"actor":{"tool":"aw specs"},"append":34,"at":"2026-12-21T20:55:38.916814+00:00","message":"No-go clearing compares migrated plans with their logged Scope-Paths (plan 70gun-juh43)","op":"note","seq":34,"v":1}

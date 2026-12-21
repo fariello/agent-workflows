@@ -92,6 +92,7 @@ __all__ = [
     "RECHECK_TARGET_READINESS",
     "ConditionResult",
     "RecheckResult",
+    "ReviewBaseline",
     "ReviewStaleness",
     "approval_refusals",
     "classify_verdict",
@@ -104,6 +105,7 @@ __all__ = [
     "is_plan_review_approved",
     "is_review_history_entry",
     "last_plan_review_baseline",
+    "last_plan_review_baseline_detail",
     "newest_verdict",
     "recheck_conditions",
     "recheck_readiness",
@@ -3275,19 +3277,31 @@ def _coerce_scope_paths_list(raw: Any) -> Optional[List[str]]:
     return [val] if val else []
 
 
-def last_plan_review_baseline(
+class ReviewBaseline(NamedTuple):
+    """Baseline snapshot returned by ``last_plan_review_baseline_detail``."""
+
+    commit: str
+    text: str
+    scope_paths: Optional[List[str]]
+    state: Any
+
+
+def last_plan_review_baseline_detail(
     repo_root: Path | str,
     plan_path: Path | str,
-) -> Tuple[Optional[str], Optional[str], Optional[List[str]]]:
-    """Return ``(commit_sha, reviewed_text, reviewed_scope_paths)`` from the newest ``plan-review:`` commit.
+) -> Optional[ReviewBaseline]:
+    """Return a :class:`ReviewBaseline` from the newest ``plan-review:`` commit.
 
     Locates the newest commit touching ``plan_path`` or its companion metadata log
     (``.aw/records/meta/<id6>.jsonl``) whose subject starts with ``plan-review:``, using
-    argv-only ``git`` subprocess calls with ``--``. Replays the companion log blob at that
-    commit to recover metadata-v2 ``scope_paths`` when present.
+    argv-only ``git`` subprocess calls with ``--``. When the companion metadata log existed
+    at that commit, replays it to return both ``state`` and ``scope_paths``. When the
+    baseline commit predates the metadata log (legacy bullet format), keeps ``state`` as
+    ``None`` and reads ``scope_paths`` from the reviewed text's inline ``- Scope-Paths:``
+    bullet.
 
-    Returns ``(None, None, None)`` when no verifiable ``plan-review:`` baseline exists, the
-    path is outside git, or git cannot read the baseline blob. Never raises.
+    Returns ``None`` when no verifiable ``plan-review:`` baseline exists, the path is
+    outside git, or git cannot read the baseline blob. Never raises.
     """
     try:
         from agent_workflows import artifact_meta as _meta
@@ -3313,12 +3327,12 @@ def last_plan_review_baseline(
 
         git_root = _proj_ctx.record_git_root(abs_plan)
         if git_root is None:
-            return None, None, None
+            return None
         git_root_res = git_root.resolve()
         try:
             plan_rel = abs_plan.relative_to(git_root_res).as_posix()
         except ValueError:
-            return None, None, None
+            return None
 
         plan_records_root = records_root
         for anc in abs_plan.parents:
@@ -3367,7 +3381,7 @@ def last_plan_review_baseline(
             check=False,
         )
         if proc.returncode != 0:
-            return None, None, None
+            return None
 
         baseline_sha: Optional[str] = None
         valid_paths = set(query_paths)
@@ -3384,7 +3398,7 @@ def last_plan_review_baseline(
                 break
 
         if not baseline_sha:
-            return None, None, None
+            return None
 
         blob_specs: List[Tuple[str, str]] = [(baseline_sha, plan_rel)]
         if log_rel is not None:
@@ -3392,37 +3406,75 @@ def last_plan_review_baseline(
 
         blobs = _batch_read_git_blobs(git_root_res, blob_specs)
         if blobs is None:
-            return None, None, None
+            return None
 
         reviewed_text = blobs.get((baseline_sha, plan_rel))
         if reviewed_text is None:
-            return None, None, None
+            return None
 
+        reviewed_state: Any = None
         reviewed_scope_paths: Optional[List[str]] = None
-        if log_rel is not None and cand_id6 is not None:
-            raw_log = blobs.get((baseline_sha, log_rel))
-            if raw_log is not None:
-                try:
-                    pr_lines = [
-                        ln
-                        for ln in raw_log.replace("\r\n", "\n").splitlines(
-                            keepends=True
-                        )
-                        if ln.strip()
-                    ]
-                    pr_events = [_meta.decode_line(ln) for ln in pr_lines]
-                    pr_state, _, _, _ = _meta.replay(
-                        cand_id6,
-                        "ipd",
-                        pr_events,
-                        records_root=plan_records_root,
-                    )
-                    reviewed_scope_paths = _coerce_scope_paths_list(
-                        (pr_state.fields or {}).get("scope_paths")
-                    )
-                except Exception:
-                    reviewed_scope_paths = None
+        raw_log = (
+            blobs.get((baseline_sha, log_rel))
+            if (log_rel is not None and cand_id6 is not None)
+            else None
+        )
+        if raw_log is not None and cand_id6 is not None:
+            try:
+                pr_lines = [
+                    ln
+                    for ln in raw_log.replace("\r\n", "\n").splitlines(keepends=True)
+                    if ln.strip()
+                ]
+                pr_events = [_meta.decode_line(ln) for ln in pr_lines]
+                pr_state, _, _, _ = _meta.replay(
+                    cand_id6,
+                    "ipd",
+                    pr_events,
+                    records_root=plan_records_root,
+                )
+                reviewed_state = pr_state
+                reviewed_scope_paths = _coerce_scope_paths_list(
+                    (pr_state.fields or {}).get("scope_paths")
+                )
+            except Exception:
+                reviewed_state = None
+                reviewed_scope_paths = None
+        else:
+            try:
+                reviewed_scope_paths = _coerce_scope_paths_list(
+                    (
+                        _meta.read_text(reviewed_text, record_type="ipd").fields or {}
+                    ).get("scope_paths")
+                )
+            except Exception:
+                reviewed_scope_paths = None
 
-        return baseline_sha, reviewed_text, reviewed_scope_paths
+        return ReviewBaseline(
+            commit=baseline_sha,
+            text=reviewed_text,
+            scope_paths=reviewed_scope_paths,
+            state=reviewed_state,
+        )
     except Exception:
+        return None
+
+
+def last_plan_review_baseline(
+    repo_root: Path | str,
+    plan_path: Path | str,
+) -> Tuple[Optional[str], Optional[str], Optional[List[str]]]:
+    """Return ``(commit_sha, reviewed_text, reviewed_scope_paths)`` from the newest ``plan-review:`` commit.
+
+    Wrapper over :func:`last_plan_review_baseline_detail` that preserves the 3-tuple return
+    shape. Replays the companion metadata log at the baseline commit when present; for a
+    legacy baseline that predates the metadata log, ``reviewed_scope_paths`` comes from its
+    inline ``- Scope-Paths:`` bullet.
+
+    Returns ``(None, None, None)`` when no verifiable ``plan-review:`` baseline exists, the
+    path is outside git, or git cannot read the baseline blob. Never raises.
+    """
+    detail = last_plan_review_baseline_detail(repo_root, plan_path)
+    if detail is None:
         return None, None, None
+    return detail.commit, detail.text, detail.scope_paths

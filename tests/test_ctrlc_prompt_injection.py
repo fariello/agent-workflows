@@ -17,6 +17,7 @@ from unittest import mock
 import pytest
 
 from agent_workflows import (
+    plan_readiness,
     render_stream,
     runner_shared,
     runner_stop,
@@ -1660,8 +1661,10 @@ def test_nogo_answer_clearing_injection_resumes_and_evaluates(
     current_sp = (getattr(st_meta, "fields", None) or {}).get("scope_paths")
     with (
         mock.patch(
-            "agent_workflows.plan_readiness.last_plan_review_baseline",
-            return_value=("abc123", plan_text, current_sp),
+            "agent_workflows.plan_readiness.last_plan_review_baseline_detail",
+            return_value=plan_readiness.ReviewBaseline(
+                "abc123", plan_text, current_sp, st_meta
+            ),
         ),
         mock.patch(
             "agent_workflows.readiness_recheck.apply_recheck_with_stale_findings",

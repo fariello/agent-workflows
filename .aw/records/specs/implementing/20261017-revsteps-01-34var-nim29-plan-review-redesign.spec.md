@@ -489,7 +489,10 @@ plan (through `/askme`, `aw runs answer`, or an interactive run):
    plan does or how, beyond the question's own text.
 2. The runner compares the reviewed-contract hash (Section 0) of the plan at its last `plan-review:`
    commit with the current plan. This is the existing `substantive-edit` test in
-   `agent_workflows/plan_readiness.py::review_staleness_from_texts`.
+   `agent_workflows/plan_readiness.py::review_staleness_from_texts`. Each side's hash uses that
+   side's metadata state: the metadata log at the `plan-review:` commit, or the inline
+   `- Scope-Paths:` bullet when that commit predates the plan's metadata log, so the metadata
+   migration alone never changes the hash.
 3. If the hash is unchanged AND the marker is `AW-MATERIAL: no`, the runner runs
    `aw ipd recheck-readiness <id6> --apply`. That verb moves `no-go` to `go-pending-approval` only
    when no blocking question is open, no gating finding is open, and the newest verdict is not

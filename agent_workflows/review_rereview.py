@@ -99,6 +99,8 @@ def evaluate_nogo_clearing(
     reviewed_commit: str = "baseline",
     reviewed_scope_paths: Any = None,
     current_scope_paths: Any = None,
+    reviewed_state: Any = None,
+    current_state: Any = None,
     already_reasked: bool = False,
 ) -> ClearingDecision:
     """Evaluate Section 9.4 no-go clearing vs targeted re-review.
@@ -107,7 +109,10 @@ def evaluate_nogo_clearing(
     reviewed-contract hash and ``scope_paths`` comparison against the last
     ``plan-review:`` commit (checking strictly ``"substantive-edit"`` in
     ``plan_readiness.review_staleness_from_texts`` so resolving a legacy Markdown
-    open question alone does not count as a contract edit).
+    open question alone does not count as a contract edit). Each side's digest is
+    computed with that side's metadata state (``reviewed_state`` and
+    ``current_state``), because a migrated plan's ``Scope-Paths`` exist only in its
+    metadata log.
 
     Fails safe to ``"targeted-rereview"`` when ``reviewed_text is None`` (no verifiable
     ``plan-review:`` baseline). Returns ``"clear"`` only when the baseline is verified,
@@ -128,6 +133,8 @@ def evaluate_nogo_clearing(
         reviewed_commit,
         reviewed_scope_paths=reviewed_scope_paths,
         current_scope_paths=current_scope_paths,
+        reviewed_state=reviewed_state,
+        current_state=current_state,
     )
     contract_changed = bool(
         staleness is not None and "substantive-edit" in staleness.reasons
