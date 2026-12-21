@@ -1,6 +1,6 @@
 ---
 id: 39dom-dos82
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/39dom-dos82.jsonl; use `aw show 39dom-dos82`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add core-tier guard and missing retired hashes for RETIRED_SCAFFOLD_README_HASHES
