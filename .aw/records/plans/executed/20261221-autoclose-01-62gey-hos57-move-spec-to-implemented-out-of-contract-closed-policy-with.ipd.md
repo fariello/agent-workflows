@@ -1,6 +1,6 @@
 ---
 id: 62gey-hos57
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/62gey-hos57.jsonl; use `aw show 62gey-hos57`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move spec-to-implemented out of contract-closed policy with worker-role guard and amend spec 96neb-muh63
