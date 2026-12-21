@@ -1,6 +1,6 @@
 ---
 id: 50zuw-hom86
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/50zuw-hom86.jsonl; use `aw show 50zuw-hom86`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Define and test the manual recovery procedure for a rejected plan review
