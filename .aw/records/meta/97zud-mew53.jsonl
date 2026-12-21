@@ -3,3 +3,6 @@
 {"actor":{"tool":"aw set"},"append":2,"at":"2026-12-21T10:17:24.432110+00:00","message":"set Scope-Paths to .aw/records/plans/pending/20261221-instrdiscovery-00-97zud-mew53-coordinate-set-instrdiscovery-to-reduce-aw-startup-instructi.ipd.md","op":"note","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-21T10:17:36.248637+00:00","fields":{"item_dependencies":"none"},"op":"set","seq":4,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-21T10:17:36.248637+00:00","message":"set Item-Dependencies to none","op":"note","seq":5,"v":1}
+{"actor":{"tool":"aw ipd sync"},"append":6,"at":"2026-12-21T10:24:22.234257+00:00","fields":{"highest_e_allocated":"14"},"op":"set","seq":6,"v":1}
+{"actor":{"model":"uri/its_direct/pt3-claude-opus-5.5-1m-us","tool":"aw oc run"},"append":7,"at":"2026-12-21T10:26:34.441624+00:00","coverage":"pass","coverage_fingerprint":"f270fe4a348fe76b1df6994ffdf4b4d7d89f8b7aec548efc128edacfb13edc19","message":"fingerprint f270fe4a348f, model uri/its_direct/pt3-claude-opus-5.5-1m-us","op":"coverage","seq":7,"v":1}
+{"actor":{"tool":"aw set"},"append":8,"at":"2026-12-21T10:26:38.705623+00:00","from":"draft","message":"status set to to-review","op":"transition","seq":8,"to":"to-review","v":1}
