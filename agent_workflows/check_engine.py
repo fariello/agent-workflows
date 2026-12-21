@@ -309,6 +309,13 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.from-backlog-malformed": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-07"
     ),
+    # retorphan `99xak-miq88` E-03 (backlog `93cak-vah64`): a post-cutover superseded plan that
+    # carried `blocks_release` without `from_backlog` and has no live or executed successor (via
+    # `supersedes` or `split_from`) preserving the matching release gate. Same severity (`error`),
+    # repository assurance, and invariant I-07 as its release-gate family siblings.
+    "check.superseded-plan-release-gate-dropped": RuleSpec(
+        "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-07"
+    ),
     # detrun Order 22qur-peh16 (spec 76hik-sih74): the SPEC-side twin of `check.from-backlog-dangling` above - a
     # plan/spec whose `From-Spec:` id6 resolves to no spec. Same severity (`error`), same assurance
     # class, and the SAME invariant I-07 as its backlog twin, because a spec is an equally valid
@@ -644,6 +651,9 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     # (review findings) is new. Severity mirrors the rest of the family (`error`), and the evaluator
     # keeps the same phase split, so a pre-cutover corpus is not mass-failed.
     "check.ipd-dependency-findings-blocked": RuleSpec(
+        "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-08"
+    ),
+    "check.ipd-dependency-retired-target": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-08"
     ),
     "check.ipd-missing-dependency-statement": RuleSpec(
@@ -10060,6 +10070,190 @@ def check_live_bug_gate(repo_root: Path) -> List[_core.Drift]:
     return drift
 
 
+_SUPERSEDED_PLAN_GATE_DROPPED_RULE = "check.superseded-plan-release-gate-dropped"
+
+
+def _plan_retirement_date(repo_root: Path, item_id6: str) -> Optional[str]:
+    """Derive the newest supersession date (compact YYYYMMDD) for a plan from its metadata log.
+
+    Inspects `artifact_meta.history(item_id6)` for `transition` events with `to == "superseded"`
+    (or `create` events with `fields.status == "superseded"` when no transition exists, matching
+    `_spec_implementing_date`), falling back to `_item_close_date` for migrated checkpoint-only logs.
+    """
+    from agent_workflows import artifact_meta as _meta
+
+    ctx = _meta_context_for_repo(repo_root)
+    try:
+        with _meta.ephemeral_if_uninitialized():
+            events = _meta.history(item_id6, project_context=ctx)
+    except Exception:
+        events = []
+
+    transition_dates: List[str] = []
+    create_dates: List[str] = []
+    for ev in events:
+        op = ev.get("op")
+        if (
+            op == "transition"
+            and str(ev.get("to") or "").strip().lower() == "superseded"
+        ):
+            day = ev.get("observed_day")
+            if not day and ev.get("at"):
+                day = str(ev["at"])[:10]
+            if day:
+                compact = str(day).replace("-", "").strip()
+                if len(compact) >= 8 and compact[:8].isdigit():
+                    transition_dates.append(compact[:8])
+        elif (
+            op == "create"
+            and isinstance(ev.get("fields"), dict)
+            and str(ev["fields"].get("status") or "").strip().lower() == "superseded"
+        ):
+            day = ev.get("observed_day")
+            if not day and ev.get("at"):
+                day = str(ev["at"])[:10]
+            if day:
+                compact = str(day).replace("-", "").strip()
+                if len(compact) >= 8 and compact[:8].isdigit():
+                    create_dates.append(compact[:8])
+    if transition_dates:
+        return max(transition_dates)
+    if create_dates:
+        return max(create_dates)
+    return _item_close_date(repo_root=repo_root, item_id6=item_id6)
+
+
+@_with_scan_once
+def check_retired_plan_release_gates(repo_root: Path) -> List[_core.Drift]:
+    """Flag post-cutover gate-only superseded plans whose release gate has no live/executed successor.
+
+    retorphan `99xak-miq88` E-03 (backlog `93cak-vah64`): when a plan carrying `blocks_release`
+    without `from_backlog` is superseded on or after `cutovers.retired_plan_gate`, verifies via
+    BFS over `supersedes` and `split_from` links that at least one reachable live or executed
+    successor carries the matching release gate. Fail-open when `retired_plan_gate` is unstamped.
+    """
+    from collections import deque
+
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import config as _config
+
+    repo_root = Path(repo_root)
+    cutover = _config.resolve_cutover_date(repo_root, "retired_plan_gate", compact=True)
+    if cutover is None:
+        return []
+
+    def _extract_parent_ids(raw: Any) -> List[str]:
+        if raw is None:
+            return []
+        raw_items: List[str] = []
+        if isinstance(raw, str):
+            raw_items = raw.split(",")
+        elif isinstance(raw, (list, tuple)):
+            for elem in raw:
+                if isinstance(elem, str):
+                    raw_items.extend(elem.split(","))
+        out: List[str] = []
+        for seg in raw_items:
+            cleaned = seg.strip().strip("\"'").strip()
+            if not cleaned or cleaned == "-":
+                continue
+            norm = _core.normalize_artifact_id_lookup(cleaned) or cleaned
+            if norm:
+                out.append(norm)
+        return out
+
+    drift: List[_core.Drift] = []
+    release_cache: Dict[str, Optional[Path]] = {}
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        all_ipds = _meta_records_with_fields(repo_root, "ipd")
+        # Map parent_id -> [(succ_id6, succ_status, succ_blocks_release), ...]
+        successors: Dict[str, List[Tuple[str, str, Optional[str]]]] = {}
+        for _p, st in all_ipds:
+            succ_id6 = _meta_declared_id6(st)
+            if not succ_id6:
+                continue
+            fields = getattr(st, "fields", None) or {}
+            succ_status = (getattr(st, "status", None) or "").strip().lower()
+            raw_succ_br = _meta_single_token(fields.get("blocks_release"))
+            succ_br = None if (not raw_succ_br or raw_succ_br == "-") else raw_succ_br
+            parent_ids: Set[str] = set()
+            for field_name in ("supersedes", "split_from"):
+                parent_ids.update(_extract_parent_ids(fields.get(field_name)))
+            for pid in parent_ids:
+                successors.setdefault(pid, []).append((succ_id6, succ_status, succ_br))
+
+        for p, st in sorted(all_ipds, key=lambda pair: str(pair[0])):
+            plan_status = (getattr(st, "status", None) or "").strip().lower()
+            if plan_status != "superseded":
+                continue
+            fields = getattr(st, "fields", None) or {}
+            orig_br = _meta_single_token(fields.get("blocks_release"))
+            if not orig_br or orig_br == "-":
+                continue
+            if _meta_from_backlog_ids(st):
+                continue
+            orig_id6 = _meta_declared_id6(st)
+            if not orig_id6:
+                continue
+            ret_date = _plan_retirement_date(repo_root, orig_id6)
+            if ret_date is None or ret_date < cutover:
+                continue
+
+            visited: Set[str] = {orig_id6}
+            queue: deque[str] = deque([orig_id6])
+            preserved = False
+            while queue and not preserved:
+                cur_id = queue.popleft()
+                for succ_id6, succ_status, succ_br in successors.get(cur_id, ()):
+                    if succ_id6 in visited:
+                        continue
+                    visited.add(succ_id6)
+                    if succ_status not in (
+                        "superseded",
+                        "not-executed",
+                    ) and _same_release(
+                        repo_root, succ_br, orig_br, cache=release_cache
+                    ):
+                        preserved = True
+                        break
+                    queue.append(succ_id6)
+
+            if not preserved:
+                try:
+                    rel_path = p.resolve().relative_to(repo_root.resolve()).as_posix()
+                except (ValueError, OSError):
+                    rel_path = str(p)
+                drift.append(
+                    enrich_drift(
+                        _core.Drift(
+                            rel_path,
+                            _SUPERSEDED_PLAN_GATE_DROPPED_RULE,
+                            (
+                                f"superseded plan {orig_id6} ({rel_path}) carried "
+                                f"Blocks-Release: {orig_br} without From-Backlog, and no "
+                                f"live or executed successor preserves release gate '{orig_br}'"
+                            ),
+                        ),
+                        observed=(
+                            f"plan {orig_id6} is superseded with Blocks-Release: {orig_br} "
+                            "and no reachable live or executed successor via supersedes or "
+                            "split_from carries the matching release gate"
+                        ),
+                        required=(
+                            f"a live or executed successor linked via supersedes or split_from "
+                            f"carrying Blocks-Release: {orig_br}, or explicit de-gating of "
+                            f"{orig_id6}"
+                        ),
+                        recovery=(
+                            f"aw ipd set <status> <replacement-id6> --supersedes {orig_id6} "
+                            f"--blocks-release {orig_br}  (or explicitly de-gate with: "
+                            f'aw ipd set superseded {orig_id6} --blocks-release - -m "<reason>")'
+                        ),
+                    )
+                )
+    return drift
+
+
 RELEASE_GATE_RULES = (
     "check.live-bug-ungated",
     "check.blocking-item-closed-without-gate",
@@ -10070,6 +10264,7 @@ RELEASE_GATE_RULES = (
     "check.release-sentinel-ambiguous",
     "check.from-backlog-dangling",
     "check.from-backlog-malformed",
+    "check.superseded-plan-release-gate-dropped",
 )
 
 
@@ -10094,6 +10289,7 @@ def check_release_gates(
       * check.blocking-close-grandfathered (check_release_gate_consistency)
       * check.from-backlog-gate-mismatch (check_release_gate_consistency)
       * check.live-bug-ungated (check_live_bug_gate)
+      * check.superseded-plan-release-gate-dropped (check_retired_plan_release_gates)
     """
     repo_root = Path(repo_root)
     drift: List[_core.Drift] = []
@@ -10124,6 +10320,12 @@ def check_release_gates(
         pass
     try:
         drift.extend(check_live_bug_gate(repo_root))
+    except MetadataSchemaError:
+        raise
+    except Exception:
+        pass
+    try:
+        drift.extend(check_retired_plan_release_gates(repo_root))
     except MetadataSchemaError:
         raise
     except Exception:
@@ -10751,6 +10953,11 @@ def _evaluate_ipd_dependencies_impl(
             )
             continue
         # (4)/(5) resolve each edge -> dangling / ambiguous
+        owner_is_retired = (
+            any(part.lower() in _RETIRED_PATH_SEGMENTS for part in p.parts)
+            or (getattr(st_t, "status", None) or "").strip().lower()
+            in _RETIRED_STATUSES
+        )
         for e in edges:
             verdict, detail = _resolve_edge(e, index)
             if verdict == "dangling":
@@ -10758,6 +10965,51 @@ def _evaluate_ipd_dependencies_impl(
             elif verdict == "ambiguous":
                 drift.append(_core.Drift(ps, _S.RULE_IPD_DEP_AMBIGUOUS, detail or ""))
             elif verdict == "ok":
+                # retorphan 99xak-miq88 E-01: an `executed:<id6>` edge on a live plan whose
+                # target plan is `superseded` or `not-executed` can never reach `executed`
+                # (runner_shared.edge_satisfied refuses both statuses for execute and review).
+                # Emit regardless of `actions`, and never emit for `executed` targets or
+                # retired owning plans (even when `include_retired=True`).
+                if e.kind == "executed" and not owner_is_retired:
+                    want_rt = _S.ITEM_DEP_TYPE_TO_RECORD_TYPE.get(e.target_type)
+                    matched_owners = [
+                        h
+                        for h in index.owners.get(e.id6, [])
+                        if want_rt is None or h[0] == want_rt
+                    ]
+                    for _rec_type, target_status, target_path in matched_owners:
+                        t_stat = (target_status or "").strip().lower()
+                        t_dir = Path(target_path).parent.name.strip().lower()
+                        retired_status: Optional[str] = None
+                        if t_stat in ("superseded", "not-executed"):
+                            retired_status = t_stat
+                        elif t_dir in ("superseded", "not-executed"):
+                            retired_status = t_dir
+                        if retired_status is not None:
+                            owner_label = oid or "<owner-id6>"
+                            drift.append(
+                                enrich_drift(
+                                    _core.Drift(
+                                        ps,
+                                        _S.RULE_IPD_DEP_RETIRED_TARGET,
+                                        (
+                                            f"dependency `{e.canonical()}` targets retired plan "
+                                            f"{e.id6} (status '{retired_status}'), which will "
+                                            "never reach 'executed'"
+                                        ),
+                                    ),
+                                    observed=f"{e.canonical()} -> {e.id6} ({retired_status})",
+                                    required=(
+                                        "every executed:<id6> edge on a live plan must target a "
+                                        "live or executed plan (not superseded or not-executed)"
+                                    ),
+                                    recovery=(
+                                        f"aw ipd dependencies set {owner_label} none|<edge...> "
+                                        f"(retarget or remove {e.canonical()})"
+                                    ),
+                                )
+                            )
+                            break
                 # (7) revgate Order 03 (98det-qay16) E-03: the edge's identity is fine, but an `executed:`
                 # edge additionally requires the target to be sound. Spec 76hik-sih74 Section 2.9 is
                 # explicit that an `executed:` edge is satisfied only by "verified terminal execution,
@@ -11729,6 +11981,30 @@ def _check_spec_review_attestation_impl(repo_root: Path, _rf: Any) -> List[_core
 
 
 _FROM_SPEC_DANGLING_RULE = "check.from-spec-dangling"
+
+
+def known_plan_ids(repo_root: Path) -> Set[str]:
+    """Return the set of known plan id6s across the repository.
+
+    Unions declared plan IDs from `_meta_records_with_fields(repo_root, "ipd")` with
+    declared IDs extracted from `(path, text)` pairs yielded by `_iter_plan_ipds(repo_root)`.
+    """
+    from agent_workflows import artifact_meta as _meta
+
+    repo_root = Path(repo_root)
+    known: Set[str] = set()
+    for _p, st in _meta_records_with_fields(repo_root, "ipd"):
+        id6 = _meta_declared_id6(st)
+        if id6:
+            known.add(id6)
+    try:
+        for _p, text in _iter_plan_ipds(repo_root):
+            id6 = _meta_declared_id6(_meta.read_text(text, record_type="ipd"))
+            if id6:
+                known.add(id6)
+    except Exception:
+        pass
+    return known
 
 
 def known_spec_ids(repo_root: Path) -> Set[str]:

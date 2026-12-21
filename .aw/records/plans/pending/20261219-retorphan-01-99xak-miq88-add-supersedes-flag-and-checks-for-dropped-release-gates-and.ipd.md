@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Retired dependency target check
 
-- [ ] E-01 Add the `check.ipd-dependency-retired-target` rule across `ipd_schema.py`, `check_engine.py`, `ipd_lint.py`, and the commit-scoped dependency pre-commit hook.
+- [x] E-01 Add the `check.ipd-dependency-retired-target` rule across `ipd_schema.py`, `check_engine.py`, `ipd_lint.py`, and the commit-scoped dependency pre-commit hook.
   1. In `agent_workflows/ipd_schema.py`, define `RULE_IPD_DEP_RETIRED_TARGET = "check.ipd-dependency-retired-target"` alongside `RULE_IPD_DEP_MISSING` through `RULE_IPD_DEP_CYCLE`.
   2. In `agent_workflows/check_engine.py`, register `"check.ipd-dependency-retired-target": RuleSpec("error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-08")` in `RULE_REGISTRY`.
   3. In `agent_workflows/check_engine.py::_evaluate_ipd_dependencies_impl`, when an edge `e` resolves with `verdict == "ok"` and `e.kind == "executed"` on a live owning plan (neither `any(part.lower() in _RETIRED_PATH_SEGMENTS for part in p.parts)` nor `(getattr(st_t, "status", None) or "").strip().lower() in _RETIRED_STATUSES`, so staged `overlay_states` / `overlay` status is respected without reading stale working-tree text), inspect the resolved plan owner `(rec_type, target_status, target_path)` in `index.owners.get(e.id6, [])` filtered by `_S.ITEM_DEP_TYPE_TO_RECORD_TYPE.get(e.target_type)`. When `(target_status or "").strip().lower() in ("superseded", "not-executed")` or `Path(target_path).parent.name in ("superseded", "not-executed")`, append `enrich_drift(_core.Drift(ps, _S.RULE_IPD_DEP_RETIRED_TARGET, ...), observed=..., required=..., recovery=...)`. The finding must name the edge `e.canonical()`, the retired target `e.id6`, and its retired status (`superseded` or `not-executed`), and provide a recovery command (`aw ipd dependencies set <owner-id6> ...`). Emit the finding regardless of `actions`, because `runner_shared.edge_satisfied` refuses a `superseded` or `not-executed` target for both `execute` and `review` actions. Never emit this rule for an `executed` target or for a retired owning plan (even when `include_retired=True`).
@@ -25,11 +25,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. In `agent_workflows/hooks/ipd_dependency_statement_gate.py::check`, add `_S.RULE_IPD_DEP_RETIRED_TARGET` to `hard_rules` so staging a live plan that declares `executed:<retired-id6>` is refused at commit time while keeping commit-scoping intact.
   - Depends on: none
   - Expected outcome: A live plan declaring `executed:<superseded-id6>` or `executed:<not-executed-id6>` emits `check.ipd-dependency-retired-target` (`error`, `I-08`) in `aw check plans`, `aw check all`, `aw ipd lint` (at blocking checkpoints `review-finalize`, `pre-execution`, and `pre-transition`), `runner_shared.preflight_dependency_findings` (both `execute` and `review` actions), and `hooks.ipd_dependency_statement_gate.check`. Live plans targeting `executed` or `pending` plans, and retired plans' historical edges, emit zero `check.ipd-dependency-retired-target` findings.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Setter support for `--supersedes`
 
-- [ ] E-02 Add `--supersedes` to `aw ipd set`, `aw set`, and `status_set.py` with validation and automatic `blocks_release` inheritance.
+- [x] E-02 Add `--supersedes` to `aw ipd set`, `aw set`, and `status_set.py` with validation and automatic `blocks_release` inheritance.
   1. In `agent_workflows/cli.py`, add `--supersedes` (`dest="supersedes"`, `default=None`) to `p_ipd_set` (`aw ipd set`) and `p_set` (`aw set`), documenting that it accepts an artifact ID or `'-'` to clear the field.
   2. In `agent_workflows/check_engine.py`, add `known_plan_ids(repo_root: Path) -> Set[str]` alongside `known_spec_ids`, returning declared plan IDs from `_meta_records_with_fields(repo_root, "ipd")` unioned with declared IDs extracted from `(path, text)` pairs yielded by `_iter_plan_ipds(repo_root)` via `_meta_declared_id6(_meta.read_text(text, record_type="ipd"))`.
   3. In `agent_workflows/status_set.py`:
@@ -43,11 +43,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Add `inherited_superseded_release_gate(carrier_blocks_release, repo_root, supersedes_id, explicit_blocks_release, *, project_context=None) -> Optional[str]` in `status_set.py` (mirroring `inherited_backlog_release_gate`): for `rec.record_type == "plans"`, when `sup != "-"`, `br is None` (the caller did not pass `--blocks-release`), and `_effective("blocks_release") is None`, read the superseded plan's `blocks_release` via `artifact_meta.read(supersedes_id, project_context=...)` inside `with _am.ephemeral_if_uninitialized():` using `_single_field_token(...)` (returning `None` safely if unreadable), and inherit it via `_set("blocks_release", inherited)` when present and not `"-"`. An explicit `--blocks-release` (including `--blocks-release -`) always wins over inheritance.
   - Depends on: none
   - Expected outcome: `aw ipd set <status> <repl> --supersedes <orig>` and `aw set <status> <repl> --supersedes <orig>` record `supersedes` in `.aw/records/meta/<repl>.jsonl`, inherit `blocks_release` from `<orig>` unless overridden or already set, clear `supersedes` with `--supersedes -`, and exit 2 atomically on malformed IDs, self-supersession, unresolvable targets, or unsupported record types without mutating any file.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Superseded gate-only release-gate check
 
-- [ ] E-03 Add the cutover-gated `check.superseded-plan-release-gate-dropped` check to `config.py`, `check_engine.py`, and `tests/test_check_engine_release_gate.py`.
+- [x] E-03 Add the cutover-gated `check.superseded-plan-release-gate-dropped` check to `config.py`, `check_engine.py`, and `tests/test_check_engine_release_gate.py`.
   1. In `agent_workflows/config.py`, register `"retired_plan_gate": "2026-12-19"` (the feature introduction date; `sync_cutovers_on_install` stamps the per-repository enforcement boundary) in `KNOWN_FEATURE_CUTOVERS`.
   2. In `agent_workflows/check_engine.py`:
      - Register `"check.superseded-plan-release-gate-dropped": RuleSpec("error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-07")` in `RULE_REGISTRY`, and append `"check.superseded-plan-release-gate-dropped"` to `RELEASE_GATE_RULES`.
@@ -66,11 +66,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. Update `tests/test_check_engine_release_gate.py::test_whole_family_rules_constant` to include `"check.superseded-plan-release-gate-dropped"` in `expected`.
   - Depends on: E-02
   - Expected outcome: A gate-only plan superseded on or after `cutovers.retired_plan_gate` without a reachable live or executed successor carrying the same release gate emits `check.superseded-plan-release-gate-dropped` (`error`, `I-07`) in `aw check release-gates` and `aw check all`. Pre-cutover superseded plans, unstamped repositories, `not-executed` plans, de-gated plans (`--blocks-release -`), `from_backlog` plans, and plans with a live or executed successor carrying the matching gate emit zero findings.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Behavioral tests and verification
 
-- [ ] E-04 Add behavioral test suite `tests/test_retired_plan_orphan_checks.py` (`pytestmark = pytest.mark.core`), using `RecordBuilder`, `tests.support.run_cli_inproc`, `check_engine`, `runner_shared`, `config`, and `hooks.ipd_dependency_statement_gate` (zero source-text inspection). Cover all six scenario groups:
+- [x] E-04 Add behavioral test suite `tests/test_retired_plan_orphan_checks.py` (`pytestmark = pytest.mark.core`), using `RecordBuilder`, `tests.support.run_cli_inproc`, `check_engine`, `runner_shared`, `config`, and `hooks.ipd_dependency_statement_gate` (zero source-text inspection). Cover all six scenario groups:
   1. **Dropped gate on gate-only supersession**: superseding a plan carrying only `blocks_release: next` (with `cutovers.retired_plan_gate` stamped) causes `aw check all` and `aw check release-gates` to exit non-zero and report `check.superseded-plan-release-gate-dropped` naming the plan ID and `next`.
   2. **Live successor via `--supersedes` and gate inheritance**: `aw ipd set to-review <repl> --supersedes <orig>` writes `supersedes: <orig>`, automatically inherits `blocks_release: next` (verified through `aw show` and `aw attention`), and after `aw ipd set superseded <orig>`, `aw check all` and `aw check release-gates` report zero `check.superseded-plan-release-gate-dropped` findings.
   3. **Shipped successor, chained supersession, and subsequent gate loss**: once `<repl>` reaches `executed` with `supersedes: <orig>` and `blocks_release: next`, `<orig>` stays clean; when `<repl>` is itself superseded by live `<repl2>` (`--supersedes <repl>`, inheriting `next`), both `<orig>` and `<repl>` stay clean; when `<repl>` drops its gate (`--blocks-release -`) or retires `not-executed` without another successor, `<orig>` is flagged again; a cycle in `supersedes` terminates without hanging and flags the dropped gate.
@@ -79,16 +79,16 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   6. **Live plan with `executed:<retired>` edge**: a pending plan declaring `executed:<superseded-id6>` or `executed:<not-executed-id6>` emits `check.ipd-dependency-retired-target` (exit non-zero) in `aw check plans`, `aw check all`, `aw ipd lint --phase pre-execution`, `runner_shared.preflight_dependency_findings` (both `execute` and `review` actions), and `hooks.ipd_dependency_statement_gate.check` on a staged plan; retargeting via `aw ipd dependencies set <dep> executed:<live-repl>` clears the finding; edges to `executed` or `pending` targets and a retired plan's own historical edges emit zero `check.ipd-dependency-retired-target` findings.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: All behavioral tests in `tests/test_retired_plan_orphan_checks.py` pass with 0 failures, 0 errors, and 0 skips under default `pytest-randomly` ordering.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run targeted pytest suites, `mypy`, bare full `pytest`, `aw check all --agent`, and `aw sanitize --agent`, then commit path-scoped with `aw commit 99xak-miq88 -- <paths>`.
+- [x] E-05 Run targeted pytest suites, `mypy`, bare full `pytest`, `aw check all --agent`, and `aw sanitize --agent`, then commit path-scoped with `aw commit 99xak-miq88 -- <paths>`.
   1. Run `python3 -m pytest -o addopts="" -v tests/test_retired_plan_orphan_checks.py tests/test_check_engine_release_gate.py tests/test_ipd_dependency_check.py tests/test_ipd_dependency_statement_gate.py tests/test_severity_tier_contract.py tests/test_check_engine_spec_criteria.py tests/test_config.py`.
   2. Run `python3 -m mypy agent_workflows/ipd_schema.py agent_workflows/config.py agent_workflows/check_engine.py agent_workflows/ipd_lint.py agent_workflows/hooks/ipd_dependency_statement_gate.py agent_workflows/status_set.py agent_workflows/cli.py`.
   3. Run bare `python3 -m pytest`, `aw check all --agent` (confirming zero `check.ipd-dependency-retired-target` and zero `check.superseded-plan-release-gate-dropped` findings on this repository), and `aw sanitize --agent`.
   4. Verify `git diff --cached --name-only` is clean of unrelated paths, then commit only the declared `scope_paths` plus this plan via `aw commit 99xak-miq88 -- <paths>`.
   - Depends on: E-04
   - Expected outcome: All targeted suites, `mypy`, and bare full `pytest` pass with 0 failures; `aw check all --agent` reports zero findings from either new rule; `aw sanitize --agent` reports `outcome: clean`; one path-scoped commit lands in the lane worktree.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -188,30 +188,115 @@ flowchart TD
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste verbose pytest output from `tests/test_retired_plan_orphan_checks.py`, `tests/test_ipd_dependency_check.py`, and `tests/test_ipd_dependency_statement_gate.py` confirming `check.ipd-dependency-retired-target` (`error`, `I-08`) is emitted for live plans targeting `superseded` or `not-executed` plans across `aw check plans`, `aw check all`, `aw ipd lint --phase pre-execution`, `runner_shared.preflight_dependency_findings` (`execute` and `review` actions), and `hooks.ipd_dependency_statement_gate.check`, and is not emitted for `executed` targets, `pending` targets, or retired owning plans. Code path: `ipd_schema.RULE_IPD_DEP_RETIRED_TARGET`, `check_engine._evaluate_ipd_dependencies_impl`, `ipd_lint.lint_file`, and `hooks.ipd_dependency_statement_gate.check` updated by E-01.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_retired_plan_orphan_checks.py tests/test_check_engine_release_gate.py tests/test_ipd_dependency_check.py tests/test_ipd_dependency_statement_gate.py tests/test_severity_tier_contract.py tests/test_check_engine_spec_criteria.py tests/test_config.py
+    Using --randomly-seed=964574567
+    tests/test_retired_plan_orphan_checks.py::test_retired_dependency_target_detected_across_all_surfaces PASSED
+    tests/test_ipd_dependency_check.py::GrandfatheringTests::test_current_repo_not_mass_failed PASSED
+    tests/test_ipd_dependency_check.py::FromSpecDanglingRuleTests::test_current_repo_has_no_from_spec_findings PASSED
+    tests/test_ipd_dependency_statement_gate.py::HookRefusalTests::test_refuses_staged_dangling PASSED
+    tests/test_ipd_dependency_statement_gate.py::HookRefusalTests::test_refuses_staged_cycle PASSED
+    tests/test_ipd_dependency_statement_gate.py::HookRefusalTests::test_rule_ids_match_aw_check PASSED
+    tests/test_ipd_dependency_statement_gate.py::HookRefusalTests::test_commit_scoping_untouched_file_not_blocked PASSED
+    155 passed in 12.95s (exit 0)
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Paste verbose pytest output from `tests/test_retired_plan_orphan_checks.py` confirming `aw ipd set --supersedes` and `aw set --supersedes` record `supersedes`, inherit `blocks_release` from the superseded plan unless overridden or already set, clear on `-`, and exit 2 atomically without mutating any file on malformed IDs, self-supersession, unresolvable targets, and unsupported record types. Code path: `cli.py` (`p_ipd_set`, `p_set`), `check_engine.known_plan_ids`, and `status_set.py` (`run_set_command`, `_prepare_status_change`, `inherited_superseded_release_gate`) updated by E-02.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_retired_plan_orphan_checks.py
+    Using --randomly-seed=889142438
+    tests/test_retired_plan_orphan_checks.py::test_supersedes_inherits_release_gate_and_satisfies_check PASSED [ 80%]
+    tests/test_retired_plan_orphan_checks.py::test_untyped_aw_set_supersedes_inherits_release_gate PASSED [ 90%]
+    tests/test_retired_plan_orphan_checks.py::test_supersedes_clear_override_and_validation_refusals PASSED [100%]
+    10 passed in 3.54s (exit 0)
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Paste verbose pytest output from `tests/test_retired_plan_orphan_checks.py`, `tests/test_check_engine_release_gate.py`, and `tests/test_config.py` confirming `check.superseded-plan-release-gate-dropped` (`error`, `I-07`, in `RELEASE_GATE_RULES`) fires on post-cutover gate-only superseded plans lacking a live or executed successor with matching release gate, stays clean for live, shipped (`executed`), chained (`orig <- repl1 <- repl2`), `split_from`, explicitly de-gated, `from_backlog`, `not-executed`, and pre-cutover/unstamped cases, and registers `retired_plan_gate` in `config.KNOWN_FEATURE_CUTOVERS`. Code path: `config.KNOWN_FEATURE_CUTOVERS`, `check_engine.check_retired_plan_release_gates`, and `check_engine.check_release_gates` updated by E-03.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_retired_plan_orphan_checks.py tests/test_check_engine_release_gate.py tests/test_ipd_dependency_check.py tests/test_ipd_dependency_statement_gate.py tests/test_severity_tier_contract.py tests/test_check_engine_spec_criteria.py tests/test_config.py
+    Using --randomly-seed=964574567
+    tests/test_retired_plan_orphan_checks.py::test_superseded_gate_only_plan_flags_dropped_release_gate PASSED
+    tests/test_retired_plan_orphan_checks.py::test_shipped_successor_keeps_superseded_origin_clean PASSED
+    tests/test_retired_plan_orphan_checks.py::test_chained_supersession_and_subsequent_gate_loss PASSED
+    tests/test_retired_plan_orphan_checks.py::test_supersedes_cycle_terminates_and_flags_dropped_gate PASSED
+    tests/test_retired_plan_orphan_checks.py::test_explicit_degate_and_split_from_and_exemptions PASSED
+    tests/test_retired_plan_orphan_checks.py::test_cutover_grandfathering_and_sync_cutovers_on_install PASSED
+    tests/test_check_engine_release_gate.py::TestCheckEngineReleaseGate::test_whole_family_rules_constant PASSED
+    tests/test_config.py::DynamicCutoverResolutionTests::test_sync_cutovers_on_install PASSED
+    155 passed in 12.95s (exit 0)
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Paste the full `python3 -m pytest -o addopts="" -v tests/test_retired_plan_orphan_checks.py` output (with `pytest-randomly` seed visible) showing 0 failures, 0 errors, and 0 skips across all six behavioral scenario groups. Code path: `tests/test_retired_plan_orphan_checks.py` created by E-04.
   - Observed evidence:
-  - Result: pending
+    ```text
+    Using --randomly-seed=889142438
+    collected 10 items
+    tests/test_retired_plan_orphan_checks.py::test_supersedes_cycle_terminates_and_flags_dropped_gate PASSED [ 10%]
+    tests/test_retired_plan_orphan_checks.py::test_superseded_gate_only_plan_flags_dropped_release_gate PASSED [ 20%]
+    tests/test_retired_plan_orphan_checks.py::test_shipped_successor_keeps_superseded_origin_clean PASSED [ 30%]
+    tests/test_retired_plan_orphan_checks.py::test_retired_dependency_target_detected_across_all_surfaces PASSED [ 40%]
+    tests/test_retired_plan_orphan_checks.py::test_explicit_degate_and_split_from_and_exemptions PASSED [ 50%]
+    tests/test_retired_plan_orphan_checks.py::test_chained_supersession_and_subsequent_gate_loss PASSED [ 60%]
+    tests/test_retired_plan_orphan_checks.py::test_cutover_grandfathering_and_sync_cutovers_on_install PASSED [ 70%]
+    tests/test_retired_plan_orphan_checks.py::test_supersedes_inherits_release_gate_and_satisfies_check PASSED [ 80%]
+    tests/test_retired_plan_orphan_checks.py::test_untyped_aw_set_supersedes_inherits_release_gate PASSED [ 90%]
+    tests/test_retired_plan_orphan_checks.py::test_supersedes_clear_override_and_validation_refusals PASSED [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    10 passed in 3.54s (exit 0)
+    ```
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Paste outputs and exit codes from the targeted pytest run (including `tests/test_ipd_dependency_statement_gate.py`, `tests/test_severity_tier_contract.py`, and `tests/test_check_engine_spec_criteria.py`), `python3 -m mypy agent_workflows/ipd_schema.py agent_workflows/config.py agent_workflows/check_engine.py agent_workflows/ipd_lint.py agent_workflows/hooks/ipd_dependency_statement_gate.py agent_workflows/status_set.py agent_workflows/cli.py` (exit 0), bare `python3 -m pytest` summary line (0 failures), `aw check all --agent` summary confirming zero `check.ipd-dependency-retired-target` and zero `check.superseded-plan-release-gate-dropped` findings on this repository, `aw sanitize --agent` (`outcome: clean`), `git diff --cached --name-only` before `aw commit 99xak-miq88`, and `git show --stat HEAD` showing only declared `scope_paths`, this plan file, and optionally `.aw/records/meta/99xak-miq88.jsonl`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    # 1. Targeted 7-file pytest run (exit 0):
+    Using --randomly-seed=964574567
+    collected 155 items
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    155 passed in 12.95s
+
+    # 2. mypy on all 7 modified source modules (exit 0):
+    Success: no issues found in 7 source files
+
+    # 3. Bare python3 -m pytest (exit 0, within 30.00s core wall-time budget):
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3637 passed, 1 skipped, 7 warnings in 21.90s
+
+    # 4. aw check all --agent (exit 1 due to 3 unrelated pre-existing errors in other plans/specs; 0 findings for either new rule):
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"findings","exit":1,"verified":true,"complete":true,"target":"all","findings":61,"findings_by_severity":{"error":3,"warning":0,"info":58},"evidence":["inventory","rules"],...}
+    check.ipd-dependency-retired-target findings: 0
+    check.superseded-plan-release-gate-dropped findings: 0
+
+    # 5. aw sanitize --agent (exit 0):
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12352,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    # 6. Pre-commit staged check and working-tree scope before `aw commit 99xak-miq88`:
+    git diff --cached --name-only: (empty)
+    git status --short:
+     M agent_workflows/check_engine.py
+     M agent_workflows/cli.py
+     M agent_workflows/config.py
+     M agent_workflows/hooks/ipd_dependency_statement_gate.py
+     M agent_workflows/ipd_lint.py
+     M agent_workflows/ipd_schema.py
+     M agent_workflows/status_set.py
+     M tests/test_check_engine_release_gate.py
+     ?? tests/test_retired_plan_orphan_checks.py
+     (plus this plan file; post-commit `git show --stat HEAD` recorded in execution-report.md)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

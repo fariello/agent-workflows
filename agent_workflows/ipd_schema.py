@@ -1433,6 +1433,7 @@ RULE_IPD_DEP_MALFORMED = "check.ipd-dependency-malformed"
 RULE_IPD_DEP_DANGLING = "check.ipd-dependency-dangling"
 RULE_IPD_DEP_AMBIGUOUS = "check.ipd-dependency-ambiguous"
 RULE_IPD_DEP_CYCLE = "check.ipd-dependency-cycle"
+RULE_IPD_DEP_RETIRED_TARGET = "check.ipd-dependency-retired-target"
 
 # The type token used in an edge maps to the artifact record_type used by the resolver.
 ITEM_DEP_TYPE_TO_RECORD_TYPE: Dict[str, str] = {

@@ -667,7 +667,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             self.assertNotIn("check.blocking-item-closed-without-gate", rules)
 
     def test_whole_family_rules_constant(self) -> None:
-        """RELEASE_GATE_RULES lists all 9 release-gate family rules."""
+        """RELEASE_GATE_RULES lists all 10 release-gate family rules."""
         expected = {
             "check.live-bug-ungated",
             "check.blocking-item-closed-without-gate",
@@ -678,6 +678,7 @@ class TestCheckEngineReleaseGate(unittest.TestCase):
             "check.release-sentinel-ambiguous",
             "check.from-backlog-dangling",
             "check.from-backlog-malformed",
+            "check.superseded-plan-release-gate-dropped",
         }
         self.assertEqual(set(check_engine.RELEASE_GATE_RULES), expected)
 

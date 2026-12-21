@@ -3171,6 +3171,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=None,
         help="Record the spec id6 this plan graduated from; '-' clears it.",
     )
+    p_ipd_set.add_argument(
+        "--supersedes",
+        dest="supersedes",
+        default=None,
+        help="Record the artifact ID this plan supersedes (inherits its Blocks-Release gate "
+        "unless overridden); '-' clears it.",
+    )
     # setidhard 39rez-moq17 E-04: declared on this surface too because `status_set` (which performs the
     # write) is record-type-agnostic, and `releases.check_graduated_to` tolerates the field on a plan
     # for the same symmetry reason its `From-Backlog` twin does. The field's PRIMARY home is the SOURCE
@@ -7235,6 +7242,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         dest="blocks_release",
         default=None,
         help="Blocks-Release flag.",
+    )
+    p_set.add_argument(
+        "--supersedes",
+        dest="supersedes",
+        default=None,
+        help="Record the artifact ID this artifact supersedes (plans/specs; inherits a "
+        "superseded plan's Blocks-Release gate unless overridden); '-' clears it.",
     )
     # relexempt 76war-xos50 E-05: register release exemption flags on untyped setter
     p_set.add_argument(

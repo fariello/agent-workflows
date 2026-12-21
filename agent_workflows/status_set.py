@@ -2130,6 +2130,52 @@ def inherited_backlog_release_gate(
     return first_gate
 
 
+def inherited_superseded_release_gate(
+    carrier_blocks_release: str | None,
+    repo_root: Path,
+    supersedes_id: str | None,
+    explicit_blocks_release: str | None,
+    verb_label: str = "aw set",
+    quiet: bool = False,
+    *,
+    project_context: Any = None,
+) -> str | None:
+    """The release gate a replacement plan inherits from the plan it supersedes, or None.
+
+    An explicit ``explicit_blocks_release`` (including ``"-"``) always wins, and an existing
+    ``carrier_blocks_release`` on the replacement is kept. Returns None safely if the
+    superseded plan cannot be read or carries no release gate.
+    """
+    if not supersedes_id or supersedes_id == "-":
+        return None
+    if explicit_blocks_release is not None or carrier_blocks_release is not None:
+        return None
+    from agent_workflows import artifact_meta as _am
+
+    ctx = (
+        project_context
+        if project_context is not None
+        else _meta_context_for_repo(Path(repo_root))
+    )
+    try:
+        with _am.ephemeral_if_uninitialized():
+            sup_state = _am.read(supersedes_id, project_context=ctx)
+    except Exception:
+        return None
+    raw_gate = _single_field_token(
+        (getattr(sup_state, "fields", None) or {}).get("blocks_release")
+    )
+    if not raw_gate or raw_gate == "-":
+        return None
+    prefix = verb_label if verb_label.endswith(":") else f"{verb_label}:"
+    if not quiet:
+        sys.stdout.write(
+            f"{prefix} inherited - Blocks-Release: {raw_gate} from superseded plan "
+            f"{supersedes_id} (supersession handoff: the gate travels with the work)\n"
+        )
+    return raw_gate
+
+
 def _record_state(
     rec: ArtifactRecord, repo_root: Path, *, project_context: Any = None
 ) -> dict[str, Any]:
@@ -2147,6 +2193,8 @@ def _record_state(
         raw = field_map.get(field)
         state[field] = raw if raw is not None else None
     state["blocks_release"] = _single_field_token(field_map.get("blocks_release"))
+    if rec.record_type in ("plans", "specs"):
+        state["supersedes"] = _single_field_token(field_map.get("supersedes"))
     if rec.record_type == "plans":
         for field in ("attended", "main_checkout"):
             raw = field_map.get(field)
@@ -2785,6 +2833,45 @@ def _prepare_status_change(
                 )
         _set("from_spec", fs)
 
+    raw_sup = getattr(args, "supersedes", None)
+    sup: str | None = None
+    if raw_sup is not None:
+        if not isinstance(raw_sup, str):
+            raise ValueError(
+                f"invalid supersedes value {raw_sup!r} (expected a valid artifact ID or '-')"
+            )
+        sup = _normalize_id_flag(raw_sup.strip())
+        if sup != "-" and not _core.is_valid_artifact_id(sup or ""):
+            raise ValueError(
+                f"invalid supersedes value {raw_sup!r} (expected a valid artifact ID or '-')"
+            )
+        meta_type = _RECORD_TYPE_TO_META_TYPE.get(rec.record_type)
+        if not meta_type or "supersedes" not in _am.REGISTRY.get(meta_type, {}):
+            raise ValueError(
+                f"--supersedes is not supported for '{rec.record_type}' artifacts"
+            )
+        if sup != "-":
+            rec_id_norm = (
+                _core.normalize_artifact_id_lookup(rec.id6) if rec.id6 else None
+            ) or rec.id6
+            if rec_id_norm and sup == rec_id_norm:
+                raise ValueError(f"artifact '{rec_id_norm}' cannot supersede itself")
+            from agent_workflows import check_engine as _ce
+
+            if rec.record_type == "plans":
+                known_targets = _ce.known_plan_ids(repo_root)
+                if known_targets and sup not in known_targets:
+                    raise ValueError(
+                        f"unresolvable plan id '{sup}' (does not resolve to an existing plan)"
+                    )
+            elif rec.record_type == "specs":
+                known_targets = _ce.known_spec_ids(repo_root)
+                if known_targets and sup not in known_targets:
+                    raise ValueError(
+                        f"unresolvable spec id '{sup}' (does not resolve to an existing spec)"
+                    )
+        _set("supersedes", sup)
+
     idep = getattr(args, "item_dependencies", None)
     if idep is not None:
         _set("item_dependencies", idep)
@@ -2865,6 +2952,28 @@ def _prepare_status_change(
                 "main_checkout: required requires attended: required "
                 "(pass --attended required or clear with --main-checkout -)"
             )
+        if (
+            sup is not None
+            and sup != "-"
+            and br is None
+            and _effective("blocks_release") is None
+        ):
+            sup_ctx = (
+                project_context
+                if project_context is not None
+                else _meta_context_for_record_path(repo_root, rec.path)
+            )
+            inherited_sup = inherited_superseded_release_gate(
+                _effective("blocks_release"),
+                repo_root,
+                sup,
+                br,
+                verb_label=getattr(args, "_verb_label", None) or "aw set",
+                quiet=quiet,
+                project_context=sup_ctx,
+            )
+            if inherited_sup is not None:
+                _set("blocks_release", inherited_sup)
 
     if rec.record_type == "backlog" and getattr(args, "blocks_release", None) is None:
         from agent_workflows import backlog as _backlog
@@ -3405,6 +3514,7 @@ _RETRY_FLAG_ALLOWLIST: tuple[tuple[str, str, bool], ...] = (
     ("main_checkout", "--main-checkout", True),
     ("local_inputs", "--local-inputs", True),
     ("from_backlog", "--from-backlog", True),
+    ("supersedes", "--supersedes", True),
     ("graduated_to", "--graduated-to", True),
     ("blocks_release", "--blocks-release", True),
     ("gate_kind", "--gate-kind", True),
@@ -4755,6 +4865,28 @@ def run_set_command(
     if br_val is not None:
         args.blocks_release = br_val
 
+    raw_sup = getattr(args, "supersedes", None)
+    sup_val: str | None = None
+    if raw_sup is not None:
+        if isinstance(raw_sup, str):
+            _sup_safe_err = _refuse_unsafe_descriptive(
+                "aw set", "--supersedes", raw_sup, bound_length=True
+            )
+            if _sup_safe_err:
+                return _emit_exit2(_sup_safe_err, stderr_human=True)
+            sup_val = _normalize_id_flag(raw_sup.strip())
+        else:
+            return _emit_exit2(
+                f"aw set: invalid --supersedes value {raw_sup!r} "
+                "(expected a valid artifact ID or '-' to clear)"
+            )
+        if sup_val != "-" and not _core.is_valid_artifact_id(sup_val or ""):
+            return _emit_exit2(
+                f"aw set: invalid --supersedes value {raw_sup!r} "
+                "(expected a valid artifact ID or '-' to clear)"
+            )
+        args.supersedes = sup_val
+
     # relexempt 76war-xos50 E-05: validate release exemption flags BEFORE resolving or writing anything
     _rel_exempt_kind = getattr(args, "release_exempt_kind", None)
     _rel_exempt_ref = getattr(args, "release_exempt_ref", None)
@@ -5174,6 +5306,43 @@ def run_set_command(
         _rc_pair_main = _check_main_checkout_pairing(matched_records)
         if _rc_pair_main is not None:
             return _rc_pair_main
+
+        if sup_val is not None:
+            from agent_workflows import check_engine as _ce_sup
+
+            known_plans_cache: set[str] | None = None
+            known_specs_cache: set[str] | None = None
+            for rec in matched_records:
+                meta_type = _RECORD_TYPE_TO_META_TYPE.get(rec.record_type)
+                if not meta_type or "supersedes" not in _am.REGISTRY.get(meta_type, {}):
+                    return _emit_exit2(
+                        f"aw set: --supersedes is not supported for '{rec.record_type}' "
+                        f"artifact {rec.id6 or rec.path.name}."
+                    )
+                if sup_val != "-":
+                    rec_id_norm = (
+                        _core.normalize_artifact_id_lookup(rec.id6) if rec.id6 else None
+                    ) or rec.id6
+                    if rec_id_norm and sup_val == rec_id_norm:
+                        return _emit_exit2(
+                            f"aw set: artifact '{rec_id_norm}' cannot supersede itself."
+                        )
+                    if rec.record_type == "plans":
+                        if known_plans_cache is None:
+                            known_plans_cache = _ce_sup.known_plan_ids(repo_root)
+                        if known_plans_cache and sup_val not in known_plans_cache:
+                            return _emit_exit2(
+                                f"aw set: unresolvable plan id '{sup_val}' "
+                                "(does not resolve to an existing plan)"
+                            )
+                    elif rec.record_type == "specs":
+                        if known_specs_cache is None:
+                            known_specs_cache = _ce_sup.known_spec_ids(repo_root)
+                        if known_specs_cache and sup_val not in known_specs_cache:
+                            return _emit_exit2(
+                                f"aw set: unresolvable spec id '{sup_val}' "
+                                "(does not resolve to an existing spec)"
+                            )
 
         # IPD 54may-zog54 E-02: pre-flight release-gate inheritance conflict check across all
         # resolved targets before any spec preview or write loop so conflicting gates across

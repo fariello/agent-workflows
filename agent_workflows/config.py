@@ -1441,6 +1441,13 @@ KNOWN_FEATURE_CUTOVERS: Dict[str, str] = {
     # under `cutovers.mnemonic_setid`, and `resolve_cutover_date(repo_root, "mnemonic_setid", ...)`
     # fails open when unstamped so no second cutover stamper is introduced.
     "mnemonic_setid": "2026-12-04",
+    # retorphan `99xak-miq88` E-03 / backlog `93cak-vah64`: superseded gate-only release-gate drop
+    # check. Registered per the block comment above: the value here is the FEATURE INTRODUCTION
+    # date, never the enforcement boundary; `sync_cutovers_on_install` stamps the per-repo
+    # boundary into `.aw/config/project.json` under `cutovers.retired_plan_gate`, and
+    # `resolve_cutover_date(repo_root, "retired_plan_gate", compact=True)` fails open to `None`
+    # when unstamped so historical superseded plans are not flagged retroactively.
+    "retired_plan_gate": "2026-12-19",
 }
 
 

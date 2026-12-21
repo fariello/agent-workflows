@@ -303,6 +303,7 @@ def check(repo_root: Optional[Path] = None) -> Tuple[int, List[str]]:
             _S.RULE_IPD_DEP_DANGLING,
             _S.RULE_IPD_DEP_AMBIGUOUS,
             _S.RULE_IPD_DEP_CYCLE,
+            _S.RULE_IPD_DEP_RETIRED_TARGET,
         }
         for d in drift:
             # Commit-scoping: never block on a finding located in a file this commit did not touch.

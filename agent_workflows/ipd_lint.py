@@ -3915,6 +3915,7 @@ def _lint_file_impl(
                 S.RULE_IPD_DEP_DANGLING,
                 S.RULE_IPD_DEP_AMBIGUOUS,
                 S.RULE_IPD_DEP_CYCLE,
+                S.RULE_IPD_DEP_RETIRED_TARGET,
                 # MISSING is cutover-gated in the evaluator (post-cutover plans only), so it is applied
                 # here (repo-aware) rather than in the pure lint_text; pre-cutover/no-cutover plans
                 # are grandfathered and never blocked.
