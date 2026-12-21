@@ -375,6 +375,69 @@ class DriverFinalizePolicyTests(unittest.TestCase):
         self.assertIn("--scope-reason", fin.message)
 
 
+def _orchestrator_body_for_child(
+    child_id6: str,
+    child_filename: str = "child.ipd.md",
+) -> str:
+    """Render an orchestrator body whose E-01 row and child table explicitly name ``child_id6``."""
+    return "\n".join(
+        [
+            "## Goal",
+            "",
+            "Coordinate Set execution across children.",
+            "",
+            "## Detailed Implementation Checklist (TODO)",
+            "",
+            f"- [ ] E-01 CONFIRM {child_id6} REACHED executed",
+            "  - Depends on: none",
+            f"  - Expected outcome: `{child_id6}` is under `.aw/records/plans/executed/`.",
+            "  - Execution state: pending",
+            "",
+            "## Child IPDs, sequence, and dependencies",
+            "",
+            "| Order | Id | File | What it does | Depends on |",
+            "|---|---|---|---|---|",
+            f"| 01 | `{child_id6}` | `{child_filename}` | Child 1. | none |",
+            "",
+            "## Completion criteria (the whole Set is done only when)",
+            "",
+            f"- Child `{child_id6}` reaches terminal status.",
+            "",
+            "## Cross-IPD validation",
+            "",
+            "- Run `python3 -m pytest`.",
+            "",
+            "## Deferred / out of scope (with reason)",
+            "",
+            "- None.",
+            "",
+            "## Scope check",
+            "",
+            "- Over-scope: none.",
+            "- Under-scope: none.",
+            "",
+            "## Required tests / validation",
+            "",
+            "- `python3 -m pytest`",
+            "",
+            "## Open questions",
+            "",
+            "- None.",
+            "",
+            "## Validation and cross-check (verify before reporting the Set complete)",
+            "",
+            "- [ ] V-01 validates E-01",
+            f"  - Required evidence: paste path of `{child_id6}`.",
+            "  - Observed evidence:",
+            "  - Result: pending",
+            "",
+            "## Approval and execution gate",
+            "",
+            "- Execute only after explicit approval.",
+        ]
+    )
+
+
 class OrchestratorRollupPolicyTests(unittest.TestCase):
     """E-01.2: runner_shared.dispatch_orchestrator_item routes through lifecycle_policy."""
 
@@ -385,6 +448,19 @@ class OrchestratorRollupPolicyTests(unittest.TestCase):
         self.repo = _init_git_repo(Path(self._tmp.name))
         self.run_dir = Path(self._tmp.name) / "run"
         self.run_dir.mkdir(parents=True, exist_ok=True)
+        self.child = Path(
+            RecordBuilder(self.repo).plan(
+                title="Child 1",
+                when="2026-12-10",
+                id6="orc001",
+                set="oset",
+                order=1,
+                slug="child1",
+                status="executed",
+                disposition="executed",
+                scope_paths="src.txt",
+            )
+        )
         self.orch = Path(
             RecordBuilder(self.repo).plan(
                 title="Orchestrator",
@@ -396,43 +472,41 @@ class OrchestratorRollupPolicyTests(unittest.TestCase):
                 status="approved",
                 plan_role="orchestrator",
                 scope_paths="src.txt",
-            )
-        )
-        self.child = Path(
-            RecordBuilder(self.repo).plan(
-                title="Child 1",
-                when="2026-12-10",
-                id6="orc001",
-                set="oset",
-                order=1,
-                slug="child1",
-                status="executed",
-                scope_paths="src.txt",
+                body=_orchestrator_body_for_child("orc001", self.child.name),
             )
         )
         _git(self.repo, "add", ".aw")
         _git(self.repo, "commit", "-m", "add orch set")
 
-    def _state_and_item(self) -> tuple[dict[str, Any], dict[str, Any]]:
+    def _state_and_item(
+        self,
+        *,
+        orch_id6: str = "orc000",
+        setid: str = "oset",
+        orch_path: Path | None = None,
+        child_id6: str = "orc001",
+        child_status: str = "executed",
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        resolved_orch = orch_path if orch_path is not None else self.orch
         item = {
-            "id6": "orc000",
-            "setid": "oset",
+            "id6": orch_id6,
+            "setid": setid,
             "action": "orchestrate",
             "status": "queued",
-            "configured_file": str(self.orch.relative_to(self.repo)),
+            "configured_file": str(resolved_orch.relative_to(self.repo)),
         }
         state = {
-            "run_id": "run-orch-1",
+            "run_id": f"run-{setid}-1",
             "repo": str(self.repo),
             "host": "oc",
             "options": {"model": "test-model"},
             "queue": [
                 item,
                 {
-                    "id6": "orc001",
-                    "setid": "oset",
+                    "id6": child_id6,
+                    "setid": setid,
                     "action": "execute",
-                    "status": "executed",
+                    "status": child_status,
                 },
             ],
         }
@@ -533,6 +607,245 @@ class OrchestratorRollupPolicyTests(unittest.TestCase):
         self.assertEqual(decision.outcome, runner_shared.ORCH_DISPATCH_TERMINATE)
         self.assertEqual(decision.reason, runner_shared.ORCH_REASON_FINALIZE_REFUSED)
         self.assertIn(ipd_lifecycle.ROLLUP_REFUSED_POLICY, decision.detail)
+
+    def test_explicit_retired_child_id6_still_reaches_retire_orchestrator_policy_site(
+        self,
+    ) -> None:
+        retired_child = Path(
+            RecordBuilder(self.repo).plan(
+                title="Retired Child 1",
+                when="2026-12-10",
+                id6="orr001",
+                set="oset-ret",
+                order=1,
+                slug="retired-child1",
+                status="superseded",
+                disposition="superseded",
+                scope_paths="src.txt",
+            )
+        )
+        orch_ret = Path(
+            RecordBuilder(self.repo).plan(
+                title="Orchestrator Retired Child",
+                when="2026-12-10",
+                id6="orr000",
+                set="oset-ret",
+                order=0,
+                slug="orch-ret",
+                status="approved",
+                plan_role="orchestrator",
+                scope_paths="src.txt",
+                body=_orchestrator_body_for_child("orr001", retired_child.name),
+            )
+        )
+        _git(self.repo, "add", ".aw")
+        _git(self.repo, "commit", "-m", "add oset-ret with explicit retired child")
+
+        _write_policy(self.repo, conditions={"C-7": "deny"})
+        state_deny, item_deny = self._state_and_item(
+            orch_id6="orr000",
+            setid="oset-ret",
+            orch_path=orch_ret,
+            child_id6="orr001",
+            child_status="superseded",
+        )
+        fake_readiness = mock.Mock(ready=True, findings=())
+        with (
+            mock.patch(
+                "agent_workflows.orchestrator_readiness.review_readiness",
+                return_value=fake_readiness,
+            ),
+            mock.patch.object(ipd_lifecycle, "retire_orchestrator") as spy_retire_deny,
+        ):
+            decision_deny = runner_shared.dispatch_orchestrator_item(
+                self.repo,
+                self.run_dir,
+                state_deny,
+                item_deny,
+                actor="aw oc run model=test-model",
+                terminal_states={"executed", "superseded", "fail-depend"},
+                success_states={"executed"},
+            )
+
+        spy_retire_deny.assert_not_called()
+        self.assertEqual(decision_deny.outcome, runner_shared.ORCH_DISPATCH_TERMINATE)
+        self.assertEqual(
+            decision_deny.reason, runner_shared.ORCH_REASON_FINALIZE_REFUSED
+        )
+        self.assertNotEqual(
+            decision_deny.reason, runner_shared.RETIRE_REFUSED_UNAUTHORED_CHILD_ROWS
+        )
+        self.assertIn("policy-closed", decision_deny.detail)
+        self.assertIn(ipd_lifecycle.ROLLUP_REFUSED_POLICY, decision_deny.detail)
+        self.assertEqual(item_deny["status"], "fail-depend")
+
+        state_allow, item_allow = self._state_and_item(
+            orch_id6="orr000",
+            setid="oset-ret",
+            orch_path=orch_ret,
+            child_id6="orr001",
+            child_status="superseded",
+        )
+        ok_res = ipd_lifecycle.FinalizeResult(0, "deadbeef", "retired", {}, ())
+        with (
+            mock.patch(
+                "agent_workflows.orchestrator_readiness.review_readiness",
+                return_value=fake_readiness,
+            ),
+            mock.patch.object(
+                ipd_lifecycle, "retire_orchestrator", return_value=ok_res
+            ) as spy_retire_allow,
+        ):
+            decision_allow = runner_shared.dispatch_orchestrator_item(
+                self.repo,
+                self.run_dir,
+                state_allow,
+                item_allow,
+                actor="aw oc run model=test-model",
+                terminal_states={"executed", "superseded", "fail-depend"},
+                success_states={"executed"},
+                policy_override=lp.PolicyOverride(allow=("C-7",)),
+            )
+
+        spy_retire_allow.assert_called_once()
+        self.assertEqual(decision_allow.outcome, runner_shared.ORCH_DISPATCH_RETIRE)
+        self.assertEqual(item_allow["status"], "executed")
+
+    def test_absent_placeholder_id6_with_active_same_order_child_uses_fallback_to_reach_policy_site(
+        self,
+    ) -> None:
+        RecordBuilder(self.repo).plan(
+            title="Fallback Child 1",
+            when="2026-12-10",
+            id6="orf001",
+            set="oset-fb",
+            order=1,
+            slug="fallback-child1",
+            status="executed",
+            disposition="executed",
+            scope_paths="src.txt",
+        )
+        orch_fb = Path(
+            RecordBuilder(self.repo).plan(
+                title="Orchestrator Placeholder Fallback",
+                when="2026-12-10",
+                id6="orf000",
+                set="oset-fb",
+                order=0,
+                slug="orch-fb",
+                status="approved",
+                plan_role="orchestrator",
+                scope_paths="src.txt",
+            )
+        )
+        _git(self.repo, "add", ".aw")
+        _git(self.repo, "commit", "-m", "add oset-fb with placeholder child id")
+
+        _write_policy(self.repo, conditions={"C-7": "deny"})
+        state, item = self._state_and_item(
+            orch_id6="orf000",
+            setid="oset-fb",
+            orch_path=orch_fb,
+            child_id6="orf001",
+            child_status="executed",
+        )
+        fake_readiness = mock.Mock(ready=True, findings=())
+        with (
+            mock.patch(
+                "agent_workflows.orchestrator_readiness.review_readiness",
+                return_value=fake_readiness,
+            ),
+            mock.patch.object(ipd_lifecycle, "retire_orchestrator") as spy_retire,
+        ):
+            decision = runner_shared.dispatch_orchestrator_item(
+                self.repo,
+                self.run_dir,
+                state,
+                item,
+                actor="aw oc run model=test-model",
+                terminal_states={"executed", "fail-depend"},
+                success_states={"executed"},
+            )
+
+        spy_retire.assert_not_called()
+        self.assertEqual(decision.outcome, runner_shared.ORCH_DISPATCH_TERMINATE)
+        self.assertEqual(decision.reason, runner_shared.ORCH_REASON_FINALIZE_REFUSED)
+        self.assertNotEqual(
+            decision.reason, runner_shared.RETIRE_REFUSED_UNAUTHORED_CHILD_ROWS
+        )
+        self.assertIn("policy-closed", decision.detail)
+        self.assertIn(ipd_lifecycle.ROLLUP_REFUSED_POLICY, decision.detail)
+        self.assertEqual(item["status"], "fail-depend")
+
+    def test_absent_declared_id6_with_only_retired_same_order_child_terminates_before_policy_site(
+        self,
+    ) -> None:
+        RecordBuilder(self.repo).plan(
+            title="Retired Only Child 1",
+            when="2026-12-10",
+            id6="oru001",
+            set="oset-unauth",
+            order=1,
+            slug="retired-only-child1",
+            status="superseded",
+            disposition="superseded",
+            scope_paths="src.txt",
+        )
+        orch_unauth = Path(
+            RecordBuilder(self.repo).plan(
+                title="Orchestrator Unauthored Replacement",
+                when="2026-12-10",
+                id6="oru000",
+                set="oset-unauth",
+                order=0,
+                slug="orch-unauth",
+                status="approved",
+                plan_role="orchestrator",
+                scope_paths="src.txt",
+                body=_orchestrator_body_for_child(
+                    "gho001", "20261210-oset-unauth-01-gho001-missing.ipd.md"
+                ),
+            )
+        )
+        _git(self.repo, "add", ".aw")
+        _git(
+            self.repo,
+            "commit",
+            "-m",
+            "add oset-unauth with absent replacement id and retired sibling",
+        )
+
+        state, item = self._state_and_item(
+            orch_id6="oru000",
+            setid="oset-unauth",
+            orch_path=orch_unauth,
+            child_id6="oru001",
+            child_status="superseded",
+        )
+        with (
+            mock.patch.object(
+                lp, "assert_registered_site", wraps=lp.assert_registered_site
+            ) as spy_assert_site,
+            mock.patch.object(ipd_lifecycle, "retire_orchestrator") as spy_retire,
+        ):
+            decision = runner_shared.dispatch_orchestrator_item(
+                self.repo,
+                self.run_dir,
+                state,
+                item,
+                actor="aw oc run model=test-model",
+                terminal_states={"executed", "superseded", "fail-depend"},
+                success_states={"executed"},
+            )
+
+        self.assertEqual(decision.outcome, runner_shared.ORCH_DISPATCH_TERMINATE)
+        self.assertEqual(
+            decision.reason, runner_shared.RETIRE_REFUSED_UNAUTHORED_CHILD_ROWS
+        )
+        self.assertEqual(item["status"], "fail-depend")
+        observed_sites = [call.args[0] for call in spy_assert_site.call_args_list]
+        self.assertNotIn("runner.retire_orchestrator", observed_sites)
+        spy_retire.assert_not_called()
 
 
 class BacklogClosePolicyTests(unittest.TestCase):

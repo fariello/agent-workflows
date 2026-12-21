@@ -294,6 +294,75 @@ class BehavioralLiveEntrypointSpyTests(unittest.TestCase):
                 scope_paths="src.txt",
             )
         )
+        orch_child = Path(
+            RecordBuilder(self.repo).plan(
+                title="Orch child",
+                when="2026-12-10",
+                id6="spy004",
+                set="spyset3",
+                order=1,
+                slug="orch-child",
+                status="executed",
+                disposition="executed",
+                scope_paths="src.txt",
+            )
+        )
+        orch_body = "\n".join(
+            [
+                "## Goal",
+                "",
+                "Coordinate Set execution across children.",
+                "",
+                "## Detailed Implementation Checklist (TODO)",
+                "",
+                "- [ ] E-01 CONFIRM spy004 REACHED executed",
+                "  - Depends on: none",
+                "  - Expected outcome: `spy004` is under `.aw/records/plans/executed/`.",
+                "  - Execution state: pending",
+                "",
+                "## Child IPDs, sequence, and dependencies",
+                "",
+                "| Order | Id | File | What it does | Depends on |",
+                "|---|---|---|---|---|",
+                f"| 01 | `spy004` | `{orch_child.name}` | Orch child. | none |",
+                "",
+                "## Completion criteria (the whole Set is done only when)",
+                "",
+                "- Child `spy004` reaches `executed`.",
+                "",
+                "## Cross-IPD validation",
+                "",
+                "- Run `python3 -m pytest`.",
+                "",
+                "## Deferred / out of scope (with reason)",
+                "",
+                "- None.",
+                "",
+                "## Scope check",
+                "",
+                "- Over-scope: none.",
+                "- Under-scope: none.",
+                "",
+                "## Required tests / validation",
+                "",
+                "- `python3 -m pytest`",
+                "",
+                "## Open questions",
+                "",
+                "- None.",
+                "",
+                "## Validation and cross-check (verify before reporting the Set complete)",
+                "",
+                "- [ ] V-01 validates E-01",
+                "  - Required evidence: paste path of executed `spy004`.",
+                "  - Observed evidence:",
+                "  - Result: pending",
+                "",
+                "## Approval and execution gate",
+                "",
+                "- Execute only after explicit approval.",
+            ]
+        )
         orch_plan = Path(
             RecordBuilder(self.repo).plan(
                 title="Orch plan",
@@ -305,18 +374,8 @@ class BehavioralLiveEntrypointSpyTests(unittest.TestCase):
                 status="approved",
                 plan_role="orchestrator",
                 scope_paths="src.txt",
+                body=orch_body,
             )
-        )
-        RecordBuilder(self.repo).plan(
-            title="Orch child",
-            when="2026-12-10",
-            id6="spy004",
-            set="spyset3",
-            order=1,
-            slug="orch-child",
-            status="executed",
-            disposition="executed",
-            scope_paths="src.txt",
         )
         bkl_close = Path(
             RecordBuilder(self.repo).backlog(
@@ -538,7 +597,7 @@ class BehavioralLiveEntrypointSpyTests(unittest.TestCase):
                     return_value=ipd_lifecycle.FinalizeResult(0, "abc", "ok", {}, ()),
                 ),
             ):
-                runner_shared.dispatch_orchestrator_item(
+                orch_decision = runner_shared.dispatch_orchestrator_item(
                     self.repo,
                     self.run_dir,
                     orch_state,
@@ -547,6 +606,11 @@ class BehavioralLiveEntrypointSpyTests(unittest.TestCase):
                     terminal_states={"executed", "fail-depend"},
                     success_states={"executed"},
                 )
+            self.assertEqual(
+                orch_decision.outcome,
+                runner_shared.ORCH_DISPATCH_RETIRE,
+                orch_decision.detail,
+            )
 
             # 4. runner.close_backlog_item
             runner_shared.close_backlog_item(

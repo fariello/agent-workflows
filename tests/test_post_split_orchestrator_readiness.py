@@ -45,6 +45,7 @@ from unittest import mock
 from agent_workflows import (
     artifact_meta,
     coverage_record,
+    ipd_lifecycle,
     orchestrator_readiness as readiness,
     review_split,
     runner_shared as rs,
@@ -783,6 +784,154 @@ class TestPostSplitOrchestratorReadiness(unittest.TestCase):
             codes = [(f.code, f.subject) for f in res.findings]
             self.assertIn((readiness.CODE_CHILD_TERMINAL, "29bum-zag71"), codes)
             self.assertNotIn((readiness.CODE_CHILD_TERMINAL, "74tew-mob46"), codes)
+
+    def test_absent_declared_id6_falls_back_to_active_same_order_child_in_retirement_and_readiness(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = _init_repo(Path(td))
+            fb_child = _create_plan(
+                repo,
+                id6="fbch01",
+                setid="fbset",
+                order=1,
+                kind="child",
+                status="draft",
+                directory="pending",
+                slug="fallback-active-child",
+                body=_child_body(executed=False),
+            )
+            parent = _create_plan(
+                repo,
+                id6="par002",
+                setid="fbset",
+                order=0,
+                kind="orchestrator",
+                status="to-review",
+                directory="pending",
+                slug="fbset-orch",
+                body=_orch_body([(1, "c0ch01", fb_child.name)], include_id_col=True),
+            )
+            coverage_record.write(parent, "pass", model="fixture", tool="test")
+            _commit(repo, "chore: add fbset with placeholder id6 and draft child")
+
+            unauthored, parsed = rs.find_unauthored_child_rows(
+                parent.read_text(encoding="utf-8"),
+                rs.read_set_membership(repo, "fbset"),
+                repo=repo,
+            )
+            self.assertEqual((unauthored, parsed), ((), True))
+
+            res_fb = readiness.review_readiness(repo, parent, ask=False)
+            self.assertFalse(res_fb.ready)
+            codes = [(f.code, f.subject) for f in res_fb.findings]
+            self.assertNotIn(
+                readiness.CODE_CHILD_UNAUTHORED, [f.code for f in res_fb.findings]
+            )
+            self.assertIn((readiness.CODE_CHILD_STATUS, "fbch01"), codes)
+
+            # Sibling Set with placeholder c0ch01 and executed Order 01 child
+            fb_child2 = _create_plan(
+                repo,
+                id6="fbch02",
+                setid="fbset2",
+                order=1,
+                kind="child",
+                status="executed",
+                directory="executed",
+                slug="fallback-executed-child",
+                body=_child_body(executed=True),
+            )
+            parent2 = _create_plan(
+                repo,
+                id6="par003",
+                setid="fbset2",
+                order=0,
+                kind="orchestrator",
+                status="approved",
+                directory="pending",
+                slug="fbset2-orch",
+                body=_orch_body([(1, "c0ch01", fb_child2.name)], include_id_col=True),
+            )
+            coverage_record.write(parent2, "pass", model="fixture", tool="test")
+            _commit(repo, "chore: add fbset2 with placeholder id6 and executed child")
+
+            ret2 = rs.evaluate_set_retirement(repo, "fbset2")
+            self.assertTrue(ret2.eligible, f"refused: {ret2.detail}")
+            self.assertEqual(ret2.reason, rs.RETIRE_ELIGIBLE)
+
+            res_fb2 = readiness.review_readiness(repo, parent2, ask=False)
+            self.assertTrue(res_fb2.ready, f"unexpected findings: {res_fb2.findings}")
+
+    def test_absent_declared_id6_with_only_retired_same_order_child_refuses_retirement_and_dispatch(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = _init_repo(Path(td))
+            fx = _setup_split_scenario(
+                repo,
+                parent_status="approved",
+                rewrite_parent_row=True,
+                include_id_col=True,
+            )
+            parent = fx["parent"]
+            parent.write_text(
+                parent.read_text(encoding="utf-8").replace("29bum-zag71", "gho001"),
+                encoding="utf-8",
+            )
+            coverage_record.write(parent, "pass", model="fixture", tool="test")
+            _commit(repo, "chore: replace order 03 declared id6 with absent gho001")
+
+            unauthored, parsed = rs.find_unauthored_child_rows(
+                parent.read_text(encoding="utf-8"),
+                rs.read_set_membership(repo, "clientpaths"),
+                repo=repo,
+            )
+            self.assertEqual((unauthored, parsed), (("03",), True))
+
+            ret = rs.evaluate_set_retirement(repo, "clientpaths")
+            self.assertFalse(ret.eligible)
+            self.assertEqual(ret.reason, rs.RETIRE_REFUSED_UNAUTHORED_CHILD_ROWS)
+            self.assertEqual(ret.unauthored_rows, ("03",))
+
+            run_dir = repo / ".aw" / "records" / "runs" / "run-test-unauth-retired"
+            run_dir.mkdir(parents=True, exist_ok=True)
+            item = {
+                "position": 1,
+                "id6": "par001",
+                "setid": "clientpaths",
+                "configured_file": parent.relative_to(repo).as_posix(),
+                "artifact_type": "ipd",
+                "kind": "orchestrator",
+                "action": "orchestrate",
+                "status": "queued",
+                "attempts": [],
+            }
+            state = {
+                "run_id": "run-test-unauth-retired",
+                "repo": str(repo),
+                "options": {"model": "test-model"},
+                "queue": [item],
+            }
+            with mock.patch.object(ipd_lifecycle, "retire_orchestrator") as spy_retire:
+                disp = rs.dispatch_orchestrator_item(
+                    repo,
+                    run_dir,
+                    state,
+                    item,
+                    actor="aw-test",
+                    host="oc",
+                    terminal_states=frozenset(
+                        {"executed", "failed", "fail-depend", "fail-gate", "skipped"}
+                    ),
+                    success_states=frozenset({"executed"}),
+                )
+
+            self.assertEqual(disp.outcome, rs.ORCH_DISPATCH_TERMINATE)
+            self.assertEqual(disp.reason, rs.RETIRE_REFUSED_UNAUTHORED_CHILD_ROWS)
+            spy_retire.assert_not_called()
+            self.assertTrue(parent.is_file())
+            self.assertEqual(parent.parent.name, "pending")
 
 
 if __name__ == "__main__":
