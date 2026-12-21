@@ -1,6 +1,6 @@
 ---
 id: 55got-wup99
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/55got-wup99.jsonl; use `aw show 55got-wup99`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fail closed on unexpected decision in restart_on_new_code_if_needed
