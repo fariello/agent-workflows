@@ -1,6 +1,6 @@
 ---
 id: 29mem-vag24
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/29mem-vag24.jsonl; use `aw show 29mem-vag24`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add plan-side bug release-gate check and Part 1 quick-pipeline documentation
