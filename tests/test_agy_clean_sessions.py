@@ -5,8 +5,6 @@ from __future__ import annotations
 import datetime
 import json
 import os
-import stat
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -14,18 +12,16 @@ from pathlib import Path
 import pytest
 
 from agent_workflows import agy_clean_sessions, cli, platform_lock
+from tests.support import make_fake_executable
 
 pytestmark = pytest.mark.core
 
 
 def _write_fake_agy(bin_dir: Path, list_stdout: str, log_file: Path) -> Path:
-    """Create a tiny fake ``agy`` executable that prints list_stdout and logs clean calls."""
-    script = bin_dir / "fake-agy"
+    """Create a cross-platform fake ``agy`` executable that prints list_stdout and logs clean calls."""
     list_file = bin_dir / "list_stdout.txt"
     list_file.write_text(list_stdout, encoding="utf-8")
-    script.write_text(
-        f"""#!{sys.executable}
-import json, sys
+    source = f"""import json, sys
 from pathlib import Path
 
 argv = sys.argv[1:]
@@ -40,11 +36,8 @@ if argv[:2] == ["conversations", "clean"]:
     raise SystemExit(0)
 sys.stderr.write(f"unexpected argv: {{argv!r}}\\n")
 raise SystemExit(2)
-""",
-        encoding="utf-8",
-    )
-    script.chmod(script.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-    return script
+"""
+    return make_fake_executable(bin_dir / "fake-agy", source)
 
 
 def _fmt_ts(dt: datetime.datetime) -> str:
@@ -373,6 +366,23 @@ class TestAgyCleanSessions(unittest.TestCase):
             )
         self.assertEqual(rc_bad, 2)
         self.assertIn("invalid duration", err_buf.getvalue())
+
+        # Under --json, errors (including missing agy executable) emit parseable JSON to stdout.
+        json_err_buf = io.StringIO()
+        with redirect_stdout(json_err_buf):
+            rc_missing = cli.main(
+                [
+                    "agy",
+                    "clean-sessions",
+                    "--agy-bin",
+                    str(self.bin_dir / "definitely-missing-agy"),
+                    "--json",
+                ]
+            )
+        self.assertEqual(rc_missing, 2)
+        missing_payload = json.loads(json_err_buf.getvalue())
+        self.assertEqual(missing_payload["exit"], 2)
+        self.assertIn("error", missing_payload)
 
 
 if __name__ == "__main__":

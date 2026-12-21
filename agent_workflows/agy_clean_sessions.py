@@ -749,6 +749,20 @@ def _parse_fields_arg(raw_fields: str | None) -> list[str] | None:
     return parts or None
 
 
+def _emit_json_error(msg: str, exit_code: int) -> int:
+    sys.stdout.write(
+        json.dumps(
+            {
+                "error": agent_schema.redact_home_paths(msg),
+                "exit": exit_code,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
+    return exit_code
+
+
 def _emit_agent_error(msg: str, exit_code: int, fields_arg: str | None) -> int:
     rec: dict[str, object] = {
         "schema": agent_schema.SCHEMA_VERSION,
@@ -768,6 +782,7 @@ def _emit_agent_error(msg: str, exit_code: int, fields_arg: str | None) -> int:
 
 def run_from_args(args: argparse.Namespace) -> int:
     agent_mode = bool(getattr(args, "agent", False))
+    json_mode = bool(getattr(args, "json", False))
     fields_arg = getattr(args, "fields", None)
     verbose_mode = bool(getattr(args, "verbose", False))
 
@@ -776,6 +791,8 @@ def run_from_args(args: argparse.Namespace) -> int:
     except ValueError as exc:
         if agent_mode:
             return _emit_agent_error(str(exc), 2, fields_arg)
+        if json_mode:
+            return _emit_json_error(str(exc), 2)
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
@@ -783,6 +800,8 @@ def run_from_args(args: argparse.Namespace) -> int:
         msg = "--chunk-size must be a positive integer"
         if agent_mode:
             return _emit_agent_error(msg, 2, fields_arg)
+        if json_mode:
+            return _emit_json_error(msg, 2)
         print(f"error: {msg}", file=sys.stderr)
         return 2
 
@@ -792,6 +811,8 @@ def run_from_args(args: argparse.Namespace) -> int:
         msg = f"invalid --pattern regex: {exc}"
         if agent_mode:
             return _emit_agent_error(msg, 2, fields_arg)
+        if json_mode:
+            return _emit_json_error(msg, 2)
         print(f"error: {msg}", file=sys.stderr)
         return 2
 
@@ -823,6 +844,8 @@ def run_from_args(args: argparse.Namespace) -> int:
     if list_err is not None:
         if agent_mode:
             return _emit_agent_error(list_err, 2, fields_arg)
+        if json_mode:
+            return _emit_json_error(list_err, 2)
         print(f"error: {list_err}", file=sys.stderr)
         return 2
 
