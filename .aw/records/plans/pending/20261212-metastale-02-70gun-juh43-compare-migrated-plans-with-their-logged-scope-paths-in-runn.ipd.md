@@ -140,8 +140,10 @@ Measured on 2026-12-12 in temporary git repositories built with `tests.test_m000
 
 - The review-staleness advisory (`agent_workflows/plan_readiness.py::review_staleness_index`), its baseline selection, and its cache: the same cause, a different path.
   - Carrier: 99dob-kab27
+  - Carrier-Evidence: .aw/records/plans/executed/20261212-metastale-01-99dob-kab27-preserve-pre-migration-review-baselines-in-the-review-stalen.ipd.md
 - Adding the state parameters to `agent_workflows/plan_readiness.py::review_staleness_from_texts`: delivered by `99dob-kab27` E-01 (decision D3).
   - Carrier: 99dob-kab27
+  - Carrier-Evidence: .aw/records/plans/executed/20261212-metastale-01-99dob-kab27-preserve-pre-migration-review-baselines-in-the-review-stalen.ipd.md
 
 ## Scope check
 
