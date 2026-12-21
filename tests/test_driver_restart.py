@@ -790,6 +790,187 @@ class DriverRestartBoundaryTests(unittest.TestCase):
             self.assertEqual(manual_state["driver_restarts_without_progress"], 0)
             self.assertEqual(manual_state["driver_restarts"], 20)
 
+    def test_unexpected_restart_decision_fails_closed_without_restarting(self) -> None:
+        """Unexpected restart_decision values raise ValueError without mutating state or releasing lock."""
+        from agent_workflows import platform_lock
+
+        run_id = "run-20261219T120000Z-unexpected"
+        run_dir = self.root / ".aw" / "runs" / run_id
+        run_dir.mkdir(parents=True, exist_ok=True)
+        initial_fp = loaded_code.fingerprint(self.root)
+        initial_loaded_code = [
+            {
+                "package_root": str(self.root),
+                "fingerprint": initial_fp,
+                "recorded_at": "2026-12-19T12:00:00+00:00",
+                "is_target_checkout": True,
+            }
+        ]
+        state = {
+            "schema_version": 1,
+            "run_id": run_id,
+            "repo": str(self.root),
+            "driver_restarts": 3,
+            "driver_restarts_without_progress": 2,
+            "queue": [
+                {
+                    "id6": "it0001",
+                    "position": 1,
+                    "status": "queued",
+                    "setid": "testset",
+                }
+            ],
+            "options": {"output_mode": "clean", "verbosity": 0},
+            "driver": {
+                "id": "oc_runipd",
+                "loaded_code": list(initial_loaded_code),
+            },
+        }
+        runner_shared.save_state(run_dir, state)
+        loaded_code.loaded_code_record(self.root, package_root=self.root)
+        (self.pkg_dir / "mod.py").write_text("x = 404\n", encoding="utf-8")
+
+        replaces: list[tuple[list[str], dict[str, str]]] = []
+
+        def fake_replace(argv: list[str], env: dict[str, str]) -> None:
+            replaces.append((argv, env))
+
+        with runner_shared.locked_run(run_dir):
+            for unexpected in (None, False, True, "", "unknown"):
+                with (
+                    self.subTest(decision=unexpected),
+                    mock.patch.object(
+                        runner_shared, "restart_decision", return_value=unexpected
+                    ),
+                ):
+                    with self.assertRaises(ValueError) as ctx:
+                        runner_shared.restart_on_new_code_if_needed(
+                            run_dir,
+                            state,
+                            host_labels=runner_shared.OC_HOST_LABELS,
+                            previous_id6=None,
+                            made_progress=False,
+                            stop_level=None,
+                            replace=fake_replace,
+                            package_root=self.root,
+                        )
+                    self.assertIn(repr(unexpected), str(ctx.exception))
+                    self.assertEqual(len(replaces), 0)
+
+                    updated_state = runner_shared.load_state(run_dir)
+                    self.assertEqual(updated_state["driver_restarts"], 3)
+                    self.assertEqual(
+                        updated_state["driver_restarts_without_progress"], 2
+                    )
+                    self.assertEqual(
+                        updated_state["driver"]["loaded_code"], initial_loaded_code
+                    )
+                    self.assertNotIn("driver_restart_refusal", updated_state)
+
+                    events_path = run_dir / "events.jsonl"
+                    if events_path.exists():
+                        events = [
+                            json.loads(line)
+                            for line in events_path.read_text(
+                                encoding="utf-8"
+                            ).splitlines()
+                            if line.strip()
+                        ]
+                        restarted_events = [
+                            e for e in events if e.get("event") == "driver-restarted"
+                        ]
+                        self.assertEqual(restarted_events, [])
+
+                    lock = runner_shared.held_run_lock(run_dir)
+                    self.assertIsNotNone(lock)
+                    self.assertFalse(lock.released)
+                    self.assertTrue(lock.holds_current_path())
+                    with self.assertRaises(platform_lock.LockBusy):
+                        platform_lock.acquire(run_dir / "driver.lock")
+
+        self.assertIsNone(runner_shared.held_run_lock(run_dir))
+        acquired = platform_lock.acquire(run_dir / "driver.lock")
+        acquired.release()
+
+    def test_run_queue_fails_closed_on_unexpected_restart_decision(self) -> None:
+        """Both oc and agy run_queue fail closed with ValueError when restart_decision returns None."""
+        for host_mod, driver_id in (
+            (oc_runipd, "oc_runipd"),
+            (agy_runipd, "agy_runipd"),
+        ):
+            with self.subTest(host=driver_id):
+                loaded_code._reset_for_tests()
+                run_id = f"run-20261219T120001Z-{driver_id}"
+                run_dir = self.root / ".aw" / "runs" / run_id
+                run_dir.mkdir(parents=True, exist_ok=True)
+                initial_fp = loaded_code.fingerprint(self.root)
+                state = {
+                    "schema_version": 1,
+                    "run_id": run_id,
+                    "repo": str(self.root),
+                    "queue": [
+                        {
+                            "id6": "it0001",
+                            "position": 1,
+                            "status": "queued",
+                            "setid": "testset",
+                        }
+                    ],
+                    "options": {"output_mode": "clean", "verbosity": 0},
+                    "driver": {
+                        "id": driver_id,
+                        "loaded_code": [
+                            {
+                                "package_root": str(self.root),
+                                "fingerprint": initial_fp,
+                                "recorded_at": "2026-12-19T12:00:00+00:00",
+                                "is_target_checkout": True,
+                            }
+                        ],
+                    },
+                }
+                runner_shared.save_state(run_dir, state)
+                loaded_code.loaded_code_record(self.root, package_root=self.root)
+                (self.pkg_dir / "mod.py").write_text(
+                    f"x = {driver_id!r}\n", encoding="utf-8"
+                )
+
+                replaces: list[tuple[list[str], dict[str, str]]] = []
+
+                def fake_replace(argv: list[str], env: dict[str, str]) -> None:
+                    replaces.append((argv, env))
+
+                with (
+                    mock.patch.dict(os.environ, {"AW_NO_DRIVER_RESTART": "1"}),
+                    mock.patch.object(
+                        runner_shared, "restart_decision", return_value=None
+                    ),
+                    runner_shared.locked_run(run_dir),
+                ):
+                    with self.assertRaises(ValueError):
+                        host_mod.run_queue(
+                            run_dir,
+                            retry_incomplete=False,
+                            replace=fake_replace,
+                            package_root=self.root,
+                        )
+
+                self.assertEqual(len(replaces), 0)
+                updated_state = runner_shared.load_state(run_dir)
+                self.assertEqual(updated_state["queue"][0]["status"], "queued")
+
+                events_path = run_dir / "events.jsonl"
+                if events_path.exists():
+                    events = [
+                        json.loads(line)
+                        for line in events_path.read_text(encoding="utf-8").splitlines()
+                        if line.strip()
+                    ]
+                    restarted_events = [
+                        e for e in events if e.get("event") == "driver-restarted"
+                    ]
+                    self.assertEqual(restarted_events, [])
+
 
 class RealSubprocessExecTests(unittest.TestCase):
     """Behavioral test for real process replacement via default replace on an all-terminal run."""
