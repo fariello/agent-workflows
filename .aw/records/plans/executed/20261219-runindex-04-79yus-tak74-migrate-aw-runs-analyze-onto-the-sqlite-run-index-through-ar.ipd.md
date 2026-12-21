@@ -1,6 +1,6 @@
 ---
 id: 79yus-tak74
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/79yus-tak74.jsonl; use `aw show 79yus-tak74`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Migrate aw runs analyze onto the SQLite run index through artifact_meta
