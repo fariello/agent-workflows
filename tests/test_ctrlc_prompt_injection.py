@@ -1113,21 +1113,32 @@ def test_consecutive_injections_in_one_attempt_both_hosts(
 
     scripted_stdin = _ScriptedStdin(["5\n", _release_1, "5\n", _release_2])
 
+    signal_stages: list[tuple[str, bool, float]] = []
+
     def _signal_twice() -> None:
-        if _wait_until(
+        t0 = time.monotonic()
+        ok1 = _wait_until(
             lambda: (fake_state / "READY_1").exists()
             and runner_stop.current_active_turn() is not None
             and bool(runner_stop.current_active_turn().session_id),  # type: ignore[union-attr]
             timeout=10.0,
-        ):
-            os.kill(os.getpid(), signal.SIGINT)
-        if _wait_until(
+        )
+        signal_stages.append(("wait_ready_1", ok1, round(time.monotonic() - t0, 3)))
+        if not ok1:
+            return
+        os.kill(os.getpid(), signal.SIGINT)
+
+        t1 = time.monotonic()
+        ok2 = _wait_until(
             lambda: (fake_state / "READY_2").exists()
             and runner_stop.current_active_turn() is not None
             and bool(runner_stop.current_active_turn().session_id),  # type: ignore[union-attr]
             timeout=10.0,
-        ):
-            os.kill(os.getpid(), signal.SIGINT)
+        )
+        signal_stages.append(("wait_ready_2", ok2, round(time.monotonic() - t1, 3)))
+        if not ok2:
+            return
+        os.kill(os.getpid(), signal.SIGINT)
 
     sig_thread = threading.Thread(target=_signal_twice, daemon=True)
     tracker = render_stream.StreamTracker()
@@ -1151,8 +1162,35 @@ def test_consecutive_injections_in_one_attempt_both_hosts(
         )
         sig_thread.join(timeout=5.0)
 
+    events = _read_jsonl(run_dir / "events.jsonl")
+    event_names = [str(e.get("event")) for e in events]
+    injected_checkpoints = [
+        e.get("stopped_at_checkpoint")
+        for e in events
+        if e.get("event") == "operator-prompt-injected"
+    ]
+    ready_1_exists = (fake_state / "READY_1").exists()
+    ready_2_exists = (fake_state / "READY_2").exists()
+    stage_diag = (
+        f"host={host} sig_thread_alive={sig_thread.is_alive()} "
+        f"signal_stages={signal_stages} "
+        f"READY_1={ready_1_exists} READY_2={ready_2_exists} "
+        f"events={event_names} "
+        f"operator_prompt_injected_stopped_at_checkpoint={injected_checkpoints}"
+    )
+    assert not sig_thread.is_alive(), f"signal thread still alive: {stage_diag}"
+    assert len(signal_stages) == 2 and all(
+        ok for _stage, ok, _secs in signal_stages
+    ), f"signal stage failed: {stage_diag}"
+
     invocations = _read_jsonl(fake_state / "invocations.jsonl")
-    assert len(invocations) == 3
+    inv_summary = [(inv.get("index"), inv.get("session_flag")) for inv in invocations]
+    menu_tail = out_stream.getvalue()[-2000:]
+    assert len(invocations) == 3, (
+        f"expected 3 invocations, got {len(invocations)}: "
+        f"invocations(index, session_flag)={inv_summary}; "
+        f"{stage_diag}; menu_output_tail={menu_tail!r}"
+    )
     assert invocations[1]["session_flag"] == expected_sid
     assert invocations[2]["session_flag"] == expected_sid
     assert "First steering note" in invocations[1]["prompt"]
