@@ -1,6 +1,6 @@
 ---
 id: 39dam-gud72
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/39dam-gud72.jsonl; use `aw show 39dam-gud72`; agents read .aw/AGENT_QUICKSTART.md -->
 
