@@ -8,7 +8,6 @@ import json
 import os
 from pathlib import Path
 import signal
-import stat
 import subprocess
 import sys
 import tempfile
@@ -21,6 +20,7 @@ from contextlib import redirect_stderr, redirect_stdout
 
 from agent_workflows import model_compare as mc
 from agent_workflows import runner_profiles
+from tests.support import make_fake_executable
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -66,10 +66,9 @@ def _init_repo(path: Path) -> str:
 
 
 def _write_fake_aw(script_path: Path) -> Path:
-    """Create an executable stub `aw` that simulates a real runner inside a clone."""
+    """Create a cross-platform executable stub `aw` that simulates a real runner inside a clone."""
     body = textwrap.dedent(
-        f"""\
-        #!{sys.executable}
+        """\
         import json
         import os
         from pathlib import Path
@@ -93,19 +92,19 @@ def _write_fake_aw(script_path: Path) -> Path:
             ["git", "remote"], cwd=cwd, text=True, stdout=subprocess.PIPE, check=True
         ).stdout.strip()
         if remotes:
-            print(f"SAFETY FAIL: remotes present: {{remotes}}", file=sys.stderr)
+            print(f"SAFETY FAIL: remotes present: {remotes}", file=sys.stderr)
             sys.exit(99)
 
         # Record observed snapshot files and argv into the run dir.
         safe_model = model.replace("/", "_").replace(":", "_")
-        run_id = f"run-20261218T000000Z-{{host}}-{{safe_model}}"
+        run_id = f"run-20261218T000000Z-{host}-{safe_model}"
         run_dir = cwd / ".aw" / "records" / "runs" / run_id
         (run_dir / "sessions").mkdir(parents=True, exist_ok=True)
         (run_dir / "outcomes").mkdir(parents=True, exist_ok=True)
         (run_dir / "agent-user-config").mkdir(parents=True, exist_ok=True)
         (run_dir / "agent-aw-home").mkdir(parents=True, exist_ok=True)
 
-        observed = {{
+        observed = {
             "host": host,
             "model": model,
             "level": level,
@@ -115,9 +114,9 @@ def _write_fake_aw(script_path: Path) -> Path:
             "extra_txt": (cwd / "extra.txt").read_text(encoding="utf-8") if (cwd / "extra.txt").exists() else None,
             "ignored_log_exists": (cwd / "ignored.log").exists(),
             "prior_model_file_exists": (cwd / "model_output.txt").exists(),
-        }}
+        }
         (run_dir / "state.json").write_text(json.dumps(observed, indent=2), encoding="utf-8")
-        (run_dir / "outcomes" / "01-item.json").write_text(json.dumps({{"model": model}}), encoding="utf-8")
+        (run_dir / "outcomes" / "01-item.json").write_text(json.dumps({"model": model}), encoding="utf-8")
         (run_dir / "sessions" / "transcript.jsonl").write_text("x" * 4096 + "\\n", encoding="utf-8")
         (run_dir / "agent-user-config" / "seed.txt").write_text("seed\\n", encoding="utf-8")
         (run_dir / "agent-aw-home" / "seed.txt").write_text("seed\\n", encoding="utf-8")
@@ -134,16 +133,16 @@ def _write_fake_aw(script_path: Path) -> Path:
         wt_path = cwd / ".aw" / "worktrees" / "lane-1"
         wt_path.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(
-            ["git", "worktree", "add", "-b", f"lane-{{safe_model}}", str(wt_path), "HEAD"],
+            ["git", "worktree", "add", "-b", f"lane-{safe_model}", str(wt_path), "HEAD"],
             cwd=cwd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         )
 
         # Simulate a parked branch.
         subprocess.run(
-            ["git", "checkout", "-b", f"aw/parked/{{safe_model}}"],
+            ["git", "checkout", "-b", f"aw/parked/{safe_model}"],
             cwd=cwd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         )
-        (cwd / "parked_note.txt").write_text(f"parked from {{model}}\\n", encoding="utf-8")
+        (cwd / "parked_note.txt").write_text(f"parked from {model}\\n", encoding="utf-8")
         subprocess.run(["git", "add", "parked_note.txt"], cwd=cwd, check=True)
         subprocess.run(
             ["git", "-c", "user.name=T", "-c", "user.email=t@e.invalid", "commit", "-m", "parked commit"],
@@ -155,20 +154,16 @@ def _write_fake_aw(script_path: Path) -> Path:
         )
 
         # Commit model-specific work on the comparison branch.
-        (cwd / "model_output.txt").write_text(f"output from {{host}}:{{model}} ({{level}})\\n", encoding="utf-8")
+        (cwd / "model_output.txt").write_text(f"output from {host}:{model} ({level})\\n", encoding="utf-8")
         subprocess.run(["git", "add", "model_output.txt"], cwd=cwd, check=True)
         subprocess.run(
-            ["git", "-c", "user.name=T", "-c", "user.email=t@e.invalid", "commit", "-m", f"work by {{model}}"],
+            ["git", "-c", "user.name=T", "-c", "user.email=t@e.invalid", "commit", "-m", f"work by {model}"],
             cwd=cwd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         )
-        print(f"fake-aw completed {{host}} {{model}} {{level}}")
+        print(f"fake-aw completed {host} {model} {level}")
         """
     )
-    script_path.write_text(body, encoding="utf-8")
-    script_path.chmod(
-        script_path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
-    )
-    return script_path
+    return make_fake_executable(script_path, body)
 
 
 def _run_cli(argv: list[str]) -> tuple[int, str, str]:
@@ -819,15 +814,19 @@ class TestModelCompareBugRegressions(unittest.TestCase):
             (repo / "keep-me.txt").write_text("ordinary-untracked\n", encoding="utf-8")
             # Symlinked repo path to verify symlink resolution of source_repo and exclude_roots.
             repo_link = root / "repo-link"
-            os.symlink(repo, repo_link)
-            non_ignored_out = repo_link / "my-comparisons"
+            try:
+                os.symlink(repo, repo_link, target_is_directory=True)
+                target_repo = repo_link
+            except (OSError, NotImplementedError):
+                target_repo = repo
+            non_ignored_out = target_repo / "my-comparisons"
             fake_aw = _write_fake_aw(root / "fake-aw")
 
             rc, _, stderr = _run_cli(
                 [
                     "run",
                     "--repo",
-                    str(repo_link),
+                    str(target_repo),
                     "--out",
                     str(non_ignored_out),
                     "--aw-bin",
@@ -1346,20 +1345,17 @@ class TestModelCompareBugRegressions(unittest.TestCase):
             out_root = root / "comparisons"
 
             # Fake aw that emits a 4-byte UTF-8 character straddling the 4096-byte chunk boundary.
-            utf8_aw = root / "utf8-aw"
-            utf8_aw.write_text(
+            utf8_aw = make_fake_executable(
+                root / "utf8-aw",
                 textwrap.dedent(
-                    f"""\
-                    #!{sys.executable}
+                    """\
                     import sys
                     payload = (b"a" * 4094) + "🚀".encode("utf-8") + b"-done\\n"
                     sys.stdout.buffer.write(payload)
                     sys.stdout.buffer.flush()
                     """
                 ),
-                encoding="utf-8",
             )
-            utf8_aw.chmod(utf8_aw.stat().st_mode | stat.S_IXUSR)
 
             # _run_cli redirects sys.stdout to io.StringIO (no .buffer); omit --quiet-stream.
             rc, stdout, stderr = _run_cli(
@@ -1386,7 +1382,10 @@ class TestModelCompareBugRegressions(unittest.TestCase):
             )
             self.assertIn("🚀-done", console_text)
 
-    @unittest.skipUnless(hasattr(signal, "SIGTERM"), "SIGTERM required")
+    @unittest.skipIf(
+        os.name == "nt" or not hasattr(signal, "SIGTERM"),
+        "POSIX SIGTERM signal delivery required",
+    )
     def test_b09_sigterm_terminates_child_and_cleans_work_dir(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -1395,11 +1394,10 @@ class TestModelCompareBugRegressions(unittest.TestCase):
             out_root = root / "comparisons"
             pid_file = root / "child.pid"
 
-            slow_aw = root / "slow-aw"
-            slow_aw.write_text(
+            slow_aw = make_fake_executable(
+                root / "slow-aw",
                 textwrap.dedent(
                     f"""\
-                    #!{sys.executable}
                     import os
                     from pathlib import Path
                     import subprocess
@@ -1416,9 +1414,7 @@ class TestModelCompareBugRegressions(unittest.TestCase):
                     time.sleep(30)
                     """
                 ),
-                encoding="utf-8",
             )
-            slow_aw.chmod(slow_aw.stat().st_mode | stat.S_IXUSR)
 
             proc = subprocess.Popen(
                 [
@@ -1493,11 +1489,11 @@ class TestModelCompareBugRegressions(unittest.TestCase):
             secret_dir.mkdir()
             (secret_dir / "nested.txt").write_text("SECRET-DIR\n", encoding="utf-8")
 
-            crash_aw = root / "crash-aw"
-            crash_aw.write_text(
+            symlinks_marker = root / "symlinks_created.txt"
+            crash_aw = make_fake_executable(
+                root / "crash-aw",
                 textwrap.dedent(
                     f"""\
-                    #!{sys.executable}
                     import os
                     from pathlib import Path
                     import subprocess
@@ -1534,15 +1530,17 @@ class TestModelCompareBugRegressions(unittest.TestCase):
                     notes = cwd / "crash_notes" / "partial.txt"
                     notes.parent.mkdir(parents=True, exist_ok=True)
                     notes.write_text("untracked crash output\\n", encoding="utf-8")
-                    os.symlink("base.txt", cwd / "internal_link")
-                    os.symlink({str(secret_file)!r}, cwd / "escape_link")
-                    os.symlink({str(secret_dir)!r}, cwd / "escape_dir")
+                    try:
+                        os.symlink("base.txt", cwd / "internal_link")
+                        os.symlink({str(secret_file)!r}, cwd / "escape_link")
+                        os.symlink({str(secret_dir)!r}, cwd / "escape_dir", target_is_directory=True)
+                        Path({str(symlinks_marker)!r}).write_text("yes", encoding="utf-8")
+                    except (OSError, NotImplementedError):
+                        pass
                     sys.exit(4)
                     """
                 ),
-                encoding="utf-8",
             )
-            crash_aw.chmod(crash_aw.stat().st_mode | stat.S_IXUSR)
 
             rc, _, stderr = _run_cli(
                 [
@@ -1573,7 +1571,6 @@ class TestModelCompareBugRegressions(unittest.TestCase):
 
             # Dirty untracked harvesting + symlink non-exfiltration.
             self.assertIn("crash_notes/partial.txt", res["dirty_untracked_files"])
-            self.assertIn("internal_link", res["dirty_untracked_files"])
             self.assertNotIn("escape_link", res["dirty_untracked_files"])
             self.assertNotIn("escape_dir", res["dirty_untracked_files"])
             dirty_manifest = json.loads(
@@ -1586,11 +1583,17 @@ class TestModelCompareBugRegressions(unittest.TestCase):
                 ),
                 "untracked crash output\n",
             )
-            self.assertTrue((mdir / "dirty-untracked" / "internal_link").is_symlink())
-            self.assertFalse((mdir / "dirty-untracked" / "escape_link").exists())
-            self.assertFalse((mdir / "dirty-untracked" / "escape_link").is_symlink())
-            self.assertFalse((mdir / "dirty-untracked" / "escape_dir").exists())
-            self.assertFalse((mdir / "dirty-untracked" / "escape_dir").is_symlink())
+            if symlinks_marker.exists():
+                self.assertIn("internal_link", res["dirty_untracked_files"])
+                self.assertTrue(
+                    (mdir / "dirty-untracked" / "internal_link").is_symlink()
+                )
+                self.assertFalse((mdir / "dirty-untracked" / "escape_link").exists())
+                self.assertFalse(
+                    (mdir / "dirty-untracked" / "escape_link").is_symlink()
+                )
+                self.assertFalse((mdir / "dirty-untracked" / "escape_dir").exists())
+                self.assertFalse((mdir / "dirty-untracked" / "escape_dir").is_symlink())
 
             # All 5 parked branches produce 5 distinct .diff files without overwriting.
             parked_diffs = sorted((mdir / "parked").glob("*.diff"))

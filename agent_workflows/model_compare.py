@@ -1388,7 +1388,11 @@ def harvest_model_artifacts(
                 if src.is_symlink():
                     if dest.exists() or dest.is_symlink():
                         dest.unlink()
-                    os.symlink(os.readlink(src), dest)
+                    os.symlink(
+                        os.readlink(src),
+                        dest,
+                        target_is_directory=src.is_dir(),
+                    )
                 else:
                     shutil.copy2(src, dest, follow_symlinks=False)
                 harvested_untracked.append(rel)
@@ -1494,13 +1498,14 @@ def _run_model_subprocess(
     interrupted = False
 
     with open(log_path, "wb") as log_fh:
-        proc = subprocess.Popen(
-            list(command),
-            cwd=str(cwd),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            start_new_session=True,
-        )
+        popen_kwargs: Dict[str, Any] = {
+            "cwd": str(cwd),
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.STDOUT,
+        }
+        if os.name != "nt":
+            popen_kwargs["start_new_session"] = True
+        proc = subprocess.Popen(list(command), **popen_kwargs)
         assert proc.stdout is not None
         term_lock = threading.Lock()
         signaled = False
@@ -1523,7 +1528,10 @@ def _run_model_subprocess(
                     signaled = True
                     if proc.poll() is None:
                         try:
-                            os.killpg(proc.pid, signal.SIGINT)
+                            if hasattr(os, "killpg"):
+                                os.killpg(proc.pid, signal.SIGINT)
+                            else:
+                                proc.terminate()
                         except OSError:
                             try:
                                 proc.terminate()
@@ -1533,7 +1541,10 @@ def _run_model_subprocess(
                             rc = proc.wait(timeout=5.0)
                         except (subprocess.TimeoutExpired, KeyboardInterrupt):
                             try:
-                                os.killpg(proc.pid, signal.SIGKILL)
+                                if hasattr(os, "killpg") and hasattr(signal, "SIGKILL"):
+                                    os.killpg(proc.pid, signal.SIGKILL)
+                                else:
+                                    proc.kill()
                             except OSError:
                                 try:
                                     proc.kill()
