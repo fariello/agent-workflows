@@ -1,6 +1,6 @@
 ---
 id: 62qez-yen27
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/62qez-yen27.jsonl; use `aw show 62qez-yen27`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Diagnose and fix the intermittent consecutive Ctrl-C prompt injection test failure
