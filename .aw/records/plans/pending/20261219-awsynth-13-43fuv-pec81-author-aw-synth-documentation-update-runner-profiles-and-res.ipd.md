@@ -1,6 +1,6 @@
 ---
 id: 43fuv-pec81
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/43fuv-pec81.jsonl; use `aw show 43fuv-pec81`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Author aw synth documentation, update runner-profiles and research README, and run whole-Set validation
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Author user-facing documentation for `aw synth` (`docs/synth.md`), update `docs/runner-profiles.md`, `.aw/records/research/README.md`, and `CHANGELOG.md` for all changes delivered by Set `awsynth`, and execute whole-Set end-to-end validation (`tests/test_synth_e2e.py` plus full repository test, lint, metadata, and leak-sanitizer gates) proving specification `37jip-mej96` works end to end across both spec and research workflows.
+Author user-facing documentation for `aw synth` (`docs/synth.md`), update `docs/runner-profiles.md`, `.aw/records/research/README.md`, and `CHANGELOG.md` for all changes delivered by Set `awsynth`, and execute whole-Set end-to-end (E2E) validation (`tests/test_synth_e2e.py` plus full repository test, documentation, lint, metadata, and leak-sanitizer gates) proving approved specification `37jip-mej96` works end to end across both spec and research workflows.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -17,32 +17,33 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: User-facing documentation and repository READMEs
 
-- [ ] E-01 Write `docs/synth.md` and update `docs/runner-profiles.md`, `.aw/records/research/README.md`, and `CHANGELOG.md` (`37jip-mej96 R-11`, `37jip-mej96 R-72`, `37jip-mej96 R-130`).
-  1. Author `docs/synth.md` following `.aw/system/workflows/technical-writing/technical-writing.md` (with zero em or en dashes in user-facing prose): explain quick vs thorough modes, concise vs explicit syntax, rosters and `aw synth config`, `--gates exceptions|each`, `--from-spec`, `--research-from`, `--prepare-only` plus `import --returns`, stage recovery (`resume`, `accept`, `reject`, `decide`, `cancel`), finalization rules (`to-review` multi-model gate vs `draft`), isolation honesty (`enforced` vs `instruction-only`), and research evidence caps. Include a Mermaid flowchart of the user-facing lifecycle.
-  2. Update `docs/runner-profiles.md` for `37jip-mej96 R-11`: document `agy` profile `variant` support (`low|medium|high|xhigh|max`, passed as `--effort <variant>` by `aw synth`) and single-segment `agy` model IDs alongside existing `oc` rules, with zero em or en dashes.
-  3. Update `.aw/records/research/README.md` with documentation rows for the new `aw synth` research fields (`run_kind`, `run_role`, `participant`, `revision`, `identity_class`, `isolation`, `assurance`), relations (`assessment_subject`, `reused_from`), D177 `[.<ace>][.<model>]` filename facet grammar, and the R-97 status-aware pipeline position rule.
-  4. Add an entry in `CHANGELOG.md` summarizing the `aw synth` feature, D177 ACE facet grammar, `agy` variant support, `aw specs set --from-spec`, and MS registry amendment, with zero em or en dashes.
+- [ ] E-01 Write `docs/synth.md` and update `docs/runner-profiles.md`, `.aw/records/research/README.md`, and `CHANGELOG.md` (`37jip-mej96 R-11`, `37jip-mej96 R-14`, `37jip-mej96 R-72`, `37jip-mej96 R-74`, `37jip-mej96 R-90`, `37jip-mej96 R-91`, `37jip-mej96 R-92`, `37jip-mej96 R-97`, `37jip-mej96 R-130`).
+  1. Author `docs/synth.md` following `.aw/system/workflows/technical-writing/technical-writing.md` (with zero em or en dashes, zero broken internal links, and only shipped `aw` subcommands verified by `agent_workflows/docs_check.py::check_docs_dir`): explain quick versus thorough modes, concise versus explicit syntax, rosters and `aw synth config`, `--config` / `status --explicit` / `status --export-config`, `--gates exceptions|each`, `--from-spec`, `--research-from`, `--prepare-only` plus `import --returns`, `--allow-reduced` and single-survivor fallback, `--max-dispatches` / `--max-seconds`, `--commit` (default off), stage recovery (`resume`, `accept`, `reject`, `decide`, `cancel`, `prune`), finalization rules (`to-review` multi-model gate versus `draft`), isolation honesty (`enforced` versus `instruction-only`), research evidence options (`--partition same|split`, `--as-of`, confidence caps), and the release-1 boundary (Codex, Claude Code, and `--synthesizers` deferred). Include a Mermaid flowchart of the user-facing lifecycle.
+  2. Update `docs/runner-profiles.md` for `37jip-mej96 R-11` and `R-14`: document both additive Antigravity (`agy`) profile relaxations without changing `SCHEMA_VERSION` (`3`), namely `variant` support (`low|medium|high|xhigh|max`, `aw agy profile add --variant`, passed by `aw synth` as `--effort <variant>`) and single-segment `agy` model IDs (`^[a-z0-9][a-z0-9.-]*$`) while keeping OpenCode (`oc`) `provider/model` rules and `aw agy run` behavior unchanged, and clarify that synth stage roles live in `<config_dir>/synth-preferences.json` rather than `runner-profiles.json`'s `roles` map, with zero em or en dashes.
+  3. Update `.aw/records/research/README.md` with documentation rows for the new `aw synth` research Metadata Store (MS) fields (`run_kind`, `run_role`, `participant`, `revision`, `identity_class`, `isolation`, `assurance`), relations (`assessment_subject`, `reused_from`, and research `supersedes`), Decision D177 `[.<ace>][.<model>]` Agent Coding Environment (ACE) filename facet grammar (`ACES = (opencode, agy, codex, claude)`, `aw research new/mv --ace`, and `ace` drift checking in `aw research index --check`), and the `R-97` status-aware pipeline position rule (integrating cleanly with the existing `## Companion files` section without duplicating it), with zero em or en dashes.
+  4. Add an entry under the existing `## 2.0.0 (pending)` heading in `CHANGELOG.md` summarizing the `aw synth` feature, D177 ACE facet grammar, `agy` variant support, `aw specs set --from-spec` and `aw specs new --order`, `aw runs` synth dispatch display, and the `45xew-rij49` MS registry amendment, with zero em or en dashes.
   - Depends on: none
-  - Expected outcome: All user-facing docs, research README, and changelog are accurate, proofread, and pass prose-dash and docs checks.
+  - Expected outcome: All user-facing documentation, research README, and changelog entries are accurate, proofread, and pass `agent_workflows/docs_check.py::check_docs_dir` and `agent_workflows/prose_dash.py::find_prose_dashes`.
   - Execution state: pending
 
 ### Task group 2: End-to-end integration tests across the complete Set
 
-- [ ] E-02 Create `tests/test_synth_e2e.py` exercising complete CLI-level spec and research runs through scripted `oc` and `agy` ACE doubles (`37jip-mej96 R-03`, `37jip-mej96 R-64`, `37jip-mej96 R-100`, `37jip-mej96 R-117`).
-  1. Scenario 1 (multi-model thorough spec run with `--gates each`, split candidate, conflict decision, and clean finalize): run `aw synth spec ... --gates each --apply`, accept candidate gate, decide `needs: maintainer` conflict, run `synth-refine` + `verify`, accept final gate, run `aw synth finalize --apply`, verify `to-review` auto-advance (`auto_advance: multi-model`), verify `aw runs` lists the run with zero missing artifacts, verify `aw check meta`, `aw research index --check`, and `aw specs check` pass, and walk `## Synthesis provenance` links end to end with zero dangling references.
-  2. Scenario 2 (single-participant quick spec run): run `aw synth spec ... --only opus --mode quick --apply`, observe `capped-unverified` + `fixes-unverified`, run `aw synth accept --by-human --message ...`, run `aw synth finalize --apply`, verify spec stays `draft` (`auto_advance: not-multi-model`, exit 0, `Next  aw specs set to-review <id6>`).
-  3. Scenario 3 (multi-model thorough research run): run `aw synth research ... --apply`, exercise origin deduplication, citation checks, post-citation-check `synth-refine` confidence capping, and finalize to `reference` with `informational` intermediates and zero spec lifecycle fields.
-  4. Scenario 4 (multi-backend check): run the clean spec lifecycle across `repository`, `companion`, and `home` record placements verifying zero reliance on private runtime caches.
+- [ ] E-02 Create `tests/test_synth_e2e.py` (marked `pytestmark = pytest.mark.core`) exercising complete Command-Line Interface (CLI) spec and research runs through scripted `oc` and `agy` ACE doubles (`37jip-mej96 R-03`, `37jip-mej96 R-04`, `37jip-mej96 R-06a`, `37jip-mej96 R-08`, `37jip-mej96 R-09`, `37jip-mej96 R-19a`, `37jip-mej96 R-64`, `37jip-mej96 R-81`, `37jip-mej96 R-97`, `37jip-mej96 R-100`, `37jip-mej96 R-104`, `37jip-mej96 R-117`, `37jip-mej96 R-117a`, `37jip-mej96 R-131`).
+  1. Scenario 1 (multi-model thorough spec run with `--gates each`, split candidate, conflict decision, and clean finalize): run `aw synth spec ... --gates each --apply`, accept candidate gate, verify `aw attention` classifies the brief `active` while paused at `decision-needed`, decide `needs: maintainer` conflict, run `synth-refine` + `verify`, accept final gate, run `aw synth finalize --apply`, verify `to-review` auto-advance (`auto_advance: multi-model`), verify `aw attention` advances the brief to `done` (`AC-51c`), verify `aw runs` lists the run with zero missing artifacts, verify `git worktree list` shows zero `synth-<run>-*` worktrees (`AC-44c`), verify `aw check meta` (including zero round-count defects for MS `review_kind: refinement` events while `aw specs set reviewed` refuses without a gate review, `AC-106`), `aw research index --check`, and `aw specs check` pass, verify `--agent` emits one valid `aw.agent/v1` record (`AC-53`) and `aw synth --help` plus cross-noun epilogs match `AC-107`, and walk `## Synthesis provenance` links end to end with zero dangling references (`AC-58`).
+  2. Scenario 2 (single-participant quick spec run and reproducible export): run `aw synth spec ... --only opus --mode quick --apply`, observe `capped-unverified` + `fixes-unverified`, run `aw synth accept --by-human --message ...`, verify `status --explicit` and `status --export-config` -> `--config` reproduce identical frozen request digests (`AC-59`), run `aw synth finalize --apply`, and verify spec stays `draft` (`auto_advance: not-multi-model`, exit 0, `Next  aw specs set to-review <id6>`).
+  3. Scenario 3 (multi-model thorough research run): run `aw synth research ... --apply`, exercise origin deduplication, citation checks, post-citation-check `synth-refine` confidence capping, verified evidence-backed inconclusive `finalized-clean` (exit 0) versus uninvestigated-question `finalized-with-limitations` (exit 1) (`AC-94`), and finalize to `reference` with `informational` intermediates, zero spec lifecycle fields, and clean `aw research index --check`.
+  4. Scenario 4 (interrupted recovery and external `--returns` round-trip): prove `SIGINT` during a live dispatch records `interrupted` (exit 1) and a following `aw synth resume --apply` completes the run (`AC-8`), and prove `--prepare-only --apply` followed by external output adoption via `aw synth import <run> --returns ... --apply` and `aw synth resume --apply` completes synthesis without launching generation dispatches (`AC-4`, `AC-104`).
+  5. Scenario 5 (multi-backend check): run the clean spec lifecycle across `repository`, `companion`, and `home` record placements verifying zero reliance on private runtime caches and confirming companion provenance remains readable with zero session IDs after deleting the run directory (`AC-71`, `AC-105`).
   - Depends on: E-01
-  - Expected outcome: `tests/test_synth_e2e.py` proves all twelve code children interoperate cleanly end to end through the real CLI.
+  - Expected outcome: `tests/test_synth_e2e.py` proves all twelve code children interoperate cleanly end to end through the real CLI with zero code-pinning assertions.
   - Execution state: pending
 
 ### Task group 3: Whole-Set validation and path-scoped commit
 
-- [ ] E-03 Run whole-Set tests, documentation checks, type checks, metadata/plan/research checks, leak sanitizer, and commit path-scoped.
-  1. Run all Set `awsynth` tests: `python3 -m pytest -o addopts="" -q -n auto tests/test_synth_*.py tests/test_cli_quality_gates.py tests/test_runner_profiles.py tests/test_research_index.py`.
-  2. Run `python3 -m mypy agent_workflows/synth_*.py agent_workflows/artifact_naming.py agent_workflows/research_contract.py agent_workflows/runner_profiles.py agent_workflows/artifact_meta.py`.
-  3. Run bare `python3 -m pytest`, `aw check meta`, `aw check plans`, `aw check prompts --all`, `aw research index --check`, `aw check docs` (or repo docs/dash check), and `aw sanitize --agent`.
+- [ ] E-03 Run whole-Set tests, documentation and prose-dash checks, type checks, metadata/plan/research checks, leak sanitizer, and commit path-scoped.
+  1. Run all Set `awsynth` and CLI/docs conformance tests: `python3 -m pytest -o addopts="" -q -n auto tests/test_synth_*.py tests/test_cli_quality_gates.py tests/test_command_surface_declarations.py tests/test_conformance_matrix_structure.py tests/test_agent_surface_conformance.py tests/test_exit_contract_conformance.py tests/test_docs_check.py tests/test_runner_profiles.py tests/test_research_index.py`.
+  2. Run `python3 -m mypy agent_workflows/synth_*.py agent_workflows/artifact_naming.py agent_workflows/research_contract.py agent_workflows/research_cmd.py agent_workflows/research_refs.py agent_workflows/research_index.py agent_workflows/model_vocab.py agent_workflows/runner_profiles.py agent_workflows/specs.py agent_workflows/status_set.py agent_workflows/artifact_audit.py agent_workflows/run_viewer.py agent_workflows/artifact_meta.py agent_workflows/meta_cli.py agent_workflows/reviews.py agent_workflows/cli.py agent_workflows/command_surface.py agent_workflows/completion.py`.
+  3. Run bare `python3 -m pytest`, `aw check meta`, `aw check plans`, `aw check prompts --all`, `aw research index --check`, `agent_workflows/prose_dash.py::find_prose_dashes` / `agent_workflows/docs_check.py::check_no_unicode_dashes` over `docs/synth.md`, `docs/runner-profiles.md`, `.aw/records/research/README.md`, and `CHANGELOG.md`, and `aw sanitize --agent`.
   4. Verify `git diff --cached --name-only` and commit only declared scope paths plus this plan via `aw commit 43fuv-pec81 -- <paths>`.
   - Depends on: E-02
   - Expected outcome: Every Set test, full test suite, type check, docs/dash check, metadata check, and sanitizer passes cleanly, and one path-scoped commit lands.
@@ -50,26 +51,28 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Project conventions discovered (Step 0)
 
-- User-facing documentation (`docs/*.md`, `CHANGELOG.md`) must contain zero em or en dashes (`prose_dash.py` and `GEMINI.md` rule 3).
-- `tests/test_cli_quality_gates.py` and `docs_check.py` verify CLI help, command declarations, and documentation consistency across the repository.
+- User-facing documentation (`docs/*.md`, `CHANGELOG.md`, `.aw/records/research/README.md`) must contain zero em or en dashes (`agent_workflows/prose_dash.py::find_prose_dashes`, `agent_workflows/docs_check.py::check_no_unicode_dashes`, and `GEMINI.md` rule 3).
+- `tests/test_docs_check.py` runs `agent_workflows/docs_check.py::check_docs_dir` across `docs/` checking zero Unicode dashes, zero broken internal Markdown links, and zero unknown `aw` subcommand references (there is no `aw check docs` CLI verb); `tests/test_cli_quality_gates.py` and `tests/test_command_surface_declarations.py` verify CLI help and command declarations.
+- `CHANGELOG.md` tracks 2.x changes under the existing `## 2.0.0 (pending)` heading.
 
 ## Findings
 
 | Id | Evidence | Finding |
 | --- | --- | --- |
-| F-01 | `37jip-mej96` Section 11 item 12 | Grouping `docs/synth.md`, `docs/runner-profiles.md`, `.aw/records/research/README.md`, `CHANGELOG.md`, and whole-Set E2E validation into the terminal child ensures docs reflect the final shipped behavior and whole-Set validation runs after all 12 code children land. |
+| F-01 | `37jip-mej96` Section 11 item 12 | Grouping `docs/synth.md`, `docs/runner-profiles.md`, `.aw/records/research/README.md`, `CHANGELOG.md`, and whole-Set E2E validation into the terminal child ensures docs reflect the final shipped behavior and whole-Set validation runs after all twelve code children land. |
+| F-02 | `agent_workflows/docs_check.py::check_docs_dir`, `agent_workflows/prose_dash.py::find_prose_dashes`, and `tests/test_docs_check.py` | There is no `aw check docs` CLI verb; documentation integrity and zero-dash verification are enforced by `tests/test_docs_check.py` (`docs_check.check_docs_dir`) and `prose_dash.find_prose_dashes` / `docs_check.check_no_unicode_dashes` across all edited Markdown files. |
 
 ## Proposed changes (ordered, validatable)
 
-1. `E-01`: Write `docs/synth.md` and update `docs/runner-profiles.md`, `.aw/records/research/README.md`, and `CHANGELOG.md`.
-2. `E-02`: Create `tests/test_synth_e2e.py` exercising full CLI spec, research, gate, recovery, traceability, and multi-backend scenarios.
-3. `E-03`: Run whole-Set validation, full pytest suite, mypy, repo checks, and leak sanitizer, and commit path-scoped.
+1. `E-01`: Write `docs/synth.md` and update `docs/runner-profiles.md`, `.aw/records/research/README.md`, and `CHANGELOG.md` under `## 2.0.0 (pending)`.
+2. `E-02`: Create `tests/test_synth_e2e.py` exercising full CLI spec, research, gate, `SIGINT`/external-`--returns` recovery, traceability, and multi-backend scenarios.
+3. `E-03`: Run whole-Set validation, full pytest suite, mypy across all touched modules, `tests/test_docs_check.py` + `prose_dash` checks, `aw check meta`/`plans`/`prompts`, `aw research index --check`, and `aw sanitize --agent`, and commit path-scoped.
 
 ```mermaid
 flowchart LR
     Code["Orders 01-12 executed"] --> Docs["Write docs/synth.md + update runner-profiles, research README, CHANGELOG"]
-    Docs --> E2E["Create tests/test_synth_e2e.py (spec, research, gates, 3 backends)"]
-    E2E --> Gate["Run full pytest, mypy, aw check meta/plans/prompts/docs, aw sanitize"]
+    Docs --> E2E["Create tests/test_synth_e2e.py (spec, research, gates, recovery, 3 backends)"]
+    E2E --> Gate["Run full pytest, mypy, test_docs_check + prose_dash, aw check meta/plans/prompts, aw sanitize"]
     Gate --> Commit["aw commit 43fuv-pec81"]
 ```
 
@@ -79,18 +82,18 @@ flowchart LR
 
 ## Scope check
 
-- Over-scope: none. Only the four documentation/changelog files and `tests/test_synth_e2e.py` are in scope.
+- Over-scope: none. Only `docs/synth.md`, `docs/runner-profiles.md`, `.aw/records/research/README.md`, `CHANGELOG.md`, and `tests/test_synth_e2e.py` are in scope.
 - Under-scope: none.
 
 ## Required tests / validation
 
-- `python3 -m pytest -o addopts="" -q -n auto tests/test_synth_*.py tests/test_cli_quality_gates.py` (`V-02`, `V-03`).
-- `python3 -m mypy agent_workflows/synth_*.py` (`V-03`).
-- Bare `python3 -m pytest`, `aw check meta`, `aw check plans`, `aw check prompts --all`, `aw research index --check`, and `aw sanitize --agent` (`V-03`).
+- `python3 -m pytest -o addopts="" -q -n auto tests/test_synth_*.py tests/test_cli_quality_gates.py tests/test_command_surface_declarations.py tests/test_conformance_matrix_structure.py tests/test_agent_surface_conformance.py tests/test_exit_contract_conformance.py tests/test_docs_check.py tests/test_runner_profiles.py tests/test_research_index.py` (`V-01` through `V-03`).
+- `python3 -m mypy` across `agent_workflows/synth_*.py` and all Set `awsynth` edited modules (`V-03`).
+- Bare `python3 -m pytest`, `aw check meta`, `aw check plans`, `aw check prompts --all`, `aw research index --check`, `prose_dash.find_prose_dashes` / `docs_check.check_no_unicode_dashes` on all four documentation files, and `aw sanitize --agent` (`V-01`, `V-03`).
 
 ## Spec / documentation sync
 
-- Synchronizes `docs/synth.md`, `docs/runner-profiles.md`, `.aw/records/research/README.md`, and `CHANGELOG.md` with specification `37jip-mej96` and executes final whole-Set verification.
+- Synchronizes `docs/synth.md`, `docs/runner-profiles.md`, `.aw/records/research/README.md`, and `CHANGELOG.md` with specification `37jip-mej96` (`R-11`, `R-14`, `R-72`, `R-74`, `R-90`..`R-92`, `R-97`, `R-130`) and executes final whole-Set verification across all twelve code children.
 
 ## Open questions
 
@@ -101,17 +104,17 @@ None.
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste prose-dash check output confirming zero em or en dashes in `docs/synth.md`, `docs/runner-profiles.md`, and `CHANGELOG.md`, plus `git diff --stat` confirming all four documentation files were updated cleanly.
+  - Required evidence: paste pytest output from `tests/test_docs_check.py` (`docs_check.check_docs_dir`), output of `python3 -c` running `agent_workflows/prose_dash.py::find_prose_dashes` across `docs/synth.md`, `docs/runner-profiles.md`, `.aw/records/research/README.md`, and `CHANGELOG.md` confirming zero em or en dashes, plus `git diff --stat` confirming all four documentation files were updated cleanly.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste pytest output from `tests/test_synth_e2e.py` confirming all four CLI end-to-end scenarios pass, including provenance link walking (`37jip-mej96 AC-58`), all three storage backends (`37jip-mej96 AC-105`), and CLI help/declarations (`37jip-mej96 AC-107`).
+  - Required evidence: paste pytest output from `tests/test_synth_e2e.py` confirming all five CLI end-to-end scenarios pass, including `--gates each` (`37jip-mej96 AC-102`), `aw attention` `active` -> `done` (`37jip-mej96 AC-51c`), MS refinement review events (`37jip-mej96 AC-106`), worktree cleanup (`37jip-mej96 AC-44c`), provenance link walking (`37jip-mej96 AC-58`), `aw.agent/v1` and `--explicit`/`--export-config` (`37jip-mej96 AC-53`, `37jip-mej96 AC-59`), research clean/limitations exit codes (`37jip-mej96 AC-56`, `37jip-mej96 AC-94`), `SIGINT` -> `resume` and `--prepare-only` -> `import --returns` -> `resume` (`37jip-mej96 AC-4`, `37jip-mej96 AC-8`, `37jip-mej96 AC-104`), all three storage backends with post-delete companion provenance (`37jip-mej96 AC-71`, `37jip-mej96 AC-105`), and CLI help/epilogs (`37jip-mej96 AC-107`).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: paste final summary lines of `tests/test_synth_*.py`, `python3 -m mypy`, bare `python3 -m pytest`, `aw check meta`, `aw check plans`, `aw check prompts --all`, `aw research index --check`, `aw sanitize --agent`, and `git diff --cached --name-only` recorded before `aw commit 43fuv-pec81`.
+  - Required evidence: paste final summary lines of the targeted pytest run (`tests/test_synth_*.py` plus CLI/docs conformance suites), `python3 -m mypy` across all Set `awsynth` edited modules, bare `python3 -m pytest`, `aw check meta`, `aw check plans`, `aw check prompts --all`, `aw research index --check`, `aw sanitize --agent`, and `git diff --cached --name-only` recorded before `aw commit 43fuv-pec81`.
   - Observed evidence:
   - Result: pending
 
@@ -120,4 +123,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execute only after human approval (`Status: approved`) or an authorized automated clear (`Status: auto-approved`) and after prerequisite child `12boz-zix68` reaches `executed`. Scope fence (declared `scope_paths`, inspect with `aw show 43fuv-pec81`): `docs/synth.md`, `docs/runner-profiles.md`, `.aw/records/research/README.md`, `CHANGELOG.md`, `tests/test_synth_e2e.py`, plus this plan; do not expand scope casually. This plan has no blocking open questions. Paste actual command output for every `V-*` item; never claim that an unrun check passed. Commit only this plan's changed files through `aw commit 43fuv-pec81 -- <paths>`; never push without an explicit human instruction. Lifecycle transition: when running as an isolated runner worker (`AW_EXECUTION_ROLE=worker`), fill the `E-*` and `V-*` items, commit, and leave finalization to the runner. When running standalone, after `aw ipd lint --phase pre-transition` conforms and every `V-*` reads `pass`, run `aw ipd finalize 43fuv-pec81 --actor <agent/model> --message "<summary>" --apply`; never hand-run `git mv` to `executed/`.
+Execute only after human approval (`Status: approved`) or an authorized automated clear (`Status: auto-approved`) and after prerequisite child `12boz-zix68` (which brings in transitive prerequisites `58xac-woj13`, `67ras-gic15`, `32wis-suh39`, `28quq-num96`, `38cay-zon70`, `80kev-sec91`, `99bog-fut54`, `32fir-xak20`, `46cap-zar80`, `18piz-mus56`, and `95wan-xax29`) reaches `executed`. Scope fence (declared `scope_paths`, inspect with `aw show 43fuv-pec81`): `docs/synth.md`, `docs/runner-profiles.md`, `.aw/records/research/README.md`, `CHANGELOG.md`, `tests/test_synth_e2e.py`, plus this plan; justify any out-of-scope edit with `--scope-reason` and any declared-but-unmodified path with `--scope-ack` on `aw ipd finalize`. This plan has no blocking open questions. Paste actual command output for every `V-*` item; never claim that an unrun check passed. Commit only this plan's changed files through `aw commit 43fuv-pec81 -- <paths>`; never push without an explicit human instruction. Lifecycle transition: when running as an isolated runner worker (`AW_EXECUTION_ROLE=worker`), fill the `E-*` and `V-*` items, commit, and leave finalization to the runner. When running standalone, after `aw ipd lint --phase pre-transition` conforms and every `V-*` reads `pass`, run `aw ipd finalize 43fuv-pec81 --actor <agent/model> --message "<summary>" --apply`; never hand-run `git mv` to `executed/`.
