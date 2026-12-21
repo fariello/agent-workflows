@@ -437,7 +437,21 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     `aw sanitize --agent`:
     `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12348,"findings":0,"evidence":["leak-scan"],"next":null}`
     `git diff --cached --name-only` taken before `aw commit 50zuw-hom86`: `(empty - zero unrelated staged paths)`
-    Post-commit `git show --stat HEAD`: recorded in follow-up evidence commit below.
+    `git show --stat HEAD` after `aw commit 50zuw-hom86` (`5eb25cfcc02ca65e8e467e103e13782bed9f950b`):
+    ```text
+    commit 5eb25cfcc02ca65e8e467e103e13782bed9f950b (HEAD -> aw/lane/50zuw-hom86)
+        feat(revrecover): define and test manual recovery procedure for rejected plan reviews (50zuw-hom86)
+
+     ...manual-recovery-procedure-for-a-rejected.ipd.md | 205 +++++++-
+     .aw/system/workflows/drain/drain.md                |   5 +-
+     .aw/system/workflows/plan-review/README.md         |  10 +-
+     .../plan-review/rejected-plan-recovery.md          | 137 ++++++
+     .../workflows/plan-review/steps/_findings.md       |   5 +-
+     .../workflows/plan-review/steps/s7-finalize.md     |   3 +-
+     CHANGELOG.md                                       |   2 +
+     tests/test_rejected_review_recovery.py             | 537 +++++++++++++++++++++
+     8 files changed, 876 insertions(+), 28 deletions(-)
+    ```
   - Result: pass
 
 ## Approval and execution gate
