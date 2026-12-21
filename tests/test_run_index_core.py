@@ -15,7 +15,9 @@ import pytest
 
 from agent_workflows import artifact_meta as meta
 from agent_workflows import platform_lock
+from agent_workflows import project_context
 from agent_workflows import run_index
+from agent_workflows import runner_shared
 
 pytestmark = pytest.mark.core
 
@@ -1083,5 +1085,283 @@ def test_freshness_live_lock_deletion_root_switch_version_bump_and_isolation(
             "SELECT source_fingerprint FROM runs WHERE run_id = ?", (run_id,)
         ).fetchone()[0]
         assert fp_after_bump != fp_before_bump
+    finally:
+        conn.close()
+
+
+def _seed_structured_run(runs_root: Path, run_id: str, repo: Path) -> Path:
+    """Create one terminal run directory with 11 regular files across subdirectories."""
+    run_dir = runs_root / run_id
+    _write_json(
+        run_dir / "state.json",
+        _make_state(
+            run_id,
+            repo,
+            queue=[
+                {
+                    "position": 1,
+                    "id6": "87nuf-yiz96",
+                    "action": "execute",
+                    "status": "executed",
+                    "attempts": [{"number": 1, "disposition": "executed"}],
+                }
+            ],
+        ),
+    )
+    _write_json(run_dir / "manifest.json", {"run_id": run_id})
+    (run_dir / "events.jsonl").write_text(
+        json.dumps(
+            {
+                "at": "2026-12-19T10:01:00Z",
+                "event": "attempt-started",
+                "id6": "87nuf-yiz96",
+                "position": 1,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    (run_dir / "telemetry.jsonl").write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "run_id": run_id,
+                "execution_id": "exec-01",
+                "event_kind": "start",
+                "phase": "execute",
+                "position": 1,
+                "attempt": 1,
+                "wall_timestamp": "2026-12-19T10:01:00Z",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    _write_json(
+        run_dir / "outcomes" / "01-87nuf-yiz96-attempt-1.json",
+        {
+            "run_id": run_id,
+            "position": 1,
+            "attempt": 1,
+            "disposition": "executed",
+        },
+    )
+    _write_json(
+        run_dir / "questions" / "q1.json",
+        {
+            "question_id": "q1",
+            "run_id": run_id,
+            "position": 1,
+            "status": "answered",
+        },
+    )
+    _write_json(
+        run_dir / "answers" / "q1.json",
+        {
+            "question_id": "q1",
+            "run_id": run_id,
+            "answered_at": "2026-12-19T10:02:00Z",
+        },
+    )
+    _write_json(
+        run_dir / "collections" / "01-87nuf-yiz96-attempt-1.json",
+        {"status": "complete", "files_copied": 1},
+    )
+    prompt_p = run_dir / "prompts" / "01-87nuf-yiz96.md"
+    prompt_p.parent.mkdir(parents=True, exist_ok=True)
+    prompt_p.write_text("prompt body\n", encoding="utf-8")
+    session_p = run_dir / "sessions" / "01-87nuf-yiz96-attempt-1.jsonl"
+    session_p.parent.mkdir(parents=True, exist_ok=True)
+    session_p.write_text('{"type":"step"}\n', encoding="utf-8")
+    lane_report_p = (
+        run_dir / "lane-reports" / "01-87nuf-yiz96-attempt-1-execution-report.md"
+    )
+    lane_report_p.parent.mkdir(parents=True, exist_ok=True)
+    lane_report_p.write_text("# Lane Report\n", encoding="utf-8")
+    return run_dir
+
+
+def test_constant_resolve_project_context_calls_across_refresh_and_walks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, runs_root, _state_root, conn = _init_repo_and_cache(tmp_path)
+    try:
+        run_dirs = [
+            _seed_structured_run(
+                runs_root, f"run-20261219T16{idx:02d}00Z-{idx + 1}", repo
+            )
+            for idx in range(25)
+        ]
+        custom_runs_root = tmp_path / "custom_runs_box"
+        for idx in range(3):
+            _seed_structured_run(
+                custom_runs_root, f"run-20261219T17{idx:02d}00Z-{idx + 1}", repo
+            )
+        empty_runs_root = tmp_path / "empty_runs_box"
+        empty_runs_root.mkdir()
+
+        call_count = 0
+        orig_resolve = project_context.resolve_project_context
+
+        def _counting_resolve(*args: Any, **kwargs: Any) -> Any:
+            nonlocal call_count
+            call_count += 1
+            return orig_resolve(*args, **kwargs)
+
+        monkeypatch.setattr(
+            project_context, "resolve_project_context", _counting_resolve
+        )
+
+        # 1. Cold refresh across 25 runs (11 files each): <= 1 project-context lookup.
+        call_count = 0
+        cold = run_index.refresh_run_index(conn, repo)
+        assert len(cold.refreshed_runs) == 25
+        assert cold.incomplete_runs == ()
+        assert call_count <= 1
+
+        # 2. Warm no-op refresh across 25 runs: <= 1 project-context lookup.
+        call_count = 0
+        warm = run_index.refresh_run_index(conn, repo)
+        assert len(warm.skipped_runs) == 25
+        assert warm.refreshed_runs == ()
+        assert warm.incomplete_runs == ()
+        assert call_count <= 1
+
+        # 3. Cold and warm refresh against a custom runs_root: <= 1 each.
+        call_count = 0
+        custom_cold = run_index.refresh_run_index(
+            conn, repo, runs_root=custom_runs_root
+        )
+        assert len(custom_cold.refreshed_runs) == 3
+        assert custom_cold.incomplete_runs == ()
+        assert call_count <= 1
+
+        call_count = 0
+        custom_warm = run_index.refresh_run_index(
+            conn, repo, runs_root=custom_runs_root
+        )
+        assert len(custom_warm.skipped_runs) == 3
+        assert custom_warm.refreshed_runs == ()
+        assert custom_warm.incomplete_runs == ()
+        assert call_count <= 1
+
+        # 4. Standalone walk helpers each trigger <= 1 lookup (and empty discovery triggers 0).
+        call_count = 0
+        discovered = run_index.discover_run_dirs(runs_root, repo_root=repo)
+        assert len(discovered) == 25
+        assert call_count <= 1
+
+        call_count = 0
+        relevant = run_index.run_index_relevant_files(run_dirs[0], repo_root=repo)
+        assert len(relevant) == 11
+        assert call_count <= 1
+
+        call_count = 0
+        fp = run_index.compute_source_fingerprint(run_dirs[0], repo_root=repo)
+        assert fp.startswith("sha256:")
+        assert call_count <= 1
+
+        call_count = 0
+        assert run_index.discover_run_dirs(empty_runs_root, repo_root=repo) == []
+        assert call_count == 0
+    finally:
+        conn.close()
+
+
+def test_cached_analytics_roots_preserve_exclusion_and_sibling_files(
+    tmp_path: Path,
+) -> None:
+    repo, runs_root, _state_root, conn = _init_repo_and_cache(tmp_path)
+    try:
+        # 1. Canonical runs_root: nested analytics/, symlinked subdir into snapshots,
+        #    and sibling analytics* paths inside a run directory.
+        canonical_snap = runner_shared.analytics_snapshots_dir(repo) / "snap-run-1"
+        _write_json(
+            canonical_snap / "state.json",
+            _make_state("snap-run-1", repo),
+        )
+        (canonical_snap / "leaked.md").write_text("do not index\n", encoding="utf-8")
+
+        run_id = "run-20261219T180000Z-1"
+        run_dir = _seed_structured_run(runs_root, run_id, repo)
+        nested_analytics = run_dir / "analytics" / "cache" / "secret.md"
+        nested_analytics.parent.mkdir(parents=True, exist_ok=True)
+        nested_analytics.write_text("nested analytics secret\n", encoding="utf-8")
+        (run_dir / "linked_snapshot").symlink_to(canonical_snap)
+
+        sibling_dir_file = run_dir / "analytics_backup" / "note.md"
+        sibling_dir_file.parent.mkdir(parents=True, exist_ok=True)
+        sibling_dir_file.write_text("keep backup note\n", encoding="utf-8")
+        sibling_file = run_dir / "analytics.json"
+        sibling_file.write_text('{"keep": true}\n', encoding="utf-8")
+
+        rel_paths = {
+            p.relative_to(run_dir).as_posix()
+            for p in run_index.run_index_relevant_files(run_dir, repo_root=repo)
+        }
+        assert "analytics/cache/secret.md" not in rel_paths
+        assert "linked_snapshot/state.json" not in rel_paths
+        assert "linked_snapshot/leaked.md" not in rel_paths
+        assert "analytics_backup/note.md" in rel_paths
+        assert "analytics.json" in rel_paths
+
+        res_canon = run_index.refresh_run_index(conn, repo)
+        assert res_canon.runs_indexed == 1
+        assert res_canon.incomplete_runs == ()
+        indexed_files = {
+            row[0]
+            for row in conn.execute(
+                "SELECT rel_path FROM run_files WHERE run_id = ?", (run_id,)
+            ).fetchall()
+        }
+        assert "analytics/cache/secret.md" not in indexed_files
+        assert "linked_snapshot/leaked.md" not in indexed_files
+        assert "analytics_backup/note.md" in indexed_files
+        assert "analytics.json" in indexed_files
+
+        # 2. Custom runs_root (not named 'runs'): symlinked subdir into <custom>/analytics/snapshots
+        #    is pruned while sibling analytics* files remain indexed.
+        custom_root = tmp_path / "custom_box"
+        custom_snap = custom_root / "analytics" / "snapshots" / "snap-custom-1"
+        custom_snap.mkdir(parents=True)
+        (custom_snap / "leaked_custom.md").write_text(
+            "custom analytics secret\n", encoding="utf-8"
+        )
+        custom_run_id = "run-20261219T180100Z-2"
+        custom_run_dir = _seed_structured_run(custom_root, custom_run_id, repo)
+        (custom_run_dir / "linked_custom_snap").symlink_to(custom_snap)
+        custom_sibling = custom_run_dir / "analytics_backup" / "note.md"
+        custom_sibling.parent.mkdir(parents=True, exist_ok=True)
+        custom_sibling.write_text("keep custom backup\n", encoding="utf-8")
+        (custom_run_dir / "analytics.json").write_text(
+            '{"keep": true}\n', encoding="utf-8"
+        )
+
+        res_custom = run_index.refresh_run_index(conn, repo, runs_root=custom_root)
+        assert res_custom.runs_indexed == 1
+        assert res_custom.incomplete_runs == ()
+        custom_indexed_files = {
+            row[0]
+            for row in conn.execute(
+                "SELECT rel_path FROM run_files WHERE run_id = ?", (custom_run_id,)
+            ).fetchall()
+        }
+        assert "linked_custom_snap/leaked_custom.md" not in custom_indexed_files
+        assert "analytics_backup/note.md" in custom_indexed_files
+        assert "analytics.json" in custom_indexed_files
+
+        # 3. Symlinked run_dir passed directly to run_index_relevant_files whose target lies
+        #    inside analytics/ returns [].
+        symlink_run_dir = tmp_path / "run_dir_symlink_into_analytics"
+        symlink_run_dir.symlink_to(canonical_snap)
+        assert run_index.run_index_relevant_files(symlink_run_dir, repo_root=repo) == []
+
+        # 4. runs_root pointed directly at canonical analytics_snapshots_dir discovers zero runs.
+        snap_root = runner_shared.analytics_snapshots_dir(repo)
+        assert run_index.discover_run_dirs(snap_root, repo_root=repo) == []
+        res_snaps = run_index.refresh_run_index(conn, repo, runs_root=snap_root)
+        assert res_snaps.runs_indexed == 0
+        assert res_snaps.coverage_status == "unknown"
+        assert res_snaps.incomplete_runs == ()
     finally:
         conn.close()

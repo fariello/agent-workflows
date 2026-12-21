@@ -2116,6 +2116,139 @@ class CanonicalRunsRootTests(unittest.TestCase):
                 )
             )
 
+    def test_resolve_analytics_roots_and_cached_containment_parity(self):
+        from agent_workflows import project_context
+
+        with tempfile.TemporaryDirectory() as td:
+            base = pathlib.Path(td)
+            repo = base / "repo"
+            cfg_dir = repo / ".aw" / "config"
+            cfg_dir.mkdir(parents=True)
+            (cfg_dir / "project.json").write_text(
+                json.dumps({"schema_version": 2, "records_backend": "repository"}),
+                encoding="utf-8",
+            )
+
+            s_root = runner_shared.state_root(repo)
+            snap_dir = runner_shared.analytics_snapshots_dir(repo) / "run-1"
+            snap_dir.mkdir(parents=True)
+            outside_link = repo / "symlink_to_snapshot"
+            outside_link.symlink_to(snap_dir)
+
+            structural_inside = base / "other_tree" / "runs" / "analytics" / "cache"
+            structural_outside = base / "other_tree" / "runs" / "run-1"
+
+            test_cases = [
+                (runner_shared.analytics_root(repo), True),
+                (runner_shared.analytics_cache_dir(repo), True),
+                (snap_dir, True),
+                (runner_shared.analytics_exports_dir(repo) / "summary.json", True),
+                (s_root / "run-1", False),
+                (outside_link, True),
+                (s_root / "run-1" / ".." / "analytics" / "cache", True),
+                (runner_shared.analytics_root(repo) / ".." / "run-1", False),
+                (s_root / "analytics_backup", False),
+                (s_root / "analytics-backup", False),
+                (s_root / "analytics.json", False),
+                (s_root / "analytics-extra" / "run-1", False),
+                (repo / ".aw" / "runs" / "analytics" / "cache", True),
+                (repo / ".agents" / "runs" / "analytics" / "snapshots" / "run-1", True),
+                (repo / ".aw" / "runs" / "run-1", False),
+                (repo / ".agents" / "runs" / "run-1", False),
+                (structural_inside, True),
+                (structural_outside, False),
+            ]
+
+            roots = runner_shared.resolve_analytics_roots(repo)
+            self.assertEqual(len(roots), len(set(roots)))
+
+            for candidate, expected in test_cases:
+                uncached = runner_shared.path_is_within_analytics(candidate, repo)
+                self.assertIs(uncached, expected, f"uncached mismatch for {candidate}")
+                cached = runner_shared.path_is_within_analytics(
+                    candidate, repo, analytics_roots=roots
+                )
+                self.assertIs(cached, uncached, f"cached mismatch for {candidate}")
+
+            # Verify repo=None parity using resolve_analytics_roots(None, reference_path=...)
+            none_cases = [
+                runner_shared.analytics_root(repo),
+                s_root / "run-1",
+                outside_link,
+                repo / ".aw" / "runs" / "analytics" / "cache",
+                repo / ".agents" / "runs" / "run-1",
+                structural_inside,
+                structural_outside,
+            ]
+            for candidate in none_cases:
+                uncached_none = runner_shared.path_is_within_analytics(candidate)
+                none_roots = runner_shared.resolve_analytics_roots(
+                    None, reference_path=candidate
+                )
+                cached_none = runner_shared.path_is_within_analytics(
+                    candidate, analytics_roots=none_roots
+                )
+                self.assertIs(
+                    cached_none,
+                    uncached_none,
+                    f"repo=None mismatch for {candidate}",
+                )
+
+            # Verify zero resolve_project_context calls when analytics_roots or
+            # resolved_state_root is supplied.
+            with mock.patch.object(
+                project_context,
+                "resolve_project_context",
+                wraps=project_context.resolve_project_context,
+            ) as spy:
+                for candidate, expected in test_cases:
+                    self.assertIs(
+                        runner_shared.path_is_within_analytics(
+                            candidate, repo, analytics_roots=roots
+                        ),
+                        expected,
+                    )
+                    resolved_candidate = candidate.expanduser().resolve()
+                    self.assertIs(
+                        runner_shared.path_is_within_analytics(
+                            resolved_candidate,
+                            repo,
+                            analytics_roots=roots,
+                            path_is_resolved=True,
+                        ),
+                        expected,
+                    )
+                self.assertEqual(spy.call_count, 0)
+
+                # Explicit empty sequence must not fall back to disk resolution,
+                # while keeping the structural .../runs/analytics/... fallback intact.
+                self.assertTrue(
+                    runner_shared.path_is_within_analytics(
+                        structural_inside, repo, analytics_roots=()
+                    )
+                )
+                self.assertFalse(
+                    runner_shared.path_is_within_analytics(
+                        structural_outside, repo, analytics_roots=()
+                    )
+                )
+                self.assertFalse(
+                    runner_shared.path_is_within_analytics(
+                        base / "custom_box" / "analytics" / "cache",
+                        repo,
+                        analytics_roots=(),
+                    )
+                )
+                self.assertEqual(spy.call_count, 0)
+
+                # Passing resolved_state_root matches resolve_analytics_roots(repo)
+                # with zero additional resolve_project_context calls.
+                from_state = runner_shared.resolve_analytics_roots(
+                    repo, resolved_state_root=s_root
+                )
+                self.assertEqual(from_state, roots)
+                self.assertEqual(spy.call_count, 0)
+
     def test_state_root_and_analytics_resolution_is_pure_and_creates_no_directories(
         self,
     ):
@@ -2128,6 +2261,7 @@ class CanonicalRunsRootTests(unittest.TestCase):
             _ = runner_shared.analytics_cache_dir(repo)
             _ = runner_shared.analytics_snapshots_dir(repo)
             _ = runner_shared.analytics_exports_dir(repo)
+            _ = runner_shared.resolve_analytics_roots(repo)
             _ = runner_shared.path_is_within_analytics(
                 repo / ".aw" / "records" / "runs" / "analytics" / "test", repo
             )

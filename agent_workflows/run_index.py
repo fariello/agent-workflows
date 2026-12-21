@@ -1165,10 +1165,17 @@ def format_runs_root(resolved_runs_root: Path, repo_root: Path | str) -> str:
         return str(resolved_runs_root)
 
 
-def _is_analytics_entry(path: Path, repo_root: Path | str | None = None) -> bool:
+def _is_analytics_entry(
+    path: Path,
+    repo_root: Path | str | None = None,
+    *,
+    analytics_roots: Sequence[Path] | None = None,
+) -> bool:
     if path.name == runner_shared.ANALYTICS_DIRNAME:
         return True
-    if runner_shared.path_is_within_analytics(path, repo_root):
+    if runner_shared.path_is_within_analytics(
+        path, repo_root, analytics_roots=analytics_roots
+    ):
         return True
     return False
 
@@ -1176,6 +1183,8 @@ def _is_analytics_entry(path: Path, repo_root: Path | str | None = None) -> bool
 def discover_run_dirs(
     runs_root: Path | str,
     repo_root: Path | str | None = None,
+    *,
+    analytics_roots: Sequence[Path] | None = None,
 ) -> list[Path]:
     """Discover direct child run directories under ``runs_root`` read-only.
 
@@ -1192,6 +1201,7 @@ def discover_run_dirs(
     if not stat.S_ISDIR(root_st.st_mode):
         return []
 
+    resolved_analytics_roots: Sequence[Path] | None = analytics_roots
     discovered: list[Path] = []
     for child in sorted(root.iterdir(), key=lambda p: p.name):
         try:
@@ -1200,7 +1210,15 @@ def discover_run_dirs(
             continue
         if not stat.S_ISDIR(child_st.st_mode):
             continue
-        if _is_analytics_entry(child, repo_root):
+        if child.name == runner_shared.ANALYTICS_DIRNAME:
+            continue
+        if resolved_analytics_roots is None:
+            resolved_analytics_roots = runner_shared.resolve_analytics_roots(
+                repo_root, reference_path=root
+            )
+        if _is_analytics_entry(
+            child, repo_root, analytics_roots=resolved_analytics_roots
+        ):
             continue
         state_path = child / "state.json"
         try:
@@ -1220,6 +1238,7 @@ def run_index_relevant_files(
     run_dir: Path | str,
     *,
     repo_root: Path | str | None = None,
+    analytics_roots: Sequence[Path] | None = None,
 ) -> list[Path]:
     """Return every regular file inside *run_dir* relevant to the nine run tables.
 
@@ -1230,6 +1249,11 @@ def run_index_relevant_files(
     ignoring ``driver.lock`` and anything within ``analytics/``.
     """
     base = Path(run_dir)
+    roots: tuple[Path, ...] = (
+        tuple(analytics_roots)
+        if analytics_roots is not None
+        else runner_shared.resolve_analytics_roots(repo_root, reference_path=base)
+    )
     found: list[Path] = []
 
     def _onerror(exc: OSError) -> None:
@@ -1239,13 +1263,25 @@ def run_index_relevant_files(
         base, topdown=True, onerror=_onerror, followlinks=False
     ):
         cur_dir = Path(dirpath)
+        cur_dir_resolved = cur_dir.resolve()
+        if runner_shared.path_is_within_analytics(
+            cur_dir_resolved,
+            repo_root,
+            analytics_roots=roots,
+            path_is_resolved=True,
+        ):
+            dirnames[:] = []
+            continue
+
         # Prune analytics subtrees deterministically in place so we never descend.
         kept_dirs: list[str] = []
         for dname in sorted(dirnames):
             sub = cur_dir / dname
             if (
                 dname == runner_shared.ANALYTICS_DIRNAME
-                or runner_shared.path_is_within_analytics(sub, repo_root)
+                or runner_shared.path_is_within_analytics(
+                    sub, repo_root, analytics_roots=roots
+                )
             ):
                 continue
             kept_dirs.append(dname)
@@ -1258,7 +1294,12 @@ def run_index_relevant_files(
             st = fpath.lstat()
             if not stat.S_ISREG(st.st_mode):
                 continue
-            if runner_shared.path_is_within_analytics(fpath, repo_root):
+            if runner_shared.path_is_within_analytics(
+                cur_dir_resolved / fname,
+                repo_root,
+                analytics_roots=roots,
+                path_is_resolved=True,
+            ):
                 continue
             found.append(fpath)
 
@@ -1271,11 +1312,14 @@ def compute_source_fingerprint(
     *,
     run_reader_version: str = RUN_READER_VERSION,
     repo_root: Path | str | None = None,
+    analytics_roots: Sequence[Path] | None = None,
 ) -> str:
     """Compute a deterministic SHA-256 fingerprint across all run-index inputs."""
     base = Path(run_dir)
     members: list[dict[str, Any]] = []
-    for path in run_index_relevant_files(base, repo_root=repo_root):
+    for path in run_index_relevant_files(
+        base, repo_root=repo_root, analytics_roots=analytics_roots
+    ):
         st = path.stat()
         members.append(
             {
@@ -1846,9 +1890,12 @@ def _extract_run_file_rows(
     run_id: str,
     *,
     ctx: PrivacyContext,
+    analytics_roots: Sequence[Path] | None = None,
 ) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
-    for path in run_index_relevant_files(run_dir, repo_root=ctx.repo_root):
+    for path in run_index_relevant_files(
+        run_dir, repo_root=ctx.repo_root, analytics_roots=analytics_roots
+    ):
         rel = PurePosixPath(path.relative_to(run_dir).as_posix())
         if _is_structured_indexed_file(rel):
             continue
@@ -3710,6 +3757,20 @@ def refresh_run_index(
     """Refresh all nine run tables in *conn* incrementally and read-only on *runs_root*."""
     repo_p = Path(repo_root).expanduser().resolve()
     resolved_runs_root = resolve_runs_root(repo_p, runs_root=runs_root)
+    if runs_root is None:
+        analytics_roots = runner_shared.resolve_analytics_roots(
+            repo_p, resolved_state_root=resolved_runs_root
+        )
+    else:
+        base_roots = runner_shared.resolve_analytics_roots(repo_p)
+        custom_analytics = (
+            resolved_runs_root / runner_shared.ANALYTICS_DIRNAME
+        ).resolve()
+        analytics_roots = (
+            base_roots
+            if custom_analytics in base_roots
+            else (*base_roots, custom_analytics)
+        )
     runs_root_key = format_runs_root(resolved_runs_root, repo_p)
     privacy_ctx = build_privacy_context(repo_p, resolved_runs_root)
 
@@ -3746,7 +3807,9 @@ def refresh_run_index(
     deleted_runs: list[str] = []
 
     try:
-        discovered_dirs = discover_run_dirs(resolved_runs_root, repo_root=repo_p)
+        discovered_dirs = discover_run_dirs(
+            resolved_runs_root, repo_root=repo_p, analytics_roots=analytics_roots
+        )
     except OSError as exc:
         incomplete_runs.append(
             IncompleteRun(
@@ -3791,6 +3854,7 @@ def refresh_run_index(
                 run_dir,
                 run_reader_version=RUN_READER_VERSION,
                 repo_root=repo_p,
+                analytics_roots=analytics_roots,
             )
             prev = existing_map.get(run_id)
             if (
@@ -3819,7 +3883,9 @@ def refresh_run_index(
                 ctx=privacy_ctx,
             )
             event_rows = _extract_run_event_rows(run_dir, run_id, ctx=privacy_ctx)
-            file_rows = _extract_run_file_rows(run_dir, run_id, ctx=privacy_ctx)
+            file_rows = _extract_run_file_rows(
+                run_dir, run_id, ctx=privacy_ctx, analytics_roots=analytics_roots
+            )
             outcome_rows = _extract_run_outcomes(
                 run_dir,
                 run_id,

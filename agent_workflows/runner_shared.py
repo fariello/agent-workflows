@@ -551,45 +551,98 @@ def analytics_exports_dir(repo: Path | str | None = None) -> Path:
     return analytics_root(repo) / ANALYTICS_EXPORTS_SUBDIR
 
 
-def path_is_within_analytics(path: str | Path, repo: Path | str | None = None) -> bool:
-    """Pure containment predicate: True if `path` resolves inside a reserved analytics tree.
+def resolve_analytics_roots(
+    repo: Path | str | None = None,
+    *,
+    reference_path: Path | str | None = None,
+    resolved_state_root: Path | str | None = None,
+) -> tuple[Path, ...]:
+    """Resolve the deduplicated reserved analytics roots for containment checks.
 
-    Resolves symlinks and relative segments (e.g. `..`).
-    Checks canonical resolved runs root as well as legacy roots (.aw/runs, .agents/runs).
-    Returns False for sibling paths whose names merely start with 'analytics' (e.g. 'analytics_backup').
-    Pure and side-effect free: does NOT create any files or directories.
+    Pure and side-effect-free: creates no files or directories on disk.
+    When ``repo`` and ``resolved_state_root`` are both supplied, derives the
+    canonical analytics root from ``resolved_state_root`` instead of invoking
+    :func:`analytics_root` again.
     """
-    if not path:
-        return False
-
-    target_p = Path(path).expanduser().resolve()
-
-    repo_candidates: list[Path] = []
+    roots: list[Path] = []
     if repo is not None:
-        repo_candidates.append(Path(repo).expanduser().resolve())
+        r = Path(repo).expanduser().resolve()
+        if resolved_state_root is not None:
+            roots.append(
+                (
+                    Path(resolved_state_root).expanduser().resolve() / ANALYTICS_DIRNAME
+                ).resolve()
+            )
+        else:
+            try:
+                roots.append(analytics_root(r).resolve())
+            except Exception:
+                pass
+        roots.append((r / ".aw" / "runs" / ANALYTICS_DIRNAME).resolve())
+        roots.append((r / ".agents" / "runs" / ANALYTICS_DIRNAME).resolve())
     else:
-        try:
-            from agent_workflows.project_context import find_project_root
+        repo_candidates: list[Path] = []
+        if reference_path is not None:
+            try:
+                from agent_workflows.project_context import find_project_root
 
-            discovered = find_project_root(target_p)
-            if discovered:
-                repo_candidates.append(discovered.resolve())
-        except Exception:
-            pass
+                discovered = find_project_root(
+                    Path(reference_path).expanduser().resolve()
+                )
+                if discovered:
+                    repo_candidates.append(discovered.resolve())
+            except Exception:
+                pass
         cwd = Path.cwd().resolve()
         if cwd not in repo_candidates:
             repo_candidates.append(cwd)
 
-    analytics_roots: list[Path] = []
-    for r in repo_candidates:
-        try:
-            analytics_roots.append(analytics_root(r).resolve())
-        except Exception:
-            pass
-        analytics_roots.append((r / ".aw" / "runs" / ANALYTICS_DIRNAME).resolve())
-        analytics_roots.append((r / ".agents" / "runs" / ANALYTICS_DIRNAME).resolve())
+        for r in repo_candidates:
+            try:
+                roots.append(analytics_root(r).resolve())
+            except Exception:
+                pass
+            roots.append((r / ".aw" / "runs" / ANALYTICS_DIRNAME).resolve())
+            roots.append((r / ".agents" / "runs" / ANALYTICS_DIRNAME).resolve())
+        if resolved_state_root is not None:
+            roots.append(
+                (
+                    Path(resolved_state_root).expanduser().resolve() / ANALYTICS_DIRNAME
+                ).resolve()
+            )
 
-    for a_root in analytics_roots:
+    return tuple(dict.fromkeys(roots))
+
+
+def path_is_within_analytics(
+    path: str | Path,
+    repo: Path | str | None = None,
+    *,
+    analytics_roots: Sequence[Path] | None = None,
+    path_is_resolved: bool = False,
+) -> bool:
+    """Pure containment predicate: True if ``path`` resolves inside a reserved analytics tree.
+
+    Resolves symlinks and relative segments (for example ``..``) unless ``path_is_resolved=True``.
+    Checks canonical resolved runs roots as well as legacy roots (``.aw/runs``, ``.agents/runs``).
+    Returns False for sibling paths whose names merely start with ``analytics`` (for example
+    ``analytics_backup``). Pure and side-effect-free: creates no files or directories on disk.
+
+    Callers supplying ``analytics_roots`` must pass already-resolved ``Path`` objects (as returned
+    by :func:`resolve_analytics_roots`). Callers may pass ``path_is_resolved=True`` only when
+    ``path`` has already had symlinks and relative segments resolved.
+    """
+    if not path:
+        return False
+
+    target_p = Path(path) if path_is_resolved else Path(path).expanduser().resolve()
+    roots: Sequence[Path] = (
+        analytics_roots
+        if analytics_roots is not None
+        else resolve_analytics_roots(repo, reference_path=target_p)
+    )
+
+    for a_root in roots:
         try:
             target_p.relative_to(a_root)
             return True
@@ -597,7 +650,7 @@ def path_is_within_analytics(path: str | Path, repo: Path | str | None = None) -
             continue
 
     # Also structurally check if target_p has an 'analytics' directory whose parent is named 'runs'
-    for parent in [target_p, *target_p.parents]:
+    for parent in (target_p, *target_p.parents):
         if parent.name == ANALYTICS_DIRNAME:
             if parent.parent.name == "runs":
                 return True
