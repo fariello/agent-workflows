@@ -108,6 +108,7 @@ flowchart LR
   - Carrier: 99xak-miq88
 - Authoring `.aw/system/workflows/plan-review/rejected-plan-recovery.md` and `tests/test_rejected_review_recovery.py`: owned by prerequisite plan `50zuw-hom86`.
   - Carrier: 50zuw-hom86
+  - Carrier-Evidence: .aw/records/plans/executed/20261213-revrecover-01-50zuw-hom86-define-and-test-the-manual-recovery-procedure-for-a-rejected.ipd.md
 
 ## Scope check
 
