@@ -2595,7 +2595,9 @@ def _map_turn_role(
         return "defect-reask"
     if low.startswith("gate-answer"):
         return "gate-answer"
-    if low.startswith("merge-conflict"):
+    if low.startswith(
+        "merge-conflict"
+    ):  # aw: dead-status-token-exempt 34mub-ses61 Turn role prefix 'merge-conflict' is a turn_steps role, not a terminal status token.
         return "merge-conflict"
     if low.startswith("combined-red"):
         return "combined-red"

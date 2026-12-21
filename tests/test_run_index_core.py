@@ -293,7 +293,7 @@ def test_multi_host_core_tables_renames_legacy_tokens_and_collections(
             )
             prompt_file = run_dir / "prompts" / f"01-{art_id}.md"
             prompt_file.parent.mkdir(parents=True, exist_ok=True)
-            prompt_file.write_text("prompt body text\n", encoding="utf-8")
+            prompt_file.write_bytes(b"prompt body text\n")
             session_file = run_dir / "sessions" / f"01-{art_id}-attempt-1.jsonl"
             session_file.parent.mkdir(parents=True, exist_ok=True)
             session_file.write_text('{"type":"step"}\n', encoding="utf-8")

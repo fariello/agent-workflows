@@ -1428,14 +1428,14 @@ def test_all_nine_tables_populated_load_state_coverage_events_and_run_files(
         lane_report_text = "# Lane Report\n"
         prompt_path = run_dir / "prompts" / "01-34mub-ses61.md"
         prompt_path.parent.mkdir(parents=True, exist_ok=True)
-        prompt_path.write_text(prompt_text, encoding="utf-8")
-        (run_dir / "execution-report.md").write_text(exec_report_text, encoding="utf-8")
-        (run_dir / "decisions-and-questions.md").write_text(
-            decisions_text, encoding="utf-8"
+        prompt_path.write_bytes(prompt_text.encode("utf-8"))
+        (run_dir / "execution-report.md").write_bytes(exec_report_text.encode("utf-8"))
+        (run_dir / "decisions-and-questions.md").write_bytes(
+            decisions_text.encode("utf-8")
         )
         lane_rep = run_dir / "lane-reports" / "01-34mub-ses61-attempt-1-report.md"
         lane_rep.parent.mkdir(parents=True, exist_ok=True)
-        lane_rep.write_text(lane_report_text, encoding="utf-8")
+        lane_rep.write_bytes(lane_report_text.encode("utf-8"))
 
         # Excluded artifacts: driver.lock and analytics/.
         (run_dir / "driver.lock").write_text("", encoding="utf-8")
