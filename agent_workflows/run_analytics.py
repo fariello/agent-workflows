@@ -49,6 +49,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 import math
 from pathlib import Path
+import sqlite3
 from typing import Any, Iterable, Mapping, Sequence
 
 from agent_workflows import run_analytics_privacy as privacy
@@ -75,7 +76,9 @@ __all__ = [
     "STARTUP_TIMING_METRIC_KEYS",
     "RunFacts",
     "build_run_facts",
+    "build_run_facts_from_index",
     "build_cache_facts",
+    "build_cache_facts_from_index",
     "project_run_facts",
     "ingest_corpus",
     "conservation_survey",
@@ -754,6 +757,626 @@ def build_run_facts(run_dir: Path | str) -> RunFacts:
     )
 
 
+def _accumulate_token_mapping(
+    target: dict[str, int],
+    raw_tokens: Mapping[str, Any],
+) -> None:
+    """Merge one stored token dict into *target*, matching ``run_viewer.extract_step_usage``."""
+
+    def _num(val: Any) -> int:
+        if isinstance(val, Mapping):
+            return sum(
+                int(x)
+                for x in val.values()
+                if isinstance(x, (int, float)) and not isinstance(x, bool)
+            )
+        if isinstance(val, (int, float)) and not isinstance(val, bool):
+            return int(val)
+        return 0
+
+    a_in = _num(raw_tokens.get("input"))
+    a_out = _num(raw_tokens.get("output"))
+    a_cache = _num(raw_tokens.get("cache"))
+    for k, v in raw_tokens.items():
+        if isinstance(v, Mapping):
+            target[str(k)] = target.get(str(k), 0) + _num(v)
+        elif isinstance(v, (int, float)) and not isinstance(v, bool):
+            if k == "total":
+                target["total"] = target.get("total", 0) + max(
+                    int(v), a_in + a_out + a_cache
+                )
+            else:
+                target[str(k)] = target.get(str(k), 0) + int(v)
+    if "total" not in raw_tokens and (a_in + a_out + a_cache) > 0:
+        target["total"] = target.get("total", 0) + (a_in + a_out + a_cache)
+
+
+def _aggregate_turn_steps_usage(
+    steps: Sequence[Mapping[str, Any]],
+) -> tuple[float | None, dict[str, int]]:
+    """Aggregate fallback cost and token counts from indexed ``turn_steps`` rows."""
+    total_cost = 0.0
+    has_cost = False
+    tokens_agg = {"total": 0, "input": 0, "output": 0, "cache": 0, "reasoning": 0}
+    has_tokens = False
+
+    for step in steps:
+        raw_cost = step.get("cost_amount")
+        if raw_cost is not None and not isinstance(raw_cost, bool):
+            try:
+                val = float(raw_cost)
+                if math.isfinite(val):
+                    total_cost += val
+                    has_cost = True
+            except (ValueError, TypeError):
+                pass
+
+        t_in = step.get("tokens_input")
+        t_out = step.get("tokens_output")
+        t_cr = step.get("tokens_cache_read")
+        t_cw = step.get("tokens_cache_write")
+        t_reas = step.get("tokens_reasoning")
+        t_tot = step.get("tokens_total")
+        if any(v is not None for v in (t_in, t_out, t_cr, t_cw, t_reas, t_tot)):
+            has_tokens = True
+            inp = int(t_in or 0)
+            out = int(t_out or 0)
+            cache_val = int(t_cr or 0) + int(t_cw or 0)
+            reas = int(t_reas or 0)
+            min_tot = inp + out + cache_val
+            if t_tot is None:
+                tot = inp + out + cache_val + reas
+            else:
+                tot = max(int(t_tot), min_tot)
+            tokens_agg["input"] += inp
+            tokens_agg["output"] += out
+            tokens_agg["cache"] += cache_val
+            tokens_agg["reasoning"] += reas
+            tokens_agg["total"] += tot
+
+    cost_res = round(total_cost, 4) if has_cost else None
+    tok_res = {k: v for k, v in tokens_agg.items() if v > 0} if has_tokens else {}
+    return cost_res, tok_res
+
+
+def _phase_usage_from_index(
+    merged_attempts: Sequence[Mapping[str, Any]],
+    position: int | None,
+    steps_by_pos_att: Mapping[tuple[int, int], Sequence[Mapping[str, Any]]],
+    steps_by_pos: Mapping[int, Sequence[Mapping[str, Any]]],
+) -> tuple[float | None, dict[str, int], float | None, dict[str, int], bool]:
+    """Compute execute/verify phase usage from indexed attempts with ``turn_steps`` fallback."""
+    exec_cost: float | None = None
+    exec_tokens: dict[str, int] = {}
+    verify_cost: float | None = None
+    verify_tokens: dict[str, int] = {}
+    has_verify_steps = False
+
+    for att_idx, att in enumerate(merged_attempts, 1):
+        raw_num = att.get("number")
+        att_num = raw_num if isinstance(raw_num, int) else att_idx
+        att_steps = (
+            steps_by_pos_att.get((position, att_num), ())
+            if position is not None
+            else ()
+        )
+        non_verify_steps = [
+            s for s in att_steps if str(s.get("turn_role") or "") != "verify"
+        ]
+        verify_steps = [
+            s for s in att_steps if str(s.get("turn_role") or "") == "verify"
+        ]
+        if verify_steps:
+            has_verify_steps = True
+
+        raw_cost = att.get("cost")
+        att_cost = (
+            float(raw_cost)
+            if isinstance(raw_cost, (int, float)) and not isinstance(raw_cost, bool)
+            else None
+        )
+        att_toks = att.get("tokens") if isinstance(att.get("tokens"), Mapping) else None
+        if att_cost is not None or att_toks:
+            if att_cost is not None:
+                exec_cost = (exec_cost or 0.0) + att_cost
+            if att_toks:
+                _accumulate_token_mapping(exec_tokens, att_toks)
+        elif non_verify_steps:
+            c, t = _aggregate_turn_steps_usage(non_verify_steps)
+            if c is not None:
+                exec_cost = (exec_cost or 0.0) + c
+            for k, v in t.items():
+                exec_tokens[k] = exec_tokens.get(k, 0) + v
+
+        raw_v_cost = att.get("verify_cost")
+        v_cost = (
+            float(raw_v_cost)
+            if isinstance(raw_v_cost, (int, float)) and not isinstance(raw_v_cost, bool)
+            else None
+        )
+        v_toks = (
+            att.get("verify_tokens")
+            if isinstance(att.get("verify_tokens"), Mapping)
+            else None
+        )
+        if v_cost is not None or v_toks:
+            if v_cost is not None:
+                verify_cost = (verify_cost or 0.0) + v_cost
+            if v_toks:
+                _accumulate_token_mapping(verify_tokens, v_toks)
+        elif verify_steps:
+            c, t = _aggregate_turn_steps_usage(verify_steps)
+            if c is not None:
+                verify_cost = (verify_cost or 0.0) + c
+            for k, v in t.items():
+                verify_tokens[k] = verify_tokens.get(k, 0) + v
+
+    if (
+        exec_cost is None
+        and not exec_tokens
+        and verify_cost is None
+        and not verify_tokens
+        and position is not None
+    ):
+        pos_steps = steps_by_pos.get(position, ())
+        if pos_steps:
+            pos_verify = [
+                s for s in pos_steps if str(s.get("turn_role") or "") == "verify"
+            ]
+            pos_non_verify = [
+                s for s in pos_steps if str(s.get("turn_role") or "") != "verify"
+            ]
+            if pos_verify:
+                has_verify_steps = True
+                vc, vt = _aggregate_turn_steps_usage(pos_verify)
+                if vc is not None:
+                    verify_cost = vc
+                verify_tokens.update(vt)
+            if pos_non_verify:
+                ec, et = _aggregate_turn_steps_usage(pos_non_verify)
+                if ec is not None:
+                    exec_cost = ec
+                exec_tokens.update(et)
+
+    return exec_cost, exec_tokens, verify_cost, verify_tokens, has_verify_steps
+
+
+def build_run_facts_from_index(
+    conn: sqlite3.Connection,
+    run_id: str,
+    *,
+    run_dir: Path | str | None = None,
+) -> RunFacts:
+    """Normalize ONE indexed run from SQLite through ``artifact_meta`` without disk re-parsing.
+
+    Reads all nine run tables via :func:`agent_workflows.artifact_meta.load_indexed_run_bundle`
+    and never reads ``state.json``, ``events.jsonl``, or session logs from disk.
+    """
+    del run_dir
+    from agent_workflows import artifact_meta
+
+    bundle = artifact_meta.load_indexed_run_bundle(conn, run_id)
+    if bundle is None:
+        inventory = sources.RunInventory(
+            run_id=run_id,
+            generation=sources.GENERATION_UNKNOWN,
+            host=sources.GENERATION_UNKNOWN,
+            schema_version=None,
+            artifacts={},
+            warnings=("state-unreadable",),
+            readable=False,
+        )
+        return RunFacts(
+            run_id=run_id,
+            inventory=inventory,
+            facts=(),
+            quality=QualitySummary(
+                run_id=run_id,
+                warnings=("state-unreadable",),
+                is_complete=False,
+            ),
+        )
+
+    run_row = bundle.run
+    effective_run_id = str(run_row.get("run_id") or run_id)
+
+    raw_driver = run_row.get("driver")
+    generation = (
+        str(raw_driver).strip()
+        if isinstance(raw_driver, str) and raw_driver.strip()
+        else sources.GENERATION_UNKNOWN
+    )
+    host = sources.generation_host(generation)
+    if host == sources.GENERATION_UNKNOWN:
+        raw_host = run_row.get("host")
+        if isinstance(raw_host, str) and raw_host.strip():
+            host = raw_host.strip()
+
+    run_extra = (
+        run_row.get("extra") if isinstance(run_row.get("extra"), Mapping) else {}
+    )
+    run_options = (
+        run_row.get("options") if isinstance(run_row.get("options"), Mapping) else {}
+    )
+    state_view: dict[str, Any] = {
+        "run_id": effective_run_id,
+        "created_at": run_row.get("created_at"),
+        "updated_at": run_row.get("updated_at"),
+        "options": run_options,
+    }
+    if isinstance(run_extra.get("startup_timings"), Mapping):
+        state_view["startup_timings"] = run_extra["startup_timings"]
+
+    artifacts = {
+        "state": True,
+        "events": bool(bundle.events),
+        "ledger": bool(bundle.file_roles.get("ledger")),
+        "report": bool(bundle.file_roles.get("report")),
+        "decisions": bool(bundle.file_roles.get("decisions")),
+        "outcomes": bool(bundle.outcomes),
+        "prompts": bool(bundle.file_roles.get("prompts")),
+        "sessions": bool(bundle.file_roles.get("sessions")),
+        "telemetry": bool(bundle.telemetry),
+    }
+
+    total_attempts = sum(
+        len(item.get("attempts") or [])
+        for item in bundle.items
+        if isinstance(item, Mapping)
+    )
+    inv_warnings: list[str] = []
+    if generation == sources.GENERATION_UNKNOWN:
+        inv_warnings.append("unknown-driver-generation")
+    if not artifacts["events"]:
+        inv_warnings.append("no-events-stream")
+
+    raw_schema_ver = run_row.get("schema_version")
+    schema_version = (
+        raw_schema_ver
+        if isinstance(raw_schema_ver, int) and not isinstance(raw_schema_ver, bool)
+        else None
+    )
+    inventory = sources.RunInventory(
+        run_id=effective_run_id,
+        generation=generation,
+        host=host,
+        schema_version=schema_version,
+        artifacts=artifacts,
+        queue_length=len(bundle.items),
+        attempt_count=total_attempts,
+        warnings=tuple(inv_warnings),
+        readable=True,
+    )
+
+    model = _model_of(state_view)
+    verify_model = _verify_model_of(state_view, model)
+    warnings: list[str] = list(inventory.warnings)
+
+    steps_by_pos_att: dict[tuple[int, int], list[Mapping[str, Any]]] = {}
+    steps_by_pos: dict[int, list[Mapping[str, Any]]] = {}
+    for step in bundle.turn_steps:
+        if not isinstance(step, Mapping):
+            continue
+        s_pos = step.get("item_position")
+        s_att = step.get("attempt_no")
+        if isinstance(s_pos, int):
+            steps_by_pos.setdefault(s_pos, []).append(step)
+            if isinstance(s_att, int):
+                steps_by_pos_att.setdefault((s_pos, s_att), []).append(step)
+
+    facts: list[Fact] = []
+    conservation: list[schema.ConservationResult] = []
+    per_item_usage: list[Usage] = []
+    all_spans: list[tuple[float, float]] = []
+    normalized_queue_items: list[dict[str, Any]] = []
+
+    for item in bundle.items:
+        if not isinstance(item, Mapping):
+            continue
+        id6 = _label(item.get("id6"))
+        set_id = _label(item.get("set_id"))
+        raw_pos = item.get("position")
+        position = (
+            raw_pos
+            if isinstance(raw_pos, int) and not isinstance(raw_pos, bool)
+            else None
+        )
+        item_phase = _phase_of(item)
+        status = str(item.get("item_status") or "").strip().lower()
+        outcome = _label(status, default="unknown")
+
+        raw_attempts = [
+            a for a in (item.get("attempts") or []) if isinstance(a, Mapping)
+        ]
+        merged_attempts: list[dict[str, Any]] = []
+        for idx, attempt in enumerate(raw_attempts, 1):
+            att_extra = (
+                attempt.get("extra")
+                if isinstance(attempt.get("extra"), Mapping)
+                else {}
+            )
+            att_merged: dict[str, Any] = dict(att_extra)
+            for col_key in (
+                "id6",
+                "action",
+                "model",
+                "model_source",
+                "verify_model",
+                "started_at",
+                "ended_at",
+                "disposition",
+            ):
+                val = attempt.get(col_key)
+                if val is not None:
+                    att_merged[col_key] = val
+            att_no_raw = attempt.get("attempt_no")
+            att_merged["number"] = (
+                att_no_raw
+                if isinstance(att_no_raw, int) and not isinstance(att_no_raw, bool)
+                else idx
+            )
+            merged_attempts.append(att_merged)
+
+        normalized_queue_items.append(
+            {
+                "status": status,
+                "action": item.get("action"),
+                "attempts": merged_attempts,
+            }
+        )
+
+        exec_cost, exec_tokens, verify_cost, verify_tokens, has_verify_steps = (
+            _phase_usage_from_index(
+                merged_attempts, position, steps_by_pos_att, steps_by_pos
+            )
+        )
+        verify_attempted = (
+            any(
+                ("verify_log" in a) or ("verify_cost" in a) or ("verify_tokens" in a)
+                for a in merged_attempts
+            )
+            or (verify_cost is not None)
+            or bool(verify_tokens)
+            or has_verify_steps
+        )
+
+        exec_usage = _usage_for_phase(
+            exec_cost,
+            exec_tokens,
+            applicable=bool(merged_attempts),
+            absent_note="no-attempt-usage" if merged_attempts else "no-attempts",
+        )
+        verify_usage = _usage_for_phase(
+            verify_cost,
+            verify_tokens,
+            applicable=verify_attempted,
+            absent_note="no-verify-phase",
+        )
+
+        spans = _attempt_intervals(merged_attempts)
+        all_spans.extend(spans)
+
+        for index, attempt in enumerate(merged_attempts, 1):
+            number = attempt.get("number")
+            attempt_no = number if isinstance(number, int) else index
+            is_recovery = bool(attempt.get("recovery"))
+            attempt_phase = Phase.RECOVERY if is_recovery else item_phase
+            att_tokens = (
+                attempt.get("tokens")
+                if isinstance(attempt.get("tokens"), Mapping)
+                else None
+            )
+            raw_att_cost = attempt.get("cost")
+            att_cost = (
+                float(raw_att_cost)
+                if isinstance(raw_att_cost, (int, float))
+                and not isinstance(raw_att_cost, bool)
+                else None
+            )
+            att_usage = _usage_for_phase(
+                att_cost,
+                att_tokens,
+                applicable=True,
+                absent_note="no-attempt-usage",
+            )
+
+            start = _epoch(attempt.get("started_at"))
+            end = _epoch(attempt.get("ended_at"))
+            if start is not None and end is not None and end >= start:
+                att_time = schema.TimeAccounting(
+                    wall_seconds=measured(end - start, "elapsed"),
+                    observed_activity_seconds=measured(end - start, "single-interval"),
+                    overlap_seconds=measured(0.0, "single-interval"),
+                    unattributed_seconds=measured(0.0, "single-interval"),
+                )
+            else:
+                reason = "attempt-not-closed" if start is not None else "no-interval"
+                att_time = schema.TimeAccounting(
+                    wall_seconds=missing(reason),
+                    observed_activity_seconds=missing(reason),
+                    overlap_seconds=missing(reason),
+                    unattributed_seconds=missing(reason),
+                )
+
+            result = schema.check_conservation(att_usage)
+            conservation.append(result)
+            flags: list[str] = []
+            if not result.holds:
+                flags.append("conservation-violation")
+            if is_recovery:
+                flags.append("recovery-attempt")
+
+            resolved_att_m, _ = schema.resolve_attempt_model(
+                attempt, state_view, role="execute"
+            )
+            att_model = _model_label(resolved_att_m)
+
+            facts.append(
+                Fact(
+                    grain=Grain.ATTEMPT,
+                    run_id=effective_run_id,
+                    set_id=set_id,
+                    ipd_id6=id6,
+                    position=position,
+                    attempt=attempt_no,
+                    phase=attempt_phase,
+                    source="state",
+                    driver_generation=generation,
+                    host=host,
+                    model=att_model,
+                    outcome=outcome,
+                    usage=att_usage,
+                    time=att_time,
+                    started_at=_iso(attempt.get("started_at")),
+                    ended_at=_iso(attempt.get("ended_at")),
+                    quality_flags=tuple(flags),
+                )
+            )
+
+        for phase, usage, phase_model in (
+            (
+                Phase.EXECUTE if item_phase is Phase.EXECUTE else item_phase,
+                exec_usage,
+                model,
+            ),
+            (Phase.VERIFY, verify_usage, verify_model),
+        ):
+            facts.append(
+                Fact(
+                    grain=Grain.PHASE,
+                    run_id=effective_run_id,
+                    set_id=set_id,
+                    ipd_id6=id6,
+                    position=position,
+                    phase=phase,
+                    source="state",
+                    driver_generation=generation,
+                    host=host,
+                    model=phase_model,
+                    outcome=outcome,
+                    usage=usage,
+                )
+            )
+
+        item_usage = schema.merge_usage([exec_usage, verify_usage])
+        per_item_usage.append(item_usage)
+        item_time = schema.account_intervals(
+            spans,
+            wall_start=min(s for s, _ in spans) if spans else None,
+            wall_end=max(e for _, e in spans) if spans else None,
+        )
+        facts.append(
+            Fact(
+                grain=Grain.IPD,
+                run_id=effective_run_id,
+                set_id=set_id,
+                ipd_id6=id6,
+                position=position,
+                phase=item_phase,
+                source="state",
+                driver_generation=generation,
+                host=host,
+                model=model,
+                outcome=outcome,
+                usage=item_usage,
+                time=item_time,
+                quality_flags=("ok",) if status in _TERMINAL_OK else (),
+            )
+        )
+
+    startup_event_record: Mapping[str, Any] | None = None
+    for ev in bundle.events:
+        if not isinstance(ev, Mapping):
+            continue
+        payload = ev.get("payload") if isinstance(ev.get("payload"), Mapping) else {}
+        event_name = ev.get("event") or payload.get("event")
+        at_val = ev.get("at") or payload.get("at")
+        ordinal = ev.get("ordinal")
+        if event_name == "run-startup-timings":
+            if startup_event_record is None or (
+                startup_event_record.get("invocation_kind") == "resume"
+                and payload.get("invocation_kind") != "resume"
+            ):
+                startup_event_record = payload
+        facts.append(
+            Fact(
+                grain=Grain.EVENT,
+                run_id=effective_run_id,
+                sequence=ordinal if isinstance(ordinal, int) else None,
+                phase=Phase.UNKNOWN,
+                source="events",
+                driver_generation=generation,
+                host=host,
+                outcome=_label(event_name, default="unknown"),
+                started_at=_iso(at_val),
+                usage=Usage(components={}, cost=not_applicable("event-has-no-cost")),
+            )
+        )
+
+    created = _epoch(state_view.get("created_at"))
+    updated = _epoch(state_view.get("updated_at"))
+    run_time = schema.account_intervals(all_spans, wall_start=created, wall_end=updated)
+    startup_values, startup_source = _extract_startup_timing_values(
+        state_view, startup_event_record
+    )
+    if startup_values:
+        run_time = replace(
+            run_time,
+            **{k: measured(v, startup_source) for k, v in startup_values.items()},
+        )
+    run_usage = (
+        schema.merge_usage(per_item_usage)
+        if per_item_usage
+        else Usage(components={}, cost=missing("no-queue-items"))
+    )
+
+    run_flags: list[str] = []
+    if not inventory.artifacts.get("telemetry"):
+        run_flags.append("no-telemetry")
+    if any(not r.holds for r in conservation):
+        run_flags.append("conservation-violation")
+    run_flags.extend(_token_absence_flags(normalized_queue_items, run_usage))
+
+    facts.append(
+        Fact(
+            grain=Grain.RUN,
+            run_id=effective_run_id,
+            phase=Phase.UNKNOWN,
+            source="state",
+            driver_generation=generation,
+            host=host,
+            model=model,
+            outcome="complete" if inventory.queue_length else "empty",
+            usage=run_usage,
+            time=run_time,
+            started_at=_iso(state_view.get("created_at")),
+            ended_at=_iso(state_view.get("updated_at")),
+            quality_flags=tuple(run_flags),
+        )
+    )
+
+    deduped, dropped = schema.deduplicate(facts)
+    warnings.extend(dropped)
+
+    quality = schema.summarize_quality(
+        effective_run_id,
+        deduped,
+        parse_error_count=0,
+        warnings=warnings,
+        is_complete=bool(
+            inventory.artifacts.get("state") and inventory.artifacts.get("events")
+        ),
+    )
+
+    return RunFacts(
+        run_id=effective_run_id,
+        inventory=inventory,
+        facts=tuple(deduped),
+        quality=quality,
+        conservation=tuple(conservation),
+    )
+
+
 # --- The privacy boundary: consumed, never reimplemented ----------------------------------------
 def _metric_payload(fact: Fact, *, event_count: int | None = None) -> dict[str, Any]:
     """One fact rendered into the allowlist's OWN vocabulary, ready for the projector.
@@ -903,22 +1526,10 @@ def project_run_facts(run_facts: RunFacts) -> dict[str, Any]:
     return projected
 
 
-def build_cache_facts(
-    run_dir: Path | str,
+def _cache_facts_from_run_facts(
+    run_facts: RunFacts,
 ) -> tuple[dict[str, Any], list[dict[str, Any]], list[str], list[str]]:
-    """The ``build_facts`` callback ``run_analytics_cache.update_cache`` expects.
-
-    Returns ``(metric_facts, event_facts, quality_flags, warnings)``. The RUN grain becomes
-    ``metric_facts`` (one object, which is what the envelope holds) and the event grain becomes
-    ``event_facts``; the finer grains are validated by the projector here and returned by
-    :func:`build_run_facts` to callers, pending the envelope member that will carry them (see the
-    module docstring).
-
-    Every value in the returned mapping has already crossed the projector, so ``build_entry``
-    projecting again is idempotent rather than a second boundary.
-    """
-
-    run_facts = build_run_facts(run_dir)
+    """Project *run_facts* through the single privacy boundary and assemble cache-entry flags."""
     projected = project_run_facts(run_facts)
 
     run_grain = projected.get("run") or []
@@ -938,6 +1549,42 @@ def build_cache_facts(
         quality_flags.append("has-not-applicable-fields")
 
     return metric_facts, event_facts, quality_flags, list(run_facts.quality.warnings)
+
+
+def build_cache_facts(
+    run_dir: Path | str,
+) -> tuple[dict[str, Any], list[dict[str, Any]], list[str], list[str]]:
+    """The ``build_facts`` callback ``run_analytics_cache.update_cache`` expects.
+
+    Returns ``(metric_facts, event_facts, quality_flags, warnings)``. The RUN grain becomes
+    ``metric_facts`` (one object, which is what the envelope holds) and the event grain becomes
+    ``event_facts``; the finer grains are validated by the projector here and returned by
+    :func:`build_run_facts` to callers, pending the envelope member that will carry them (see the
+    module docstring).
+
+    Every value in the returned mapping has already crossed the projector, so ``build_entry``
+    projecting again is idempotent rather than a second boundary.
+    """
+
+    return _cache_facts_from_run_facts(build_run_facts(run_dir))
+
+
+def build_cache_facts_from_index(
+    conn: sqlite3.Connection,
+    run_id: str,
+    *,
+    run_dir: Path | str | None = None,
+) -> tuple[dict[str, Any], list[dict[str, Any]], list[str], list[str]]:
+    """SQLite-backed counterpart to :func:`build_cache_facts` reading via ``artifact_meta``.
+
+    Returns ``(metric_facts, event_facts, quality_flags, warnings)`` projected through the
+    same privacy boundary as :func:`build_cache_facts` without reparsing ``state.json``,
+    ``events.jsonl``, or session logs from disk.
+    """
+
+    return _cache_facts_from_run_facts(
+        build_run_facts_from_index(conn, run_id, run_dir=run_dir)
+    )
 
 
 # --- Corpus-level entry points ------------------------------------------------------------------

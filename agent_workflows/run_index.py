@@ -59,6 +59,7 @@ __all__ = [
     "AttemptJoinResult",
     "ArtifactRunsResult",
     "ArtifactsRunSummary",
+    "IndexedRunBundle",
     "build_privacy_context",
     "relativize_or_drop_path",
     "sanitize_structured_value",
@@ -74,6 +75,9 @@ __all__ = [
     "join_event_attempt",
     "query_artifact_runs",
     "query_artifacts_run_summary",
+    "list_indexed_run_ids",
+    "load_indexed_run_bundle",
+    "load_indexed_runs",
 ]
 
 RUN_READER_VERSION: str = "1.0.0"
@@ -625,6 +629,36 @@ class ArtifactsRunSummary:
         return {
             "run_coverage": self.coverage.to_dict(),
             "by_id6": {k: dict(v) for k, v in self.by_id6.items()},
+        }
+
+
+@dataclass(frozen=True)
+class IndexedRunBundle:
+    """Structured rows loaded from all nine SQLite run tables for a single run."""
+
+    run_id: str
+    run: dict[str, Any]
+    items: tuple[dict[str, Any], ...]
+    events: tuple[dict[str, Any], ...]
+    outcomes: tuple[dict[str, Any], ...]
+    questions: tuple[dict[str, Any], ...]
+    telemetry: tuple[dict[str, Any], ...]
+    turn_steps: tuple[dict[str, Any], ...]
+    files: tuple[dict[str, Any], ...]
+    file_roles: dict[str, bool] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "run_id": self.run_id,
+            "run": dict(self.run),
+            "items": [dict(i) for i in self.items],
+            "events": [dict(e) for e in self.events],
+            "outcomes": [dict(o) for o in self.outcomes],
+            "questions": [dict(q) for q in self.questions],
+            "telemetry": [dict(t) for t in self.telemetry],
+            "turn_steps": [dict(s) for s in self.turn_steps],
+            "files": [dict(f) for f in self.files],
+            "file_roles": dict(self.file_roles),
         }
 
 
@@ -4512,3 +4546,346 @@ def query_artifacts_run_summary(
                 by_id6[key]["local_attempt_count"] = int(cnt or 0)
 
     return ArtifactsRunSummary(coverage=coverage, by_id6=by_id6)
+
+
+# --- Structured run-bundle readers (spec 54kat-nex28 R-02, R-10, R-11) -------------------------
+
+
+def list_indexed_run_ids(conn: sqlite3.Connection) -> list[str]:
+    """Return all ``run_id`` values stored in the SQLite ``runs`` table in stable order."""
+    rows = conn.execute(
+        "SELECT run_id FROM runs ORDER BY COALESCE(created_at, ''), run_id"
+    ).fetchall()
+    return [str(r[0]) for r in rows]
+
+
+def load_indexed_run_bundle(
+    conn: sqlite3.Connection,
+    run_id: str,
+) -> IndexedRunBundle | None:
+    """Load one indexed run's structured rows from all nine SQLite run tables.
+
+    Returns ``None`` when ``run_id`` is absent from ``runs``. Decodes JSON columns
+    (``selectors``, ``options``, ``host_capabilities``, ``dependencies``, ``tests_run``,
+    ``extra``, ``payload``, ``files_changed``, ``tests``, ``commits``) and nests
+    ordered ``attempts`` inside each ordered ``run_items`` record.
+    """
+    raw_run = conn.execute(
+        """
+        SELECT
+            run_id, host, driver, driver_sha256, schema_version,
+            created_at, updated_at, terminal, source_fingerprint,
+            selectors_json, options_json, run_order, driver_restarts,
+            git_commit, aw_version, git_dirty, manifest_sha256,
+            runbook_sha256, host_capabilities_json, extra_json
+        FROM runs
+        WHERE run_id = ?
+        """,
+        (run_id,),
+    ).fetchone()
+    if raw_run is None:
+        return None
+
+    run_extra_decoded = _decode_json_col(raw_run[19])
+    run_dict: dict[str, Any] = {
+        "run_id": str(raw_run[0]),
+        "host": raw_run[1],
+        "driver": raw_run[2],
+        "driver_sha256": raw_run[3],
+        "schema_version": raw_run[4],
+        "created_at": raw_run[5],
+        "updated_at": raw_run[6],
+        "terminal": bool(raw_run[7]),
+        "source_fingerprint": raw_run[8],
+        "selectors": _decode_json_col(raw_run[9]),
+        "options": _decode_json_col(raw_run[10]),
+        "run_order": raw_run[11],
+        "driver_restarts": raw_run[12],
+        "git_commit": raw_run[13],
+        "aw_version": raw_run[14],
+        "git_dirty": bool(raw_run[15]) if raw_run[15] is not None else None,
+        "manifest_sha256": raw_run[16],
+        "runbook_sha256": raw_run[17],
+        "host_capabilities": _decode_json_col(raw_run[18]),
+        "extra": run_extra_decoded if isinstance(run_extra_decoded, dict) else {},
+    }
+
+    att_cols_sql = ", ".join(_ATTEMPT_COLUMNS)
+    raw_attempts = conn.execute(
+        f"SELECT {att_cols_sql} FROM attempts "
+        "WHERE run_id = ? ORDER BY item_position, attempt_no",
+        (run_id,),
+    ).fetchall()
+    attempts_by_pos: dict[int, list[dict[str, Any]]] = {}
+    for raw_att in raw_attempts:
+        att_dict = dict(zip(_ATTEMPT_COLUMNS, raw_att))
+        pos_v = int(att_dict["item_position"])
+        att_dict["tests_run"] = _decode_json_col(att_dict.pop("tests_run_json", None))
+        att_extra = _decode_json_col(att_dict.pop("extra_json", None))
+        att_dict["extra"] = att_extra if isinstance(att_extra, dict) else {}
+        attempts_by_pos.setdefault(pos_v, []).append(att_dict)
+
+    raw_items = conn.execute(
+        """
+        SELECT
+            run_id, position, id6, artifact_type, action,
+            initial_status, item_status, plan_role, set_id, order_nn,
+            from_backlog, needs_input, run_state_status,
+            dependencies_json, extra_json
+        FROM run_items
+        WHERE run_id = ?
+        ORDER BY position
+        """,
+        (run_id,),
+    ).fetchall()
+    items_list: list[dict[str, Any]] = []
+    for row in raw_items:
+        pos_v = int(row[1])
+        item_extra = _decode_json_col(row[14])
+        items_list.append(
+            {
+                "run_id": str(row[0]),
+                "position": pos_v,
+                "id6": row[2],
+                "artifact_type": row[3],
+                "action": row[4],
+                "initial_status": row[5],
+                "item_status": row[6],
+                "plan_role": row[7],
+                "set_id": row[8],
+                "order_nn": row[9],
+                "from_backlog": row[10],
+                "needs_input": bool(row[11]),
+                "run_state_status": row[12],
+                "dependencies": _decode_json_col(row[13]),
+                "extra": item_extra if isinstance(item_extra, dict) else {},
+                "attempts": attempts_by_pos.get(pos_v, []),
+            }
+        )
+
+    raw_events = conn.execute(
+        """
+        SELECT run_id, ordinal, at, event, id6, position, payload_json
+        FROM run_events
+        WHERE run_id = ?
+        ORDER BY ordinal
+        """,
+        (run_id,),
+    ).fetchall()
+    events_list: list[dict[str, Any]] = []
+    for row in raw_events:
+        ev_payload = _decode_json_col(row[6])
+        events_list.append(
+            {
+                "run_id": str(row[0]),
+                "ordinal": int(row[1]),
+                "at": row[2],
+                "event": row[3],
+                "id6": row[4],
+                "position": row[5],
+                "payload": ev_payload if isinstance(ev_payload, dict) else {},
+            }
+        )
+
+    raw_outcomes = conn.execute(
+        """
+        SELECT
+            run_id, item_position, attempt_no, outcome_role, disposition,
+            summary_digest, files_changed_json, tests_json, commits_json,
+            starting_head, ending_head, pushed, verdict,
+            corrections_made, extra_json
+        FROM run_outcomes
+        WHERE run_id = ?
+        ORDER BY item_position, attempt_no, outcome_role
+        """,
+        (run_id,),
+    ).fetchall()
+    outcomes_list: list[dict[str, Any]] = []
+    for row in raw_outcomes:
+        out_extra = _decode_json_col(row[14])
+        outcomes_list.append(
+            {
+                "run_id": str(row[0]),
+                "item_position": int(row[1]),
+                "attempt_no": int(row[2]),
+                "outcome_role": row[3],
+                "disposition": row[4],
+                "summary_digest": row[5],
+                "files_changed": _decode_json_col(row[6]),
+                "tests": _decode_json_col(row[7]),
+                "commits": _decode_json_col(row[8]),
+                "starting_head": row[9],
+                "ending_head": row[10],
+                "pushed": bool(row[11]) if row[11] is not None else None,
+                "verdict": row[12],
+                "corrections_made": row[13],
+                "extra": out_extra if isinstance(out_extra, dict) else {},
+            }
+        )
+
+    raw_questions = conn.execute(
+        """
+        SELECT
+            run_id, question_id, item_position, id6, oq_id, action,
+            created_at, answered_at, status, gates_verdict,
+            fingerprint, artifact_hash, extra_json
+        FROM run_questions
+        WHERE run_id = ?
+        ORDER BY COALESCE(item_position, -1), question_id
+        """,
+        (run_id,),
+    ).fetchall()
+    questions_list: list[dict[str, Any]] = []
+    for row in raw_questions:
+        q_extra = _decode_json_col(row[12])
+        questions_list.append(
+            {
+                "run_id": str(row[0]),
+                "question_id": str(row[1]),
+                "item_position": int(row[2]) if row[2] is not None else None,
+                "id6": row[3],
+                "oq_id": row[4],
+                "action": row[5],
+                "created_at": row[6],
+                "answered_at": row[7],
+                "status": row[8],
+                "gates_verdict": bool(row[9]) if row[9] is not None else None,
+                "fingerprint": row[10],
+                "artifact_hash": row[11],
+                "extra": q_extra if isinstance(q_extra, dict) else {},
+            }
+        )
+
+    raw_telemetry = conn.execute(
+        """
+        SELECT
+            run_id, execution_id, event_kind, phase, item_position,
+            attempt_no, at, duration_seconds, cpu_seconds, rss_bytes,
+            load_1m, memory_available_bytes, probe_error_count, extra_json
+        FROM run_telemetry
+        WHERE run_id = ?
+        ORDER BY COALESCE(at, ''), execution_id, event_kind
+        """,
+        (run_id,),
+    ).fetchall()
+    telemetry_list: list[dict[str, Any]] = []
+    for row in raw_telemetry:
+        tel_extra = _decode_json_col(row[13])
+        telemetry_list.append(
+            {
+                "run_id": str(row[0]),
+                "execution_id": str(row[1]),
+                "event_kind": row[2],
+                "phase": row[3],
+                "item_position": int(row[4]) if row[4] is not None else None,
+                "attempt_no": int(row[5]) if row[5] is not None else None,
+                "at": row[6],
+                "duration_seconds": row[7],
+                "cpu_seconds": row[8],
+                "rss_bytes": row[9],
+                "load_1m": row[10],
+                "memory_available_bytes": row[11],
+                "probe_error_count": row[12],
+                "extra": tel_extra if isinstance(tel_extra, dict) else {},
+            }
+        )
+
+    raw_steps = conn.execute(
+        """
+        SELECT
+            run_id, item_position, attempt_no, turn_role, turn_index,
+            step_index, at, step_type, tool_name, duration_seconds,
+            tokens_input, tokens_output, tokens_cache_read,
+            tokens_cache_write, tokens_reasoning, tokens_total,
+            cost_amount, cost_currency, item_id, extra_json
+        FROM turn_steps
+        WHERE run_id = ?
+        ORDER BY item_position, attempt_no, turn_role, turn_index, step_index
+        """,
+        (run_id,),
+    ).fetchall()
+    steps_list: list[dict[str, Any]] = []
+    for row in raw_steps:
+        step_extra = _decode_json_col(row[19])
+        steps_list.append(
+            {
+                "run_id": str(row[0]),
+                "item_position": int(row[1]),
+                "attempt_no": int(row[2]),
+                "turn_role": row[3],
+                "turn_index": int(row[4]),
+                "step_index": int(row[5]),
+                "at": row[6],
+                "step_type": row[7],
+                "tool_name": row[8],
+                "duration_seconds": row[9],
+                "tokens_input": row[10],
+                "tokens_output": row[11],
+                "tokens_cache_read": row[12],
+                "tokens_cache_write": row[13],
+                "tokens_reasoning": row[14],
+                "tokens_total": row[15],
+                "cost_amount": row[16],
+                "cost_currency": row[17],
+                "item_id": row[18],
+                "extra": step_extra if isinstance(step_extra, dict) else {},
+            }
+        )
+
+    raw_files = conn.execute(
+        """
+        SELECT run_id, rel_path, file_role, size, content_digest
+        FROM run_files
+        WHERE run_id = ?
+        ORDER BY rel_path
+        """,
+        (run_id,),
+    ).fetchall()
+    files_list: list[dict[str, Any]] = [
+        {
+            "run_id": str(row[0]),
+            "rel_path": str(row[1]),
+            "file_role": str(row[2]),
+            "size": int(row[3]),
+            "content_digest": str(row[4]),
+        }
+        for row in raw_files
+    ]
+    file_roles: dict[str, bool] = {
+        "prompts": any(f["file_role"] == "prompt" for f in files_list),
+        "sessions": any(f["file_role"] == "session" for f in files_list),
+        "report": any(f["rel_path"] == "execution-report.md" for f in files_list),
+        "decisions": any(
+            f["rel_path"] == "decisions-and-questions.md" for f in files_list
+        ),
+        "ledger": any(f["rel_path"] == "ledger.jsonl" for f in files_list),
+        "lane-report": any(f["file_role"] == "lane-report" for f in files_list),
+        "other": any(f["file_role"] == "other" for f in files_list),
+    }
+
+    return IndexedRunBundle(
+        run_id=str(raw_run[0]),
+        run=run_dict,
+        items=tuple(items_list),
+        events=tuple(events_list),
+        outcomes=tuple(outcomes_list),
+        questions=tuple(questions_list),
+        telemetry=tuple(telemetry_list),
+        turn_steps=tuple(steps_list),
+        files=tuple(files_list),
+        file_roles=file_roles,
+    )
+
+
+def load_indexed_runs(
+    conn: sqlite3.Connection,
+    run_ids: Sequence[str] | None = None,
+) -> list[IndexedRunBundle]:
+    """Load structured :class:`IndexedRunBundle` objects for selected runs or all indexed runs."""
+    target_ids = list_indexed_run_ids(conn) if run_ids is None else list(run_ids)
+    bundles: list[IndexedRunBundle] = []
+    for rid in target_ids:
+        bundle = load_indexed_run_bundle(conn, str(rid))
+        if bundle is not None:
+            bundles.append(bundle)
+    return bundles

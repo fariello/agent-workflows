@@ -791,6 +791,7 @@ def _publish_snapshot(
     window: dict[str, Any] | None = None,
     scoped: bool = False,
     startup_timings: Mapping[str, Any] | None = None,
+    run_coverage: Mapping[str, Any] | None = None,
 ) -> tuple[dict[str, Any], str]:
     """Publish an IMMUTABLE snapshot of this sweep. Returns ``(published, refusal_message)``.
 
@@ -815,6 +816,12 @@ def _publish_snapshot(
     analysis_payload = report.to_dict()
     if startup_timings is not None:
         analysis_payload["startup_timings"] = dict(startup_timings)
+    if run_coverage is not None:
+        for cov_key in ("runs_indexed", "runs_root", "coverage_status"):
+            if cov_key in run_coverage:
+                analysis_payload[cov_key] = run_coverage[cov_key]
+        if run_coverage.get("incomplete_runs"):
+            analysis_payload["incomplete_runs"] = list(run_coverage["incomplete_runs"])
     analysis = json.dumps(analysis_payload, indent=2, sort_keys=True) + "\n"
     try:
         published = report_mod.publish_snapshot(
@@ -930,27 +937,85 @@ def run_analyze(args: argparse.Namespace) -> int:
         elif idx % 50 == 0 or idx == total:
             term.step_cue(f"Analyzing runs ({idx}/{total})...", stream=ctx.stderr)
 
+    from agent_workflows import artifact_meta
     from agent_workflows import run_analytics
     from agent_workflows import run_analytics_cache as cache_mod
+    from agent_workflows import runner_shared
+
+    meta_ctx = artifact_meta.legacy_context(repo)
+    records_root = Path(meta_ctx.logical_roots["records"])
+    state_root = Path(meta_ctx.logical_roots["state"])
+    canonical_runs_root = runner_shared.state_root(repo).resolve()
+
+    conn = artifact_meta.open_cache(records_root, state_root)
+    try:
+        refresh_res = artifact_meta.refresh_run_index(
+            conn,
+            repo,
+            force=bool(getattr(args, "rebuild", False)),
+        )
+        indexed_ids = set(artifact_meta.list_indexed_run_ids(conn))
+        incomplete_ids = {inc.run_id for inc in refresh_res.incomplete_runs}
+        coverage = artifact_meta.read_run_coverage(
+            conn,
+            repo,
+            incomplete_runs=refresh_res.incomplete_runs,
+        )
+
+        def _build_facts(
+            run_dir: Path | str,
+        ) -> tuple[dict[str, Any], list[dict[str, Any]], list[str], list[str]]:
+            base = Path(run_dir)
+            try:
+                resolved_parent = base.parent.expanduser().resolve()
+            except OSError:
+                resolved_parent = base.parent
+            if (
+                resolved_parent == canonical_runs_root
+                and base.name in indexed_ids
+                and base.name not in incomplete_ids
+            ):
+                return run_analytics.build_cache_facts_from_index(
+                    conn,
+                    base.name,
+                    run_dir=base,
+                )
+            return run_analytics.build_cache_facts(base)
+
+        try:
+            if getattr(args, "rebuild", False):
+                _clear_cache(repo)
+            report = cache_mod.update_cache(
+                run_dirs,
+                build_facts=_build_facts,
+                repo=repo,
+                progress=_progress,
+            )
+        except cache_mod.CacheError as exc:
+            return _emit(
+                _cannot_run(
+                    "runs analyze",
+                    f"the analytics cache refused the update: {exc}",
+                    next_cmd="aw runs analyze --rebuild",
+                ),
+                args,
+            )
+    finally:
+        conn.close()
 
     try:
-        if getattr(args, "rebuild", False):
-            _clear_cache(repo)
-        report = cache_mod.update_cache(
-            run_dirs,
-            build_facts=run_analytics.build_cache_facts,
-            repo=repo,
-            progress=_progress,
-        )
-    except cache_mod.CacheError as exc:
-        return _emit(
-            _cannot_run(
-                "runs analyze",
-                f"the analytics cache refused the update: {exc}",
-                next_cmd="aw runs analyze --rebuild",
-            ),
-            args,
-        )
+        canonical_runs_root.relative_to(repo.resolve())
+        runs_root_display = _repo_rel(canonical_runs_root, repo)
+    except ValueError:
+        runs_root_display = coverage.runs_root
+    incomplete_runs_payload = [inc.to_dict() for inc in coverage.incomplete_runs]
+    coverage_payload: dict[str, Any] = {
+        "runs_indexed": coverage.runs_indexed,
+        "runs_root": runs_root_display,
+        "coverage_status": coverage.coverage_status,
+    }
+    if incomplete_runs_payload:
+        coverage_payload["incomplete_runs"] = incomplete_runs_payload
 
     if is_human and total_runs > 0:
         if is_tty:
@@ -982,6 +1047,7 @@ def run_analyze(args: argparse.Namespace) -> int:
     startup_summary = _startup_timings_for_analyzed_runs(run_dirs, repo=repo)
     analysis_payload = report.to_dict()
     analysis_payload["startup_timings"] = startup_summary
+    analysis_payload.update(coverage_payload)
 
     if is_human:
         term.step_cue("Publishing report bundle...", stream=ctx.stderr)
@@ -1043,6 +1109,7 @@ def run_analyze(args: argparse.Namespace) -> int:
             window=window,
             scoped=scoped,
             startup_timings=startup_summary,
+            run_coverage=coverage_payload,
         )
         if refusal:
             return _emit(
@@ -1064,6 +1131,7 @@ def run_analyze(args: argparse.Namespace) -> int:
         "totals": dict(totals),
         "findings": skipped,
         "startup_timings": startup_summary,
+        **coverage_payload,
     }
     if extra_runs_dirs:
         data["extra_runs_dirs"] = len(extra_runs_dirs)

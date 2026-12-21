@@ -10952,3 +10952,24 @@ def query_artifacts_run_summary(
         refresh=refresh,
         incomplete_runs=incomplete_runs,
     )
+
+
+def list_indexed_run_ids(conn: sqlite3.Connection) -> List[str]:
+    """Return all run_id values stored in the SQLite runs table via lazy run_index import."""
+    return _run_index.list_indexed_run_ids(conn)
+
+
+def load_indexed_run_bundle(
+    conn: sqlite3.Connection,
+    run_id: str,
+) -> Any:
+    """Load one indexed run's structured rows from all nine SQLite run tables."""
+    return _run_index.load_indexed_run_bundle(conn, run_id)
+
+
+def load_indexed_runs(
+    conn: sqlite3.Connection,
+    run_ids: Optional[Sequence[str]] = None,
+) -> List[Any]:
+    """Load structured run bundles for selected run_ids or all indexed runs."""
+    return _run_index.load_indexed_runs(conn, run_ids=run_ids)

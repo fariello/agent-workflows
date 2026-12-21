@@ -45,6 +45,15 @@ reaches an envelope: :func:`build_entry` calls it and nothing else in this modul
 NOT cleared for release; see that module's docstring for the residual risk and the hashing
 contract.
 
+COMPATIBILITY LAYER ROLE (spec 54kat-nex28 R-11). Canonical ``aw runs analyze`` sweeps over
+``runs_root`` read structured run facts from the nine SQLite run tables in ``.aw/state/index.db``
+through :mod:`agent_workflows.artifact_meta` rather than reparsing ``state.json`` and
+``events.jsonl`` independently. This module remains as a thin compatibility layer supplying
+:func:`run_is_terminal`, :class:`CacheEnvelope`, :class:`CacheDecision`, :class:`CacheReport`,
+:func:`source_fingerprint`, :func:`build_entry`, :func:`decode_envelope`, :func:`load_entry`,
+:func:`decide`, and :func:`update_cache` for :mod:`agent_workflows.run_analytics_query`,
+:mod:`agent_workflows.run_analytics_export`, and external ``--runs-dir`` inputs.
+
 Stdlib only.
 """
 
