@@ -1,6 +1,6 @@
 ---
 id: 18piz-mus56
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/18piz-mus56.jsonl; use `aw show 18piz-mus56`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add aw synth run engine, stage gates, resume, cancel, reject, accept, import, and prune workflows

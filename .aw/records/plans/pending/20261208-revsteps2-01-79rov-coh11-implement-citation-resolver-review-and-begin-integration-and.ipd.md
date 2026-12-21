@@ -1,6 +1,6 @@
 ---
 id: 79rov-coh11
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/79rov-coh11.jsonl; use `aw show 79rov-coh11`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Implement citation resolver, review and begin integration, and spec 41tav-mey84 Section 10.2 amendment

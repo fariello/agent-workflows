@@ -1,6 +1,6 @@
 ---
 id: 99bog-fut54
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/99bog-fut54.jsonl; use `aw show 99bog-fut54`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add aw synth dispatch runner, worktree isolation, identity observation, retries, and unknown-outcome recovery

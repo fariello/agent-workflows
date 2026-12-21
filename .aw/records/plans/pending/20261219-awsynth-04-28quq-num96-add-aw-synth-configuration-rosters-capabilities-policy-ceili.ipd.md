@@ -1,6 +1,6 @@
 ---
 id: 28quq-num96
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/28quq-num96.jsonl; use `aw show 28quq-num96`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add aw synth configuration, rosters, capabilities, policy ceilings, and token and dispatch planner

@@ -1,6 +1,6 @@
 ---
 id: 46cap-zar80
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/46cap-zar80.jsonl; use `aw show 46cap-zar80`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add aw synth research evidence engine, question partitioning, origin corroboration, and citation confidence caps

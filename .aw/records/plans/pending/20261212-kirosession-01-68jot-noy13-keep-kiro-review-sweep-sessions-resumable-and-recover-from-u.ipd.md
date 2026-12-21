@@ -1,6 +1,6 @@
 ---
 id: 68jot-noy13
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/68jot-noy13.jsonl; use `aw show 68jot-noy13`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Keep Kiro review-sweep sessions resumable and recover from unavailable sessions

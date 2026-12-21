@@ -1,6 +1,6 @@
 ---
 id: 95wan-xax29
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/95wan-xax29.jsonl; use `aw show 95wan-xax29`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add aw synth finalize pipeline, publication journal, provenance writer, and multi-backend lifecycle checks

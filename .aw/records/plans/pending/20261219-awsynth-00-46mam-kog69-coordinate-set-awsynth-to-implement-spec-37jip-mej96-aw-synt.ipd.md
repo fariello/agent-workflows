@@ -1,6 +1,6 @@
 ---
 id: 46mam-kog69
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/46mam-kog69.jsonl; use `aw show 46mam-kog69`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set awsynth to implement spec 37jip-mej96 (aw synth)

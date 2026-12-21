@@ -1,6 +1,6 @@
 ---
 id: 58xac-woj13
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/58xac-woj13.jsonl; use `aw show 58xac-woj13`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add D177 ACE facet grammar, research ace verbs, drift checks, and R-97 pipeline position

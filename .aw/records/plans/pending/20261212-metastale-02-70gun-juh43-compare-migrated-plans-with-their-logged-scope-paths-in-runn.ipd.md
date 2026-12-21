@@ -1,6 +1,6 @@
 ---
 id: 70gun-juh43
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/70gun-juh43.jsonl; use `aw show 70gun-juh43`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Compare migrated plans with their logged Scope-Paths in runner no-go clearing

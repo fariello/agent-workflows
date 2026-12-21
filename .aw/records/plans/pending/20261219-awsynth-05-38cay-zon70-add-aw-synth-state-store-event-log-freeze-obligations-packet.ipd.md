@@ -1,6 +1,6 @@
 ---
 id: 38cay-zon70
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/38cay-zon70.jsonl; use `aw show 38cay-zon70`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add aw synth state store, event log, freeze, obligations, packet, request idempotency, and run reuse
