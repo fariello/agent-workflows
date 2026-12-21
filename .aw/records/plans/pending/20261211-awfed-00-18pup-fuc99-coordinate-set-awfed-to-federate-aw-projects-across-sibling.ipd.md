@@ -1,6 +1,6 @@
 ---
 id: 18pup-fuc99
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/18pup-fuc99.jsonl; use `aw show 18pup-fuc99`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set awfed to federate AW projects across sibling repositories
@@ -74,12 +74,26 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Set sequence and dependency flow
 
 ```mermaid
+erDiagram
+    BACKLOG_41GUN_MEG27 ||--|| ORCH_18PUP_FUC99 : graduates_to
+    ORCH_18PUP_FUC99 ||--o{ CHILD_43RUP_TAD23 : coordinates_order_01
+    ORCH_18PUP_FUC99 ||--o{ CHILD_70QIZ_VEG50 : coordinates_order_02
+    ORCH_18PUP_FUC99 ||--o{ CHILD_88NIR_MAM44 : coordinates_order_03
+    ORCH_18PUP_FUC99 ||--o{ CHILD_92ZED_MEQ66 : coordinates_order_04
+    ORCH_18PUP_FUC99 ||--o{ CHILD_46GAY_SUZ87 : coordinates_order_05
+    ORCH_18PUP_FUC99 ||--o{ CHILD_71NIB_DIF59 : coordinates_order_06
+    ORCH_18PUP_FUC99 ||--o{ CHILD_99BOC_JIJ54 : coordinates_order_07
+```
+
+```mermaid
 flowchart TD
     O1["Order 01: 43rup-tad23 (schema, registry, peer resolver, git-ref reader)"] --> O2["Order 02: 70qiz-veg50 (install auto-register, config setters, aw project list/peers)"]
-    O2 --> O3["Order 03: 88nir-mam44 (qualified Item-Dependencies, check/lint/setter)"]
+    O1 --> O3["Order 03: 88nir-mam44 (qualified Item-Dependencies, check/lint/setter)"]
+    O2 --> O3
     O3 --> O4["Order 04: 92zed-meq66 (orchestrator rows, IPD-S408, coverage, board, execute-set)"]
     O4 --> O5["Order 05: 46gay-suz87 (aw attention --federation and QualifiedId depths)"]
-    O5 --> O6["Order 06: 71nib-dif59 (runner preflight, gating, retirement, run-start report)"]
+    O4 --> O6["Order 06: 71nib-dif59 (runner preflight, gating, retirement, run-start report)"]
+    O5 --> O6
     O6 --> O7["Order 07: 99boc-jij54 (docs, normative spec, 16-step acceptance, dual-tier tests)"]
     O7 --> Done{"All 7 children terminal on disk?"}
     Done -->|Yes| Retire["Runner retires orchestrator 18pup-fuc99 to executed"]
@@ -131,9 +145,9 @@ This orchestrator runs no tests directly; each child owns its own validation:
 ### OQ-01: Default peer integration ref and `--fetch-peers` (reconciling D6 vs. 2026-11-02 R4.4 amendment)
 
 - Blocking: no
-- Status: open
+- Status: resolved
 - Owner: maintainer
-- Resolution or deferral rationale: Tracked and detailed in child `43rup-tad23` (`OQ-01`), with downstream consumers `71nib-dif59` and `99boc-jij54` following its resolution before approval.
+- Resolution or deferral rationale: Tracked and detailed in child `43rup-tad23` (`OQ-01`), with downstream consumers `71nib-dif59` and `99boc-jij54` following its resolution before approval. RESOLVED 2026-12-19 by the user via /askme in carrier `43rup-tad23`: adopt refined remote-first with zero-remote local fallback (`federation.ref` > `origin/HEAD` -> `origin/main`/`origin/master` with clear `peer-ref-not-found` if unfetched and no silent fallback to local `main` when `origin` exists > sole non-`origin` remote `HEAD` > zero-remote local `refs/heads/main`/`master`), strictly read-only with no `--fetch-peers` flag in v1, and report resolved `ref_name`, `commit_hash`, and a read-only local-ahead hint when a remote-tracking ref is behind local `main`/`master`. No reason was given.
 - Carrier: 43rup-tad23
 
 ### OQ-02: Set-target edge syntax and satisfaction semantics for `<name>/set/<setid>` (R4.1)
@@ -199,7 +213,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 Human review and explicit approval (`aw ipd set approved 18pup-fuc99 --by-human --message ...`) are required before execution.
 
 Execution contract:
-1. Open questions: `OQ-01` (`43rup-tad23`), `OQ-02` (`88nir-mam44`), and `OQ-03` (`46gay-suz87`) are carried by their respective children for maintainer confirmation during `/plan-review` before approval.
+1. Open questions: `OQ-01` (`43rup-tad23`) was resolved on 2026-12-19 by the maintainer (refined remote-first with zero-remote local fallback, strictly read-only, no `--fetch-peers` in v1); `OQ-02` (`88nir-mam44`) and `OQ-03` (`46gay-suz87`) remain carried by their respective children for maintainer confirmation during `/aw-plan-review` before approval.
 2. Scope fence: this orchestrator owns no source files; its sole declared path is `.aw/records/plans/pending/20261211-awfed-00-18pup-fuc99-coordinate-set-awfed-to-federate-aw-projects-across-sibling.ipd.md`, and all implementation work is performed by children `43rup-tad23`, `70qiz-veg50`, `88nir-mam44`, `92zed-meq66`, `46gay-suz87`, `71nib-dif59`, and `99boc-jij54`. Do not expand scope casually; justify any outside edit with `--scope-reason` at finalize; acknowledge any unmodified declared path with `--scope-ack`.
 3. Honesty rule: you must paste actual command outputs when verifying child completion; never claim un-run checks passed.
 4. Commit and push: commit only path-scoped changes via `aw commit 18pup-fuc99 -- <paths>`; never push without explicit human instruction.
