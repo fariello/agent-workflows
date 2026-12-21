@@ -115,8 +115,10 @@ flowchart TD
 
 ## Deferred / out of scope (with reason)
 
-- Guarding or backfilling the sibling top-level constants `RETIRED_RECORDS_ROOT_README_HASHES`, `RETIRED_AW_RECORDS_ROOT_README_HASHES`, `RETIRED_RESEARCH_README_HASHES`, `RETIRED_SPECS_README_HASHES`, and `RETIRED_COMMS_README_HASHES` (including the two missing historical hashes observed in `RETIRED_RESEARCH_README_HASHES`, F-04): backlog `32xud-wab29` specifically scopes this work to `RETIRED_SCAFFOLD_README_HASHES`. Those sibling constants should be handled in a dedicated follow-up backlog item rather than expanding scope here.
+- Guarding or backfilling the sibling top-level constants `RETIRED_RECORDS_ROOT_README_HASHES`, `RETIRED_AW_RECORDS_ROOT_README_HASHES`, `RETIRED_RESEARCH_README_HASHES`, `RETIRED_SPECS_README_HASHES`, and `RETIRED_COMMS_README_HASHES` (including the two missing historical hashes observed in `RETIRED_RESEARCH_README_HASHES`, F-04): backlog `32xud-wab29` specifically scopes this work to `RETIRED_SCAFFOLD_README_HASHES`. Those sibling constants are handed off to open backlog item `69vah-qum94` rather than expanding scope here.
+  - Carrier: 69vah-qum94
 - Refactoring `tests/test_installer.py::AwGitignoreSystemUnignoreTests::test_retired_plans_readme_repaired_while_user_readme_preserved`: that thorough-tier test exercises full installer subprocess execution and remains valuable in `make test-all`.
+  - Carrier-Declined: Deliberate non-goal; the existing thorough-tier subprocess test in `tests/test_installer.py` remains valuable under `make test-all` and requires no refactor or follow-up work.
 
 ## Scope check
 
