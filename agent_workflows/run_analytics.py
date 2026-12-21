@@ -938,7 +938,11 @@ def _phase_usage_from_index(
                     exec_cost = ec
                 exec_tokens.update(et)
 
-    return exec_cost, exec_tokens, verify_cost, verify_tokens, has_verify_steps
+    e_cost_res = round(exec_cost, 4) if exec_cost is not None else None
+    v_cost_res = round(verify_cost, 4) if verify_cost is not None else None
+    e_tok_res = {k: v for k, v in exec_tokens.items() if v > 0}
+    v_tok_res = {k: v for k, v in verify_tokens.items() if v > 0}
+    return e_cost_res, e_tok_res, v_cost_res, v_tok_res, has_verify_steps
 
 
 def build_run_facts_from_index(

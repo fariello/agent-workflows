@@ -501,6 +501,10 @@ def test_build_run_facts_from_index_matches_direct_across_hosts_and_fallback(
                 c.to_dict() for c in direct_rf.conservation
             ]
 
+            assert run_analytics.project_run_facts(
+                indexed_rf
+            ) == run_analytics.project_run_facts(direct_rf)
+
             direct_m, direct_e, direct_flags, _direct_warns = (
                 run_analytics.build_cache_facts(run_dirs[run_id])
             )
@@ -546,6 +550,76 @@ def test_build_run_facts_from_index_matches_direct_across_hosts_and_fallback(
         assert missing_rf.inventory.readable is False
         assert missing_rf.quality.is_complete is False
         assert "state-unreadable" in missing_rf.quality.warnings
+    finally:
+        conn.close()
+
+
+def test_build_run_facts_from_index_matches_direct_multi_attempt_rounding_and_zero_tokens(
+    tmp_path: Path,
+) -> None:
+    repo = _init_repo(tmp_path)
+    runs_root = repo / ".aw" / "records" / "runs"
+    run_id = "run-20261219T103000Z-2004"
+    run_dir = _create_fixture_run(runs_root, run_id, with_stored_usage=True)
+
+    # Replace queue with a 2-attempt item carrying 5-decimal costs and explicit zero token fields.
+    state_path = run_dir / "state.json"
+    state = json.loads(state_path.read_text(encoding="utf-8"))
+    state["queue"][0]["attempts"] = [
+        {
+            "number": 1,
+            "action": "execute",
+            "model": "provider/test-model",
+            "started_at": "2026-12-19T10:01:00Z",
+            "ended_at": "2026-12-19T10:03:00Z",
+            "disposition": "correction-required",
+            "cost": 0.12344,
+            "tokens": {
+                "input": 100,
+                "output": 20,
+                "cache": 0,
+                "reasoning": 0,
+                "total": 120,
+            },
+        },
+        {
+            "number": 2,
+            "action": "execute",
+            "model": "provider/test-model",
+            "started_at": "2026-12-19T10:04:00Z",
+            "ended_at": "2026-12-19T10:06:00Z",
+            "disposition": "executed",
+            "cost": 0.12344,
+            "tokens": {
+                "input": 50,
+                "output": 10,
+                "cache": 0,
+                "reasoning": 0,
+                "total": 60,
+            },
+        },
+    ]
+    _write_json(state_path, state)
+
+    conn = _open_and_refresh(repo)
+    try:
+        direct_rf = run_analytics.build_run_facts(run_dir)
+        indexed_rf = run_analytics.build_run_facts_from_index(
+            conn, run_id, run_dir=run_dir
+        )
+        assert run_analytics.project_run_facts(
+            indexed_rf
+        ) == run_analytics.project_run_facts(direct_rf)
+
+        dm, de, df, _dw = run_analytics.build_cache_facts(run_dir)
+        im, ie, if_, _iw = run_analytics.build_cache_facts_from_index(
+            conn, run_id, run_dir=run_dir
+        )
+        assert im == dm
+        assert ie == de
+        assert if_ == df
+        assert im["cost"] == 0.2469
+        assert im["tokens"] == {"input": 150, "output": 30, "total": 180}
     finally:
         conn.close()
 
@@ -743,8 +817,9 @@ def test_run_analyze_preserves_rebuild_date_window_extra_dirs_and_incomplete_iso
     (bad_run / "state.json").write_text("{corrupt json", encoding="utf-8")
 
     rc_bad, out_bad, err_bad = _run_cli(repo, ["runs", "analyze", "--json"])
-    assert rc_bad in (0, 1), out_bad + err_bad
+    assert rc_bad == 1, out_bad + err_bad
     bad_data = json.loads(out_bad)["data"]
+    assert bad_data["totals"]["skip"] == 1
     assert bad_data["runs_indexed"] == 2
     assert bad_data["coverage_status"] == "incomplete"
     inc_ids = [r["run_id"] for r in bad_data.get("incomplete_runs", [])]

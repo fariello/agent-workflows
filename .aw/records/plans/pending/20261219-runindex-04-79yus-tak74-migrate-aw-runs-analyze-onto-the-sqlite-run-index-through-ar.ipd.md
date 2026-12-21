@@ -162,8 +162,9 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
     ```text
     $ python3 -m pytest -o addopts="" -v tests/test_run_index_analyze_migration.py
-    tests/test_run_index_analyze_migration.py::test_build_run_facts_from_index_matches_direct_across_hosts_and_fallback PASSED [ 66%]
-    6 passed in 1.67s
+    tests/test_run_index_analyze_migration.py::test_build_run_facts_from_index_matches_direct_across_hosts_and_fallback PASSED [ 14%]
+    tests/test_run_index_analyze_migration.py::test_build_run_facts_from_index_matches_direct_multi_attempt_rounding_and_zero_tokens PASSED [ 42%]
+    7 passed in 1.05s
     ```
   - Result: pass
 
@@ -194,20 +195,20 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
     ```text
     # Analytics + migration suite:
-    371 passed in 5.74s
+    372 passed in 5.97s
 
     # mypy:
     Success: no issues found in 5 source files
 
     # Bare core pytest:
     0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
-    3694 passed, 1 skipped, 7 warnings in 23.59s
+    3695 passed, 1 skipped, 7 warnings in 22.39s
 
     # Leak sanitizer:
-    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12370,"findings":0,"evidence":["leak-scan"],"next":null}
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12371,"findings":0,"evidence":["leak-scan"],"next":null}
 
     # git diff --cached --name-only before aw commit 79yus-tak74:
-    (empty before aw commit staging; path-scoped commit includes only the 6 declared scope paths plus this plan file)
+    (empty before aw commit staging; path-scoped commits include only the 6 declared scope paths plus this plan file)
     ```
   - Result: pass
 
