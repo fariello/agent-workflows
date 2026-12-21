@@ -31,7 +31,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Wire deterministic auto-closeout into `agent_workflows/runner_shared.py`
 
-- [ ] E-01 Suppress in-lane double-closeout in `agent_workflows/runner_shared.py::driver_finalize` and `agent_workflows/runner_shared.py::dispatch_orchestrator_item`, and add `agent_workflows/runner_shared.py::process_autoclose`.
+- [x] E-01 Suppress in-lane double-closeout in `agent_workflows/runner_shared.py::driver_finalize` and `agent_workflows/runner_shared.py::dispatch_orchestrator_item`, and add `agent_workflows/runner_shared.py::process_autoclose`.
   1. In `agent_workflows/runner_shared.py::driver_finalize`, append `"--no-auto-close"` to `extra_args` so finalizing an Implementation Plan Document (IPD) inside an isolated lane never evaluates sibling carriers against a stale lane snapshot or runs twice alongside the runner's main-side closeout pass.
   2. In `agent_workflows/runner_shared.py::dispatch_orchestrator_item`, pass `auto_close=False` to `agent_workflows/ipd_lifecycle.py::retire_orchestrator` so the runner owns both backlog and specification closeout reporting and event logging in one place.
   3. Add `process_autoclose(run_dir, state, item, *, plan_path=None, host_label, policy_override=None)` in `agent_workflows/runner_shared.py` delegating to `agent_workflows/autoclose.py::run_autoclose_for_plan`:
@@ -42,9 +42,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Append `spec-implemented`, `spec-left-open`, `backlog-item-closed`, or `backlog-item-left-open` events to `run_dir / "events.jsonl"` and print concise status lines; catch unexpected exceptions fail-closed so closeout never crashes the run loop.
   - Depends on: none
   - Expected outcome: `agent_workflows/runner_shared.py` suppresses double-closeout inside `driver_finalize` and `dispatch_orchestrator_item`, routes runner-side specification and extended backlog closeout through `agent_workflows/autoclose.py::run_autoclose_for_plan` using `autoclose.DEFAULT_AUTOCLOSE_ACTOR` and safe commit-mode selection without dirtying the shared checkout mid-run, and preserves existing `process_backlog_close`, `evaluate_backlog_close`, and `backlog_item_already_complete` contracts.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Invoke `agent_workflows/runner_shared.py::process_autoclose` at all five runner landing points in `agent_workflows/runner_shared.py`.
+- [x] E-02 Invoke `agent_workflows/runner_shared.py::process_autoclose` at all five runner landing points in `agent_workflows/runner_shared.py`.
   1. Wire `process_autoclose` after landing (and persist `save_state(run_dir, state)` when `item` is updated) in:
      - `agent_workflows/runner_shared.py::execute_item_core` on the converged `if disposition == "executed":` branch after `last_plan_path` is resolved (covering both the isolated lane merge path and the non-isolated `self_finalize` execution path);
      - `agent_workflows/runner_shared.py::dispatch_orchestrator_item` unconditionally after `retire_orchestrator` succeeds with `exit_code == 0` and `last_plan_path` is resolved (NOT gated on `item.get("from_backlog")`, forwarding `policy_override=policy_override` so orchestrators linked only via `from_spec` or `graduated_to` still close their parents);
@@ -55,19 +55,19 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. Confirm that `agent_workflows/runners/oc.py`, `agent_workflows/runners/agy.py`, `agent_workflows/runners/codex.py`, and `agent_workflows/runners/kiro.py` inherit the shared behavior automatically through `agent_workflows/runner_shared.py` without needing duplicate host logic.
   - Depends on: E-01
   - Expected outcome: All five managed runner landing paths deterministically close eligible parent specifications and backlog items with zero LLM or agent turns, persist `spec_close`/`backlog_close` state and run events, and leave ineligible parents untouched with concise diagnostics.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Align `AGENTS.md`, managed section hashes, and documentation
 
-- [ ] E-03 Update `agent_workflows/engine.py`, `AGENTS.md`, and `.aw/system/managed-sections.json` so the specification-closeout ownership rule aligns with deterministic tool-owned closeout.
+- [x] E-03 Update `agent_workflows/engine.py`, `AGENTS.md`, and `.aw/system/managed-sections.json` so the specification-closeout ownership rule aligns with deterministic tool-owned closeout.
   1. In `agent_workflows/engine.py::agents_managed_sections` (the managed `AGENTS.md#aw:pointer` section generator, under `"### What needs attention (cross-tree view)"`), replace the stale clause stating agents `"may NOT set `implemented` (needs cited evidence via `--evidence`)"` with accurate wording explaining that managed worker lanes (`AW_EXECUTION_ROLE=worker`, invariant `C-8`) still may not set `implemented` directly, while `aw` deterministically advances completed specifications (`approved -> implementing -> implemented` and `implementing -> implemented`) and completed backlog items (`open` or `graduated -> done`) with cited executed-IPD evidence when their final linked plan or orchestrator finishes, governed by `lifecycle_automation_policy` (condition `C-7`).
   2. Run `python3 -m tools.regen_agents_block` to synchronize `AGENTS.md` and `.aw/system/managed-sections.json` so `tests/test_agents_section_records.py::test_live_agents_md_section_records_are_current` passes cleanly.
   3. Verify zero em dashes or en dashes appear in `AGENTS.md` via `agent_workflows/docs_check.py::check_no_unicode_dashes`.
   - Depends on: E-02
   - Expected outcome: `agent_workflows/engine.py::agents_managed_sections`, `AGENTS.md`, and `.aw/system/managed-sections.json` agree identically, `AGENTS.md` contains zero em or en dashes, and `tests/test_agents_section_records.py` passes.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Update `.aw/records/specs/README.md`, `docs/artifact-lifecycles.md`, and `docs/cli-output-contract.md` to document deterministic tool-owned backlog and specification auto-closeout and the updated `CONTRACT_CLOSED_TRANSITIONS` table.
+- [x] E-04 Update `.aw/records/specs/README.md`, `docs/artifact-lifecycles.md`, and `docs/cli-output-contract.md` to document deterministic tool-owned backlog and specification auto-closeout and the updated `CONTRACT_CLOSED_TRANSITIONS` table.
   1. In `docs/artifact-lifecycles.md`:
      - Update rule 7 (`"7. **Only a human approves plans and specs or marks specs implemented.**"`) so it states that only a human approves plans and specifications (`ipd:*->approved`, `spec:*->approved`), while `spec:*->implemented` is governed under policy condition `C-7` for deterministic tool-owned closeout with resolvable `--evidence` and remains barred for managed workers (`AW_EXECUTION_ROLE=worker`, invariant `C-8`).
      - Update the specification `-> implemented` table row (under `### Gates on the key moves`) to reflect human or deterministic `aw` closeout under `C-7` with resolvable `--evidence` and `C-8` worker-role refusal.
@@ -77,11 +77,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. Verify zero em dashes, en dashes, broken links, or unknown command-line interface (CLI) commands via `python3 -m pytest -o addopts="" tests/test_docs_check.py` and verify zero em or en dashes in `.aw/records/specs/README.md` and `AGENTS.md` via `agent_workflows/docs_check.py::check_no_unicode_dashes`.
   - Depends on: E-03
   - Expected outcome: `.aw/records/specs/README.md`, `docs/artifact-lifecycles.md`, and `docs/cli-output-contract.md` agree with the shipped code and amended specification `96neb-muh63`, `tests/test_docs_check.py` passes, and zero em or en dashes appear in any modified user-facing prose.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Add runner behavioral tests and execute whole-Set validation
 
-- [ ] E-05 Create `tests/test_autoclose_runner.py` and run whole-Set validation across all acceptance criteria of backlog `24nub-wum69`.
+- [x] E-05 Create `tests/test_autoclose_runner.py` and run whole-Set validation across all acceptance criteria of backlog `24nub-wum69`.
   1. In `tests/test_autoclose_runner.py`, add behavioral tests driving `agent_workflows/runner_shared.py` (using zero source-inspection assertions and spying on agent/LLM launchers and `socket.create_connection` to prove zero agent turns and zero network calls during closeout):
      - Runner `execute_item_core` merge and non-isolated paths closing a `graduated` backlog item (both `from_backlog` and `graduated_to` linkage) with cited executed IPD path and Secure Hash Algorithm (SHA) commit hash, and refusing (staying `graduated`) while a sibling plan remains pending.
      - Runner landing paths advancing an `approved` specification (`approved -> implementing -> implemented`) and an `implementing` specification (`implementing -> implemented`) with `--evidence` resolving to the executed plan, and refusing fail-closed when a sibling plan is pending or `[Deferred]` IDs remain unresolved.
@@ -96,7 +96,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - `aw check plans`, `aw specs check 96neb-muh63`, and `aw sanitize --agent`
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: Every test in `tests/test_autoclose_runner.py` and the combined Set test suite passes, `python3 -m mypy agent_workflows` passes with 0 errors, bare `python3 -m pytest` passes with 0 regressions, and `aw check plans`, `aw specs check 96neb-muh63`, and `aw sanitize --agent` exit 0.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -154,30 +154,221 @@ None open on this child. All policy, engine, and direct-hook contracts are settl
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff -- agent_workflows/runner_shared.py` showing `--no-auto-close` in `driver_finalize`, `auto_close=False` in `dispatch_orchestrator_item`, and `process_autoclose` implementation (using `autoclose.DEFAULT_AUTOCLOSE_ACTOR`, safe git vs. external-records commit-mode selection, and non-destructive `backlog_close` merge).
   - Observed evidence:
-  - Result: pending
+    Commit `3f018792806a262d191996f075a18019b319c5fb` (`git show 3f0187928 -- agent_workflows/runner_shared.py`, `464 insertions(+), 3 deletions(-)`):
+    ```diff
+    diff --git a/agent_workflows/runner_shared.py b/agent_workflows/runner_shared.py
+    index ef9507857..c7f683baf 100644
+    --- a/agent_workflows/runner_shared.py
+    +++ b/agent_workflows/runner_shared.py
+    @@ -16726,6 +16726,13 @@ def retry_deferred_integrations(
+                     item,
+                     process_backlog_close=process_backlog_close,
+                 )
+    +        process_autoclose(
+    +            run_dir,
+    +            state,
+    +            item,
+    +            plan_path=str(item.get("last_plan_path") or "") or None,
+    +            host_label=_resolve_host_labels(state).command,
+    +        )
+             save_state(run_dir, state)
+    @@ -17561,6 +17568,14 @@ def finish_reintegrated_item(
+             with contextlib.suppress(Exception):
+                 process_backlog_close(run_dir, state, item)
+             save_state(run_dir, state)
+    +    if process_autoclose(
+    +        run_dir,
+    +        state,
+    +        item,
+    +        plan_path=str(item.get("last_plan_path") or "") or None,
+    +        host_label=_resolve_host_labels(state).command,
+    +    ):
+    +        save_state(run_dir, state)
+    @@ -34288,6 +34303,7 @@ def dispatch_orchestrator_item(
+                             children=rollup_children,
+                             eligibility=eligibility,
+                             apply=True,
+    +                        auto_close=False,
+    @@ -34321,6 +34337,14 @@ def dispatch_orchestrator_item(
+                             with contextlib.suppress(Exception):
+                                 process_backlog_close(run_dir, state, item, lane_repo=None)
+    +                ac_updated = process_autoclose(
+    +                    run_dir,
+    +                    state,
+    +                    item,
+    +                    plan_path=str(item.get("last_plan_path") or "") or None,
+    +                    host_label=_resolve_host_labels(state, host=resolved_host).command,
+    +                    policy_override=policy_override,
+    +                )
+    @@ -54046,7 +54070,7 @@ def driver_finalize(
+    -    extra_args: list[str] = ["--apply", "--json"]
+    +    extra_args: list[str] = ["--apply", "--json", "--no-auto-close"]
+    @@ -58065,6 +58089,14 @@ def integrate_retired_lane(
+                 process_backlog_close=process_backlog_close,
+             )
+    +    if process_autoclose(
+    +        run_dir,
+    +        state,
+    +        item,
+    +        plan_path=str(item.get("last_plan_path") or "") or None,
+    +        host_label=host_labels.command,
+    +    ):
+    +        save_state(run_dir, state)
+    @@ -68766,6 +68798,13 @@ def execute_item_core(
+    +                ac_updated = process_autoclose(
+    +                    run_dir,
+    +                    state,
+    +                    item,
+    +                    plan_path=executed_plan_evidence,
+    +                    host_label=host_labels.command,
+    +                )
+    @@ -71441,4 +71480,423 @@ def perform_coordinator_backlog_close(
+    +def process_autoclose(run_dir, state, item, *, plan_path=None, host_label, policy_override=None) -> bool:
+    +    # commit_mode = "defer" if (is_ext_records or not has_git_head) else "worktree"
+    +    # ac_res = _ac.run_autoclose_for_plan(..., commit_mode=commit_mode, actor=_ac.DEFAULT_AUTOCLOSE_ACTOR, run_id=run_id)
+    +    # Commits only ac_res.touched_paths in rec_git_root for versioned external records;
+    +    # preserves existing closed backlog_close records (wrote_in == "lane") without overwriting.
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste passing re-derived execution-time output of `python3 -m pytest -o addopts="" tests/test_autoclose_runner.py tests/test_runner_backlog_close_behavior.py tests/test_backlog_already_complete.py tests/test_outer_close_spec_carrier.py tests/test_runner_delegation_and_host_independence.py` confirming all five runner landing paths (`execute_item_core`, `dispatch_orchestrator_item`, `finish_reintegrated_item`, `integrate_retired_lane`, and `retry_deferred_integrations`) close eligible backlog items and specifications with zero agent turns while preserving existing backlog-close contracts.
   - Observed evidence:
-  - Result: pending
+    ```text
+    ============================= test session starts ==============================
+    platform linux -- Python 3.14.6, pytest-8.2.2, pluggy-1.6.0
+    Using --randomly-seed=3496933552
+    collected 101 items
+    tests/test_runner_backlog_close_behavior.py ..                           [  1%]
+    tests/test_backlog_already_complete.py ..........                        [ 11%]
+    tests/test_runner_backlog_close_behavior.py ............................ [ 39%]
+    ..................                                                       [ 57%]
+    tests/test_autoclose_runner.py ...........                               [ 68%]
+    tests/test_backlog_already_complete.py ...                               [ 71%]
+    tests/test_runner_delegation_and_host_independence.py .................. [ 89%]
+    .....                                                                    [ 94%]
+    tests/test_outer_close_spec_carrier.py ......                            [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 101 passed in 37.42s =============================
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste `git diff -- agent_workflows/engine.py AGENTS.md .aw/system/managed-sections.json`, passing re-derived execution-time output of `python3 -m pytest -o addopts="" tests/test_agents_section_records.py`, and output of `python3 -c 'from pathlib import Path; from agent_workflows import docs_check; assert docs_check.check_no_unicode_dashes(Path("AGENTS.md").read_text(encoding="utf-8"), "AGENTS.md") == []; print("AGENTS.md: 0 unicode dashes")'`.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/.aw/system/managed-sections.json b/.aw/system/managed-sections.json
+    index 48ef5aa49..4eda0b789 100644
+    --- a/.aw/system/managed-sections.json
+    +++ b/.aw/system/managed-sections.json
+    @@ -2146,7 +2146,7 @@
+           "logical_id": "pointer",
+    -      "sha256": "ac565a905565434ef920c018b50ace753d9ec4c7aad21424d28fa5c71c5ec20e"
+    +      "sha256": "4a205e9b4adae7d4a3514d24699efcc949c995bbe252050554299262f0ae23de"
+    diff --git a/agent_workflows/engine.py b/agent_workflows/engine.py
+    index 1b6e9b363..ac6b5a1fa 100755
+    --- a/agent_workflows/engine.py
+    +++ b/agent_workflows/engine.py
+    @@ -1586,8 +1586,13 @@ def agents_pointer_prose(
+    -        "explicit attested speed bump; no TTY, no 'I am human' claim; and may "
+    -        "NOT set `implemented` (needs cited evidence via `--evidence`). A `deferred` spec MUST "
+    +        "explicit attested speed bump; no TTY, no 'I am human' claim. Managed worker lanes "
+    +        "(`AW_EXECUTION_ROLE=worker`, invariant `C-8`) may NOT set `implemented` directly (even "
+    +        "with `--evidence`), while `aw` deterministically advances completed specifications "
+    +        "(`approved`->`implementing`->`implemented` and `implementing`->`implemented`) and "
+    +        "completed backlog items (`open` or `graduated`->`done`) with cited executed-IPD "
+    +        "evidence when their final linked plan or orchestrator finishes, governed by "
+    +        "`lifecycle_automation_policy` (condition `C-7`). A `deferred` spec MUST "
+    ```
+    (`AGENTS.md#aw:pointer` regenerated identically via `python3 -m tools.regen_agents_block`: `Reconciled AGENTS.md: rewrote managed block; re-recorded AGENTS.md#aw:pointer`.)
+    ```text
+    tests/test_agents_section_records.py .........                           [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 9 passed in 0.22s ===============================
+    AGENTS.md: 0 unicode dashes
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste `git diff -- .aw/records/specs/README.md docs/artifact-lifecycles.md docs/cli-output-contract.md`, passing re-derived execution-time output of `python3 -m pytest -o addopts="" tests/test_docs_check.py`, and output of `python3 -c 'from pathlib import Path; from agent_workflows import docs_check; assert docs_check.check_no_unicode_dashes(Path(".aw/records/specs/README.md").read_text(encoding="utf-8"), ".aw/records/specs/README.md") == []; print("specs/README.md: 0 unicode dashes")'`.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/.aw/records/specs/README.md b/.aw/records/specs/README.md
+    @@ -96,7 +96,10 @@
+    -  bump, and may not set `implemented` without a resolvable `--evidence <path>` citation.
+    +  bump. `aw` deterministically advances completed specifications to `implemented` with cited
+    +  executed-IPD evidence when their final linked plan or orchestrator finishes (governed by policy
+    +  condition `C-7`), while managed worker lanes (`AW_EXECUTION_ROLE=worker`, invariant `C-8`) remain
+    +  barred from setting `implemented` directly even with `--evidence`.
+    diff --git a/docs/artifact-lifecycles.md b/docs/artifact-lifecycles.md
+    @@ -60,11 +60,12 @@
+    -7. **Only a human approves plans and specs or marks specs implemented.** ...
+    +7. **Only a human approves plans and specifications.** ... Marking a specification `implemented` (`spec:*->implemented`) is governed under policy condition `C-7` ... remains barred for managed workers (`AW_EXECUTION_ROLE=worker`, invariant `C-8`; see Section 9).
+    @@ -287,7 +288,7 @@
+    -| `-> implemented` | human | ... `spec:*->implemented` is contract-closed ...
+    +| `-> implemented` | human or deterministic `aw` closeout | `--evidence <path>` ... Governed under policy condition `C-7` (`96neb-muh63` Section 6.4); managed worker lanes (`AW_EXECUTION_ROLE=worker`, invariant `C-8`) are refused fail-closed even with `--evidence`. |
+    @@ -634,7 +635,7 @@
+    -  closes the three contract-closed wildcard pairs ...
+    +  closes the two contract-closed wildcard pairs ...
+    @@ -651,12 +652,14 @@
+    -Three wildcard transitions are `contract-closed` ... (`spec:*->implemented` row removed)
+    +Two wildcard transitions are `contract-closed` ... (`ipd:*->approved`, `spec:*->approved`; `spec:*->implemented` moved to policy-governed `C-7` paragraph with `C-8` worker refusal; `C-7` and `C-8` rows updated)
+    diff --git a/docs/cli-output-contract.md b/docs/cli-output-contract.md
+    @@ -851,8 +851,8 @@
+    -- **`contract-closed`:** An automated actor attempted one of the three contract-closed wildcard
+    -  transitions (`ipd:*->approved`, `spec:*->approved`, `spec:*->implemented`), or `--policy-allow`
+    +- **`contract-closed`:** An automated actor attempted one of the two contract-closed wildcard
+    +  transitions (`ipd:*->approved`, `spec:*->approved`), or `--policy-allow`
+    ```
+    ```text
+    tests/test_docs_check.py ...............                                 [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 15 passed in 0.35s ==============================
+    specs/README.md: 0 unicode dashes
+    ```
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste passing re-derived execution-time output of the targeted Set pytest run, `python3 -m mypy agent_workflows`, bare `python3 -m pytest` summary line, and exit code `0` for `aw check plans`, `aw specs check 96neb-muh63`, and `aw sanitize --agent`.
   - Observed evidence:
-  - Result: pending
+    1. Targeted Set pytest (14 test files):
+    ```text
+    Using --randomly-seed=1611113735
+    collected 282 items
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 282 passed in 54.46s =============================
+    ```
+    2. Type check (`python3 -m mypy agent_workflows`):
+    ```text
+    Success: no issues found in 249 source files
+    ```
+    3. Bare `python3 -m pytest`:
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3769 passed, 1 skipped, 7 warnings in 23.23s
+    ```
+    4. Scoped repo, spec, and leak checks:
+    ```text
+    AW check  plans                                                          5718 ms
+    ✓ CONFORMS  63 plans checked
+    Evidence
+      pending  64   reusable  1   terminal  2319
+      errors  0   warnings  0   info  12
+    AW_CHECK_PLANS_EXIT=0
+
+    aw specs check: all specs conform. 1 specs checked.
+    AW_SPECS_CHECK_EXIT=0
+
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12488,"findings":0,"evidence":["leak-scan"],"next":null}
+    AW_SANITIZE_EXIT=0
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
