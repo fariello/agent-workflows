@@ -4923,6 +4923,7 @@ RETIRED_SCAFFOLD_README_HASHES: dict[str, frozenset[str]] = {
             "0083bd3037d4e67933f823cd5d050df5d556e73c5a14c784eb7386c448f21337",
             "6d8974735c40caddd740d07aae198f7e87bb48968009e785f4d8af6c0cfe066c",
             "89f46473b8d10ac2c61ab918e5c37393ca9df59dbb18e18fb0cec74c0985c591",
+            "a63b15f46169c81fdbf25c2d9cdfa77d610a6930bfadc9bea0907ebeff7b422d",
             "a8c3965ba2807acf9f2e2ceccc476fbd73931e76a2c6c3f0f7c93b9289e74d49",
             "bdb3dab0bf77113ce4bfa7870bd2f3fd7a235c4fca5b002d85cc21ce12ab04f6",
         }
@@ -4937,6 +4938,7 @@ RETIRED_SCAFFOLD_README_HASHES: dict[str, frozenset[str]] = {
             "8179dcf16ff92e9e35b7e7a11257d791c783e4e794af8160138ec73c2f036236",
             "84eff6046c4a1e5947ac57de0479bc9e8e56a7b26f6ed6e84494c8e081d11bf2",
             "888125ad359ec437b6344070ecd87a8f6328e353520e870acdacfeb54c76b3bb",
+            "d6b0623ad483e581d6b56c684bdcc654530afbf7d02949f90cc2d18854a7aef2",
             "f138648f1973fa216da0385d12238bbc3700cfa148544aa3a00a3559ed4b32b5",
         }
     ),
