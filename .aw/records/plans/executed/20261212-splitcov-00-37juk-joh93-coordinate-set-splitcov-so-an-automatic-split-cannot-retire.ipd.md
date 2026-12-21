@@ -1,6 +1,6 @@
 ---
 id: 37juk-joh93
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/37juk-joh93.jsonl; use `aw show 37juk-joh93`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set splitcov so an automatic split cannot retire a plan whose obligations the replacement Set dropped
@@ -15,6 +15,9 @@ Child `80wip-kot49` adds an independent, session-free model judgment of semantic
 Child `40bas-ted77` amends spec `34var-nim29` Section 10 and Section 14, adds the CHANGELOG entry, and runs whole-Set validation against the backlog Acceptance.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
