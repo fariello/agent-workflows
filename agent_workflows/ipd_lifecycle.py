@@ -6526,6 +6526,167 @@ def _policy_attestation_note(verdict: Any) -> str:
     )
 
 
+def _serialize_autoclose_item(item: Any) -> Dict[str, Any]:
+    """Serialize one ``autoclose.AutoCloseItemResult`` into JSON-safe evidence."""
+    return {
+        "artifact_type": str(getattr(item, "artifact_type", "") or ""),
+        "id6": str(getattr(item, "id6", "") or ""),
+        "closed": bool(getattr(item, "closed", False)),
+        "previous_status": getattr(item, "previous_status", None),
+        "new_status": getattr(item, "new_status", None),
+        "evidence": getattr(item, "evidence", None),
+        "commit_sha": getattr(item, "commit_sha", None),
+        "touched_paths": list(getattr(item, "touched_paths", ()) or ()),
+        "reason": str(getattr(item, "reason", "") or ""),
+        "diagnostics": list(getattr(item, "diagnostics", ()) or ()),
+    }
+
+
+def _serialize_autoclose_pass(ac_res: Any) -> Dict[str, Any]:
+    """Serialize one ``autoclose.AutoClosePassResult`` into JSON-safe evidence."""
+    return {
+        "plan_id6": str(getattr(ac_res, "plan_id6", "") or ""),
+        "backlog_results": [
+            _serialize_autoclose_item(r)
+            for r in (getattr(ac_res, "backlog_results", ()) or ())
+        ],
+        "spec_results": [
+            _serialize_autoclose_item(r)
+            for r in (getattr(ac_res, "spec_results", ()) or ())
+        ],
+        "touched_paths": list(getattr(ac_res, "touched_paths", ()) or ()),
+        "diagnostics": list(getattr(ac_res, "diagnostics", ()) or ()),
+    }
+
+
+def format_autoclose_lines(ac_summary: Optional[Mapping[str, Any]]) -> List[str]:
+    """Render concise human-readable lines for one serialized auto-closeout summary."""
+    if not ac_summary:
+        return []
+    lines: List[str] = []
+    for item in list(ac_summary.get("spec_results") or ()) + list(
+        ac_summary.get("backlog_results") or ()
+    ):
+        kind = str(item.get("artifact_type") or "artifact")
+        id6 = str(item.get("id6") or "")
+        if item.get("closed"):
+            new_status = str(item.get("new_status") or "")
+            ev = str(item.get("evidence") or "")
+            sha = str(item.get("commit_sha") or "").strip()
+            parts: List[str] = []
+            if ev:
+                parts.append(f"evidence: {ev}")
+            if sha:
+                parts.append(f"commit {sha[:12]}")
+            suffix = f" ({', '.join(parts)})" if parts else ""
+            lines.append(f"auto-closed {kind} {id6} -> {new_status}{suffix}")
+        else:
+            reason = str(item.get("reason") or "not eligible")
+            lines.append(f"auto-closeout left {kind} {id6} open: {reason}")
+    if not lines:
+        for diag in ac_summary.get("diagnostics") or ():
+            if diag:
+                lines.append(f"auto-closeout: {diag}")
+    return lines
+
+
+def _run_post_finalize_autoclose(
+    repo_root: Path,
+    *,
+    plan_path: Path,
+    plan_id: str,
+    storage_ctx: _PlanStorage,
+    result: FinalizeResult,
+    run_id: Optional[str] = None,
+    policy_allow: Optional[Sequence[str]] = None,
+    policy_deny: Optional[Sequence[str]] = None,
+    env: Optional[Mapping[str, str]] = None,
+) -> None:
+    """Run deterministic parent closeout after a committed plan transition releases its locks.
+
+    Catches unexpected errors fail-closed so an already-committed finalize or orchestrator
+    retirement still returns ``EXIT_OK``.
+    """
+    from agent_workflows import artifact_meta as _am
+    from agent_workflows import autoclose as _ac
+    from agent_workflows import git_commit_helper as _gch
+    from agent_workflows import selectors as _sel
+
+    try:
+        _am.drop_scan_freshness()
+        _sel.drop_scan()
+        plans_dir = _plans_dir_of(repo_root, plan_path)
+        dest_candidate = plans_dir / "executed" / Path(plan_path).name
+        eff_plan_path = dest_candidate if dest_candidate.is_file() else plan_path
+
+        if (
+            storage_ctx.git_root is not None
+            and storage_ctx.mode not in ("external-unversioned", "companion-git")
+            and _git(storage_ctx.git_root, ["rev-parse", "HEAD"])[0] == 0
+        ):
+            commit_mode = "worktree"
+        else:
+            commit_mode = "defer"
+
+        ac_res = _ac.run_autoclose_for_plan(
+            repo_root,
+            plan_id,
+            plan_path=eff_plan_path,
+            actor=_ac.DEFAULT_AUTOCLOSE_ACTOR,
+            run_id=run_id,
+            commit_mode=commit_mode,
+            policy_allow=policy_allow,
+            policy_deny=policy_deny,
+            env=env,
+        )
+        summary = _serialize_autoclose_pass(ac_res)
+
+        if (
+            storage_ctx.mode == "companion-git"
+            and storage_ctx.git_root is not None
+            and ac_res.touched_paths
+        ):
+            comp_root = storage_ctx.git_root.resolve()
+            comp_paths: List[str] = []
+            for raw_tp in ac_res.touched_paths:
+                tp = Path(raw_tp)
+                abs_tp = (
+                    tp.resolve() if tp.is_absolute() else (repo_root / tp).resolve()
+                )
+                try:
+                    rel_tp = abs_tp.relative_to(comp_root).as_posix()
+                except ValueError:
+                    continue
+                if rel_tp not in comp_paths:
+                    comp_paths.append(rel_tp)
+            if comp_paths:
+                outcome = _gch.offer_commit(
+                    comp_root,
+                    comp_paths,
+                    message=f"chore(autoclose): close parent records after plan {plan_id}",
+                    assume_yes=True,
+                    interactive=False,
+                    trailers=_gch.run_item_trailers(run_id, plan_id),
+                )
+                if outcome.status == _gch.STATUS_COMMITTED and outcome.commit:
+                    for group_key in ("spec_results", "backlog_results"):
+                        for entry in summary[group_key]:
+                            if entry.get("closed") and not entry.get("commit_sha"):
+                                entry["commit_sha"] = outcome.commit
+
+        result.evidence["autoclose"] = summary
+    except Exception as exc:  # noqa: BLE001 - never fail an already-committed finalize
+        err_msg = f"auto-closeout failed after plan {plan_id} finalized: {exc}"
+        result.evidence["autoclose"] = {
+            "plan_id6": plan_id,
+            "backlog_results": [],
+            "spec_results": [],
+            "touched_paths": [],
+            "diagnostics": [err_msg],
+            "error": str(exc),
+        }
+
+
 def retire_orchestrator(
     repo_root: Path,
     plan_path: Path,
@@ -6536,6 +6697,7 @@ def retire_orchestrator(
     children: Sequence[str] = (),
     eligibility=None,
     apply: bool = False,
+    auto_close: bool = True,
     fault_injection: Optional[str] = None,
     env: Optional[Mapping[str, str]] = None,
     take_over: Optional[str] = None,
@@ -6878,7 +7040,7 @@ def retire_orchestrator(
             release_finalize_lock(lock_root)
         return FinalizeResult(EXIT_CANNOT_RUN, None, str(exc), evidence)
     try:
-        return _finalize_transaction(
+        result = _finalize_transaction(
             repo_root,
             plan_path,
             plan_rel,
@@ -6896,6 +7058,25 @@ def retire_orchestrator(
         for lock_root in reversed(acquired_locks):
             release_finalize_lock(lock_root)
 
+    if (
+        apply
+        and auto_close
+        and result.exit_code == EXIT_OK
+        and storage_ctx.mode != "companion-lane-staged"
+    ):
+        _run_post_finalize_autoclose(
+            repo_root,
+            plan_path=plan_path,
+            plan_id=plan_id,
+            storage_ctx=storage_ctx,
+            result=result,
+            run_id=run_id,
+            policy_allow=policy_allow,
+            policy_deny=policy_deny,
+            env=env,
+        )
+    return result
+
 
 def finalize(
     repo_root: Path,
@@ -6904,6 +7085,7 @@ def finalize(
     message: str,
     *,
     apply: bool = False,
+    auto_close: bool = True,
     scope_reasons: Optional[Dict[str, str]] = None,
     scope_acks: Optional[Dict[str, str]] = None,
     interactive: bool = False,
@@ -7261,7 +7443,7 @@ def finalize(
         return FinalizeResult(EXIT_CANNOT_RUN, None, str(exc), evidence)
 
     try:
-        return _finalize_transaction(
+        result = _finalize_transaction(
             repo_root,
             plan_path,
             plan_rel,
@@ -7279,6 +7461,25 @@ def finalize(
     finally:
         for lock_root in reversed(acquired_locks):
             release_finalize_lock(lock_root)
+
+    if (
+        apply
+        and auto_close
+        and result.exit_code == EXIT_OK
+        and storage_ctx.mode != "companion-lane-staged"
+    ):
+        _run_post_finalize_autoclose(
+            repo_root,
+            plan_path=plan_path,
+            plan_id=plan_id,
+            storage_ctx=storage_ctx,
+            result=result,
+            run_id=run_id,
+            policy_allow=policy_allow,
+            policy_deny=policy_deny,
+            env=env,
+        )
+    return result
 
 
 def _finalize_transaction(
@@ -8368,6 +8569,7 @@ def _run_finalize_impl(args) -> int:
         actor or "",
         message or "",
         apply=apply,
+        auto_close=not bool(getattr(args, "no_auto_close", False)),
         scope_reasons=scope_reasons,
         scope_acks=scope_acks,
         interactive=interactive,
@@ -8404,13 +8606,19 @@ def _run_finalize_impl(args) -> int:
                     severity="warning",
                 )
             )
-        return _emit(
+        rc = _emit(
             EXIT_OK,
             "clean",
             result.message,
             diags=diags,
             data={"commit": result.commit, "evidence": result.evidence},
         )
+        if not (ctx.is_agent or ctx.is_json):
+            for ac_line in format_autoclose_lines(
+                (result.evidence or {}).get("autoclose")
+            ):
+                print(ac_line)
+        return rc
     if result.exit_code == EXIT_FINDINGS:
         diags = [
             OutDiag(

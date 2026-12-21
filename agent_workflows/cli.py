@@ -3364,6 +3364,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         metavar="REASON",
         help="Override a live holder on this plan with a required non-empty reason, recorded in workflow history. This is an explicit recorded speed bump, not authorization.",
     )
+    p_ipd_set.add_argument(
+        "--no-auto-close",
+        dest="no_auto_close",
+        action="store_true",
+        default=False,
+        help="Skip deterministic post-transition backlog and specification auto-closeout.",
+    )
     _add_without_receipt_flags(p_ipd_set)
     _add_commit_flags(p_ipd_set)  # selfcommit 48puy-fir16 E-01/E-05
 
@@ -3707,6 +3714,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=None,
         metavar="REASON",
         help="Override a live holder on this plan with a required non-empty reason, recorded in workflow history. This is an explicit recorded speed bump, not authorization.",
+    )
+    p_ipd_finalize.add_argument(
+        "--no-auto-close",
+        dest="no_auto_close",
+        action="store_true",
+        default=False,
+        help="Skip deterministic post-transition backlog and specification auto-closeout.",
     )
     _add_without_receipt_flags(p_ipd_finalize)
 
@@ -7377,6 +7391,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         _set_selectors.add_selector_args(
             p_set, dest_prefix="sel_", allow_set_alias=False
         )
+    p_set.add_argument(
+        "--no-auto-close",
+        dest="no_auto_close",
+        action="store_true",
+        default=False,
+        help="Skip deterministic post-transition backlog and specification auto-closeout.",
+    )
     _add_without_receipt_flags(p_set)
     # selfcommit 48puy-fir16 E-01: `aw set` (and every family routing through it) offers to commit its
     # own path-scoped metadata rewrite. The subcommand `set` parsers (ipd/spec/prompts/backlog) that

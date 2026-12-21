@@ -34,7 +34,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Wire `ipd_lifecycle.finalize` and `ipd_lifecycle.retire_orchestrator`
 
-- [ ] E-01 Add `auto_close: bool = True` to `agent_workflows/ipd_lifecycle.py::finalize` and `agent_workflows/ipd_lifecycle.py::retire_orchestrator` and run deterministic closeout after a committed `EXIT_OK` transition.
+- [x] E-01 Add `auto_close: bool = True` to `agent_workflows/ipd_lifecycle.py::finalize` and `agent_workflows/ipd_lifecycle.py::retire_orchestrator` and run deterministic closeout after a committed `EXIT_OK` transition.
   1. Add keyword-only parameter `auto_close: bool = True` to `agent_workflows/ipd_lifecycle.py::finalize` and `agent_workflows/ipd_lifecycle.py::retire_orchestrator`, and pass `auto_close=not bool(getattr(args, "no_auto_close", False))` from `agent_workflows/ipd_lifecycle.py::_run_finalize_impl` (invoked by `run_finalize`).
   2. Run the closeout hook ONLY AFTER the `try ... finally: release_finalize_lock(...)` block has released all finalize locks (never while the finalize lock is held, avoiding lock-ordering contention with `land_worktree_commit`), and ONLY when `apply=True`, `auto_close=True`, `result.exit_code == EXIT_OK`, and `storage_ctx.mode != "companion-lane-staged"`. Select `commit_mode="worktree"` when `storage_ctx.git_root is not None` and `storage_ctx.mode != "external-unversioned"`, else `commit_mode="defer"` (supporting non-git and unversioned external-records checkouts).
   3. Invoke `agent_workflows/autoclose.py::run_autoclose_for_plan(repo_root, plan_id, plan_path=dest_path, actor=autoclose.DEFAULT_AUTOCLOSE_ACTOR, run_id=run_id, commit_mode=..., policy_allow=policy_allow, policy_deny=policy_deny, env=env)`. Always use `autoclose.DEFAULT_AUTOCLOSE_ACTOR` (never forward an arbitrary human-looking caller `actor` into automated `lifecycle_policy` evaluation, which refuses human-looking automated actors under spec `96neb-muh63` Section 8.3).
@@ -42,11 +42,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Attach the structured summary (`backlog_results`, `spec_results`, `diagnostics`) to `result.evidence["autoclose"]`, append concise human-readable lines in `_run_finalize_impl` for closed parents (with cited evidence and commit SHA) and refused parents (naming what remains), and catch unexpected errors fail-closed so an already-committed plan finalize still returns `EXIT_OK`.
   - Depends on: none
   - Expected outcome: Manual `aw ipd finalize --apply` (including with a human `--actor`) and direct `ipd_lifecycle.retire_orchestrator(..., apply=True)` automatically close eligible parent backlog items and specs after releasing finalize locks with zero agent turns, leave ineligible parents untouched with concise diagnostics, and perform zero mutations on dry runs or when `auto_close=False`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Wire `status_set` retirement hook and CLI `--no-auto-close` option
 
-- [ ] E-02 Wire deterministic auto-closeout into `agent_workflows/status_set.py::run_set_command` for plan retirements (`superseded` and `not-executed`).
+- [x] E-02 Wire deterministic auto-closeout into `agent_workflows/status_set.py::run_set_command` for plan retirements (`superseded` and `not-executed`).
   1. Inside `agent_workflows/status_set.py::run_set_command`, place the auto-closeout pass AFTER `finally: _meta_scan.close()` (so `autoclose` never reads the stale pre-retirement `artifact_meta.scan_once()` cache where the retired plan still appears `pending`) and BEFORE the `if ctx.is_agent or ctx.is_json:` / `_offer_self_commit` branches. When `not is_dry_run` and `not getattr(args, "no_auto_close", False)` and `_has_retired_plans`, iterate over each retired plan result (`rec.record_type == "plans" and norm_stat in ("superseded", "not-executed") and changed`).
   2. Call `agent_workflows/autoclose.py::run_autoclose_for_plan(repo_root, plan_id6, plan_path=dest_path, actor=autoclose.DEFAULT_AUTOCLOSE_ACTOR, commit_mode="defer", policy_allow=..., policy_deny=...)` (using `autoclose.DEFAULT_AUTOCLOSE_ACTOR` rather than `args.actor` / `"aw set"`, so `lifecycle_policy` evaluates the closeout honestly as automated under `C-7`).
   3. Fold every returned path in `autoclose_res.touched_paths` (moved backlog/spec files and updated `.aw/records/meta/<id6>.jsonl` logs) into `touched_paths` and JSON/agent `changes` BEFORE `_offer_self_commit` runs, so `--no-commit`, `--commit`, and interactive self-commit all include the auto-closed records atomically without making a surprise separate commit under `--no-commit`.
@@ -54,19 +54,19 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Ensure `agent_workflows/status_set.py::_delegate_plan_executed_to_finalize` forwards `auto_close=not bool(getattr(args, "no_auto_close", False))` into `ipd_lifecycle.finalize` when `aw set executed` / `aw ipd set executed` delegates into finalize.
   - Depends on: E-01
   - Expected outcome: Running `aw ipd set superseded <plan>` or `aw ipd set not-executed <plan>` evaluates parent backlog items and specs deterministically against freshly updated metadata, closes eligible parents whose retired carrier has an executed replacement, respects `--no-commit` and `--dry-run`, and emits concise diagnostics when a parent cannot close.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Add `--no-auto-close` CLI flag in `agent_workflows/cli.py` and synchronize `agent_workflows/command_surface.py` for `aw ipd finalize`, `aw ipd set`, and `aw set`.
+- [x] E-03 Add `--no-auto-close` CLI flag in `agent_workflows/cli.py` and synchronize `agent_workflows/command_surface.py` for `aw ipd finalize`, `aw ipd set`, and `aw set`.
   1. Register `--no-auto-close` (`action="store_true"`, `default=False`) on the `ipd finalize`, `ipd set`, and top-level `set` parsers in `agent_workflows/cli.py`, with concise help text explaining that it skips the post-transition deterministic backlog/spec auto-closeout pass.
   2. Add `"--no-auto-close"` to `legacy_flags` on the `"ipd finalize"`, `"ipd set"`, and `"set"` entries in `agent_workflows/command_surface.py::COMMAND_INVENTORY` so declaration-parity tests (`tests/test_command_surface_declarations.py`) remain synchronized with `cli.py`.
   3. Verify command-surface help and existing CLI declaration tests remain green.
   - Depends on: E-01, E-02
   - Expected outcome: `aw ipd finalize --help`, `aw ipd set --help`, and `aw set --help` document `--no-auto-close`, `command_surface.COMMAND_INVENTORY` declares `--no-auto-close` on all three commands, and passing `--no-auto-close` suppresses auto-closeout cleanly on all three commands.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Add end-to-end behavioral tests for direct lifecycle hooks
 
-- [ ] E-04 Create `tests/test_autoclose_lifecycle_hooks.py` proving deterministic zero-agent backlog and spec auto-closeout across all direct `aw ipd` lifecycle paths.
+- [x] E-04 Create `tests/test_autoclose_lifecycle_hooks.py` proving deterministic zero-agent backlog and spec auto-closeout across all direct `aw ipd` lifecycle paths.
   1. Manual `aw ipd finalize --apply` tests:
      - Finalizing the last linked plan of a `graduated` backlog item (including with a human-looking `--actor`) transitions the backlog item to `done` with cited executed Implementation Plan Document (IPD) path and commit SHA; finalizing the first of two plans leaves the backlog item `graduated` with a diagnostic naming the pending sibling.
      - Finalizing the last linked plan of an `approved` spec advances it `approved -> implementing -> implemented` with the executed plan as `--evidence`; finalizing the last linked plan of an `implementing` spec advances it `implementing -> implemented`.
@@ -81,7 +81,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. Zero-Large-Language-Model (LLM) / zero-agent / zero-network assertion: guard `socket.create_connection` and external agent subprocesses during all direct hook tests to prove zero LLM, agent-subprocess, or network calls occur.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: `tests/test_autoclose_lifecycle_hooks.py`, `tests/test_command_surface_declarations.py`, existing finalize/orchestrator/status_set tests, `python3 -m mypy agent_workflows`, bare `python3 -m pytest`, and scoped `aw check plans 24miw-ken50` plus `aw sanitize --agent` all pass with zero regressions.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -137,25 +137,151 @@ None open on this child. All policy and replacement-graph semantics are settled 
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff -- agent_workflows/ipd_lifecycle.py` and re-derived execution-time pytest output from `tests/test_autoclose_lifecycle_hooks.py` covering manual `aw ipd finalize --apply` (including human `--actor`), dry-run no-op, direct `retire_orchestrator`, and `auto_close=False`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    git diff --stat -- agent_workflows/ipd_lifecycle.py
+     agent_workflows/ipd_lifecycle.py | 212 ++++++++++++++++++++++++++++++++++++++-
+     1 file changed, 209 insertions(+), 3 deletions(-)
 
-- [ ] V-02 validates E-02
+    git diff -- agent_workflows/ipd_lifecycle.py (key hunks)
+    @@ -6528,0 +6529,159 @@ def _policy_attestation_note(verdict: Any) -> str:
+    +def _serialize_autoclose_item(item: Any) -> Dict[str, Any]:
+    +def _serialize_autoclose_pass(ac_res: Any) -> Dict[str, Any]:
+    +def format_autoclose_lines(ac_summary: Optional[Mapping[str, Any]]) -> List[str]:
+    +def _run_post_finalize_autoclose(
+    @@ -6538,0 +6698 @@ def retire_orchestrator(
+    +    auto_close: bool = True,
+    @@ -6898,0 +7059,19 @@ def retire_orchestrator(
+    +    if (apply and auto_close and result.exit_code == EXIT_OK and storage_ctx.mode != "companion-lane-staged"):
+    +        _run_post_finalize_autoclose(...)
+    @@ -6906,0 +7086 @@ def finalize(
+    +    auto_close: bool = True,
+    @@ -7282,0 +7463,19 @@ def finalize(
+    +    if (apply and auto_close and result.exit_code == EXIT_OK and storage_ctx.mode != "companion-lane-staged"):
+    +        _run_post_finalize_autoclose(...)
+    @@ -8370,0 +8570 @@ def _run_finalize_impl(args) -> int:
+    +        auto_close=not bool(getattr(args, "no_auto_close", False)),
+    @@ -8413,0 +8614,6 @@ def _run_finalize_impl(args) -> int:
+    +        if not (ctx.is_agent or ctx.is_json):
+    +            for ac_line in format_autoclose_lines((result.evidence or {}).get("autoclose")):
+    +                print(ac_line)
+
+    python3 -m pytest -o addopts="" -v tests/test_autoclose_lifecycle_hooks.py tests/test_command_surface_declarations.py
+    tests/test_autoclose_lifecycle_hooks.py::TestFinalizeAutocloseHooks::test_finalize_apply_closes_last_backlog_carrier_with_human_actor_and_leaves_multi_carrier_open PASSED [ 21%]
+    tests/test_autoclose_lifecycle_hooks.py::TestFinalizeAutocloseHooks::test_finalize_apply_leaves_spec_with_deferred_ids_open_and_exits_zero PASSED [ 28%]
+    tests/test_autoclose_lifecycle_hooks.py::TestFinalizeAutocloseHooks::test_finalize_apply_advances_approved_and_implementing_specs PASSED [ 35%]
+    tests/test_autoclose_lifecycle_hooks.py::TestFinalizeAutocloseHooks::test_finalize_dry_run_and_no_auto_close_leave_parents_untouched PASSED [ 42%]
+    tests/test_autoclose_lifecycle_hooks.py::TestFinalizeAutocloseHooks::test_finalize_python_api_auto_close_false_and_lock_released_before_hook PASSED [ 57%]
+    tests/test_autoclose_lifecycle_hooks.py::TestFinalizeAutocloseHooks::test_finalize_unexpected_autoclose_exception_preserves_exit_ok PASSED [ 64%]
+    tests/test_autoclose_lifecycle_hooks.py::TestOrchestratorRetirementAutocloseHooks::test_retire_orchestrator_dry_run_and_auto_close_false_leave_parents_untouched PASSED [ 71%]
+    tests/test_autoclose_lifecycle_hooks.py::TestOrchestratorRetirementAutocloseHooks::test_retire_orchestrator_apply_closes_spec_and_backlog_with_orchestrator_evidence PASSED [ 78%]
+    14 passed in 6.74s (exit code 0)
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff -- agent_workflows/status_set.py` and re-derived execution-time pytest output from `tests/test_autoclose_lifecycle_hooks.py` covering `aw ipd set superseded` (replaced -> closes) and `aw ipd set not-executed` (unreplaced -> refuses fail-closed), `--no-commit` path-folding behavior, and `aw set executed --no-auto-close` forwarding.
   - Observed evidence:
-  - Result: pending
+    ```text
+    git diff --stat -- agent_workflows/status_set.py
+     agent_workflows/status_set.py | 211 ++++++++++++++++++++++++++++++++++--------
+     1 file changed, 172 insertions(+), 39 deletions(-)
 
-- [ ] V-03 validates E-03
+    git diff -- agent_workflows/status_set.py (key hunks)
+    @@ -3773,0 +3774 @@ def _delegate_plan_executed_to_finalize(
+    +            auto_close=not bool(getattr(args, "no_auto_close", False)),
+    @@ -6349,0 +6358 @@ def run_set_command(
+    +    _has_retired_plans = False
+    @@ -6769,0 +6779,75 @@ def run_set_command(
+    +    if (not is_dry_run and not bool(getattr(args, "no_auto_close", False)) and _has_retired_plans):
+    +        ac_res = _autoclose.run_autoclose_for_plan(..., actor=_autoclose.DEFAULT_AUTOCLOSE_ACTOR, commit_mode="defer", ...)
+    @@ -6792,0 +6877,9 @@ def run_set_command(
+    +        for tp in autoclose_touched_paths:
+    +            changes.append(Change(path=str(tp), kind="update", applied=True, detail="auto-closeout"))
+    @@ -6920,0 +7049,2 @@ def run_set_command(
+    +        if autoclose_payload is not None:
+    +            res_data["autoclose"] = autoclose_payload
+    @@ -6965,0 +7096,3 @@ def run_set_command(
+    +    for ac_line in autoclose_human_lines:
+    +        term.line(f"aw set: {ac_line}")
+
+    python3 -m pytest -o addopts="" -v tests/test_autoclose_lifecycle_hooks.py tests/test_command_surface_declarations.py
+    tests/test_autoclose_lifecycle_hooks.py::TestFinalizeAutocloseHooks::test_aw_set_executed_forwards_no_auto_close_and_default_auto_close PASSED [ 50%]
+    tests/test_autoclose_lifecycle_hooks.py::TestStatusSetRetirementAutocloseHooks::test_ipd_set_superseded_closes_replaced_parents_with_no_commit_and_commit_folding PASSED [ 85%]
+    tests/test_autoclose_lifecycle_hooks.py::TestStatusSetRetirementAutocloseHooks::test_ipd_set_superseded_respects_no_auto_close_and_dry_run PASSED [ 92%]
+    tests/test_autoclose_lifecycle_hooks.py::TestStatusSetRetirementAutocloseHooks::test_ipd_set_not_executed_unreplaced_refuses_fail_closed PASSED [100%]
+    14 passed in 6.74s (exit code 0)
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste `aw ipd finalize --help`, `aw ipd set --help`, and `aw set --help` excerpts showing `--no-auto-close`, `git diff -- agent_workflows/command_surface.py`, and re-derived execution-time pytest output from `tests/test_command_surface_declarations.py` and `tests/test_autoclose_lifecycle_hooks.py` confirming `--no-auto-close` suppresses auto-closeout.
   - Observed evidence:
-  - Result: pending
+    ```text
+    aw ipd finalize --help | grep -A1 -- "--no-auto-close"
+      --no-auto-close       Skip deterministic post-transition backlog and
+                            specification auto-closeout.
 
-- [ ] V-04 validates E-04
+    aw ipd set --help | grep -A1 -- "--no-auto-close"
+      --no-auto-close       Skip deterministic post-transition backlog and
+                            specification auto-closeout.
+
+    aw set --help | grep -A1 -- "--no-auto-close"
+      --no-auto-close       Skip deterministic post-transition backlog and
+                            specification auto-closeout.
+
+    git diff -- agent_workflows/command_surface.py
+    @@ -862,6 +862,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
+                 "--main-checkout",
+                 "--local-inputs",
+    +            "--no-auto-close",
+                 "--dry-run",
+    @@ -1329,6 +1330,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
+                 "--scope-ack",
+                 "--dir",
+    +            "--no-auto-close",
+                 "--agent",
+    @@ -1363,6 +1365,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
+                 "--main-checkout",
+                 "--local-inputs",
+    +            "--no-auto-close",
+                 "--dry-run",
+
+    python3 -m pytest -o addopts="" -v tests/test_autoclose_lifecycle_hooks.py tests/test_command_surface_declarations.py
+    tests/test_command_surface_declarations.py::CommandSurfaceDeclarationsTests::test_zero_unreachable_command_declarations PASSED [  7%]
+    tests/test_command_surface_declarations.py::CommandSurfaceDeclarationsTests::test_zero_undeclared_parser_leaves PASSED [ 14%]
+    tests/test_autoclose_lifecycle_hooks.py::TestFinalizeAutocloseHooks::test_finalize_dry_run_and_no_auto_close_leave_parents_untouched PASSED [ 42%]
+    tests/test_autoclose_lifecycle_hooks.py::TestFinalizeAutocloseHooks::test_aw_set_executed_forwards_no_auto_close_and_default_auto_close PASSED [ 50%]
+    tests/test_autoclose_lifecycle_hooks.py::TestStatusSetRetirementAutocloseHooks::test_ipd_set_superseded_respects_no_auto_close_and_dry_run PASSED [ 92%]
+    14 passed in 6.74s (exit code 0)
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: paste passing re-derived execution-time output of the targeted pytest command (`tests/test_autoclose_lifecycle_hooks.py`, `tests/test_autoclose_engine.py`, `tests/test_orchestrator_retirement.py`, `tests/test_lifecycle_holder_gate.py`, `tests/test_command_surface_declarations.py`), `python3 -m mypy agent_workflows`, bare `python3 -m pytest` summary line, and exit code `0` for `aw check plans 24miw-ken50` and `aw sanitize --agent`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    python3 -m pytest -o addopts="" tests/test_autoclose_lifecycle_hooks.py tests/test_autoclose_engine.py tests/test_orchestrator_retirement.py tests/test_lifecycle_holder_gate.py tests/test_command_surface_declarations.py
+    collected 95 items
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    95 passed in 29.46s (exit code 0)
+
+    python3 -m mypy agent_workflows
+    Success: no issues found in 249 source files (exit code 0)
+
+    python3 -m pytest
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3768 passed, 1 skipped, 7 warnings in 22.99s (exit code 0)
+
+    aw check plans 24miw-ken50
+    CONFORMS  64 plans checked (errors 0, warnings 0, info 12; exit code 0)
+
+    aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12484,"findings":0,"evidence":["leak-scan"],"next":null} (exit code 0)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

@@ -3771,6 +3771,7 @@ def _delegate_plan_executed_to_finalize(
             actor,
             message or f"finalize {selector} -> executed",
             apply=apply,
+            auto_close=not bool(getattr(args, "no_auto_close", False)),
             scope_reasons=scope_reasons,
             scope_acks=scope_acks,
             plan_selector=selector,
@@ -3782,6 +3783,7 @@ def _delegate_plan_executed_to_finalize(
             policy_deny=getattr(args, "policy_deny", None),
         )
         _notice = _life.receiptless_notice(result.evidence or {})
+        _ac_summary = (result.evidence or {}).get("autoclose")
         if ctx.is_agent or ctx.is_json:
             status = {0: "clean", 1: "findings", 2: "cannot-run"}.get(
                 result.exit_code, "cannot-run"
@@ -3804,6 +3806,9 @@ def _delegate_plan_executed_to_finalize(
                         severity="warning",
                     )
                 )
+            cmd_data: dict[str, Any] = {"commit": result.commit}
+            if _ac_summary is not None:
+                cmd_data["autoclose"] = _ac_summary
             get_renderer(ctx).emit(
                 CommandResult(
                     command="set",
@@ -3811,7 +3816,7 @@ def _delegate_plan_executed_to_finalize(
                     exit_code=result.exit_code,
                     summary=result.message,
                     diagnostics=diags,
-                    data={"commit": result.commit},
+                    data=cmd_data,
                 ),
                 ctx,
             )
@@ -3824,6 +3829,9 @@ def _delegate_plan_executed_to_finalize(
                 term.line(f"  {f}")
             if _notice:
                 term.line(_notice)
+            if result.exit_code == 0:
+                for ac_line in _life.format_autoclose_lines(_ac_summary):
+                    term.line(ac_line)
         if result.exit_code != 0:
             overall = result.exit_code if overall == 0 else overall
     return overall
@@ -6347,6 +6355,7 @@ def run_set_command(
     orchestrator_next_actions: list[NextAction] = []
     command_modified_orch_paths: set[Path] = set()
     rendered_transition_lines: list[str] = []
+    _has_retired_plans = False
 
     try:
         with _am.batch_writes():
@@ -6767,6 +6776,81 @@ def run_set_command(
     finally:
         _meta_scan.close()
 
+    autoclose_passes: list[dict[str, Any]] = []
+    autoclose_backlog_results: list[dict[str, Any]] = []
+    autoclose_spec_results: list[dict[str, Any]] = []
+    autoclose_touched_paths: list[str] = []
+    autoclose_diagnostics: list[tuple[Path, str]] = []
+    autoclose_human_lines: list[str] = []
+
+    if (
+        not is_dry_run
+        and not bool(getattr(args, "no_auto_close", False))
+        and _has_retired_plans
+    ):
+        from agent_workflows import autoclose as _autoclose
+        from agent_workflows import ipd_lifecycle as _life
+
+        _am.drop_scan_freshness()
+        _sel.drop_scan()
+        for dest_path, norm_stat, rec, changed in results:
+            if (
+                rec.record_type != "plans"
+                or norm_stat not in ("superseded", "not-executed")
+                or not changed
+            ):
+                continue
+            plan_id6 = rec.id6 or _am.file_id6(dest_path) or dest_path.stem
+            try:
+                ac_res = _autoclose.run_autoclose_for_plan(
+                    repo_root,
+                    plan_id6,
+                    plan_path=dest_path,
+                    actor=_autoclose.DEFAULT_AUTOCLOSE_ACTOR,
+                    run_id=getattr(args, "run_id", None),
+                    commit_mode="defer",
+                    policy_allow=getattr(args, "policy_allow", None),
+                    policy_deny=getattr(args, "policy_deny", None),
+                )
+                ac_summary = _life._serialize_autoclose_pass(ac_res)
+            except Exception as exc:  # noqa: BLE001 - never fail an already-applied retirement
+                err_msg = (
+                    f"auto-closeout failed after plan {plan_id6} retired "
+                    f"({norm_stat}): {exc}"
+                )
+                ac_summary = {
+                    "plan_id6": plan_id6,
+                    "backlog_results": [],
+                    "spec_results": [],
+                    "touched_paths": [],
+                    "diagnostics": [err_msg],
+                    "error": str(exc),
+                }
+            autoclose_passes.append(ac_summary)
+            autoclose_backlog_results.extend(ac_summary["backlog_results"])
+            autoclose_spec_results.extend(ac_summary["spec_results"])
+            for tp in ac_summary["touched_paths"]:
+                if tp and tp not in touched_paths:
+                    touched_paths.append(tp)
+                if tp and tp not in autoclose_touched_paths:
+                    autoclose_touched_paths.append(tp)
+            for diag in ac_summary["diagnostics"]:
+                if diag:
+                    autoclose_diagnostics.append((dest_path, diag))
+            autoclose_human_lines.extend(_life.format_autoclose_lines(ac_summary))
+
+    autoclose_payload: dict[str, Any] | None = (
+        {
+            "passes": autoclose_passes,
+            "backlog_results": autoclose_backlog_results,
+            "spec_results": autoclose_spec_results,
+            "touched_paths": autoclose_touched_paths,
+            "diagnostics": [d for _, d in autoclose_diagnostics],
+        }
+        if autoclose_passes
+        else None
+    )
+
     if ctx.is_agent or ctx.is_json:
         changes = [
             Change(
@@ -6788,6 +6872,15 @@ def run_set_command(
                     kind="update",
                     applied=True,
                     detail=f"workflow history: child {child_id6} retired {child_norm_stat}",
+                )
+            )
+        for tp in autoclose_touched_paths:
+            changes.append(
+                Change(
+                    path=str(tp),
+                    kind="update",
+                    applied=True,
+                    detail="auto-closeout",
                 )
             )
         if hasattr(args, "_citation_changes") and args._citation_changes:
@@ -6812,27 +6905,41 @@ def run_set_command(
         ]
         if skipped_refusals:
             cmd_str = "ipd set" if scoped_type_canonical == "plans" else "set"
-            skip_diags = [
-                {
-                    "location": _agent_schema.normalize_repo_path(
-                        str(r.record.path), repo_root
-                    ),
-                    "rule": r.rule,
-                    "detail": r.reason,
-                    "severity": "error",
-                }
-                for r in skipped_refusals
-            ] + [
-                {
-                    "location": _agent_schema.normalize_repo_path(
-                        str(dest_path), repo_root
-                    ),
-                    "rule": "status.unreviewed_approval_overridden",
-                    "detail": w,
-                    "severity": "warning",
-                }
-                for dest_path, w in unreviewed_warn_items
-            ]
+            skip_diags = (
+                [
+                    {
+                        "location": _agent_schema.normalize_repo_path(
+                            str(r.record.path), repo_root
+                        ),
+                        "rule": r.rule,
+                        "detail": r.reason,
+                        "severity": "error",
+                    }
+                    for r in skipped_refusals
+                ]
+                + [
+                    {
+                        "location": _agent_schema.normalize_repo_path(
+                            str(dest_path), repo_root
+                        ),
+                        "rule": "status.unreviewed_approval_overridden",
+                        "detail": w,
+                        "severity": "warning",
+                    }
+                    for dest_path, w in unreviewed_warn_items
+                ]
+                + [
+                    {
+                        "location": _agent_schema.normalize_repo_path(
+                            str(path), repo_root
+                        ),
+                        "rule": "status.autoclose_refused",
+                        "detail": diag_msg,
+                        "severity": "warning",
+                    }
+                    for path, diag_msg in autoclose_diagnostics
+                ]
+            )
             skip_data: dict[str, Any] = {
                 "items": [
                     {
@@ -6858,6 +6965,8 @@ def run_set_command(
             }
             if unreviewed_warn_items:
                 skip_data["warnings"] = [w for _, w in unreviewed_warn_items]
+            if autoclose_payload is not None:
+                skip_data["autoclose"] = autoclose_payload
             rec_payload = {
                 "schema": "aw.agent/v1",
                 "kind": "result",
@@ -6874,6 +6983,13 @@ def run_set_command(
                         "kind": "update" if changed else "noop",
                     }
                     for dest, norm_stat, rec, changed in results
+                ]
+                + [
+                    {
+                        "path": _agent_schema.normalize_repo_path(tp, repo_root),
+                        "kind": "update",
+                    }
+                    for tp in autoclose_touched_paths
                 ],
                 "diagnostics": skip_diags,
                 "data": skip_data,
@@ -6884,23 +7000,35 @@ def run_set_command(
                 print(_agent_schema.render_jsonl_record(rec_payload), end="")
             return 1
 
-        demotion_diags = [
-            Diagnostic(
-                location=str(path),
-                rule="status.plan_demoted",
-                detail=w,
-                severity="warning",
-            )
-            for path, w in demotion_warnings
-        ] + [
-            Diagnostic(
-                location=_agent_schema.normalize_repo_path(str(path), repo_root),
-                rule="status.unreviewed_approval_overridden",
-                detail=w,
-                severity="warning",
-            )
-            for path, w in unreviewed_warn_items
-        ]
+        demotion_diags = (
+            [
+                Diagnostic(
+                    location=str(path),
+                    rule="status.plan_demoted",
+                    detail=w,
+                    severity="warning",
+                )
+                for path, w in demotion_warnings
+            ]
+            + [
+                Diagnostic(
+                    location=_agent_schema.normalize_repo_path(str(path), repo_root),
+                    rule="status.unreviewed_approval_overridden",
+                    detail=w,
+                    severity="warning",
+                )
+                for path, w in unreviewed_warn_items
+            ]
+            + [
+                Diagnostic(
+                    location=_agent_schema.normalize_repo_path(str(path), repo_root),
+                    rule="status.autoclose_refused",
+                    detail=diag_msg,
+                    severity="warning",
+                )
+                for path, diag_msg in autoclose_diagnostics
+            ]
+        )
         res_data: dict[str, Any] = {
             "items": [
                 {
@@ -6918,6 +7046,8 @@ def run_set_command(
         ]
         if all_warnings:
             res_data["warnings"] = all_warnings
+        if autoclose_payload is not None:
+            res_data["autoclose"] = autoclose_payload
         res = CommandResult(
             command="set",
             status="clean",
@@ -6962,6 +7092,9 @@ def run_set_command(
 
     for h in orchestrator_hints:
         term.line(f"aw set: note: {h}")
+
+    for ac_line in autoclose_human_lines:
+        term.line(f"aw set: {ac_line}")
 
     _offer_self_commit(
         args,
