@@ -38,7 +38,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Execution state: pending
 - [ ] E-05 Append one note to spec `76yeh-wib20` with `aw specs note 76yeh-wib20 --message "<text>"`. The text must say that executed plan `79soz-mad25` `V-04` did not establish a clean `aw check` (its recorded `aw check` exited 1 at finalization), cite the new findings record id6, state the E-01 exit code, and state that the targeted test results of the Set `artifact-ids` plans do not by themselves establish AC-6. The note must not change the spec status, must not claim the spec is or is not complete, and must not edit the `.spec.md` file.
   - Depends on: E-03
-  - Expected outcome: One new `note` event in `.aw/records/meta/76yeh-wib20.jsonl`; the spec status stays `approved` and the spec file is unchanged.
+  - Expected outcome: One new `note` event in `.aw/records/meta/76yeh-wib20.jsonl`; the spec status stays unchanged at `implemented` (closed out in `768502bed` on 2026-12-19; RESOLVED 2026-12-21 by the user via /askme: Update V-05 and E-05 to verify unchanged status (implemented) and finalize 70xoh-mug42. No reason was given.) and the spec file is unchanged.
   - Execution state: pending
 
 ### Task group 3: Confirm the prompt rule
@@ -171,7 +171,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
   - Result: pending
 - [ ] V-05 validates E-05
-  - Required evidence: paste the rows of `aw show 76yeh-wib20 --history` from the last event before E-05 (at review, event 6, the 2026-12-11 `/drain agy-drain-2` note) to the end, showing exactly one new `note` event whose message names `79soz-mad25` `V-04`, the findings record id6, and the E-01 exit code, and states that targeted test results alone do not establish AC-6. Paste `aw show 76yeh-wib20` showing `status: approved`, and `git diff --stat <E-01 HEAD>..HEAD -- .aw/records/specs/` showing no `.spec.md` change.
+  - Required evidence: paste the rows of `aw show 76yeh-wib20 --history` from the last event before E-05 (at review, event 6, the 2026-12-11 `/drain agy-drain-2` note) to the end, showing exactly one new `note` event whose message names `79soz-mad25` `V-04`, the findings record id6, and the E-01 exit code, and states that targeted test results alone do not establish AC-6. Paste `aw show 76yeh-wib20` showing `status: implemented` (unchanged after E-05; closed out in `768502bed` on 2026-12-19; RESOLVED 2026-12-21 by the user via /askme: Update V-05 and E-05 to verify unchanged status (implemented) and finalize 70xoh-mug42. No reason was given.), and `git diff --stat <E-01 HEAD>..HEAD -- .aw/records/specs/` showing no `.spec.md` change.
   - Observed evidence:
   - Result: pending
 - [ ] V-06 validates E-06
