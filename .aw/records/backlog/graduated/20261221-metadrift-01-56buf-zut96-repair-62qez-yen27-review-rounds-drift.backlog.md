@@ -1,6 +1,6 @@
 ---
 id: 56buf-zut96
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/56buf-zut96.jsonl; use `aw show 56buf-zut96`; agents read .aw/AGENT_QUICKSTART.md -->
 
