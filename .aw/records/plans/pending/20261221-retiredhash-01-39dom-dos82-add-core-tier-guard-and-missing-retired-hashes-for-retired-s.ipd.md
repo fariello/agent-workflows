@@ -17,17 +17,17 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Backfill the two omitted `RETIRED_SCAFFOLD_README_HASHES` entries
 
-- [ ] E-01 Add the two omitted `5079765c0` normalized template hashes to `agent_workflows/engine.py::RETIRED_SCAFFOLD_README_HASHES` in sorted lexicographical order.
+- [x] E-01 Add the two omitted `5079765c0` normalized template hashes to `agent_workflows/engine.py::RETIRED_SCAFFOLD_README_HASHES` in sorted lexicographical order.
   1. In `agent_workflows/engine.py::RETIRED_SCAFFOLD_README_HASHES["walkthroughs"]`, add `"a63b15f46169c81fdbf25c2d9cdfa77d610a6930bfadc9bea0907ebeff7b422d"` (the `agent_workflows/manifest.py::hash_content` digest of commit `5079765c0:.aw/system/workflows/templates/agents-docs-walkthroughs-README.md`, which is the immediate previous committed revision superseded by commit `ee74541e2`).
   2. In `agent_workflows/engine.py::RETIRED_SCAFFOLD_README_HASHES["prompts"]`, add `"d6b0623ad483e581d6b56c684bdcc654530afbf7d02949f90cc2d18854a7aef2"` (the `agent_workflows/manifest.py::hash_content` digest of commit `5079765c0:.aw/system/workflows/templates/prompts-README.md`, which commit `ee74541e2` superseded without recording its retired hash).
   3. Keep both `frozenset` literals sorted lexicographically and leave all other constants and functions in `agent_workflows/engine.py` unchanged.
   - Depends on: none
   - Expected outcome: Every distinct prior committed revision across all 13 keys in `agent_workflows/engine.py::RETIRED_SCAFFOLD_README_HASHES` classifies as `known-stale` under `agent_workflows/engine.py::classify_records_root_readme`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Author the fast core-tier retired scaffold README hash guard
 
-- [ ] E-02 Create `tests/test_retired_scaffold_readme_hashes.py` marked with module-level `pytestmark = pytest.mark.core` to enforce retired-hash coverage and in-process repair behavior for every key in `agent_workflows/engine.py::RETIRED_SCAFFOLD_README_HASHES`.
+- [x] E-02 Create `tests/test_retired_scaffold_readme_hashes.py` marked with module-level `pytestmark = pytest.mark.core` to enforce retired-hash coverage and in-process repair behavior for every key in `agent_workflows/engine.py::RETIRED_SCAFFOLD_README_HASHES`.
   1. Define a module-level mapping table `SCAFFOLD_README_SPECS` covering all 13 keys in `RETIRED_SCAFFOLD_README_HASHES`, where each row carries `(key, template_name, aw_rel_path, why)`:
      - `("plans", "plans-README.md", ".aw/records/plans/README.md", ...)`
      - `("plans_pending", "plans-pending-README.md", ".aw/records/plans/pending/README.md", ...)`
@@ -55,11 +55,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - `test_guard_detects_missing_retired_hash_on_uncommitted_and_committed_template_edits`: initialize a throwaway git repository with `tests/support.init_repo`, commit a v1 template under `.aw/system/workflows/templates/plans-README.md`, mutate it in the working tree to v2 without recording v1's hash, load current bytes via `engine.collect_scaffold_members(tmp_repo, tmp_repo / ".aw" / "system" / "workflows", target_layout="aw")`, and assert `_find_unretired_template_revisions` reports the exact missing key, commit SHA, and normalized v1 hash; commit v2 and assert the guard still reports the same missing v1 hash; then supply v1's hash in `retired_hashes_by_key` and assert zero findings.
   - Depends on: E-01
   - Expected outcome: `tests/test_retired_scaffold_readme_hashes.py` runs in the bare core tier in under 1.0 second, proves key parity, full-history classification, in-process repair and no-clobber preservation across all 13 keys, and mutation sensitivity on both uncommitted and committed template edits.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Validate core-tier selection, budget, P16 compliance, and commit
 
-- [ ] E-03 Run targeted pytest, core-tier collection verification, bare `python3 -m pytest`, `tests.tools.pinscan`, `aw check --agent`, and `aw sanitize --agent`, then commit both files path-scoped via `aw commit 39dom-dos82`.
+- [x] E-03 Run targeted pytest, core-tier collection verification, bare `python3 -m pytest`, `tests.tools.pinscan`, `aw check --agent`, and `aw sanitize --agent`, then commit both files path-scoped via `aw commit 39dom-dos82`.
   1. Run `python3 -m pytest -v tests/test_retired_scaffold_readme_hashes.py` and confirm every collected test passes with call durations well below the 2.0-second slow-test report threshold.
   2. Run `python3 -m pytest --collect-only -q` and confirm every test in `tests/test_retired_scaffold_readme_hashes.py` is collected by bare core-tier invocation.
   3. Run bare `python3 -m pytest` (without `-n0`, extra `-q`, or `-p no:randomly`) and confirm zero failures and compliance with the 30.00-second core-tier budget on qualifying hosts.
@@ -68,7 +68,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   6. Inspect `git diff --cached --name-only` and commit only `agent_workflows/engine.py` and `tests/test_retired_scaffold_readme_hashes.py` through `aw commit 39dom-dos82 -- agent_workflows/engine.py tests/test_retired_scaffold_readme_hashes.py`.
   - Depends on: E-01, E-02
   - Expected outcome: Targeted tests, bare core-tier pytest, `pinscan`, `aw check --agent`, and `aw sanitize --agent` all exit 0, and both scope-path files land in a path-scoped commit.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -150,19 +150,81 @@ flowchart TD
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/engine.py` showing `"a63b15f46169c81fdbf25c2d9cdfa77d610a6930bfadc9bea0907ebeff7b422d"` added in lexicographical order under `RETIRED_SCAFFOLD_README_HASHES["walkthroughs"]` and `"d6b0623ad483e581d6b56c684bdcc654530afbf7d02949f90cc2d18854a7aef2"` added in lexicographical order under `RETIRED_SCAFFOLD_README_HASHES["prompts"]`, with no unrelated edits to `agent_workflows/engine.py`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    ```diff
+    diff --git a/agent_workflows/engine.py b/agent_workflows/engine.py
+    index 35a4adaa9..1b6e9b363 100755
+    --- a/agent_workflows/engine.py
+    +++ b/agent_workflows/engine.py
+    @@ -4923,6 +4923,7 @@ RETIRED_SCAFFOLD_README_HASHES: dict[str, frozenset[str]] = {
+                 "0083bd3037d4e67933f823cd5d050df5d556e73c5a14c784eb7386c448f21337",
+                 "6d8974735c40caddd740d07aae198f7e87bb48968009e785f4d8af6c0cfe066c",
+                 "89f46473b8d10ac2c61ab918e5c37393ca9df59dbb18e18fb0cec74c0985c591",
+    +            "a63b15f46169c81fdbf25c2d9cdfa77d610a6930bfadc9bea0907ebeff7b422d",
+                 "a8c3965ba2807acf9f2e2ceccc476fbd73931e76a2c6c3f0f7c93b9289e74d49",
+                 "bdb3dab0bf77113ce4bfa7870bd2f3fd7a235c4fca5b002d85cc21ce12ab04f6",
+             }
+    @@ -4937,6 +4938,7 @@ RETIRED_SCAFFOLD_README_HASHES: dict[str, frozenset[str]] = {
+                 "8179dcf16ff92e9e35b7e7a11257d791c783e4e794af8160138ec73c2f036236",
+                 "84eff6046c4a1e5947ac57de0479bc9e8e56a7b26f6ed6e84494c8e081d11bf2",
+                 "888125ad359ec437b6344070ecd87a8f6328e353520e870acdacfeb54c76b3bb",
+    +            "d6b0623ad483e581d6b56c684bdcc654530afbf7d02949f90cc2d18854a7aef2",
+                 "f138648f1973fa216da0385d12238bbc3700cfa148544aa3a00a3559ed4b32b5",
+             }
+         ),
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste (a) verbose pytest output from `python3 -m pytest -v --durations=0 tests/test_retired_scaffold_readme_hashes.py` confirming every test collected at execution time passes with zero skips and duration well under 2.0 seconds, pinning key and scaffold-member parity, full-history `known-stale` classification for all 13 keys, in-process `ensure_*_readmes` repair plus custom-text preservation, and mutation sensitivity on uncommitted and committed template edits (non-binding method pointers: `test_key_and_scaffold_member_parity`, `test_all_scaffold_readme_keys_classify_prior_committed_revisions_as_known_stale`, `test_in_process_ensurers_repair_previous_revision_and_preserve_custom_text_for_every_key`, and `test_guard_detects_missing_retired_hash_on_uncommitted_and_committed_template_edits`), and (b) `git diff --stat -- tests/test_retired_scaffold_readme_hashes.py`.
   - Observed evidence:
-  - Result: pending
+    - (a) `python3 -m pytest -v --durations=0 tests/test_retired_scaffold_readme_hashes.py` (exit 0):
+      ```text
+      6 workers [4 items]
+      ....                                                                     [100%]
+      ============================== SLOW TESTS REPORT ===============================
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      ============================== slowest durations ===============================
+      0.14s call     tests/test_retired_scaffold_readme_hashes.py::RetiredScaffoldReadmeHashesTests::test_in_process_ensurers_repair_previous_revision_and_preserve_custom_text_for_every_key
+      0.13s call     tests/test_retired_scaffold_readme_hashes.py::RetiredScaffoldReadmeHashesTests::test_all_scaffold_readme_keys_classify_prior_committed_revisions_as_known_stale
+      0.05s call     tests/test_retired_scaffold_readme_hashes.py::RetiredScaffoldReadmeHashesTests::test_guard_detects_missing_retired_hash_on_uncommitted_and_committed_template_edits
+      0.03s setup    tests/test_retired_scaffold_readme_hashes.py::RetiredScaffoldReadmeHashesTests::test_all_scaffold_readme_keys_classify_prior_committed_revisions_as_known_stale
+      0.02s setup    tests/test_retired_scaffold_readme_hashes.py::RetiredScaffoldReadmeHashesTests::test_key_and_scaffold_member_parity
+      0.02s setup    tests/test_retired_scaffold_readme_hashes.py::RetiredScaffoldReadmeHashesTests::test_in_process_ensurers_repair_previous_revision_and_preserve_custom_text_for_every_key
+      0.02s setup    tests/test_retired_scaffold_readme_hashes.py::RetiredScaffoldReadmeHashesTests::test_guard_detects_missing_retired_hash_on_uncommitted_and_committed_template_edits
 
-- [ ] V-03 validates E-03
+      (5 durations < 0.005s hidden.  Use -vv to show these durations.)
+      ============================== 4 passed in 1.75s ===============================
+      ```
+    - (b) `git diff cf908b071..5aa3c2523 --stat -- tests/test_retired_scaffold_readme_hashes.py`:
+      ```text
+       tests/test_retired_scaffold_readme_hashes.py | 703 +++++++++++++++++++++++++++
+       1 file changed, 703 insertions(+)
+      ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste (a) matching lines from `python3 -m pytest --collect-only -q` confirming every test collected in `tests/test_retired_scaffold_readme_hashes.py` at execution time is included under bare core-tier invocation, (b) summary line and slow-tests report section from bare `python3 -m pytest` confirming 0 failures, 0 unlisted slow tests, and budget compliance, (c) output of `python3 -m tests.tools.pinscan --json` filtered to `tests/test_retired_scaffold_readme_hashes.py` showing zero candidates, (d) exit-0 output of `aw check --agent` and `aw sanitize --agent`, and (e) `git diff --cached --name-only` recorded immediately before `aw commit 39dom-dos82`.
   - Observed evidence:
-  - Result: pending
+    - (a) `python3 -m pytest --collect-only -q | grep "test_retired_scaffold_readme_hashes"` (exit 0): `tests/test_retired_scaffold_readme_hashes.py: 4`
+    - (b) Bare `python3 -m pytest` (exit 0):
+      ```text
+      ============================== SLOW TESTS REPORT ===============================
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      3747 passed, 1 skipped, 7 warnings in 23.58s
+      ```
+    - (c) `python3 -m tests.tools.pinscan --json` filtered to `tests/test_retired_scaffold_readme_hashes.py` (exit 0):
+      ```json
+      {
+        "file": "tests/test_retired_scaffold_readme_hashes.py",
+        "candidate_count": 0,
+        "candidates": []
+      }
+      ```
+    - (d) `aw check --agent` (exit 0): `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":55,"findings_by_severity":{"error":0,"warning":0,"info":55},"evidence":["inventory","rules"],...,"next":"aw ipd board"}` (0 errors, 0 warnings; zero findings reference `39dom-dos82`, `agent_workflows/engine.py`, or `tests/test_retired_scaffold_readme_hashes.py`). `aw sanitize --agent` (exit 0): `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12464,"findings":0,"evidence":["leak-scan"],"next":null}`.
+    - (e) `git diff --cached --name-only` recorded immediately before `aw commit 39dom-dos82`: empty (0 pre-staged paths). `aw commit 39dom-dos82` committed exact 2 scope paths (`agent_workflows/engine.py`, `tests/test_retired_scaffold_readme_hashes.py`) as commit `5aa3c252353d162030d6d2f0bfcaf38c0b7710e8`.
+  - Result: pass
 
 
 ## Approval and execution gate
