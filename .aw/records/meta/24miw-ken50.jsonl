@@ -3,3 +3,5 @@
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-21T10:06:41.920398+00:00","fields":{"item_dependencies":"executed:17kad-cid50"},"op":"set","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-21T10:06:41.920398+00:00","message":"set Item-Dependencies to executed:17kad-cid50","op":"note","seq":4,"v":1}
 {"actor":{"tool":"aw set"},"append":5,"at":"2026-12-21T10:07:49.423465+00:00","from":"draft","message":"review-ready child plan authored from backlog 24nub-wum69","op":"transition","seq":5,"to":"to-review","v":1}
+{"actor":{"tool":"aw set"},"append":6,"at":"2026-12-21T14:32:11.474480+00:00","fields":{"scope_paths":["agent_workflows/ipd_lifecycle.py","agent_workflows/status_set.py","agent_workflows/cli.py","agent_workflows/command_surface.py","tests/test_autoclose_lifecycle_hooks.py"]},"op":"set","seq":6,"v":1}
+{"actor":{"tool":"aw set"},"append":6,"at":"2026-12-21T14:32:11.474480+00:00","message":"plan-review PR-003: include agent_workflows/command_surface.py for --no-auto-close declaration parity","op":"note","seq":7,"v":1}
