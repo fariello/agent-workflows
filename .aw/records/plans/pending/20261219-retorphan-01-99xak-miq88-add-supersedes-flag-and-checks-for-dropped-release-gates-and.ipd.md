@@ -262,17 +262,18 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
     ```text
     # 1. Targeted 7-file pytest run (exit 0):
-    Using --randomly-seed=964574567
+    $ python3 -m pytest -o addopts="" -v tests/test_retired_plan_orphan_checks.py tests/test_check_engine_release_gate.py tests/test_ipd_dependency_check.py tests/test_ipd_dependency_statement_gate.py tests/test_severity_tier_contract.py tests/test_check_engine_spec_criteria.py tests/test_config.py
+    Using --randomly-seed=2381186966
     collected 155 items
     0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
-    155 passed in 12.95s
+    155 passed in 13.44s (exit 0)
 
     # 2. mypy on all 7 modified source modules (exit 0):
     Success: no issues found in 7 source files
 
     # 3. Bare python3 -m pytest (exit 0, within 30.00s core wall-time budget):
     0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
-    3637 passed, 1 skipped, 7 warnings in 21.90s
+    3637 passed, 1 skipped, 7 warnings in 22.05s (exit 0)
 
     # 4. aw check all --agent (exit 1 due to 3 unrelated pre-existing errors in other plans/specs; 0 findings for either new rule):
     {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"findings","exit":1,"verified":true,"complete":true,"target":"all","findings":61,"findings_by_severity":{"error":3,"warning":0,"info":58},"evidence":["inventory","rules"],...}
@@ -280,7 +281,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     check.superseded-plan-release-gate-dropped findings: 0
 
     # 5. aw sanitize --agent (exit 0):
-    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12352,"findings":0,"evidence":["leak-scan"],"next":null}
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12353,"findings":0,"evidence":["leak-scan"],"next":null}
 
     # 6. Pre-commit staged check and working-tree scope before `aw commit 99xak-miq88`:
     git diff --cached --name-only: (empty)
@@ -294,7 +295,30 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
      M agent_workflows/status_set.py
      M tests/test_check_engine_release_gate.py
      ?? tests/test_retired_plan_orphan_checks.py
-     (plus this plan file; post-commit `git show --stat HEAD` recorded in execution-report.md)
+     (plus this plan file)
+
+    # 7. Post-commit `git show --stat HEAD` for implementation commit e9fafbe7783e10e59b7431ba8c5ea0a0f8356281:
+    commit e9fafbe7783e10e59b7431ba8c5ea0a0f8356281 (HEAD -> aw/lane/99xak-miq88)
+    Author: Gabriele Fariello <gabriele.fariello@gmail.com>
+    Date:   Sun Dec 20 20:40:19 2026 -0500
+
+        99xak-miq88: add --supersedes flag and retired-plan orphan checks
+
+        AW-Run: run-20261220T232021Z-2962121
+        AW-Item: 99xak-miq88
+        AW-Runner: aw agy run
+
+     ...and-checks-for-dropped-release-gates-and.ipd.md | 133 +++-
+     agent_workflows/check_engine.py                    | 276 +++++++
+     agent_workflows/cli.py                             |  14 +
+     agent_workflows/config.py                          |   7 +
+     .../hooks/ipd_dependency_statement_gate.py         |   1 +
+     agent_workflows/ipd_lint.py                        |   1 +
+     agent_workflows/ipd_schema.py                      |   1 +
+     agent_workflows/status_set.py                      | 169 ++++
+     tests/test_check_engine_release_gate.py            |   3 +-
+     tests/test_retired_plan_orphan_checks.py           | 863 +++++++++++++++++++++
+     10 files changed, 1443 insertions(+), 25 deletions(-)
     ```
   - Result: pass
 
