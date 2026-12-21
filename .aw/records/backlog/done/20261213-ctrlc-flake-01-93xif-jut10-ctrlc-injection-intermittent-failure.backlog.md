@@ -1,6 +1,6 @@
 ---
 id: 93xif-jut10
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/93xif-jut10.jsonl; use `aw show 93xif-jut10`; agents read .aw/AGENT_QUICKSTART.md -->
 
