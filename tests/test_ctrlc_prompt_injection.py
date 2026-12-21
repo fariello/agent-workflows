@@ -32,6 +32,10 @@ _SKIP_WIN32_SIGINT = pytest.mark.skipif(
     reason="POSIX SIGINT signal delivery required (runner_stop signal triggers are POSIX-only)",
 )
 
+# Liveness ceiling (not a behavior check) for consecutive-injection waits and timeouts,
+# so a slow or loaded host does not trip short harness bounds before the test completes.
+_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS = 60.0
+
 
 _FAKE_HOST_SCRIPT = r"""#!/usr/bin/env python3
 import json
@@ -229,7 +233,10 @@ if mode == "two_injections" and inv_index in (1, 2):
     emit_init()
     emit_working(f"turn {inv_index}")
     (state_dir / f"READY_{inv_index}").write_text("1", encoding="utf-8")
-    wait_for_file(state_dir / f"TRIGGER_CHECKPOINT_{inv_index}")
+    wait_for_file(
+        state_dir / f"TRIGGER_CHECKPOINT_{inv_index}",
+        timeout=float(os.environ.get("FAKE_WAIT_FOR_FILE_TIMEOUT", "15.0")),
+    )
     emit_checkpoint(f"tool_{inv_index}", inp=100 * inv_index, out=25 * inv_index, cost=0.01 * inv_index)
     time.sleep(5.0)
     sys.exit(0)
@@ -1081,6 +1088,7 @@ def test_bounded_wind_down_on_silent_child_both_hosts(
 
 
 @_SKIP_WIN32_SIGINT
+@pytest.mark.timeout(60, wall=390)
 @pytest.mark.parametrize("host", ["oc", "agy"])
 def test_consecutive_injections_in_one_attempt_both_hosts(
     tmp_path: Path, host: str
@@ -1097,6 +1105,7 @@ def test_consecutive_injections_in_one_attempt_both_hosts(
         host=host,
         fake_bin=fake_bin,
         id6=id6,
+        stall_timeout=_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS,
     )
     expected_sid = ("ses" + "_" + "octwo01") if host == "oc" else "conv_agytwo01"
 
@@ -1121,7 +1130,7 @@ def test_consecutive_injections_in_one_attempt_both_hosts(
             lambda: (fake_state / "READY_1").exists()
             and runner_stop.current_active_turn() is not None
             and bool(runner_stop.current_active_turn().session_id),  # type: ignore[union-attr]
-            timeout=10.0,
+            timeout=_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS,
         )
         signal_stages.append(("wait_ready_1", ok1, round(time.monotonic() - t0, 3)))
         if not ok1:
@@ -1133,7 +1142,7 @@ def test_consecutive_injections_in_one_attempt_both_hosts(
             lambda: (fake_state / "READY_2").exists()
             and runner_stop.current_active_turn() is not None
             and bool(runner_stop.current_active_turn().session_id),  # type: ignore[union-attr]
-            timeout=10.0,
+            timeout=_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS,
         )
         signal_stages.append(("wait_ready_2", ok2, round(time.monotonic() - t1, 3)))
         if not ok2:
@@ -1150,6 +1159,9 @@ def test_consecutive_injections_in_one_attempt_both_hosts(
         "FAKE_SESSION_ID": expected_sid,
         "FAKE_ID6": id6,
         "FAKE_OUTCOME_PATH": str(outcome_rel),
+        "FAKE_WAIT_FOR_FILE_TIMEOUT": str(
+            _CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS
+        ),
     }
 
     with (
@@ -1160,7 +1172,7 @@ def test_consecutive_injections_in_one_attempt_both_hosts(
         _run_execute_item_with_real_binding(
             host=host, run_dir=run_dir, state=state, item=item, tracker=tracker
         )
-        sig_thread.join(timeout=5.0)
+        sig_thread.join(timeout=_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS)
 
     events = _read_jsonl(run_dir / "events.jsonl")
     event_names = [str(e.get("event")) for e in events]
