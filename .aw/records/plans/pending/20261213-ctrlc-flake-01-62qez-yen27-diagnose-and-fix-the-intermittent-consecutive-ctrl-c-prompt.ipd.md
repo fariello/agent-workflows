@@ -267,18 +267,99 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
        - `195:  - Total worst-case wall time of a fully hung run: **360.0 s**, which exceeds conftest.py::_DEFAULT_TEST_WALL_TIMEOUT (240.0 s).` (Marker `@pytest.mark.timeout(60, wall=390)` applied to keep the 60 s CPU budget and raise the wall ceiling to 360 + 30 = 390 s.)
     2. `OQ-02` resolution: "Resolved 2026-12-13 by the user via /askme (option 3)... If the original failure is not reproduced, apply branch B as a mitigation and, before finalizing, file a new open bug that blocks the next release for the unexplained failure."
     3. `git diff tests/test_ctrlc_prompt_injection.py` for E-03 (commit `7123a64b1827fe6011444c8b137916e7e4afc051`; zero `assert` lines touched):
-       - Added `_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS = 60.0` with liveness-ceiling comment.
-       - Updated `_FAKE_HOST_SCRIPT` mode `two_injections` `wait_for_file(..., timeout=float(os.environ.get("FAKE_WAIT_FOR_FILE_TIMEOUT", "15.0")))`.
-       - Updated `test_consecutive_injections_in_one_attempt_both_hosts` with `@pytest.mark.timeout(60, wall=390)`, `stall_timeout=_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS`, both `_wait_until(..., timeout=_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS)`, `env_patch["FAKE_WAIT_FOR_FILE_TIMEOUT"] = str(_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS)`, and `sig_thread.join(timeout=_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS)`.
-    4. `grep -n "timeout=10.0\|timeout=5.0\|timeout=15.0" tests/test_ctrlc_prompt_injection.py` (annotated; zero matches on `test_consecutive_injections_in_one_attempt_both_hosts`):
-       - `167:def wait_for_file(path, timeout=15.0):` (default for non-`two_injections` modes; overridden by `FAKE_WAIT_FOR_FILE_TIMEOUT` in `two_injections`)
-       - `940:timeout=10.0`, `966:sig_thread.join(timeout=5.0)` (`test_end_to_end_sigint_prompt_injection_both_hosts`)
-       - `1034:stall_timeout=10.0`, `1047:timeout=10.0`, `1073:sig_thread.join(timeout=5.0)` (`test_bounded_wind_down_on_silent_child_both_hosts`)
-       - `1262:timeout=10.0`, `1295:sig_thread.join(timeout=5.0)` (`test_pre_session_id_refusal_live_turn_both_hosts`)
-       - `1340:timeout=10.0`, `1384:sig_thread.join(timeout=5.0)` (`test_verifier_turn_refusal_after_session_id_emitted_both_hosts`)
-       - `1420:timeout=10.0`, `1462:bg.join(timeout=5.0)` (`test_level3_and_level4_stop_take_precedence_over_pending_injection`)
+       ```diff
+       @@ -32,6 +32,10 @@ _SKIP_WIN32_SIGINT = pytest.mark.skipif(
+            reason="POSIX SIGINT signal delivery required (runner_stop signal triggers are POSIX-only)",
+        )
+
+       +# Liveness ceiling (not a behavior check) for consecutive-injection waits and timeouts,
+       +# so a slow or loaded host does not trip short harness bounds before the test completes.
+       +_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS = 60.0
+       +
+
+        _FAKE_HOST_SCRIPT = r"""#!/usr/bin/env python3
+        import json
+       @@ -229,7 +233,10 @@ if mode == "two_injections" and inv_index in (1, 2):
+            emit_init()
+            emit_working(f"turn {inv_index}")
+            (state_dir / f"READY_{inv_index}").write_text("1", encoding="utf-8")
+       -    wait_for_file(state_dir / f"TRIGGER_CHECKPOINT_{inv_index}")
+       +    wait_for_file(
+       +        state_dir / f"TRIGGER_CHECKPOINT_{inv_index}",
+       +        timeout=float(os.environ.get("FAKE_WAIT_FOR_FILE_TIMEOUT", "15.0")),
+       +    )
+            emit_checkpoint(f"tool_{inv_index}", inp=100 * inv_index, out=25 * inv_index, cost=0.01 * inv_index)
+            time.sleep(5.0)
+            sys.exit(0)
+       @@ -1081,6 +1088,7 @@ def test_bounded_wind_down_on_silent_child_both_hosts(
+
+
+        @_SKIP_WIN32_SIGINT
+       +@pytest.mark.timeout(60, wall=390)
+        @pytest.mark.parametrize("host", ["oc", "agy"])
+        def test_consecutive_injections_in_one_attempt_both_hosts(
+            tmp_path: Path, host: str
+       @@ -1097,6 +1105,7 @@ def test_consecutive_injections_in_one_attempt_both_hosts(
+                host=host,
+                fake_bin=fake_bin,
+                id6=id6,
+       +        stall_timeout=_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS,
+            )
+            expected_sid = ("ses" + "_" + "octwo01") if host == "oc" else "conv_agytwo01"
+
+       @@ -1121,7 +1130,7 @@ def test_consecutive_injections_in_one_attempt_both_hosts(
+                    lambda: (fake_state / "READY_1").exists()
+                    and runner_stop.current_active_turn() is not None
+                    and bool(runner_stop.current_active_turn().session_id),  # type: ignore[union-attr]
+       -            timeout=10.0,
+       +            timeout=_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS,
+                )
+                signal_stages.append(("wait_ready_1", ok1, round(time.monotonic() - t0, 3)))
+                if not ok1:
+       @@ -1133,7 +1142,7 @@ def test_consecutive_injections_in_one_attempt_both_hosts(
+                    lambda: (fake_state / "READY_2").exists()
+                    and runner_stop.current_active_turn() is not None
+                    and bool(runner_stop.current_active_turn().session_id),  # type: ignore[union-attr]
+       -            timeout=10.0,
+       +            timeout=_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS,
+                )
+                signal_stages.append(("wait_ready_2", ok2, round(time.monotonic() - t1, 3)))
+                if not ok2:
+       @@ -1150,6 +1159,9 @@ def test_consecutive_injections_in_one_attempt_both_hosts(
+                "FAKE_SESSION_ID": expected_sid,
+                "FAKE_ID6": id6,
+                "FAKE_OUTCOME_PATH": str(outcome_rel),
+       +        "FAKE_WAIT_FOR_FILE_TIMEOUT": str(
+       +            _CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS
+       +        ),
+            }
+
+            with (
+       @@ -1160,7 +1172,7 @@ def test_consecutive_injections_in_one_attempt_both_hosts(
+                _run_execute_item_with_real_binding(
+                    host=host, run_dir=run_dir, state=state, item=item, tracker=tracker
+                )
+       -        sig_thread.join(timeout=5.0)
+       +        sig_thread.join(timeout=_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS)
+       ```
+    4. `grep -n "timeout=10.0\|timeout=5.0\|timeout=15.0" tests/test_ctrlc_prompt_injection.py` (final tree; annotated per line, zero matches on `test_consecutive_injections_in_one_attempt_both_hosts`):
+       ```text
+       170:def wait_for_file(path, timeout=15.0):  # default for non-two_injections modes; overridden via FAKE_WAIT_FOR_FILE_TIMEOUT in two_injections
+       943:            timeout=10.0,               # test_end_to_end_sigint_prompt_injection_both_hosts
+       969:        sig_thread.join(timeout=5.0)    # test_end_to_end_sigint_prompt_injection_both_hosts
+       1037:        stall_timeout=10.0,            # test_bounded_wind_down_on_silent_child_both_hosts
+       1050:            timeout=10.0,              # test_bounded_wind_down_on_silent_child_both_hosts
+       1076:        sig_thread.join(timeout=5.0)   # test_bounded_wind_down_on_silent_child_both_hosts
+       1282:            timeout=10.0,              # test_pre_session_id_refusal_live_turn_both_hosts
+       1315:        sig_thread.join(timeout=5.0)   # test_pre_session_id_refusal_live_turn_both_hosts
+       1360:            timeout=10.0,              # test_verifier_turn_refusal_after_session_id_emitted_both_hosts
+       1404:        sig_thread.join(timeout=5.0)   # test_verifier_turn_refusal_after_session_id_emitted_both_hosts
+       1440:            timeout=10.0,              # test_level3_and_level4_stop_take_precedence_over_pending_injection
+       1482:        bg.join(timeout=5.0)           # test_level3_and_level4_stop_take_precedence_over_pending_injection
+       ```
     5. 5-file validation run (`python3 -m pytest -o addopts="" -p no:randomly -q tests/test_ctrlc_prompt_injection.py tests/test_runner_stop_interactive.py tests/test_interrupt_tty_wedge.py tests/test_ctrlc_worktree_cleanup_ux.py tests/test_adhoc_prompt_runner.py`):
-       `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `88 passed in 9.83s`, `rc=0`.
+       - On E-03 revision: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `88 passed in 9.83s`, `rc=0`.
+       - On final tree (including E-04 slow-start tests): `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `90 passed in 77.94s (0:01:17)`, `rc=0`.
   - Result: pass
 - [x] V-04 validates E-04
   - Required evidence: paste the new test's name, its docstring sentence that states whether it reproduces the recorded failure or guards a possible mechanism, and `python3 -m pytest -o addopts="" -p no:randomly -q "tests/test_ctrlc_prompt_injection.py::<new test>"` output showing it passed. Paste the sensitivity demonstration: the failing output (red) with only the E-03 change reverted, the passing output (green) after restoring it, and `git diff --stat` after the restore showing the E-03 files back in their E-03 state. If the test is marked `slow`, paste the `tests/slow_allowlist.txt` diff line naming it. Otherwise paste the "SLOW TESTS REPORT" line `0 unlisted slow tests` from a core run that includes it.
