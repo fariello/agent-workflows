@@ -1,6 +1,6 @@
 ---
 id: 92gum-yiz22
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/92gum-yiz22.jsonl; use `aw show 92gum-yiz22`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add append-only review_rebind repair, guard log-review bindings, and repair 62qez-yen27
