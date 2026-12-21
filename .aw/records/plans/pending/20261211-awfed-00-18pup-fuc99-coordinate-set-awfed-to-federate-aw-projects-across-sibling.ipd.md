@@ -153,9 +153,9 @@ This orchestrator runs no tests directly; each child owns its own validation:
 ### OQ-02: Set-target edge syntax and satisfaction semantics for `<name>/set/<setid>` (R4.1)
 
 - Blocking: no
-- Status: open
+- Status: resolved
 - Owner: maintainer
-- Resolution or deferral rationale: Tracked and detailed in child `88nir-mam44` (`OQ-02`) for maintainer confirmation during `/plan-review` before approval.
+- Resolution or deferral rationale: Tracked and detailed in child `88nir-mam44` (`OQ-02`) for maintainer confirmation during `/plan-review` before approval. RESOLVED 2026-12-21 by the user via /askme: Option 1 (support executed:<name>/set/<setid> and local executed:set/<setid> satisfied when the set Order 00 orchestrator is in plans/executed/ at the peer integration ref, or every child plan when no orchestrator exists, plus exists:set:<name>/set/<setid> and local exists:set:set/<setid>; reject state:set:... as malformed). No reason was given.
 - Carrier: 88nir-mam44
 
 ### OQ-03: Peer identifier key name in `aw attention --federation --format json` `peers[]` objects (R6.2 vs. D11)
