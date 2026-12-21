@@ -39,6 +39,7 @@ DEFAULT_CACHE_PATHS: tuple[Path, ...] = _INITIAL_DEFAULT_CACHE_PATHS
 HISTORY_PATH: Path = _INITIAL_HISTORY_PATH
 MAX_HISTORY_AGE_SECS = 6 * 3600
 MAX_HISTORY_SAMPLES = 720
+RECENT_BURN_WINDOW_SECS = 4 * 3600.0
 FIVE_HOUR_SECS = 5 * 3600
 WEEKLY_SECS = 7 * 86_400
 
@@ -947,6 +948,37 @@ def _ols_burn_rate_pct_per_hr(
     return max(0.0, -slope_pct_per_sec * 3600.0)
 
 
+def _pooled_ols_burn_rate_pct_per_hr(
+    segments: list[list[tuple[float, float, float | None]]],
+    cutoff_ts: float,
+) -> tuple[float | None, float]:
+    """Compute pooled fixed-effects OLS burn rate (%/hr, >= 0) across segments in [cutoff_ts, ...].
+
+    Each contiguous segment (between resets) is centered on its own mean (t, y) so a quota
+    reset within the window contributes zero discontinuity bias while all pre- and post-reset
+    samples in the window inform the slope.
+    """
+    num = 0.0
+    denom = 0.0
+    total_span = 0.0
+    for seg in segments:
+        pts = [p for p in seg if p[0] >= cutoff_ts]
+        if len(pts) < 2:
+            continue
+        span = pts[-1][0] - pts[0][0]
+        if span < 60.0:
+            continue
+        n = float(len(pts))
+        mean_t = sum(p[0] for p in pts) / n
+        mean_y = sum(p[1] for p in pts) / n
+        num += sum((p[0] - mean_t) * (p[1] - mean_y) for p in pts)
+        denom += sum((p[0] - mean_t) ** 2 for p in pts)
+        total_span += span
+    if denom <= 1e-9:
+        return None, 0.0
+    return max(0.0, -(num / denom) * 3600.0), total_span
+
+
 def _interp_pct_in_segment(
     seg: list[tuple[float, float, float | None]], t: float
 ) -> float | None:
@@ -1001,14 +1033,15 @@ def analyze_bucket(
 
     is_weekly = "weekly" in bucket_key
 
-    recent_pts = [p for p in cur_seg if p[0] >= now_ts - 1800.0]
-    if len(recent_pts) < 2 and len(cur_seg) >= 2:
-        recent_pts = cur_seg[-min(6, len(cur_seg)) :]
-
-    sample_span_sec = (
-        (recent_pts[-1][0] - recent_pts[0][0]) if len(recent_pts) >= 2 else 0.0
+    raw_ols, sample_span_sec = _pooled_ols_burn_rate_pct_per_hr(
+        segments, now_ts - RECENT_BURN_WINDOW_SECS
     )
-    raw_ols = _ols_burn_rate_pct_per_hr(recent_pts) if sample_span_sec >= 60.0 else None
+    if raw_ols is None and len(cur_seg) >= 2:
+        recent_pts = cur_seg[-min(6, len(cur_seg)) :]
+        sample_span_sec = recent_pts[-1][0] - recent_pts[0][0]
+        raw_ols = (
+            _ols_burn_rate_pct_per_hr(recent_pts) if sample_span_sec >= 60.0 else None
+        )
 
     if raw_ols is not None:
         if sample_span_sec < 300.0 and window_avg_rate > 0.0:
@@ -1022,14 +1055,7 @@ def analyze_bucket(
         rate_source = "weekly-avg" if is_weekly else "5h-avg"
         sample_span_sec = 0.0
 
-    if is_weekly:
-        elapsed_hr = max(0.1, float(elapsed) / 3600.0)
-        if elapsed_hr >= 24.0:
-            forecast_rate = window_avg_rate * (5.0 / 7.0)
-        else:
-            forecast_rate = window_avg_rate * (8.0 / 24.0) * (5.0 / 7.0)
-    else:
-        forecast_rate = burn_rate
+    forecast_rate = burn_rate
 
     if rem_pct <= 0.05:
         status = "exhausted"
@@ -1264,7 +1290,7 @@ def render_watch_forecast_panel(
 
         out.append("")
 
-    past_sec = 3600.0
+    past_sec = RECENT_BURN_WINDOW_SECS
     future_candidates: list[float] = []
     for info, _, _ in analyses:
         if info["reset_in_seconds"] > 0:
@@ -1468,7 +1494,9 @@ def render_watch_forecast_panel(
     out.append(f"  {c_dim}      {_build_xaxis_labels(chart_cols, x_markers)}{c_reset}")
     out.append("")
 
-    burn_span = float(max(900, min(3600, hist_span if hist_span > 0 else 900)))
+    burn_span = float(
+        max(900, min(int(RECENT_BURN_WINDOW_SECS), hist_span if hist_span > 0 else 900))
+    )
     b_left = now_ts - burn_span
     burn_canvas = BrailleCanvas(chart_cols, burn_rows)
     b_pw = burn_canvas.px_w
@@ -1731,7 +1759,7 @@ def render_dashboard(
             else "Window averages"
         )
     )
-    sub_title = "5-Hour & Weekly Burn Rate & Zero-Exhaustion Forecast"
+    sub_title = "5-Hour & Weekly Burn Rate (4h) & Zero-Exhaustion Forecast"
     if color_enabled:
         sub_content = f"{c_target}{sub_title}{c_bdr} · {c_hdr}{hist_note}{c_reset}"
     else:

@@ -768,3 +768,108 @@ def test_untrusted_payload_strings_are_sanitized(
     for line in dash.splitlines():
         if line and line[0] in "╭├│╰":
             assert gemini_quota.visible_width(line) == 92
+
+
+def test_four_hour_burn_window_for_weekly_and_mid_window_reset() -> None:
+    now_ts = 1_764_260_000.0
+
+    # Weekly bucket: burned fast (5%/hr) from -6h to -4h, then steady 1%/hr over the most recent 4h.
+    wk_reset = _iso_from_ts(now_ts + 3 * 86_400)
+    wk_samples = [
+        {
+            "ts": now_ts - 6 * 3600,
+            "quota": {
+                "gemini-weekly": {"remaining_fraction": 0.90, "reset_time": wk_reset}
+            },
+        },
+        {
+            "ts": now_ts - 5 * 3600,
+            "quota": {
+                "gemini-weekly": {"remaining_fraction": 0.85, "reset_time": wk_reset}
+            },
+        },
+        {
+            "ts": now_ts - 4 * 3600,
+            "quota": {
+                "gemini-weekly": {"remaining_fraction": 0.80, "reset_time": wk_reset}
+            },
+        },
+        {
+            "ts": now_ts - 3 * 3600,
+            "quota": {
+                "gemini-weekly": {"remaining_fraction": 0.79, "reset_time": wk_reset}
+            },
+        },
+        {
+            "ts": now_ts - 2 * 3600,
+            "quota": {
+                "gemini-weekly": {"remaining_fraction": 0.78, "reset_time": wk_reset}
+            },
+        },
+        {
+            "ts": now_ts - 1 * 3600,
+            "quota": {
+                "gemini-weekly": {"remaining_fraction": 0.77, "reset_time": wk_reset}
+            },
+        },
+    ]
+    wk_current = {"remaining_fraction": 0.76, "reset_time": wk_reset}
+    wk_info = gemini_quota.analyze_bucket(
+        "gemini-weekly",
+        "Gemini Wk",
+        wk_current,
+        wk_samples,
+        now_ts,
+        payload_updated_ts=now_ts,
+    )
+    assert wk_info["rate_source"] == "live"
+    assert abs(wk_info["burn_rate_pct_per_hr"] - 1.0) < 0.05
+    # 76% remaining at 1%/hr -> 76h = 273600s (uses the 4h burn rate directly, not a weekly heuristic).
+    assert wk_info["seconds_to_zero"] is not None
+    assert abs(wk_info["seconds_to_zero"] - 76 * 3600) <= 60
+    assert wk_info["will_exhaust_before_reset"] is False
+    assert abs(wk_info["projected_pct_at_reset"] - 4.0) < 0.5
+
+    # 5h bucket: reset happened 2h ago inside the 4h window, with 4%/hr burn both before and after reset.
+    old_reset = _iso_from_ts(now_ts - 2 * 3600)
+    new_reset = _iso_from_ts(now_ts + 3 * 3600)
+    h5_samples = [
+        {
+            "ts": now_ts - 4 * 3600,
+            "quota": {
+                "gemini-5h": {"remaining_fraction": 0.88, "reset_time": old_reset}
+            },
+        },
+        {
+            "ts": now_ts - 3 * 3600,
+            "quota": {
+                "gemini-5h": {"remaining_fraction": 0.84, "reset_time": old_reset}
+            },
+        },
+        {
+            "ts": now_ts - 2 * 3600,
+            "quota": {
+                "gemini-5h": {"remaining_fraction": 0.80, "reset_time": old_reset}
+            },
+        },
+        {
+            "ts": now_ts - 1 * 3600,
+            "quota": {
+                "gemini-5h": {"remaining_fraction": 0.96, "reset_time": new_reset}
+            },
+        },
+    ]
+    h5_current = {"remaining_fraction": 0.92, "reset_time": new_reset}
+    h5_info = gemini_quota.analyze_bucket(
+        "gemini-5h",
+        "Gemini 5h",
+        h5_current,
+        h5_samples,
+        now_ts,
+        payload_updated_ts=now_ts,
+    )
+    assert h5_info["rate_source"] == "live"
+    assert abs(h5_info["burn_rate_pct_per_hr"] - 4.0) < 0.1
+    assert h5_info["sample_span_seconds"] >= 3 * 3600 - 120
+    assert h5_info["seconds_to_zero"] is not None
+    assert abs(h5_info["seconds_to_zero"] - 23 * 3600) <= 120
