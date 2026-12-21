@@ -1,6 +1,6 @@
 ---
 id: 43nas-taz50
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/43nas-taz50.jsonl; use `aw show 43nas-taz50`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set autoclose for deterministic zero-agent backlog and spec auto-closeout

@@ -1,6 +1,6 @@
 ---
 id: 17kad-cid50
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/17kad-cid50.jsonl; use `aw show 17kad-cid50`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Implement shared zero-agent deterministic closeout engine and register policy inventory sites

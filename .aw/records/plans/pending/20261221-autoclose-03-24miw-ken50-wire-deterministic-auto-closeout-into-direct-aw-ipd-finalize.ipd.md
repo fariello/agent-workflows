@@ -1,6 +1,6 @@
 ---
 id: 24miw-ken50
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/24miw-ken50.jsonl; use `aw show 24miw-ken50`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Wire deterministic auto-closeout into direct aw ipd finalize, retire_orchestrator, and retirement setters
