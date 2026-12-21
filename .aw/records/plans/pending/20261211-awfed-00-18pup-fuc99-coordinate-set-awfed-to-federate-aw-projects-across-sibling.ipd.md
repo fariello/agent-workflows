@@ -161,9 +161,9 @@ This orchestrator runs no tests directly; each child owns its own validation:
 ### OQ-03: Peer identifier key name in `aw attention --federation --format json` `peers[]` objects (R6.2 vs. D11)
 
 - Blocking: no
-- Status: open
+- Status: resolved
 - Owner: maintainer
-- Resolution or deferral rationale: Tracked and detailed in child `46gay-suz87` (`OQ-03`) for maintainer confirmation during `/plan-review` before approval.
+- Resolution or deferral rationale: Tracked and detailed in child `46gay-suz87` (`OQ-03`) for maintainer confirmation during `/plan-review` before approval. RESOLVED 2026-12-21 by the user via /askme: Option 1 (use "name" as the canonical peer identifier key in peers[] objects in aw attention --federation --format json, per Decision D11). No reason was given.
 - Carrier: 46gay-suz87
 
 ## Validation and cross-check (verify before reporting the Set complete)
