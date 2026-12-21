@@ -159,6 +159,80 @@ nothing; (3) `--no-commit` writes and commits nothing; (4) `--dry-run` previews 
 or `--dry-run`. An earlier validation gate preempts confirmation, exiting 1 naming the gate so
 `--yes` cannot bypass it.
 
+### Quick-pipeline authoring (Part 1)
+
+For small, low-risk edits, you may create a child plan directly without filing a backlog item or
+running a backlog graduation turn (spec `96kuv-bif43`, Part 1):
+
+```sh
+aw ipd quick --title "Fix typo in CLI help" --set clihelp \
+    --work-kind bug --priority low --author <agent-or-name> \
+    --scope "agent_workflows/cli.py" --apply
+```
+
+`aw ipd scaffold --quick` is an alias backed by the same implementation (accepting `--scope` as an
+alias for `--scope-paths` and omitting `--kind` and `--order` in quick mode). Both commands:
+
+- Create a `pending/` child plan (`plan_role: child`, `status: draft`, `pipeline: quick`) with the
+  full conformant IPD skeleton (`E-*`/`V-*` checklists and approval gate) and no `from_backlog`
+  field.
+- Assign the lowest unused child Order (`>= 1`) across all disposition directories in `--set` when
+  `--order` is omitted, preventing duplicate Orders in a Set.
+- Decide `blocks_release` through `backlog.decide_gate_default`: a work kind in
+  `release_gate_work_kinds` (default `bug`) receives `blocks_release: next` when a single planned
+  release exists, or writes ungated with the default notice when no planned release exists. Pass an
+  explicit `--blocks-release <release-id6|next>` to set a specific gate, or pass
+  `--blocks-release -` to file ungated intentionally.
+- Refuse at creation time (exit 2, zero files written, never falling back to `standard`) if the
+  request violates any creation-time admission rule (orchestrator role, `--attended required`,
+  `--main-checkout required`, or any `--scope` violation).
+
+#### The `pipeline` metadata field and Section 3.2 admission limits
+
+`pipeline` is an optional recognized metadata field in `.aw/records/meta/<id6>.jsonl` with closed
+values `standard` and `quick` (absent defaults to `standard`). Any present value outside
+`{"standard", "quick"}` fails `aw ipd lint` with an `IPD-M104` error.
+
+The quick pipeline enforces eight mechanical admission rules from spec `96kuv-bif43` Section 3.2
+(`agent_workflows/quick_pipeline.py`):
+
+1. **Child role only:** `plan_role` must be `child` (never `orchestrator`).
+2. **No open blocking questions:** no unresolved `Blocking: yes` question (Markdown or structured
+   `v2`).
+3. **Unattended execution:** `attended` must not be `required` (and `main_checkout` must not be
+   `required`).
+4. **No specification edits:** no entry in `scope_paths` may end with `.spec.md`.
+5. **No guarded modules:** no entry in `scope_paths` may match `quickpipe.excluded_paths` in
+   `.aw/config/project.json`. Entries are normalized repo-relative POSIX paths; an entry ending in
+   `/` matches every path under that directory, and any other entry matches that exact path. The
+   package default is empty (`[]`); this repository seeds it with the seven guarded modules
+   (`agent_workflows/leak_sanitizer.py`, `agent_workflows/local_leaks.py`,
+   `agent_workflows/git_commit_helper.py`, `agent_workflows/commit_lock.py`,
+   `agent_workflows/lane_containment.py`, `agent_workflows/egress_policy.py`, and
+   `agent_workflows/host_sandbox_profile.py`).
+6. **Explicit scope:** `scope_paths` must be non-empty, not the scaffold `TODO` placeholder, and
+   not `grandfathered`.
+7. **Strict item count:** at most 2 `E-*` items and at most 1 `### Task group` heading.
+8. **Strict path count and literal paths:** at most 3 distinct entries in `scope_paths`, and every
+   entry must be a literal repo-relative path without `*`, `?`, `[`, `]`, or a leading `:` (no
+   globs, no git pathspec magic, no absolute paths, no Windows drive prefixes, and no `..` parent
+   traversal).
+
+`pipeline: quick` records author intent and bypasses no review, approval, or finalize gate. If a
+`pipeline: quick` plan is edited after creation so that it violates any Section 3.2 rule,
+`aw ipd lint` reports a visible, non-blocking `IPD-M114` advisory naming the rule and noting that
+the plan will take the standard pipeline; pre-existing lint errors (such as `IPD-Q501` for an open
+blocking question) remain unchanged.
+
+#### Plan-side bug release-gate check (`check.live-plan-bug-ungated`)
+
+`aw check` and `aw check release-gates` enforce `check.live-plan-bug-ungated` (`error` severity,
+invariant `I-07`) across every plan under `.aw/records/plans/pending/`, whether `pipeline` is
+`quick` or `standard`. Any pending plan whose `work_kind` is in `release_gate_work_kinds` (default
+`bug`) and which carries neither `blocks_release` nor a valid typed release exemption is flagged
+with recovery guidance (`aw ipd set <status> <id6> --blocks-release next`). Plans in `executed/`,
+`superseded/`, `not-executed/`, and `reusable/` are never flagged.
+
 ### Set-shared baselines across isolated lanes
 
 When an earlier child plan in a Set captures comparison baselines that later child plans in the same

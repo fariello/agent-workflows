@@ -509,6 +509,14 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.live-bug-ungated": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-07"
     ),
+    # qpipe Order 03 (29mem-vag24) E-01 (spec 96kuv-bif43 R-11): plan-side twin of
+    # `check.live-bug-ungated`. Flags any pending plan whose `work_kind` is in
+    # `config.release_gate_work_kinds` and which carries neither `blocks_release` nor a
+    # valid typed release exemption. Deterministic: reads plan metadata through
+    # `artifact_meta` (`_meta_records_with_fields`) and checks literal config membership.
+    "check.live-plan-bug-ungated": RuleSpec(
+        "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-07"
+    ),
     # revgate Order 01 (57mir-sis78) E-06: a `.review.md` whose `Subject-Id:` resolves to no artifact of
     # its declared `Subject-Type:` (revsweep `63dan-juy45` made that resolution type-directed; it was
     # plans-only before). Same
@@ -10070,6 +10078,75 @@ def check_live_bug_gate(repo_root: Path) -> List[_core.Drift]:
     return drift
 
 
+_LIVE_PLAN_BUG_GATE_RULE = "check.live-plan-bug-ungated"
+
+
+@_with_scan_once
+def check_live_plan_bug_gate(repo_root: Path) -> List[_core.Drift]:
+    """A pending plan in the gating work-kind set carrying NO `- Blocks-Release:`.
+
+    Plan-side twin of :func:`check_live_bug_gate` (spec ``96kuv-bif43`` Section 6.2 and ``R-11``).
+    Covers every plan under ``.aw/records/plans/pending/``, not only ``pipeline: quick``, because
+    ``aw ipd scaffold`` without ``--from-backlog`` opens the same release-gate loophole. Plans in
+    ``executed/``, ``superseded/``, ``not-executed/``, ``reusable/``, or any non-``pending/``
+    directory are never flagged, matching :func:`check_live_bug_gate`'s exclusion of ``done`` and
+    ``parked``.
+    """
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import attention_contract as _A
+    from agent_workflows import config as _config
+
+    repo_root = Path(repo_root)
+    gating_kinds = _config.release_gate_work_kinds(repo_root)
+    if not gating_kinds:
+        return []
+    drift: List[_core.Drift] = []
+
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        for f, st in _meta_records_with_fields(
+            repo_root,
+            "ipd",
+            suffix=".md",
+            parent_dirs=frozenset(("pending",)),
+        ):
+            fields = st.fields or {}
+            plan_kind = _meta_single_token(fields.get("work_kind"))
+            if plan_kind not in gating_kinds:
+                continue
+            if _meta_single_token(fields.get("blocks_release")):
+                continue
+            exempt_kind = _meta_single_token(fields.get("release_exempt_kind"))
+            raw_exempt_ref = fields.get("release_exempt_ref")
+            exempt_ref = str(raw_exempt_ref).strip() or None if raw_exempt_ref else None
+            if (
+                exempt_kind
+                and exempt_ref
+                and exempt_kind in _A.GATE_KINDS
+                and _A.validate_gate_ref(exempt_kind, exempt_ref)
+            ):
+                continue
+            plan_id = _meta_declared_id6(st)
+            selector = plan_id or f.name
+            plan_status = (st.status or "").strip() or "draft"
+            drift.append(
+                enrich_drift(
+                    _core.Drift(
+                        str(f),
+                        _LIVE_PLAN_BUG_GATE_RULE,
+                        (
+                            f"a pending (status {plan_status!r}) Work-Kind: {plan_kind} plan carries no "
+                            f"- Blocks-Release:; we do not ship known bugs, so every pending {plan_kind} plan must "
+                            "gate a release (spec 96kuv-bif43 R-11; AGENTS.md, 'Every live bug gates the next release')"
+                        ),
+                    ),
+                    observed=f"Work-Kind: {plan_kind}, Status: {plan_status}, no Blocks-Release",
+                    required="- Blocks-Release: <release id6 or 'next'>",
+                    recovery=f"aw ipd set {plan_status} {selector} --blocks-release next",
+                )
+            )
+    return drift
+
+
 _SUPERSEDED_PLAN_GATE_DROPPED_RULE = "check.superseded-plan-release-gate-dropped"
 
 
@@ -10256,6 +10333,7 @@ def check_retired_plan_release_gates(repo_root: Path) -> List[_core.Drift]:
 
 RELEASE_GATE_RULES = (
     "check.live-bug-ungated",
+    "check.live-plan-bug-ungated",
     "check.blocking-item-closed-without-gate",
     "check.blocking-close-grandfathered",
     "check.from-backlog-gate-mismatch",
@@ -10289,6 +10367,7 @@ def check_release_gates(
       * check.blocking-close-grandfathered (check_release_gate_consistency)
       * check.from-backlog-gate-mismatch (check_release_gate_consistency)
       * check.live-bug-ungated (check_live_bug_gate)
+      * check.live-plan-bug-ungated (check_live_plan_bug_gate)
       * check.superseded-plan-release-gate-dropped (check_retired_plan_release_gates)
     """
     repo_root = Path(repo_root)
@@ -10320,6 +10399,12 @@ def check_release_gates(
         pass
     try:
         drift.extend(check_live_bug_gate(repo_root))
+    except MetadataSchemaError:
+        raise
+    except Exception:
+        pass
+    try:
+        drift.extend(check_live_plan_bug_gate(repo_root))
     except MetadataSchemaError:
         raise
     except Exception:

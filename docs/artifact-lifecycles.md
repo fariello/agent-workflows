@@ -102,6 +102,31 @@ aw ipd lint --phase author <plan>   # check the structure
   `aw describe <id6> --summary "<text>" --apply`.
 - A new plan lands in `plans/pending/` with status `to-review`. Use `draft` only for a stub you mean
   to finish later.
+- **Quick-pipeline authoring (Part 1, spec `96kuv-bif43`).** For small, low-risk edits, create a
+  child plan directly without a backlog item or backlog graduation turn:
+
+  ```sh
+  aw ipd quick --title "..." --set <setid> --work-kind <kind> --priority <prio> \
+      --author <name> --scope "path/to/file.py" --apply
+  ```
+
+  `aw ipd scaffold --quick` is an alias on the same implementation. Both commands omit `--order` by
+  default and assign the lowest unused child Order (`>= 1`) in `<setid>`, record `pipeline: quick`
+  and `status: draft` in `.aw/records/meta/<id6>.jsonl`, and refuse at creation time (exit 2, no
+  file written) if `--scope` violates any mechanical admission limit (1 to 3 literal repo-relative
+  paths, no `.spec.md` files, no paths matching `quickpipe.excluded_paths` in
+  `.aw/config/project.json`, and no globs or leading `:` pathspec magic). For bug work kinds,
+  `blocks_release` defaults through `backlog.decide_gate_default` (`next` when a single planned
+  release exists; pass `--blocks-release -` to opt out). A Part 1 quick plan keeps the full IPD
+  file, metadata log, `/aw-plan-review` (`readiness` and `review_depth`), approval, `E-*`/`V-*`
+  evidence, and `aw ipd finalize` gates; it appears directly in `aw attention` with no backlog item.
+  If later edits exceed any Section 3.2 limit, `aw ipd lint` prints a non-blocking `IPD-M114`
+  advisory and the plan continues along the standard path.
+- **Pending bug release-gate check.** `aw check` and `aw check release-gates` enforce
+  `check.live-plan-bug-ungated` (`error` severity) across all plans under `.aw/records/plans/pending/`
+  regardless of `pipeline`. Any pending plan whose `work_kind` is in `release_gate_work_kinds`
+  (default `bug`) must carry `blocks_release` (or a valid typed release exemption). Plans in
+  `executed/`, `superseded/`, `not-executed/`, and `reusable/` are never flagged.
 - Do NOT hand-edit `.aw/records/meta/<id6>.jsonl` or try to write `readiness`, `review_depth`,
   `coverage`, or `approval` directly. Those attestations are written only by `aw meta log-review`,
   `aw ipd coverage`, and `aw ipd set approved <id6> --by-human`; generic `set` attempts are refused.
