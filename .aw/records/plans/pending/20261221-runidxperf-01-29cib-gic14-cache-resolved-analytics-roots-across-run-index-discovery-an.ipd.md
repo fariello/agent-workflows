@@ -1,6 +1,6 @@
 ---
 id: 29cib-gic14
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/29cib-gic14.jsonl; use `aw show 29cib-gic14`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Cache resolved analytics roots across run-index discovery and file walks
@@ -32,6 +32,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Compute `target_p = Path(path) if path_is_resolved else Path(path).expanduser().resolve()`.
      - Compute `roots = analytics_roots if analytics_roots is not None else resolve_analytics_roots(repo, reference_path=target_p)`.
      - Preserve both containment checks verbatim: (a) `target_p.relative_to(a_root)` for every `a_root` in `roots`, and (b) the structural fallback checking every `parent` in `(target_p, *target_p.parents)` for `parent.name == ANALYTICS_DIRNAME and parent.parent.name == "runs"`.
+     - Document in the `path_is_within_analytics` docstring that `analytics_roots` entries must already be resolved `Path` objects (as returned by `resolve_analytics_roots`) and that callers may pass `path_is_resolved=True` only when `path` has already had symlinks and relative segments resolved.
      - Preserve full backward compatibility for every existing `path_is_within_analytics(path)` and `path_is_within_analytics(path, repo)` call site.
   - Depends on: none
   - Expected outcome: `agent_workflows/runner_shared.py::resolve_analytics_roots` resolves the deduplicated reserved analytics roots once without creating directories, and `agent_workflows/runner_shared.py::path_is_within_analytics` skips disk-backed project-context resolution when callers supply `analytics_roots` while producing identical boolean results across all canonical, legacy, symlink, relative-segment, sibling-name, and structural cases.
@@ -66,9 +67,10 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 3: Core-tier behavioral tests
 
 - [ ] E-03 Add unit tests in `tests/test_runner_shared.py::CanonicalRunsRootTests` covering `resolve_analytics_roots` and pre-resolved `path_is_within_analytics` calls.
-  1. Add a test method verifying parity between `runner_shared.path_is_within_analytics(path, repo)` and `runner_shared.path_is_within_analytics(path, repo, analytics_roots=roots)` across canonical analytics paths, real run directories, symlinks pointing inside analytics, relative `..` paths entering and escaping analytics, sibling paths starting with `analytics` (`analytics_backup`, `analytics-backup`, `analytics.json`), legacy `.aw/runs/analytics` and `.agents/runs/analytics` paths, and structural `.../runs/analytics/...` paths outside `repo`.
+  1. Add a test method verifying parity between `runner_shared.path_is_within_analytics(path, repo)` and `runner_shared.path_is_within_analytics(path, repo, analytics_roots=roots)` across canonical analytics paths, real run directories, symlinks pointing inside analytics, relative `..` paths entering and escaping analytics, sibling paths starting with `analytics` (`analytics_backup`, `analytics-backup`, `analytics.json`), legacy `.aw/runs/analytics` and `.agents/runs/analytics` paths, and structural `.../runs/analytics/...` paths outside `repo`, plus parity for `repo=None` using `runner_shared.resolve_analytics_roots(None, reference_path=...)` against `runner_shared.path_is_within_analytics(path)`.
   2. In the same test or a dedicated method, wrap `agent_workflows.project_context.resolve_project_context` with `unittest.mock.patch` and assert:
      - `runner_shared.path_is_within_analytics(path, repo, analytics_roots=roots)` performs zero `resolve_project_context` calls across all tested paths, including with `path_is_resolved=True` on resolved paths;
+     - `runner_shared.path_is_within_analytics(path, repo, analytics_roots=())` performs zero `resolve_project_context` calls (proving an explicit empty sequence does not fall back to disk resolution) while preserving the structural `.../runs/analytics/...` fallback;
      - `runner_shared.resolve_analytics_roots(repo, resolved_state_root=runner_shared.state_root(repo))` returns the same deduplicated tuple as `runner_shared.resolve_analytics_roots(repo)` while performing zero additional `resolve_project_context` calls.
   3. Extend `test_state_root_and_analytics_resolution_is_pure_and_creates_no_directories` (or add a dedicated check in `CanonicalRunsRootTests`) to confirm `runner_shared.resolve_analytics_roots(repo)` creates no directories on an empty temporary repository.
   - Depends on: E-01
@@ -85,7 +87,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - A nested `analytics/` subdirectory inside a run directory is pruned and excluded from `run_index_relevant_files` and `run_files`.
      - A symlinked subdirectory inside a run directory pointing into `<runs_root>/analytics/snapshots/...` is pruned and excluded under both canonical and custom `runs_root`.
      - A symlinked `run_dir` passed directly to `run_index_relevant_files` whose target lies inside `analytics/` returns `[]`.
-     - A `runs_root` pointed directly at `analytics/snapshots` discovers zero runs via `discover_run_dirs` and `refresh_run_index`.
+     - A `runs_root` pointed directly at canonical `runner_shared.analytics_snapshots_dir(repo)` (`<canonical_runs_root>/analytics/snapshots`) discovers zero runs via `discover_run_dirs` and `refresh_run_index`.
      - Sibling paths starting with `analytics` inside a run directory (such as `analytics_backup/note.md` and `analytics.json`) are kept and indexed rather than falsely pruned.
   3. Keep all new tests purely behavioral (no `inspect`, `ast`, or source-file reads, per `GUIDING_PRINCIPLES.md` P16).
   - Depends on: E-02
@@ -98,10 +100,10 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   1. Run `python3 -m pytest -v tests/test_runner_shared.py -k CanonicalRunsRootTests` and `python3 -m pytest -v tests/test_run_index_core.py tests/test_run_index_tables.py tests/test_run_index_privacy.py tests/test_run_index_cli_and_coverage.py tests/test_run_index_analyze_migration.py`.
   2. Run `python3 -m mypy agent_workflows`.
   3. Run bare `python3 -m pytest` (without `-n0`, extra `-q`, or `-p no:randomly`).
-  4. Run `python3 -m tests.tools.pinscan --json`, `aw check --agent`, and `aw sanitize --agent`.
+  4. Run `python3 -m tests.tools.pinscan --json`, `aw check plans 29cib-gic14 --agent`, and `aw sanitize --agent`.
   5. Inspect `git diff --cached --name-only` and commit only `agent_workflows/runner_shared.py`, `agent_workflows/run_index.py`, `tests/test_runner_shared.py`, `tests/test_run_index_core.py`, and this plan file via `aw commit 29cib-gic14 -- <paths>`.
   - Depends on: E-01, E-02, E-03, E-04
-  - Expected outcome: Every targeted test suite, mypy, bare core-tier pytest, `pinscan`, `aw check --agent`, and `aw sanitize --agent` exits 0, and only this plan's scope-path files land in the path-scoped commit.
+  - Expected outcome: Every targeted test suite, mypy, bare core-tier pytest, `pinscan`, `aw check plans 29cib-gic14 --agent`, and `aw sanitize --agent` exits 0, and only this plan's scope-path files land in the path-scoped commit.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
@@ -130,7 +132,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 2. `E-02`: Resolve `analytics_roots` once in `refresh_run_index` (reusing `resolved_runs_root` when `runs_root is None`, and appending `<custom_runs_root>/analytics` when `runs_root` is custom) and once per standalone call to `discover_run_dirs`, `run_index_relevant_files`, or `compute_source_fingerprint` in `agent_workflows/run_index.py`, comparing resolved paths in memory.
 3. `E-03`: Add parity, zero-re-resolution, and purity tests for `resolve_analytics_roots` and `path_is_within_analytics(..., analytics_roots=...)` in `tests/test_runner_shared.py::CanonicalRunsRootTests`.
 4. `E-04`: Add 25-run call-count regression tests and analytics-exclusion parity tests (nested `analytics/`, symlinked subdirectory, symlinked `run_dir`, `analytics/snapshots` root, and sibling `analytics*` names) in `tests/test_run_index_core.py`.
-5. `E-05`: Execute targeted tests, mypy, bare core-tier pytest, `pinscan`, `aw check --agent`, and `aw sanitize --agent`, then commit path-scoped via `aw commit 29cib-gic14`.
+5. `E-05`: Execute targeted tests, mypy, bare core-tier pytest, `pinscan`, `aw check plans 29cib-gic14 --agent`, and `aw sanitize --agent`, then commit path-scoped via `aw commit 29cib-gic14`.
 
 ### Analytics-root resolution and in-memory reuse flow in `refresh_run_index`
 
@@ -172,7 +174,7 @@ flowchart TD
 - Static type check: `python3 -m mypy agent_workflows` (`V-05`).
 - Full core-tier test suite: bare `python3 -m pytest` (`V-05`).
 - Structure-pin scan: `python3 -m tests.tools.pinscan --json` (`V-05`).
-- Repository checks: `aw check --agent` and `aw sanitize --agent` (`V-05`).
+- Repository checks: `aw check plans 29cib-gic14 --agent` and `aw sanitize --agent` (`V-05`).
 
 ## Spec / documentation sync
 
@@ -192,7 +194,7 @@ flowchart TD
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste `git diff agent_workflows/runner_shared.py` confirming `resolve_analytics_roots` (pure, deduplicated, function-local `find_project_root` import, supporting optional `reference_path` and `resolved_state_root`) and the backward-compatible `analytics_roots` and `path_is_resolved` keyword-only parameters on `path_is_within_analytics`, plus pytest output from `python3 -m pytest -v tests/test_runner_shared.py -k CanonicalRunsRootTests` passing with 0 failures.
+  - Required evidence: paste `git diff agent_workflows/runner_shared.py` confirming `resolve_analytics_roots` (pure, deduplicated, function-local `find_project_root` import, supporting optional `reference_path` and `resolved_state_root`) and the backward-compatible `analytics_roots` and `path_is_resolved` keyword-only parameters (with documented resolved-path preconditions) on `path_is_within_analytics`, plus pytest output from `python3 -m pytest -v tests/test_runner_shared.py -k CanonicalRunsRootTests` passing with 0 failures.
   - Observed evidence:
   - Result: pending
 
@@ -202,17 +204,17 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: paste verbose pytest output from `python3 -m pytest -v tests/test_runner_shared.py -k CanonicalRunsRootTests` naming the new `resolve_analytics_roots` and cached `path_is_within_analytics` tests passing (confirming containment parity across all shapes, zero `resolve_project_context` calls when `analytics_roots` or `resolved_state_root` is supplied, and purity creating no directories), plus `git diff --stat -- tests/test_runner_shared.py`.
+  - Required evidence: paste verbose pytest output from `python3 -m pytest -v tests/test_runner_shared.py -k CanonicalRunsRootTests` naming the new `resolve_analytics_roots` and cached `path_is_within_analytics` tests passing (confirming containment parity across all shapes including `repo=None`, zero `resolve_project_context` calls when `analytics_roots` including empty `()` or `resolved_state_root` is supplied, and purity creating no directories), plus `git diff --stat -- tests/test_runner_shared.py`.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: paste verbose pytest output from `python3 -m pytest -v tests/test_run_index_core.py` naming the new 25-run call-count regression test (proving at most 1 `resolve_project_context` call on cold refresh, warm no-op refresh, custom-root refresh, and standalone `discover_run_dirs`/`run_index_relevant_files`/`compute_source_fingerprint`, and 0 calls on an empty `discover_run_dirs`) and the analytics-exclusion parity test (nested `analytics/`, symlinked subdirectory under canonical and custom roots, symlinked `run_dir`, `analytics/snapshots` root, and preserved `analytics*` sibling files) passing with 0 failures, plus `git diff --stat -- tests/test_run_index_core.py`.
+  - Required evidence: paste verbose pytest output from `python3 -m pytest -v tests/test_run_index_core.py` naming the new 25-run call-count regression test (proving at most 1 `resolve_project_context` call on cold refresh, warm no-op refresh, custom-root refresh, and standalone `discover_run_dirs`/`run_index_relevant_files`/`compute_source_fingerprint`, and 0 calls on an empty `discover_run_dirs`) and the analytics-exclusion parity test (nested `analytics/`, symlinked subdirectory under canonical and custom roots, symlinked `run_dir`, canonical `runner_shared.analytics_snapshots_dir(repo)` root, and preserved `analytics*` sibling files) passing with 0 failures, plus `git diff --stat -- tests/test_run_index_core.py`.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-05 validates E-05
-  - Required evidence: paste (a) passing summary lines from `python3 -m pytest -v tests/test_run_index_core.py tests/test_run_index_tables.py tests/test_run_index_privacy.py tests/test_run_index_cli_and_coverage.py tests/test_run_index_analyze_migration.py`, (b) `python3 -m mypy agent_workflows` summary line showing 0 errors, (c) bare `python3 -m pytest` summary line showing 0 failures, (d) `python3 -m tests.tools.pinscan --json` confirming zero new candidates in `tests/test_runner_shared.py` and `tests/test_run_index_core.py`, (e) exit-0 output of `aw check --agent` and `aw sanitize --agent`, and (f) `git diff --cached --name-only` recorded immediately before `aw commit 29cib-gic14`.
+  - Required evidence: paste (a) passing summary lines from `python3 -m pytest -v tests/test_run_index_core.py tests/test_run_index_tables.py tests/test_run_index_privacy.py tests/test_run_index_cli_and_coverage.py tests/test_run_index_analyze_migration.py`, (b) `python3 -m mypy agent_workflows` summary line showing 0 errors, (c) bare `python3 -m pytest` summary line showing 0 failures, (d) `python3 -m tests.tools.pinscan --json` confirming zero new candidates in `tests/test_runner_shared.py` and `tests/test_run_index_core.py`, (e) exit-0 output of `aw check plans 29cib-gic14 --agent` and `aw sanitize --agent`, and (f) `git diff --cached --name-only` recorded immediately before `aw commit 29cib-gic14`.
   - Observed evidence:
   - Result: pending
 
