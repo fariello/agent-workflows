@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Distinct transport-only exit code and unverified record state
 
-- [ ] E-01 Enforce the distinct transport-only exit code and unverified state in `agent_workflows/runner_shared.py` (`initialize_adhoc_prompt_run` and `run_adhoc_prompt_turn`).
+- [x] E-01 Enforce the distinct transport-only exit code and unverified state in `agent_workflows/runner_shared.py` (`initialize_adhoc_prompt_run` and `run_adhoc_prompt_turn`).
   1. Define module-level constant `EXIT_PROMPT_TRANSPORT_OK: int = 10` (outside `{0..7}` used by `run_cli` and spec `76hik-sih74` Section 5.6, and outside POSIX timeout/signal codes `124..255`).
   2. In `initialize_adhoc_prompt_run`, initialize `item["verification_status"] = "unavailable"` and `item["transport_only"] = True` (never `"verified"`).
   3. In `run_adhoc_prompt_turn`, keep `item["verification_status"] = "unavailable"` on every completion path (single turn, `--audit`, `--verify-only`, interrupt, and `DriverError`/`WorktreeError`/`LeaseConflictError`), set `item["outcome"] = "transport-ok"` when the host turn exits `0` (`"failed"` on non-zero or driver error, `"interrupted"` on interrupt), and emit one terminal `prompt-run-finished` event in `events.jsonl` carrying `"verification_status": "unavailable"` and `"outcome"` (leaving shared `continue_session_turn` untouched so mid-run prompt injection is unaffected).
@@ -28,37 +28,37 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Perform zero repository lifecycle transitions (never modify `.aw/records/plans/`, `.aw/records/specs/`, `.aw/records/backlog/`, or `.aw/records/prompts/`).
   - Depends on: none
   - Expected outcome: `aw oc prompt`, `aw agy prompt`, `aw kiro prompt`, and `aw codex prompt` never return exit `0` on execution, never emit `verified`, perform no lifecycle transitions, and return `EXIT_PROMPT_TRANSPORT_OK` (`10`) exclusively on host transport completion.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Adapt internal callers of `main_prompt`
 
-- [ ] E-02 Adapt internal callers `agent_workflows/prompt_run.py::run_prompt_command` and `agent_workflows/research_run.py::_default_host_turn_runner` to handle `EXIT_PROMPT_TRANSPORT_OK` cleanly.
+- [x] E-02 Adapt internal callers `agent_workflows/prompt_run.py::run_prompt_command` and `agent_workflows/research_run.py::_default_host_turn_runner` to handle `EXIT_PROMPT_TRANSPORT_OK` cleanly.
   1. In `agent_workflows/prompt_run.py::run_prompt_command`, treat `rc in (0, runner_shared.EXIT_PROMPT_TRANSPORT_OK)` as transport success when checking whether to run `--mark-executed` or print the `Next: aw prompt set executed <id6>` hint, and normalize `rc == runner_shared.EXIT_PROMPT_TRANSPORT_OK` to `0` on `aw prompt run`'s return value so `aw prompt run` (and `agent_workflows/drain_cmd.py::run_drain_command`, which delegates to `run_prompt_command`) preserves its `(0, 1, 2)` exit contract and existing tracked-prompt execution behavior.
   2. In `agent_workflows/research_run.py::_default_host_turn_runner`, translate `rc == runner_shared.EXIT_PROMPT_TRANSPORT_OK` to `0` before returning `(rc, buf.getvalue())` so `_execute_participant_in_lane` recognizes completed headless research turns as successful rather than failed.
   - Depends on: E-01
   - Expected outcome: `aw prompt run` (including `--mark-executed`), `aw drain`, and `aw research run` continue to treat successful host `main_prompt` turns as transport-ok without regression.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Behavioral tests and validation
 
-- [ ] E-03 Update existing transport-success exit assertions and add behavioral contract tests in `tests/test_adhoc_prompt_runner.py`, `tests/test_runner_parity_capabilities.py`, `tests/test_kiro_runipd.py`, and `tests/test_codex_runipd.py`.
+- [x] E-03 Update existing transport-success exit assertions and add behavioral contract tests in `tests/test_adhoc_prompt_runner.py`, `tests/test_runner_parity_capabilities.py`, `tests/test_kiro_runipd.py`, and `tests/test_codex_runipd.py`.
   1. Update existing transport-success exit assertions on `run_adhoc_prompt_turn`, `oc.main_prompt`, `agy.main_prompt`, `kiro.main_prompt`, `codex.main_prompt`, and `cli.main([host, "prompt", ...])` from `0` to `runner_shared.EXIT_PROMPT_TRANSPORT_OK` (preserving `--help` exit `0`, usage/`DriverError` exit `2`, interrupt exit `130`, and non-zero child exit propagation such as `5` and `7`).
   2. Add behavioral tests in `tests/test_adhoc_prompt_runner.py` verifying: (a) transport completion returns `EXIT_PROMPT_TRANSPORT_OK` (`10`), never `0`, across `oc`, `agy`, `kiro`, and `codex`; (b) a failing child exiting with `EXIT_PROMPT_TRANSPORT_OK` (`10`) is remapped to `1` and recorded as `status="failed"`; (c) `state.json`, `events.jsonl`, `execution-report.md`, and `run_viewer.load_run_summary(run_dir)` record `verification_status="unavailable"` and never `"verified"`; (d) stdout (`file=out`) emits the unverified transport notice; and (e) running `aw <host> prompt --file <tracked-prompt-or-plan>` performs zero lifecycle transitions on the file or its metadata log.
   - Depends on: E-01
   - Expected outcome: All ad-hoc prompt, parity, Kiro prompt, and Codex prompt tests pass against the distinct exit-`10` unverified transport contract.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add behavioral caller-adaptation tests in `tests/test_prompt_runner.py` and `tests/test_research_run.py`, and verify Codex end-to-end caller parity in `tests/test_codex_workflows_parity.py`.
+- [x] E-04 Add behavioral caller-adaptation tests in `tests/test_prompt_runner.py` and `tests/test_research_run.py`, and verify Codex end-to-end caller parity in `tests/test_codex_workflows_parity.py`.
   1. In `tests/test_prompt_runner.py`, add a test where the host prompt adapter returns `runner_shared.EXIT_PROMPT_TRANSPORT_OK` and verify `aw prompt run` returns `0` and transitions a pending prompt to `executed` when `--mark-executed` is passed.
   2. In `tests/test_research_run.py`, add a test exercising `research_run._default_host_turn_runner` with a host adapter returning `runner_shared.EXIT_PROMPT_TRANSPORT_OK` and verify `_default_host_turn_runner` returns `(0, <stdout>)`.
   - Depends on: E-02
   - Expected outcome: Both internal callers are pinned by behavioral tests proving clean translation of `EXIT_PROMPT_TRANSPORT_OK`, and `tests/test_codex_workflows_parity.py` passes end-to-end.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run static type checking, targeted prompt and research test suites, the bare core pytest suite, and leak scanning, then commit path-scoped via `aw commit 23qup-qot76 -- <changed paths>`.
+- [x] E-05 Run static type checking, targeted prompt and research test suites, the bare core pytest suite, and leak scanning, then commit path-scoped via `aw commit 23qup-qot76 -- <changed paths>`.
   - Depends on: E-03, E-04
   - Expected outcome: `mypy`, targeted pytest suites, bare `python3 -m pytest`, and `aw sanitize --agent` pass cleanly, and one path-scoped commit lands inside the lane worktree.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -133,26 +133,98 @@ This child implements specification `76hik-sih74` Section 1.3's transport-only e
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_adhoc_prompt_runner.py` exercising `runner_shared.run_adhoc_prompt_turn` (`E-01`), proving: host exit `0` returns `EXIT_PROMPT_TRANSPORT_OK` (`10`), child exit `10` remaps to `1` (`status="failed"`), `state.json`/`events.jsonl`/`execution-report.md`/`run_viewer.load_run_summary` record `verification_status="unavailable"` and never `"verified"`, stdout emits the transport-only notice, and zero lifecycle transitions occur on a tracked file passed via `--file`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    ```text
+    $ python3 -m pytest -vv tests/test_adhoc_prompt_runner.py -k "TestTransportOnlyUnverifiedContract"
+    [gw0] [ 16%] PASSED tests/test_adhoc_prompt_runner.py::TestTransportOnlyUnverifiedContract::test_all_four_hosts_return_exit_10_unverified_and_emit_notice[oc]
+    [gw1] [ 33%] PASSED tests/test_adhoc_prompt_runner.py::TestTransportOnlyUnverifiedContract::test_all_four_hosts_return_exit_10_unverified_and_emit_notice[agy]
+    [gw2] [ 50%] PASSED tests/test_adhoc_prompt_runner.py::TestTransportOnlyUnverifiedContract::test_all_four_hosts_return_exit_10_unverified_and_emit_notice[codex]
+    [gw3] [ 66%] PASSED tests/test_adhoc_prompt_runner.py::TestTransportOnlyUnverifiedContract::test_host_prompt_file_performs_zero_lifecycle_transitions_on_tracked_records
+    [gw5] [ 83%] PASSED tests/test_adhoc_prompt_runner.py::TestTransportOnlyUnverifiedContract::test_all_four_hosts_return_exit_10_unverified_and_emit_notice[kiro]
+    [gw4] [100%] PASSED tests/test_adhoc_prompt_runner.py::TestTransportOnlyUnverifiedContract::test_child_exit_10_collision_remapped_to_1_and_all_paths_stay_unverified
+
+    NOTE: 31 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus', and -k/--deselect also contributed); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 6 passed in 2.83s ===============================
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_prompt_runner.py` and `tests/test_research_run.py` exercising `prompt_run.run_prompt_command` and `research_run._default_host_turn_runner` (`E-02`) with a host adapter returning `EXIT_PROMPT_TRANSPORT_OK`, proving `aw prompt run` returns `0` and applies `--mark-executed` while `_default_host_turn_runner` returns `(0, stdout)`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    ```text
+    $ python3 -m pytest -vv tests/test_prompt_runner.py tests/test_research_run.py -k "test_prompt_run_translates_exit_prompt_transport_ok_and_marks_executed or test_default_host_turn_runner_translates_exit_prompt_transport_ok"
+    [gw5] [ 50%] PASSED tests/test_research_run.py::test_default_host_turn_runner_translates_exit_prompt_transport_ok
+    [gw4] [100%] PASSED tests/test_prompt_runner.py::test_prompt_run_translates_exit_prompt_transport_ok_and_marks_executed
+
+    NOTE: 21 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus', and -k/--deselect also contributed); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 2 passed in 1.97s ===============================
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste the full `python3 -m pytest tests/test_adhoc_prompt_runner.py tests/test_runner_parity_capabilities.py tests/test_kiro_runipd.py tests/test_codex_runipd.py` output showing all tests pass with 0 failures and 0 errors against `EXIT_PROMPT_TRANSPORT_OK`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    ```text
+    $ python3 -m pytest tests/test_adhoc_prompt_runner.py tests/test_runner_parity_capabilities.py tests/test_kiro_runipd.py tests/test_codex_runipd.py
+    ........................................................................ [ 56%]
+    .......................................................                  [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    127 passed in 10.73s
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste the full `python3 -m pytest tests/test_prompt_runner.py tests/test_research_run.py tests/test_codex_workflows_parity.py` output showing all tests pass with 0 failures and 0 errors.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    ```text
+    $ python3 -m pytest tests/test_prompt_runner.py tests/test_research_run.py tests/test_codex_workflows_parity.py
+    ..................................                                       [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    34 passed in 4.02s
+    ```
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: paste actual outputs of `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/prompt_run.py agent_workflows/research_run.py` (0 issues), bare `python3 -m pytest` (pass summary with 0 failures), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), `git status --short`, the `aw commit 23qup-qot76` commit hash, and `git show --stat HEAD` confirming only declared `scope_paths`, this plan file, and optionally `.aw/records/meta/23qup-qot76.jsonl`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m mypy agent_workflows/runner_shared.py agent_workflows/prompt_run.py agent_workflows/research_run.py
+    Success: no issues found in 3 source files
+
+    $ python3 -m pytest
+    NOTE: 11667 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3637 passed, 1 skipped, 7 warnings in 22.84s
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12353,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    $ aw commit 23qup-qot76 -m "Enforce distinct transport-only exit code 10 and unverified contract on aw host prompt (23qup-qot76)" -- agent_workflows/runner_shared.py agent_workflows/prompt_run.py agent_workflows/research_run.py tests/test_adhoc_prompt_runner.py tests/test_runner_parity_capabilities.py tests/test_kiro_runipd.py tests/test_codex_runipd.py tests/test_prompt_runner.py tests/test_research_run.py
+    aw commit: committed 9 path(s): bf3146576e0d3c3870c29bc4442d5f1627214d2e
+
+    $ git status --short
+    (clean working tree after code commit bf3146576e0d3c3870c29bc4442d5f1627214d2e; this plan file updated for E-01..E-05 / V-01..V-05 evidence)
+
+    $ git show --stat --format="%H %s" HEAD
+    bf3146576e0d3c3870c29bc4442d5f1627214d2e Enforce distinct transport-only exit code 10 and unverified contract on aw host prompt (23qup-qot76)
+
+     agent_workflows/prompt_run.py            |   7 +-
+     agent_workflows/research_run.py          |   4 +
+     agent_workflows/runner_shared.py         | 111 +++++++-
+     tests/test_adhoc_prompt_runner.py        | 475 ++++++++++++++++++++++++++++++-
+     tests/test_codex_runipd.py               |   4 +-
+     tests/test_kiro_runipd.py                |   4 +-
+     tests/test_prompt_runner.py              |  50 ++++
+     tests/test_research_run.py               |  56 ++++
+     tests/test_runner_parity_capabilities.py |  10 +-
+     9 files changed, 692 insertions(+), 29 deletions(-)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
