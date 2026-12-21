@@ -1,6 +1,6 @@
 ---
 id: 37goj-key25
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/37goj-key25.jsonl; use `aw show 37goj-key25`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Record the repository-wide attention check for executed plan 80dew-xag29 and establish how its V-04 was finalized as pass
@@ -17,25 +17,25 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Measure and record
 
-- [ ] E-01 In this plan's worktree, confirm that `HEAD` contains integration commit `c34035abb` ("integrate(aw oc run): merge verified lane 80dew-xag29 to main") with `git merge-base --is-ancestor c34035abb HEAD; echo rc=$?` (rc=0), and print the short `HEAD` hash. Then run, in the foreground, each of these three commands, and run `echo rc=$?` directly after each one with no pipe in between: `aw attention --check`, `aw attention --check --agent`, and `aw attention --check 80dew-xag29`. Capture the full output and the exit code of each command.
+- [x] E-01 In this plan's worktree, confirm that `HEAD` contains integration commit `c34035abb` ("integrate(aw oc run): merge verified lane 80dew-xag29 to main") with `git merge-base --is-ancestor c34035abb HEAD; echo rc=$?` (rc=0), and print the short `HEAD` hash. Then run, in the foreground, each of these three commands, and run `echo rc=$?` directly after each one with no pipe in between: `aw attention --check`, `aw attention --check --agent`, and `aw attention --check 80dew-xag29`. Capture the full output and the exit code of each command.
   - Depends on: none
   - Expected outcome: Three captured command results (output plus exit code) for a revision that contains `c34035abb`, kept for E-02 and E-03.
-  - Execution state: pending
-- [ ] E-02 Create the findings record with `aw research new --research-kind findings --slug doc-plan-attention-evidence --set docproof --priority high --summary "Repository-wide attention-check evidence for executed plan 80dew-xag29 and how its V-04 was finalized as pass" --apply`, then write its body. The body must contain these sections: (1) the commit measured and the E-01 output and exit code of each command, verbatim except that any absolute local path is replaced with a repository-relative path or `<repo>` (say so in the record); (2) a plain statement of whether the `80dew-xag29` `V-04` requirement "`aw attention --check` (exit 0)" was met by this measurement: an exit 1 is unmet, whatever its cause, and the record must say so; (3) the facts in this plan's `## Findings` rows F-01 to F-05, attributed to run `run-20261213T033531Z-1179233`, and the finalization path in the `## Proposed changes` diagram; (4) the conclusion in F-06 (no deterministic gate is defective; the prompt gap is the defect; plan `41cas-tex81` E-04 and E-05 repair it), the frequency measurement in F-07 with its stated limits, and the coordination facts in F-09 with citations of plan `41cas-tex81`, backlog `66ben-dap73`, backlog `98reg-neb32`, and plan `70xoh-mug42`. Do not state a cause for either agent's decision; the cause is unknown. Do not edit executed plan `80dew-xag29` or `.aw/records/meta/80dew-xag29.jsonl`.
+  - Execution state: performed
+- [x] E-02 Create the findings record with `aw research new --research-kind findings --slug doc-plan-attention-evidence --set docproof --priority high --summary "Repository-wide attention-check evidence for executed plan 80dew-xag29 and how its V-04 was finalized as pass" --apply`, then write its body. The body must contain these sections: (1) the commit measured and the E-01 output and exit code of each command, verbatim except that any absolute local path is replaced with a repository-relative path or `<repo>` (say so in the record); (2) a plain statement of whether the `80dew-xag29` `V-04` requirement "`aw attention --check` (exit 0)" was met by this measurement: an exit 1 is unmet, whatever its cause, and the record must say so; (3) the facts in this plan's `## Findings` rows F-01 to F-05, attributed to run `run-20261213T033531Z-1179233`, and the finalization path in the `## Proposed changes` diagram; (4) the conclusion in F-06 (no deterministic gate is defective; the prompt gap is the defect; plan `41cas-tex81` E-04 and E-05 repair it), the frequency measurement in F-07 with its stated limits, and the coordination facts in F-09 with citations of plan `41cas-tex81`, backlog `66ben-dap73`, backlog `98reg-neb32`, and plan `70xoh-mug42`. Do not state a cause for either agent's decision; the cause is unknown. Do not edit executed plan `80dew-xag29` or `.aw/records/meta/80dew-xag29.jsonl`.
   - Depends on: E-01
   - Expected outcome: One new `.findings.md` record under `.aw/records/research/` and its metadata log, holding all four sections.
-  - Execution state: pending
-- [ ] E-03 For each finding that E-01's `aw attention --check --agent` output reports with severity `error` or `warning` (the severities that make the command exit 1; `info` does not, per `artifact_core.drift_exit_code`), name one live carrier (`open`, `blocked` or `graduated` backlog item, or a pending plan) in the findings record. For a lane named `aw/lane/<id6>` or `aw/lane/<id6>_attempt<N>`, the plan `<id6>` is the carrier when `aw show <id6>` shows it pending (at authoring, the two stranded `85suh-gof99` lanes belong to pending plan `85suh-gof99`, Set `corebudget`). For any other failing finding with no live carrier, run `aw backlog new --summary "<one line naming the finding location and rule>" --priority medium --work-kind bug --blocks-release next --slug <short-kebab-slug> --body "<the observed output, the measured commit, and 'cause unknown'>" --apply`, and cite the new id6. List each `info` finding in the findings record as non-failing, with no carrier required. Do not integrate, prune, or otherwise change any lane.
+  - Execution state: performed
+- [x] E-03 For each finding that E-01's `aw attention --check --agent` output reports with severity `error` or `warning` (the severities that make the command exit 1; `info` does not, per `artifact_core.drift_exit_code`), name one live carrier (`open`, `blocked` or `graduated` backlog item, or a pending plan) in the findings record. For a lane named `aw/lane/<id6>` or `aw/lane/<id6>_attempt<N>`, the plan `<id6>` is the carrier when `aw show <id6>` shows it pending (at authoring, the two stranded `85suh-gof99` lanes belong to pending plan `85suh-gof99`, Set `corebudget`). For any other failing finding with no live carrier, run `aw backlog new --summary "<one line naming the finding location and rule>" --priority medium --work-kind bug --blocks-release next --slug <short-kebab-slug> --body "<the observed output, the measured commit, and 'cause unknown'>" --apply`, and cite the new id6. List each `info` finding in the findings record as non-failing, with no carrier required. Do not integrate, prune, or otherwise change any lane.
   - Depends on: E-02
   - Expected outcome: Every `error` or `warning` finding from E-01 has a live carrier cited by id6 in the findings record; no lane or worktree is changed.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Confirm the repair covers this case
 
-- [ ] E-04 After plan `41cas-tex81` has reached `executed` (this plan's Item-Dependencies edge), render the execute prompt (`runner_shared.build_prompt`), the in-run verifier prompt (`runner_shared.build_verifier_prompt`), and the audit prompt (`runner_shared.build_verifier_prompt` with `audit=True`) for `runner_shared.OC_HOST_LABELS` with `python3 -c`, using the fixture shape of `tests/test_suite_cache.py::test_rendered_prompts_contain_aw_suite`. Confirm that each rendering states that a `V-*` item's `Required evidence` decides the accepted result and that an unobserved required result is `Result: failed` or `Result: blocked`, never `Result: pass`, and that the rule names the case of other lanes' findings that make `aw attention --check` exit 1; confirm that both verifier renderings require `CORRECTION_REQUIRED` for a `pass` item that lacks its required result. Run `python3 -m pytest tests/test_prompt_required_evidence.py tests/test_suite_cache.py` and capture the summary and exit code. Add a fifth section to the findings record that quotes the matching prompt lines and the test summary and states whether the delivered rule covers the `80dew-xag29` `V-04` case. Run `aw sanitize --agent` on the final tree. If any of these is missing or fails, record that as unmet, set this item `failed`, and name plan `41cas-tex81` in the record; do not edit `agent_workflows/runner_shared.py` in this plan. Otherwise, commit only the scoped paths created or edited by this plan (plus this plan file) via `aw commit 37goj-key25 -- <paths>`.
+- [x] E-04 After plan `41cas-tex81` has reached `executed` (this plan's Item-Dependencies edge), render the execute prompt (`runner_shared.build_prompt`), the in-run verifier prompt (`runner_shared.build_verifier_prompt`), and the audit prompt (`runner_shared.build_verifier_prompt` with `audit=True`) for `runner_shared.OC_HOST_LABELS` with `python3 -c`, using the fixture shape of `tests/test_suite_cache.py::test_rendered_prompts_contain_aw_suite`. Confirm that each rendering states that a `V-*` item's `Required evidence` decides the accepted result and that an unobserved required result is `Result: failed` or `Result: blocked`, never `Result: pass`, and that the rule names the case of other lanes' findings that make `aw attention --check` exit 1; confirm that both verifier renderings require `CORRECTION_REQUIRED` for a `pass` item that lacks its required result. Run `python3 -m pytest tests/test_prompt_required_evidence.py tests/test_suite_cache.py` and capture the summary and exit code. Add a fifth section to the findings record that quotes the matching prompt lines and the test summary and states whether the delivered rule covers the `80dew-xag29` `V-04` case. Run `aw sanitize --agent` on the final tree. If any of these is missing or fails, record that as unmet, set this item `failed`, and name plan `41cas-tex81` in the record; do not edit `agent_workflows/runner_shared.py` in this plan. Otherwise, commit only the scoped paths created or edited by this plan (plus this plan file) via `aw commit 37goj-key25 -- <paths>`.
   - Depends on: E-02, E-03
   - Expected outcome: The findings record shows, from rendered prompts and a passing test run, that the shipped rule covers the `80dew-xag29` case, `aw sanitize --agent` reports `outcome: clean`, and one path-scoped commit lands in the lane worktree; or this item records `failed` if coverage is missing.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -137,22 +137,179 @@ flowchart TD
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)—as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction—name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste the `git merge-base --is-ancestor c34035abb HEAD` exit code (0) and the short `HEAD` hash, then, for `aw attention --check`, `aw attention --check --agent`, and `aw attention --check 80dew-xag29`, the exact command line, the full output, and the exit code captured by `echo rc=$?` directly after the command. This item measures; its accepted outcome is that all three results were captured from the named commands, whatever the exit codes. V-02 and V-03 check that a nonzero exit is reported as unmet and that each failing finding has a carrier.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    Absolute local checkout paths in the `aw` re-exec stderr notice are redacted to `<repo>` and `<primary-repo>`.
+    ```text
+    $ git merge-base --is-ancestor c34035abb HEAD; echo rc=$?
+    rc=0
+    $ git rev-parse --short HEAD
+    7d839fbfd
+
+    $ aw attention --check
+    $ echo rc=$?
+    aw: invoked in checkout <repo> but imported agent_workflows from <primary-repo>; re-running with <repo>'s package (set AW_NO_REEXEC=1 to disable)
+    aw attention --check: the view is valid. 4059 items checked, 0 violations.
+    rc=0
+
+    $ aw attention --check --agent
+    $ echo rc=$?
+    aw: invoked in checkout <repo> but imported agent_workflows from <primary-repo>; re-running with <repo>'s package (set AW_NO_REEXEC=1 to disable)
+    {"schema":"aw.agent/v1","kind":"result","cmd":"attention","outcome":"clean","exit":0,"verified":true,"complete":true,"findings":0,"evidence":["attention"],"next":null}
+    rc=0
+
+    $ aw attention --check 80dew-xag29
+    $ echo rc=$?
+    aw: invoked in checkout <repo> but imported agent_workflows from <primary-repo>; re-running with <repo>'s package (set AW_NO_REEXEC=1 to disable)
+    aw attention --check: the view is valid. 1 items checked, 0 violations.
+    rc=0
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste `aw show <findings-id6>` showing the new record under `.aw/records/research/` with set `docproof`, then `grep -n` output from the record body showing each required section: the E-01 outputs and exit codes copied verbatim apart from path redaction (compare with V-01); the met or unmet statement for the `80dew-xag29` `V-04` attention requirement, which must read unmet if the repository-wide exit was not 0; the F-01 to F-05 facts with run id `run-20261213T033531Z-1179233`; and the F-06, F-07 and F-09 conclusions citing `41cas-tex81`, `66ben-dap73`, `98reg-neb32`, and `70xoh-mug42`. Paste both `git status --short -- .aw/records/plans/executed/ .aw/records/meta/80dew-xag29.jsonl` and `git diff --stat <E-01 HEAD>..HEAD -- .aw/records/plans/executed/ .aw/records/meta/80dew-xag29.jsonl` showing no committed or uncommitted change, and the count of `diagnostics` entries in `aw research check-refs --agent` JSON output whose `location` ends with or contains the new record's filename, showing `0` (repo-wide `aw research check-refs` carries pre-existing unrelated dangling citations and prefixes worktree paths with `.aw/worktrees/<lane>/`).
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    Absolute local checkout paths in `aw` output are redacted to `<repo>` and `<primary-repo>`.
+    ```text
+    $ aw show 36ban-dew44 --format json | python3 -c 'import json,sys; r=json.load(sys.stdin)["data"]["records"][0]; print(json.dumps({"id6":r["id6"],"type":r["type"],"status":r["status"],"set":r["set"],"path":r["path"],"valid":r["valid"]}, indent=2))'
+    {
+      "id6": "36ban-dew44",
+      "type": "research",
+      "status": "active",
+      "set": "docproof",
+      "path": "research/20261220-docproof-01-36ban-dew44-doc-plan-attention-evidence.findings.md",
+      "valid": true
+    }
+
+    $ aw show 36ban-dew44 | head -n 10
+    <repo>/.aw/records/research/20261220-docproof-01-36ban-dew44-doc-plan-attention-evidence.findings.md
+    ---
+    id: 36ban-dew44
+    status: active
+    ---
+    <!-- aw-managed: metadata lives in .aw/records/meta/36ban-dew44.jsonl; use `aw show 36ban-dew44`; agents read .aw/AGENT_QUICKSTART.md -->
+
+    # Repository-wide attention-check evidence for executed plan 80dew-xag29 and how its V-04 was finalized as pass
+
+    ## 1. Combined-revision measurement (plan 37goj-key25 E-01)
+
+    $ grep -n -E '^## |7d839fbfd|c34035abb|4059 items checked|findings":0|1 items checked|rc=0|MET\.|UNMET|run-20261213T033531Z-1179233|F-0[1-7]|F-09|41cas-tex81|66ben-dap73|98reg-neb32|70xoh-mug42' .aw/records/research/20261220-docproof-01-36ban-dew44-doc-plan-attention-evidence.findings.md
+    9:## 1. Combined-revision measurement (plan 37goj-key25 E-01)
+    11:This record captures the repository-wide and artifact-scoped `aw attention --check` measurements for executed Implementation Plan Document (IPD) `80dew-xag29` (Set `renamerevie`, validation item `V-04`). All commands ran in the foreground on 2026-12-20 in the isolated git worktree for plan `37goj-key25` at short commit `7d839fbfd` (full hash `7d839fbfd36b3c9c350afa7402bb064c05dd4939`). Revision `7d839fbfd` contains integration commit `c34035abb` ("integrate(aw oc run): merge verified lane 80dew-xag29 to main"), confirmed by `git merge-base --is-ancestor c34035abb HEAD` exiting `0`. Executed plan `80dew-xag29` and its metadata log (`.aw/records/meta/80dew-xag29.jsonl`) were not edited.
+    18:$ git merge-base --is-ancestor c34035abb HEAD; echo rc=$?
+    19:rc=0
+    21:7d839fbfd
+    30:aw attention --check: the view is valid. 4059 items checked, 0 violations.
+    31:rc=0
+    40:{"schema":"aw.agent/v1","kind":"result","cmd":"attention","outcome":"clean","exit":0,"verified":true,"complete":true,"findings":0,"evidence":["attention"],"next":null}
+    41:rc=0
+    50:aw attention --check: the view is valid. 1 items checked, 0 violations.
+    51:rc=0
+    54:## 2. Assessment of 80dew-xag29 V-04 and finding carriers (plan 37goj-key25 E-02 and E-03)
+    60:- **Current combined-revision measurement (`7d839fbfd`): MET.** Both `aw attention --check` (`4059 items checked, 0 violations`) and `aw attention --check --agent` (`"outcome":"clean"`, `"findings":0`) exited `0`. The artifact-scoped check `aw attention --check 80dew-xag29` (`1 items checked, 0 violations`) also exited `0`.
+    61:- **Rule for non-zero exits (applied to the original run):** An exit `1` from `aw attention --check` is **UNMET**, whatever its cause. During the original execution of `80dew-xag29` (`run-20261213T033531Z-1179233`), the repository-wide command exited `1`, so `V-04`'s requirement was unmet at that time even though the findings concerned other lanes. Recording `Result: pass` on an exit `1` contradicted specification `41tav-mey84`'s definition of `pass` ("required evidence was inspected and supports the expected outcome").
+    71:## 3. Original run-record facts and finalization path (run-20261213T033531Z-1179233)
+    73:Facts F-01 to F-05 were read at authoring (2026-12-13) from the primary checkout's gitignored run directory `.aw/records/runs/run-20261213T033531Z-1179233/` (`decisions-and-questions.md`, `outcomes/01-80dew-xag29.json`, `outcomes/01-80dew-xag29-verification.json`, `state.json`, `events.jsonl`, and both rendered prompts under `prompts/`) and from the tracked artifacts named below.
+    75:- **F-01 (Executed plan `80dew-xag29` `V-04`, tracked):** `V-04` required "`aw attention --check` (exit 0)". Its `Observed evidence` recorded `aw attention --check 80dew-xag29` (exit `0`) and a repository-wide run that exited `1` with `3 finding(s) detected across 3996 items` (lanes `31dov-jij72` superseded; `85suh-gof99` and `85suh-gof99_attempt2` stranded), cited decision `1-80dew-xag29-D1`, and read `Result: pass`.
+    76:- **F-02 (`decisions-and-questions.md` decision `1-80dew-xag29-D1`; `outcomes/01-80dew-xag29.json`):** The executor considered "(a) Integrate or prune the other lanes" and "(b) Record the finding, prove this plan's own view is valid, and continue", chose (b), and set "Human review requested: yes". Its outcome JSON listed `aw attention --check` with `"result": "fail"` while still reporting `"disposition": "executed"` and an empty `questions[]`. Recording a human review request only in the decisions register did not stop finalization.
+    77:- **F-03 (`outcomes/01-80dew-xag29-verification.json`):** The independent verifier returned `VERIFIED`. Its `tests_run` listed `aw attention --check` with `"exit": 1` and the note "none concern 80dew-xag29", and its summary stated that the check "exits 1, but only on unrelated lanes". The verifier did not return `CORRECTION_REQUIRED` for `V-04`.
+    78:- **F-04 (`state.json`, `events.jsonl`, and tracked `.aw/records/meta/80dew-xag29.jsonl` seq 10):** `integration_signal` was `verifier`. `post_merge_revalidation.reason` read "validation is ON, so the VERIFIER's verdict is this item's trust signal". Verifier corroboration recorded `corroborated` (5 claimed, 4 matched). Events recorded `ipd-finalized` with "controlled non-ff merge integrated to main". The metadata log recorded the transition "aw oc run self-finalize: 80dew-xag29 verified (set renamerevie, attempt 1)" with `scope_result: within`.
+    79:- **F-05 (`prompts/01-80dew-xag29-exec-attempt-1.md` and `prompts/01-80dew-xag29-verify-attempt-1.md`):** The execute prompt said "run the FULL suite with `aw suite` (cached when the tree has not changed, bounded worker count)" and "Do not weaken checks, fabricate evidence". The verifier prompt said "Check if the recorded observed evidence matches real code and passing tests." Neither prompt stated that a `V-*` item's `Required evidence` decides the accepted result. This is the same prompt gap recorded in plan `41cas-tex81` F-02.
+    96:## 4. Analysis, frequency limits, and coordination (F-06, F-07, and F-09)
+    98:- **Conclusion (F-06): No deterministic gate is defective; the prompt gap is the defect.** Every automatic step behaved as specified. ... The cause of either agent's decision is unknown; this record does not attribute a cause to either agent. The established defect is the prompt gap in F-05, which executed plan `41cas-tex81` E-04 and E-05 repair with behavioral tests (`tests/test_prompt_required_evidence.py`). Plan `37goj-key25` therefore makes no code change.
+    99:- **Frequency measurement with stated limits (F-07):** Across all run records in the primary checkout inspected at authoring, 1,411 of 1,424 verifier outcomes were `VERIFIED`. Thirty-seven of those `VERIFIED` outcomes (across 25 runs, including `80dew-xag29`) listed an `aw check` or `aw attention --check` command with a non-zero exit. ...
+    100:- **Coordination (F-09):**
+    101:  - **Plan `41cas-tex81` (Set `quickproof`, now `executed`) and backlog `66ben-dap73` (now `done`):** Plan `41cas-tex81` recorded the missing validation evidence for executed plan `39zuj-qah75` and delivered the runner prompt rule (`E-04`) and behavioral tests (`E-05`). Its review decision D-1 kept backlog `41yat-gen18` separate rather than absorbing it.
+    102:  - **Backlog `98reg-neb32` (`graduated`) and plan `70xoh-mug42` (Set `idproof`, `approved`):** Own a similar validation-evidence investigation for executed plan `79soz-mad25` and `aw check`. This record does not measure or record `79soz-mad25`.
+
+    $ git status --short -- .aw/records/plans/executed/ .aw/records/meta/80dew-xag29.jsonl
+    (empty output; exit=0)
+    $ git diff --stat 7d839fbfd..HEAD -- .aw/records/plans/executed/ .aw/records/meta/80dew-xag29.jsonl
+    (empty output; exit=0)
+
+    $ aw research check-refs --agent | python3 -c 'import json,sys; doc=json.load(sys.stdin); fn="20261220-docproof-01-36ban-dew44-doc-plan-attention-evidence.findings.md"; hits=[d for d in doc.get("diagnostics",[]) if fn in str(d.get("location",""))]; print("count:", len(hits)); print("hits:", hits)'
+    count: 0
+    hits: []
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste the list of `error` and `warning` findings from the V-01 `--agent` output and, for each, the carrier's `aw show <id6>` status line showing a live status (a pending plan, or an `open`, `blocked` or `graduated` backlog item), plus the findings-record lines that cite each carrier id6 and list each `info` finding as non-failing. For any backlog item E-03 filed, paste its `aw show <id6>` showing work kind `bug` and `blocks_release: next`. Paste `aw backlog check` output showing no finding for any filed item, and `git status --short` showing that the only changed paths are this plan, the findings record, any filed backlog item, and their metadata logs (no lane or worktree change).
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    V-01 `aw attention --check --agent` output returned `"findings":0` (`0` `error`, `0` `warning`, `0` `info`), so no finding required a live carrier and no backlog item was filed.
+    ```text
+    $ grep -n -E 'findings":0|Failing findings|Non-failing findings|Change since plan authoring' .aw/records/research/20261220-docproof-01-36ban-dew44-doc-plan-attention-evidence.findings.md
+    40:{"schema":"aw.agent/v1","kind":"result","cmd":"attention","outcome":"clean","exit":0,"verified":true,"complete":true,"findings":0,"evidence":["attention"],"next":null}
+    65:`aw attention --check --agent` on `7d839fbfd` returned `"findings":0`:
+    67:- **Failing findings (`error` or `warning` severity):** none (`0` findings). No carrier citation and no new backlog item were required.
+    68:- **Non-failing findings (`info` severity):** none (`0` findings). No carrier was required.
+    69:- **Change since plan authoring:** At authoring on `bcbeca989` (plan `37goj-key25` finding F-08), `aw attention --check --agent` exited `1` with 2 `error` findings (`aw/lane/85suh-gof99` and `aw/lane/85suh-gof99_attempt2`, `attention.lane-stranded`, owned by plan `85suh-gof99`) and 3 `info` findings (`aw/lane/31dov-jij72` and `aw/lane/66ben-dap73` superseded, plus one awaiting-human lane). None of those findings remain at `7d839fbfd`. Plan `37goj-key25` did not integrate, prune, or modify any lane or worktree.
+
+    $ aw backlog check; echo rc=$?
+    aw backlog check: all backlog items conform. 1452 backlog items checked.
+    rc=0
+
+    $ git status --short
+     M .aw/records/plans/pending/20261213-docproof-01-37goj-key25-record-the-repository-wide-attention-check-for-executed-plan.ipd.md
+    ?? .aw/records/meta/36ban-dew44.jsonl
+    ?? .aw/records/research/20261220-docproof-01-36ban-dew44-doc-plan-attention-evidence.findings.md
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste `aw show 41cas-tex81` showing status `executed`; for the execute, in-run verifier, and audit prompts rendered for `OC_HOST_LABELS`, the lines that state the required-evidence rule, `Result: failed` or `Result: blocked`, and the other-lanes `aw attention --check` case, plus the `CORRECTION_REQUIRED` line in both verifier renderings; the `python3 -m pytest tests/test_prompt_required_evidence.py tests/test_suite_cache.py` summary with 0 failures and 0 errors and its exit code (0); the findings-record lines of the fifth section stating that the rule covers the `80dew-xag29` case; `aw sanitize --agent` output with `"outcome":"clean"` for the final tree; and `git show --stat HEAD` after `aw commit 37goj-key25 -- <paths>` showing only declared `scope_paths`, this plan file, and optionally `.aw/records/meta/37goj-key25.jsonl`. If any rendered line is missing or the test run fails, this item is `failed`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ aw show 41cas-tex81 | head -n 6
+    <repo>/.aw/records/plans/executed/20261212-quickproof-01-41cas-tex81-record-the-missing-v-04-evidence-for-39zuj-qah75-and-make-ru.ipd.md
+    ---
+    id: 41cas-tex81
+    status: executed
+    ---
+    <!-- aw-managed: metadata lives in .aw/records/meta/41cas-tex81.jsonl; use `aw show 41cas-tex81`; agents read .aw/AGENT_QUICKSTART.md -->
+
+    Rendered prompts for runner_shared.OC_HOST_LABELS (execute / verify / audit):
+    === execute ===
+    Each `V-*` item's `Required evidence` decides which command to run and which result counts; `aw suite` is the default full-suite command only when the item names no specific command. `aw suite` does not satisfy a demand for bare `python3 -m pytest`, because `suite_cache.build_suite_child_env` sets `AW_CORE_BUDGET_ENFORCE=0` and disables the core wall-time budget that the bare run enforces. When the required result was not observed, record the actual output and set `Result: failed` (the observed result contradicts the expected outcome and no outside cause is shown) or `Result: blocked` (the result could not be obtained, or a named condition outside this plan prevents it, for example other lanes' findings that make `aw attention --check` exit 1; name that condition in `Observed evidence`), and never `Result: pass`, even when the cause is outside this plan.
+    === verify ===
+       - Each `V-*` item's `Required evidence` decides which command to run and which result counts; `aw suite` is the default full-suite command only when the item names no specific command. `aw suite` does not satisfy a demand for bare `python3 -m pytest`, because `suite_cache.build_suite_child_env` sets `AW_CORE_BUDGET_ENFORCE=0` and disables the core wall-time budget that the bare run enforces. When the required result was not observed, record the actual output and set `Result: failed` (the observed result contradicts the expected outcome and no outside cause is shown) or `Result: blocked` (the result could not be obtained, or a named condition outside this plan prevents it, for example other lanes' findings that make `aw attention --check` exit 1; name that condition in `Observed evidence`), and never `Result: pass`, even when the cause is outside this plan.
+       - A `V-*` item marked `pass` whose recorded evidence does not show the required command and result is a correction; return `CORRECTION_REQUIRED` and name the item.
+    === audit ===
+       - Each `V-*` item's `Required evidence` decides which command to run and which result counts; `aw suite` is the default full-suite command only when the item names no specific command. `aw suite` does not satisfy a demand for bare `python3 -m pytest`, because `suite_cache.build_suite_child_env` sets `AW_CORE_BUDGET_ENFORCE=0` and disables the core wall-time budget that the bare run enforces. When the required result was not observed, record the actual output and set `Result: failed` (the observed result contradicts the expected outcome and no outside cause is shown) or `Result: blocked` (the result could not be obtained, or a named condition outside this plan prevents it, for example other lanes' findings that make `aw attention --check` exit 1; name that condition in `Observed evidence`), and never `Result: pass`, even when the cause is outside this plan.
+       - A `V-*` item marked `pass` whose recorded evidence does not show the required command and result is a correction; return `CORRECTION_REQUIRED` and name the item.
+
+    $ python3 -m pytest tests/test_prompt_required_evidence.py tests/test_suite_cache.py; echo rc=$?
+    ........................                                                 [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    24 passed in 16.26s
+    rc=0
+
+    $ grep -n -E '^## 5\.|Covered\.|24 passed' .aw/records/research/20261220-docproof-01-36ban-dew44-doc-plan-attention-evidence.findings.md
+    105:## 5. Confirmation that plan 41cas-tex81's shipped rule covers 80dew-xag29 V-04 (plan 37goj-key25 E-04)
+    136:24 passed in 16.26s
+    142:**Covered.** The rule shipped by executed plan `41cas-tex81` covers the `80dew-xag29` `V-04` case across all three prompt surfaces (`execute`, in-run `verify`, and `audit`):
+    147:4. `python3 -m pytest tests/test_prompt_required_evidence.py tests/test_suite_cache.py` passed (`24 passed in 16.26s`, exit `0`).
+
+    $ aw sanitize --agent; echo rc=$?
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12357,"findings":0,"evidence":["leak-scan"],"next":null}
+    rc=0
+
+    $ git show --stat HEAD
+    commit e4be0356da982e5921bac5ce53e644280f4c1474 (HEAD -> aw/lane/37goj-key25)
+    Author: <redacted-author>
+    Date:   Sun Dec 20 21:56:41 2026 -0500
+
+        docproof(37goj-key25): record 80dew-xag29 V-04 attention evidence and 41cas-tex81 rule coverage
+
+        AW-Run: run-20261220T232021Z-2962121
+        AW-Item: 37goj-key25
+        AW-Runner: aw agy run
+
+     .aw/records/meta/36ban-dew44.jsonl                 |   2 +
+     ...y-wide-attention-check-for-executed-plan.ipd.md | 165 +++++++++++++++++++--
+     ...n-dew44-doc-plan-attention-evidence.findings.md | 148 ++++++++++++++++++
+     3 files changed, 301 insertions(+), 14 deletions(-)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
