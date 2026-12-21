@@ -50152,6 +50152,33 @@ _AUDIT_PROHIBITIONS = """6. **The Finished Plan Document Is Out Of Bounds (HARD 
    - Reference the filed item ids in your verdict's `findings_filed` list. If filing genuinely fails,
      STILL report the finding: reporting outranks filing."""
 
+#: Required-evidence rule for V-* items (plan `41cas-tex81` E-04).
+#: Rendered in the execute prompt (`build_prompt`) and in requirement 2 of both
+#: the in-run verifier prompt (`build_verifier_prompt`) and the audit prompt
+#: (`_build_audit_prompt`). Plain ASCII only (`tests/test_driver_prompt_ascii.py`).
+V_ITEM_REQUIRED_EVIDENCE_RULE: str = (
+    "Each `V-*` item's `Required evidence` decides which command to run and which result "
+    "counts; `aw suite` is the default full-suite command only when the item names no "
+    "specific command. `aw suite` does not satisfy a demand for bare `python3 -m pytest`, "
+    "because `suite_cache.build_suite_child_env` sets `AW_CORE_BUDGET_ENFORCE=0` and "
+    "disables the core wall-time budget that the bare run enforces. When the required "
+    "result was not observed, record the actual output and set `Result: failed` (the "
+    "observed result contradicts the expected outcome and no outside cause is shown) or "
+    "`Result: blocked` (the result could not be obtained, or a named condition outside "
+    "this plan prevents it, for example other lanes' findings that make `aw attention "
+    "--check` exit 1; name that condition in `Observed evidence`), and never `Result: pass`, "
+    "even when the cause is outside this plan."
+)
+
+#: Verifier/auditor-only enforcement clause for V-* required evidence (plan `41cas-tex81` E-04).
+#: Rendered in requirement 2 of both `build_verifier_prompt` and `_build_audit_prompt`
+#: (verbatim across both so spec `88xer-zeq68` R-14 holds), and never in `build_prompt`.
+#: Plain ASCII only (`tests/test_driver_prompt_ascii.py`).
+VERIFIER_REQUIRED_EVIDENCE_RULE: str = (
+    "A `V-*` item marked `pass` whose recorded evidence does not show the required "
+    "command and result is a correction; return `CORRECTION_REQUIRED` and name the item."
+)
+
 
 def build_verifier_prompt(
     item: dict[str, Any],
@@ -50284,6 +50311,8 @@ and documentation satisfy every requirement before this plan can be considered e
 2. **Evidence Table (E-* and V-*)**:
    - Check every Execution item (`E-*`) and every Validation item (`V-*`) in the IPD.
    - Check if the recorded observed evidence matches real code and passing tests.
+   - {V_ITEM_REQUIRED_EVIDENCE_RULE}
+   - {VERIFIER_REQUIRED_EVIDENCE_RULE}
 
 3. **Run and Verify Test Suite**:
    - Run the required tests and validation commands for this IPD{test_tool}: run narrowed checks with `python3 -m pytest <test_file>`; run the FULL suite with `aw suite` (cached when the tree has not changed, bounded worker count); paste its output.
@@ -50381,6 +50410,8 @@ report honestly, including when the honest answer is that you cannot tell.
 2. **Evidence Table (E-* and V-*)**:
    - Check every Execution item (`E-*`) and every Validation item (`V-*`) in the IPD.
    - Check if the recorded observed evidence matches real code and passing tests.
+   - {V_ITEM_REQUIRED_EVIDENCE_RULE}
+   - {VERIFIER_REQUIRED_EVIDENCE_RULE}
 
 3. **Run and Verify Test Suite**:
    - Run the required tests and validation commands for this IPD{test_tool}: run narrowed checks with `python3 -m pytest <test_file>`; run the FULL suite with `aw suite` (cached when the tree has not changed, bounded worker count); paste its output.
@@ -50794,7 +50825,9 @@ processes are terminated when it ends, so a backgrounded test suite is killed un
 you will have produced nothing. This applies above all to the validation suite, which takes
 minutes in this repository. Never end your turn while waiting for a command you started. If a
 command genuinely cannot finish in this turn, treat that as a deferred question and record the
-preserved state, rather than exiting with the work outstanding. Run narrowed checks with `python3 -m pytest <test_file>`; run the FULL suite with `aw suite` (cached when the tree has not changed, bounded worker count); paste its output.{budget_block}
+preserved state, rather than exiting with the work outstanding. Run narrowed checks with `python3 -m pytest <test_file>`; run the FULL suite with `aw suite` (cached when the tree has not changed, bounded worker count); paste its output.
+
+{V_ITEM_REQUIRED_EVIDENCE_RULE}{budget_block}
 {role_block}
 Before exiting, write valid JSON to {outcome} with at least:
 {{

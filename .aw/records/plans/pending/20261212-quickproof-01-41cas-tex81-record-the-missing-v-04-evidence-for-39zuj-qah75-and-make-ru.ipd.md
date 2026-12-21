@@ -17,33 +17,33 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Record the missing evidence
 
-- [ ] E-01 In this plan's worktree, confirm that `HEAD` contains integration commit `871eb02db` (`git merge-base --is-ancestor 871eb02db HEAD`, exit 0), then run bare `python3 -m pytest` and `aw attention --check` in the foreground. Capture for each command the full summary output, any failure lines, any core wall-time budget banner printed by `conftest.py::pytest_sessionfinish`, and the exit code (`echo rc=$?` directly after the command, with no pipe in between). Before the pytest run, record the inherited value with `echo "AW_CORE_BUDGET_ENFORCE=${AW_CORE_BUDGET_ENFORCE-unset}"`, and run the suite as `env -u AW_CORE_BUDGET_ENFORCE python3 -m pytest` so that an inherited value cannot disable the budget. Do not use `aw suite` for this step, and do not set `AW_CORE_BUDGET_ENFORCE`.
+- [x] E-01 In this plan's worktree, confirm that `HEAD` contains integration commit `871eb02db` (`git merge-base --is-ancestor 871eb02db HEAD`, exit 0), then run bare `python3 -m pytest` and `aw attention --check` in the foreground. Capture for each command the full summary output, any failure lines, any core wall-time budget banner printed by `conftest.py::pytest_sessionfinish`, and the exit code (`echo rc=$?` directly after the command, with no pipe in between). Before the pytest run, record the inherited value with `echo "AW_CORE_BUDGET_ENFORCE=${AW_CORE_BUDGET_ENFORCE-unset}"`, and run the suite as `env -u AW_CORE_BUDGET_ENFORCE python3 -m pytest` so that an inherited value cannot disable the budget. Do not use `aw suite` for this step, and do not set `AW_CORE_BUDGET_ENFORCE`.
   - Depends on: none
   - Expected outcome: Two captured command results (output plus exit code) for a revision that contains `871eb02db`, kept for E-02.
-  - Execution state: pending
-- [ ] E-02 Create the findings record with `aw research new --research-kind findings --slug quick-plan-validation-evidence --set quickproof --priority high --summary "Bare pytest and attention-check evidence for executed plan 39zuj-qah75 and how its V-04 was finalized as pass" --apply`, then write its body. The body must contain these sections: (1) the commit measured and the E-01 output and exit code for each command, verbatim except that any absolute local path is replaced with a repository-relative path or `<repo>` (say so in the record), and a plain statement, for each of the two `39zuj-qah75` `V-04` requirements (bare `python3 -m pytest` with 0 failures; `aw attention --check` with exit 0), of whether this measurement met it; never describe an unmet requirement as met; (2) for each non-zero exit, the named cause: a failing test id, a budget overrun (paste the budget banner), or the named `aw attention --check` findings, and the carrier that owns it (an existing carrier, for example Set `corebudget`, orchestrator `71dum-mag86`, for a core-tier budget overrun, or the item that E-03 files); (3) the run-record facts listed in this plan's `## Findings` table rows F-01 to F-05, attributed to run `run-20261213T030520Z-131719`; (4) the prompt limitation and unestablished cause in F-06, the checkpoint behavior in F-07, and the related case in F-09 with a citation of backlog `41yat-gen18`. Do not edit executed plan `39zuj-qah75` or its metadata log.
+  - Execution state: performed
+- [x] E-02 Create the findings record with `aw research new --research-kind findings --slug quick-plan-validation-evidence --set quickproof --priority high --summary "Bare pytest and attention-check evidence for executed plan 39zuj-qah75 and how its V-04 was finalized as pass" --apply`, then write its body. The body must contain these sections: (1) the commit measured and the E-01 output and exit code for each command, verbatim except that any absolute local path is replaced with a repository-relative path or `<repo>` (say so in the record), and a plain statement, for each of the two `39zuj-qah75` `V-04` requirements (bare `python3 -m pytest` with 0 failures; `aw attention --check` with exit 0), of whether this measurement met it; never describe an unmet requirement as met; (2) for each non-zero exit, the named cause: a failing test id, a budget overrun (paste the budget banner), or the named `aw attention --check` findings, and the carrier that owns it (an existing carrier, for example Set `corebudget`, orchestrator `71dum-mag86`, for a core-tier budget overrun, or the item that E-03 files); (3) the run-record facts listed in this plan's `## Findings` table rows F-01 to F-05, attributed to run `run-20261213T030520Z-131719`; (4) the prompt limitation and unestablished cause in F-06, the checkpoint behavior in F-07, and the related case in F-09 with a citation of backlog `41yat-gen18`. Do not edit executed plan `39zuj-qah75` or its metadata log.
   - Depends on: E-01
   - Expected outcome: One new `.findings.md` record under `.aw/records/research/` and its metadata log, holding all four sections.
-  - Execution state: pending
-- [ ] E-03 File a tracked carrier for the full-suite failure that `39zuj-qah75` observed and did not file (`tests/test_ctrlc_prompt_injection.py::test_consecutive_injections_in_one_attempt_both_hosts[oc]`, 1 failure under full-suite load, passed in isolation and on a second run, cause unknown). At review (2026-12-13), backlog `93xif-jut10` (open, work kind `bug`, `blocks_release: next`) already named this test. First run `grep -rl "test_consecutive_injections_in_one_attempt_both_hosts" .aw/records/backlog/`. If a live item (`open`, `blocked` or `graduated`) already names the test, cite it in the findings record and file nothing. Otherwise run `aw backlog new --summary "<one line naming the test and the observed intermittent failure>" --priority medium --work-kind bug --blocks-release next --slug ctrlc-injection-intermittent-failure --body "<the observed facts, the run id, and 'cause unknown'>" --apply`, and cite the new item id6 in the findings record. Then, for each other cause that E-02 section (2) names and that has no live carrier, file one item the same way (`--work-kind bug --blocks-release next` for a failing test) and cite it in the findings record.
+  - Execution state: performed
+- [x] E-03 File a tracked carrier for the full-suite failure that `39zuj-qah75` observed and did not file (`tests/test_ctrlc_prompt_injection.py::test_consecutive_injections_in_one_attempt_both_hosts[oc]`, 1 failure under full-suite load, passed in isolation and on a second run, cause unknown). At review (2026-12-13), backlog `93xif-jut10` (open, work kind `bug`, `blocks_release: next`) already named this test. First run `grep -rl "test_consecutive_injections_in_one_attempt_both_hosts" .aw/records/backlog/`. If a live item (`open`, `blocked` or `graduated`) already names the test, cite it in the findings record and file nothing. Otherwise run `aw backlog new --summary "<one line naming the test and the observed intermittent failure>" --priority medium --work-kind bug --blocks-release next --slug ctrlc-injection-intermittent-failure --body "<the observed facts, the run id, and 'cause unknown'>" --apply`, and cite the new item id6 in the findings record. Then, for each other cause that E-02 section (2) names and that has no live carrier, file one item the same way (`--work-kind bug --blocks-release next` for a failing test) and cite it in the findings record.
   - Depends on: E-02
   - Expected outcome: Exactly one live backlog item names the test and carries `blocks_release: next`; every cause named in the findings record has a live carrier; the findings record cites each carrier id6.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Fix the runner prompts
 
-- [ ] E-04 In `agent_workflows/runner_shared.py`, add two module-level constants: one holding points (a) to (c) below (the required-evidence rule), and one holding point (d) (the verifier rule). Render the first in three places: the execute prompt (`runner_shared.build_prompt`, next to the sentence that ends "run the FULL suite with `aw suite` (cached when the tree has not changed, bounded worker count); paste its output."), and requirement 2 ("Evidence Table (E-* and V-*)") of both the in-run verifier prompt (`runner_shared.build_verifier_prompt`) and the audit prompt (`runner_shared._build_audit_prompt`). Render the second constant in requirement 2 of both verifier renderings only. Use identical text in the in-run and audit renderings so spec `88xer-zeq68` R-14 (requirements 2, 3 and 4 verbatim in both renderings) still holds. The constants must state these four points: (a) a `V-*` item's `Required evidence` decides which command to run and which result counts; `aw suite` is the default full-suite command only when the item names no specific command; (b) `aw suite` does not satisfy a demand for bare `python3 -m pytest`, because `suite_cache.build_suite_child_env` sets `AW_CORE_BUDGET_ENFORCE=0` and so disables the core wall-time budget that the bare run enforces; (c) when the required result was not observed, record the actual output and set `Result: failed` (the observed result contradicts the expected outcome and no outside cause is shown) or `Result: blocked` (the result could not be obtained, or a named condition outside this plan prevents it, for example other lanes' findings that make `aw attention --check` exit 1; name that condition in `Observed evidence`), and never `Result: pass`, even when the cause is outside this plan; (d) for the verifier and auditor only, a `V-*` item marked `pass` whose recorded evidence does not show the required command and result is a correction, so return `CORRECTION_REQUIRED` and name the item. Write both constants in plain ASCII, because `tests/test_driver_prompt_ascii.py` requires ASCII driver prompts. Keep every existing sentence, including the `aw suite` and `python3 -m pytest <test_file>` guidance.
+- [x] E-04 In `agent_workflows/runner_shared.py`, add two module-level constants: one holding points (a) to (c) below (the required-evidence rule), and one holding point (d) (the verifier rule). Render the first in three places: the execute prompt (`runner_shared.build_prompt`, next to the sentence that ends "run the FULL suite with `aw suite` (cached when the tree has not changed, bounded worker count); paste its output."), and requirement 2 ("Evidence Table (E-* and V-*)") of both the in-run verifier prompt (`runner_shared.build_verifier_prompt`) and the audit prompt (`runner_shared._build_audit_prompt`). Render the second constant in requirement 2 of both verifier renderings only. Use identical text in the in-run and audit renderings so spec `88xer-zeq68` R-14 (requirements 2, 3 and 4 verbatim in both renderings) still holds. The constants must state these four points: (a) a `V-*` item's `Required evidence` decides which command to run and which result counts; `aw suite` is the default full-suite command only when the item names no specific command; (b) `aw suite` does not satisfy a demand for bare `python3 -m pytest`, because `suite_cache.build_suite_child_env` sets `AW_CORE_BUDGET_ENFORCE=0` and so disables the core wall-time budget that the bare run enforces; (c) when the required result was not observed, record the actual output and set `Result: failed` (the observed result contradicts the expected outcome and no outside cause is shown) or `Result: blocked` (the result could not be obtained, or a named condition outside this plan prevents it, for example other lanes' findings that make `aw attention --check` exit 1; name that condition in `Observed evidence`), and never `Result: pass`, even when the cause is outside this plan; (d) for the verifier and auditor only, a `V-*` item marked `pass` whose recorded evidence does not show the required command and result is a correction, so return `CORRECTION_REQUIRED` and name the item. Write both constants in plain ASCII, because `tests/test_driver_prompt_ascii.py` requires ASCII driver prompts. Keep every existing sentence, including the `aw suite` and `python3 -m pytest <test_file>` guidance.
   - Depends on: none
   - Expected outcome: All three rendered prompts, on every host binding (`OC_HOST_LABELS`, `AGY_HOST_LABELS`, `KIRO_HOST_LABELS`, `CODEX_HOST_LABELS`), contain the rule; the in-run and audit requirement 2 to 4 blocks stay identical.
-  - Execution state: pending
-- [ ] E-05 Add `tests/test_prompt_required_evidence.py` (module marker `pytestmark = pytest.mark.core`, as in `tests/test_production_prompt_writing_standard.py`). For each of the four host label sets, render the execute prompt (`runner_shared.build_prompt`), the in-run verifier prompt, and the audit prompt (`runner_shared.build_verifier_prompt` with `audit=False` and `audit=True`), using the fixture shape of `tests/test_suite_cache.py::test_rendered_prompts_contain_aw_suite`. Assert on the rendered output, by importing the two E-04 constants rather than repeating their full wording, that: the first constant appears in all three prompts; the second constant appears in both verifier renderings and not in the execute prompt; the in-run and audit renderings still have an identical requirement 2 to 4 block; and the existing `aw suite` and `python3 -m pytest <test_file>` guidance is still present. Because a constant that is emptied would still be "contained" in every prompt, also assert that each rendered prompt contains these short literal anchors for the points it must carry: `Required evidence`, `Result: failed`, `Result: blocked` and `AW_CORE_BUDGET_ENFORCE` (points (a) to (c), all three prompts), and `CORRECTION_REQUIRED` together with the second constant (point (d), both verifier renderings). The rendered prompt is the artifact under test, so this falls under the content-verification exception in `GUIDING_PRINCIPLES.md` section 16, and it reads no production source. Show sensitivity twice: temporarily remove the first constant's rendering from the execute prompt call site, confirm that the new test fails, and restore it; then do the same at the audit prompt call site.
+  - Execution state: performed
+- [x] E-05 Add `tests/test_prompt_required_evidence.py` (module marker `pytestmark = pytest.mark.core`, as in `tests/test_production_prompt_writing_standard.py`). For each of the four host label sets, render the execute prompt (`runner_shared.build_prompt`), the in-run verifier prompt, and the audit prompt (`runner_shared.build_verifier_prompt` with `audit=False` and `audit=True`), using the fixture shape of `tests/test_suite_cache.py::test_rendered_prompts_contain_aw_suite`. Assert on the rendered output, by importing the two E-04 constants rather than repeating their full wording, that: the first constant appears in all three prompts; the second constant appears in both verifier renderings and not in the execute prompt; the in-run and audit renderings still have an identical requirement 2 to 4 block; and the existing `aw suite` and `python3 -m pytest <test_file>` guidance is still present. Because a constant that is emptied would still be "contained" in every prompt, also assert that each rendered prompt contains these short literal anchors for the points it must carry: `Required evidence`, `Result: failed`, `Result: blocked` and `AW_CORE_BUDGET_ENFORCE` (points (a) to (c), all three prompts), and `CORRECTION_REQUIRED` together with the second constant (point (d), both verifier renderings). The rendered prompt is the artifact under test, so this falls under the content-verification exception in `GUIDING_PRINCIPLES.md` section 16, and it reads no production source. Show sensitivity twice: temporarily remove the first constant's rendering from the execute prompt call site, confirm that the new test fails, and restore it; then do the same at the audit prompt call site.
   - Depends on: E-04
   - Expected outcome: A new core-tier test file that passes with the change and fails when the rule's rendering is removed from the execute call site or from the audit call site.
-  - Execution state: pending
-- [ ] E-06 Add one entry under the pending `## 2.0.0` heading of `CHANGELOG.md` in plain prose with no em or en dashes. The entry must say that runner execute and verifier prompts now require each validation item to show the command and result its plan demands, that `aw suite` no longer stands in for a required bare `python3 -m pytest`, and that a validation item without its required result is recorded as failed or blocked, so such a plan stops before it is finalized instead of being marked executed. The entry must not say that the earlier prompt wording caused any past incorrect pass, because that cause is not established (F-06).
+  - Execution state: performed
+- [x] E-06 Add one entry under the pending `## 2.0.0` heading of `CHANGELOG.md` in plain prose with no em or en dashes. The entry must say that runner execute and verifier prompts now require each validation item to show the command and result its plan demands, that `aw suite` no longer stands in for a required bare `python3 -m pytest`, and that a validation item without its required result is recorded as failed or blocked, so such a plan stops before it is finalized instead of being marked executed. The entry must not say that the earlier prompt wording caused any past incorrect pass, because that cause is not established (F-06).
   - Depends on: E-04
   - Expected outcome: One CHANGELOG entry that an operator can read to learn why a run may now stop with a plan unfinalized.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -145,30 +145,232 @@ flowchart TD
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)—as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction—name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste the `git merge-base --is-ancestor 871eb02db HEAD` exit code (0), the short `HEAD` hash, and the `AW_CORE_BUDGET_ENFORCE=...` line printed before the pytest run, then, for `env -u AW_CORE_BUDGET_ENFORCE python3 -m pytest` and for `aw attention --check`, the exact command line, the summary output, every failure or finding line, any core wall-time budget banner, and the exit code captured by `echo rc=$?` directly after the command. This item measures; its accepted outcome is that both results were captured from the named commands, whatever the exit codes. A non-zero exit is not hidden: V-02 checks that each one is explained. `aw suite` output does not satisfy this item.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    Ancestor check and inherited environment value:
+    ```text
+    $ git rev-parse --short HEAD
+    936e6a2dd
+    $ git merge-base --is-ancestor 871eb02db HEAD
+    $ echo rc=$?
+    rc=0
+    $ echo "AW_CORE_BUDGET_ENFORCE=${AW_CORE_BUDGET_ENFORCE-unset}"
+    AW_CORE_BUDGET_ENFORCE=unset
+    ```
+    Bare pytest run (0 failed tests; exited 1 due to `conftest.py::pytest_sessionfinish` 30.00 s budget enforcement on cold worktree at load 4.96 on 12 CPUs; warning traceback lines containing local paths redacted in findings record `97dey-jeq69`):
+    ```text
+    $ env -u AW_CORE_BUDGET_ENFORCE python3 -m pytest
+    $ echo rc=$?
+    ================================ CORE TIER BUDGET EXCEEDED ================================
+    Core tier wall time: 44.62s exceeded budget of 30.00s.
+    Host 1-minute load average: 4.96 on 12 CPUs
+    Top 10 slowest core tests:
+       1.   0.89s  tests/test_core_smoke.py::test_smoke_host_capabilities_json
+       2.   0.85s  tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case6_idempotence_after_user_skill_and_stale_prune
+       3.   0.66s  tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case1_user_skill_survives_git_repo
+       4.   0.62s  tests/test_skill_prune_ownership.py::SkillPruneOwnershipTests::test_case1_user_skill_survives_non_git_dir
+       5.   0.58s  tests/test_oc_runipd.py::SelectorFlagRegistrationTests::test_cli_forwarders_oc_and_agy_run_and_oc_review_freeze_filtered_queue
+       6.   0.57s  tests/test_core_tier_selection.py::test_budget_exceeded_enforce_zero_warns
+       7.   0.57s  tests/test_core_tier_selection.py::test_bare_run_selects_core_only
+       8.   0.55s  tests/test_core_tier_selection.py::test_budget_exceeded_enforced_fails
+       9.   0.51s  tests/test_question_resume.py::TestQuestionResume::test_consume_answers_preflight_parked_v2_multi_and_stale
+      10.   0.50s  tests/test_question_inbox.py::TestExternalRecordsQuestionInbox::test_companion_git_preflight_answer_resolves_owner_and_commits_in_companion_root
+    ===========================================================================================
+    NOTE: 11641 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3615 passed, 1 skipped, 7 warnings in 44.62s
+    rc=1
+    ```
+    Attention check (absolute local paths in the re-exec notice replaced with `<repo>` and `<primary-repo>`):
+    ```text
+    $ aw attention --check
+    $ echo rc=$?
+    aw: invoked in checkout <repo> but imported agent_workflows from <primary-repo>; re-running with <repo>'s package (set AW_NO_REEXEC=1 to disable)
+    aw attention --check: the view is valid. 4054 items checked, 0 violations.
+    rc=0
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste `aw show <findings-id6>` showing the new record under `.aw/records/research/` with set `quickproof`, then a `grep -n` of the record body showing each of the four required sections: the E-01 outputs and exit codes copied verbatim apart from path redaction (compare with V-01), the met or unmet statement for each of the two `39zuj-qah75` `V-04` requirements (an unmet one must read as unmet), a named cause and carrier for every non-zero exit, the facts F-01 to F-05 with run id `run-20261213T030520Z-131719`, and the F-06, F-07 and F-09 conclusions with the `41yat-gen18` citation. Paste `git diff --stat <E-01 base>..HEAD -- .aw/records/plans/executed/ .aw/records/meta/39zuj-qah75.jsonl` showing no change to the executed plan or its metadata log, and `aw research check-refs` output showing no dangling citation from the new record.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    `aw show 97dey-jeq69 --format json` excerpt:
+    ```text
+    "id6": "97dey-jeq69",
+    "type": "research",
+    "status": "active",
+    "path": "research/20261220-quickproof-01-97dey-jeq69-quick-plan-validation-evidence.findings.md",
+    "set": "quickproof",
+    "order": 1,
+    "short_description": "Bare pytest and attention-check evidence for executed plan 39zuj-qah75 and how its V-04 was finalized as pass",
+    "valid": true
+    ```
+    `grep -n` on `.aw/records/research/20261220-quickproof-01-97dey-jeq69-quick-plan-validation-evidence.findings.md`:
+    ```text
+    9:## 1. Combined-revision measurement (plan 41cas-tex81 E-01)
+    11:This record captures the two missing validation commands for executed Implementation Plan Document (IPD) `39zuj-qah75` (`V-04`), run on combined revision `936e6a2dd` in an isolated git worktree on 2026-12-20. Revision `936e6a2dd` contains integration commit `871eb02db` (`git merge-base --is-ancestor 871eb02db HEAD` exited `0`). Executed plan `39zuj-qah75` and its metadata log (`.aw/records/meta/39zuj-qah75.jsonl`) were not edited.
+    22:rc=0
+    82:rc=1
+    92:rc=0
+    97:1. **Bare `python3 -m pytest` with 0 failures (and clean exit 0): NOT MET.** All 3,615 selected core tests passed (1 skipped, 0 failed tests), but the command exited `1` because `conftest.py::pytest_sessionfinish` enforced the 30.00 s core wall-time budget (observed wall time: 44.62 s at 1-minute load average 4.96 on 12 CPUs). Because the command exited non-zero, this requirement is unmet.
+    98:2. **`aw attention --check` with exit 0: MET.** The command exited `0` (`4054 items checked, 0 violations`).
+    100:## 2. Non-zero exit causes and tracked carriers
+    104:   - **Carrier**: Live open backlog item `62qah-jes27` (`status: open`, `priority: high`, `work_kind: followup`, set `corebudget`), filed under plan `41cas-tex81` E-03. Earlier Set `corebudget` (orchestrator `71dum-mag86`) is already `executed` and its backlog item `90kuc-tit99` is already `done`, so no prior carrier remained live.
+    107:   - **Carrier**: Pre-existing live backlog item `93xif-jut10` (`status: graduated`, `priority: medium`, `work_kind: bug`, `blocks_release: next`, set `ctrlc-flake`). No duplicate item was filed.
+    109:## 3. Original run-record facts (`run-20261213T030520Z-131719`)
+    113:- **F-01 (Executor evidence and decisions `D-03`, `D-04`)**: ...
+    114:- **F-02 (Rendered execute and verifier prompts)**: ...
+    115:- **F-03 (Verifier outcome `outcomes/01-39zuj-qah75-verification.json`)**: ...
+    116:- **F-04 (Integration signal and post-merge revalidation in `state.json` and `events.jsonl`)**: ...
+    117:- **F-05 (Verifier corroboration in `state.json` and `agent_workflows/verifier_corroboration.py`)**: ...
+    119:## 4. Analysis, checkpoint posture, and related case
+    121:- **Prompt limitation and unestablished cause (F-06)**: ...
+    122:- **Pre-transition lint checkpoint behavior (F-07)**: ...
+    123:- **Related case (F-09)**: ... Live backlog item `41yat-gen18` (`status: graduated`, `blocks_release: next`) owns that case and coordinates with backlog item `66ben-dap73`.
+    ```
+    Executed plan immutability and citation checks:
+    ```text
+    $ git diff --stat 936e6a2dd -- .aw/records/plans/executed/ .aw/records/meta/39zuj-qah75.jsonl
+    (empty output; 0 files changed)
+    $ aw research check-refs 2>&1 | grep "97dey-jeq69" || echo "0 dangling refs in 97dey-jeq69"
+    0 dangling refs in 97dey-jeq69
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste the `grep -rl "test_consecutive_injections_in_one_attempt_both_hosts" .aw/records/backlog/` output (exactly one live item) and either the pre-existing item's `aw show <id6>` or the new item's `aw show <id6>` showing a live status (`open`, `blocked` or `graduated`), work kind `bug`, and `blocks_release: next`. For every other cause that the findings record names, paste the carrier's `aw show <id6>` status line. Paste the lines of the findings record that cite each carrier id6, and `aw backlog check` output showing no finding for any of these items.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    Existing live carrier for the intermittent Ctrl-C test failure (no duplicate filed):
+    ```text
+    $ grep -rl "test_consecutive_injections_in_one_attempt_both_hosts" .aw/records/backlog/
+    .aw/records/backlog/graduated/20261213-ctrlc-flake-01-93xif-jut10-ctrlc-injection-intermittent-failure.backlog.md
+    $ aw show 93xif-jut10 --format json (key fields)
+    "id6": "93xif-jut10", "status": "graduated", "work_kind": "bug", "blocks_release": "next"
+    ```
+    New live carrier filed for the E-01 core-tier 30 s budget overrun (because prior Set `corebudget` / `71dum-mag86` is already `executed` and `90kuc-tit99` is already `done`):
+    ```text
+    $ aw show 62qah-jes27 --format json (key fields)
+    "id6": "62qah-jes27", "status": "open", "work_kind": "followup", "priority": "high"
+    ```
+    Lines in `.aw/records/research/20261220-quickproof-01-97dey-jeq69-quick-plan-validation-evidence.findings.md` citing each carrier:
+    ```text
+    104:   - **Carrier**: Live open backlog item `62qah-jes27` (`status: open`, `priority: high`, `work_kind: followup`, set `corebudget`), filed under plan `41cas-tex81` E-03. Earlier Set `corebudget` (orchestrator `71dum-mag86`) is already `executed` and its backlog item `90kuc-tit99` is already `done`, so no prior carrier remained live.
+    107:   - **Carrier**: Pre-existing live backlog item `93xif-jut10` (`status: graduated`, `priority: medium`, `work_kind: bug`, `blocks_release: next`, set `ctrlc-flake`). No duplicate item was filed.
+    ```
+    Backlog conformance check:
+    ```text
+    $ aw backlog check
+    aw backlog check: all backlog items conform. 1450 backlog items checked.
+    rc=0
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: for each of `OC_HOST_LABELS`, `AGY_HOST_LABELS`, `KIRO_HOST_LABELS` and `CODEX_HOST_LABELS`, paste a short excerpt of the rendered execute prompt, in-run verifier prompt and audit prompt (rendered with `python3 -c` calling `runner_shared.build_prompt` and `runner_shared.build_verifier_prompt`) that shows points (a) to (c) in all three and point (d) in both verifier renderings, plus `python3 -m mypy agent_workflows/runner_shared.py` (exit 0). Paste the output of `python3 -m pytest tests/test_suite_cache.py tests/test_agy_runipd_audit.py tests/test_oc_runipd.py tests/test_runner_prompt_wrappers.py tests/test_driver_prompt_ascii.py tests/test_production_prompt_writing_standard.py` showing 0 failures, which proves the existing `aw suite` guidance and the R-14 verbatim block still hold.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    Rendered excerpts across all four `HostLabels` via `python3 -c` calling `runner_shared.build_prompt` and `runner_shared.build_verifier_prompt` (`audit=False` and `audit=True`):
+    ```text
+    === OC_HOST_LABELS ===
+      [execute] Each `V-*` item's `Required evidence` decides which command to run and which result counts; `aw suite` is the default full-suite command only when the item names no specific command. `aw suite` does not satisfy a demand for bare `python3 -m pytest`, because `suite_cache.build_suite_child_env` sets `AW_CORE_BUDGET_ENFORCE=0` ... set `Result: failed` ... or `Result: blocked` ..., and never `Result: pass`, even when the cause is outside this plan.
+      [verify]  - Each `V-*` item's `Required evidence` ...; - A `V-*` item marked `pass` whose recorded evidence does not show the required command and result is a correction; return `CORRECTION_REQUIRED` and name the item.
+      [audit]   - Each `V-*` item's `Required evidence` ...; - A `V-*` item marked `pass` whose recorded evidence does not show the required command and result is a correction; return `CORRECTION_REQUIRED` and name the item.
+    === AGY_HOST_LABELS ===
+      [execute] lines=1 (V_ITEM_REQUIRED_EVIDENCE_RULE present; VERIFIER_REQUIRED_EVIDENCE_RULE absent)
+      [verify]  lines=4 (V_ITEM_REQUIRED_EVIDENCE_RULE and VERIFIER_REQUIRED_EVIDENCE_RULE present in requirement 2)
+      [audit]   lines=3 (V_ITEM_REQUIRED_EVIDENCE_RULE and VERIFIER_REQUIRED_EVIDENCE_RULE present in requirement 2)
+    === KIRO_HOST_LABELS ===
+      [execute] lines=1 (V_ITEM_REQUIRED_EVIDENCE_RULE present; VERIFIER_REQUIRED_EVIDENCE_RULE absent)
+      [verify]  lines=4 (V_ITEM_REQUIRED_EVIDENCE_RULE and VERIFIER_REQUIRED_EVIDENCE_RULE present in requirement 2)
+      [audit]   lines=3 (V_ITEM_REQUIRED_EVIDENCE_RULE and VERIFIER_REQUIRED_EVIDENCE_RULE present in requirement 2)
+    === CODEX_HOST_LABELS ===
+      [execute] lines=1 (V_ITEM_REQUIRED_EVIDENCE_RULE present; VERIFIER_REQUIRED_EVIDENCE_RULE absent)
+      [verify]  lines=4 (V_ITEM_REQUIRED_EVIDENCE_RULE and VERIFIER_REQUIRED_EVIDENCE_RULE present in requirement 2)
+      [audit]   lines=3 (V_ITEM_REQUIRED_EVIDENCE_RULE and VERIFIER_REQUIRED_EVIDENCE_RULE present in requirement 2)
+    ```
+    Type check and targeted prompt/runner suites:
+    ```text
+    $ python3 -m mypy agent_workflows/runner_shared.py
+    Success: no issues found in 1 source file
+    rc=0
+    $ python3 -m pytest tests/test_suite_cache.py tests/test_agy_runipd_audit.py tests/test_oc_runipd.py tests/test_runner_prompt_wrappers.py tests/test_driver_prompt_ascii.py tests/test_production_prompt_writing_standard.py
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    226 passed in 26.53s
+    rc=0
+    ```
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: paste `python3 -m pytest tests/test_prompt_required_evidence.py` output showing 0 failures, then both sensitivity demonstrations from E-05: for the execute call site and for the audit call site, the failing output (red) with that rendering of the E-04 rule removed and the passing output (green) after restoring it, plus `git diff --stat` after the restore showing `agent_workflows/runner_shared.py` back to its E-04 state. Paste `env -u AW_CORE_BUDGET_ENFORCE python3 -m pytest` output with its exit code showing 0 failed tests and the new test file among the selected core tests (`python3 -m pytest --collect-only -q tests/test_prompt_required_evidence.py` count). The accepted outcome for the bare run is exit 0 with 0 failed tests. A non-zero exit with no failed test is not a pass: paste its core wall-time budget banner, confirm that the banner names no test from `tests/test_prompt_required_evidence.py` among the ten slowest, and set this item `blocked`, naming the budget overrun and its owner, Set `corebudget` (`71dum-mag86`). If the banner names a test from the new file, set this item `failed`. Any failed test makes this item `failed`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-06 validates E-06
+    New core-tier test file pass and collection count:
+    ```text
+    $ python3 -m pytest tests/test_prompt_required_evidence.py
+    4 passed in 1.47s
+    rc=0
+    $ python3 -m pytest --collect-only -q tests/test_prompt_required_evidence.py
+    tests/test_prompt_required_evidence.py: 4
+    ```
+    Sensitivity demonstration 1 (execute prompt call site in `runner_shared.build_prompt`):
+    ```text
+    # Red (with {V_ITEM_REQUIRED_EVIDENCE_RULE} removed from build_prompt):
+    FAILED tests/test_prompt_required_evidence.py::test_rendered_prompts_embed_required_evidence_rules[agy-labels1]
+    FAILED tests/test_prompt_required_evidence.py::test_rendered_prompts_embed_required_evidence_rules[codex-labels3]
+    FAILED tests/test_prompt_required_evidence.py::test_rendered_prompts_embed_required_evidence_rules[kiro-labels2]
+    FAILED tests/test_prompt_required_evidence.py::test_rendered_prompts_embed_required_evidence_rules[oc-labels0]
+    AssertionError: <host> execute prompt missing required-evidence rule
+    4 failed in 1.73s
+    rc=1
+    # Green (restored):
+    4 passed in 1.52s
+    rc=0
+    ```
+    Sensitivity demonstration 2 (audit prompt call site in `runner_shared._build_audit_prompt`):
+    ```text
+    # Red (with - {V_ITEM_REQUIRED_EVIDENCE_RULE} removed from _build_audit_prompt):
+    FAILED tests/test_prompt_required_evidence.py::test_rendered_prompts_embed_required_evidence_rules[oc-labels0]
+    FAILED tests/test_prompt_required_evidence.py::test_rendered_prompts_embed_required_evidence_rules[kiro-labels2]
+    FAILED tests/test_prompt_required_evidence.py::test_rendered_prompts_embed_required_evidence_rules[agy-labels1]
+    FAILED tests/test_prompt_required_evidence.py::test_rendered_prompts_embed_required_evidence_rules[codex-labels3]
+    AssertionError: <host> audit prompt missing required-evidence rule
+    4 failed in 1.69s
+    rc=1
+    # Green (restored):
+    4 passed in 2.78s
+    rc=0
+    $ git diff --stat agent_workflows/runner_shared.py
+     agent_workflows/runner_shared.py | 35 ++++++++++++++++++++++++++++++++++-
+     1 file changed, 34 insertions(+), 1 deletion(-)
+    ```
+    Bare core-tier pytest run after edits (3615 + 4 new core tests = 3619 passed, 0 failed, 21.14 s within the 30.00 s budget, exit 0):
+    ```text
+    $ env -u AW_CORE_BUDGET_ENFORCE python3 -m pytest
+    $ echo rc=$?
+    NOTE: 11641 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3619 passed, 1 skipped, 7 warnings in 21.14s
+    rc=0
+    ```
+  - Result: pass
+- [x] V-06 validates E-06
   - Required evidence: paste the `git diff CHANGELOG.md` hunk showing the one new entry under `## 2.0.0` and stating no cause for any past incorrect pass, and the output of `grep -nP '[\x{2013}\x{2014}]' CHANGELOG.md` restricted to the new lines, showing no em or en dash in them. Paste `aw sanitize --agent` output with `"outcome":"clean"` for the final tree.
   - Observed evidence:
-  - Result: pending
+    `git diff CHANGELOG.md` hunk:
+    ```diff
+    @@ -24,6 +24,8 @@ now under way. The direction of the 2.x line (in progress, not all shipped in th
+
+     Major storage-layout boundary. The logical model (D126-D129) was superseded by the PHYSICAL `.aw/` hierarchy specified in `20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md` (D130, D134-D137), which the framework now implements and has migrated its own repository onto:
+
+    +- Changed: runner execute, in-run verifier, and audit prompts (`agent_workflows/runner_shared.py::build_prompt`, `build_verifier_prompt`, and `_build_audit_prompt`) now require each validation item (`V-*`) to show the command and result its plan's `Required evidence` demands. `aw suite` applies as the default full-suite command only when the item names no specific command and no longer stands in for a required bare `python3 -m pytest` (because `aw suite` disables the core wall-time budget with `AW_CORE_BUDGET_ENFORCE=0`). When a required result is not observed, agents must record the actual output and mark the item `failed` or `blocked` instead of `pass`, and verifiers must return `CORRECTION_REQUIRED` for any `pass` item whose recorded evidence omits the required command or result, so a plan without its required evidence stops before finalization instead of being marked executed (backlog `66ben-dap73`, plan `41cas-tex81`).
+    +
+    ```
+    Em/en dash check on new lines and final-tree leak scan:
+    ```text
+    $ grep -nP '[\x{2013}\x{2014}]' CHANGELOG.md | awk -F: '$1>=25 && $1<=35'
+    (empty output; 0 em or en dashes in new lines)
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12339,"findings":0,"evidence":["leak-scan"],"next":null}
+    ```
+  - Result: pass
 
 
 ## Approval and execution gate
