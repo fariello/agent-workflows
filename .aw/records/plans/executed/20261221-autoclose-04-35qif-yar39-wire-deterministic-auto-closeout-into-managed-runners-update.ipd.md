@@ -1,6 +1,6 @@
 ---
 id: 35qif-yar39
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/35qif-yar39.jsonl; use `aw show 35qif-yar39`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Wire deterministic auto-closeout into managed runners, update AGENTS.md and docs, and validate Set autoclose
