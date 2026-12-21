@@ -1,6 +1,6 @@
 ---
 id: 60cuv-way33
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/60cuv-way33.jsonl; use `aw show 60cuv-way33`; agents read .aw/AGENT_QUICKSTART.md -->
 
