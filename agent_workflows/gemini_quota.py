@@ -2972,6 +2972,26 @@ def build_parser() -> argparse.ArgumentParser:
             "(default: ~/.local/share/agy-quota/quota_history.db, or AGY_QUOTA_DB)"
         ),
     )
+    parser.add_argument(
+        "--html",
+        "--spa",
+        dest="html_out",
+        nargs="?",
+        const="agy-quota-explorer.html",
+        default=None,
+        metavar="PATH",
+        help=(
+            "Generate a self-contained HTML/JS SPA exploring quota usage and predictions "
+            "over all recorded samples (default path: agy-quota-explorer.html)"
+        ),
+    )
+    parser.add_argument(
+        "--days",
+        type=float,
+        default=None,
+        metavar="N",
+        help="Optional lookback limit in days when generating --html/--spa (default: all samples)",
+    )
     return parser
 
 
@@ -3145,6 +3165,64 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
 
         # Single-shot mode
+        if args.html_out:
+            from agent_workflows import quota_spa
+
+            out_path = Path(args.html_out).expanduser()
+            use_db_for_spa = (
+                not bool(args.file)
+                and not bool(os.environ.get("AGY_QUOTA_FILE", "").strip())
+                and db_path.is_file()
+            )
+            if use_db_for_spa:
+                summary = quota_spa.write_spa_from_db(db_path, out_path, days=args.days)
+            else:
+                payload, path, updated_ts, refresh_err = obtain_quota_payload(
+                    args.file,
+                    effective_max_staleness,
+                    db_path=db_path,
+                    include_credits=bool(args.live),
+                )
+                if not payload:
+                    err_line = (
+                        f"Live refresh error: {refresh_err}\n" if refresh_err else ""
+                    )
+                    print(
+                        "Error: No Antigravity quota data available to build HTML explorer.\n"
+                        f"{err_line}".rstrip(),
+                        file=sys.stderr,
+                    )
+                    return 1
+                now_ts = time.time()
+                sample_ts = float(updated_ts) if updated_ts is not None else now_ts
+                samples = (
+                    load_history_samples(now_ts, db_path=db_path)
+                    if args.file
+                    else record_history_sample(
+                        sample_ts,
+                        payload.get("quota"),
+                        persist=False,
+                        db_path=db_path,
+                    )
+                )
+                summary = quota_spa.write_spa_from_samples(
+                    payload,
+                    samples,
+                    out_path,
+                    source_name=path.name if path else "cache",
+                    now_ts=now_ts,
+                )
+            if args.json:
+                _write_stdout(json.dumps(summary, indent=2))
+            else:
+                kb = float(summary["bytes"]) / 1024.0
+                _write_stdout(
+                    f"Wrote quota explorer SPA to {summary['out_path']} "
+                    f"({kb:.1f} KiB; {summary['ok_polls']} polls, "
+                    f"{len(summary['buckets'])} buckets, {summary['windows']} windows)"
+                )
+            return 0
+
         now_ts = time.time()
         db_health = check_db_health(db_path, now_ts=now_ts) if use_db_health else None
         if db_health and db_health.get("stale"):

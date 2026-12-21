@@ -1483,6 +1483,31 @@ def cmd_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_spa(args: argparse.Namespace) -> int:
+    """Build a self-contained HTML/JS SPA exploring quota usage and predictions over all samples."""
+    from agent_workflows import quota_spa
+
+    db_path = resolve_db_path(args.db)
+    if not db_path.is_file():
+        print(f"Database not initialized yet ({db_path}).", file=sys.stderr)
+        return 1
+
+    out_path = Path(args.out).expanduser()
+    summary = quota_spa.write_spa_from_db(
+        db_path,
+        out_path,
+        days=args.days,
+        title=args.title,
+    )
+    kb = float(summary["bytes"]) / 1024.0
+    print(
+        f"Wrote quota explorer SPA to {summary['out_path']} "
+        f"({kb:.1f} KiB; {summary['ok_polls']} polls, "
+        f"{len(summary['buckets'])} buckets, {summary['windows']} windows)"
+    )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="agy-quota-collector",
@@ -1556,6 +1581,29 @@ def build_parser() -> argparse.ArgumentParser:
         "-o", "--out", default=None, help="Output file path (defaults to stdout)."
     )
     p_exp.set_defaults(func=cmd_export)
+
+    p_spa = sub.add_parser(
+        "spa",
+        help="Generate a self-contained HTML/JS SPA exploring quota usage and predictions over all samples.",
+    )
+    p_spa.add_argument(
+        "-o",
+        "--out",
+        default="agy-quota-explorer.html",
+        help="Output HTML file path (default: agy-quota-explorer.html).",
+    )
+    p_spa.add_argument(
+        "--days",
+        type=float,
+        default=None,
+        help="Optional lookback window in days (default: all recorded samples).",
+    )
+    p_spa.add_argument(
+        "--title",
+        default="Antigravity Quota & Predictions Explorer",
+        help="Document title for the generated SPA.",
+    )
+    p_spa.set_defaults(func=cmd_spa)
 
     return p
 
