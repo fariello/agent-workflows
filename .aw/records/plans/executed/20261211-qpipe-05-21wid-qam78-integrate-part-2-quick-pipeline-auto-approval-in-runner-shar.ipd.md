@@ -1,6 +1,6 @@
 ---
 id: 21wid-qam78
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/21wid-qam78.jsonl; use `aw show 21wid-qam78`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Integrate Part 2 quick-pipeline auto-approval in runner_shared via lifecycle_policy
