@@ -1,6 +1,6 @@
 ---
 id: 41cas-tex81
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/41cas-tex81.jsonl; use `aw show 41cas-tex81`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Record the missing V-04 evidence for 39zuj-qah75 and make runner prompts hold V-items to their Required evidence
