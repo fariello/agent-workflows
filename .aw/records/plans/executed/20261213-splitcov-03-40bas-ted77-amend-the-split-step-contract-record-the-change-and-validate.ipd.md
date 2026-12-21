@@ -1,6 +1,6 @@
 ---
 id: 40bas-ted77
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/40bas-ted77.jsonl; use `aw show 40bas-ted77`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Amend the split step contract, record the change, and validate Set splitcov end to end
