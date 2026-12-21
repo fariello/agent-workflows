@@ -258,8 +258,14 @@ def _to_logical_evidence(repo_root: Path, rel_or_abs: str) -> str:
     return text
 
 
-def _plan_bucket_for_path(path: Path) -> Optional[str]:
-    parts = path.parts
+def _plan_bucket_for_path(repo_root: Path, path: Path) -> Optional[str]:
+    rel = _rel_path(repo_root, path)
+    parts = Path(rel).parts
+    for idx in range(len(parts) - 1, -1, -1):
+        if parts[idx] == "plans" and idx + 1 < len(parts):
+            cand = parts[idx + 1]
+            if cand in _PLAN_BUCKETS:
+                return cand
     for bucket in _PLAN_BUCKETS:
         if bucket in parts:
             return bucket
@@ -695,7 +701,9 @@ def _evaluate_plan_carrier_set(
                 rp = p
             state_by_path[rp] = st
             rel = _rel_path(root, rp)
-            eff_bucket = "executed" if rel in overrides else _plan_bucket_for_path(rp)
+            eff_bucket = (
+                "executed" if rel in overrides else _plan_bucket_for_path(root, rp)
+            )
             pid = _plan_id6(rp, st)
             if pid and eff_bucket:
                 # Prefer "executed" if duplicate id6 ever appears.
@@ -764,7 +772,7 @@ def _evaluate_plan_carrier_set(
                     executed_orch_sets.add(sid)
                 continue
 
-            bucket = _plan_bucket_for_path(rp)
+            bucket = _plan_bucket_for_path(root, rp)
             if bucket == "executed":
                 cited = _to_logical_evidence(root, rel)
                 executed_entries.append((rp, cited, pid, is_orch, br))
@@ -1321,9 +1329,18 @@ def evaluate_spec_autoclose(
                 )
 
             # Check requirement/acceptance TRACE coverage across executed plans from BOTH
-            # from_spec and graduated_to (honoring executed_overrides).
+            # from_spec and graduated_to (honoring executed_overrides and lane_repo).
+            trace_paths: List[Path] = []
+            for ep in carrier_eval.executed_paths:
+                ep_rel = _rel_path(root, ep)
+                if eff_lane_repo is not None and ep_rel in overrides:
+                    lane_cand = (eff_lane_repo / overrides[ep_rel]).resolve()
+                    if lane_cand.is_file():
+                        trace_paths.append(lane_cand)
+                        continue
+                trace_paths.append(ep)
             cov = production_checks._compute_spec_trace_coverage(
-                root, norm_id, produced_paths=carrier_eval.executed_paths
+                root, norm_id, produced_paths=tuple(trace_paths)
             )
             if cov.is_traceable:
                 uncited = sorted(cov.uncovered_reqs | cov.uncovered_acs)
@@ -1464,6 +1481,22 @@ def _run_git(repo: Path, args: Sequence[str]) -> Tuple[int, str, str]:
         check=False,
     )
     return proc.returncode, proc.stdout, proc.stderr
+
+
+def _evidence_commit_sha(
+    repo_root: Path, evidence_path: Optional[str]
+) -> Optional[str]:
+    """Return the latest git commit SHA touching ``evidence_path`` (or HEAD), or ``None``."""
+    if evidence_path:
+        rc, out, _ = _run_git(
+            repo_root, ["log", "-n", "1", "--format=%H", "--", evidence_path]
+        )
+        sha = out.strip()
+        if rc == 0 and sha:
+            return sha
+    rc_h, out_h, _ = _run_git(repo_root, ["rev-parse", "HEAD"])
+    sha_h = out_h.strip()
+    return sha_h if rc_h == 0 and sha_h else None
 
 
 def _build_status_set_namespace(
@@ -1875,9 +1908,11 @@ def close_backlog_autoclose(
         trigger_clause = (
             f" after plan {triggering_plan_id6}" if triggering_plan_id6 else ""
         )
+        ev_sha = _evidence_commit_sha(target_write_repo, decision.evidence)
+        sha_clause = f" (commit {ev_sha[:12]})" if ev_sha else ""
         msg = (
             f"auto-closed backlog {decision.item_id6}{trigger_clause}; "
-            f"evidence: {decision.evidence}"
+            f"evidence: {decision.evidence}{sha_clause}"
         )
         ns = _build_status_set_namespace(
             repo_root=target_write_repo,
@@ -2305,6 +2340,7 @@ def run_autoclose_for_plan(
     touched: List[str] = []
     diagnostics: List[str] = []
     backlog_candidates: Set[str] = set(targets.backlog_ids)
+    eff_overrides: Dict[str, str] = dict(executed_overrides or {})
 
     def _record_touched(paths: Iterable[str]) -> None:
         for p in paths:
@@ -2350,6 +2386,14 @@ def run_autoclose_for_plan(
 
         # Cascade: include open/graduated backlog items carried by newly implemented specs.
         if sres.closed:
+            if commit_mode == "defer" and write_repo is not None:
+                orig_spath, _, _ = _resolve_spec_record(root, sid)
+                if orig_spath is not None:
+                    orig_rel = _rel_path(root, orig_spath)
+                    eff_overrides[orig_rel] = orig_rel
+                for tp in sres.touched_paths:
+                    if tp.endswith(".spec.md"):
+                        eff_overrides[tp] = tp
             eval_tree = (
                 Path(write_repo)
                 if (commit_mode == "defer" and write_repo is not None)
@@ -2378,7 +2422,7 @@ def run_autoclose_for_plan(
                 triggering_plan_id6=norm_plan_id,
                 write_repo=write_repo,
                 commit_mode=commit_mode,
-                executed_overrides=executed_overrides,
+                executed_overrides=eff_overrides,
                 lane_carrier_ref=lane_carrier_ref,
                 lane_carrier_path=lane_carrier_path,
                 policy_override=eff_override,

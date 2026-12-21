@@ -199,12 +199,13 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
     ```text
     python3 -m pytest -o addopts="" -v tests/test_autoclose_engine.py
-    tests/test_autoclose_engine.py::TestParentDiscoveryAndCarrierGraph::test_carrier_set_bfs_replacement_supersedes_and_split_from PASSED [  5%]
-    tests/test_autoclose_engine.py::TestParentDiscoveryAndCarrierGraph::test_carrier_set_executed_orchestrator_covers_superseded_but_not_not_executed PASSED [ 11%]
-    tests/test_autoclose_engine.py::TestParentDiscoveryAndCarrierGraph::test_carrier_set_refuses_pending_zero_executed_and_unreplaced_retired PASSED [ 16%]
-    tests/test_autoclose_engine.py::TestParentDiscoveryAndCarrierGraph::test_carrier_set_honors_executed_overrides PASSED [ 22%]
-    tests/test_autoclose_engine.py::TestParentDiscoveryAndCarrierGraph::test_discover_parent_targets_from_links_and_graduated_to PASSED [ 27%]
-    18 passed in 3.75s (exit code 0)
+    tests/test_autoclose_engine.py::TestParentDiscoveryAndCarrierGraph::test_discover_parent_targets_from_links_and_graduated_to PASSED [ 76%]
+    tests/test_autoclose_engine.py::TestParentDiscoveryAndCarrierGraph::test_carrier_set_refuses_pending_zero_executed_and_unreplaced_retired PASSED [ 80%]
+    tests/test_autoclose_engine.py::TestParentDiscoveryAndCarrierGraph::test_carrier_set_bfs_replacement_supersedes_and_split_from PASSED [ 85%]
+    tests/test_autoclose_engine.py::TestParentDiscoveryAndCarrierGraph::test_carrier_set_executed_orchestrator_covers_superseded_but_not_not_executed PASSED [ 90%]
+    tests/test_autoclose_engine.py::TestParentDiscoveryAndCarrierGraph::test_carrier_set_honors_executed_overrides PASSED [ 95%]
+    tests/test_autoclose_engine.py::TestParentDiscoveryAndCarrierGraph::test_plan_bucket_ignores_ancestor_directory_named_executed PASSED [100%]
+    21 passed in 4.67s (exit code 0)
     ```
   - Result: pass
 
@@ -213,12 +214,12 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
     ```text
     python3 -m pytest -o addopts="" -v tests/test_autoclose_engine.py
-    tests/test_autoclose_engine.py::TestEvaluateAutoclosePredicates::test_evaluate_backlog_release_gate_pass_and_refuse PASSED [ 77%]
-    tests/test_autoclose_engine.py::TestEvaluateAutoclosePredicates::test_evaluate_spec_deferred_ids_and_trace_coverage_graduated_to PASSED [ 83%]
-    tests/test_autoclose_engine.py::TestEvaluateAutoclosePredicates::test_evaluate_backlog_respects_lifecycle_policy PASSED [ 88%]
-    tests/test_autoclose_engine.py::TestEvaluateAutoclosePredicates::test_evaluate_spec_policy_dual_step_precheck_and_override_evidence PASSED [ 94%]
-    tests/test_autoclose_engine.py::TestEvaluateAutoclosePredicates::test_evaluate_backlog_spec_carrier_status_and_non_eligible_statuses PASSED [100%]
-    18 passed in 3.75s (exit code 0)
+    tests/test_autoclose_engine.py::TestEvaluateAutoclosePredicates::test_evaluate_spec_policy_dual_step_precheck_and_override_evidence PASSED [ 52%]
+    tests/test_autoclose_engine.py::TestEvaluateAutoclosePredicates::test_evaluate_backlog_respects_lifecycle_policy PASSED [ 57%]
+    tests/test_autoclose_engine.py::TestEvaluateAutoclosePredicates::test_evaluate_spec_deferred_ids_and_trace_coverage_graduated_to PASSED [ 61%]
+    tests/test_autoclose_engine.py::TestEvaluateAutoclosePredicates::test_evaluate_backlog_spec_carrier_status_and_non_eligible_statuses PASSED [ 66%]
+    tests/test_autoclose_engine.py::TestEvaluateAutoclosePredicates::test_evaluate_backlog_release_gate_pass_and_refuse PASSED [ 71%]
+    21 passed in 4.67s (exit code 0)
     ```
   - Result: pass
 
@@ -227,15 +228,17 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
     ```text
     python3 -m pytest -o addopts="" -v tests/test_autoclose_engine.py
-    tests/test_autoclose_engine.py::TestAutocloseExecution::test_mixed_spec_to_backlog_cascade_and_zero_agent_network_guarantee PASSED [ 33%]
-    tests/test_autoclose_engine.py::TestAutocloseExecution::test_spec_approved_and_implementing_advance_and_prefer_orchestrator PASSED [ 38%]
-    tests/test_autoclose_engine.py::TestAutocloseExecution::test_backlog_graduated_to_without_from_backlog_closes PASSED [ 44%]
-    tests/test_autoclose_engine.py::TestAutocloseExecution::test_backlog_pending_and_retired_replacement_rules PASSED [ 50%]
-    tests/test_autoclose_engine.py::TestAutocloseExecution::test_worker_role_refuses_without_mutating PASSED [ 55%]
-    tests/test_autoclose_engine.py::TestAutocloseExecution::test_backlog_worktree_and_defer_modes_and_no_sidecar_committed PASSED [ 61%]
-    tests/test_autoclose_engine.py::TestAutocloseExecution::test_policy_denial_never_half_transitions_approved_spec PASSED [ 66%]
-    tests/test_autoclose_engine.py::TestAutocloseExecution::test_sibling_parent_refusal_does_not_abort_independent_parent PASSED [ 72%]
-    18 passed in 3.75s (exit code 0)
+    tests/test_autoclose_engine.py::TestAutocloseExecution::test_mixed_spec_to_backlog_cascade_and_zero_agent_network_guarantee PASSED [  4%]
+    tests/test_autoclose_engine.py::TestAutocloseExecution::test_spec_approved_and_implementing_advance_and_prefer_orchestrator PASSED [  9%]
+    tests/test_autoclose_engine.py::TestAutocloseExecution::test_split_tree_defer_spec_to_backlog_cascade PASSED [ 14%]
+    tests/test_autoclose_engine.py::TestAutocloseExecution::test_backlog_graduated_to_without_from_backlog_closes PASSED [ 19%]
+    tests/test_autoclose_engine.py::TestAutocloseExecution::test_sibling_parent_refusal_does_not_abort_independent_parent PASSED [ 23%]
+    tests/test_autoclose_engine.py::TestAutocloseExecution::test_policy_denial_never_half_transitions_approved_spec PASSED [ 28%]
+    tests/test_autoclose_engine.py::TestAutocloseExecution::test_backlog_pending_and_retired_replacement_rules PASSED [ 33%]
+    tests/test_autoclose_engine.py::TestAutocloseExecution::test_backlog_worktree_and_defer_modes_and_no_sidecar_committed PASSED [ 38%]
+    tests/test_autoclose_engine.py::TestAutocloseExecution::test_worktree_mode_dirty_checkout_refuses_without_clobbering PASSED [ 42%]
+    tests/test_autoclose_engine.py::TestAutocloseExecution::test_worker_role_refuses_without_mutating PASSED [ 47%]
+    21 passed in 4.67s (exit code 0)
     ```
   - Result: pass
 
@@ -248,7 +251,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     tests/test_lifecycle_policy.py ...................................................... [ 88%]
     tests/test_lifecycle_policy_inventory.py ....... [100%]
     0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
-    61 passed in 1.95s (exit code 0)
+    61 passed in 2.03s (exit code 0)
     ```
   - Result: pass
 
@@ -257,20 +260,20 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
     ```text
     python3 -m pytest -o addopts="" tests/test_autoclose_engine.py tests/test_backlog_already_complete.py
-    collected 31 items
-    31 passed in 19.12s (exit code 0)
+    collected 34 items
+    34 passed in 23.85s (exit code 0)
 
     python3 -m mypy agent_workflows
     Success: no issues found in 249 source files (exit code 0)
 
     python3 -m pytest
-    3768 passed, 1 skipped, 7 warnings in 23.95s (exit code 0)
+    3768 passed, 1 skipped, 7 warnings in 26.92s (exit code 0)
 
     aw check plans 17kad-cid50
     CONFORMS 65 plans checked; errors 0, warnings 0 (exit code 0)
 
     aw sanitize --agent
-    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12482,"findings":0,"evidence":["leak-scan"],"next":null} (exit code 0)
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12484,"findings":0,"evidence":["leak-scan"],"next":null} (exit code 0)
     ```
   - Result: pass
 

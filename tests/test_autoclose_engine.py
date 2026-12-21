@@ -371,6 +371,17 @@ class TestParentDiscoveryAndCarrierGraph(unittest.TestCase):
         self.assertTrue(res.eligible, res.reason)
         self.assertEqual(res.evidence_path, rel_exec)
 
+    def test_plan_bucket_ignores_ancestor_directory_named_executed(self) -> None:
+        nested_root = Path(self._tmp.name) / "executed"
+        nested_repo = _init_repo(nested_root)
+        p_pend = _make_plan(
+            nested_repo, id6="pln402", set_id="s402", order=1, bucket="pending"
+        )
+        res = autoclose._evaluate_plan_carrier_set(nested_repo, [p_pend])
+        self.assertFalse(res.eligible)
+        self.assertIn("pending carrier(s)", res.reason)
+        self.assertIn("pln402", res.reason)
+
 
 class TestEvaluateAutoclosePredicates(unittest.TestCase):
     """Covers E-02 / V-02: pure read-only backlog and spec evaluators."""
@@ -658,6 +669,11 @@ class TestAutocloseExecution(unittest.TestCase):
         self.assertIn("pln701", commit_body)
         assert res_wt.evidence is not None
         self.assertIn(res_wt.evidence, commit_body)
+        meta_wt = (self.repo / ".aw" / "records" / "meta" / "bkl701.jsonl").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(res_wt.evidence, meta_wt)
+        self.assertIn(head_before[:12], meta_wt)
 
         # 2. open -> done in defer mode (writes files, returns touched_paths, no commit).
         _make_backlog(self.repo, id6="bkl702", status="open")
@@ -689,6 +705,12 @@ class TestAutocloseExecution(unittest.TestCase):
             any(p.endswith("meta/bkl702.jsonl") for p in res_def.touched_paths)
         )
         self.assertFalse(any("history.jsonl" in p for p in res_def.touched_paths))
+        meta_def = (self.repo / ".aw" / "records" / "meta" / "bkl702.jsonl").read_text(
+            encoding="utf-8"
+        )
+        assert res_def.evidence is not None
+        self.assertIn(res_def.evidence, meta_def)
+        self.assertIn(head_before_defer[:12], meta_def)
 
     @pytest.mark.core
     def test_backlog_graduated_to_without_from_backlog_closes(self) -> None:
@@ -1155,6 +1177,89 @@ class TestAutocloseExecution(unittest.TestCase):
         self.assertTrue(by_id["bkl771"].closed, by_id["bkl771"].reason)
         self.assertEqual(self._status_of("bkl770"), "graduated")
         self.assertEqual(self._status_of("bkl771"), "done")
+
+    def test_split_tree_defer_spec_to_backlog_cascade(self) -> None:
+        _make_backlog(self.repo, id6="bkl780", status="graduated")
+        _make_spec(self.repo, id6="spc780", status="approved", from_backlog="bkl780")
+        p_pend = _make_plan(
+            self.repo,
+            id6="pln780",
+            set_id="s780",
+            bucket="pending",
+            from_backlog="bkl780",
+            from_spec="spc780",
+        )
+        _commit_all(self.repo, "seed split-tree cascade")
+
+        lane_dir = Path(self._tmp.name) / "lane780"
+        _git(
+            self.repo, "worktree", "add", "-b", "aw/lane/pln780", str(lane_dir), "HEAD"
+        )
+        self.addCleanup(
+            lambda: subprocess.run(
+                ["git", "worktree", "remove", "--force", str(lane_dir)],
+                cwd=str(self.repo),
+                capture_output=True,
+                check=False,
+            )
+        )
+        rel_pend = p_pend.relative_to(self.repo).as_posix()
+        rel_exec = rel_pend.replace("/pending/", "/executed/")
+        lane_pend = lane_dir / rel_pend
+        lane_exec = lane_dir / rel_exec
+        lane_exec.parent.mkdir(parents=True, exist_ok=True)
+        lane_pend.rename(lane_exec)
+        _git(lane_dir, "add", "-A", ".aw")
+        _git(lane_dir, "commit", "-qm", "finalize pln780 in lane")
+
+        res = autoclose.run_autoclose_for_plan(
+            self.repo,
+            "pln780",
+            plan_path=p_pend,
+            write_repo=lane_dir,
+            commit_mode="defer",
+            executed_overrides={rel_pend: rel_exec},
+            lane_repo=lane_dir,
+        )
+        self.assertEqual(len(res.spec_results), 1)
+        self.assertTrue(res.spec_results[0].closed, res.spec_results[0].reason)
+        self.assertEqual(len(res.backlog_results), 1)
+        self.assertTrue(res.backlog_results[0].closed, res.backlog_results[0].reason)
+
+        # Shared main checkout remains untouched; both transitions wrote into lane_dir.
+        self.assertEqual(self._status_of("spc780"), "approved")
+        self.assertEqual(self._status_of("bkl780"), "graduated")
+        artifact_meta.drop_scan_freshness()
+        lane_ctx = artifact_meta.legacy_context(lane_dir)
+        lane_spc = artifact_meta.read("spc780", project_context=lane_ctx)
+        lane_bkl = artifact_meta.read("bkl780", project_context=lane_ctx)
+        assert lane_spc is not None and lane_bkl is not None
+        self.assertEqual(lane_spc.status, "implemented")
+        self.assertEqual(lane_bkl.status, "done")
+
+    def test_worktree_mode_dirty_checkout_refuses_without_clobbering(self) -> None:
+        bkl_path = _make_backlog(self.repo, id6="bkl790", status="graduated")
+        _make_plan(
+            self.repo,
+            id6="pln790",
+            set_id="s790",
+            bucket="executed",
+            from_backlog="bkl790",
+        )
+        head_before = _commit_all(self.repo, "seed dirty checkout")
+
+        # Introduce an uncommitted peer edit on the backlog file in the shared checkout.
+        dirty_text = bkl_path.read_text(encoding="utf-8") + "\n<!-- peer edit -->\n"
+        bkl_path.write_text(dirty_text, encoding="utf-8")
+
+        res = autoclose.close_backlog_autoclose(
+            self.repo, "bkl790", triggering_plan_id6="pln790", commit_mode="worktree"
+        )
+        self.assertFalse(res.closed)
+        self.assertIsNone(res.commit_sha)
+        self.assertIn("refused", res.reason)
+        self.assertEqual(_git(self.repo, "rev-parse", "HEAD"), head_before)
+        self.assertEqual(bkl_path.read_text(encoding="utf-8"), dirty_text)
 
 
 if __name__ == "__main__":
