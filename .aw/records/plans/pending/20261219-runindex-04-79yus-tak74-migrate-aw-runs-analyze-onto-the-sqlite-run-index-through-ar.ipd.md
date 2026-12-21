@@ -1,6 +1,6 @@
 ---
 id: 79yus-tak74
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/79yus-tak74.jsonl; use `aw show 79yus-tak74`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Migrate aw runs analyze onto the SQLite run index through artifact_meta
@@ -18,9 +18,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 1: SQLite run-fact readers on `run_index` and `artifact_meta`
 
 - [ ] E-01 Add SQLite run-record reader helpers to `agent_workflows/run_index.py` and expose them lazily via `agent_workflows/artifact_meta.py` (`54kat-nex28 R-02`, `54kat-nex28 R-10`, `54kat-nex28 R-11`).
-  1. Implement `load_indexed_run_bundle(conn, run_id)` in `agent_workflows/run_index.py` that reads one run's structured rows from `runs`, `run_items`, `attempts`, `run_events`, `run_outcomes`, `run_telemetry`, `turn_steps`, and `run_files` and returns a typed `IndexedRunBundle` carrying the structured run record, ordered queue items with nested attempts (including decoded `extra_json`), ordered event records (with decoded `payload_json`), outcomes, telemetry, step totals, and file-role presence flags.
+  1. Implement `load_indexed_run_bundle(conn, run_id)` in `agent_workflows/run_index.py` that reads one run's structured rows from all nine run tables (`runs`, `run_items`, `attempts`, `run_events`, `run_outcomes`, `run_questions`, `run_telemetry`, `turn_steps`, and `run_files`) and returns a typed `IndexedRunBundle` carrying the structured run record, ordered queue items with nested attempts (including decoded `extra_json`), ordered event records (with decoded `payload_json`), outcomes, questions, telemetry, `turn_steps`, and file-role presence flags.
   2. Implement `list_indexed_run_ids(conn)` and `load_indexed_runs(conn, run_ids=None)` so analytics can read selected runs or all indexed runs in one SQLite session alongside `read_run_coverage`.
-  3. Expose lazy wrappers `load_indexed_run_bundle` and `load_indexed_runs` on `agent_workflows/artifact_meta.py` so `run_analytics.py` and `run_analytics_cli.py` consume the SQLite run tables strictly through `artifact_meta` (`54kat-nex28 R-11`).
+  3. Expose lazy wrappers `load_indexed_run_bundle`, `list_indexed_run_ids`, and `load_indexed_runs` on `agent_workflows/artifact_meta.py` so `run_analytics.py` and `run_analytics_cli.py` consume the SQLite run tables strictly through `artifact_meta` (`54kat-nex28 R-11`).
   - Depends on: none
   - Expected outcome: `artifact_meta` provides structured SQLite readers for all nine run tables with coverage metadata and zero raw-file re-parsing.
   - Execution state: pending
@@ -28,30 +28,33 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 2: Analytics fact builder and `run_analyze` migration
 
 - [ ] E-02 Add SQLite-backed fact construction to `agent_workflows/run_analytics.py` and keep `agent_workflows/run_analytics_cache.py` as a thin compatibility layer (`54kat-nex28 G5`, `54kat-nex28 R-02`, `54kat-nex28 R-11`).
-  1. Add `build_run_facts_from_index(conn, run_id, *, run_dir=None)` and `build_cache_facts_from_index(conn, run_id, *, run_dir=None)` in `agent_workflows/run_analytics.py`. Construct the `RunInventory`, `RunFacts` (across `RUN`, `IPD`, `ATTEMPT`, `PHASE`, and `EVENT` grains), `QualitySummary`, startup timings, and conservation checks from `artifact_meta.load_indexed_run_bundle(conn, run_id)` without re-reading `state.json` or `events.jsonl` from disk.
-  2. Route every produced metric and event fact through the existing single privacy boundary (`run_analytics_privacy.project_metric_facts` and `run_analytics_privacy.project_event_facts`) so `PRODUCER_METRIC_KEYS`, `PRODUCER_EVENT_KEYS`, and `CacheEnvelope` projections stay identical to the pre-migration contract.
+  1. Add `build_run_facts_from_index(conn, run_id, *, run_dir=None)` and `build_cache_facts_from_index(conn, run_id, *, run_dir=None)` in `agent_workflows/run_analytics.py`. Construct the `RunInventory`, `RunFacts` (across `RUN`, `IPD`, `ATTEMPT`, `PHASE`, and `EVENT` grains), `QualitySummary`, startup timings, and conservation checks from `artifact_meta.load_indexed_run_bundle(conn, run_id)` without re-reading `state.json`, `events.jsonl`, or session logs from disk:
+     - Derive `driver_generation` from `bundle.run["driver"]` (or `GENERATION_UNKNOWN`) and `host` via `run_analytics_sources.generation_host(driver_generation)` (falling back to `bundle.run["host"]` only when `generation_host` returns `GENERATION_UNKNOWN` and `bundle.run["host"]` is non-empty) so OpenCode runs emit `"opencode"` matching direct `build_run_facts`.
+     - When an attempt lacks stored `cost`/`tokens` in `attempts.extra_json`, aggregate fallback execute and verify phase usage from `bundle.turn_steps` (`turn_role == "verify"` vs non-verify roles) instead of reading session logs on disk.
+     - Reconstruct `RunInventory.artifacts` accurately from the bundle (`state=True`, `events=bool(bundle.events)`, `telemetry=bool(bundle.telemetry)`, `outcomes=bool(bundle.outcomes)`, plus `run_files` role flags for `prompts`/`sessions`/`report`/`decisions`) so `"no-telemetry"` and `quality.is_complete` match direct `build_run_facts`.
+  2. Share the existing `project_run_facts` / quality-flag assembly helper with `build_cache_facts` so every produced metric and event fact crosses the single privacy boundary (`run_analytics_privacy.project_metric_facts` and `run_analytics_privacy.project_event_facts`) and emits the exact `PRODUCER_METRIC_KEYS`, `PRODUCER_EVENT_KEYS`, and `quality_flags` vocabulary.
   3. Preserve `run_analytics_cache.py` as a thin compatibility module: keep `run_is_terminal`, `CacheEnvelope`, `CacheDecision`, `CacheReport`, `source_fingerprint`, `build_entry`, `decode_envelope`, `load_entry`, `decide`, and `update_cache` working for `run_analytics_query`, `run_analytics_export`, and external `--runs-dir` inputs, and add a module-docstring note recording that canonical `runs_root` sweeps read structured run facts from `artifact_meta`'s SQLite run tables (`54kat-nex28 R-11`).
   - Depends on: E-01
   - Expected outcome: `run_analytics.build_cache_facts_from_index` builds matching `RunFacts` and privacy-projected `CacheEnvelope` facts from SQLite through `artifact_meta`, and `run_analytics_cache` remains backward-compatible for query/export consumers.
   - Execution state: pending
 
 - [ ] E-03 Update `agent_workflows/run_analytics_cli.py::run_analyze` to refresh and query the SQLite run index through `artifact_meta` (`54kat-nex28 G5`, `54kat-nex28 R-10`, `54kat-nex28 R-11`).
-  1. In `run_analytics_cli.run_analyze`, before building analytics facts for canonical `runs_root` runs, open `.aw/state/index.db` through `artifact_meta.open_cache` (using the resolved project context) and call `artifact_meta.refresh_run_index(conn, repo, force=bool(getattr(args, "rebuild", False)))`.
-  2. For each selected run directory whose parent matches the canonical resolved `runs_root` (and whose `run_id` indexed cleanly), supply a `build_facts` callback backed by `run_analytics.build_cache_facts_from_index(conn, run_id, run_dir=run_dir)` instead of reparsing `state.json` and `events.jsonl` from disk. Keep direct `run_analytics.build_cache_facts` strictly for explicitly passed external `--runs-dir` directories outside `runs_root`.
-  3. Record `runs_indexed`, `runs_root`, `coverage_status` (`"unknown"` when `runs_indexed == 0`), and `incomplete_runs` (when non-empty) in `run_analyze`'s `CommandResult.data` and `analysis.json` payload, and map any `incomplete_runs` affecting the selected targets cleanly into skipped/finding reporting without breaking existing exit codes (`0`, `1`, `2`) or `--path`, `--list`, `--open`, `--rebuild`, `--keep-snapshot`, `--since`/`--until`, and `--runs-dir` flags.
+  1. In `run_analytics_cli.run_analyze`, before building analytics facts for canonical `runs_root` runs, resolve `(records_root, state_root)` via `resolve_project_context(target_repo=str(repo))`, open `.aw/state/index.db` through `artifact_meta.open_cache(records_root, state_root)` inside a `try ... finally: conn.close()` block, and call `artifact_meta.refresh_run_index(conn, repo, force=bool(getattr(args, "rebuild", False)))`.
+  2. Pass a single-argument `build_facts(run_dir)` closure to `cache_mod.update_cache`: for each run directory whose resolved parent matches the canonical resolved `runs_root` AND whose `run_id` is present in `artifact_meta.list_indexed_run_ids(conn)`, call `run_analytics.build_cache_facts_from_index(conn, run_dir.name, run_dir=run_dir)` instead of reparsing `state.json` and `events.jsonl` from disk; fall back to `run_analytics.build_cache_facts(run_dir)` for external `--runs-dir` directories or canonical runs isolated in `incomplete_runs` (so damaged canonical runs still surface as `skipped` findings with `EXIT_FINDINGS`).
+  3. Record `runs_indexed`, `runs_root` (formatted repo-relative via `_repo_rel` when inside `repo`), `coverage_status` (`"unknown"` when `runs_indexed == 0`), and `incomplete_runs` (when non-empty) in `run_analyze`'s `CommandResult.data` and `analysis.json` payload without breaking existing exit codes (`0`, `1`, `2`) or `--path`, `--list`, `--open`, `--rebuild`, `--keep-snapshot`, `--since`/`--until`, and `--runs-dir` flags.
   - Depends on: E-02
-  - Expected outcome: `aw runs analyze` populates and consumes the SQLite run index through `artifact_meta` for all canonical runs and preserves every CLI flag, report bundle, and query contract.
+  - Expected outcome: `aw runs analyze` populates and consumes the SQLite run index through `artifact_meta` for all canonical runs, closes its SQLite connection cleanly, and preserves every CLI flag, report bundle, and query contract.
   - Execution state: pending
 
 ### Task group 3: Migration tests and analytics regression verification
 
 - [ ] E-04 Create `tests/test_run_index_analyze_migration.py` proving SQLite-backed `aw runs analyze` parity, zero redundant parsing, and privacy preservation (`54kat-nex28 R-02`, `54kat-nex28 R-10`, `54kat-nex28 R-11`).
   1. Mark `tests/test_run_index_analyze_migration.py` with `pytestmark = pytest.mark.core`.
-  2. Prove single-source reading: index a fixture run corpus via `aw runs analyze`, then monkeypatch `run_analytics_sources.read_state` and `run_analytics_sources.iter_event_lines` to raise if called for canonical indexed runs during fact building, run `aw runs analyze` (or `build_cache_facts_from_index` / `run_analyze`), and assert it succeeds from `.aw/state/index.db`'s nine run tables.
-  3. Prove output parity: compare `build_run_facts` (direct) against `build_run_facts_from_index` (SQLite) on multi-host fixture runs with attempts, events, outcomes, telemetry, and startup timings, asserting matching `metric_facts`, `event_facts`, `quality_flags`, and conservation verdicts.
+  2. Prove single-source reading (non-vacuous per GUIDING_PRINCIPLES P16): populate `.aw/state/index.db` via `artifact_meta.refresh_run_index` (or run `aw runs analyze` and clear `run_analytics_cache` entries so `update_cache` cannot short-circuit with cache hits), then monkeypatch `run_analytics_sources.read_state` and `run_analytics_sources.iter_event_lines` to raise if called during fact building, run `aw runs analyze` (asserting `totals["rebuild"] > 0` so `build_facts` actually executed) and `build_cache_facts_from_index`, and assert both succeed from `.aw/state/index.db`'s nine run tables.
+  3. Prove output parity: compare `build_run_facts` (direct) against `build_run_facts_from_index` (SQLite) on multi-host fixture runs (`oc_runipd`, `agy_runipd`, `kiro_runipd`) with attempts (including one lacking stored `cost`/`tokens` to exercise `turn_steps` fallback), events, outcomes, telemetry, and startup timings, asserting matching `metric_facts`, `event_facts`, `host` (`"opencode"`, `"agy"`, `"kiro"`), `quality_flags`, and conservation verdicts.
   4. Prove end-to-end CLI and query parity: run `aw runs analyze` followed by `aw runs query overview`, `metrics`, `distributions`, `slices`, `findings`, `data-quality`, and `cache-status` on fixture runs, assert zero regressions and valid privacy projections, assert empty `runs_root` reports `runs_indexed: 0` and `coverage_status: "unknown"` (never "never ran"), and verify `--rebuild`, `--since`/`--until`, and `--runs-dir` continue to pass.
   - Depends on: E-03
-  - Expected outcome: all migration parity, single-parser, coverage-disclosure, and regression tests pass.
+  - Expected outcome: all migration parity, non-vacuous single-parser, coverage-disclosure, and regression tests pass.
   - Execution state: pending
 
 - [ ] E-05 Run all run-analytics tests, mypy, bare core suite, leak sanitizer, and commit path-scoped.
@@ -84,6 +87,19 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 3. `E-03`: Update `agent_workflows/run_analytics_cli.py::run_analyze` to refresh and read canonical runs from `artifact_meta`'s SQLite run tables and include run-coverage metadata.
 4. `E-04`: Create `tests/test_run_index_analyze_migration.py`.
 5. `E-05`: Run full analytics regression suite, mypy, core suite, sanitizer, and commit path-scoped.
+
+```mermaid
+erDiagram
+    INDEXED_RUN_BUNDLE ||--|| RUNS : "loads"
+    INDEXED_RUN_BUNDLE ||--o{ RUN_ITEMS : "orders"
+    INDEXED_RUN_BUNDLE ||--o{ ATTEMPTS : "nests"
+    INDEXED_RUN_BUNDLE ||--o{ RUN_EVENTS : "orders"
+    INDEXED_RUN_BUNDLE ||--o{ RUN_OUTCOMES : "reads"
+    INDEXED_RUN_BUNDLE ||--o{ RUN_QUESTIONS : "reads"
+    INDEXED_RUN_BUNDLE ||--o{ RUN_TELEMETRY : "reads"
+    INDEXED_RUN_BUNDLE ||--o{ TURN_STEPS : "aggregates"
+    INDEXED_RUN_BUNDLE ||--o{ RUN_FILES : "flags"
+```
 
 ```mermaid
 flowchart TD
@@ -132,17 +148,17 @@ flowchart TD
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste pytest output from `tests/test_run_index_analyze_migration.py` proving `artifact_meta.load_indexed_run_bundle` and `artifact_meta.load_indexed_runs` reconstruct structured run, item, attempt, event, outcome, and telemetry records directly from SQLite (`54kat-nex28 AC-09`).
+  - Required evidence: paste pytest output from `tests/test_run_index_analyze_migration.py` proving `artifact_meta.load_indexed_run_bundle`, `list_indexed_run_ids`, and `artifact_meta.load_indexed_runs` reconstruct structured run, item, attempt, event, outcome, question, telemetry, `turn_steps`, and `run_files` records directly from SQLite (`54kat-nex28 AC-09`).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste pytest output from `tests/test_run_index_analyze_migration.py` proving `build_run_facts_from_index` and `build_cache_facts_from_index` match direct `build_run_facts` output on fixture runs across `metric_facts`, `event_facts`, `quality_flags`, and privacy projections (`54kat-nex28 AC-09`).
+  - Required evidence: paste pytest output from `tests/test_run_index_analyze_migration.py` proving `build_run_facts_from_index` and `build_cache_facts_from_index` match direct `build_run_facts` output on multi-host fixture runs across `metric_facts`, `event_facts`, `host` (`"opencode"`, `"agy"`, `"kiro"`), `turn_steps` fallback usage, `quality_flags`, and privacy projections (`54kat-nex28 AC-09`).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: paste pytest output from `tests/test_run_index_analyze_migration.py` proving `aw runs analyze` refreshes `index.db` and reads canonical run facts through `artifact_meta`'s SQLite tables (with the monkeypatch guard proving `run_analytics_sources.read_state` and `iter_event_lines` are not re-invoked during fact building), emits `runs_indexed`/`runs_root`/`coverage_status`, and preserves `--rebuild`, `--since`/`--until`, and `--runs-dir` (`54kat-nex28 AC-09`).
+  - Required evidence: paste pytest output from `tests/test_run_index_analyze_migration.py` proving `aw runs analyze` refreshes `index.db` and reads canonical run facts through `artifact_meta`'s SQLite tables (with the non-vacuous monkeypatch guard asserting `totals["rebuild"] > 0` while `run_analytics_sources.read_state` and `iter_event_lines` raise if called during fact building), emits `runs_indexed`/`runs_root`/`coverage_status`, and preserves `--rebuild`, `--since`/`--until`, and `--runs-dir` (`54kat-nex28 AC-09`).
   - Observed evidence:
   - Result: pending
 
