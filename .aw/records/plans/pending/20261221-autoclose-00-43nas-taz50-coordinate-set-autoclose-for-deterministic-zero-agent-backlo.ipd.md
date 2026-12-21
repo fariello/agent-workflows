@@ -1,6 +1,6 @@
 ---
 id: 43nas-taz50
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/43nas-taz50.jsonl; use `aw show 43nas-taz50`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set autoclose for deterministic zero-agent backlog and spec auto-closeout
@@ -13,7 +13,7 @@ Coordinate four child Implementation Plan Documents (IPDs) in Set `autoclose` to
 Child `62gey-hos57` moves `spec:*->implemented` from `CONTRACT_CLOSED_TRANSITIONS` to policy condition `C-7`, enforces the fail-closed `AW_EXECUTION_ROLE=worker` (C-8) guard on `spec:*->implemented` in `agent_workflows/status_set.py`, amends specification `96neb-muh63`, and updates the lifecycle-policy test suite.
 Child `17kad-cid50` implements the pure-graph deterministic closeout engine in `agent_workflows/autoclose.py`, registers its three `AUTOMATED_TRANSITION_INVENTORY` sites in `agent_workflows/lifecycle_policy.py`, and proves all eligibility, replacement-graph, cascade, and fail-closed refusal behaviors in `tests/test_autoclose_engine.py`.
 Child `24miw-ken50` wires `autoclose.run_autoclose_for_plan` into direct `aw ipd finalize`, `ipd_lifecycle.retire_orchestrator`, and `aw ipd set superseded` / `aw ipd set not-executed` with `--no-auto-close` opt-out and behavioral tests in `tests/test_autoclose_lifecycle_hooks.py`.
-Child `35qif-yar39` integrates deterministic backlog and spec auto-closeout across `agent_workflows/runner_shared.py`, synchronizes `agent_workflows/engine.py`, `AGENTS.md`, `.aw/system/managed-sections.json`, `.aw/records/specs/README.md`, `docs/artifact-lifecycles.md`, and `docs/cli-output-contract.md`, adds `tests/test_autoclose_runner.py`, and executes whole-Set validation (`mypy`, bare `pytest`, and `aw check`).
+Child `35qif-yar39` integrates deterministic backlog and spec auto-closeout across `agent_workflows/runner_shared.py`, synchronizes `agent_workflows/engine.py`, `AGENTS.md`, `.aw/system/managed-sections.json`, `.aw/records/specs/README.md`, `docs/artifact-lifecycles.md`, and `docs/cli-output-contract.md`, adds `tests/test_autoclose_runner.py`, and executes whole-Set validation (`mypy`, bare `pytest`, scoped `aw check plans`, `aw specs check 96neb-muh63`, and `aw sanitize --agent`).
 
 ```mermaid
 flowchart LR
@@ -46,7 +46,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-04 CONFIRM 35qif-yar39 REACHED executed
   - Depends on: E-02, E-03
-  - Expected outcome: Child `35qif-yar39` integrates deterministic backlog and spec auto-closeout across `agent_workflows/runner_shared.py`, updates `agent_workflows/engine.py`, `AGENTS.md`, `.aw/system/managed-sections.json`, `.aw/records/specs/README.md`, `docs/artifact-lifecycles.md`, and `docs/cli-output-contract.md`, adds `tests/test_autoclose_runner.py`, passes whole-Set `mypy`, bare `pytest`, and `aw check`, and reaches `executed`.
+  - Expected outcome: Child `35qif-yar39` integrates deterministic backlog and spec auto-closeout across `agent_workflows/runner_shared.py`, updates `agent_workflows/engine.py`, `AGENTS.md`, `.aw/system/managed-sections.json`, `.aw/records/specs/README.md`, `docs/artifact-lifecycles.md`, and `docs/cli-output-contract.md`, adds `tests/test_autoclose_runner.py`, passes whole-Set `mypy`, bare `pytest`, scoped `aw check plans`, `aw specs check 96neb-muh63`, and `aw sanitize --agent`, and reaches `executed`.
   - Execution state: pending
 
 ## Child IPDs, sequence, and dependencies
@@ -63,18 +63,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - `spec:*->implemented` is governed under lifecycle policy condition `C-7` (configurable and overridable per `lifecycle_automation_policy`), managed worker lanes (`AW_EXECUTION_ROLE=worker`) remain refused fail-closed on every spec-setter spelling, and specification `96neb-muh63` is amended to match. Owner: `62gey-hos57`.
 - `agent_workflows/autoclose.py` evaluates parent backlog items (`from_backlog` and `graduated_to`) and parent specs (`from_spec` and `graduated_to`) over pure tracked metadata, handles `supersedes`/`split_from` replacement graphs and mixed spec->backlog cascades, enforces `check_engine.evaluate_blocking_close`, `specs._deferred_ids_refusal`, and `production_checks.spec_uncited_trace_ids`, fails closed on pending or unreplaced carriers, and registers its three automated sites in `lifecycle_policy.AUTOMATED_TRANSITION_INVENTORY`. Owner: `17kad-cid50`.
 - Direct `aw ipd finalize`, `ipd_lifecycle.retire_orchestrator`, `aw ipd set superseded`, and `aw ipd set not-executed` run deterministic zero-agent backlog and spec auto-closeout with `--no-auto-close` opt-out and behavioral tests in `tests/test_autoclose_lifecycle_hooks.py`. Owner: `24miw-ken50`.
-- Managed runners (`agent_workflows/runner_shared.py` covering `oc`, `agy`, `codex`, and `kiro`) run deterministic zero-agent backlog and spec auto-closeout across merge, non-isolated, reintegration, retired-lane, and orchestrator-retirement paths without invoking any LLM, agent subprocess, or network call; `agent_workflows/engine.py`, `AGENTS.md`, `.aw/system/managed-sections.json`, `.aw/records/specs/README.md`, `docs/artifact-lifecycles.md`, and `docs/cli-output-contract.md` are synchronized; and `python3 -m mypy agent_workflows`, bare `python3 -m pytest`, and `aw check` pass with 0 regressions. Owner: `35qif-yar39`.
+- Managed runners (`agent_workflows/runner_shared.py` covering `oc`, `agy`, `codex`, and `kiro`) run deterministic zero-agent backlog and spec auto-closeout across merge, non-isolated, reintegration, retired-lane, and orchestrator-retirement paths without invoking any LLM, agent subprocess, or network call; `agent_workflows/engine.py`, `AGENTS.md`, `.aw/system/managed-sections.json`, `.aw/records/specs/README.md`, `docs/artifact-lifecycles.md`, and `docs/cli-output-contract.md` are synchronized; and `python3 -m mypy agent_workflows`, bare `python3 -m pytest`, scoped `aw check plans`, `aw specs check 96neb-muh63`, and `aw sanitize --agent` pass with 0 regressions. Owner: `35qif-yar39`.
 
 ## Cross-IPD validation
 
 - Child `17kad-cid50` registers `autoclose.close_backlog_item`, `autoclose.spec_implementing`, and `autoclose.spec_implemented` against the `C-7` policy contract established by child `62gey-hos57` and verifies `tests/test_lifecycle_policy.py` and `tests/test_lifecycle_policy_inventory.py` pass together. Owner: `17kad-cid50`.
 - Child `24miw-ken50` integrates `autoclose.run_autoclose_for_plan` (from child `17kad-cid50`) into `ipd_lifecycle.py`, `status_set.py`, and `cli.py` and proves direct finalize, orchestrator retirement, and plan retirement hooks in `tests/test_autoclose_lifecycle_hooks.py`. Owner: `24miw-ken50`.
-- Child `35qif-yar39` integrates `runner_shared.py` with both the engine from child `17kad-cid50` and the `--no-auto-close` / `auto_close=False` flags from child `24miw-ken50`, verifies `tests/test_agents_section_records.py` against `AGENTS.md` and `.aw/system/managed-sections.json`, and runs the combined Set test suite, `python3 -m mypy agent_workflows`, bare `python3 -m pytest`, and `aw check`. Owner: `35qif-yar39`.
+- Child `35qif-yar39` integrates `runner_shared.py` with both the engine from child `17kad-cid50` and the `--no-auto-close` / `auto_close=False` flags from child `24miw-ken50`, verifies `tests/test_agents_section_records.py` against `AGENTS.md` and `.aw/system/managed-sections.json`, and runs the combined Set test suite, `python3 -m mypy agent_workflows`, bare `python3 -m pytest`, scoped `aw check plans`, `aw specs check 96neb-muh63`, and `aw sanitize --agent`. Owner: `35qif-yar39`.
 
 ## Deferred / out of scope (with reason)
 
-- Retroactive manual or `/aw-drain` closeout of historical already-completed specs or backlog items is operational cleanup outside this Set and remains tracked via backlog `24nub-wum69` follow-up operations once the hooks ship.
-  - Carrier: 24nub-wum69
+- Retroactive manual or `/aw-drain` closeout of historical already-completed specs or backlog items is operational cleanup outside this Set's code scope and is handled by operators or `/aw-drain` once the deterministic hooks ship.
+  - Carrier-Declined: Deliberate non-goal for Set `autoclose`; historical already-completed records are operational cleanup handled by operators or `/aw-drain` after Set `autoclose` closes backlog `24nub-wum69`, not a tracked code obligation.
 
 ## Scope check
 
@@ -83,7 +83,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Required tests / validation
 
-- This orchestrator runs no tests directly. Child `62gey-hos57` runs policy/authority validation, child `17kad-cid50` runs `tests/test_autoclose_engine.py` and `tests/test_lifecycle_policy_inventory.py`, child `24miw-ken50` runs `tests/test_autoclose_lifecycle_hooks.py`, and child `35qif-yar39` runs the combined whole-Set measurement (`tests/test_autoclose_engine.py`, `tests/test_autoclose_lifecycle_hooks.py`, `tests/test_autoclose_runner.py`, policy and backlog-close suites, `tests/test_agents_section_records.py`, `python3 -m mypy agent_workflows`, bare `python3 -m pytest`, and `aw check`). Owner: `62gey-hos57`, `17kad-cid50`, `24miw-ken50`, `35qif-yar39`.
+- This orchestrator runs no tests directly. Child `62gey-hos57` runs policy/authority validation, child `17kad-cid50` runs `tests/test_autoclose_engine.py` and `tests/test_lifecycle_policy_inventory.py`, child `24miw-ken50` runs `tests/test_autoclose_lifecycle_hooks.py`, and child `35qif-yar39` runs the combined whole-Set measurement (`tests/test_autoclose_engine.py`, `tests/test_autoclose_lifecycle_hooks.py`, `tests/test_autoclose_runner.py`, policy and backlog-close suites, `tests/test_agents_section_records.py`, `python3 -m mypy agent_workflows`, bare `python3 -m pytest`, scoped `aw check plans`, `aw specs check 96neb-muh63`, and `aw sanitize --agent`). Owner: `62gey-hos57`, `17kad-cid50`, `24miw-ken50`, `35qif-yar39`.
 
 ## Open questions
 
@@ -109,7 +109,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: paste `aw show 35qif-yar39` confirming child `35qif-yar39` reached `executed` under `.aw/records/plans/executed/` with `V-01` through `V-05` evidence recorded, including whole-Set `mypy`, bare `pytest`, and `aw check` passing results.
+  - Required evidence: paste `aw show 35qif-yar39` confirming child `35qif-yar39` reached `executed` under `.aw/records/plans/executed/` with `V-01` through `V-05` evidence recorded, including whole-Set `mypy`, bare `pytest`, scoped `aw check plans`, `aw specs check 96neb-muh63`, and `aw sanitize --agent` passing results.
   - Observed evidence:
   - Result: pending
 
@@ -118,4 +118,9 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-This orchestrator coordinates Set `autoclose` (`62gey-hos57`, `17kad-cid50`, `24miw-ken50`, `35qif-yar39`). It executes no code directly and retires via `ipd_lifecycle.retire_orchestrator` once all four child plans reach terminal `executed` status.
+Execution contract:
+- Declared scope fence (inspect with `aw show 43nas-taz50`): `.aw/records/plans/pending/20261221-autoclose-00-43nas-taz50-coordinate-set-autoclose-for-deterministic-zero-agent-backlo.ipd.md` only. This orchestrator coordinates Set `autoclose` (`62gey-hos57`, `17kad-cid50`, `24miw-ken50`, `35qif-yar39`) and modifies no production code, tests, specifications, or user documentation directly.
+- Open questions: none blocking on this orchestrator (`62gey-hos57` and `17kad-cid50` each carry a resolved non-blocking `OQ-01`; explicit human approval is required before execution because child `62gey-hos57` amends implemented specification `96neb-muh63`).
+- Honesty rule: paste observed `aw show <child-id6>` output for `V-01` through `V-04` when verifying manually; never mark a child executed without on-disk terminal status in `.aw/records/plans/executed/`.
+- Commit and push rule: commit orchestrator metadata/plan updates only through `aw commit` or `ipd_lifecycle.retire_orchestrator`; never push without explicit human instruction.
+- Lifecycle transition: when running in a managed runner, the runner retires this orchestrator automatically to `executed` via `ipd_lifecycle.retire_orchestrator` once all four child plans reach terminal status on disk (no agent turn). When retiring standalone after all four children reach `executed`, run `ipd_lifecycle.retire_orchestrator` rather than moving this plan file manually.
