@@ -14,6 +14,7 @@ from agent_workflows import (
     agy_models,
     artifact_meta,
     cli,
+    command_surface,
     completion,
     lane_containment,
     render_stream,
@@ -1096,32 +1097,39 @@ class TestHostDriversAndCliParity:
     def test_help_forwarding_both_hosts(
         self, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        with pytest.raises(SystemExit) as exc_oc:
-            cli.main(["oc", "prompt", "--help"])
-        assert exc_oc.value.code == 0
-        oc_help = capsys.readouterr().out
-        assert "usage: aw oc prompt" in oc_help
-        assert "--isolate-worktree" in oc_help
-        assert "--continue" in oc_help
-        assert "--variant" in oc_help
+        host_specific_tokens = {
+            "oc": ("--isolate-worktree", "--continue", "--variant"),
+            "agy": ("--isolate-worktree", "--continue", "--effort"),
+            "kiro": ("--isolate-worktree", "--sandbox", "--effort"),
+            "codex": ("--effort", "--sandbox", "--approval-policy"),
+        }
+        for host, extra_tokens in host_specific_tokens.items():
+            with pytest.raises(SystemExit) as exc_info:
+                cli.main([host, "prompt", "--help"])
+            assert exc_info.value.code == 0
+            help_text = capsys.readouterr().out
+            assert f"usage: aw {host} prompt" in help_text
+            assert "--text TEXT" in help_text
+            assert "unverified transport completion" in help_text
+            assert "verification_status=unavailable" in help_text
+            assert "no repository lifecycle transitions" in help_text
+            assert "exits 10" in help_text
+            assert "\u2014" not in help_text
+            assert "\u2013" not in help_text
+            for token in extra_tokens:
+                assert token in help_text
 
-        with pytest.raises(SystemExit) as exc_agy:
-            cli.main(["agy", "prompt", "--help"])
-        assert exc_agy.value.code == 0
-        agy_help = capsys.readouterr().out
-        assert "usage: aw agy prompt" in agy_help
-        assert "--isolate-worktree" in agy_help
-        assert "--continue" in agy_help
-        assert "--effort" in agy_help
-        assert "--text TEXT" in agy_help
-        assert "--text TEXT" in oc_help
+    def test_command_surface_exit_contracts_for_host_prompts_and_prompts_run(
+        self,
+    ) -> None:
+        for cmd in ("oc prompt", "agy prompt", "kiro prompt", "codex prompt"):
+            decl = command_surface.get_declaration(cmd)
+            assert decl is not None, f"Missing command_surface declaration for {cmd!r}"
+            assert decl.exit_contract == (0, 1, 2, 10)
 
-        with pytest.raises(SystemExit) as exc_kiro:
-            cli.main(["kiro", "prompt", "--help"])
-        assert exc_kiro.value.code == 0
-        kiro_help = capsys.readouterr().out
-        assert "usage: aw kiro prompt" in kiro_help
-        assert "--text TEXT" in kiro_help
+        prompts_run = command_surface.get_declaration("prompts run")
+        assert prompts_run is not None
+        assert prompts_run.exit_contract == (0, 1, 2)
 
     @pytest.mark.parametrize("host", ["oc", "agy", "kiro"])
     def test_host_prompt_text_flag_delivery_and_conflicts(

@@ -93,9 +93,15 @@ at `007d05e1`; first measured 2026-09-05): `--json` is registered on neither run
 real leaf is `verify-ledger`; AMENDED 2026-09-08 by plan `73zub-veb62`: that spelling now REFUSES with exit
 2 and a message naming the unresolved token and suggesting `verify-ledger`. It previously absorbed a
 first token matching no leaf as a TARGET and, when that target resolved to nothing, dropped it and
-EXITED 0 having verified nothing - backlog `95pig-pux85`); and `aw <host> prompt`
-does not exist (the nearest shipped surface is
-`aw agy exec --prompt/--file`); both spellings exit 2. CORRECTED 2026-09-20 by plan `54tub-yas34`: this
+EXITED 0 having verified nothing - backlog `95pig-pux85`). CORRECTED 2026-12-21 by plan `32wub-tic83`:
+this paragraph previously claimed `aw <host> prompt` did not exist and that `aw agy exec --prompt/--file`
+was the nearest shipped surface. `aw {oc,agy,kiro,codex} prompt` now ships (via plan `61qef-zed35` and
+Set `hostprompt`: `79qed-xof87`, `23qup-qot76`, `32wub-tic83`), supporting
+`(--text <text> | --file <path> | [prompt])`, emitting unverified transport completion
+(`verification_status="unavailable"`, never `verified`), performing no repository lifecycle transitions,
+and returning `agent_workflows/runner_shared.py::EXIT_PROMPT_TRANSPORT_OK` (`10`) instead of
+run-and-verify exit `0` (`0` is returned only for `--help`); `aw agy exec` was retired by plan
+`15ceh-vom86`. CORRECTED 2026-09-20 by plan `54tub-yas34`: this
 paragraph previously claimed the interactive phrase `run unverifiable`, `--allow-unverifiable` and
 `--unverifiable-ok` "all grep to zero", and ALL THREE NOW EXIST. `--allow-unverifiable` and
 `--unverifiable-ok` are REGISTERED argparse options on the `start` AND `resume` subcommands of BOTH

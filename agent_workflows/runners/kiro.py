@@ -3399,7 +3399,11 @@ def build_prompt_parser() -> argparse.ArgumentParser:
         description=(
             "Run an ad-hoc prompt turn through Kiro CLI V3 with live streaming output, "
             "optional session continuation, optional worktree isolation, repeatable --add-dir "
-            "allowlisting, and shared Turn-2 prompt audit (--audit / --verify-only)."
+            "allowlisting, and shared Turn-2 prompt audit (--audit / --verify-only).\n\n"
+            "Transport-only contract: aw kiro prompt reports unverified transport completion "
+            "only (verification_status=unavailable, never verified), performs no repository "
+            "lifecycle transitions, and exits 10 on transport success rather than the "
+            "run-and-verify success code 0 (exit 0 is returned only for --help)."
         ),
     )
     parser.add_argument(

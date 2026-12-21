@@ -67,6 +67,22 @@ OUT_OF_RANGE_DECLARATION_ALLOWLIST: Dict[str, str] = {
     "codex runipd": (
         "OpenAI Codex CLI driver run execution command admitting exit 3 for human gate / needs-input."
     ),
+    "oc prompt": (
+        "Ad-hoc OpenCode prompt leaf returning EXIT_PROMPT_TRANSPORT_OK = 10 on unverified "
+        "transport completion (spec 76hik-sih74 Section 1.3; exit 0 is --help only)."
+    ),
+    "agy prompt": (
+        "Ad-hoc Antigravity prompt leaf returning EXIT_PROMPT_TRANSPORT_OK = 10 on unverified "
+        "transport completion (spec 76hik-sih74 Section 1.3; exit 0 is --help only)."
+    ),
+    "kiro prompt": (
+        "Ad-hoc Kiro CLI V3 prompt leaf returning EXIT_PROMPT_TRANSPORT_OK = 10 on unverified "
+        "transport completion (spec 76hik-sih74 Section 1.3; exit 0 is --help only)."
+    ),
+    "codex prompt": (
+        "Ad-hoc OpenAI Codex CLI prompt leaf returning EXIT_PROMPT_TRANSPORT_OK = 10 on unverified "
+        "transport completion (spec 76hik-sih74 Section 1.3; exit 0 is --help only)."
+    ),
 }
 
 

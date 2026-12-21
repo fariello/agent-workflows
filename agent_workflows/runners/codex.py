@@ -3348,7 +3348,11 @@ def build_prompt_parser() -> argparse.ArgumentParser:
         description=(
             "Run an ad-hoc prompt turn through OpenAI Codex CLI with live streaming output, "
             "optional explicit session continuation, optional worktree isolation, repeatable "
-            "--add-dir allowlisting, and shared Turn-2 prompt audit (--audit / --verify-only)."
+            "--add-dir allowlisting, and shared Turn-2 prompt audit (--audit / --verify-only).\n\n"
+            "Transport-only contract: aw codex prompt reports unverified transport completion "
+            "only (verification_status=unavailable, never verified), performs no repository "
+            "lifecycle transitions, and exits 10 on transport success rather than the "
+            "run-and-verify success code 0 (exit 0 is returned only for --help)."
         ),
     )
     parser.add_argument(

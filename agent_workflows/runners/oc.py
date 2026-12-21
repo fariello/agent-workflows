@@ -5884,7 +5884,11 @@ def build_prompt_parser() -> argparse.ArgumentParser:
         description=(
             "Run an ad-hoc prompt turn through OpenCode with live streaming output, "
             "launch-profile resolution, optional session continuation, optional worktree "
-            "isolation, and lightweight aw runs logging."
+            "isolation, and lightweight aw runs logging.\n\n"
+            "Transport-only contract: aw oc prompt reports unverified transport completion "
+            "only (verification_status=unavailable, never verified), performs no repository "
+            "lifecycle transitions, and exits 10 on transport success rather than the "
+            "run-and-verify success code 0 (exit 0 is returned only for --help)."
         ),
     )
     parser.add_argument(

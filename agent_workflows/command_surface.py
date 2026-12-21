@@ -2660,7 +2660,10 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         mutation_gate="none",
         empty_error_renderer="renderer_boundary",
         legacy_flags=(),
-        exit_contract=(0, 1, 2),
+        # Spec 76hik-sih74 Section 1.3: 0 for --help only, 10 for unverified
+        # transport completion (EXIT_PROMPT_TRANSPORT_OK), 1 for host failure,
+        # 2 for usage or driver error.
+        exit_contract=(0, 1, 2, 10),
     ),
     CommandDeclaration(
         command="oc review",
@@ -3224,7 +3227,10 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         mutation_gate="none",
         empty_error_renderer="renderer_boundary",
         legacy_flags=(),
-        exit_contract=(0, 1, 2),
+        # Spec 76hik-sih74 Section 1.3: 0 for --help only, 10 for unverified
+        # transport completion (EXIT_PROMPT_TRANSPORT_OK), 1 for host failure,
+        # 2 for usage or driver error.
+        exit_contract=(0, 1, 2, 10),
     ),
     CommandDeclaration(
         command="kiro runipd",
@@ -3244,7 +3250,10 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         mutation_gate="none",
         empty_error_renderer="renderer_boundary",
         legacy_flags=(),
-        exit_contract=(0, 1, 2),
+        # Spec 76hik-sih74 Section 1.3: 0 for --help only, 10 for unverified
+        # transport completion (EXIT_PROMPT_TRANSPORT_OK), 1 for host failure,
+        # 2 for usage or driver error.
+        exit_contract=(0, 1, 2, 10),
     ),
     CommandDeclaration(
         command="codex runipd",
@@ -3264,7 +3273,10 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         mutation_gate="none",
         empty_error_renderer="renderer_boundary",
         legacy_flags=(),
-        exit_contract=(0, 1, 2),
+        # Spec 76hik-sih74 Section 1.3: 0 for --help only, 10 for unverified
+        # transport completion (EXIT_PROMPT_TRANSPORT_OK), 1 for host failure,
+        # 2 for usage or driver error.
+        exit_contract=(0, 1, 2, 10),
     ),
     CommandDeclaration(
         command="agy sessions",
