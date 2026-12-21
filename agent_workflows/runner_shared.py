@@ -165,6 +165,7 @@ from typing import (
 )
 
 if TYPE_CHECKING:
+    from agent_workflows import split_coverage
     from agent_workflows.lifecycle_policy import PolicyOverride, TransitionOutcome
 
 # artifact-ids Order 06 (`45fij-nif38`): module-level import of `artifact_core` is safe because
@@ -27764,6 +27765,195 @@ def ask_orchestrator_probe(
     return classification.answer, detail, classification.quotes
 
 
+def ask_split_coverage_judge(
+    state: Mapping[str, Any],
+    prompt: str,
+    *,
+    original_part: str,
+    host: str,
+    repo: Path | str,
+    runner: Any = None,
+) -> tuple[str, str, tuple[str, ...]]:
+    """Ask the independent split-coverage judge ONCE in a session-free turn.
+
+    Returns `(answer, detail, quotes)` where `answer` is one of `covered`, `uncovered`,
+    `unknown`, or `could-not-ask`. When `host` is neither `oc` nor `agy`, returns
+    `could-not-ask` without spawning anything because `probe_argv` supports only those
+    two hosts. Otherwise builds argv with `probe_argv`, extracts text with
+    `probe_reply_text`, and classifies delivered replies strictly via
+    `split_coverage.classify_split_judge_reply`.
+    """
+    from agent_workflows import split_coverage
+
+    host_norm = str(host or "").strip().lower()
+    if host_norm not in ("oc", "agy"):
+        return (
+            split_coverage.SPLIT_JUDGE_ANSWER_COULD_NOT_ASK,
+            f"no session-free judge turn is defined for host {host_norm or str(host)}",
+            (),
+        )
+
+    argv = probe_argv(state, host=host_norm, prompt=prompt, repo=str(repo))
+    try:
+        if runner is not None:
+            exit_code, stdout, stderr = runner(
+                list(argv), str(repo), PROBE_ASK_TIMEOUT_SECONDS
+            )
+        else:  # pragma: no cover - the real spawn; every test injects `runner` or `asker`
+            _assert_probe_spawn_is_permitted(argv)
+            judge_env = dict(os.environ)
+            judge_env.pop("PWD", None)
+            judge_env.pop("OLDPWD", None)
+            judge_env["AW_NONINTERACTIVE"] = "1"
+            completed = subprocess.run(
+                list(argv),
+                cwd=str(repo),
+                env=judge_env,
+                capture_output=True,
+                text=True,
+                timeout=PROBE_ASK_TIMEOUT_SECONDS,
+                check=False,
+                stdin=subprocess.DEVNULL,
+            )
+            exit_code, stdout, stderr = (
+                completed.returncode,
+                completed.stdout or "",
+                completed.stderr or "",
+            )
+    except FileNotFoundError as exc:
+        return (
+            split_coverage.SPLIT_JUDGE_ANSWER_COULD_NOT_ASK,
+            f"the host binary is not on PATH: {exc}",
+            (),
+        )
+    except subprocess.TimeoutExpired:
+        return (
+            split_coverage.SPLIT_JUDGE_ANSWER_COULD_NOT_ASK,
+            f"the split coverage judge turn exceeded {PROBE_ASK_TIMEOUT_SECONDS:.0f}s",
+            (),
+        )
+    except OSError as exc:  # pragma: no cover - defensive: a spawn that could not start
+        return (
+            split_coverage.SPLIT_JUDGE_ANSWER_COULD_NOT_ASK,
+            f"the split coverage judge turn could not be spawned: {exc}",
+            (),
+        )
+
+    reply = probe_reply_text(stdout or "", host=host_norm)
+    transport_ok = int(exit_code) not in (
+        _PROBE_SPAWN_FAIL_EXIT,
+        _PROBE_TIMEOUT_EXIT,
+    )
+    classification = split_coverage.classify_split_judge_reply(
+        reply,
+        original_part=original_part,
+        transport_ok=transport_ok,
+    )
+    if classification.answer == split_coverage.SPLIT_JUDGE_ANSWER_COULD_NOT_ASK:
+        detail = (
+            (stderr or "").strip().splitlines()[-1]
+            if (stderr or "").strip()
+            else f"exit {exit_code} with no answer delivered"
+        )
+        return classification.answer, detail, ()
+    detail = reply
+    if classification.discarded > 0:
+        disc_note = f"{classification.discarded} quoted line(s) did not match the excerpt and were discarded"
+        detail = f"{reply}\n({disc_note})" if reply else disc_note
+    return classification.answer, detail, classification.quotes
+
+
+def judge_split_coverage(
+    state: Mapping[str, Any],
+    *,
+    original_id6: str,
+    original_text: str,
+    orchestrator_text: str,
+    child_texts_by_id6: Mapping[str, str],
+    mapping: Sequence[Sequence[str]],
+    host: str,
+    repo: Path | str,
+    original_open_questions: Sequence[Mapping[str, Any]] | None = None,
+    runner: Any = None,
+    asker: Any = None,
+) -> split_coverage.SplitCoverageEvidence:
+    """Judge semantic split coverage in a bounded, session-free turn and return evidence.
+
+    Loads metadata-log (`v2`) open questions via `open_questions.unified_open_questions`
+    when `original_open_questions` is `None`. Returns `could-not-ask` when the rendered
+    excerpt exceeds the character or UTF-8 byte bound. Retries only `could-not-ask` up to
+    `frozen_retry_budget(state)` extra attempts; a delivered `unknown` reply is not
+    retried. `asker` replaces `ask_split_coverage_judge` for tests.
+    """
+    from agent_workflows import open_questions as _open_questions, split_coverage
+
+    mapping_tuple = tuple(
+        (str(r[0]), str(r[1]), str(r[2]), str(r[3])) for r in (mapping or ())
+    )
+    digest = split_coverage.original_digest(original_text)
+    oqs: Sequence[Mapping[str, Any]]
+    if original_open_questions is None:
+        oqs = _open_questions.unified_open_questions(
+            Path(repo), None, original_text, artifact_id=original_id6
+        )
+    else:
+        oqs = original_open_questions
+
+    excerpt = split_coverage.split_judge_excerpt(
+        original_id6,
+        original_text,
+        orchestrator_text,
+        child_texts_by_id6,
+        open_questions=oqs,
+    )
+    if excerpt is None:
+        return split_coverage.SplitCoverageEvidence(
+            answer=split_coverage.SPLIT_JUDGE_ANSWER_COULD_NOT_ASK,
+            original_id6=original_id6,
+            original_digest=digest,
+            host=str(host or ""),
+            detail=(
+                f"split judge excerpt exceeds "
+                f"{split_coverage.SPLIT_JUDGE_EXCERPT_MAX_CHARS} characters/bytes"
+            ),
+            quotes=(),
+            mapping=mapping_tuple,
+        )
+
+    prompt = split_coverage.render_split_judge_prompt(excerpt.text)
+    ask = asker if asker is not None else ask_split_coverage_judge
+    retry_budget = frozen_retry_budget(state)
+    answer = split_coverage.SPLIT_JUDGE_ANSWER_COULD_NOT_ASK
+    detail = "not attempted"
+    quotes: tuple[str, ...] = ()
+    for _attempt in range(max(0, int(retry_budget)) + 1):
+        res = ask(
+            state,
+            prompt,
+            original_part=excerpt.original_part,
+            host=host,
+            repo=Path(repo),
+            runner=runner,
+        )
+        if len(res) == 2:
+            answer, detail = res
+            quotes = ()
+        else:
+            answer, detail, quotes = res
+        if answer != split_coverage.SPLIT_JUDGE_ANSWER_COULD_NOT_ASK:
+            break
+
+    return split_coverage.SplitCoverageEvidence(
+        answer=answer,
+        original_id6=original_id6,
+        original_digest=digest,
+        host=str(host or ""),
+        detail=detail,
+        quotes=tuple(quotes),
+        mapping=mapping_tuple,
+    )
+
+
 class ProbeTarget(NamedTuple):
     """One queued orchestrator the gate must decide about, with the text it reasons over."""
 
@@ -41536,6 +41726,7 @@ def run_review_sequence(
     _allow_resume: bool = True,
     spawn_followup: Callable[[FollowupTurnRequest], Any] | None = None,
     targeted_diff: str | None = None,
+    split_coverage_asker: Any = None,
 ) -> tuple[int, str | None, Path, list[str]]:
     """Execute a plan review as a tiered sequence of prompts (spec 34var-nim29, Set revsteps, IPD 87poz-yew40)."""
     import hashlib
@@ -42994,6 +43185,7 @@ def run_review_sequence(
                 get_reply_text=_get_reply_text,
                 step_count=len(review_steps),
                 lane_notice=lane_notice,
+                split_coverage_asker=split_coverage_asker,
             )
     else:
         attempt["review_outcome"] = "completed-pass"
@@ -43025,16 +43217,20 @@ def _run_post_review_split(
     get_reply_text: Callable[[Path | str | None], str],
     step_count: int,
     lane_notice: str | None,
+    split_coverage_asker: Any = None,
 ) -> str | None:
     """Execute the automated Stage 2 split step after an R6 `no-go` review (spec 34var-nim29 Section 10).
 
     Enforces pre-review `approved` and `split_from` refusals, authors the replacement Set in
     the review lane, refuses if the authoring turn modified the original plan file or its
     metadata log, validates the Set (including the `## Split coverage` obligation map against
-    the pre-authoring original plan text and metadata-log open questions), performs
-    transactional graph transfer and retirement with full rollback on failure, records
-    `coverage_mapping` in state and events, allowlists split paths for review-lane commit,
-    and records new Set plans in `next_actions` without enqueuing them into `state["queue"]`.
+    the pre-authoring original plan text and metadata-log open questions), asks an
+    independent session-free judge whether the replacement Set covers the original plan and
+    fails closed on any answer other than `covered` (no warn-past path and no override),
+    performs transactional graph transfer and retirement with full rollback on failure,
+    records `review_split_coverage` and `coverage_mapping` in state and events, allowlists
+    split paths for review-lane commit, and records new Set plans in `next_actions` without
+    enqueuing them into `state["queue"]`.
     """
     from agent_workflows import artifact_meta as _am, review_split
 
@@ -43291,7 +43487,7 @@ def _run_post_review_split(
         original_text=orig_plan_bytes.decode("utf-8"),
         original_id6=orig_id6,
     )
-    if not val.valid or not val.orchestrator_id6:
+    if not val.valid or not val.orchestrator_id6 or val.orchestrator_path is None:
         _record_split_failure(
             "; ".join(val.errors) or "split Set validation failed",
             new_plans=new_plan_paths,
@@ -43301,7 +43497,47 @@ def _run_post_review_split(
         )
         return session_id
 
-    host_tok = _host_key_for_labels(host_labels) or "runner"
+    orig_text = orig_plan_bytes.decode("utf-8")
+    orchestrator_text = val.orchestrator_path.read_text(encoding="utf-8")
+    child_texts_by_id6 = {
+        cid: cp.read_text(encoding="utf-8")
+        for cid, cp in zip(val.child_id6s, val.child_paths)
+    }
+    judge_host = _host_key_for_labels(host_labels)
+    evidence = judge_split_coverage(
+        state,
+        original_id6=orig_id6,
+        original_text=orig_text,
+        orchestrator_text=orchestrator_text,
+        child_texts_by_id6=child_texts_by_id6,
+        mapping=val.coverage_mapping,
+        host=judge_host,
+        repo=target_root,
+        asker=split_coverage_asker,
+    )
+    evidence_dict = evidence.to_dict()
+    attempt["review_split_coverage"] = evidence_dict
+    append_jsonl(
+        run_dir / "events.jsonl",
+        {
+            "at": utc_now(),
+            "event": "review-split-coverage-judged",
+            "id6": orig_id6,
+            "attempt": attempt_no,
+            **evidence_dict,
+        },
+    )
+    if evidence.answer != "covered":
+        _record_split_failure(
+            f"split coverage judge answered {evidence.answer}: {evidence.detail}",
+            new_plans=new_plan_paths,
+            new_logs=new_meta_logs,
+            errors=evidence.quotes,
+            coverage_mapping=val.coverage_mapping,
+        )
+        return session_id
+
+    host_tok = judge_host or "runner"
     split_actor = f"aw {host_tok} review-split"
     try:
         apply_res = review_split.apply_split_graph_and_retire(
@@ -43311,6 +43547,7 @@ def _run_post_review_split(
             new_plan_paths,
             val.orchestrator_id6,
             actor=split_actor,
+            coverage_evidence=evidence,
         )
     except Exception as exc:
         _record_split_failure(

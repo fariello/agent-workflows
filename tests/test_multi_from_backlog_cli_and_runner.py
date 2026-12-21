@@ -40,6 +40,7 @@ from agent_workflows import (
     production_checks,
     review_split,
     runner_shared,
+    split_coverage,
     status_set,
 )
 from agent_workflows.runners import agy as agy_runner
@@ -788,7 +789,7 @@ class TestMultiFromBacklogProductionChecksAndSplit:
         repo = _init_repo(tmp_path)
         _add_backlog(repo, ID_A, status="graduated", slug="sp-a")
         _add_backlog(repo, ID_B, status="graduated", slug="sp-b")
-        _add_plan(
+        orig_path = _add_plan(
             repo,
             "pl4000",
             status="to-review",
@@ -815,12 +816,22 @@ class TestMultiFromBacklogProductionChecksAndSplit:
             slug="child",
         )
 
+        ev = split_coverage.SplitCoverageEvidence(
+            answer="covered",
+            original_id6="pl4000",
+            original_digest=split_coverage.original_digest(
+                orig_path.read_text(encoding="utf-8")
+            ),
+            host="oc",
+            detail="SPLIT: PRESERVES ORIGINAL",
+        )
         res = review_split.apply_split_graph_and_retire(
             repo,
             original_id6="pl4000",
             new_set_id="splitset",
             new_plan_paths=[orch_path, child_path],
             orchestrator_id6="pl4010",
+            coverage_evidence=ev,
         )
         assert res.original_id6 == "pl4000"
         assert res.new_set_id == "splitset"

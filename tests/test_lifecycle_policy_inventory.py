@@ -37,6 +37,7 @@ from agent_workflows import (
     prompt_run,
     review_split,
     runner_shared,
+    split_coverage,
 )
 from agent_workflows.runners import oc as oc_runner
 from agent_workflows.term import Term
@@ -402,15 +403,17 @@ class BehavioralLiveEntrypointSpyTests(unittest.TestCase):
                 scope_paths="src.txt",
             )
         )
-        RecordBuilder(self.repo).plan(
-            title="Split orig",
-            when="2026-12-10",
-            id6="spy011",
-            set="spyset11",
-            order=1,
-            slug="split-orig",
-            status="to-review",
-            scope_paths="src.txt",
+        split_orig = Path(
+            RecordBuilder(self.repo).plan(
+                title="Split orig",
+                when="2026-12-10",
+                id6="spy011",
+                set="spyset11",
+                order=1,
+                slug="split-orig",
+                status="to-review",
+                scope_paths="src.txt",
+            )
         )
         split_orch = Path(
             RecordBuilder(self.repo).plan(
@@ -853,6 +856,15 @@ class BehavioralLiveEntrypointSpyTests(unittest.TestCase):
                 [split_orch, split_child],
                 "spy110",
                 actor="review-split",
+                coverage_evidence=split_coverage.SplitCoverageEvidence(
+                    answer="covered",
+                    original_id6="spy011",
+                    original_digest=split_coverage.original_digest(
+                        split_orig.read_text(encoding="utf-8")
+                    ),
+                    host="oc",
+                    detail="SPLIT: PRESERVES ORIGINAL",
+                ),
             )
 
             # 12. prompt_run.mark_executed

@@ -37,6 +37,7 @@ from agent_workflows import (
     prompt_run,
     review_split,
     runner_shared,
+    split_coverage,
 )
 from agent_workflows.runners import oc as oc_runner
 from agent_workflows.term import Term
@@ -1457,17 +1458,27 @@ class ReviewSplitPromptRunAndOcLegacyTests(unittest.TestCase):
 
     def _seed_split_fixture(
         self, *, create_original: bool = True
-    ) -> tuple[str, list[Path], str]:
+    ) -> tuple[str, list[Path], str, split_coverage.SplitCoverageEvidence]:
+        orig_path = (
+            self.repo
+            / ".aw"
+            / "records"
+            / "plans"
+            / "pending"
+            / "20261210-origset-01-spl000-orig-plan.ipd.md"
+        )
         if create_original:
-            RecordBuilder(self.repo).plan(
-                title="Original large plan",
-                when="2026-12-10",
-                id6="spl000",
-                set="origset",
-                order=1,
-                slug="orig-plan",
-                status="to-review",
-                scope_paths="src.txt",
+            orig_path = Path(
+                RecordBuilder(self.repo).plan(
+                    title="Original large plan",
+                    when="2026-12-10",
+                    id6="spl000",
+                    set="origset",
+                    order=1,
+                    slug="orig-plan",
+                    status="to-review",
+                    scope_paths="src.txt",
+                )
             )
         new_orch = Path(
             RecordBuilder(self.repo).plan(
@@ -1494,12 +1505,23 @@ class ReviewSplitPromptRunAndOcLegacyTests(unittest.TestCase):
                 scope_paths="src.txt",
             )
         )
-        return "spl000", [new_orch, new_child], "spl100"
+        ev = split_coverage.SplitCoverageEvidence(
+            answer="covered",
+            original_id6="spl000",
+            original_digest=split_coverage.original_digest(
+                orig_path.read_text(encoding="utf-8")
+            ),
+            host="oc",
+            detail="SPLIT: PRESERVES ORIGINAL",
+        )
+        return "spl000", [new_orch, new_child], "spl100", ev
 
     def test_review_split_refuses_before_retire_fn_when_policy_closed_and_reopens_on_override(
         self,
     ) -> None:
-        orig_id6, new_paths, orch_id6 = self._seed_split_fixture(create_original=True)
+        orig_id6, new_paths, orch_id6, ev = self._seed_split_fixture(
+            create_original=True
+        )
         _write_policy(self.repo, transitions={"ipd:*->superseded": "deny"})
 
         spy_retire = mock.Mock(return_value=0)
@@ -1512,6 +1534,7 @@ class ReviewSplitPromptRunAndOcLegacyTests(unittest.TestCase):
                 orch_id6,
                 actor="review-split",
                 retire_fn=spy_retire,
+                coverage_evidence=ev,
             )
         self.assertIn("policy-closed", str(ctx.exception))
         spy_retire.assert_not_called()
@@ -1521,7 +1544,9 @@ class ReviewSplitPromptRunAndOcLegacyTests(unittest.TestCase):
             self.assertFalse(p.exists(), f"rollback should delete {p}")
 
         # Re-seed only the replacement Set (original remained intact) and re-open via loosening override.
-        orig_id6, new_paths, orch_id6 = self._seed_split_fixture(create_original=False)
+        orig_id6, new_paths, orch_id6, ev = self._seed_split_fixture(
+            create_original=False
+        )
         res = review_split.apply_split_graph_and_retire(
             self.repo,
             orig_id6,
@@ -1530,6 +1555,7 @@ class ReviewSplitPromptRunAndOcLegacyTests(unittest.TestCase):
             orch_id6,
             actor="review-split",
             policy_override=lp.PolicyOverride(allow=("ipd:*->superseded",)),
+            coverage_evidence=ev,
         )
         self.assertEqual(res.original_id6, orig_id6)
         self.assertEqual(_record_status(self.repo, orig_id6), "superseded")
