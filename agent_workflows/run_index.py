@@ -551,6 +551,29 @@ def relativize_or_drop_path(
     return PurePosixPath(normalized).as_posix()
 
 
+def _relativize_embedded_roots(value: str, ctx: PrivacyContext) -> str:
+    """Relativize embedded ``repo_root``/``runs_root`` path prefixes inside text strings."""
+    result = value
+    try:
+        ctx.runs_root.relative_to(ctx.repo_root)
+        bases: tuple[Path, ...] = (ctx.repo_root,)
+    except ValueError:
+        bases = (ctx.runs_root, ctx.repo_root)
+
+    for base in bases:
+        base_str = str(base)
+        if len(base_str) < 2:
+            continue
+        sep_prefix = base_str.rstrip("/\\") + "/"
+        if sep_prefix in result:
+            result = result.replace(sep_prefix, "")
+        if os.sep != "/":
+            win_prefix = base_str.rstrip("/\\") + os.sep
+            if win_prefix in result:
+                result = result.replace(win_prefix, "")
+    return result
+
+
 def _sanitize_inner(
     value: Any,
     ctx: PrivacyContext,
@@ -572,9 +595,10 @@ def _sanitize_inner(
                 privacy_ctx=ctx,
             )
             return _DROP if rel is None else rel
-        if ctx.contains_sensitive_text(value):
+        relativized = _relativize_embedded_roots(value, ctx)
+        if ctx.contains_sensitive_text(relativized):
             return _DROP
-        return value
+        return relativized
 
     if isinstance(value, Mapping):
         out: dict[str, Any] = {}
@@ -668,6 +692,17 @@ def _as_int(value: Any) -> int | None:
         return int(value)
     except (TypeError, ValueError):
         return None
+
+
+def _as_count(value: Any) -> int | None:
+    """Convert an integer count or a list/tuple of entries (e.g. ``corrections_made``) to int."""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, (list, tuple)):
+        return len(value)
+    return _as_int(value)
 
 
 def _as_bool_int(value: Any) -> int | None:
@@ -1311,7 +1346,7 @@ def _extract_run_item_and_attempt_rows(
                     "integration_detail": _as_sanitized_text(
                         attempt.get("integration_detail"), ctx
                     ),
-                    "corrections_made": _as_int(attempt.get("corrections_made")),
+                    "corrections_made": _as_count(attempt.get("corrections_made")),
                     "corroboration_verdict": _as_sanitized_text(
                         attempt.get("corroboration_verdict"), ctx
                     ),

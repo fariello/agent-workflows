@@ -245,7 +245,11 @@ def test_multi_host_core_tables_renames_legacy_tokens_and_collections(
                                 "integrated": "fast-forward integrated to main",
                                 "integration_signal": "verifier",
                                 "integration_detail": "clean merge",
-                                "corrections_made": 0,
+                                "corrections_made": (
+                                    ["fix one", "fix two"]
+                                    if run_id.endswith("-4")
+                                    else ([] if run_id.endswith("-2") else 0)
+                                ),
                                 "corroboration_verdict": "confirmed",
                                 "verify_model": "verify-model",
                                 "verify_exit_code": 0,
@@ -354,11 +358,11 @@ def test_multi_host_core_tables_renames_legacy_tokens_and_collections(
         assert r2_item[2] == "a1b2c3"
         assert r2_item[6] == "failed-safely"
 
-        # Verify attempts renames, dict host_posture, verbatim disposition, and collections.
+        # Verify attempts renames, dict host_posture, verbatim disposition, corrections count, and collections.
         att_rows = {
             r[0]: r
             for r in conn.execute(
-                "SELECT run_id, id6, lane_id, prompt_digest, host_posture, disposition, extra_json "
+                "SELECT run_id, id6, lane_id, prompt_digest, host_posture, disposition, extra_json, corrections_made "
                 "FROM attempts"
             ).fetchall()
         }
@@ -368,6 +372,7 @@ def test_multi_host_core_tables_renames_legacy_tokens_and_collections(
         assert r1_att[3] == "99" * 32
         assert r1_att[4] == "default-posture"
         assert r1_att[5] == "substantially-complete"
+        assert r1_att[7] == 0
         r1_extra = json.loads(r1_att[6])
         assert r1_extra["custom_attempt_flag"] == 42
         assert r1_extra["collection"]["status"] == "complete"
@@ -375,7 +380,11 @@ def test_multi_host_core_tables_renames_legacy_tokens_and_collections(
         assert r1_extra["collection"]["lane_root"] == ".aw/worktrees/87nuf-yiz96"
         assert "external_path" not in r1_extra["collection"]
 
+        r2_att = att_rows["run-20261219T020000Z-2"]
+        assert r2_att[7] == 0
+
         r4_att = att_rows["run-20261219T040000Z-4"]
+        assert r4_att[7] == 2
         r4_posture = json.loads(r4_att[4])
         assert r4_posture["host"] == "agy"
         assert r4_posture["denial_posture"] == "workspace-sandbox"
@@ -490,6 +499,7 @@ def test_recursive_privacy_filtering_and_path_relativization(
                             "integration_detail": "failed on secret-workstation-99",
                             "nested": {
                                 "keep_value": "safe-nested-ok",
+                                "lock_detail": f"held lock at {repo}/.aw/records/runs/integration.lock",
                                 "set_sessions": {"runindex": ses_nested},
                                 "session_turn_counts": {ses_nested: 5},
                                 "owner_note": "owned by canaryuser77",
@@ -584,6 +594,11 @@ def test_recursive_privacy_filtering_and_path_relativization(
         assert att_extra["prompt"] == f"{run_id}/prompts/01-87nuf-yiz96.md"
         assert "verify_log" not in att_extra
         assert att_extra["nested"]["keep_value"] == "safe-nested-ok"
+        assert (
+            att_extra["nested"]["lock_detail"]
+            == "held lock at .aw/records/runs/integration.lock"
+        )
+        assert str(repo) not in joined
         assert att_extra["nested"]["in_repo_list"] == [".aw/worktrees/87nuf-yiz96"]
 
         ev_payload = json.loads(
