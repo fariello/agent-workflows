@@ -1,6 +1,6 @@
 ---
 id: 69beq-wuc39
-status: open
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/69beq-wuc39.jsonl; use `aw show 69beq-wuc39`; agents read .aw/AGENT_QUICKSTART.md -->
 
