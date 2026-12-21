@@ -43006,9 +43006,12 @@ def _run_post_review_split(
     """Execute the automated Stage 2 split step after an R6 `no-go` review (spec 34var-nim29 Section 10).
 
     Enforces pre-review `approved` and `split_from` refusals, authors the replacement Set in
-    the review lane, validates the Set, performs transactional graph transfer and retirement
-    with full rollback on failure, allowlists split paths for review-lane commit, and records
-    new Set plans in `next_actions` without enqueuing them into `state["queue"]`.
+    the review lane, refuses if the authoring turn modified the original plan file or its
+    metadata log, validates the Set (including the `## Split coverage` obligation map against
+    the pre-authoring original plan text and metadata-log open questions), performs
+    transactional graph transfer and retirement with full rollback on failure, records
+    `coverage_mapping` in state and events, allowlists split paths for review-lane commit,
+    and records new Set plans in `next_actions` without enqueuing them into `state["queue"]`.
     """
     from agent_workflows import artifact_meta as _am, review_split
 
@@ -43111,6 +43114,7 @@ def _run_post_review_split(
         new_plans: Sequence[Path] = (),
         new_logs: Sequence[Path] = (),
         errors: Sequence[str] = (),
+        coverage_mapping: Sequence[Sequence[str]] = (),
     ) -> None:
         snaps: dict[Path, bytes] = {}
         if orig_meta_log is not None and orig_meta_bytes is not None:
@@ -43136,6 +43140,7 @@ def _run_post_review_split(
                 "attempt": attempt_no,
                 "reason": reason,
                 "errors": list(errors),
+                "coverage_mapping": [list(row) for row in coverage_mapping],
             },
         )
         save_state(run_dir, state)
@@ -43195,6 +43200,36 @@ def _run_post_review_split(
         )
         return session_id
 
+    if orig_plan_bytes is None:
+        _record_split_failure(
+            "original plan file missing before split authoring",
+            new_plans=new_plan_paths,
+            new_logs=new_meta_logs,
+        )
+        return session_id
+
+    current_orig_plan_bytes = plan_file.read_bytes() if plan_file.is_file() else None
+    if current_orig_plan_bytes != orig_plan_bytes:
+        _record_split_failure(
+            "split authoring modified the original plan",
+            new_plans=new_plan_paths,
+            new_logs=new_meta_logs,
+        )
+        return session_id
+
+    current_orig_meta_bytes = (
+        orig_meta_log.read_bytes()
+        if (orig_meta_log is not None and orig_meta_log.is_file())
+        else None
+    )
+    if current_orig_meta_bytes != orig_meta_bytes:
+        _record_split_failure(
+            "split authoring modified the original plan's metadata log",
+            new_plans=new_plan_paths,
+            new_logs=new_meta_logs,
+        )
+        return session_id
+
     new_set_id = review_split.extract_split_set_from_reply(split_reply)
     if not new_set_id:
         inferred_sets: set[str] = set()
@@ -43230,6 +43265,8 @@ def _run_post_review_split(
         new_set_id,
         new_plan_paths,
         original_set_id=orig_set_id,
+        original_text=orig_plan_bytes.decode("utf-8"),
+        original_id6=orig_id6,
     )
     if not val.valid or not val.orchestrator_id6:
         _record_split_failure(
@@ -43237,6 +43274,7 @@ def _run_post_review_split(
             new_plans=new_plan_paths,
             new_logs=new_meta_logs,
             errors=val.errors,
+            coverage_mapping=val.coverage_mapping,
         )
         return session_id
 
@@ -43256,6 +43294,7 @@ def _run_post_review_split(
             f"split graph transfer or retirement failed: {exc}",
             new_plans=new_plan_paths,
             new_logs=new_meta_logs,
+            coverage_mapping=val.coverage_mapping,
         )
         return session_id
 
@@ -43275,6 +43314,8 @@ def _run_post_review_split(
         for pid, ppath in ordered_pairs
     ]
 
+    coverage_mapping_list = [list(row) for row in val.coverage_mapping]
+
     attempt["review_split_outcome"] = "completed"
     item["review_split_outcome"] = "completed"
     attempt["review_split_set_id"] = new_set_id
@@ -43282,6 +43323,7 @@ def _run_post_review_split(
     attempt["review_split_paths"] = list(apply_res.touched_paths)
     attempt["review_split_orchestrator_id6"] = apply_res.orchestrator_id6
     attempt["review_split_child_id6s"] = list(apply_res.child_id6s)
+    attempt["review_split_coverage_mapping"] = coverage_mapping_list
     attempt["next_actions"] = split_next_actions
     item["next_actions"] = split_next_actions
     attempt["generated_next_actions"] = split_next_actions
@@ -43311,6 +43353,7 @@ def _run_post_review_split(
             "rewritten_dependents": list(apply_res.rewritten_dependents),
             "touched_paths": list(apply_res.touched_paths),
             "next_actions": split_next_actions,
+            "coverage_mapping": coverage_mapping_list,
         },
     )
     save_state(run_dir, state)

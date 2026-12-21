@@ -12,10 +12,11 @@ Implements:
 - Deterministic validation of a newly authored replacement Set (`validate_split_set`)
   checking setid grammar/length/uniqueness, Order-00 orchestrator + Order-01+ child
   membership, `to-review` status, `ipd_lint.lint_file(..., checkpoint="author")`,
-  `check_engine.evaluate_durable_carrier`, and `orchestrator_readiness.review_readiness`.
+  `check_engine.evaluate_durable_carrier`, `orchestrator_readiness.review_readiness`,
+  and (when `original_text` is provided) the `## Split coverage` obligation map.
 - Transactional metadata-log graph transfer, dependent `item_dependencies` rewriting,
-  prerequisite preservation check, retirement via `aw ipd set superseded`, and full
-  rollback on any failure (`apply_split_graph_and_retire`, `rollback_split_artifacts`).
+  exact per-child prerequisite preservation check, retirement via `aw ipd set superseded`,
+  and full rollback on any failure (`apply_split_graph_and_retire`, `rollback_split_artifacts`).
 """
 
 from __future__ import annotations
@@ -35,8 +36,10 @@ from agent_workflows import (
     artifact_naming as _naming,
     check_engine as _check_engine,
     ipd_lint as _ipd_lint,
+    open_questions as _open_questions,
     orchestrator_readiness as _orch_readiness,
     plans as _plans,
+    split_coverage as _split_coverage,
     status_set as _status_set,
 )
 
@@ -115,6 +118,7 @@ class SplitSetValidation:
     child_paths: tuple[Path, ...] = ()
     child_id6s: tuple[str, ...] = ()
     plan_id6s: tuple[str, ...] = ()
+    coverage_mapping: tuple[tuple[str, str, str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -372,6 +376,8 @@ def validate_split_set(
     new_plan_paths: Sequence[Path | str],
     *,
     original_set_id: str | None = None,
+    original_text: str | None = None,
+    original_id6: str | None = None,
     coverage_ask: bool = False,
     coverage_runner: Any = None,
     coverage_asker: Any = None,
@@ -392,6 +398,10 @@ def validate_split_set(
     4. Every new plan passes `ipd_lint.lint_file(..., checkpoint="author")` with zero errors.
     5. Every new plan passes `check_engine.evaluate_durable_carrier(...)` with zero errors.
     6. The Order-00 orchestrator passes `orchestrator_readiness.review_readiness(...)`.
+    7. When `original_text` is provided and exactly one Order-00 orchestrator was
+       identified, the orchestrator's `## Split coverage` table must map every original
+       `E-*` leaf, deferred row, and live open question (including `v2` metadata-log
+       questions resolved with `original_id6`) through `split_coverage.check_obligation_map`.
     """
     root = Path(repo_root).resolve()
     errors: list[str] = []
@@ -540,6 +550,7 @@ def validate_split_set(
         )
 
     # 4 & 5. Author lint + durable carrier check on every new plan.
+    plan_texts_by_id6: dict[str, str] = {}
     for p, pid6, _pst in plan_entries:
         assert pid6 is not None
         lint_res = _ipd_lint.lint_file(p, checkpoint="author")
@@ -553,6 +564,7 @@ def validate_split_set(
             errors.append(f"plan {pid6} failed author lint: {detail}")
 
         plan_text = p.read_text(encoding="utf-8")
+        plan_texts_by_id6[pid6] = plan_text
         carrier_drifts = _check_engine.evaluate_durable_carrier(
             root, plan_path=p, plan_text=plan_text
         )
@@ -590,6 +602,39 @@ def validate_split_set(
     child_id6s = tuple(c[1] for c in children_sorted)
     all_id6s = ((orch_id6,) if orch_id6 else ()) + child_id6s
 
+    # 7. Obligation coverage map check against the original plan (when original_text is given).
+    coverage_mapping: tuple[tuple[str, str, str, str], ...] = ()
+    if original_text is not None and len(orchestrators) == 1 and orch_path is not None:
+        orig_oqs = _open_questions.unified_open_questions(
+            root, None, original_text, artifact_id=original_id6
+        )
+        obligations = _split_coverage.original_obligations(
+            original_text, open_questions=orig_oqs
+        )
+        orch_text = (
+            plan_texts_by_id6[orch_id6]
+            if (orch_id6 and orch_id6 in plan_texts_by_id6)
+            else orch_path.read_text(encoding="utf-8")
+        )
+        child_texts_by_id6 = {
+            cid: (
+                plan_texts_by_id6[cid]
+                if cid in plan_texts_by_id6
+                else cp.read_text(encoding="utf-8")
+            )
+            for cid, cp in zip(child_id6s, child_paths)
+        }
+        map_res = _split_coverage.check_obligation_map(
+            original_id6 or "",
+            obligations,
+            orch_text,
+            child_texts_by_id6,
+        )
+        coverage_mapping = map_res.mapping
+        if not map_res.ok:
+            for merr in map_res.errors:
+                errors.append(f"split coverage: {merr}")
+
     return SplitSetValidation(
         valid=not errors,
         errors=tuple(errors),
@@ -598,6 +643,7 @@ def validate_split_set(
         child_paths=child_paths,
         child_id6s=child_id6s,
         plan_id6s=all_id6s,
+        coverage_mapping=coverage_mapping,
     )
 
 
@@ -705,6 +751,7 @@ def rewrite_item_dependencies_value(
 def _edge_signature(edge: Mapping[str, Any]) -> tuple[str, str, str, str]:
     cond = str(edge.get("condition") or "").strip().lower()
     ttype = str(edge.get("target_type") or "").strip().lower()
+    ttype = _meta._LEGACY_PLURAL_TO_TYPE.get(ttype, ttype)
     req_st = str(edge.get("required_status") or "").strip().lower()
     tid = str(edge.get("target_id6") or "").strip().lower()
     tid_norm = _core.normalize_artifact_id_lookup(tid) or tid
@@ -841,9 +888,11 @@ def apply_split_graph_and_retire(
 ) -> SplitApplyResult:
     """Atomically transfer provenance/gates/dependencies to the new Set and retire the original.
 
+    Verifies before Step A that every new child in `child_id6s` carries every non-self
+    prerequisite edge of the original plan with an exact `_edge_signature` match.
     Snapshots every affected `.aw/records/meta/*.jsonl` log (including the original Set's
     orchestrator log and every affected dependent plan's log) and the original plan file
-    before any mutation. On any exception during graph transfer, prerequisite verification,
+    before any mutation. On any exception during prerequisite verification, graph transfer,
     or retirement, restores every snapshot, deletes all newly created plan files, new meta
     logs, and any partial `superseded/` copy, and calls `artifact_meta.drop_scan_freshness()`.
     """
@@ -977,37 +1026,39 @@ def apply_split_graph_and_retire(
                 f"split Set {new_set_id!r} has no child plans to carry work"
             )
 
-        # Verify original plan's prerequisites were carried onto the new children that need them.
+        # Verify every new child carries every original prerequisite edge exactly.
         orig_fields = getattr(orig_state, "fields", None) or {}
         orig_dep_decl, orig_dep_edges = _meta.parse_item_dependencies_field(
             orig_fields.get("item_dependencies")
         )
         if orig_dep_decl == "listed" and orig_dep_edges:
-            child_edge_sigs: set[tuple[str, str, str, str]] = set()
-            child_target_ids: set[str] = set()
-            for cid in child_id6s:
-                cst = new_states_by_id6.get(cid)
-                cfields = getattr(cst, "fields", None) or {}
-                cdecl, cedges = _meta.parse_item_dependencies_field(
-                    cfields.get("item_dependencies")
-                )
-                if cdecl == "listed":
-                    for ce in cedges:
-                        sig = _edge_signature(ce)
-                        child_edge_sigs.add(sig)
-                        child_target_ids.add(sig[3])
-            missing_prereqs: list[str] = []
-            for oe in orig_dep_edges:
-                sig = _edge_signature(oe)
-                if sig[3] == orig_norm:
-                    continue
-                if sig not in child_edge_sigs and sig[3] not in child_target_ids:
-                    missing_prereqs.append(str(oe.get("raw") or sig[3]))
-            if missing_prereqs:
-                raise ValueError(
-                    "original prerequisite(s) not carried onto any new child plan: "
-                    + ", ".join(missing_prereqs)
-                )
+            required_edges = [
+                (oe, _edge_signature(oe))
+                for oe in orig_dep_edges
+                if _edge_signature(oe)[3] != orig_norm
+            ]
+            if required_edges:
+                missing_prereqs: list[str] = []
+                for cid in child_id6s:
+                    cst = new_states_by_id6.get(cid)
+                    cfields = getattr(cst, "fields", None) or {}
+                    cdecl, cedges = _meta.parse_item_dependencies_field(
+                        cfields.get("item_dependencies")
+                    )
+                    child_sigs = (
+                        {_edge_signature(ce) for ce in cedges}
+                        if cdecl == "listed"
+                        else set()
+                    )
+                    for oe, sig in required_edges:
+                        if sig not in child_sigs:
+                            raw_edge = str(oe.get("raw") or sig[3])
+                            missing_prereqs.append(f"{cid}: {raw_edge}")
+                if missing_prereqs:
+                    raise ValueError(
+                        "original prerequisite(s) not carried onto every new child plan: "
+                        + ", ".join(missing_prereqs)
+                    )
 
         # Collect transferable provenance and release-gate fields from original.
         transferred_fields: dict[str, Any] = {}
@@ -1213,17 +1264,33 @@ def render_split_authoring_prompt(
         "none",
     ):
         lines.append(
-            f"3. Carry the original plan's prerequisites (`{original_dependencies}`) onto the new child plan(s) that need them."
+            f"3. Carry every one of the original plan's prerequisites (`{original_dependencies}`) "
+            "exactly as written onto EVERY new child plan (the runner refuses the split if any "
+            "child omits an edge or uses a different condition)."
         )
         next_num = 4
     else:
         next_num = 3
     lines.extend(
         [
-            f"{next_num}. Set every new plan's status to `to-review` (`aw ipd set to-review <id6> --no-commit --yes`) and verify `aw ipd lint --phase author` passes with zero errors.",
-            f"{next_num + 1}. Run `aw ipd coverage <orchestrator-id6>` on the new Order-00 orchestrator so its coverage verdict is recorded and passes.",
-            f"{next_num + 2}. Do NOT retire `{original_id6}`, do NOT unset its provenance/release gates, and do NOT rewrite other plans' dependencies; the runner performs the graph transfer and retirement transactionally after validating the new Set.",
-            f"{next_num + 3}. End your reply with `AW-SPLIT-SET: <new-set-id>` on its own last line.",
+            (
+                f"{next_num}. Add a `## Split coverage` section to the new Order-00 orchestrator "
+                "(placed after `## Cross-IPD validation` and before "
+                "`## Deferred / out of scope (with reason)`) containing a markdown table with the "
+                "header `| Original | Disposition | Carrier | Replacement item |` and one row for "
+                "each original `E-*` item, deferred row (`deferred row N`), and open question with "
+                "status `open` or `deferred`. Use only two dispositions: `covered` (Carrier is a "
+                "new child id6 and Replacement item is one or more comma-separated `E-*` ids "
+                "present in that child) or `deferred` (allowed only for an original deferred row "
+                "or open question, keeping the original row's exact `Carrier` id6 set, or `-` when "
+                "the original row carried only `Carrier-Declined` or `Carrier-Evidence`; never "
+                "defer an `E-*` item and never re-home to a different carrier). Stop and report "
+                "rather than drop, decline, or reduce scope for any obligation."
+            ),
+            f"{next_num + 1}. Set every new plan's status to `to-review` (`aw ipd set to-review <id6> --no-commit --yes`) and verify `aw ipd lint --phase author` passes with zero errors.",
+            f"{next_num + 2}. Run `aw ipd coverage <orchestrator-id6>` on the new Order-00 orchestrator so its coverage verdict is recorded and passes.",
+            f"{next_num + 3}. Do NOT modify `{original_id6}` (`{original_rel}`) or its metadata log at all (the runner refuses the split if either changes), do NOT retire `{original_id6}`, do NOT unset its provenance/release gates, and do NOT rewrite other plans' dependencies; the runner performs the graph transfer and retirement transactionally after validating the new Set.",
+            f"{next_num + 4}. End your reply with `AW-SPLIT-SET: <new-set-id>` on its own last line.",
         ]
     )
     if recommendation.orchestrator_scope:

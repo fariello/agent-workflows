@@ -135,7 +135,11 @@ def _conforming_child_body(
     )
 
 
-def _conforming_orch_body(child_rows: list[tuple[int, str, str]]) -> str:
+def _conforming_orch_body(
+    child_rows: list[tuple[int, str, str]],
+    *,
+    split_coverage_rows: list[tuple[str, str, str, str]] | None = None,
+) -> str:
     e_lines: list[str] = []
     v_lines: list[str] = []
     table_lines: list[str] = [
@@ -164,6 +168,21 @@ def _conforming_orch_body(child_rows: list[tuple[int, str, str]]) -> str:
         table_lines.append(
             f"| {order:02d} | `{cid}` | `{fname}` | Implements child slice {order:02d} | none |"
         )
+    split_cov_section: list[str] = []
+    if split_coverage_rows is not None:
+        split_cov_section.extend(
+            [
+                "## Split coverage",
+                "",
+                "| Original | Disposition | Carrier | Replacement item |",
+                "|---|---|---|---|",
+            ]
+        )
+        for orig_k, disp, carrier, repl in split_coverage_rows:
+            split_cov_section.append(
+                f"| `{orig_k}` | `{disp}` | `{carrier}` | `{repl}` |"
+            )
+        split_cov_section.append("")
     return "\n".join(
         [
             "## Goal",
@@ -185,6 +204,7 @@ def _conforming_orch_body(child_rows: list[tuple[int, str, str]]) -> str:
             "",
             "- Each child executes its targeted tests and bare `python3 -m pytest`.",
             "",
+            *split_cov_section,
             "## Deferred / out of scope (with reason)",
             "",
             "- None.",
@@ -315,6 +335,9 @@ def _create_plan_record(
     return path
 
 
+_DEFAULT_SPLIT_COVERAGE: Any = object()
+
+
 def _build_valid_split_set(
     repo_root: Path,
     *,
@@ -326,6 +349,7 @@ def _build_valid_split_set(
     child_deps: Any = "none",
     child_body: str | None = None,
     coverage_verdict: str | None = "pass",
+    split_coverage_rows: Any = _DEFAULT_SPLIT_COVERAGE,
 ) -> tuple[Path, Path]:
     child_fname = f"20261208-{new_set_id}-01-{child_id6}-slice-one.ipd.md"
     child_path = _create_plan_record(
@@ -339,6 +363,11 @@ def _build_valid_split_set(
         item_dependencies=child_deps,
         body=child_body,
     )
+    eff_cov_rows = (
+        [("E-01", "covered", child_id6, "E-01")]
+        if split_coverage_rows is _DEFAULT_SPLIT_COVERAGE
+        else split_coverage_rows
+    )
     orch_path = _create_plan_record(
         repo_root,
         id6=orch_id6,
@@ -347,7 +376,10 @@ def _build_valid_split_set(
         slug="coordinate-split",
         status=orch_status,
         plan_role="orchestrator",
-        body=_conforming_orch_body([(1, child_id6, child_fname)]),
+        body=_conforming_orch_body(
+            [(1, child_id6, child_fname)],
+            split_coverage_rows=eff_cov_rows,
+        ),
         record_coverage=coverage_verdict,
     )
     return orch_path, child_path
@@ -779,6 +811,105 @@ class ReviewSplitMatrixTests(unittest.TestCase):
             + "\n".join(failures),
         )
 
+    def test_validate_split_set_with_original_text_covering_and_empty_map(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="aw_split_val_orig_") as td:
+            repo = Path(td)
+            orig_path = _create_plan_record(
+                repo,
+                id6="orig01",
+                set_id="origset",
+                order=1,
+                slug="orig-plan",
+                status="to-review",
+            )
+            orig_text = orig_path.read_text(encoding="utf-8")
+
+            # Default covering map is valid and populates coverage_mapping.
+            orch_ok, ch_ok = _build_valid_split_set(
+                repo, new_set_id="revok", orch_id6="orc001", child_id6="chl001"
+            )
+            res_ok = review_split.validate_split_set(
+                repo,
+                "revok",
+                [orch_ok, ch_ok],
+                original_set_id="origset",
+                original_text=orig_text,
+                original_id6="orig01",
+            )
+            self.assertTrue(res_ok.valid, res_ok.errors)
+            self.assertEqual(
+                res_ok.coverage_mapping,
+                (("E-01", "covered", "chl001", "E-01"),),
+            )
+
+            # Empty coverage map fails with a `split coverage:` error.
+            orch_empty, ch_empty = _build_valid_split_set(
+                repo,
+                new_set_id="revemp",
+                orch_id6="orc002",
+                child_id6="chl002",
+                split_coverage_rows=[],
+            )
+            res_empty = review_split.validate_split_set(
+                repo,
+                "revemp",
+                [orch_empty, ch_empty],
+                original_set_id="origset",
+                original_text=orig_text,
+                original_id6="orig01",
+            )
+            self.assertFalse(res_empty.valid)
+            self.assertEqual(res_empty.coverage_mapping, ())
+            self.assertTrue(
+                any(
+                    err.startswith("split coverage:") and "E-01" in err
+                    for err in res_empty.errors
+                ),
+                res_empty.errors,
+            )
+
+    @pytest.mark.core
+    def test_render_split_authoring_prompt_steps_with_and_without_dependencies(
+        self,
+    ) -> None:
+        rec = review_split.SplitRecommendation(
+            recommended=True,
+            proposed_set_id="revnew",
+            orchestrator_scope="coordinate slices",
+            child_boundaries=("Order 01: core",),
+        )
+        with_deps = review_split.render_split_authoring_prompt(
+            original_id6="orig01",
+            original_rel=".aw/records/plans/pending/20261208-origset-01-orig01-big.ipd.md",
+            original_set_id="origset",
+            original_dependencies="executed:preq01",
+            recommendation=rec,
+        )
+        self.assertIn(
+            "3. Carry every one of the original plan's prerequisites (`executed:preq01`)",
+            with_deps,
+        )
+        self.assertIn("EVERY new child plan", with_deps)
+        self.assertIn("4. Add a `## Split coverage` section", with_deps)
+        self.assertIn("7. Do NOT modify `orig01`", with_deps)
+        self.assertIn("8. End your reply with `AW-SPLIT-SET: <new-set-id>`", with_deps)
+
+        without_deps = review_split.render_split_authoring_prompt(
+            original_id6="orig01",
+            original_rel=".aw/records/plans/pending/20261208-origset-01-orig01-big.ipd.md",
+            original_set_id="origset",
+            original_dependencies="none",
+            recommendation=rec,
+        )
+        self.assertNotIn(
+            "Carry every one of the original plan's prerequisites", without_deps
+        )
+        self.assertIn("3. Add a `## Split coverage` section", without_deps)
+        self.assertIn("6. Do NOT modify `orig01`", without_deps)
+        self.assertIn(
+            "7. End your reply with `AW-SPLIT-SET: <new-set-id>`", without_deps
+        )
+
 
 class ReviewSplitTransactionTests(unittest.TestCase):
     """Behavioral transaction, carrier closability, dependency rewrite, and rollback tests."""
@@ -1150,6 +1281,186 @@ class ReviewSplitTransactionTests(unittest.TestCase):
             self.assertTrue(fx["orig_path"].is_file())
             self.assertEqual((meta_dir / "orig01.jsonl").read_bytes(), orig_log_before)
 
+    def test_apply_split_refuses_weaker_same_target_prerequisite_edge(self) -> None:
+        """One child carrying exists:ipd:preq01 for original executed:preq01 is refused."""
+        with tempfile.TemporaryDirectory(prefix="aw_split_rb_weak_prereq_") as td:
+            fx = self._make_split_repo(td)
+            repo: Path = fx["repo"]
+            meta_dir = repo / ".aw" / "records" / "meta"
+            orig_bytes_before = fx["orig_path"].read_bytes()
+            orig_log_before = (meta_dir / "orig01.jsonl").read_bytes()
+            dep1_log_before = (meta_dir / "dep001.jsonl").read_bytes()
+
+            orch_path, child_path = _build_valid_split_set(
+                repo,
+                new_set_id="revnew",
+                orch_id6="norc01",
+                child_id6="nchl01",
+                child_deps="exists:ipd:preq01",
+            )
+
+            with self.assertRaisesRegex(
+                ValueError,
+                r"original prerequisite\(s\) not carried.*nchl01.*executed:preq01",
+            ):
+                review_split.apply_split_graph_and_retire(
+                    repo,
+                    "orig01",
+                    "revnew",
+                    [orch_path, child_path],
+                    "norc01",
+                    actor="tester/split",
+                )
+
+            self.assertFalse(orch_path.exists())
+            self.assertFalse(child_path.exists())
+            self.assertFalse((meta_dir / "norc01.jsonl").exists())
+            self.assertFalse((meta_dir / "nchl01.jsonl").exists())
+            self.assertTrue(fx["orig_path"].is_file())
+            self.assertEqual(fx["orig_path"].read_bytes(), orig_bytes_before)
+            self.assertEqual((meta_dir / "orig01.jsonl").read_bytes(), orig_log_before)
+            self.assertEqual((meta_dir / "dep001.jsonl").read_bytes(), dep1_log_before)
+
+    def test_apply_split_refuses_when_one_of_two_children_omits_prerequisite(
+        self,
+    ) -> None:
+        """Two children where only one carries executed:preq01 is refused naming the other."""
+        with tempfile.TemporaryDirectory(prefix="aw_split_rb_partial_prereq_") as td:
+            fx = self._make_split_repo(td)
+            repo: Path = fx["repo"]
+            meta_dir = repo / ".aw" / "records" / "meta"
+            orig_bytes_before = fx["orig_path"].read_bytes()
+            orig_log_before = (meta_dir / "orig01.jsonl").read_bytes()
+
+            ch1_fname = "20261208-revnew-01-nchl01-slice-one.ipd.md"
+            ch2_fname = "20261208-revnew-02-nchl02-slice-two.ipd.md"
+            ch1_path = _create_plan_record(
+                repo,
+                id6="nchl01",
+                set_id="revnew",
+                order=1,
+                slug="slice-one",
+                status="to-review",
+                item_dependencies="executed:preq01",
+            )
+            ch2_path = _create_plan_record(
+                repo,
+                id6="nchl02",
+                set_id="revnew",
+                order=2,
+                slug="slice-two",
+                status="to-review",
+                item_dependencies="none",
+            )
+            orch_path = _create_plan_record(
+                repo,
+                id6="norc01",
+                set_id="revnew",
+                order=0,
+                slug="coordinate-split",
+                status="to-review",
+                plan_role="orchestrator",
+                body=_conforming_orch_body(
+                    [(1, "nchl01", ch1_fname), (2, "nchl02", ch2_fname)],
+                    split_coverage_rows=[("E-01", "covered", "nchl01", "E-01")],
+                ),
+                record_coverage="pass",
+            )
+
+            with self.assertRaises(ValueError) as exc_ctx:
+                review_split.apply_split_graph_and_retire(
+                    repo,
+                    "orig01",
+                    "revnew",
+                    [orch_path, ch1_path, ch2_path],
+                    "norc01",
+                    actor="tester/split",
+                )
+            msg = str(exc_ctx.exception)
+            self.assertIn("original prerequisite(s) not carried", msg)
+            self.assertIn("nchl02", msg)
+            self.assertIn("executed:preq01", msg)
+            self.assertNotIn("nchl01", msg)
+
+            for p in (orch_path, ch1_path, ch2_path):
+                self.assertFalse(p.exists())
+            for lid in ("norc01", "nchl01", "nchl02"):
+                self.assertFalse((meta_dir / f"{lid}.jsonl").exists())
+            self.assertEqual(fx["orig_path"].read_bytes(), orig_bytes_before)
+            self.assertEqual((meta_dir / "orig01.jsonl").read_bytes(), orig_log_before)
+
+    def test_apply_split_accepts_when_both_children_carry_exact_prerequisite(
+        self,
+    ) -> None:
+        """Two children carrying executed:preq01 (string and legacy-plural structured) pass."""
+        with tempfile.TemporaryDirectory(prefix="aw_split_both_prereq_") as td:
+            fx = self._make_split_repo(td)
+            repo: Path = fx["repo"]
+
+            ch1_fname = "20261208-revnew-01-nchl01-slice-one.ipd.md"
+            ch2_fname = "20261208-revnew-02-nchl02-slice-two.ipd.md"
+            ch1_path = _create_plan_record(
+                repo,
+                id6="nchl01",
+                set_id="revnew",
+                order=1,
+                slug="slice-one",
+                status="to-review",
+                item_dependencies="executed:preq01",
+            )
+            ch2_path = _create_plan_record(
+                repo,
+                id6="nchl02",
+                set_id="revnew",
+                order=2,
+                slug="slice-two",
+                status="to-review",
+                item_dependencies=[
+                    {
+                        "condition": "executed",
+                        "target_type": "plans",
+                        "required_status": None,
+                        "target_id6": "preq01",
+                        "raw": "executed:preq01",
+                    }
+                ],
+            )
+            orch_path = _create_plan_record(
+                repo,
+                id6="norc01",
+                set_id="revnew",
+                order=0,
+                slug="coordinate-split",
+                status="to-review",
+                plan_role="orchestrator",
+                body=_conforming_orch_body(
+                    [(1, "nchl01", ch1_fname), (2, "nchl02", ch2_fname)],
+                    split_coverage_rows=[("E-01", "covered", "nchl01", "E-01")],
+                ),
+                record_coverage="pass",
+            )
+
+            res = review_split.apply_split_graph_and_retire(
+                repo,
+                "orig01",
+                "revnew",
+                [orch_path, ch1_path, ch2_path],
+                "norc01",
+                actor="tester/split",
+            )
+            self.assertEqual(set(res.child_id6s), {"nchl01", "nchl02"})
+
+            ctx = artifact_meta.legacy_context(repo)
+            artifact_meta.drop_scan_freshness()
+            st1 = artifact_meta.read("nchl01", project_context=ctx)
+            st2 = artifact_meta.read("nchl02", project_context=ctx)
+            self.assertEqual(st1.fields.get("item_dependencies"), "executed:preq01")
+            dep2_decl, dep2_edges = artifact_meta.parse_item_dependencies_field(
+                st2.fields.get("item_dependencies")
+            )
+            self.assertEqual(dep2_decl, "listed")
+            self.assertEqual(dep2_edges[0]["raw"], "executed:preq01")
+
 
 class ReviewSplitRunnerHookTests(unittest.TestCase):
     """Scripted-host runner tests for automated post-review split across oc and agy hosts."""
@@ -1437,9 +1748,15 @@ class ReviewSplitRunnerHookTests(unittest.TestCase):
                 self.assertTrue(
                     any(
                         e.get("event") == "review-split-completed"
+                        and e.get("coverage_mapping")
+                        == [["E-01", "covered", "nchl01", "E-01"]]
                         for e in res["events"]
                     ),
                     res["events"],
+                )
+                self.assertEqual(
+                    res["attempt"].get("review_split_coverage_mapping"),
+                    [["E-01", "covered", "nchl01", "E-01"]],
                 )
 
                 # Original plan retired with RETIRED banner.
@@ -1631,6 +1948,254 @@ class ReviewSplitRunnerHookTests(unittest.TestCase):
             st = artifact_meta.read("orig04", project_context=ctx)
             self.assertEqual(st.status, "reviewed")
             self.assertEqual(st.fields.get("readiness"), "no-go")
+
+    def test_scripted_host_refuses_split_when_coverage_map_omits_obligation(
+        self,
+    ) -> None:
+        """Scripted host refuses split on both oc and agy when map omits original E-01."""
+        for host_name, host_labels in self._HOSTS:
+            with tempfile.TemporaryDirectory(
+                prefix=f"aw_split_omit_{host_name}_"
+            ) as td:
+                repo = Path(td)
+                _init_git_repo(repo)
+                rb = RecordBuilder(repo)
+                rb.release(
+                    id6="rel001",
+                    version="1.0.0",
+                    status="planned",
+                    summary="Next release",
+                    when="2026-12-08",
+                )
+                rb.backlog(
+                    id6="bkl001",
+                    slug="split-item",
+                    status="graduated",
+                    blocks_release="next",
+                    when="2026-12-08",
+                )
+                orig_path = _create_plan_record(
+                    repo,
+                    id6="orig05",
+                    set_id="origset",
+                    order=1,
+                    slug="big-plan",
+                    status="to-review",
+                    from_backlog="bkl001",
+                    blocks_release="next",
+                )
+                _git_commit_all(repo, "seed repo for omitted-obligation split test")
+
+                created_paths: list[Path] = []
+
+                def _author_omitting_set(work_root: Path, _req: Any) -> tuple[int, str]:
+                    orch, ch = _build_valid_split_set(
+                        work_root,
+                        new_set_id="revnew",
+                        orch_id6="norc05",
+                        child_id6="nchl05",
+                        split_coverage_rows=[],
+                    )
+                    created_paths.extend([orch, ch])
+                    return 0, "Authored Set with empty map.\nAW-SPLIT-SET: revnew"
+
+                res = self._run_scripted_review(
+                    repo,
+                    host_labels=host_labels,
+                    plan_path=orig_path,
+                    plan_id6="orig05",
+                    initial_status="to-review",
+                    split_handler=_author_omitting_set,
+                )
+
+                self.assertEqual(
+                    res["attempt"].get("review_split_outcome"), "failed", host_name
+                )
+                fail_events = [
+                    e for e in res["events"] if e.get("event") == "review-split-failed"
+                ]
+                self.assertEqual(len(fail_events), 1, host_name)
+                self.assertIn("coverage_mapping", fail_events[0], host_name)
+                self.assertEqual(fail_events[0]["coverage_mapping"], [], host_name)
+                self.assertTrue(
+                    any("split coverage:" in err for err in fail_events[0]["errors"]),
+                    f"{host_name}: {fail_events[0]}",
+                )
+
+                self.assertTrue(orig_path.is_file(), host_name)
+                ctx = artifact_meta.legacy_context(repo)
+                artifact_meta.drop_scan_freshness()
+                st = artifact_meta.read("orig05", project_context=ctx)
+                self.assertEqual(st.fields.get("from_backlog"), "bkl001", host_name)
+                self.assertEqual(st.fields.get("blocks_release"), "next", host_name)
+
+                meta_dir = repo / ".aw" / "records" / "meta"
+                for p in created_paths:
+                    self.assertFalse(p.exists(), f"{host_name}: orphan {p}")
+                self.assertFalse((meta_dir / "norc05.jsonl").exists(), host_name)
+                self.assertFalse((meta_dir / "nchl05.jsonl").exists(), host_name)
+
+    def test_scripted_host_refuses_split_when_authoring_edits_original_plan(
+        self,
+    ) -> None:
+        """Scripted host refuses split on both oc and agy when authoring edits original plan."""
+        for host_name, host_labels in self._HOSTS:
+            with tempfile.TemporaryDirectory(
+                prefix=f"aw_split_edit_plan_{host_name}_"
+            ) as td:
+                repo = Path(td)
+                _init_git_repo(repo)
+                orig_path = _create_plan_record(
+                    repo,
+                    id6="orig06",
+                    set_id="origset",
+                    order=1,
+                    slug="big-plan",
+                    status="to-review",
+                )
+                _git_commit_all(repo, "seed repo for original-plan edit test")
+
+                created_paths: list[Path] = []
+                plan_before_split: dict[str, bytes] = {}
+
+                def _author_and_edit_original(
+                    work_root: Path, _req: Any
+                ) -> tuple[int, str]:
+                    orch, ch = _build_valid_split_set(
+                        work_root,
+                        new_set_id="revnew",
+                        orch_id6="norc06",
+                        child_id6="nchl06",
+                    )
+                    created_paths.extend([orch, ch])
+                    target_orig = work_root / orig_path.relative_to(repo)
+                    plan_before_split["bytes"] = target_orig.read_bytes()
+                    target_orig.write_text(
+                        target_orig.read_text(encoding="utf-8")
+                        + "\n<!-- tampered -->\n",
+                        encoding="utf-8",
+                    )
+                    return 0, "AW-SPLIT-SET: revnew"
+
+                res = self._run_scripted_review(
+                    repo,
+                    host_labels=host_labels,
+                    plan_path=orig_path,
+                    plan_id6="orig06",
+                    initial_status="to-review",
+                    split_handler=_author_and_edit_original,
+                )
+
+                self.assertEqual(
+                    res["attempt"].get("review_split_outcome"), "failed", host_name
+                )
+                self.assertEqual(
+                    res["attempt"].get("review_split_error"),
+                    "split authoring modified the original plan",
+                    host_name,
+                )
+                fail_events = [
+                    e for e in res["events"] if e.get("event") == "review-split-failed"
+                ]
+                self.assertEqual(len(fail_events), 1, host_name)
+                self.assertEqual(
+                    fail_events[0]["reason"],
+                    "split authoring modified the original plan",
+                    host_name,
+                )
+                self.assertEqual(
+                    orig_path.read_bytes(), plan_before_split["bytes"], host_name
+                )
+                meta_dir = repo / ".aw" / "records" / "meta"
+                for p in created_paths:
+                    self.assertFalse(p.exists(), f"{host_name}: orphan {p}")
+                self.assertFalse((meta_dir / "norc06.jsonl").exists(), host_name)
+                self.assertFalse((meta_dir / "nchl06.jsonl").exists(), host_name)
+
+    def test_scripted_host_refuses_split_when_authoring_edits_original_meta_log(
+        self,
+    ) -> None:
+        """Scripted host refuses split on both oc and agy when authoring edits original meta log."""
+        for host_name, host_labels in self._HOSTS:
+            with tempfile.TemporaryDirectory(
+                prefix=f"aw_split_edit_meta_{host_name}_"
+            ) as td:
+                repo = Path(td)
+                _init_git_repo(repo)
+                orig_path = _create_plan_record(
+                    repo,
+                    id6="orig07",
+                    set_id="origset",
+                    order=1,
+                    slug="big-plan",
+                    status="to-review",
+                )
+                _git_commit_all(repo, "seed repo for original-meta-log edit test")
+
+                created_paths: list[Path] = []
+                meta_before_split: dict[str, bytes] = {}
+
+                def _author_and_edit_meta(
+                    work_root: Path, _req: Any
+                ) -> tuple[int, str]:
+                    orch, ch = _build_valid_split_set(
+                        work_root,
+                        new_set_id="revnew",
+                        orch_id6="norc07",
+                        child_id6="nchl07",
+                    )
+                    created_paths.extend([orch, ch])
+                    orig_meta_path = (
+                        work_root / ".aw" / "records" / "meta" / "orig07.jsonl"
+                    )
+                    meta_before_split["bytes"] = orig_meta_path.read_bytes()
+                    ctx = artifact_meta.legacy_context(work_root)
+                    res_app = artifact_meta.append(
+                        "orig07",
+                        [{"op": "note", "message": "tamper metadata log during split"}],
+                        project_context=ctx,
+                        actor={"tool": "test-tamper"},
+                    )
+                    assert res_app.get("committed"), res_app
+                    return 0, "AW-SPLIT-SET: revnew"
+
+                res = self._run_scripted_review(
+                    repo,
+                    host_labels=host_labels,
+                    plan_path=orig_path,
+                    plan_id6="orig07",
+                    initial_status="to-review",
+                    split_handler=_author_and_edit_meta,
+                )
+
+                self.assertEqual(
+                    res["attempt"].get("review_split_outcome"), "failed", host_name
+                )
+                self.assertEqual(
+                    res["attempt"].get("review_split_error"),
+                    "split authoring modified the original plan's metadata log",
+                    host_name,
+                )
+                fail_events = [
+                    e for e in res["events"] if e.get("event") == "review-split-failed"
+                ]
+                self.assertEqual(len(fail_events), 1, host_name)
+                self.assertEqual(
+                    fail_events[0]["reason"],
+                    "split authoring modified the original plan's metadata log",
+                    host_name,
+                )
+                orig_meta_path = repo / ".aw" / "records" / "meta" / "orig07.jsonl"
+                self.assertEqual(
+                    orig_meta_path.read_bytes(),
+                    meta_before_split["bytes"],
+                    host_name,
+                )
+                meta_dir = repo / ".aw" / "records" / "meta"
+                for p in created_paths:
+                    self.assertFalse(p.exists(), f"{host_name}: orphan {p}")
+                self.assertFalse((meta_dir / "norc07.jsonl").exists(), host_name)
+                self.assertFalse((meta_dir / "nchl07.jsonl").exists(), host_name)
 
 
 if __name__ == "__main__":
