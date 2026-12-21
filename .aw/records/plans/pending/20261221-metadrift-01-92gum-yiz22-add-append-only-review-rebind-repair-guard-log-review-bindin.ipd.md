@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Append-only `review_rebind` event operation and cache projection
 
-- [ ] E-01 Register the append-only `review_rebind` event operation in `agent_workflows/artifact_meta.py`, permit it on terminal logs in `agent_workflows/hooks/meta_log_append_gate.py`, and project its rebound `review_ref` in `agent_workflows/meta_cli.py`.
+- [x] E-01 Register the append-only `review_rebind` event operation in `agent_workflows/artifact_meta.py`, permit it on terminal logs in `agent_workflows/hooks/meta_log_append_gate.py`, and project its rebound `review_ref` in `agent_workflows/meta_cli.py`.
   1. In `agent_workflows/artifact_meta.py`:
      - Add `"review_rebind"` to `COVERED_OPS` and register its schema in `OP_PAYLOAD_SCHEMAS` with `"target_seq": (int, True)` and `"review_ref": (str, False)`. Omit `"review_ref"` to rebind to the default (`None`) binding, matching specification `45xew-rij49` Section 4.2 (absent keys are omitted rather than written as `null`).
      - In `validate_event`, add an explicit `elif op == "review_rebind":` branch (because `validate_event` checks unknown keys against `OP_PAYLOAD_SCHEMAS` but enforces required keys and types per op): accept `"review_rebind"` only when `artifact_type` is `None`, `"ipd"`, or `"spec"`; require `"target_seq"` to be present and an `int` (not `bool`) with `target_seq >= 1`; and when `"review_ref"` is present, require a non-empty `str` with no leading or trailing whitespace (`isinstance(rref, str) and bool(rref) and rref == rref.strip()`, rejecting `None`, blank strings, and untrimmed values).
@@ -30,11 +30,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - In `check_meta`, populate `logged_review_rounds` from `SELECT subject_id6, review_ref, round FROM reviews WHERE source_path = '' ORDER BY subject_id6, seq` instead of `SELECT id6, raw FROM events WHERE op = 'review' ORDER BY id6, seq`, so `aw check meta` and all SQLite `reviews` readers share one authoritative replayed binding view.
   - Depends on: none
   - Expected outcome: `artifact_meta.replay` applies `review_rebind` to the target review row and refuses missing targets, forward `target_seq`, wrong artifact types, unsafe strings, or duplicate `(review_ref, round)` collisions; `meta_log_append_gate` accepts `review_rebind` on terminal logs; `aw show <id6> --history` renders `review_rebind` lines; and `aw check meta` reads effective replayed review bindings from the SQLite `reviews` table.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Confirmed `review_rebind` repair in `aw meta repair` and prevention guard in `aw meta log-review`
 
-- [ ] E-02 Teach `agent_workflows/meta_cli.py::meta_repair` to detect unambiguous orphaned logged review bindings, preview `review_rebind` actions, require `--apply --confirm`, and append `review_rebind` events without rewriting prior log lines.
+- [x] E-02 Teach `agent_workflows/meta_cli.py::meta_repair` to detect unambiguous orphaned logged review bindings, preview `review_rebind` actions, require `--apply --confirm`, and append `review_rebind` events without rewriting prior log lines.
   1. Add a helper `_plan_review_rebind_actions(ctx, tok, art_type, replayed_reviews)` in `agent_workflows/meta_cli.py`. Return empty planned actions and empty unrepairable diagnostics when `art_type not in ("ipd", "spec")` or when `replayed_reviews` is empty.
   2. Scan tracked review files for `tok` under `ctx.records_root / "reviews"` (recursively via `rglob("*.review.md")`, skipping `README.md` and dot-prefixed subdirectories). For each file, wrap `_meta.load_legacy_review(path, ctx.records_root, repo_root=ctx.repo_root)` in `try ... except (OSError, ValueError): continue` so an unrelated malformed review file never crashes repair. Retain only files whose `rf_row["subject_id6"] == tok`, and only for those matching files parse `file_rounds = [r.number for r in review_findings.parse_review_text(text).rounds]`. Mark a matching file eligible as a rebind target only when `rf_row["parse_ok"] == 1` and `len(file_rounds) == len(set(file_rounds))` (no duplicate round headings).
   3. Build `existing_file_refs = {rf["review_ref"] for rf in subject_files}` and `claimed_rounds_by_ref: Dict[Optional[str], Set[int]]` seeded with every replayed review row whose `review_ref` is in `existing_file_refs`.
@@ -49,9 +49,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - In `--apply --confirm` mode: apply any `non_rebind_actions` through `_meta.repair(...)` first only when `non_rebind_actions` is non-empty; then append all `rebind_events` in one atomic `_meta.append(tok, rebind_events, project_context=ctx, actor={"tool": "aw meta repair"})` call (catching `(ValueError, RuntimeError)` and verifying `append_res.get("committed")`, returning exit 2 `status="cannot-run"` on refusal); return `repaired=True`, `seq` from `append_res["seq"]` (or `rep["seq"]` when no rebinds ran), `status` from `rep.get("status")` or `target_state.status`, and `applied=True` changes.
   - Depends on: E-01
   - Expected outcome: `aw meta repair <id6>` previews unambiguous orphaned `review_ref` rebinds, refuses `--apply` without `--confirm` (exit 2), fails closed on 0 or >1 candidate review files (including mixed repairable + unrepairable orphans, exit 2, zero writes), applies confirmed repairs by appending `review_rebind` without altering any prior log line, and reports `nothing to repair` on a second run.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Guard `agent_workflows/reviews.py::record_review` (`aw meta log-review`) against writing a `gate` review event whose `review_ref` disagrees with existing tracked gate review files for the subject, and update `_scan_subject_log` to honor `review_rebind`.
+- [x] E-03 Guard `agent_workflows/reviews.py::record_review` (`aw meta log-review`) against writing a `gate` review event whose `review_ref` disagrees with existing tracked gate review files for the subject, and update `_scan_subject_log` to honor `review_rebind`.
   1. In `agent_workflows/reviews.py::_scan_subject_log`, track logged review rows by `seq` (`review_by_seq: Dict[int, Tuple[Optional[str], int, Optional[str]]]` storing `(review_ref, round_num, review_kind)`). When an event has `op == "review_rebind"`, normalize `new_ref = ev["review_ref"].strip() if isinstance(ev.get("review_ref"), str) else None` and update `review_by_seq[target_seq]` to `(new_ref, round_num, rkind)` when `target_seq` is present. Derive both `recorded_rounds = [(rref, rnd) for rref, rnd, _ in review_by_seq.values()]` and `logged_kinds_by_ref: Dict[Optional[str], Set[str]]` so duplicate-round checks and gate-file classification both reflect rebound bindings.
   2. Add a helper `_check_gate_review_ref_binding(ctx, tok, round_number, proposed_ref, recorded_rounds, logged_kinds_by_ref)` in `agent_workflows/reviews.py` invoked inside `record_review` only when `review_kind == "gate"`:
      - Scan existing tracked review files for `tok` under `ctx.records_root / "reviews"` (skipping `README.md` and dot-prefixed subdirectories), wrapping `_meta.load_legacy_review` in `try ... except (OSError, ValueError): continue`, keeping only files whose `rf_row["subject_id6"] == tok`, and parsing rounds with `review_findings.parse_review_text` only for those matching files.
@@ -64,11 +64,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Leave `review_kind == "refinement"` unchecked by this review-file guard so refinement records targeting research assessments or multi-file refinement workflows remain unaffected.
   - Depends on: E-01
   - Expected outcome: `aw meta log-review` refuses mismatched `gate` review bindings before writing to `.aw/records/meta/<id6>.jsonl`, names the observed file `ref` and corrected command in its exit-2 diagnostic, allows default `gate` logging on subjects that have only refinement review files on disk, honors `review_rebind` in duplicate-round detection, and keeps existing no-file and `refinement` calls unchanged.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Behavioral tests, specification sync, live `62qez-yen27` repair, and validation
 
-- [ ] E-04 Create `tests/test_review_rebind_repair.py` (`pytestmark = pytest.mark.core`) with behavioral tests (zero source-inspection assertions) covering `review_rebind`, `aw meta repair`, `aw check meta`, `meta-log-append-gate`, and `aw meta log-review`.
+- [x] E-04 Create `tests/test_review_rebind_repair.py` (`pytestmark = pytest.mark.core`) with behavioral tests (zero source-inspection assertions) covering `review_rebind`, `aw meta repair`, `aw check meta`, `meta-log-append-gate`, and `aw meta log-review`.
   1. `review_rebind` replay, validation, and cache rebuild:
      - Appending `review_rebind` updates the target row's `review_ref` in both `artifact_meta.replay` and the SQLite `reviews` table (both `None -> str` and `str -> None` directions) without altering `verdict`, `review_kind`, `readiness`, `review_depth`, or `status`.
      - `validate_event` and `replay` refuse unknown `target_seq`, `target_seq >= seq`, non-`ipd`/non-`spec` artifact types, blank `review_ref`, absolute paths or leak-sanitizer hits in `review_ref`, and duplicate `(review_ref, round)` collisions.
@@ -86,9 +86,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Succeeds when `--review-ref` matches the existing gate review file's `ref:`, when no review file exists yet, when only `refinement` review files with explicit `ref:` values exist on disk (`60tad-deg11` shape), and for `review_kind == "refinement"` calls; also respects rebound rounds in duplicate-round detection.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: `tests/test_review_rebind_repair.py` passes under pytest along with all existing metadata, repair, check-meta, append-gate, and log-review test suites.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Amend specification `45xew-rij49`, update `CHANGELOG.md`, repair `.aw/records/meta/62qez-yen27.jsonl` via `aw meta repair 62qez-yen27 --apply --confirm`, and run full validation.
+- [x] E-05 Amend specification `45xew-rij49`, update `CHANGELOG.md`, repair `.aw/records/meta/62qez-yen27.jsonl` via `aw meta repair 62qez-yen27 --apply --confirm`, and run full validation.
   1. Amend `.aw/records/specs/implemented/20260925-metastore-01-45xew-rij49-artifact-metadata-store.spec.md` (with dated amendment notes citing backlog `56buf-zut96` and plan `92gum-yiz22`):
      - Section `4.1a` (K4): note that `aw meta log-review` validates `gate` review bindings against existing tracked review files on disk, and that an orphaned historical binding may be corrected append-only through `review_rebind` via `aw meta repair`.
      - Section `4.2`: add `review_rebind` to the `op` list and document its payload (`target_seq`, optional non-empty `review_ref`, omitted for default binding, duplicate `(review_ref, round)` refusal, no field/status/verdict mutation).
@@ -99,7 +99,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. Run `aw check meta --agent`, `aw check --agent`, `aw sanitize --agent`, `python3 -m mypy agent_workflows/artifact_meta.py agent_workflows/hooks/meta_log_append_gate.py agent_workflows/meta_cli.py agent_workflows/reviews.py`, targeted pytest (`tests/test_review_rebind_repair.py tests/test_check_meta.py tests/test_meta_repair_cli.py tests/test_meta_log_append_gate.py tests/test_reviews_record_walkthrough_new.py tests/test_artifact_meta_registry.py tests/test_artifact_meta_replay.py tests/test_artifact_meta_cache.py tests/test_rejected_review_recovery.py tests/test_review_orch_readiness_companion.py`), and bare `python3 -m pytest`, then commit path-scoped through `aw commit 92gum-yiz22 -- <paths>`.
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: Spec `45xew-rij49` and `CHANGELOG.md` are synchronized, `.aw/records/meta/62qez-yen27.jsonl` preserves lines 1-20 verbatim with `seq 21` appended, `aw check meta --agent` exits 0 with 0 findings across the repository, `aw check --agent` and `aw sanitize --agent` pass cleanly, mypy and bare `python3 -m pytest` pass, and changes land in a path-scoped commit.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -194,29 +194,107 @@ flowchart TD
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_review_rebind_repair.py`, `tests/test_check_meta.py`, `tests/test_meta_log_append_gate.py`, `tests/test_artifact_meta_registry.py`, `tests/test_artifact_meta_replay.py`, and `tests/test_artifact_meta_cache.py` confirming that (a) `review_rebind` replays both `None -> str` and `str -> None` bindings onto the target review row without altering verdict, kind, readiness, review depth, or status; (b) invalid `target_seq`, wrong artifact type, blank/unsafe `review_ref`, and duplicate `(review_ref, round)` collisions raise `ValueError`; (c) `LOADER_VERSION` is `"log_v9"` (or higher) and rebuilds `"log_v8"` caches; (d) `meta_log_append_gate` accepts `review_rebind` on terminal logs; (e) `aw show <id6> --history` renders `review_rebind`; and (f) `aw check meta` reads effective bindings from `reviews WHERE source_path = ''`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    ```text
+    $ python3 -m pytest tests/test_review_rebind_repair.py tests/test_check_meta.py tests/test_meta_log_append_gate.py tests/test_artifact_meta_registry.py tests/test_artifact_meta_replay.py tests/test_artifact_meta_cache.py
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    138 passed in 5.79s
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_review_rebind_repair.py` and `tests/test_meta_repair_cli.py` confirming that (a) `aw meta repair <id6>` previews the planned `review_rebind` action and writes nothing; (b) `aw meta repair <id6> --apply` without `--confirm` exits 2 with rule `review-rebind-confirm-required` and writes nothing; (c) `aw meta repair <id6> --apply --confirm` exits 0, preserves all earlier log lines byte-identically, appends one `review_rebind` event for both `None -> str` and `str -> None` directions, makes `aw check meta --agent` exit 0, and makes a second `aw meta repair <id6>` report `nothing to repair`; and (d) 0 matching review files (`review-rebind-no-target`), 2 candidate review files (`review-rebind-ambiguous`), mixed repairable + unrepairable orphans, and malformed review files with duplicate round headings fail closed with exit 2 and zero writes, while an unrelated malformed review file does not crash repair.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_review_rebind_repair.py tests/test_meta_repair_cli.py
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    16 passed in 2.38s
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste pytest output from `tests/test_review_rebind_repair.py`, `tests/test_reviews_record_walkthrough_new.py`, `tests/test_rejected_review_recovery.py`, and `tests/test_review_orch_readiness_companion.py` confirming that (a) `aw meta log-review` exits 2 with rule `meta-log-review.review-ref-mismatch` and writes nothing when omitting `--review-ref` against a gate review file carrying `ref:`, when passing `--review-ref <path>` against a review file with no `ref:`, or when omitting `--review-ref` while every existing gate review file carries an explicit `ref:`; (b) `aw meta log-review` succeeds when `--review-ref` matches the gate review file, when no review file exists yet, when only `refinement` review files with explicit `ref:` values exist on disk, and for `review_kind == "refinement"` calls; and (c) duplicate-round detection in `_scan_subject_log` reflects rebound bindings from `review_rebind`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_review_rebind_repair.py tests/test_reviews_record_walkthrough_new.py tests/test_rejected_review_recovery.py tests/test_review_orch_readiness_companion.py
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    53 passed in 4.20s
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste pytest output from `python3 -m pytest tests/test_review_rebind_repair.py` showing all new behavioral tests pass with zero failures, zero skips, and zero source-inspection assertions.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_review_rebind_repair.py
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    9 passed in 2.18s
+    ```
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste (a) `git diff --stat` covering `.aw/records/specs/implemented/20260925-metastore-01-45xew-rij49-artifact-metadata-store.spec.md` and `CHANGELOG.md`; (b) output of `aw meta repair 62qez-yen27 --agent` (preview) and `aw meta repair 62qez-yen27 --apply --confirm`; (c) full `git diff .aw/records/meta/62qez-yen27.jsonl` confirming lines 1 through 20 are untouched and line 21 appends the single `review_rebind` event targeting `seq 14`; (d) summary lines of `aw check meta --agent` (exit 0, 0 findings across the repository), `aw check --agent`, `aw sanitize --agent`, `python3 -m mypy agent_workflows/artifact_meta.py agent_workflows/hooks/meta_log_append_gate.py agent_workflows/meta_cli.py agent_workflows/reviews.py`, the targeted pytest run, and bare `python3 -m pytest`; and (e) `git diff --cached --name-only` recorded before `aw commit 92gum-yiz22`.
   - Observed evidence:
-  - Result: pending
+    (a) `git diff --stat` for spec `45xew-rij49` and `CHANGELOG.md`:
+    ```text
+     ...-01-45xew-rij49-artifact-metadata-store.spec.md | 33 ++++++++++++++++++----
+     CHANGELOG.md                                       |  2 ++
+     2 files changed, 29 insertions(+), 6 deletions(-)
+    ```
+    (b) `aw meta repair 62qez-yen27 --agent` (preview) and `aw meta repair 62qez-yen27 --apply --confirm`:
+    ```text
+    $ aw meta repair 62qez-yen27 --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"meta repair","outcome":"preview","exit":0,"verified":true,"complete":true,"applied":false,"findings":0,"changes":[{"kind":"modify","path":".aw/records/meta/62qez-yen27.jsonl"}],"next":"aw meta repair 62qez-yen27 --apply --confirm"}
+
+    $ aw meta repair 62qez-yen27 --apply --confirm
+    Applied:
+      [review_rebind] .aw/records/meta/62qez-yen27.jsonl: rebind review seq 14 (round 2) from default to .aw/records/reviews/20261213-ctrlc-flake-01-62qez-yen27-diagnose-and-fix-the-intermittent-consecutive-ctrl-c-prompt.review.md (.aw/records/reviews/20261213-ctrlc-flake-01-62qez-yen27-diagnose-and-fix-the-intermittent-consecutive-ctrl-c-prompt.review.md)
+    repaired 62qez-yen27: 1 action(s) applied
+
+    $ aw meta repair 62qez-yen27
+    nothing to repair: 62qez-yen27 mirrors and location match the log
+    ```
+    (c) `git diff .aw/records/meta/62qez-yen27.jsonl` (lines 1-20 untouched, line 21 appended):
+    ```diff
+    diff --git a/.aw/records/meta/62qez-yen27.jsonl b/.aw/records/meta/62qez-yen27.jsonl
+    index 8b4abd696..27dfe6485 100644
+    --- a/.aw/records/meta/62qez-yen27.jsonl
+    +++ b/.aw/records/meta/62qez-yen27.jsonl
+    @@ -18,3 +18,4 @@
+     {"actor":{"host":"agy","model":"gemini-4-neon-high","run_id":"run-20261220T232021Z-2962121","tool":"aw agy run"},"append":18,"at":"2026-12-21T00:52:15.118549+00:00","from":"approved","message":"aw agy run self-finalize: 62qez-yen27 verified (set ctrlc-flake, attempt 1). [Scope reconciliation - in-scope-unmodified CHANGELOG.md: declared-but-unmodified (auto-acknowledged by aw agy run); in-scope-unmodified agent_workflows/runner_shared.py: declared-but-unmodified (auto-acknowledged by aw agy run); in-scope-unmodified agent_workflows/runner_shutdown.py: declared-but-unmodified (auto-acknowledged by aw agy run); in-scope-unmodified agent_workflows/runner_stop.py: declared-but-unmodified (auto-acknowledged by aw agy run); in-scope-unmodified agent_workflows/runners/agy.py: declared-but-unmodified (auto-acknowledged by aw agy run); in-scope-unmodified agent_workflows/runners/oc.py: declared-but-unmodified (auto-acknowledged by aw agy run)]","op":"transition","path":"plans/executed/20261213-ctrlc-flake-01-62qez-yen27-diagnose-and-fix-the-intermittent-consecutive-ctrl-c-prompt.ipd.md","seq":18,"to":"executed","v":1}
+     {"actor":{"host":"agy","model":"gemini-4-neon-high","run_id":"run-20261220T232021Z-2962121","tool":"aw agy run"},"append":18,"at":"2026-12-21T00:52:15.118549+00:00","fields":["approval"],"op":"unset","seq":19,"v":1}
+     {"actor":{"host":"agy","model":"gemini-4-neon-high","run_id":"run-20261220T232021Z-2962121","tool":"aw agy run"},"append":18,"at":"2026-12-21T00:52:15.118549+00:00","fields":{"out_of_scope_paths":[],"scope_result":"within","widened_paths":[]},"op":"set","seq":20,"v":1}
+    +{"actor":{"tool":"aw meta repair"},"append":21,"at":"2026-12-21T15:50:01.678014+00:00","message":"rebind review seq 14 (round 2) from default to .aw/records/reviews/20261213-ctrlc-flake-01-62qez-yen27-diagnose-and-fix-the-intermittent-consecutive-ctrl-c-prompt.review.md","op":"review_rebind","review_ref":".aw/records/reviews/20261213-ctrlc-flake-01-62qez-yen27-diagnose-and-fix-the-intermittent-consecutive-ctrl-c-prompt.review.md","seq":21,"target_seq":14,"v":1}
+    ```
+    (d) Summary lines of repository checks, mypy, targeted pytest, and bare `python3 -m pytest`:
+    ```text
+    $ aw check meta --agent
+    {"schema":"aw.agent/v1","kind":"summary","cmd":"check meta","outcome":"clean","exit":0,"total":0,"emitted":0,"omitted":0,"complete":true,"checked":4136,"counts_by_rule":{},"not_applicable":[]}
+
+    $ aw check --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":54,"findings_by_severity":{"error":0,"warning":0,"info":54},...}
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12476,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    $ python3 -m mypy agent_workflows/artifact_meta.py agent_workflows/hooks/meta_log_append_gate.py agent_workflows/meta_cli.py agent_workflows/reviews.py
+    Success: no issues found in 4 source files
+
+    $ python3 -m pytest tests/test_review_rebind_repair.py tests/test_check_meta.py tests/test_meta_repair_cli.py tests/test_meta_log_append_gate.py tests/test_reviews_record_walkthrough_new.py tests/test_artifact_meta_registry.py tests/test_artifact_meta_replay.py tests/test_artifact_meta_cache.py tests/test_rejected_review_recovery.py tests/test_review_orch_readiness_companion.py
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    189 passed in 8.41s
+
+    $ python3 -m pytest
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3762 passed, 1 skipped, 7 warnings in 22.61s
+    ```
+    (e) `git diff --cached --name-only` before `aw commit 92gum-yiz22`: empty (0 pre-staged paths); `aw commit 92gum-yiz22 -- ...` staged and committed exclusively the 9 declared in-scope paths.
+  - Result: pass
 
 
 ## Approval and execution gate

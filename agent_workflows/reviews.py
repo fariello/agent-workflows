@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, NamedTuple, Optional, Sequence
+from typing import Any, Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 #: The `Reversible` cell values that mean IRREVERSIBLE.
 #:
@@ -648,27 +648,224 @@ def build_review_event(
     return event
 
 
-def _scan_subject_log(log_path: Path) -> tuple:
-    """``(type, [(review_ref, round), ...])`` read straight from ``log_path``.
+def _scan_subject_log(
+    log_path: Path,
+) -> Tuple[
+    Optional[str], List[Tuple[Optional[str], int]], Dict[Optional[str], Set[str]]
+]:
+    """``(type, [(review_ref, round), ...], logged_kinds_by_ref)`` read straight from ``log_path``.
 
     Reads the log rather than `artifact_meta.read` so a refused call touches nothing, not even the
-    gitignored cache that `read` refreshes. The type is the one the create (or migration
-    checkpoint) event declared; the writer's own replay still validates the whole log on append.
+    gitignored cache that `read` refreshes. Honors `review_rebind` events so duplicate-round checks
+    and gate-file classification both reflect rebound bindings. The type is the one the create (or
+    migration checkpoint) event declared; the writer's own replay still validates the whole log on
+    append.
     """
     from agent_workflows import artifact_meta as _meta
 
-    rtype: Optional[str] = None
-    rounds: List[tuple] = []
+    decoded: List[Dict[str, Any]] = []
     for line in log_path.read_text(encoding="utf-8").splitlines(keepends=True):
         if not line.strip():
             continue
-        ev = _meta.decode_line(line)
+        decoded.append(_meta.decode_line(line))
+    decoded.sort(key=lambda e: int(e.get("seq", 0)))
+
+    rtype: Optional[str] = None
+    review_by_seq: Dict[int, Tuple[Optional[str], int, Optional[str]]] = {}
+    for ev in decoded:
         op = ev.get("op")
         if op in ("create", "checkpoint") and isinstance(ev.get("fields"), dict):
             rtype = ev["fields"].get("type", rtype)
         elif op == "review":
-            rounds.append((ev.get("review_ref"), ev.get("round")))
-    return rtype, rounds
+            seq_val = ev.get("seq")
+            rnd_val = ev.get("round")
+            if (
+                isinstance(seq_val, int)
+                and not isinstance(seq_val, bool)
+                and isinstance(rnd_val, int)
+                and not isinstance(rnd_val, bool)
+            ):
+                raw_ref = ev.get("review_ref")
+                ref_norm = (
+                    raw_ref.strip()
+                    if isinstance(raw_ref, str) and raw_ref.strip()
+                    else None
+                )
+                raw_kind = ev.get("review_kind")
+                kind_norm = (
+                    raw_kind.strip()
+                    if isinstance(raw_kind, str) and raw_kind.strip()
+                    else None
+                )
+                review_by_seq[seq_val] = (ref_norm, rnd_val, kind_norm)
+        elif op == "review_rebind":
+            target_seq = ev.get("target_seq")
+            if (
+                isinstance(target_seq, int)
+                and not isinstance(target_seq, bool)
+                and target_seq in review_by_seq
+            ):
+                _old_ref, round_num, rkind = review_by_seq[target_seq]
+                raw_new = ev.get("review_ref")
+                new_ref = (
+                    raw_new.strip()
+                    if isinstance(raw_new, str) and raw_new.strip()
+                    else None
+                )
+                review_by_seq[target_seq] = (new_ref, round_num, rkind)
+
+    recorded_rounds: List[Tuple[Optional[str], int]] = [
+        (rref, rnd) for rref, rnd, _ in review_by_seq.values()
+    ]
+    logged_kinds_by_ref: Dict[Optional[str], Set[str]] = {}
+    for rref, _rnd, rkind in review_by_seq.values():
+        if rkind:
+            logged_kinds_by_ref.setdefault(rref, set()).add(rkind)
+    return rtype, recorded_rounds, logged_kinds_by_ref
+
+
+def _check_gate_review_ref_binding(
+    ctx: Any,
+    tok: str,
+    round_number: int,
+    proposed_ref: Optional[str],
+    recorded_rounds: Sequence[Tuple[Optional[str], int]],
+    logged_kinds_by_ref: Dict[Optional[str], Set[str]],
+) -> Optional[Tuple[str, str]]:
+    """Refuse a `gate` review event whose `review_ref` disagrees with tracked review files on disk.
+
+    Returns ``(message, suggested_cmd)`` on mismatch, or ``None`` when allowed.
+    """
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import review_findings as _rf
+
+    reviews_dir = ctx.records_root / "reviews"
+    if not reviews_dir.is_dir():
+        return None
+
+    subject_files: List[Dict[str, Any]] = []
+    for rf_path in sorted(reviews_dir.rglob("*.review.md")):
+        if rf_path.name == "README.md":
+            continue
+        rel_parts = rf_path.relative_to(reviews_dir).parts
+        if any(part.startswith(".") for part in rel_parts):
+            continue
+        try:
+            rf_row, _ = _meta.load_legacy_review(
+                rf_path, ctx.records_root, repo_root=ctx.repo_root
+            )
+        except (OSError, ValueError):
+            continue
+        if rf_row.get("subject_id6") != tok:
+            continue
+        try:
+            rf_text = rf_path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        file_rounds = [r.number for r in _rf.parse_review_text(rf_text).rounds]
+        file_ref = rf_row.get("review_ref")
+        records_rel = str(rf_row.get("path") or "").replace("\\", "/")
+        repo_rel: Optional[str] = None
+        try:
+            repo_rel = rf_path.resolve().relative_to(ctx.repo_root.resolve()).as_posix()
+        except ValueError:
+            repo_rel = None
+        logged_kinds = logged_kinds_by_ref.get(file_ref)
+        if logged_kinds and "gate" in logged_kinds:
+            file_kind = "gate"
+        elif logged_kinds and "refinement" in logged_kinds:
+            file_kind = "refinement"
+        else:
+            file_kind = _meta.review_kind_of_file(rf_path)
+        subject_files.append(
+            {
+                "path": rf_path,
+                "records_rel": records_rel,
+                "repo_rel": repo_rel,
+                "display_path": repo_rel or records_rel or rf_path.name,
+                "review_ref": file_ref,
+                "file_rounds": file_rounds,
+                "kind": file_kind,
+            }
+        )
+
+    if not subject_files:
+        return None
+
+    def _suggest_cmd(expected_ref: Optional[str]) -> str:
+        base = f"aw meta log-review {tok} --round {round_number} --kind gate --verdict <verdict>"
+        if expected_ref is not None:
+            return f"{base} --review-ref {expected_ref}"
+        return base
+
+    def _fmt_ref(ref: Optional[str]) -> str:
+        return repr(ref) if ref is not None else "none (default binding)"
+
+    gate_files = [sf for sf in subject_files if sf["kind"] == "gate"]
+    recorded_set = set(recorded_rounds)
+
+    # Condition (a): an existing gate review file contains round_number, is unlogged for that
+    # round, and carries a different ref than proposed_ref (unless another gate file matches
+    # proposed_ref for round_number).
+    has_matching_gate_round = any(
+        sf["review_ref"] == proposed_ref and round_number in sf["file_rounds"]
+        for sf in gate_files
+    )
+    if not has_matching_gate_round:
+        for sf in gate_files:
+            fref = sf["review_ref"]
+            if (
+                round_number in sf["file_rounds"]
+                and (fref, round_number) not in recorded_set
+                and fref != proposed_ref
+            ):
+                cmd = _suggest_cmd(fref)
+                msg = (
+                    f"aw meta log-review: review_ref {_fmt_ref(proposed_ref)} disagrees with "
+                    f"tracked gate review file {sf['display_path']} (observed ref={_fmt_ref(fref)}), "
+                    f"which contains unlogged round {round_number}; re-run as: {cmd}"
+                )
+                return msg, cmd
+
+    # Condition (b): proposed_ref equals the repo-relative or records-relative path of an
+    # existing review file for tok whose front-matter review_ref differs from proposed_ref.
+    if proposed_ref is not None:
+        prop_clean = proposed_ref[2:] if proposed_ref.startswith("./") else proposed_ref
+        for sf in subject_files:
+            if (
+                prop_clean in {sf["records_rel"], sf["repo_rel"]}
+                and sf["review_ref"] != proposed_ref
+            ):
+                fref = sf["review_ref"]
+                cmd = _suggest_cmd(fref)
+                msg = (
+                    f"aw meta log-review: --review-ref {proposed_ref!r} names tracked review file "
+                    f"{sf['display_path']} whose observed front-matter ref is {_fmt_ref(fref)}; "
+                    f"re-run as: {cmd}"
+                )
+                return msg, cmd
+
+    # Condition (c): proposed_ref is None while gate_files is non-empty and every gate file
+    # carries a non-empty review_ref (so no default ref=None gate file exists on disk).
+    if (
+        proposed_ref is None
+        and gate_files
+        and all(sf["review_ref"] for sf in gate_files)
+    ):
+        expected_refs = sorted({str(sf["review_ref"]) for sf in gate_files})
+        cmd = (
+            _suggest_cmd(expected_refs[0])
+            if len(expected_refs) == 1
+            else _suggest_cmd("<ref>")
+        )
+        refs_disp = ", ".join(repr(r) for r in expected_refs)
+        msg = (
+            f"aw meta log-review: omitted --review-ref (default binding), but every tracked gate "
+            f"review file for {tok} carries an explicit ref ({refs_disp}); re-run as: {cmd}"
+        )
+        return msg, cmd
+
+    return None
 
 
 def record_review(
@@ -767,7 +964,7 @@ def record_review(
             "aw show {0}".format(tok),
         )
     try:
-        subject_type, recorded_rounds = _scan_subject_log(log_path)
+        subject_type, recorded_rounds, logged_kinds_by_ref = _scan_subject_log(log_path)
     except (OSError, ValueError) as exc:
         return _refuse(
             "meta-log-review.unreadable-log",
@@ -808,6 +1005,22 @@ def record_review(
             ),
             "aw show {0}".format(tok),
         )
+    if review_kind == "gate":
+        ref_mismatch = _check_gate_review_ref_binding(
+            ctx,
+            tok,
+            event["round"],
+            event.get("review_ref"),
+            recorded_rounds,
+            logged_kinds_by_ref,
+        )
+        if ref_mismatch is not None:
+            mismatch_msg, suggested_cmd = ref_mismatch
+            return _refuse(
+                "meta-log-review.review-ref-mismatch",
+                mismatch_msg,
+                suggested_cmd,
+            )
     try:
         res = _meta.append(
             tok,

@@ -223,6 +223,8 @@ def normalize_event(raw: Dict[str, Any], position: int) -> Dict[str, Any]:
         "legacy_verdict",
         "readiness",
         "reviewer",
+        "review_ref",
+        "target_seq",
         "source",
         "verb",
     ):
@@ -739,6 +741,10 @@ def _fmt_event_row(
             )
             if x
         )
+    elif op == "review_rebind":
+        tseq = ev.get("target_seq")
+        rref = ev.get("review_ref") or "default"
+        change = f"review_rebind seq {tseq if tseq is not None else '-'} -> {rref}"
     elif op == "oq_open":
         raw_q = ev.get("question") if isinstance(ev.get("question"), dict) else {}
         qid = _safe(ev.get("qid") or raw_q.get("qid") or "-")
@@ -1516,7 +1522,7 @@ def check_meta(repo_root: Path) -> CommandResult:
             continue
         kept.append(st)
 
-    # Read cached review_files, reviews, events (op='review'), files, and artifact_paths
+    # Read cached review_files, reviews, files, and artifact_paths
     # from the already-fresh SQLite cache in one pass.
     review_files_rows: List[Tuple[str, str, Optional[str], int, int]] = []
     legacy_review_rounds: Dict[str, List[int]] = {}
@@ -1536,16 +1542,11 @@ def check_meta(repo_root: Path) -> CommandResult:
         ).fetchall():
             if rnd is not None:
                 legacy_review_rounds.setdefault(str(src_path), []).append(int(rnd))
-        for sid, raw_ev in conn.execute(
-            "SELECT id6, raw FROM events WHERE op = 'review' ORDER BY id6, seq"
+        for sid, rref, rnd in conn.execute(
+            "SELECT subject_id6, review_ref, round FROM reviews WHERE source_path = '' ORDER BY subject_id6, seq"
         ).fetchall():
-            if raw_ev:
-                with contextlib.suppress(Exception):
-                    ev = json.loads(raw_ev)
-                    if ev.get("round") is not None:
-                        logged_review_rounds.setdefault(
-                            (sid, ev.get("review_ref")), []
-                        ).append(int(ev["round"]))
+            if rnd is not None:
+                logged_review_rounds.setdefault((str(sid), rref), []).append(int(rnd))
         for fpath, frole, fid6, ferr in conn.execute(
             "SELECT path, file_role, id6, load_error FROM files"
         ).fetchall():
@@ -2103,6 +2104,146 @@ def _meta_repair_schema_refusal(
     )
 
 
+def _plan_review_rebind_actions(
+    ctx: MetaContext,
+    tok: str,
+    art_type: str,
+    replayed_reviews: Sequence[Dict[str, Any]],
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Change], List[Diagnostic]]:
+    """Plan append-only ``review_rebind`` events for unambiguous orphaned logged review bindings.
+
+    Returns ``(rebind_events, planned_actions, change_objs, unrepairable_diags)``.
+    """
+    if art_type not in ("ipd", "spec") or not replayed_reviews:
+        return [], [], [], []
+
+    log_path = ctx.records_root / "meta" / f"{tok}.jsonl"
+    log_loc = _display_location(log_path, ctx, f"meta/{tok}.jsonl")
+    reviews_dir = ctx.records_root / "reviews"
+
+    subject_files: List[Dict[str, Any]] = []
+    if reviews_dir.is_dir():
+        for rf_path in sorted(reviews_dir.rglob("*.review.md")):
+            if rf_path.name == "README.md":
+                continue
+            rel_parts = rf_path.relative_to(reviews_dir).parts
+            if any(part.startswith(".") for part in rel_parts):
+                continue
+            try:
+                rf_row, _ = _meta.load_legacy_review(
+                    rf_path, ctx.records_root, repo_root=ctx.repo_root
+                )
+            except (OSError, ValueError):
+                continue
+            if rf_row.get("subject_id6") != tok:
+                continue
+            try:
+                rf_text = rf_path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            file_rounds = [
+                r.number for r in review_findings.parse_review_text(rf_text).rounds
+            ]
+            eligible = rf_row.get("parse_ok") == 1 and len(file_rounds) == len(
+                set(file_rounds)
+            )
+            rf_loc = _display_location(
+                rf_path, ctx, str(rf_row.get("path") or rf_path.name)
+            )
+            subject_files.append(
+                {
+                    "review_ref": rf_row.get("review_ref"),
+                    "review_path": rf_loc,
+                    "file_rounds": file_rounds,
+                    "eligible": eligible,
+                }
+            )
+
+    existing_file_refs: Set[Optional[str]] = {sf["review_ref"] for sf in subject_files}
+    claimed_rounds_by_ref: Dict[Optional[str], Set[int]] = {}
+    for r in replayed_reviews:
+        rref = r.get("review_ref")
+        rnd = r.get("round")
+        if rref in existing_file_refs and rnd is not None:
+            claimed_rounds_by_ref.setdefault(rref, set()).add(int(rnd))
+
+    rebind_events: List[Dict[str, Any]] = []
+    planned_actions: List[Dict[str, Any]] = []
+    change_objs: List[Change] = []
+    unrepairable_diags: List[Diagnostic] = []
+
+    for r in sorted(replayed_reviews, key=lambda row: int(row["seq"])):
+        old_ref = r.get("review_ref")
+        if old_ref in existing_file_refs:
+            continue
+        raw_rnd = r.get("round")
+        if raw_rnd is None:
+            continue
+        seq = int(r["seq"])
+        rnd = int(raw_rnd)
+        candidates = [
+            sf
+            for sf in subject_files
+            if sf["eligible"]
+            and rnd in sf["file_rounds"]
+            and rnd not in claimed_rounds_by_ref.get(sf["review_ref"], set())
+        ]
+        if len(candidates) == 1:
+            cand = candidates[0]
+            target_ref = cand["review_ref"]
+            old_disp = old_ref if old_ref is not None else "default"
+            new_disp = target_ref if target_ref is not None else "default"
+            msg = f"rebind review seq {seq} (round {rnd}) from {old_disp} to {new_disp}"
+            if len(msg) > _att.MAX_DESCRIPTIVE_LEN:
+                msg = f"rebind review seq {seq} (round {rnd}) to {new_disp}"
+                if len(msg) > _att.MAX_DESCRIPTIVE_LEN:
+                    msg = f"rebind review seq {seq} (round {rnd})"
+            ev: Dict[str, Any] = {
+                "op": "review_rebind",
+                "target_seq": seq,
+                "message": msg,
+            }
+            if target_ref is not None:
+                ev["review_ref"] = target_ref
+            rebind_events.append(ev)
+            claimed_rounds_by_ref.setdefault(target_ref, set()).add(rnd)
+            planned_actions.append(
+                {
+                    "kind": "review_rebind",
+                    "path": log_loc,
+                    "detail": (
+                        f"rebind review seq {seq} (round {rnd}) from {old_disp} to "
+                        f"{new_disp} ({cand['review_path']})"
+                    ),
+                    "target_seq": seq,
+                    "round": rnd,
+                    "from_ref": old_ref,
+                    "to_ref": target_ref,
+                    "review_path": cand["review_path"],
+                }
+            )
+            change_objs.append(Change(kind="modify", path=log_loc, applied=False))
+        else:
+            rule = (
+                "review-rebind-no-target"
+                if len(candidates) == 0
+                else "review-rebind-ambiguous"
+            )
+            unrepairable_diags.append(
+                Diagnostic(
+                    location=log_loc,
+                    rule=rule,
+                    detail=_safe(
+                        f"cannot rebind orphaned review seq {seq} (round {rnd}, "
+                        f"review_ref={old_ref!r}): {len(candidates)} candidate review file(s)"
+                    ),
+                    severity="error",
+                )
+            )
+
+    return rebind_events, planned_actions, change_objs, unrepairable_diags
+
+
 def meta_repair(
     repo_root: Path,
     id6: str,
@@ -2347,7 +2488,7 @@ def meta_repair(
             prefix_state, _, _, _ = _meta.replay(
                 tok, art_type, winning_prefix, records_root=ctx.records_root
             )
-            target_state, _, artifact_paths, _ = _meta.replay(
+            target_state, _, artifact_paths, target_proj = _meta.replay(
                 tok,
                 art_type,
                 winning_prefix + resequenced,
@@ -2385,7 +2526,7 @@ def meta_repair(
                 tail_notes.append(_safe(str(ev["message"])))
     else:
         try:
-            target_state, _, artifact_paths, _ = _meta.replay(
+            target_state, _, artifact_paths, target_proj = _meta.replay(
                 tok, art_type, raw_lines, records_root=ctx.records_root
             )
         except Exception as exc:
@@ -2514,6 +2655,45 @@ def meta_repair(
                 )
                 change_objs.append(Change(kind="modify", path=dest_loc, applied=False))
 
+    non_rebind_actions = list(planned_actions)
+    rebind_events, rebind_actions, rebind_changes, unrepairable_diags = (
+        _plan_review_rebind_actions(
+            ctx, tok, art_type, target_proj.get("reviews") or []
+        )
+    )
+    if unrepairable_diags:
+        if not non_rebind_actions:
+            return CommandResult(
+                command="meta repair",
+                status="cannot-run",
+                exit_code=2,
+                summary=(
+                    f"refused review rebind repair for {tok}: "
+                    f"{len(unrepairable_diags)} unrepairable orphaned review binding(s)"
+                ),
+                diagnostics=unrepairable_diags,
+                next_actions=[NextAction(command="aw check meta")],
+                data={
+                    "id6": tok,
+                    "diverged": has_duplicate_seq,
+                    "field_changes": field_diffs,
+                    "tail_notes": tail_notes,
+                    "planned_actions": [],
+                    "repaired": False,
+                },
+                verified=False,
+                complete=False,
+                applied=False,
+                repo_root=ctx.repo_root,
+            )
+        # Do not partially rebind one orphan while another orphan is unrepairable.
+        rebind_events = []
+        rebind_actions = []
+        rebind_changes = []
+    elif rebind_events:
+        planned_actions.extend(rebind_actions)
+        change_objs.extend(rebind_changes)
+
     # Nothing to repair (idempotent clean state)
     if not planned_actions:
         return CommandResult(
@@ -2534,24 +2714,32 @@ def meta_repair(
             repo_root=ctx.repo_root,
         )
 
+    needs_confirm = has_duplicate_seq or bool(rebind_events)
+
     # Preview mode (default)
     if not apply:
         next_cmd = (
             f"aw meta repair {tok} --apply --confirm"
-            if has_duplicate_seq
+            if needs_confirm
             else f"aw meta repair {tok} --apply"
         )
+        if has_duplicate_seq and rebind_events:
+            confirm_note = " (diverged tail and review rebind require --confirm)"
+        elif has_duplicate_seq:
+            confirm_note = " (diverged tail requires --confirm)"
+        elif rebind_events:
+            confirm_note = " (review rebind requires --confirm)"
+        else:
+            confirm_note = ""
         summary = (
-            f"preview: {len(planned_actions)} repair action(s) for {tok} "
-            f"(diverged tail requires --confirm)"
-            if has_duplicate_seq
-            else f"preview: {len(planned_actions)} repair action(s) for {tok}"
+            f"preview: {len(planned_actions)} repair action(s) for {tok}{confirm_note}"
         )
         return CommandResult(
             command="meta repair",
             status="preview",
             exit_code=0,
             summary=summary,
+            diagnostics=list(unrepairable_diags),
             changes=change_objs,
             next_actions=[NextAction(command=next_cmd)],
             data={
@@ -2568,30 +2756,42 @@ def meta_repair(
             repo_root=ctx.repo_root,
         )
 
-    # Diverged tail requires --confirm on --apply (spec 4.7)
-    if has_duplicate_seq and not confirm:
+    # Diverged tail and review rebind require --confirm on --apply (spec 4.7)
+    if needs_confirm and not confirm:
+        if has_duplicate_seq:
+            rule = "diverged-tail-confirm-required"
+            detail = "pass --confirm to resequence diverged tail events"
+            summary = (
+                f"diverged tail detected for {tok}; review the resulting field changes "
+                f"and re-run with --apply --confirm"
+            )
+        else:
+            rule = "review-rebind-confirm-required"
+            detail = "pass --confirm to append review_rebind event(s)"
+            summary = (
+                f"orphaned review binding(s) detected for {tok}; review the planned "
+                f"review_rebind action(s) and re-run with --apply --confirm"
+            )
         return CommandResult(
             command="meta repair",
             status="cannot-run",
             exit_code=2,
-            summary=(
-                f"diverged tail detected for {tok}; review the resulting field changes "
-                f"and re-run with --apply --confirm"
-            ),
+            summary=summary,
             diagnostics=[
                 Diagnostic(
                     location=_display_location(log_path, ctx, f"meta/{tok}.jsonl"),
-                    rule="diverged-tail-confirm-required",
-                    detail="pass --confirm to resequence diverged tail events",
+                    rule=rule,
+                    detail=detail,
                     severity="error",
-                )
+                ),
+                *unrepairable_diags,
             ],
             next_actions=[
                 NextAction(command=f"aw meta repair {tok} --apply --confirm")
             ],
             data={
                 "id6": tok,
-                "diverged": True,
+                "diverged": has_duplicate_seq,
                 "field_changes": field_diffs,
                 "tail_notes": tail_notes,
                 "planned_actions": planned_actions,
@@ -2604,15 +2804,104 @@ def meta_repair(
         )
 
     # Apply mode
-    if move_pair is not None:
-        src_p, dest_p, _src_loc, _dest_loc = move_pair
-        dest_p.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(src_p), str(dest_p))
+    rep: Optional[Dict[str, Any]] = None
+    if non_rebind_actions:
+        if move_pair is not None:
+            src_p, dest_p, _src_loc, _dest_loc = move_pair
+            dest_p.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(src_p), str(dest_p))
 
-    try:
-        rep = _meta.repair(tok, confirm=confirm, project_context=ctx)
-    except MetadataSchemaError as exc:
-        return _meta_repair_schema_refusal(ctx, tok, exc)
+        try:
+            rep = _meta.repair(tok, confirm=confirm, project_context=ctx)
+        except MetadataSchemaError as exc:
+            return _meta_repair_schema_refusal(ctx, tok, exc)
+
+    append_res: Optional[Dict[str, Any]] = None
+    if rebind_events:
+        try:
+            append_res = _meta.append(
+                tok,
+                rebind_events,
+                project_context=ctx,
+                actor={"tool": "aw meta repair"},
+            )
+        except MetadataSchemaError as exc:
+            return _meta_repair_schema_refusal(ctx, tok, exc)
+        except (ValueError, RuntimeError) as exc:
+            return CommandResult(
+                command="meta repair",
+                status="cannot-run",
+                exit_code=2,
+                summary=f"refused review rebind repair for {tok}: {_safe(str(exc))}",
+                diagnostics=[
+                    Diagnostic(
+                        location=_display_location(log_path, ctx, f"meta/{tok}.jsonl"),
+                        rule="review-rebind-refused",
+                        detail=_safe(str(exc)),
+                        severity="error",
+                    ),
+                    *unrepairable_diags,
+                ],
+                next_actions=[NextAction(command="aw check meta")],
+                data={
+                    "id6": tok,
+                    "diverged": has_duplicate_seq,
+                    "field_changes": field_diffs,
+                    "tail_notes": tail_notes,
+                    "planned_actions": planned_actions,
+                    "repaired": False,
+                },
+                verified=False,
+                complete=False,
+                applied=False,
+                repo_root=ctx.repo_root,
+            )
+        if not isinstance(append_res, dict) or not append_res.get("committed"):
+            err = (
+                append_res.get("error") if isinstance(append_res, dict) else append_res
+            )
+            return CommandResult(
+                command="meta repair",
+                status="cannot-run",
+                exit_code=2,
+                summary=f"refused review rebind repair for {tok}: {_safe(str(err))}",
+                diagnostics=[
+                    Diagnostic(
+                        location=_display_location(log_path, ctx, f"meta/{tok}.jsonl"),
+                        rule="review-rebind-refused",
+                        detail=_safe(str(err)),
+                        severity="error",
+                    ),
+                    *unrepairable_diags,
+                ],
+                next_actions=[NextAction(command="aw check meta")],
+                data={
+                    "id6": tok,
+                    "diverged": has_duplicate_seq,
+                    "field_changes": field_diffs,
+                    "tail_notes": tail_notes,
+                    "planned_actions": planned_actions,
+                    "repaired": False,
+                },
+                verified=False,
+                complete=False,
+                applied=False,
+                repo_root=ctx.repo_root,
+            )
+
+    final_seq = (
+        int(append_res.get("seq", target_state.last_seq or 0))
+        if append_res is not None
+        else int((rep or {}).get("seq", 0))
+    )
+    final_status = (
+        rep.get("status")
+        if rep is not None and rep.get("status") is not None
+        else target_state.status
+    )
+    repaired_flag = (
+        True if append_res is not None else bool((rep or {}).get("repaired"))
+    )
     applied_changes = [
         Change(kind=c.kind, path=c.path, applied=True) for c in change_objs
     ]
@@ -2621,11 +2910,12 @@ def meta_repair(
         status="ok",
         exit_code=0,
         summary=f"repaired {tok}: {len(planned_actions)} action(s) applied",
+        diagnostics=list(unrepairable_diags),
         changes=applied_changes,
         evidence=[
             Evidence(key="id6", value=tok, status="verified"),
             Evidence(key="actions", value=len(planned_actions), status="verified"),
-            Evidence(key="seq", value=int(rep.get("seq", 0)), status="verified"),
+            Evidence(key="seq", value=final_seq, status="verified"),
         ],
         data={
             "id6": tok,
@@ -2633,9 +2923,9 @@ def meta_repair(
             "field_changes": field_diffs,
             "tail_notes": tail_notes,
             "planned_actions": planned_actions,
-            "repaired": bool(rep.get("repaired")),
-            "status": rep.get("status"),
-            "seq": rep.get("seq"),
+            "repaired": repaired_flag,
+            "status": final_status,
+            "seq": final_seq,
         },
         verified=True,
         complete=True,

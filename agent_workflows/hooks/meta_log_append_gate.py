@@ -11,9 +11,10 @@ In phase B no log files exist in this repository, so the hook is a fast no-op he
 
 TERMINAL-LOG RULES (IPD `28wum-fon85` E-04, spec `45xew-rij49` 5.2 step 4a, OQ-30, AC-16 case 2). Once a
 plan's log has reached a terminal status (`plans.TERMINAL`) at HEAD, an append that passes the loader
-is still refused unless every event in it is one a terminal log accepts: `note`, `review`, `turn`
-(once spec `34yef-mak44` registers it), `rename` with a verb in `artifact_meta.RENAME_VERBS` (with a `set`
-of `set`/`order` in the same append), and a `set`/`unset` of `short_description`. Status, the
+is still refused unless every event in it is one a terminal log accepts: `note`, `review`,
+`review_rebind`, `turn` (once spec `34yef-mak44` registers it), `rename` with a verb in
+`artifact_meta.RENAME_VERBS` (with a `set` of `set`/`order` in the same append), and a `set`/`unset`
+of `short_description`. Status, the
 attestations (`readiness`, `approval`, `coverage`), `scope_result`, `blocks_release` and every other
 field stay frozen. The one exception is an append whose `transition` carries the recorded
 `allow-terminal-reopen` override, which leaves the terminal status by the documented escape hatch
@@ -36,7 +37,7 @@ _RULE = "check.meta-log-append"
 # Ops a terminal log accepts with no further condition (OQ-30). `turn` is reserved today
 # (`artifact_meta.RESERVED_OPS`), so the loader refuses it before this rule runs; it is listed so the
 # rule needs no edit once spec `34yef-mak44` registers it.
-_TERMINAL_FREE_OPS = frozenset(("note", "review", "turn"))
+_TERMINAL_FREE_OPS = frozenset(("note", "review", "review_rebind", "turn"))
 _TERMINAL_SHORT_DESCRIPTION = frozenset(("short_description",))
 _TERMINAL_RENAME_SET_FIELDS = frozenset(("set", "order"))
 _TERMINAL_REOPEN_OVERRIDE = "allow-terminal-reopen"
@@ -161,14 +162,15 @@ def _terminal_append_refusal(
             return (
                 f"{rel_log}: append {ev.get('append')} {op}s frozen field(s) "
                 f"{', '.join(frozen)} on a terminal {status!r} log; a terminal log accepts only "
-                "`note`, `review`, `turn`, `rename` (verb archive, rename or group, with a `set` of "
-                "`set`/`order` in the same append) and a `set`/`unset` of `short_description` "
-                "(spec 45xew-rij49 OQ-30)."
+                "`note`, `review`, `review_rebind`, `turn`, `rename` (verb archive, rename or group, "
+                "with a `set` of `set`/`order` in the same append) and a `set`/`unset` of "
+                "`short_description` (spec 45xew-rij49 OQ-30)."
             )
         return (
             f"{rel_log}: append {ev.get('append')} adds a `{op}` event to a terminal {status!r} "
-            "log; a terminal log accepts only `note`, `review`, `turn`, `rename` (verb archive, "
-            "rename or group) and a `set`/`unset` of `short_description` (spec 45xew-rij49 OQ-30)."
+            "log; a terminal log accepts only `note`, `review`, `review_rebind`, `turn`, `rename` "
+            "(verb archive, rename or group) and a `set`/`unset` of `short_description` "
+            "(spec 45xew-rij49 OQ-30)."
         )
     return None
 

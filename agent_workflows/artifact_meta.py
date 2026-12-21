@@ -107,6 +107,7 @@ COVERED_OPS: Tuple[str, ...] = (
     "checkpoint",
     "legacy",
     "review",
+    "review_rebind",
     "coverage",
     "rename",
     "oq_open",
@@ -216,6 +217,10 @@ OP_PAYLOAD_SCHEMAS: Dict[str, Dict[str, Tuple[type, bool]]] = {
         "review_depth": (str, False),
         "readiness": (str, False),
         "observed_day": (str, False),
+    },
+    "review_rebind": {
+        "target_seq": (int, True),
+        "review_ref": (str, False),
     },
     "coverage": {
         "coverage": (str, True),
@@ -747,6 +752,28 @@ def validate_event(
                 and "legacy_verdict" not in event
             ):
                 raise ValueError(f"invalid gate verdict {verdict!r}")
+
+    elif op == "review_rebind":
+        if artifact_type is not None and artifact_type not in ("ipd", "spec"):
+            raise ValueError(
+                f"op 'review_rebind' is not allowed for artifact_type {artifact_type!r}; "
+                "expected 'ipd' or 'spec'"
+            )
+        target_seq = event.get("target_seq")
+        if (
+            not isinstance(target_seq, int)
+            or isinstance(target_seq, bool)
+            or target_seq < 1
+        ):
+            raise ValueError(
+                f"review_rebind requires an integer 'target_seq' >= 1 (not bool), got {target_seq!r}"
+            )
+        if "review_ref" in event:
+            rref = event["review_ref"]
+            if not isinstance(rref, str) or not rref or rref != rref.strip():
+                raise ValueError(
+                    "review_rebind 'review_ref' must be a non-empty trimmed string when present"
+                )
 
     elif op == "coverage":
         if not event.get("coverage"):
@@ -1539,6 +1566,15 @@ def validate_new_events(
                     prose=True,
                     migration_import=migration_import,
                 )
+        elif ev["op"] == "review_rebind":
+            if "review_ref" in ev:
+                rref = ev["review_ref"]
+                _check_string_safety(
+                    "review_ref", rref, prose=False, migration_import=migration_import
+                )
+                _check_no_absolute_paths_in_text("review_ref", rref)
+                if not skip_leak_check:
+                    _check_leak_sanitizer(rref, "review_ref", ruleset)
         elif ev["op"] in OQ_OPS:
             _validate_oq_new_event(
                 ev,
@@ -2313,6 +2349,32 @@ def replay(
                         current_fields["readiness"] = readiness
                     if rdepth:
                         current_fields["review_depth"] = rdepth
+
+            elif op == "review_rebind":
+                target_seq = ev["target_seq"]
+                if target_seq >= s:
+                    raise ValueError(
+                        f"review_rebind target_seq {target_seq} must be strictly earlier than seq {s}"
+                    )
+                target_row = next(
+                    (r for r in reviews_rows if r["seq"] == target_seq), None
+                )
+                if target_row is None:
+                    raise ValueError(
+                        f"review_rebind target_seq {target_seq} does not reference a prior review event"
+                    )
+                new_ref = ev["review_ref"].strip() if "review_ref" in ev else None
+                for other in reviews_rows:
+                    if (
+                        other["seq"] != target_seq
+                        and other["review_ref"] == new_ref
+                        and other["round"] == target_row["round"]
+                    ):
+                        raise ValueError(
+                            f"review_rebind collision: round {target_row['round']} is already bound "
+                            f"to review_ref {new_ref!r} at seq {other['seq']}"
+                        )
+                target_row["review_ref"] = new_ref
 
             elif op == "coverage":
                 cov = ev["coverage"]
@@ -3214,7 +3276,9 @@ LAYOUT_VERSION = "layout_v1"
 #: `attempts`, `run_events`, `run_outcomes`, `run_questions`, `run_telemetry`, `turn_steps`,
 #: `run_files`) and their six indexes from specification `54kat-nex28`, so `compute_schema_hash`
 #: rebuilds pre-existing `.aw/state/index.db` caches automatically.
-LOADER_VERSION = "log_v8"
+#: "log_v9" (92gum-yiz22): adds the append-only `review_rebind` event operation to `replay()` so
+#: existing SQLite caches rebuild with replayed `reviews.review_ref` bindings.
+LOADER_VERSION = "log_v9"
 
 RUN_READER_VERSION = "1.0.0"
 
