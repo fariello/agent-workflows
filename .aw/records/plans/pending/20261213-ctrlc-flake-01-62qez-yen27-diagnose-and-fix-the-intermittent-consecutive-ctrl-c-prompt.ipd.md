@@ -19,14 +19,14 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Make the failure diagnosable
 
-- [ ] E-01 In `tests/test_ctrlc_prompt_injection.py::test_consecutive_injections_in_one_attempt_both_hosts`, make every failure name the stage that went wrong. (1) Change the inner `_signal_twice` helper so it records, for each of its two waits, whether the wait succeeded and how long it took (for example in a list `signal_stages` of `(stage, ok, seconds)` tuples), instead of silently skipping `os.kill` when `_wait_until` returns `False`. (2) After `sig_thread.join(timeout=5.0)`, assert first that `sig_thread` is no longer alive and that both stages succeeded, with an assertion message that names the stage, its wait time, whether `READY_1` or `READY_2` exists under `fake_state`, the `event` names read from `run_dir / "events.jsonl"`, and the `stopped_at_checkpoint` value of each `operator-prompt-injected` event. (3) Add an assertion message to `assert len(invocations) == 3` that lists each invocation's `index` and `session_flag` and the captured menu output (`out_stream.getvalue()`, last 2000 characters). Keep every existing assertion and its expected value unchanged: this step adds information to a failure and must not make any failing condition pass.
+- [x] E-01 In `tests/test_ctrlc_prompt_injection.py::test_consecutive_injections_in_one_attempt_both_hosts`, make every failure name the stage that went wrong. (1) Change the inner `_signal_twice` helper so it records, for each of its two waits, whether the wait succeeded and how long it took (for example in a list `signal_stages` of `(stage, ok, seconds)` tuples), instead of silently skipping `os.kill` when `_wait_until` returns `False`. (2) After `sig_thread.join(timeout=5.0)`, assert first that `sig_thread` is no longer alive and that both stages succeeded, with an assertion message that names the stage, its wait time, whether `READY_1` or `READY_2` exists under `fake_state`, the `event` names read from `run_dir / "events.jsonl"`, and the `stopped_at_checkpoint` value of each `operator-prompt-injected` event. (3) Add an assertion message to `assert len(invocations) == 3` that lists each invocation's `index` and `session_flag` and the captured menu output (`out_stream.getvalue()`, last 2000 characters). Keep every existing assertion and its expected value unchanged: this step adds information to a failure and must not make any failing condition pass.
   - Depends on: none
   - Expected outcome: The test passes unchanged on a healthy run. When either SIGINT is never sent, or the host is invoked fewer than three times, the failure message names the stage, the invocation list, and the observed events.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Reproduce and diagnose
 
-- [ ] E-02 Create the findings record with `aw research new --research-kind findings --slug ctrlc-injection-flake-diagnosis --set ctrlc-flake --priority medium --summary "Reproduction attempts and diagnosis for the intermittent oc failure of test_consecutive_injections_in_one_attempt_both_hosts" --apply`. Run the reproduction matrix below on the E-01 revision and paste each command, its summary line, and its exit code (`echo rc=$?` directly after the command) into the record. Paste the full E-01 failure message for every failure observed. Replace any absolute local path in pasted output with a repository-relative path or `<repo>`, and say in the record that you did so.
+- [x] E-02 Create the findings record with `aw research new --research-kind findings --slug ctrlc-injection-flake-diagnosis --set ctrlc-flake --priority medium --summary "Reproduction attempts and diagnosis for the intermittent oc failure of test_consecutive_injections_in_one_attempt_both_hosts" --apply`. Run the reproduction matrix below on the E-01 revision and paste each command, its summary line, and its exit code (`echo rc=$?` directly after the command) into the record. Paste the full E-01 failure message for every failure observed. Replace any absolute local path in pasted output with a repository-relative path or `<repo>`, and say in the record that you did so.
   Shared-machine rules (other agents and their test suites may run on the same machine at the same time): run parts (a) to (e) one after another, never two parts at once. Before parts (b) and (d), and before each run in (d), record `cat /proc/loadavg`, `nproc`, and `pgrep -u "$USER" -fc pytest`. Start a load-generating part only when the 1-minute load average is below half of `nproc`. If that condition is not met, wait and check again every 5 minutes for at most 30 minutes; if it is still not met, do not run that part, and record it as "not run: host busy" with the observed values. Before part (d), paste `git status --short tests/` and confirm that no temporary test copy exists, because a bare run collects every file under `tests/`.
   (a) Isolation: run `python3 -m pytest -o addopts="" -p no:randomly -q "tests/test_ctrlc_prompt_injection.py::test_consecutive_injections_in_one_attempt_both_hosts"` 20 times in a loop.
   (b) CPU load: in one subshell that starts with `trap 'kill $(jobs -p) 2>/dev/null' EXIT`, start 1 busy loop per CPU (`nproc`) with `nice -n 19 timeout 120 python3 -c "while True: pass" &`, run 12 copies of the single pytest command of part (a) concurrently (one run per copy, not the 20-run loop), each prefixed with `nice -n 19`, wait for the 12 copies, and leave the subshell. Then paste `pgrep -u "$USER" -fc "while True: pass"` output showing `0`. `nice -n 19` gives the load the lowest scheduling priority, so it delays this part and not other agents' work, and `timeout 120` stops each busy loop even if the trap does not run.
@@ -36,27 +36,27 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   Then state in the record, as a conclusion separate from the measurements, one of three outcomes: (1) "reproduced: runner defect" with the failing stage, (2) "reproduced: test-harness bound" with the bound that expired, or (3) "not reproduced". "Reproduced" means that the recorded failure occurred in part (a), (b), (c), or (d), which inject no artificial delay. A part (e) failure is caused by the injected `FAKE_START_DELAY`, so it characterizes the possible mechanism of F-04 and never counts as a reproduction. Do not state a root cause that the measurements do not show. For outcome (3), state that the recorded failure's cause remains unknown and that F-04 shows only a possible mechanism.
   - Depends on: E-01
   - Expected outcome: One new `.findings.md` record under `.aw/records/research/` with set `ctrlc-flake` and its metadata log. The record holds every matrix command with its result and exit code (or a "not run: host busy" entry with the observed load), the load values recorded before each load-generating part, every failure message observed, and a conclusion that states one of the three outcomes with its evidence. No busy loop and no temporary test copy remains after the item.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Fix and prevent recurrence
 
-- [ ] E-03 Apply the fix that matches the E-02 conclusion, using this rule. (A) The failing stage is a runner behavior defect: the injection is lost or misrouted, a host invocation is missing although both SIGINTs were sent and handled, or a prompt, log, or event is not written. Fix it in the runner module that owns the stage (`agent_workflows/runner_stop.py` for the Ctrl-C menu and `ActiveTurnContext`, `agent_workflows/runners/oc.py::run_opencode` or `agent_workflows/runners/agy.py::run_agy_turn` for the per-line checkpoint and injection raise, `agent_workflows/runner_shared.py::_run_turn_with_prompt_injection` or `continue_session_turn` for the resume loop, `agent_workflows/runner_shutdown.py` for the child pause, resume, and reap). Do not change the test's expected values. (B) The E-02 conclusion is "reproduced: test-harness bound" or "not reproduced". For "not reproduced", the user's answer to `OQ-02` selects this branch as a mitigation, and E-06 then files the replacement bug. Change the test harness only. Add one module-level constant of 60.0 s with a comment that states it is a liveness ceiling, not a behavior check. Use it for each bound that F-05 lists for this test: the two `_wait_until(..., timeout=10.0)` calls in `_signal_twice`, `sig_thread.join(timeout=5.0)`, the `stall_timeout` argument (pass `stall_timeout=<constant>` at this test's `_build_state_and_item` call, and do not change the shared 10.0 s default that other tests use), and the fake host's `wait_for_file` timeout in mode `two_injections` (pass the value to `_FAKE_HOST_SCRIPT` through a new environment variable in this test's `env_patch`, and keep the 15 s default for the other modes). Keep every assertion and every expected value unchanged. A wider ceiling changes only how long a genuinely hung run takes to fail; a passing run does not wait longer, because every wait ends as soon as its condition holds. In the findings record, state the worst-case wall time of a fully hung run with the new ceiling and compare it with the per-test wall ceiling `conftest.py::_DEFAULT_TEST_WALL_TIMEOUT` (240.0 s). If the worst case is not below 240.0 s, mark this test `@pytest.mark.timeout(60, wall=<worst case plus 30 s>)`, which keeps the 60 s CPU budget and raises only the wall ceiling (see the hang-guard comment in `conftest.py`), so that a hung run ends with the E-01 message and not with the hang guard's message. In both branches, record in the findings record which branch was applied and why. If branch B was applied after "not reproduced", the record must call the change a mitigation of a possible mechanism (F-04), not a fix of the recorded failure, and must say that the recorded failure's cause remains unknown.
+- [x] E-03 Apply the fix that matches the E-02 conclusion, using this rule. (A) The failing stage is a runner behavior defect: the injection is lost or misrouted, a host invocation is missing although both SIGINTs were sent and handled, or a prompt, log, or event is not written. Fix it in the runner module that owns the stage (`agent_workflows/runner_stop.py` for the Ctrl-C menu and `ActiveTurnContext`, `agent_workflows/runners/oc.py::run_opencode` or `agent_workflows/runners/agy.py::run_agy_turn` for the per-line checkpoint and injection raise, `agent_workflows/runner_shared.py::_run_turn_with_prompt_injection` or `continue_session_turn` for the resume loop, `agent_workflows/runner_shutdown.py` for the child pause, resume, and reap). Do not change the test's expected values. (B) The E-02 conclusion is "reproduced: test-harness bound" or "not reproduced". For "not reproduced", the user's answer to `OQ-02` selects this branch as a mitigation, and E-06 then files the replacement bug. Change the test harness only. Add one module-level constant of 60.0 s with a comment that states it is a liveness ceiling, not a behavior check. Use it for each bound that F-05 lists for this test: the two `_wait_until(..., timeout=10.0)` calls in `_signal_twice`, `sig_thread.join(timeout=5.0)`, the `stall_timeout` argument (pass `stall_timeout=<constant>` at this test's `_build_state_and_item` call, and do not change the shared 10.0 s default that other tests use), and the fake host's `wait_for_file` timeout in mode `two_injections` (pass the value to `_FAKE_HOST_SCRIPT` through a new environment variable in this test's `env_patch`, and keep the 15 s default for the other modes). Keep every assertion and every expected value unchanged. A wider ceiling changes only how long a genuinely hung run takes to fail; a passing run does not wait longer, because every wait ends as soon as its condition holds. In the findings record, state the worst-case wall time of a fully hung run with the new ceiling and compare it with the per-test wall ceiling `conftest.py::_DEFAULT_TEST_WALL_TIMEOUT` (240.0 s). If the worst case is not below 240.0 s, mark this test `@pytest.mark.timeout(60, wall=<worst case plus 30 s>)`, which keeps the 60 s CPU budget and raises only the wall ceiling (see the hang-guard comment in `conftest.py`), so that a hung run ends with the E-01 message and not with the hang guard's message. In both branches, record in the findings record which branch was applied and why. If branch B was applied after "not reproduced", the record must call the change a mitigation of a possible mechanism (F-04), not a fix of the recorded failure, and must say that the recorded failure's cause remains unknown.
   - Depends on: E-02
   - Expected outcome: For branch A, a runner change that removes the diagnosed defect. For branch B, a test-only change in which no fixed bound below 60 s remains on the paths F-05 lists for this test. In both branches, all assertions keep their expected values, and the findings record names the applied branch.
-  - Execution state: pending
-- [ ] E-04 Add a regression test to `tests/test_ctrlc_prompt_injection.py` that reproduces the diagnosed condition deterministically and passes only with the E-03 fix. For branch A, drive the failing runner stage directly through `runner_shared.execute_item_core` with the existing fake host (the pattern of `_run_execute_item_with_real_binding`) and assert on the observable result: invocations, prompt files, session logs, and `events.jsonl`. For branch B, add a `FAKE_START_DELAY` read to `_FAKE_HOST_SCRIPT` (default `0`, so existing tests are unchanged). Then add an `[oc]` and `[agy]` parametrized test that runs the consecutive-injection flow with a start delay longer than the old 10.0 s bound, for example 11 s, and asserts the same outcomes as `test_consecutive_injections_in_one_attempt_both_hosts`. If the new test takes longer than 2 s, mark it `pytest.mark.slow`, which removes it from the core tier, and add it to `tests/slow_allowlist.txt` as the file's own rule requires. Demonstrate sensitivity: revert only the E-03 change, confirm that the new test fails, then restore the change. For branch B, the test guards the widened bounds against a slow host start. It does not reproduce the recorded failure unless E-02 reproduced it, and its docstring must say which of the two is true.
+  - Execution state: performed
+- [x] E-04 Add a regression test to `tests/test_ctrlc_prompt_injection.py` that reproduces the diagnosed condition deterministically and passes only with the E-03 fix. For branch A, drive the failing runner stage directly through `runner_shared.execute_item_core` with the existing fake host (the pattern of `_run_execute_item_with_real_binding`) and assert on the observable result: invocations, prompt files, session logs, and `events.jsonl`. For branch B, add a `FAKE_START_DELAY` read to `_FAKE_HOST_SCRIPT` (default `0`, so existing tests are unchanged). Then add an `[oc]` and `[agy]` parametrized test that runs the consecutive-injection flow with a start delay longer than the old 10.0 s bound, for example 11 s, and asserts the same outcomes as `test_consecutive_injections_in_one_attempt_both_hosts`. If the new test takes longer than 2 s, mark it `pytest.mark.slow`, which removes it from the core tier, and add it to `tests/slow_allowlist.txt` as the file's own rule requires. Demonstrate sensitivity: revert only the E-03 change, confirm that the new test fails, then restore the change. For branch B, the test guards the widened bounds against a slow host start. It does not reproduce the recorded failure unless E-02 reproduced it, and its docstring must say which of the two is true.
   - Depends on: E-03
   - Expected outcome: A regression test that fails without the E-03 fix and passes with it, and whose tier marker is consistent with `tests/slow_allowlist.txt`.
-  - Execution state: pending
-- [ ] E-05 If E-03 applied branch A (a runner change), add one entry under the pending `## 2.0.0` heading of `CHANGELOG.md`, in plain prose with no em or en dashes, that states the user-visible effect of the fix on Ctrl-C prompt injection. If E-03 applied branch B (test-only), change nothing in `CHANGELOG.md`, and acknowledge the unmodified path at finalize with `--scope-ack CHANGELOG.md=test-only fix`.
+  - Execution state: performed
+- [x] E-05 If E-03 applied branch A (a runner change), add one entry under the pending `## 2.0.0` heading of `CHANGELOG.md`, in plain prose with no em or en dashes, that states the user-visible effect of the fix on Ctrl-C prompt injection. If E-03 applied branch B (test-only), change nothing in `CHANGELOG.md`, and acknowledge the unmodified path at finalize with `--scope-ack CHANGELOG.md=test-only fix`.
   - Depends on: E-03
   - Expected outcome: A CHANGELOG entry exists exactly when production behavior changed.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-06 If E-02 concludes "not reproduced" (so E-03 applied branch B as a mitigation), create a new open bug backlog item before finalization. Run `aw backlog new --summary "Investigate the unexplained Ctrl-C prompt injection test failure" --priority medium --work-kind bug --blocks-release next --set ctrlc-flake --slug unexplained-injection-failure --body "The original failure tracked by 93xif-jut10 remains unexplained after the investigation in <findings-id6>. The test timeout change is a mitigation, not a proven fix. Investigate the failure and preserve the next-release gate until it is resolved or explicitly exempted." --apply`, replacing `<findings-id6>` with the identifier minted in E-02. Confirm that the new file name matches the declared scope path `.aw/records/backlog/open/*-ctrlc-flake-*-unexplained-injection-failure.backlog.md`. If E-02 concludes "reproduced" (outcome 1 or 2, as E-02 defines it), do not create this new bug; record in the findings record that E-06 created no replacement bug because the failure was reproduced.
+- [x] E-06 If E-02 concludes "not reproduced" (so E-03 applied branch B as a mitigation), create a new open bug backlog item before finalization. Run `aw backlog new --summary "Investigate the unexplained Ctrl-C prompt injection test failure" --priority medium --work-kind bug --blocks-release next --set ctrlc-flake --slug unexplained-injection-failure --body "The original failure tracked by 93xif-jut10 remains unexplained after the investigation in <findings-id6>. The test timeout change is a mitigation, not a proven fix. Investigate the failure and preserve the next-release gate until it is resolved or explicitly exempted." --apply`, replacing `<findings-id6>` with the identifier minted in E-02. Confirm that the new file name matches the declared scope path `.aw/records/backlog/open/*-ctrlc-flake-*-unexplained-injection-failure.backlog.md`. If E-02 concludes "reproduced" (outcome 1 or 2, as E-02 defines it), do not create this new bug; record in the findings record that E-06 created no replacement bug because the failure was reproduced.
   - Depends on: E-02, E-03
   - Expected outcome: If the original failure remains unreproduced, a new open bug blocks the next release before this plan can finalize. Otherwise, the findings record states that the original failure was reproduced and no replacement bug is required by this decision.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -166,30 +166,158 @@ flowchart TD
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)—as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction—name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste the `git diff tests/test_ctrlc_prompt_injection.py` hunks for E-01, showing that no existing `assert` line changed its expected value. Paste `python3 -m pytest -o addopts="" -p no:randomly -q "tests/test_ctrlc_prompt_injection.py::test_consecutive_injections_in_one_attempt_both_hosts"` output showing `2 passed`. Then show the diagnostics: in a temporary, uncommitted copy of the test, make `_FAKE_HOST_SCRIPT` skip writing `READY_2`, run the `[oc]` case, and paste the failure message, which must name the second wait stage, its wait time, the missing `READY_2`, and the event names. Delete the copy and paste `git status --short tests/` showing it is gone.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    1. `git diff tests/test_ctrlc_prompt_injection.py` hunks for E-01 (commit `9fc07531d0b991412bedc725cfc82e8600c9c9b2`; no existing `assert` expected value changed, only diagnostic stage assertions added and a failure message appended to `assert len(invocations) == 3`):
+       ```diff
+       @@ -1113,21 +1113,32 @@ def test_consecutive_injections_in_one_attempt_both_hosts(
+            scripted_stdin = _ScriptedStdin(["5\n", _release_1, "5\n", _release_2])
+       +    signal_stages: list[tuple[str, bool, float]] = []
+            def _signal_twice() -> None:
+       -        if _wait_until(
+       +        t0 = time.monotonic()
+       +        ok1 = _wait_until(
+                    lambda: (fake_state / "READY_1").exists()
+                    and runner_stop.current_active_turn() is not None
+                    and bool(runner_stop.current_active_turn().session_id),  # type: ignore[union-attr]
+                    timeout=10.0,
+       -        ):
+       -            os.kill(os.getpid(), signal.SIGINT)
+       -        if _wait_until(
+       +        )
+       +        signal_stages.append(("wait_ready_1", ok1, round(time.monotonic() - t0, 3)))
+       +        if not ok1:
+       +            return
+       +        os.kill(os.getpid(), signal.SIGINT)
+       +        t1 = time.monotonic()
+       +        ok2 = _wait_until(
+                    lambda: (fake_state / "READY_2").exists()
+                    and runner_stop.current_active_turn() is not None
+                    and bool(runner_stop.current_active_turn().session_id),  # type: ignore[union-attr]
+                    timeout=10.0,
+       -        ):
+       -            os.kill(os.getpid(), signal.SIGINT)
+       +        )
+       +        signal_stages.append(("wait_ready_2", ok2, round(time.monotonic() - t1, 3)))
+       +        if not ok2:
+       +            return
+       +        os.kill(os.getpid(), signal.SIGINT)
+       @@ -1151,8 +1162,37 @@ def test_consecutive_injections_in_one_attempt_both_hosts(
+       +    events = _read_jsonl(run_dir / "events.jsonl")
+       +    event_names = [str(e.get("event")) for e in events]
+       +    injected_checkpoints = [
+       +        e.get("stopped_at_checkpoint")
+       +        for e in events
+       +        if e.get("event") == "operator-prompt-injected"
+       +    ]
+       +    ready_1_exists = (fake_state / "READY_1").exists()
+       +    ready_2_exists = (fake_state / "READY_2").exists()
+       +    stage_diag = (
+       +        f"host={host} sig_thread_alive={sig_thread.is_alive()} "
+       +        f"signal_stages={signal_stages} "
+       +        f"READY_1={ready_1_exists} READY_2={ready_2_exists} "
+       +        f"events={event_names} "
+       +        f"operator_prompt_injected_stopped_at_checkpoint={injected_checkpoints}"
+       +    )
+       +    assert not sig_thread.is_alive(), f"signal thread still alive: {stage_diag}"
+       +    assert len(signal_stages) == 2 and all(
+       +        ok for _stage, ok, _secs in signal_stages
+       +    ), f"signal stage failed: {stage_diag}"
+            invocations = _read_jsonl(fake_state / "invocations.jsonl")
+       -    assert len(invocations) == 3
+       +    inv_summary = [(inv.get("index"), inv.get("session_flag")) for inv in invocations]
+       +    menu_tail = out_stream.getvalue()[-2000:]
+       +    assert len(invocations) == 3, (
+       +        f"expected 3 invocations, got {len(invocations)}: "
+       +        f"invocations(index, session_flag)={inv_summary}; "
+       +        f"{stage_diag}; menu_output_tail={menu_tail!r}"
+       +    )
+       ```
+    2. Healthy run (`python3 -m pytest -o addopts="" -p no:randomly -q "tests/test_ctrlc_prompt_injection.py::test_consecutive_injections_in_one_attempt_both_hosts"`):
+       `.. [100%]` / `0 unlisted slow tests` / `2 passed in 2.26s`, `rc=0`.
+    3. Diagnostic demonstration in temporary copy `tests/test_ctrlc_prompt_injection_v01_diag.py` with `READY_2` skipped on `[oc]`:
+       `AssertionError: signal stage failed: host=oc sig_thread_alive=False signal_stages=[('wait_ready_1', True, 0.475), ('wait_ready_2', False, 10.002)] READY_1=True READY_2=False events=['ipd-started', 'clean-base-warning', 'tool-identity-verified', 'worktree-allocated', 'receipt-lane-recorded', 'lane-inputs-materialized', 'suite-baseline-unavailable', 'host-permission-posture', 'operator-prompt-injected', 'operator-prompt-inject-started', 'host-permission-posture', 'operator-prompt-inject-finished', 'worktree-preserved', 'ipd-stalled', 'ipd-turn-retry'] operator_prompt_injected_stopped_at_checkpoint=[True]` (`1 failed in 12.18s`, `diag_rc=1`).
+    4. Copy deleted; `git status --short tests/`: ` M tests/test_ctrlc_prompt_injection.py` (no temporary copy present).
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste `aw show <findings-id6>` showing the new record under `.aw/records/research/` with set `ctrlc-flake`. Paste `grep -n` output from the record body that shows each matrix part (a) to (e) with its command, summary line, and `rc=` value (or the "not run: host busy" entry with its observed load values), and the separate conclusion that states one of the three E-02 outcomes. For parts (b) and (d), paste the recorded `cat /proc/loadavg`, `nproc`, and `pgrep` values taken before each load-generating run, and for part (b) the `pgrep` output showing `0` busy loops afterwards. For part (d), paste the 5 chosen seeds with their result lines. Paste `git status --short tests/` output showing no temporary test copy. Paste `aw research check-refs` output showing no dangling citation from the new record. A part recorded as "not run: host busy" makes this item `blocked`, not `pass`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    1. `aw show 73bus-wuy35` (repo-relative path): `.aw/records/research/20261220-ctrlc-flake-01-73bus-wuy35-ctrlc-injection-flake-diagnosis.findings.md` (`id: 73bus-wuy35`, `status: todo`, `set=ctrlc-flake`, `research_kind=findings`).
+    2. `grep -n` excerpts from `.aw/records/research/20261220-ctrlc-flake-01-73bus-wuy35-ctrlc-injection-flake-diagnosis.findings.md`:
+       - `20:### Part (a): Isolation (20 sequential runs)` -> `31:run 1: 2 passed in 3.03s | rc=0` ... `50:run 20: 2 passed in 2.15s | rc=0` (20/20 passed).
+       - `53:### Part (b): CPU load (12 busy loops + 12 concurrent copies)` -> pre-run `58:loadavg: 1.56 1.77 2.17 6/958 3234932`, `59:nproc: 12`, `60:pgrep -u "$USER" -fc pytest: 2`; `75:copy 1: 2 passed in 7.37s | rc=0` ... `86:copy 12: 2 passed in 6.43s | rc=0` (12/12 passed); post-run `exec pgrep -u "$USER" -fc "while True: pass"` -> `92:0`.
+       - `95:### Part (c): Order randomization (seeds 1 to 10)` -> `106:seed 1: 24 passed in 6.74s | rc=0` ... `115:seed 10: 24 passed in 7.58s | rc=0` (10/10 passed).
+       - `118:### Part (d): Full core suite (5 seeded runs)` -> pre-run `git status --short tests/`: ` M tests/test_ctrlc_prompt_injection.py`:
+         - `138:| 1 | 1.95 2.34 2.36 1/958 3249670 | 12 | 3 | 1797812303 | 3619 passed, 1 skipped, 7 warnings in 21.83s | rc=0 |`
+         - `139:| 2 | 2.36 2.43 2.39 4/951 3257670 | 12 | 3 | 1797812348 | 3619 passed, 1 skipped, 7 warnings in 21.23s | rc=0 |`
+         - `140:| 3 | 4.78 3.02 2.59 2/958 3265310 | 12 | 3 | 1797812371 | 3619 passed, 1 skipped, 7 warnings in 20.68s | rc=0 |`
+         - `141:| 4 | 5.49 3.29 2.69 3/993 3273025 | 12 | 3 | 1797812393 | 3619 passed, 1 skipped, 7 warnings in 20.69s | rc=0 |`
+         - `142:| 5 | 6.16 3.58 2.80 1/956 3280663 (waited 5m) -> 0.52 1.75 2.21 1/950 3284103 | 12 | 3 | 1797812716 | 3619 passed, 1 skipped, 7 warnings in 23.45s | rc=0 |`
+       - `144:### Part (e): Slow-host bound characterization (FAKE_START_DELAY 3, 6, and 11 s)` -> `156:- FAKE_START_DELAY=3: 1 passed in 10.69s, rc=0`, `157:- FAKE_START_DELAY=6: 1 passed in 20.15s, rc=0`, `158:- FAKE_START_DELAY=11: 1 failed in 11.11s, rc=1` (`wait_ready_1` 10.009 s + `stall_timeout` 10 s); post-run `git status --short tests/`: ` M tests/test_ctrlc_prompt_injection.py` (copy gone).
+       - `180:## Conclusion` -> `182:Outcome: **not reproduced**.` (states recorded failure cause remains unknown and F-04/part (e) show only a possible mechanism).
+    3. `aw research check-refs 2>&1 | grep -E "73bus-wuy35|ctrlc-injection-flake-diagnosis|research check-refs:"`: `research check-refs: detected 383 dangling citation(s) across 3946 files` (0 dangling citations from `73bus-wuy35`).
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste the findings-record line that names the applied branch (A or B) and its reason. For branch A, paste the `git diff` of the changed runner module and `python3 -m mypy <changed module>` with exit 0. For branch B, paste the `OQ-02` resolution if the outcome was "not reproduced", the findings-record sentence that calls the change a mitigation with the cause unknown (required after "not reproduced"), the `git diff tests/test_ctrlc_prompt_injection.py` hunk that shows the new ceiling constant and its uses at all five bounds F-05 lists (including this test's `stall_timeout` argument and the fake host's `wait_for_file` in mode `two_injections`), and `grep -n "timeout=10.0\|timeout=5.0\|timeout=15.0" tests/test_ctrlc_prompt_injection.py` output, annotated to show that no remaining match is on this test's paths. Paste the findings-record line that states the worst-case hung-run wall time and its comparison with 240.0 s. For both branches, paste `git diff` evidence that no `assert` expected value in the file changed, and `python3 -m pytest -o addopts="" -p no:randomly -q tests/test_ctrlc_prompt_injection.py tests/test_runner_stop_interactive.py tests/test_interrupt_tty_wedge.py tests/test_ctrlc_worktree_cleanup_ux.py tests/test_adhoc_prompt_runner.py` output with 0 failures.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    1. Findings record `73bus-wuy35` lines 188-189 and 195:
+       - `188:- **Applied branch:** Branch B (test-harness liveness ceiling of 60.0 s), selected by the maintainer's resolution of OQ-02 in plan 62qez-yen27 after the E-02 outcome "not reproduced".`
+       - `189:- **Scope and honesty:** This change is a mitigation of a possible mechanism (F-04), not a fix of the recorded failure. The cause of the recorded failure in 39zuj-qah75 remains unknown. Per OQ-02 and E-06, a new open release-blocking bug retains the blocks_release: next gate for the unexplained failure.`
+       - `195:  - Total worst-case wall time of a fully hung run: **360.0 s**, which exceeds conftest.py::_DEFAULT_TEST_WALL_TIMEOUT (240.0 s).` (Marker `@pytest.mark.timeout(60, wall=390)` applied to keep the 60 s CPU budget and raise the wall ceiling to 360 + 30 = 390 s.)
+    2. `OQ-02` resolution: "Resolved 2026-12-13 by the user via /askme (option 3)... If the original failure is not reproduced, apply branch B as a mitigation and, before finalizing, file a new open bug that blocks the next release for the unexplained failure."
+    3. `git diff tests/test_ctrlc_prompt_injection.py` for E-03 (commit `7123a64b1827fe6011444c8b137916e7e4afc051`; zero `assert` lines touched):
+       - Added `_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS = 60.0` with liveness-ceiling comment.
+       - Updated `_FAKE_HOST_SCRIPT` mode `two_injections` `wait_for_file(..., timeout=float(os.environ.get("FAKE_WAIT_FOR_FILE_TIMEOUT", "15.0")))`.
+       - Updated `test_consecutive_injections_in_one_attempt_both_hosts` with `@pytest.mark.timeout(60, wall=390)`, `stall_timeout=_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS`, both `_wait_until(..., timeout=_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS)`, `env_patch["FAKE_WAIT_FOR_FILE_TIMEOUT"] = str(_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS)`, and `sig_thread.join(timeout=_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS)`.
+    4. `grep -n "timeout=10.0\|timeout=5.0\|timeout=15.0" tests/test_ctrlc_prompt_injection.py` (annotated; zero matches on `test_consecutive_injections_in_one_attempt_both_hosts`):
+       - `167:def wait_for_file(path, timeout=15.0):` (default for non-`two_injections` modes; overridden by `FAKE_WAIT_FOR_FILE_TIMEOUT` in `two_injections`)
+       - `940:timeout=10.0`, `966:sig_thread.join(timeout=5.0)` (`test_end_to_end_sigint_prompt_injection_both_hosts`)
+       - `1034:stall_timeout=10.0`, `1047:timeout=10.0`, `1073:sig_thread.join(timeout=5.0)` (`test_bounded_wind_down_on_silent_child_both_hosts`)
+       - `1262:timeout=10.0`, `1295:sig_thread.join(timeout=5.0)` (`test_pre_session_id_refusal_live_turn_both_hosts`)
+       - `1340:timeout=10.0`, `1384:sig_thread.join(timeout=5.0)` (`test_verifier_turn_refusal_after_session_id_emitted_both_hosts`)
+       - `1420:timeout=10.0`, `1462:bg.join(timeout=5.0)` (`test_level3_and_level4_stop_take_precedence_over_pending_injection`)
+    5. 5-file validation run (`python3 -m pytest -o addopts="" -p no:randomly -q tests/test_ctrlc_prompt_injection.py tests/test_runner_stop_interactive.py tests/test_interrupt_tty_wedge.py tests/test_ctrlc_worktree_cleanup_ux.py tests/test_adhoc_prompt_runner.py`):
+       `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `88 passed in 9.83s`, `rc=0`.
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste the new test's name, its docstring sentence that states whether it reproduces the recorded failure or guards a possible mechanism, and `python3 -m pytest -o addopts="" -p no:randomly -q "tests/test_ctrlc_prompt_injection.py::<new test>"` output showing it passed. Paste the sensitivity demonstration: the failing output (red) with only the E-03 change reverted, the passing output (green) after restoring it, and `git diff --stat` after the restore showing the E-03 files back in their E-03 state. If the test is marked `slow`, paste the `tests/slow_allowlist.txt` diff line naming it. Otherwise paste the "SLOW TESTS REPORT" line `0 unlisted slow tests` from a core run that includes it.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    1. New test name: `tests/test_ctrlc_prompt_injection.py::test_consecutive_injections_survive_slow_host_start_both_hosts` (marked `@pytest.mark.slow`, `@pytest.mark.timeout(60, wall=390)`, parametrized over `["oc", "agy"]`).
+    2. Docstring sentence: `"This test guards the possible slow-start mechanism (F-04) with an 11 s start delay longer than the previous 10.0 s bounds; it does not reproduce the recorded failure from executed plan 39zuj-qah75, whose cause remains unknown."`
+    3. Passing run (`python3 -m pytest -o addopts="" -p no:randomly -q "tests/test_ctrlc_prompt_injection.py::test_consecutive_injections_survive_slow_host_start_both_hosts"`):
+       `.. [100%]` / `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `2 passed in 68.58s (0:01:08)`, `rc=0`.
+    4. Sensitivity demonstration (reverting only commit `7123a64b1827fe6011444c8b137916e7e4afc051` via `git apply -R`):
+       - Red (without E-03): `FF [100%]` / `FAILED tests/test_ctrlc_prompt_injection.py::test_consecutive_injections_survive_slow_host_start_both_hosts[oc]` / `FAILED tests/test_ctrlc_prompt_injection.py::test_consecutive_injections_survive_slow_host_start_both_hosts[agy]` (`wait_ready_1` failed at ~10.0 s and `stall_timeout` 10 s fired) / `2 failed in 21.39s`, `red_rc=1`.
+       - Restore (`git checkout -- tests/test_ctrlc_prompt_injection.py`): `git diff --stat` produced empty output (exact E-03+E-04 committed state restored).
+       - Green (after restore): `.. [100%]` / `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `2 passed in 68.83s (0:01:08)`, `green_rc=0`.
+    5. `tests/slow_allowlist.txt` diff lines (commit `0b58a0eee17a8bc2994cec0dd6022bb397249a7a`):
+       - `+tests/test_ctrlc_prompt_injection.py::test_consecutive_injections_survive_slow_host_start_both_hosts[agy]	Deliberate 11s fake-host start delay per invocation guarding widened consecutive-injection liveness ceiling (62qez-yen27)`
+       - `+tests/test_ctrlc_prompt_injection.py::test_consecutive_injections_survive_slow_host_start_both_hosts[oc]	Deliberate 11s fake-host start delay per invocation guarding widened consecutive-injection liveness ceiling (62qez-yen27)`
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: for branch A, paste the `git diff CHANGELOG.md` hunk under `## 2.0.0` and `grep -nP '[\x{2013}\x{2014}]'` output restricted to the new lines showing no em or en dash. For branch B, paste `git diff --stat main -- CHANGELOG.md` showing no change. For both branches, on the final tree, paste `echo "AW_CORE_BUDGET_ENFORCE=${AW_CORE_BUDGET_ENFORCE-unset}"` output, then for each of 5 runs of `env -u AW_CORE_BUDGET_ENFORCE python3 -m pytest -p randomly --randomly-seed=<seed>`, run one at a time under the E-02 shared-machine rules, paste the chosen seed, the `cat /proc/loadavg` value taken before the run, the result line, any core wall-time budget banner, and the exit code from `echo rc=$?` (directly after the command, with no pipe in between). This item is `pass` only when all 5 runs exit 0 with 0 failed tests. Any failed test makes this item `failed`. A nonzero exit with 0 failed tests and a core wall-time budget banner makes this item `blocked`, with the reason "core budget overrun; Set `corebudget` (`71dum-mag86`)"; it is never `pass`. Do not set `AW_CORE_BUDGET_ENFORCE`, and do not use `aw suite` for these runs. Paste `aw sanitize --agent` output with `"outcome":"clean"` for the final tree.
   - Observed evidence:
-  - Result: pending
-- [ ] V-06 validates E-06
+    1. Branch B `git diff --stat main -- CHANGELOG.md`: empty output (no change; acknowledge `--scope-ack CHANGELOG.md=test-only fix` at finalize).
+    2. `echo "AW_CORE_BUDGET_ENFORCE=${AW_CORE_BUDGET_ENFORCE-unset}"`: `AW_CORE_BUDGET_ENFORCE=unset`.
+    3. 5 sequential seeded runs of `env -u AW_CORE_BUDGET_ENFORCE python3 -m pytest -p randomly --randomly-seed=<seed>` on the final tree (0 budget banners, 0 unlisted slow tests):
+       - Run 1: pre-run `loadavg=1.00 1.17 1.73 2/949 3303813` (`nproc=12`, `pgrep_pytest=3`), `seed=1797813291` -> `3619 passed, 1 skipped, 7 warnings in 21.89s`, `rc=0`.
+       - Run 2: pre-run `loadavg=2.63 1.54 1.84 2/954 3311589` (`nproc=12`, `pgrep_pytest=3`), `seed=1797813324` -> `3619 passed, 1 skipped, 7 warnings in 20.67s`, `rc=0`.
+       - Run 3: pre-run `loadavg=3.79 1.87 1.94 1/956 3319221` (`nproc=12`, `pgrep_pytest=3`), `seed=1797813355` -> `3619 passed, 1 skipped, 7 warnings in 20.83s`, `rc=0`.
+       - Run 4: pre-run `loadavg=5.93 2.55 2.17 3/962 3327023` (`nproc=12`, `pgrep_pytest=3`), `seed=1797813387` -> `3619 passed, 1 skipped, 7 warnings in 21.65s`, `rc=0`.
+       - Run 5: initial `loadavg=6.39 2.87 2.28 1/954 3334751` (waited 5m per E-02 rule) -> `loadavg=0.84 1.72 1.96 1/947 3338201` (`nproc=12`, `pgrep_pytest=3`), `seed=1797813720` -> `3619 passed, 1 skipped, 7 warnings in 20.66s`, `rc=0`.
+    4. Final-tree `aw sanitize --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12348,"findings":0,"evidence":["leak-scan"],"next":null}` (`sanitize_rc=0`).
+  - Result: pass
+- [x] V-06 validates E-06
   - Required evidence: If the E-02 conclusion is "not reproduced", paste the `aw backlog new` output, the new file path (which must match the declared backlog scope path), and `aw show <new-bug-id6> --history` output showing the new item is `open`, has `work_kind=bug`, and has `blocks_release=next`. Paste the new backlog body's text showing the unexplained failure and citations to `93xif-jut10` and the E-02 findings record. Capture this evidence before finalization. If the E-02 conclusion is "reproduced" (outcome 1 or 2, with the failure in part (a), (b), (c), or (d)), paste the findings-record conclusion and its statement that E-06 created no replacement bug. Do not mark this item `pass` if the required new release-blocking bug was not created.
   - Observed evidence:
-  - Result: pending
+    1. `aw backlog new` output (repo-relative path): `aw backlog new: wrote .aw/records/backlog/open/20261220-ctrlc-flake-01-80kew-baq48-unexplained-injection-failure.backlog.md` (matches declared scope glob `.aw/records/backlog/open/*-ctrlc-flake-*-unexplained-injection-failure.backlog.md`).
+    2. `aw show 80kew-baq48 --history`:
+       `== backlog/open/20261220-ctrlc-flake-01-80kew-baq48-unexplained-injection-failure.backlog.md (80kew-baq48, status open)`
+       `seq 1  2026-12-21T00:33:36.827693+00:00  create  blocks_release=next, id=80kew-baq48, priority=medium, set=ctrlc-flake, short_description=Investigate the unexplained Ctrl-C prompt injection test failure, status=open, summary=Investigate the unexplained Ctrl-C prompt injection test failure, type=backlog, work_kind=bug`
+    3. New backlog body text (commit `f0c2c8373d48460555c9a9d2e5cef29e56db2cb8`):
+       `"The original failure tracked by 93xif-jut10 remains unexplained after the investigation in 73bus-wuy35. The test timeout change is a mitigation, not a proven fix. Investigate the failure and preserve the next-release gate until it is resolved or explicitly exempted."`
+  - Result: pass
 
 
 ## Approval and execution gate
