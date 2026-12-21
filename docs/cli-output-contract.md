@@ -851,8 +851,8 @@ When `evaluate_transition` returns `REFUSE`, lifecycle commands exit `1` without
 artifact and format the refusal with the closure kind first
 (`lifecycle policy refused (<closure_kind>): <reason>`):
 
-- **`contract-closed`:** An automated actor attempted one of the three contract-closed wildcard
-  transitions (`ipd:*->approved`, `spec:*->approved`, `spec:*->implemented`), or `--policy-allow`
+- **`contract-closed`:** An automated actor attempted one of the two contract-closed wildcard
+  transitions (`ipd:*->approved`, `spec:*->approved`), or `--policy-allow`
   named a contract-closed transition. No configuration setting and no CLI override can open it.
   For `ipd:*->approved`, the refusal notes the honest automated sibling route
   (`ipd:<old>->auto-approved`).

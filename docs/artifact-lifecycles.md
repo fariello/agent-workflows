@@ -60,11 +60,12 @@ Solid arrows show work flowing forward. Dotted arrows show a gate or link rather
    `aw backlog set`) that does the same job with type-specific options.
 6. **Retire, never delete.** A record that is no longer wanted moves to a `superseded` or
    `not-executed` (or `parked`) state that records the reason.
-7. **Only a human approves plans and specs or marks specs implemented.** Moving a plan or spec to
+7. **Only a human approves plans and specifications.** Moving a plan or specification to
    `approved` (`ipd:*->approved`, `spec:*->approved`) requires human attestation (`--by-human`); an
-   agent may pass `--by-human` only to record an instruction a human actually gave. Marking a spec
-   `implemented` (`spec:*->implemented`) is also contract-closed for automated actors and requires
-   a human actor with resolvable `--evidence` (see Section 9).
+   agent may pass `--by-human` only to record an instruction a human actually gave. Marking a
+   specification `implemented` (`spec:*->implemented`) is governed under policy condition `C-7` for
+   deterministic tool-owned closeout with resolvable `--evidence`, and remains barred for managed
+   workers (`AW_EXECUTION_ROLE=worker`, invariant `C-8`; see Section 9).
 
 `aw attention` (also `aw next`) turns every tree's native statuses into five shared classes:
 `ready`, `active`, `blocked`, `done`, and `parked`. The glyphs in the `aw --help` lifecycle legend
@@ -287,7 +288,7 @@ stateDiagram-v2
 | `-> reviewed` | reviewer | At least one gate `review` event in `.aw/records/meta/<spec-id6>.jsonl` (recorded by `aw meta log-review`) backed by a conforming review file in `.aw/records/reviews/` whose front matter names `subject: <spec-id6>` and `subject_type: spec`. Refinement reviews alone do not satisfy this gate. |
 | `-> approved` | human | `--by-human`. It is also refused over a negative review verdict or an unresolved blocking open question. |
 | `-> implementing` | executor | Nothing extra. Record which Set is doing the work with `--graduated-to <setid>`. |
-| `-> implemented` | human | `--evidence <path>` that resolves to a real artifact, such as the executed plan. `spec:*->implemented` is contract-closed for automated actors (`96neb-muh63` Section 6.4); no policy setting or override opens it to automation. |
+| `-> implemented` | human or deterministic `aw` closeout | `--evidence <path>` that resolves to a real artifact, such as the executed plan or orchestrator. Governed under policy condition `C-7` (`96neb-muh63` Section 6.4); managed worker lanes (`AW_EXECUTION_ROLE=worker`, invariant `C-8`) are refused fail-closed even with `--evidence`. |
 | `-> deferred` | anyone | `--gate-kind` (one of `artifact`, `decision`, `todo`, `issue`, `date`, `external`) and `--gate-ref`. |
 
 ```sh
@@ -634,7 +635,7 @@ Configure project-wide automation rules under the top-level `lifecycle_automatio
   `"deny"`. When both an exact key and a wildcard key match, the exact key takes precedence.
 - **Permissive default:** An unlisted `(artifact-type, transition)` pair defaults to permitted for
   automation, subject to every invariant and the contract-closed set below. `DEFAULT_CLOSED_TRANSITIONS`
-  closes the three contract-closed wildcard pairs by default so existing automation (including
+  closes the two contract-closed wildcard pairs by default so existing automation (including
   `--full-auto` clearing `ipd:reviewed->auto-approved`) continues working unchanged when the policy
   key is absent.
 - **Fail-closed `config-error` validation (contrasted with `review_findings_gate`):** An absent
@@ -651,7 +652,7 @@ Configure project-wide automation rules under the top-level `lifecycle_automatio
 
 ### Contract-closed transitions
 
-Three wildcard transitions are `contract-closed` for automated actors (`96neb-muh63` Section 6.4).
+Two wildcard transitions are `contract-closed` for automated actors (`96neb-muh63` Section 6.4).
 No configuration entry in `.aw/config/project.json` and no `--policy-allow` flag can open them; any
 automated attempt or `--policy-allow` targeting them is refused with `contract-closed`.
 
@@ -659,12 +660,14 @@ automated attempt or `--policy-allow` targeting them is refused with `contract-c
 |---|---|
 | `ipd:*->approved` | Human `approved` requires `--by-human` and the human `Approval:` attestation. The honest automated sibling status is `auto-approved`. |
 | `spec:*->approved` | Spec approval requires human `--by-human` attestation from every legal source status (including `reviewed` and `deferred`). |
-| `spec:*->implemented` | Marking a spec implemented requires a human actor with resolvable `--evidence <path>` from every legal source status. |
 
-By contrast, `ipd:*->executed` (via gated `aw ipd finalize` or orchestrator rollup retirement) and
-`backlog:*->done` are not contract-closed. They are governed by the configurable policy (`C-7` and
-pair-key rules), so a maintainer may close them in `.aw/config/project.json` and open a single call
-with a recorded `--policy-allow` override.
+By contrast, `ipd:*->executed` (via gated `aw ipd finalize` or orchestrator rollup retirement),
+`backlog:*->done`, and `spec:*->implemented` (via deterministic tool-owned closeout with resolvable
+`--evidence` and non-human automated actor) are not contract-closed. They are governed by the
+configurable policy (`C-7` and pair-key rules), so a maintainer may close them in
+`.aw/config/project.json` and open a single call with a recorded `--policy-allow` override. Managed
+worker lanes (`AW_EXECUTION_ROLE=worker`) remain barred from setting `spec:*->implemented` under
+invariant `C-8`.
 
 ### POLICY versus INVARIANT conditions
 
@@ -680,8 +683,8 @@ or on the CLI. `INVARIANT` conditions are always enforced and cannot be expresse
 | `C-4` | INVARIANT | Stale `aw ipd begin` receipt (only the specified additive `Scope-Paths` widening is accepted). |
 | `C-5` | INVARIANT demand + POLICY answer | The demand that out-of-scope edits carry `--scope-reason` (`C-5-DEMAND`) is INVARIANT. Whether an automated actor may supply `--scope-reason` unattended (`C-5`) is POLICY (default `allow`). |
 | `C-6` | INVARIANT `->done` + POLICY warned | The `Blocks-Release` gate on `backlog:*->done` (`C-6-DONE`) is INVARIANT. Whether warned `Blocks-Release` transitions (`->parked` and priority demotion, `C-6`) refuse is POLICY (default `allow`). |
-| `C-7` | POLICY | Whether an automated actor may write a terminal status (defaults to `allow`; never opens contract-closed `spec:*->implemented`). |
-| `C-8` | INVARIANT | Worker/coordinator role containment and live plan holder lock. |
+| `C-7` | POLICY | Whether an automated actor may write a terminal status, including deterministic backlog and specification auto-closeout over `from_backlog`, `from_spec`, and `graduated_to` links (defaults to `allow`; opt out on direct commands with `--no-auto-close`). |
+| `C-8` | INVARIANT | Worker/coordinator role containment (including `status_set` worker-role refusal on `spec:*->implemented` under `AW_EXECUTION_ROLE=worker`) and live plan holder lock. |
 | `C-9` | INVARIANT | Non-empty, parenthesis-free actor string. |
 | `C-10` | INVARIANT | Nested child tool identity verification. |
 

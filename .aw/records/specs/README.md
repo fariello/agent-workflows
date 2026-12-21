@@ -96,7 +96,10 @@ log, update the mirror, and relocate the file):
 
 - `aw spec set <status> <id6|setid|fname>...` (or `aw specs set <path> --status <enum> [--message <text>]`):
   transition status; an agent records human approval with `--by-human` as an explicit attested speed
-  bump, and may not set `implemented` without a resolvable `--evidence <path>` citation.
+  bump. `aw` deterministically advances completed specifications to `implemented` with cited
+  executed-IPD evidence when their final linked plan or orchestrator finishes (governed by policy
+  condition `C-7`), while managed worker lanes (`AW_EXECUTION_ROLE=worker`, invariant `C-8`) remain
+  barred from setting `implemented` directly even with `--evidence`.
 - `aw specs note <selector> --message <text>`: append a `note` event to the spec's metadata log
   without changing status (accepts an id6, filename, stem, or path).
 - `aw specs check [path|id6]`: validate one spec by file path or id6 selector, or validate all specs fail-closed.

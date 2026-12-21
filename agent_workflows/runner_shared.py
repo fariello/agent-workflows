@@ -16726,6 +16726,13 @@ def retry_deferred_integrations(
                 item,
                 process_backlog_close=process_backlog_close,
             )
+        process_autoclose(
+            run_dir,
+            state,
+            item,
+            plan_path=str(item.get("last_plan_path") or "") or None,
+            host_label=_resolve_host_labels(state).command,
+        )
         save_state(run_dir, state)
 
     def _integrate_review(item: Any, handle: Any) -> tuple[bool, str, str]:
@@ -17560,6 +17567,14 @@ def finish_reintegrated_item(
         # correct close as "left open".
         with contextlib.suppress(Exception):
             process_backlog_close(run_dir, state, item)
+        save_state(run_dir, state)
+    if process_autoclose(
+        run_dir,
+        state,
+        item,
+        plan_path=str(item.get("last_plan_path") or "") or None,
+        host_label=_resolve_host_labels(state).command,
+    ):
         save_state(run_dir, state)
     if landed_status == "executed":
         discharged = report_discharged_gate_backlog_items(
@@ -34288,6 +34303,7 @@ def dispatch_orchestrator_item(
                         children=rollup_children,
                         eligibility=eligibility,
                         apply=True,
+                        auto_close=False,
                         policy_allow=policy_verdict.effective_overrides or None,
                         policy_deny=(
                             policy_override.deny
@@ -34321,6 +34337,14 @@ def dispatch_orchestrator_item(
                     ).get("closed"):
                         with contextlib.suppress(Exception):
                             process_backlog_close(run_dir, state, item, lane_repo=None)
+                ac_updated = process_autoclose(
+                    run_dir,
+                    state,
+                    item,
+                    plan_path=str(item.get("last_plan_path") or "") or None,
+                    host_label=_resolve_host_labels(state, host=resolved_host).command,
+                    policy_override=policy_override,
+                )
                 discharged = report_discharged_gate_backlog_items(
                     run_dir,
                     state,
@@ -34328,7 +34352,7 @@ def dispatch_orchestrator_item(
                     repo,
                     executed_plan_path=str(item.get("last_plan_path") or "") or None,
                 )
-                if discharged and isinstance(state, dict):
+                if (ac_updated or discharged) and isinstance(state, dict):
                     with contextlib.suppress(Exception):
                         save_state(run_dir, state)
                 return decision
@@ -54046,7 +54070,7 @@ def driver_finalize(
                 _ss.normalize_target_status(rec.status, "plans").strip().lower()
             )
 
-    extra_args: list[str] = ["--apply", "--json"]
+    extra_args: list[str] = ["--apply", "--json", "--no-auto-close"]
     for path, reason in reasons.items():
         extra_args.extend(["--scope-reason", f"{path}={reason}"])
     for path, note in acks.items():
@@ -58065,6 +58089,14 @@ def integrate_retired_lane(
             item,
             process_backlog_close=process_backlog_close,
         )
+    if process_autoclose(
+        run_dir,
+        state,
+        item,
+        plan_path=str(item.get("last_plan_path") or "") or None,
+        host_label=host_labels.command,
+    ):
+        save_state(run_dir, state)
     return RETIRED_STATUS
 
 
@@ -68766,6 +68798,13 @@ def execute_item_core(
                     executed_plan_evidence = str(
                         item.get("last_plan_path") or ""
                     ).strip() or (str(plan_path) if plan_path else None)
+                ac_updated = process_autoclose(
+                    run_dir,
+                    state,
+                    item,
+                    plan_path=executed_plan_evidence,
+                    host_label=host_labels.command,
+                )
                 discharged = report_discharged_gate_backlog_items(
                     run_dir,
                     state,
@@ -68773,7 +68812,7 @@ def execute_item_core(
                     repo,
                     executed_plan_path=executed_plan_evidence,
                 )
-                if discharged:
+                if ac_updated or discharged:
                     save_state(run_dir, state)
 
         if (
@@ -71438,6 +71477,425 @@ def perform_coordinator_backlog_close(
                 },
             )
         _recompute_summary(landing_info)
+
+
+def _summarize_spec_closes(
+    spec_ids: Sequence[str],
+    per_spec_records: Mapping[str, dict[str, Any]],
+    wrote_in: str,
+) -> dict[str, Any]:
+    """Compute the aggregate ``item['spec_close']`` record for one or more spec IDs.
+
+    Returns the single-ID dict when ``len(spec_ids) == 1`` and an aggregate summary when
+    ``len(spec_ids) > 1``.
+    """
+    if len(spec_ids) == 1:
+        return per_spec_records[spec_ids[0]]
+    closed_specs = [
+        sid for sid in spec_ids if (per_spec_records.get(sid) or {}).get("closed")
+    ]
+    open_specs = [
+        sid for sid in spec_ids if not (per_spec_records.get(sid) or {}).get("closed")
+    ]
+    commits = [
+        str(rec["commit"])
+        for sid in spec_ids
+        for rec in (per_spec_records.get(sid) or {},)
+        if rec.get("commit")
+    ]
+    all_closed = bool(spec_ids) and not open_specs
+    any_closed = bool(closed_specs)
+    if all_closed:
+        reason = f"marked all {len(closed_specs)} specs implemented ({', '.join(closed_specs)})"
+    elif any_closed:
+        reason = (
+            f"marked {len(closed_specs)}/{len(spec_ids)} specs implemented "
+            f"({', '.join(closed_specs)}); open: {', '.join(open_specs)}"
+        )
+    else:
+        reason = f"0/{len(spec_ids)} specs implemented; open: {', '.join(open_specs)}"
+    return {
+        "specs": list(spec_ids),
+        "closed": all_closed,
+        "any_closed": any_closed,
+        "closed_specs": closed_specs,
+        "open_specs": open_specs,
+        "commits": commits,
+        "commit": commits[-1] if commits else None,
+        "wrote_in": wrote_in,
+        "reason": reason,
+    }
+
+
+def process_autoclose(
+    run_dir: Path,
+    state: MutableMapping[str, Any],
+    item: MutableMapping[str, Any],
+    *,
+    plan_path: Path | str | None = None,
+    host_label: str,
+    policy_override: Optional[PolicyOverride] = None,
+) -> bool:
+    """Run deterministic, zero-agent specification and extended backlog auto-closeout after landing.
+
+    Delegates to :func:`agent_workflows.autoclose.run_autoclose_for_plan` using
+    :data:`agent_workflows.autoclose.DEFAULT_AUTOCLOSE_ACTOR` (preserving specification
+    ``96neb-muh63`` Section 8.3 automated distinguishability). Selects ``commit_mode="worktree"``
+    for normal git-backed in-repo records so closes never dirty the shared checkout mid-run, and
+    ``commit_mode="defer"`` for external records (committing only touched paths inside a versioned
+    external records git root when present) or non-git checkouts.
+
+    Merges newly closed or newly discovered parent backlog items into ``item['backlog_close']`` /
+    ``item['backlog_closes']`` without overwriting an already-successful close (such as an in-lane
+    ``wrote_in == "lane"`` close), records ``item['spec_close']`` / ``item['spec_closes']``, and
+    appends ``spec-implemented``, ``spec-left-open``, ``backlog-item-closed``, or
+    ``backlog-item-left-open`` events to ``run_dir / 'events.jsonl'``.
+
+    Catches unexpected exceptions fail-closed so closeout never crashes the run loop. Returns
+    ``True`` if ``item`` was updated and should be persisted via ``save_state``.
+    """
+    try:
+        repo_raw = state.get("repo")
+        plan_id6 = str(item.get("id6") or "").strip()
+        if not repo_raw or not plan_id6:
+            return False
+        repo = Path(str(repo_raw))
+
+        from agent_workflows import artifact_meta as _am
+        from agent_workflows import autoclose as _ac
+        from agent_workflows import git_commit_helper as _gch
+        from agent_workflows import project_context as _pc
+        from agent_workflows import selectors as _sel
+
+        _am.drop_scan_freshness()
+        _sel.drop_scan()
+
+        eff_plan_path: Path | None = None
+        if plan_path is not None and str(plan_path).strip():
+            cand = Path(plan_path)
+            eff_plan_path = cand if cand.is_absolute() else (repo / cand)
+        elif item.get("last_plan_path"):
+            cand = Path(str(item["last_plan_path"]))
+            eff_plan_path = cand if cand.is_absolute() else (repo / cand)
+        else:
+            with contextlib.suppress(DriverError, OSError):
+                eff_plan_path = resolve_plan_path(
+                    repo, str(item.get("configured_file") or ""), plan_id6
+                )
+
+        is_ext_records = _is_companion_records_context(_resolve_companion_context(repo))
+        rc_head, _, _ = _run_git(repo, ["rev-parse", "HEAD"])
+        has_git_head = rc_head == 0
+        if is_ext_records or not has_git_head:
+            commit_mode = "defer"
+        else:
+            commit_mode = "worktree"
+
+        rec_git_root: Path | None = None
+        if is_ext_records:
+            with contextlib.suppress(Exception):
+                rec_git_root = _pc.record_git_root(_pc.project_records_dir(repo))
+
+        if commit_mode == "worktree":
+            autoclose_wrote_in = "coordinator_worktree"
+        elif is_ext_records:
+            autoclose_wrote_in = "coordinator"
+        else:
+            autoclose_wrote_in = "main"
+
+        run_id = str(state.get("run_id") or "").strip() or None
+        policy_allow = (
+            list(policy_override.allow)
+            if policy_override is not None and policy_override.allow
+            else None
+        )
+        policy_deny = (
+            list(policy_override.deny)
+            if policy_override is not None and policy_override.deny
+            else None
+        )
+
+        ac_res = _ac.run_autoclose_for_plan(
+            repo,
+            plan_id6,
+            plan_path=eff_plan_path,
+            set_id=str(item.get("setid") or "").strip() or None,
+            from_backlog=item.get("from_backlog") or None,
+            from_spec=item.get("from_spec") or None,
+            commit_mode=commit_mode,
+            policy_allow=policy_allow,
+            policy_deny=policy_deny,
+            actor=_ac.DEFAULT_AUTOCLOSE_ACTOR,
+            run_id=run_id,
+        )
+
+        ext_commit_sha: str | None = None
+        if is_ext_records and rec_git_root is not None and ac_res.touched_paths:
+            comp_root = rec_git_root.resolve()
+            comp_paths: list[str] = []
+            for raw_tp in ac_res.touched_paths:
+                tp = Path(raw_tp)
+                abs_tp = tp.resolve() if tp.is_absolute() else (repo / tp).resolve()
+                try:
+                    rel_tp = abs_tp.relative_to(comp_root).as_posix()
+                except ValueError:
+                    continue
+                if rel_tp not in comp_paths:
+                    comp_paths.append(rel_tp)
+            if comp_paths:
+                outcome = _gch.offer_commit(
+                    comp_root,
+                    comp_paths,
+                    message=f"chore(autoclose): close parent records after plan {plan_id6}",
+                    assume_yes=True,
+                    interactive=False,
+                    trailers=_gch.run_item_trailers(run_id, plan_id6),
+                )
+                if outcome.status == _gch.STATUS_COMMITTED and outcome.commit:
+                    ext_commit_sha = outcome.commit
+
+        pal = Palette(should_color(sys.stdout))
+
+        # --- Merge specification closeout results ---
+        existing_specs: dict[str, dict[str, Any]] = {}
+        spec_order: list[str] = []
+        raw_existing_specs = item.get("spec_closes")
+        if isinstance(raw_existing_specs, Mapping):
+            for k, v in raw_existing_specs.items():
+                if isinstance(v, Mapping):
+                    sk = str(k)
+                    existing_specs[sk] = dict(v)
+                    spec_order.append(sk)
+        elif isinstance(item.get("spec_close"), Mapping):
+            sc_map = item["spec_close"]
+            if sc_map.get("spec"):
+                sk = str(sc_map["spec"])
+                existing_specs[sk] = dict(sc_map)
+                spec_order.append(sk)
+
+        merged_specs = dict(existing_specs)
+        changed_spec = False
+
+        for sres in ac_res.spec_results:
+            sid = sres.id6
+            prev_spec = existing_specs.get(sid)
+            if prev_spec is not None and prev_spec.get("closed") is True:
+                continue
+            commit_sha = sres.commit_sha or (ext_commit_sha if sres.closed else None)
+            if sres.closed:
+                srec: dict[str, Any] = {
+                    "spec": sid,
+                    "closed": True,
+                    "previous_status": sres.previous_status,
+                    "new_status": sres.new_status,
+                    "evidence": sres.evidence,
+                    "commit": commit_sha,
+                    "wrote_in": autoclose_wrote_in,
+                    "reason": sres.reason,
+                    "diagnostics": list(sres.diagnostics),
+                    "touched_paths": list(sres.touched_paths),
+                }
+                merged_specs[sid] = srec
+                if sid not in spec_order:
+                    spec_order.append(sid)
+                changed_spec = True
+                append_jsonl(
+                    run_dir / "events.jsonl",
+                    {
+                        "at": utc_now(),
+                        "event": "spec-implemented",
+                        "id6": plan_id6,
+                        "spec_id6": sid,
+                        "previous_status": sres.previous_status,
+                        "new_status": sres.new_status,
+                        "evidence": sres.evidence,
+                        "commit": commit_sha,
+                        "wrote_in": autoclose_wrote_in,
+                        "host": host_label,
+                    },
+                )
+                print(
+                    pal(
+                        f"  \u2713 spec {sid} marked implemented (evidence {sres.evidence})",
+                        "green",
+                    )
+                )
+            else:
+                if sres.previous_status == "implemented":
+                    continue
+                srec = {
+                    "spec": sid,
+                    "closed": False,
+                    "previous_status": sres.previous_status,
+                    "new_status": sres.new_status,
+                    "evidence": sres.evidence,
+                    "commit": None,
+                    "wrote_in": autoclose_wrote_in,
+                    "reason": sres.reason,
+                    "diagnostics": list(sres.diagnostics),
+                    "touched_paths": [],
+                }
+                merged_specs[sid] = srec
+                if sid not in spec_order:
+                    spec_order.append(sid)
+                changed_spec = True
+                append_jsonl(
+                    run_dir / "events.jsonl",
+                    {
+                        "at": utc_now(),
+                        "event": "spec-left-open",
+                        "id6": plan_id6,
+                        "spec_id6": sid,
+                        "status": sres.previous_status,
+                        "reason": sres.reason,
+                        "host": host_label,
+                    },
+                )
+                print(
+                    pal(
+                        f"  \u2022 spec {sid} left open ({sres.reason})",
+                        "dim",
+                    )
+                )
+
+        if changed_spec and spec_order:
+            if len(spec_order) > 1:
+                item["spec_closes"] = merged_specs
+            item["spec_close"] = _summarize_spec_closes(
+                spec_order, merged_specs, autoclose_wrote_in
+            )
+
+        # --- Merge backlog closeout results (non-destructively preserving in-lane closes) ---
+        existing_bkl: dict[str, dict[str, Any]] = {}
+        bkl_order: list[str] = []
+        raw_existing_bkl = item.get("backlog_closes")
+        if isinstance(raw_existing_bkl, Mapping):
+            for k, v in raw_existing_bkl.items():
+                if isinstance(v, Mapping):
+                    bk = str(k)
+                    existing_bkl[bk] = dict(v)
+                    bkl_order.append(bk)
+        elif isinstance(item.get("backlog_close"), Mapping):
+            bc_map = item["backlog_close"]
+            if bc_map.get("item"):
+                bk = str(bc_map["item"])
+                existing_bkl[bk] = dict(bc_map)
+                bkl_order.append(bk)
+
+        merged_bkl = dict(existing_bkl)
+        changed_bkl = False
+
+        for bres in ac_res.backlog_results:
+            bid = bres.id6
+            prev_bkl = existing_bkl.get(bid)
+            if prev_bkl is not None and prev_bkl.get("closed") is True:
+                continue
+            commit_sha = bres.commit_sha or (ext_commit_sha if bres.closed else None)
+            if bres.closed:
+                brec: dict[str, Any] = {
+                    "item": bid,
+                    "closed": True,
+                    "reason": bres.reason,
+                    "rule": "autoclose",
+                    "evidence": bres.evidence,
+                    "commit": commit_sha,
+                    "wrote_in": autoclose_wrote_in,
+                    "previous_status": bres.previous_status,
+                    "new_status": bres.new_status,
+                    "touched_paths": list(bres.touched_paths),
+                }
+                merged_bkl[bid] = brec
+                if bid not in bkl_order:
+                    bkl_order.append(bid)
+                changed_bkl = True
+                append_jsonl(
+                    run_dir / "events.jsonl",
+                    {
+                        "at": utc_now(),
+                        "event": "backlog-item-closed",
+                        "id6": plan_id6,
+                        "backlog_item": bid,
+                        "evidence": bres.evidence,
+                        "rule": "autoclose",
+                        "commit": commit_sha,
+                        "wrote_in": autoclose_wrote_in,
+                        "host": host_label,
+                    },
+                )
+                print(
+                    pal(
+                        f"  \u2713 backlog item {bid} closed done (evidence {bres.evidence})",
+                        "green",
+                    )
+                )
+            else:
+                if bres.previous_status == "done":
+                    continue
+                if prev_bkl is not None:
+                    # Existing process_backlog_close already recorded and logged this open item.
+                    continue
+                brec = {
+                    "item": bid,
+                    "closed": False,
+                    "reason": bres.reason,
+                    "rule": "autoclose",
+                    "evidence": bres.evidence,
+                    "commit": None,
+                    "wrote_in": autoclose_wrote_in,
+                    "previous_status": bres.previous_status,
+                    "new_status": bres.new_status,
+                }
+                merged_bkl[bid] = brec
+                if bid not in bkl_order:
+                    bkl_order.append(bid)
+                changed_bkl = True
+                append_jsonl(
+                    run_dir / "events.jsonl",
+                    {
+                        "at": utc_now(),
+                        "event": "backlog-item-left-open",
+                        "id6": plan_id6,
+                        "backlog_item": bid,
+                        "reason": bres.reason,
+                        "host": host_label,
+                    },
+                )
+                print(
+                    pal(
+                        f"  \u2022 backlog item {bid} left open ({bres.reason})",
+                        "dim",
+                    )
+                )
+
+        if changed_bkl and bkl_order:
+            if len(bkl_order) > 1:
+                item["backlog_closes"] = merged_bkl
+            wrote_ins = {
+                str(rec.get("wrote_in") or "")
+                for rec in merged_bkl.values()
+                if rec.get("wrote_in")
+            }
+            summary_wrote_in = (
+                next(iter(wrote_ins)) if len(wrote_ins) == 1 else autoclose_wrote_in
+            )
+            item["backlog_close"] = _summarize_backlog_closes(
+                bkl_order, merged_bkl, summary_wrote_in
+            )
+
+        return changed_spec or changed_bkl
+    except Exception as exc:  # noqa: BLE001 - fail closed, never crash the run loop
+        with contextlib.suppress(Exception):
+            append_jsonl(
+                run_dir / "events.jsonl",
+                {
+                    "at": utc_now(),
+                    "event": "autoclose-error",
+                    "id6": str(item.get("id6") or ""),
+                    "detail": str(exc),
+                    "host": host_label,
+                },
+            )
+        return False
 
 
 class ProposalFilingResult(NamedTuple):
