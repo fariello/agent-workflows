@@ -54273,6 +54273,11 @@ def restart_on_new_code_if_needed(
     Forward-progress restarts (when an item executed or a deferred integration landed in
     this process) reset the consecutive no-progress streak so large queues can reload new
     toolkit code across items without hitting the consecutive loop ceiling of 20.
+    Any decision outside ('none', 'unavailable', 'limit-reached', 'restart') raises
+    ValueError before entering the restart path (no driver_restarts increment, no
+    restart-path update to driver_restarts_without_progress or driver.loaded_code,
+    no driver-restarted or driver-restart-unavailable event, no early run-lock
+    release, and no replace call).
     When 'restart' is decided:
       - verifies a held run lock exists (otherwise records driver-restart-unavailable and returns 'unavailable')
       - increments cumulative state['driver_restarts'] and updates state['driver_restarts_without_progress']
@@ -54345,6 +54350,9 @@ def restart_on_new_code_if_needed(
         sys.stderr.flush()
         save_state(run_dir, state)
         return decision
+
+    if decision != "restart":
+        raise ValueError(f"Unexpected restart decision: {decision!r}")
 
     # decision == "restart"
     lock = held_run_lock(run_dir)
