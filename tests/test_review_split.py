@@ -31,8 +31,31 @@ from agent_workflows import (
     coverage_record,
     review_split,
     runner_shared,
+    split_coverage,
 )
 from tests.record_builder import RecordBuilder
+
+
+def _covered_evidence(
+    orig_path: Path,
+    orig_id6: str,
+    *,
+    host: str = "oc",
+    mapping: tuple[tuple[str, str, str, str], ...] = (
+        ("E-01", "covered", "nchl01", "E-01"),
+    ),
+) -> split_coverage.SplitCoverageEvidence:
+    return split_coverage.SplitCoverageEvidence(
+        answer="covered",
+        original_id6=orig_id6,
+        original_digest=split_coverage.original_digest(
+            orig_path.read_text(encoding="utf-8")
+        ),
+        host=host,
+        detail="SPLIT: PRESERVES ORIGINAL",
+        quotes=(),
+        mapping=mapping,
+    )
 
 
 def _init_git_repo(repo_root: Path) -> None:
@@ -1036,6 +1059,7 @@ class ReviewSplitTransactionTests(unittest.TestCase):
                 [orch_path, child_path],
                 "norc01",
                 actor="tester/split",
+                coverage_evidence=_covered_evidence(fx["orig_path"], "orig01"),
             )
             self.assertEqual(res.orchestrator_id6, "norc01")
             self.assertEqual(res.child_id6s, ("nchl01",))
@@ -1178,6 +1202,7 @@ class ReviewSplitTransactionTests(unittest.TestCase):
                     "norc01",
                     actor="tester/split",
                     retire_fn=_failing_retire,
+                    coverage_evidence=_covered_evidence(fx["orig_path"], "orig01"),
                 )
 
             # Zero orphan files and partial superseded copy deleted.
@@ -1238,6 +1263,7 @@ class ReviewSplitTransactionTests(unittest.TestCase):
                         [orch_path, child_path],
                         "norc01",
                         actor="tester/split",
+                        coverage_evidence=_covered_evidence(fx["orig_path"], "orig01"),
                     )
 
             self.assertFalse(orch_path.exists())
@@ -1272,6 +1298,7 @@ class ReviewSplitTransactionTests(unittest.TestCase):
                     [orch_path, child_path],
                     "norc01",
                     actor="tester/split",
+                    coverage_evidence=_covered_evidence(fx["orig_path"], "orig01"),
                 )
 
             self.assertFalse(orch_path.exists())
@@ -1310,6 +1337,7 @@ class ReviewSplitTransactionTests(unittest.TestCase):
                     [orch_path, child_path],
                     "norc01",
                     actor="tester/split",
+                    coverage_evidence=_covered_evidence(fx["orig_path"], "orig01"),
                 )
 
             self.assertFalse(orch_path.exists())
@@ -1375,6 +1403,7 @@ class ReviewSplitTransactionTests(unittest.TestCase):
                     [orch_path, ch1_path, ch2_path],
                     "norc01",
                     actor="tester/split",
+                    coverage_evidence=_covered_evidence(fx["orig_path"], "orig01"),
                 )
             msg = str(exc_ctx.exception)
             self.assertIn("original prerequisite(s) not carried", msg)
@@ -1447,6 +1476,7 @@ class ReviewSplitTransactionTests(unittest.TestCase):
                 [orch_path, ch1_path, ch2_path],
                 "norc01",
                 actor="tester/split",
+                coverage_evidence=_covered_evidence(fx["orig_path"], "orig01"),
             )
             self.assertEqual(set(res.child_id6s), {"nchl01", "nchl02"})
 
@@ -1460,6 +1490,83 @@ class ReviewSplitTransactionTests(unittest.TestCase):
             )
             self.assertEqual(dep2_decl, "listed")
             self.assertEqual(dep2_edges[0]["raw"], "executed:preq01")
+
+    def test_apply_split_refuses_missing_mismatched_and_stale_coverage_evidence(
+        self,
+    ) -> None:
+        """Missing, mismatched-id6, and stale coverage evidence refuse and roll back cleanly."""
+        cases = ("missing", "mismatched_id6", "stale_digest")
+        for case_name in cases:
+            with tempfile.TemporaryDirectory(prefix=f"aw_split_cov_{case_name}_") as td:
+                fx = self._make_split_repo(td)
+                repo: Path = fx["repo"]
+                meta_dir = repo / ".aw" / "records" / "meta"
+                orig_path: Path = fx["orig_path"]
+                orig_log_before = (meta_dir / "orig01.jsonl").read_bytes()
+                dep1_log_before = (meta_dir / "dep001.jsonl").read_bytes()
+
+                orch_path, child_path = _build_valid_split_set(
+                    repo,
+                    new_set_id="revnew",
+                    orch_id6="norc01",
+                    child_id6="nchl01",
+                    child_deps="executed:preq01",
+                )
+
+                if case_name == "missing":
+                    ev: split_coverage.SplitCoverageEvidence | None = None
+                elif case_name == "mismatched_id6":
+                    ev = _covered_evidence(orig_path, "other1")
+                else:
+                    ev = _covered_evidence(orig_path, "orig01")
+                    orig_path.write_text(
+                        orig_path.read_text(encoding="utf-8")
+                        + "\n<!-- edited after judgment -->\n",
+                        encoding="utf-8",
+                    )
+
+                orig_bytes_before = orig_path.read_bytes()
+
+                with self.assertRaisesRegex(
+                    ValueError, "split coverage not established"
+                ):
+                    review_split.apply_split_graph_and_retire(
+                        repo,
+                        "orig01",
+                        "revnew",
+                        [orch_path, child_path],
+                        "norc01",
+                        actor="tester/split",
+                        coverage_evidence=ev,
+                    )
+
+                self.assertFalse(orch_path.exists(), case_name)
+                self.assertFalse(child_path.exists(), case_name)
+                self.assertFalse((meta_dir / "norc01.jsonl").exists(), case_name)
+                self.assertFalse((meta_dir / "nchl01.jsonl").exists(), case_name)
+                self.assertTrue(orig_path.is_file(), case_name)
+                self.assertEqual(orig_path.read_bytes(), orig_bytes_before, case_name)
+                self.assertEqual(
+                    (meta_dir / "orig01.jsonl").read_bytes(),
+                    orig_log_before,
+                    case_name,
+                )
+                self.assertEqual(
+                    (meta_dir / "dep001.jsonl").read_bytes(),
+                    dep1_log_before,
+                    case_name,
+                )
+
+                ctx = artifact_meta.legacy_context(repo)
+                artifact_meta.drop_scan_freshness()
+                restored = artifact_meta.read("orig01", project_context=ctx)
+                self.assertEqual(
+                    restored.fields.get("from_backlog"), "bkl001", case_name
+                )
+                self.assertEqual(restored.fields.get("from_spec"), "spc001", case_name)
+                self.assertEqual(
+                    restored.fields.get("blocks_release"), "next", case_name
+                )
 
 
 class ReviewSplitRunnerHookTests(unittest.TestCase):
@@ -1480,6 +1587,7 @@ class ReviewSplitRunnerHookTests(unittest.TestCase):
         initial_status: str = "to-review",
         split_handler: Any = None,
         r6_recommends_split: bool = True,
+        split_coverage_asker: Any = None,
     ) -> dict[str, Any]:
         run_dir = repo / ".aw" / "state" / "runs" / "test-split-run"
         (run_dir / "sessions").mkdir(parents=True, exist_ok=True)
@@ -1643,6 +1751,23 @@ class ReviewSplitRunnerHookTests(unittest.TestCase):
                 _write_log(lp, "ok")
             return 0, req.session_id, lp, ["scripted"]
 
+        effective_asker = split_coverage_asker
+        if effective_asker is None:
+
+            def _default_covered_asker(
+                _state: Any,
+                _prompt: str,
+                *,
+                original_part: str,
+                host: str,
+                repo: Any,
+                runner: Any = None,
+            ) -> tuple[str, str, tuple[str, ...]]:
+                del original_part, host, repo, runner
+                return ("covered", "SPLIT: PRESERVES ORIGINAL", ())
+
+            effective_asker = _default_covered_asker
+
         events: list[dict[str, Any]] = []
         rc, sid, log_p, _argv = runner_shared.run_review_sequence(
             prompt_path,
@@ -1663,6 +1788,7 @@ class ReviewSplitRunnerHookTests(unittest.TestCase):
             pal=runner_shared.Palette(False),
             attempt=attempt,
             spawn_followup=_spawn_followup,
+            split_coverage_asker=effective_asker,
         )
         return {
             "rc": rc,
@@ -2196,6 +2322,285 @@ class ReviewSplitRunnerHookTests(unittest.TestCase):
                     self.assertFalse(p.exists(), f"{host_name}: orphan {p}")
                 self.assertFalse((meta_dir / "norc07.jsonl").exists(), host_name)
                 self.assertFalse((meta_dir / "nchl07.jsonl").exists(), host_name)
+
+    def _assert_scripted_host_split_judge_case(
+        self,
+        *,
+        answer: str,
+        detail: str,
+        quotes: tuple[str, ...],
+    ) -> None:
+        """Run one split-coverage judge outcome across both oc and agy scripted hosts."""
+        for host_name, host_labels in self._HOSTS:
+            with tempfile.TemporaryDirectory(
+                prefix=f"aw_split_judge_{host_name}_{answer}_"
+            ) as td:
+                repo = Path(td)
+                _init_git_repo(repo)
+                rb = RecordBuilder(repo)
+                rb.release(
+                    id6="rel001",
+                    version="1.0.0",
+                    status="planned",
+                    summary="Next release",
+                    when="2026-12-08",
+                )
+                rb.backlog(
+                    id6="bkl001",
+                    slug="split-item",
+                    status="graduated",
+                    blocks_release="next",
+                    when="2026-12-08",
+                )
+                rb.spec(
+                    id6="spc001",
+                    slug="split-spec",
+                    status="approved",
+                    when="2026-12-08",
+                )
+                _create_plan_record(
+                    repo,
+                    id6="preq01",
+                    set_id="prereq",
+                    order=1,
+                    slug="prereq",
+                    status="to-review",
+                )
+                orig_path = _create_plan_record(
+                    repo,
+                    id6="orig08",
+                    set_id="origset",
+                    order=1,
+                    slug="big-plan",
+                    status="to-review",
+                    from_backlog="bkl001",
+                    from_spec="spc001",
+                    blocks_release="next",
+                    item_dependencies="executed:preq01",
+                )
+                _create_plan_record(
+                    repo,
+                    id6="dep001",
+                    set_id="downst",
+                    order=1,
+                    slug="dependent-plan",
+                    status="to-review",
+                    item_dependencies="executed:orig08",
+                )
+                _git_commit_all(repo, "seed repo for judge outcome test")
+
+                created_paths: list[Path] = []
+                pre_split_digest: dict[str, str] = {}
+
+                def _author_valid_set(work_root: Path, _req: Any) -> tuple[int, str]:
+                    target_orig = work_root / orig_path.relative_to(repo)
+                    pre_split_digest["full"] = split_coverage.original_digest(
+                        target_orig.read_text(encoding="utf-8")
+                    )
+                    orch, ch = _build_valid_split_set(
+                        work_root,
+                        new_set_id="revnew",
+                        orch_id6="norc08",
+                        child_id6="nchl08",
+                        child_deps="executed:preq01",
+                    )
+                    created_paths.extend([orch, ch])
+                    return 0, "Authored complete Set revnew.\nAW-SPLIT-SET: revnew"
+
+                def _stub_asker(
+                    _state: Any,
+                    _prompt: str,
+                    *,
+                    original_part: str,
+                    host: str,
+                    repo: Any,
+                    runner: Any = None,
+                    _ans: str = answer,
+                    _det: str = detail,
+                    _q: tuple[str, ...] = quotes,
+                ) -> tuple[str, str, tuple[str, ...]]:
+                    del original_part, host, repo, runner
+                    return (_ans, _det, _q)
+
+                res = self._run_scripted_review(
+                    repo,
+                    host_labels=host_labels,
+                    plan_path=orig_path,
+                    plan_id6="orig08",
+                    initial_status="to-review",
+                    split_handler=_author_valid_set,
+                    split_coverage_asker=_stub_asker,
+                )
+
+                label = f"{host_name}/{answer}"
+                self.assertEqual(res["rc"], 0, label)
+
+                judged_events = [
+                    e
+                    for e in res["events"]
+                    if e.get("event") == "review-split-coverage-judged"
+                ]
+                self.assertEqual(len(judged_events), 1, label)
+                self.assertEqual(judged_events[0]["answer"], answer, label)
+                self.assertEqual(
+                    judged_events[0]["original_digest"],
+                    pre_split_digest["full"],
+                    label,
+                )
+                self.assertEqual(
+                    judged_events[0]["mapping"],
+                    [["E-01", "covered", "nchl08", "E-01"]],
+                    label,
+                )
+                self.assertEqual(
+                    res["attempt"]["review_split_coverage"]["answer"],
+                    answer,
+                    label,
+                )
+
+                ctx = artifact_meta.legacy_context(repo)
+                artifact_meta.drop_scan_freshness()
+                meta_dir = repo / ".aw" / "records" / "meta"
+
+                if answer == "covered":
+                    self.assertEqual(
+                        res["attempt"].get("review_split_outcome"),
+                        "completed",
+                        label,
+                    )
+                    sup_path = (
+                        repo
+                        / ".aw"
+                        / "records"
+                        / "plans"
+                        / "superseded"
+                        / orig_path.name
+                    )
+                    self.assertTrue(sup_path.is_file(), label)
+                    self.assertFalse(orig_path.exists(), label)
+
+                    for nid in ("norc08", "nchl08"):
+                        nst = artifact_meta.read(nid, project_context=ctx)
+                        self.assertEqual(
+                            nst.fields.get("from_backlog"), "bkl001", label
+                        )
+                        self.assertEqual(nst.fields.get("from_spec"), "spc001", label)
+                        self.assertEqual(
+                            nst.fields.get("blocks_release"), "next", label
+                        )
+
+                    dep_st = artifact_meta.read("dep001", project_context=ctx)
+                    self.assertEqual(
+                        dep_st.fields.get("item_dependencies"),
+                        "executed:norc08",
+                        label,
+                    )
+
+                    # Durable coverage note recorded in new orchestrator's metadata log.
+                    orch_events = [
+                        artifact_meta.decode_line(ln)
+                        for ln in (meta_dir / "norc08.jsonl")
+                        .read_text(encoding="utf-8")
+                        .splitlines(keepends=True)
+                        if ln.strip()
+                    ]
+                    expected_note = (
+                        f"split coverage of orig08: covered by {host_name} judge; "
+                        f"obligation map in ## Split coverage; "
+                        f"original digest {pre_split_digest['full'][:12]}"
+                    )
+                    note_msgs = [
+                        ev.get("message")
+                        for ev in orch_events
+                        if ev.get("op") == "note"
+                    ]
+                    self.assertIn(expected_note, note_msgs, label)
+                    print(f"[{label}] orchestrator coverage note: {expected_note}")
+                else:
+                    self.assertEqual(
+                        res["attempt"].get("review_split_outcome"),
+                        "failed",
+                        label,
+                    )
+                    fail_events = [
+                        e
+                        for e in res["events"]
+                        if e.get("event") == "review-split-failed"
+                    ]
+                    self.assertEqual(len(fail_events), 1, label)
+                    self.assertEqual(
+                        fail_events[0]["coverage_mapping"],
+                        [["E-01", "covered", "nchl08", "E-01"]],
+                        label,
+                    )
+                    if answer == "uncovered":
+                        self.assertEqual(fail_events[0]["errors"], list(quotes), label)
+
+                    # Original preserved in pending/ with provenance, release gate, and deps intact.
+                    self.assertTrue(orig_path.is_file(), label)
+                    orig_st = artifact_meta.read("orig08", project_context=ctx)
+                    self.assertEqual(
+                        orig_st.fields.get("from_backlog"), "bkl001", label
+                    )
+                    self.assertEqual(orig_st.fields.get("from_spec"), "spc001", label)
+                    self.assertEqual(
+                        orig_st.fields.get("blocks_release"), "next", label
+                    )
+                    self.assertEqual(
+                        orig_st.fields.get("item_dependencies"),
+                        "executed:preq01",
+                        label,
+                    )
+
+                    # Dependent still names original.
+                    dep_st = artifact_meta.read("dep001", project_context=ctx)
+                    self.assertEqual(
+                        dep_st.fields.get("item_dependencies"),
+                        "executed:orig08",
+                        label,
+                    )
+
+                    # No new plan files or metadata logs survived rollback.
+                    for p in created_paths:
+                        self.assertFalse(p.exists(), f"{label}: orphan {p}")
+                    self.assertFalse((meta_dir / "norc08.jsonl").exists(), label)
+                    self.assertFalse((meta_dir / "nchl08.jsonl").exists(), label)
+
+    def test_scripted_host_split_coverage_judge_covered_across_oc_and_agy(
+        self,
+    ) -> None:
+        self._assert_scripted_host_split_judge_case(
+            answer="covered",
+            detail="SPLIT: PRESERVES ORIGINAL",
+            quotes=(),
+        )
+
+    def test_scripted_host_split_coverage_judge_uncovered_across_oc_and_agy(
+        self,
+    ) -> None:
+        self._assert_scripted_host_split_judge_case(
+            answer="uncovered",
+            detail="SPLIT: DROPS OBLIGATIONS\nQUOTE: Implement the planned change.",
+            quotes=("Implement the planned change.",),
+        )
+
+    def test_scripted_host_split_coverage_judge_unknown_across_oc_and_agy(
+        self,
+    ) -> None:
+        self._assert_scripted_host_split_judge_case(
+            answer="unknown",
+            detail="Unstructured reply without sentinel",
+            quotes=(),
+        )
+
+    def test_scripted_host_split_coverage_judge_could_not_ask_across_oc_and_agy(
+        self,
+    ) -> None:
+        self._assert_scripted_host_split_judge_case(
+            answer="could-not-ask",
+            detail="judge timed out after 180s",
+            quotes=(),
+        )
 
 
 if __name__ == "__main__":

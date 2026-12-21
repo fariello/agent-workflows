@@ -48,6 +48,7 @@ from agent_workflows import (
     orchestrator_readiness as readiness,
     review_split,
     runner_shared as rs,
+    split_coverage,
     status_set,
 )
 from tests.record_builder import RecordBuilder
@@ -408,6 +409,15 @@ def _setup_split_scenario(
         [rep_orch, rep_child],
         "29bum-zag71",
         actor="review-split",
+        coverage_evidence=split_coverage.SplitCoverageEvidence(
+            answer="covered",
+            original_id6="74tew-mob46",
+            original_digest=split_coverage.original_digest(
+                orig_ch3.read_text(encoding="utf-8")
+            ),
+            host="oc",
+            detail="SPLIT: PRESERVES ORIGINAL",
+        ),
     )
     superseded_path = repo / split_res.superseded_path
     assert superseded_path.is_file()

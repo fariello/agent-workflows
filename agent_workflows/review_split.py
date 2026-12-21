@@ -885,16 +885,23 @@ def apply_split_graph_and_retire(
     actor: str | Mapping[str, Any] = "review-split",
     retire_fn: Any = None,
     policy_override: Any = None,
+    coverage_evidence: _split_coverage.SplitCoverageEvidence | None = None,
 ) -> SplitApplyResult:
     """Atomically transfer provenance/gates/dependencies to the new Set and retire the original.
 
-    Verifies before Step A that every new child in `child_id6s` carries every non-self
-    prerequisite edge of the original plan with an exact `_edge_signature` match.
+    Requires current `covered` `coverage_evidence` bound to `original_id6` and the current
+    `original_plan_bytes` before Step A; raises `ValueError` (triggering full rollback) if
+    evidence is missing, non-covered, bound to another id6, or stale. Also verifies before
+    Step A that every new child in `child_id6s` carries every non-self prerequisite edge of
+    the original plan with an exact `_edge_signature` match. In Step A, bundles a durable
+    `note` event recording the split coverage judgment onto the new orchestrator's metadata
+    log in the same atomic `_meta.append` call as its `set` event.
     Snapshots every affected `.aw/records/meta/*.jsonl` log (including the original Set's
     orchestrator log and every affected dependent plan's log) and the original plan file
-    before any mutation. On any exception during prerequisite verification, graph transfer,
-    or retirement, restores every snapshot, deletes all newly created plan files, new meta
-    logs, and any partial `superseded/` copy, and calls `artifact_meta.drop_scan_freshness()`.
+    before any mutation. On any exception during coverage verification, prerequisite
+    verification, graph transfer, or retirement, restores every snapshot, deletes all newly
+    created plan files, new meta logs, and any partial `superseded/` copy, and calls
+    `artifact_meta.drop_scan_freshness()`.
     """
     root = Path(repo_root).resolve()
     meta_ctx = _meta_context(root)
@@ -955,6 +962,18 @@ def apply_split_graph_and_retire(
         superseded_plan_path = (
             records_root / "plans" / "superseded" / original_plan_path.name
         )
+
+        # Require current `covered` semantic coverage evidence before any graph mutation.
+        if coverage_evidence is None:
+            raise ValueError(
+                "split coverage not established: coverage evidence is required"
+            )
+        permitted, perm_reason = coverage_evidence.permits_retirement(
+            original_plan_bytes.decode("utf-8"),
+            expected_original_id6=original_id6,
+        )
+        if not permitted:
+            raise ValueError(f"split coverage not established: {perm_reason}")
 
         # Snapshot original Set's orchestrator log (status_set updates it when retiring a child).
         orig_set_id = str(
@@ -1068,12 +1087,28 @@ def apply_split_graph_and_retire(
                 transferred_fields[fld] = val
 
         # Step A: Copy provenance/release gates and set `split_from` on every new Set plan.
+        # Bundle the durable coverage note on the new orchestrator in the same atomic append.
         for nid in new_id6s:
             set_payload: dict[str, Any] = {"split_from": original_id6}
             set_payload.update(transferred_fields)
+            events_to_append: list[dict[str, Any]] = [
+                {"op": "set", "fields": set_payload}
+            ]
+            if nid == orchestrator_id6:
+                events_to_append.append(
+                    {
+                        "op": "note",
+                        "message": (
+                            f"split coverage of {original_id6}: covered by "
+                            f"{coverage_evidence.host or 'unknown'} judge; "
+                            f"obligation map in ## Split coverage; "
+                            f"original digest {coverage_evidence.original_digest[:12]}"
+                        ),
+                    }
+                )
             res = _meta.append(
                 nid,
-                [{"op": "set", "fields": set_payload}],
+                events_to_append,
                 project_context=meta_ctx,
                 actor=actor_dict,
                 message=f"split from {original_id6} into Set {new_set_id}",
