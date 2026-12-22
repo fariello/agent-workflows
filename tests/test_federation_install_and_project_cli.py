@@ -794,8 +794,8 @@ def test_project_peers_local_binding_sibling_ambiguous_ahead_and_public_redactio
             federation_name="dup-peer",
         )
 
-    # 4. Main consumer repo declaring all four peers (including a broken local pin whose reason carries an absolute path)
-    broken_pin_path = str(tmp_path / "does-not-exist-secret-dir")
+    # 4. Main consumer repo declaring all four peers (including a broken local pin with spaces whose reason carries an absolute path)
+    broken_pin_path = str(tmp_path / "does not exist secret dir" / "peer-checkout")
     consumer = _make_minimal_aw_project(
         workspace / "consumer",
         federation_block={
@@ -862,6 +862,8 @@ def test_project_peers_local_binding_sibling_ambiguous_ahead_and_public_redactio
         str(dup1),
         str(dup2),
         broken_pin_path,
+        "secret dir",
+        "peer-checkout",
         str(aw_home),
     ]
 
@@ -893,3 +895,17 @@ def test_project_peers_local_binding_sibling_ambiguous_ahead_and_public_redactio
             assert len(item_recs) == 4
             for r in item_recs:
                 assert "peer_root" not in r
+
+    # --public outside an AW project must also scrub absolute paths from refusal output
+    non_aw_dir = tmp_path / "non aw dir with spaces"
+    non_aw_dir.mkdir()
+    for extra_flags in ([], ["--json"], ["--agent"]):
+        rc, out, err = _run_cli(
+            ["project", "peers", "--dir", str(non_aw_dir), "--public", *extra_flags],
+            capsys,
+        )
+        assert rc == 2
+        _assert_no_absolute_paths(
+            out + err,
+            [str(tmp_path), str(non_aw_dir), "non aw dir with spaces"],
+        )

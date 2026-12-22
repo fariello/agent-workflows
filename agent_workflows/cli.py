@@ -18425,11 +18425,27 @@ def _run_project_peers(
         "project peers", repo_root, explicit_dir=bool(explicit_dir)
     )
     if not refusal.may_proceed:
+        refusal_known = [str(repo_root)]
+        if explicit_dir:
+            refusal_known.append(str(explicit_dir))
+        refusal_summary = refusal.summary or "no AW project found"
+        refusal_human = refusal.human_message or "no AW project found"
+        next_cmd = refusal.next_action_command or ""
+        if public_mode:
+            refusal_summary = (
+                _scrub_public_paths(refusal_summary, refusal_known)
+                or "no AW project found"
+            )
+            refusal_human = (
+                _scrub_public_paths(refusal_human, refusal_known)
+                or "no AW project found"
+            )
+            next_cmd = _scrub_public_paths(next_cmd, refusal_known) or ""
         if ctx.is_agent or ctx.is_json:
             next_acts = (
                 [
                     NextAction(
-                        command=refusal.next_action_command or "",
+                        command=next_cmd,
                         description=refusal.next_action_description or "",
                     )
                 ]
@@ -18440,13 +18456,13 @@ def _run_project_peers(
                 command="project peers",
                 status="cannot-run",
                 exit_code=2,
-                summary=refusal.summary or "no AW project found",
+                summary=refusal_summary,
                 next_actions=next_acts,
                 verified=False,
                 complete=False,
             )
             return get_renderer(ctx).emit(res, ctx)
-        sys.stderr.write((refusal.human_message or "no AW project found") + "\n")
+        sys.stderr.write(refusal_human + "\n")
         return 2
 
     aw_home, _ = config.get_aw_home()
@@ -18470,6 +18486,19 @@ def _run_project_peers(
         return 2
 
     known_paths: List[str] = [str(repo_root), str(aw_home)]
+    if explicit_dir:
+        known_paths.append(str(explicit_dir))
+    if public_mode:
+        try:
+            _, local_paths_map, _ = config.get_project_federation_value(
+                "federation.paths", repo_dir=repo_root
+            )
+            if isinstance(local_paths_map, dict):
+                for raw_local_path in local_paths_map.values():
+                    if isinstance(raw_local_path, str) and raw_local_path:
+                        known_paths.append(raw_local_path)
+        except config.ConfigError:
+            pass
     for peer_res in resolutions:
         if peer_res.peer_root is not None:
             known_paths.append(str(peer_res.peer_root))
