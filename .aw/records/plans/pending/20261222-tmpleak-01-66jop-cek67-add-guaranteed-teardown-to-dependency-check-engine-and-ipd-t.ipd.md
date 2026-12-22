@@ -1,6 +1,6 @@
 ---
 id: 66jop-cek67
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/66jop-cek67.jsonl; use `aw show 66jop-cek67`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add guaranteed teardown to dependency, check-engine, and IPD tests
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Eliminate uncleaned temporary directories created by the seven highest-volume dependency-gate, dependency-check, check-engine, Implementation Plan Document (IPD) authoring and linting, plan-priority, and backlog test suites so pytest runs leave zero stray directories in `/tmp`. This plan is Order 01 of plan Set `tmpleak` (orchestrated by `10fet-voq47`) for backlog item `40puz-wod72`.
+Eliminate uncleaned temporary directories created by seven high-volume test suites so pytest runs leave zero stray directories in `/tmp` or the temporary-directory environment variable (`TMPDIR`). The seven suites cover dependency-gate, dependency-check, check-engine, Implementation Plan Document (IPD) authoring, IPD linting, plan-priority, and backlog tests. This plan is Order 01 of plan Set `tmpleak` (orchestrated by `10fet-voq47`) for backlog item `40puz-wod72`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -17,27 +17,27 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Add guaranteed teardown to dependency, check-engine, IPD, priority, and backlog tests
 
-- [ ] E-01 Add guaranteed temporary-directory teardown in `tests/test_ipd_dependency_statement_gate.py` and `tests/test_ipd_dependency_check.py`. In `tests/test_ipd_dependency_statement_gate.py`, register `self.addCleanup(shutil.rmtree, self.repo, True)` (or use `tempfile.TemporaryDirectory` with `addCleanup`) in `HookRefusalTests.setUp` (for `aw_depgate_*` from `_mkrepo`) and `InstallWriterTests.setUp` (for `aw_depgate_inst_*`), ensuring teardown runs even when `setUp` or a test raises. In `tests/test_ipd_dependency_check.py`, convert `_mkrepo` (`aw_depchk_*`) to a context manager (or wrap every `_mkrepo()` call across `EvaluatorRuleMatrixTests`, `CheckSurfaceTests`, `PhasedLintTests`, `GrandfatheringTests`, `FromSpecSchemaRecognitionTests`, and `FromSpecDanglingRuleTests`, including inside table-driven loops) so every directory is removed immediately after each row or test completes.
+- [ ] E-01 Add guaranteed temporary-directory teardown in `tests/test_ipd_dependency_statement_gate.py` and `tests/test_ipd_dependency_check.py`. In `tests/test_ipd_dependency_statement_gate.py`, update `_mkrepo` (`aw_depgate_*`) so a failure during `_init_git` or file creation removes the newly created directory before re-raising, and register `self.addCleanup(shutil.rmtree, self.repo, True)` (or use `tempfile.TemporaryDirectory` with `addCleanup`, importing `shutil` if needed) in `HookRefusalTests.setUp`. In `InstallWriterTests.setUp` (`aw_depgate_inst_*`), register `self.addCleanup(shutil.rmtree, self.repo, True)` immediately after `tempfile.mkdtemp(...)` and before `_init_git(self.repo)` so teardown runs even if `setUp` or a test raises. In `tests/test_ipd_dependency_check.py`, convert `_mkrepo` (`aw_depchk_*`) to a context manager backed by `tempfile.TemporaryDirectory` (importing `contextlib`, or wrapping every `_mkrepo()` call in `try...finally`) across all six caller classes (`EvaluatorRuleMatrixTests`, `CheckSurfaceTests`, `PhasedLintTests`, `GrandfatheringTests`, `FromSpecSchemaRecognitionTests`, and `FromSpecDanglingRuleTests`, including table-driven loops) so every directory is removed immediately after each row or test completes.
   - Depends on: none
   - Expected outcome: Running `tests/test_ipd_dependency_statement_gate.py` and `tests/test_ipd_dependency_check.py` passes with zero failures and leaves zero `aw_depgate_*`, `aw_depgate_inst_*`, or `aw_depchk_*` directories in `TMPDIR`.
   - Execution state: pending
 
-- [ ] E-02 Add guaranteed temporary-directory teardown for module-level `_tree` in `tests/test_check_engine.py`. Ensure every directory created by `tests/test_check_engine.py::_tree` (including calls inside loops across `self.NAMES`, `self.COLLISIONS`, `_identity_slot_normalization_tree`, and every class helper delegating to `_tree`) is cleaned up deterministically via a context manager, `try...finally` with `shutil.rmtree(..., ignore_errors=True)`, or `self.addCleanup`, while preserving every test assertion and table row.
+- [ ] E-02 Add guaranteed temporary-directory teardown for module-level `tests/test_check_engine.py::_tree`. Clean up every directory created by `_tree` deterministically via a context manager backed by `tempfile.TemporaryDirectory`, `try...finally` with `shutil.rmtree(..., ignore_errors=True)`, or `self.addCleanup` (and clean up on exception inside `_tree` if file materialization fails). Cover all 13 currently uncleaned direct call sites across `NameGrammarTests` (`self.NAMES` loop), `CollisionTests` (`self.COLLISIONS` loop), `LifecyclePlacementTests` (all five test methods, including its table loop), `Id6OutsideMetadataRegionTests._drift`, `EntryPointTests` (inside its loop), and `RetiredAndIgnoredScopeTests` (`RetiredAndIgnoredScopeTests._tree` and `test_ignored_directories_are_invisible_to_every_entry_point`). Keep `CollisionTests._identity_slot_normalization_tree` (which already registers `self.addCleanup(shutil.rmtree, root, True)`) compatible if `_tree`'s signature changes, leave `SetidLengthTests._tree` (which already uses `with tempfile.TemporaryDirectory()`) intact, and preserve every test assertion and table row.
   - Depends on: none
   - Expected outcome: Running `tests/test_check_engine.py` passes with zero failures and leaves zero `tmp*` directories in `TMPDIR`.
   - Execution state: pending
 
-- [ ] E-03 Add guaranteed temporary-directory teardown in `tests/test_ipd_authoring.py` and `tests/test_ipd_lint.py`. In `tests/test_ipd_authoring.py`, register `addCleanup(shutil.rmtree, self.tmp, True)` (or `TemporaryDirectory`) in `ScaffoldTests.setUp` and `SyncTests.setUp`, and wrap all three method-local `tempfile.mkdtemp()` calls in `AtomicWriteTests` and `AtomicWriteDelegatesToCoreTests` with `with tempfile.TemporaryDirectory()` or `addCleanup`. In `tests/test_ipd_lint.py`, wrap both `tempfile.mkdtemp()` calls in `ExitCodeTests` with `with tempfile.TemporaryDirectory()` or `addCleanup`.
+- [ ] E-03 Add guaranteed temporary-directory teardown in `tests/test_ipd_authoring.py` and `tests/test_ipd_lint.py`. In `tests/test_ipd_authoring.py`, register `self.addCleanup(shutil.rmtree, self.tmp, True)` (importing `shutil`) or use `tempfile.TemporaryDirectory` with `addCleanup` immediately after allocating `self.tmp` and before `_init_project` or `run_scaffold` in `ScaffoldTests.setUp` and `SyncTests.setUp`. Wrap all three method-local `tempfile.mkdtemp()` calls in `AtomicWriteTests` and `AtomicWriteDelegatesToCoreTests` with `with tempfile.TemporaryDirectory()` or `addCleanup`. In `tests/test_ipd_lint.py`, wrap both `tempfile.mkdtemp()` calls in `ExitCodeTests` (`test_all_exits_1_when_errors_present` and `test_all_exits_0_when_no_errors`) with `with tempfile.TemporaryDirectory()` or `addCleanup`.
   - Depends on: none
   - Expected outcome: Running `tests/test_ipd_authoring.py` and `tests/test_ipd_lint.py` passes with zero failures and leaves zero `tmp*` directories in `TMPDIR`.
   - Execution state: pending
 
-- [ ] E-04 Add guaranteed temporary-directory teardown in `tests/test_plan_priority_required.py` and `tests/test_backlog.py`. In `tests/test_plan_priority_required.py`, convert module-level `_repo` (called 15 times with `tempfile.mkdtemp()` and zero cleanup) to a context manager or register `addCleanup` at every call site so every temporary repository is deleted on both passing and failing exits. In `tests/test_backlog.py::BacklogVerbTests.test_one_call_vs_two_call_parity`, replace manual `tmp1 = tempfile.TemporaryDirectory()` / `tmp2 = tempfile.TemporaryDirectory()` and trailing `.cleanup()` calls with `with tempfile.TemporaryDirectory()` context managers so an assertion failure cannot skip cleanup.
+- [ ] E-04 Add guaranteed temporary-directory teardown in `tests/test_plan_priority_required.py` and `tests/test_backlog.py`. In `tests/test_plan_priority_required.py`, convert module-level `_repo` (called 15 times with `tempfile.mkdtemp()` and zero cleanup, including inside a loop in `ApprovalBackstopTests`) to a context manager backed by `tempfile.TemporaryDirectory` (or register `addCleanup` immediately at every call site with setup-failure cleanup inside `_repo`) so every temporary repository is deleted on both passing and failing exits. In `tests/test_backlog.py::BacklogVerbTests.test_one_call_vs_two_call_parity`, replace manual `tmp1 = tempfile.TemporaryDirectory()` and `tmp2 = tempfile.TemporaryDirectory()` plus trailing `.cleanup()` calls with `with tempfile.TemporaryDirectory()` context managers so an assertion failure cannot skip cleanup.
   - Depends on: none
   - Expected outcome: Running `tests/test_plan_priority_required.py` and `tests/test_backlog.py` passes with zero failures and leaves zero `tmp*` directories in `TMPDIR`.
   - Execution state: pending
 
-- [ ] E-05 Run all seven modified test modules under pytest in a fresh isolated `TMPDIR` (with `--basetemp` outside `TMPDIR`) to verify zero failures and zero surviving entries in `TMPDIR`, run bare `python3 -m pytest`, and commit all seven modified test files path-scoped via `aw commit 66jop-cek67 -- <paths>`.
+- [ ] E-05 Run all seven modified test modules under pytest in a fresh isolated `TMPDIR` (with `--basetemp` outside `TMPDIR`) and list `TMPDIR` (`ls -A`) to verify zero failures and zero surviving entries, then run bare `python3 -m pytest`, and finally commit all seven modified test files path-scoped via `aw commit 66jop-cek67 -- <paths>`.
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: All seven modules pass with zero failures, isolated `TMPDIR` contains zero entries after pytest exits, bare `python3 -m pytest` passes, and all edits are committed path-scoped via `aw commit`.
   - Execution state: pending
@@ -46,9 +46,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - Backlog item `40puz-wod72` recorded `/tmp` tmpfs hitting 100% inode exhaustion (`1,048,450 / 1,048,576` inodes) during `run-20261222T023343Z-432420`, with top named offenders `aw_depgate_*` (3,100 directories, 153,334 inodes) and `aw_depgate_inst_*` (1,790 directories, 50,357 inodes) from `tests/test_ipd_dependency_statement_gate.py`, `aw_depchk_*` (4,745 directories, 73,986 inodes) from `tests/test_ipd_dependency_check.py`, and 36,826 uncleaned `tmpXXXXXXXX` directories containing `.aw` (670,213 inodes).
 - `tests/test_ipd_dependency_statement_gate.py`, `tests/test_ipd_dependency_check.py`, `tests/test_ipd_authoring.py`, `tests/test_ipd_lint.py`, and `tests/test_plan_priority_required.py` currently have zero `rmtree`, `addCleanup`, or `tearDown` calls for their `tempfile.mkdtemp()` allocations.
-- `tests/test_check_engine.py::_tree` allocates `Path(tempfile.mkdtemp())` and returns it to table-driven loops (`self.NAMES`, `self.COLLISIONS`, and sibling classes) without removing the directory.
+- `tests/test_check_engine.py::_tree` allocates `Path(tempfile.mkdtemp())` and returns it without cleanup; 13 direct call sites across `NameGrammarTests`, `CollisionTests`, `LifecyclePlacementTests`, `Id6OutsideMetadataRegionTests._drift`, `EntryPointTests`, and `RetiredAndIgnoredScopeTests` never remove the directory (only `CollisionTests._identity_slot_normalization_tree` currently registers `self.addCleanup(shutil.rmtree, root, True)`).
 - `tests/test_backlog.py::BacklogVerbTests.test_one_call_vs_two_call_parity` allocates `tmp1` and `tmp2` via `tempfile.TemporaryDirectory()` without `with`, calling `.cleanup()` only at the end of the method.
-- `unittest.TestCase.addCleanup(shutil.rmtree, path, True)` runs even when `setUp` raises partway through, unlike `tearDown`.
+- `unittest.TestCase.addCleanup(shutil.rmtree, path, True)` runs even when `setUp` raises partway through, unlike `tearDown`, provided `addCleanup` is registered immediately after allocating `path` and before later setup steps. Restrict cleanup strictly to newly allocated temporary directories.
 - Keep all test assertions and table rows intact; do not delete or skip tests.
 
 ## Findings
@@ -63,20 +63,21 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ```mermaid
 flowchart TD
-    T1["E-01: test_ipd_dependency_statement_gate.py + test_ipd_dependency_check.py"] --> V["E-05: Isolated TMPDIR zero-leak check + bare pytest + aw commit"]
-    T2["E-02: test_check_engine.py::_tree"] --> V
-    T3["E-03: test_ipd_authoring.py + test_ipd_lint.py"] --> V
-    T4["E-04: test_plan_priority_required.py::_repo + test_backlog.py"] --> V
-    V --> C{"Leftover entries in TMPDIR == 0?"}
-    C -->|Yes| Done["Ready for finalize"]
+    T1["E-01: test_ipd_dependency_statement_gate.py + test_ipd_dependency_check.py"] --> Check["E-05: Isolated TMPDIR pytest run + ls -A check"]
+    T2["E-02: test_check_engine.py::_tree"] --> Check
+    T3["E-03: test_ipd_authoring.py + test_ipd_lint.py"] --> Check
+    T4["E-04: test_plan_priority_required.py::_repo + test_backlog.py"] --> Check
+    Check --> C{"Zero failures and zero entries in TMPDIR?"}
     C -->|No| Fix["Identify and fix remaining leak site"]
-    Fix --> V
+    Fix --> Check
+    C -->|Yes| Suite["E-05: Bare python3 -m pytest + aw commit 66jop-cek67"]
+    Suite --> Done["Ready for finalize"]
 ```
 
-1. **`tests/test_ipd_dependency_statement_gate.py` and `tests/test_ipd_dependency_check.py` (Remediation Risk: Low):** Register `addCleanup` in `HookRefusalTests.setUp` and `InstallWriterTests.setUp`, and convert `tests/test_ipd_dependency_check.py::_mkrepo` (or every caller loop) to guaranteed context-manager / `try...finally` teardown.
-2. **`tests/test_check_engine.py` (Remediation Risk: Low):** Ensure every temporary repo created by `_tree` is cleaned up deterministically via context manager, `try...finally`, or `addCleanup` across all call sites and table loops.
-3. **`tests/test_ipd_authoring.py` and `tests/test_ipd_lint.py` (Remediation Risk: Low):** Add guaranteed teardown (`addCleanup` or `with tempfile.TemporaryDirectory()`) to all seven uncleaned `tempfile.mkdtemp()` sites.
-4. **`tests/test_plan_priority_required.py` and `tests/test_backlog.py` (Remediation Risk: Low):** Convert `_repo` in `tests/test_plan_priority_required.py` to guaranteed teardown across all 15 call sites and convert `tmp1`/`tmp2` in `tests/test_backlog.py::BacklogVerbTests.test_one_call_vs_two_call_parity` to `with tempfile.TemporaryDirectory()`.
+1. **`tests/test_ipd_dependency_statement_gate.py` and `tests/test_ipd_dependency_check.py` (Remediation Risk: Low):** Ensure `_mkrepo` cleans up on partial setup failure, register `addCleanup` immediately after allocation in `HookRefusalTests.setUp` and `InstallWriterTests.setUp`, and convert `tests/test_ipd_dependency_check.py::_mkrepo` (or every caller loop) to guaranteed context-manager or `try...finally` teardown.
+2. **`tests/test_check_engine.py` (Remediation Risk: Low):** Ensure every temporary directory created by module-level `_tree` is cleaned up deterministically via context manager, `try...finally`, or `addCleanup` across all 13 uncleaned call sites while keeping `CollisionTests._identity_slot_normalization_tree` compatible and `SetidLengthTests._tree` intact.
+3. **`tests/test_ipd_authoring.py` and `tests/test_ipd_lint.py` (Remediation Risk: Low):** Add guaranteed teardown (`addCleanup` registered immediately after allocation, or `with tempfile.TemporaryDirectory()`) to all seven uncleaned `tempfile.mkdtemp()` sites.
+4. **`tests/test_plan_priority_required.py` and `tests/test_backlog.py` (Remediation Risk: Low):** Convert `_repo` in `tests/test_plan_priority_required.py` to guaranteed teardown across all 15 call sites and convert `tmp1` and `tmp2` in `tests/test_backlog.py::BacklogVerbTests.test_one_call_vs_two_call_parity` to `with tempfile.TemporaryDirectory()`.
 
 ## Deferred / out of scope (with reason)
 
@@ -94,7 +95,7 @@ flowchart TD
 
 ## Required tests / validation
 
-- Isolated-`TMPDIR` pytest execution of all seven modified modules (`tests/test_ipd_dependency_statement_gate.py`, `tests/test_ipd_dependency_check.py`, `tests/test_check_engine.py`, `tests/test_ipd_authoring.py`, `tests/test_ipd_lint.py`, `tests/test_plan_priority_required.py`, and `tests/test_backlog.py`) with `--basetemp` outside `TMPDIR`, confirming exit 0, zero failures, and zero leftover entries in `TMPDIR`.
+- Isolated-`TMPDIR` pytest execution of all seven modified modules (`tests/test_ipd_dependency_statement_gate.py`, `tests/test_ipd_dependency_check.py`, `tests/test_check_engine.py`, `tests/test_ipd_authoring.py`, `tests/test_ipd_lint.py`, `tests/test_plan_priority_required.py`, and `tests/test_backlog.py`) using `TMPDIR=<fresh-dir> python3 -m pytest --basetemp=<outside-dir> <modules>` followed by `ls -A <fresh-dir>`, confirming exit 0, zero failures, and zero leftover entries (including dotfiles) in `TMPDIR`.
 - Bare `python3 -m pytest` (no `-n0`, no extra `-q`, no `-p no:randomly`) confirming exit 0 and zero regressions.
 
 ## Spec / documentation sync
@@ -110,23 +111,23 @@ No open questions. Backlog `40puz-wod72` and the per-file audit establish every 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Paste actual command output from running `tests/test_ipd_dependency_statement_gate.py` and `tests/test_ipd_dependency_check.py` under pytest with a fresh `TMPDIR` (and `--basetemp` outside `TMPDIR`) followed by listing `TMPDIR`, confirming 0 failures and 0 leftover entries (`aw_depgate_*`, `aw_depgate_inst_*`, `aw_depchk_*`).
+  - Required evidence: Paste actual command output from running `TMPDIR=<fresh-dir> python3 -m pytest --basetemp=<outside-dir> tests/test_ipd_dependency_statement_gate.py tests/test_ipd_dependency_check.py` followed by `ls -A <fresh-dir>`, confirming exit 0, 0 failures, and 0 leftover entries (`aw_depgate_*`, `aw_depgate_inst_*`, `aw_depchk_*`).
   - Observed evidence:
   - Result: pending
 - [ ] V-02 validates E-02
-  - Required evidence: Paste actual command output from running `tests/test_check_engine.py` under pytest with a fresh `TMPDIR` (and `--basetemp` outside `TMPDIR`) followed by listing `TMPDIR`, confirming 0 failures and 0 leftover `tmp*` entries.
+  - Required evidence: Paste actual command output from running `TMPDIR=<fresh-dir> python3 -m pytest --basetemp=<outside-dir> tests/test_check_engine.py` followed by `ls -A <fresh-dir>`, confirming exit 0, 0 failures, and 0 leftover entries (`tmp*`).
   - Observed evidence:
   - Result: pending
 - [ ] V-03 validates E-03
-  - Required evidence: Paste actual command output from running `tests/test_ipd_authoring.py` and `tests/test_ipd_lint.py` under pytest with a fresh `TMPDIR` (and `--basetemp` outside `TMPDIR`) followed by listing `TMPDIR`, confirming 0 failures and 0 leftover `tmp*` entries.
+  - Required evidence: Paste actual command output from running `TMPDIR=<fresh-dir> python3 -m pytest --basetemp=<outside-dir> tests/test_ipd_authoring.py tests/test_ipd_lint.py` followed by `ls -A <fresh-dir>`, confirming exit 0, 0 failures, and 0 leftover entries (`tmp*`).
   - Observed evidence:
   - Result: pending
 - [ ] V-04 validates E-04
-  - Required evidence: Paste actual command output from running `tests/test_plan_priority_required.py` and `tests/test_backlog.py` under pytest with a fresh `TMPDIR` (and `--basetemp` outside `TMPDIR`) followed by listing `TMPDIR`, confirming 0 failures and 0 leftover `tmp*` entries.
+  - Required evidence: Paste actual command output from running `TMPDIR=<fresh-dir> python3 -m pytest --basetemp=<outside-dir> tests/test_plan_priority_required.py tests/test_backlog.py` followed by `ls -A <fresh-dir>`, confirming exit 0, 0 failures, and 0 leftover entries (`tmp*`).
   - Observed evidence:
   - Result: pending
 - [ ] V-05 validates E-05
-  - Required evidence: Paste actual outputs from (1) the combined isolated-`TMPDIR` pytest run of all seven modified modules and post-run `TMPDIR` listing showing 0 remaining entries, (2) bare `python3 -m pytest` exiting 0 with 0 failures, and (3) `git show --stat HEAD` confirming only the seven declared paths were committed via `aw commit 66jop-cek67`.
+  - Required evidence: Paste actual outputs from (1) the combined isolated-`TMPDIR` pytest run (`TMPDIR=<fresh-dir> python3 -m pytest --basetemp=<outside-dir>` over all seven modified modules) and post-run `ls -A <fresh-dir>` listing showing 0 remaining entries, (2) bare `python3 -m pytest` exiting 0 with 0 failures, and (3) `git show --stat HEAD` confirming only the seven declared paths were committed via `aw commit 66jop-cek67`.
   - Observed evidence:
   - Result: pending
 
