@@ -1780,6 +1780,19 @@ def test_soft_limitations_and_accept_limitations_rules(
         )
     assert exc_empty.value.exit_code == 2
 
+    # Fail-level leak inside --accept-limitations exits 2 leak-detected without mutating records
+    leaked_note = "see " + "/" + "Users" + "/alice/private/secret.txt"
+    with pytest.raises(synth_finalize.SynthFinalizeError) as exc_leak_note:
+        synth_finalize.run_finalize(
+            repo_co,
+            fx_co["run_id"],
+            accept_limitations=leaked_note,
+            by_human=True,
+            apply=True,
+        )
+    assert exc_leak_note.value.exit_code == 2
+    assert exc_leak_note.value.code == "leak-detected"
+
     res_co = synth_finalize.run_finalize(repo_co, fx_co["run_id"], apply=True)
     assert res_co.exit_code == 1
     assert res_co.state == "finalized-with-limitations"
@@ -2073,6 +2086,14 @@ def test_spec_finalize_flushes_matrix_promotes_attention_worktrees_and_commit(
         brief_item_before.attention_class == "active"
     ), f"expected active before finalize, got {brief_item_before}"
 
+    # Commit all pre-finalize tracked records (simulating aw synth spec --commit --apply)
+    # so finalize --commit must cleanly commit all pre-move deletions, moved <C>, journal.json, and receipt.json.
+    (repo / ".gitignore").write_text(
+        ".aw/state/\n.aw/records/runs/\n", encoding="utf-8"
+    )
+    _git(repo, "add", ".gitignore", ".aw/records")
+    _git(repo, "commit", "-q", "-m", "pre-finalize tracked records")
+
     # Create a lingering synth dispatch worktree directory + an unrelated dirty file
     wt_root = repo / ".aw" / "worktrees"
     wt_root.mkdir(parents=True, exist_ok=True)
@@ -2122,15 +2143,68 @@ def test_spec_finalize_flushes_matrix_promotes_attention_worktrees_and_commit(
     # 5. Dispatch worktree removed (AC-44c)
     assert not stale_wt.exists()
 
-    # 6. --commit committed ONLY finalize-touched tracked paths (never UNRELATED.txt or .aw/state/)
+    # 6. --commit committed ONLY finalize-touched tracked paths (including pre-move deletions,
+    #    <C>/journal.json, and <C>/receipt.json, never UNRELATED.txt, .aw/state/, or <run_dir>)
     assert res.data["commit"]["committed"] is True
     committed_files = _git(
         repo, "show", "--name-only", "--pretty=format:", "HEAD"
     ).splitlines()
     assert "UNRELATED.txt" not in committed_files
     assert not any(p.startswith(".aw/state/") for p in committed_files)
+    assert not any(p.startswith(".aw/records/runs/") for p in committed_files)
     assert any(fx["working_doc_id6"] in p for p in committed_files)
-    assert "UNRELATED.txt" in _git(repo, "status", "--porcelain")
+    assert any(p.endswith("/journal.json") for p in committed_files)
+    assert any(p.endswith("/receipt.json") for p in committed_files)
+    assert _git(repo, "status", "--porcelain").splitlines() == ["?? UNRELATED.txt"]
+
+
+def test_journal_resume_before_write_final_preserves_accept_limitations(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Crash after flush_matrix (before write_final_spec) preserves journaled --accept-limitations on resume."""
+    repo, commit = _init_repo(tmp_path, monkeypatch, name="resume-lim")
+    fx = _seed_spec_run(
+        repo,
+        commit,
+        set_id="reslim",
+        working_loop_outcome="capped-open",
+        open_material_findings=[
+            {
+                "id": "spec01.F09",
+                "severity": "high",
+                "class": "contract",
+                "evidence": "Retry cap unspecified.",
+            }
+        ],
+    )
+
+    class _CrashAfterFlush(RuntimeError):
+        pass
+
+    def _crash(step_key: str, _step: Dict[str, Any]) -> None:
+        if step_key.startswith("flush_matrix:"):
+            raise _CrashAfterFlush(step_key)
+
+    with pytest.raises(_CrashAfterFlush):
+        synth_finalize.run_finalize(
+            repo,
+            fx["run_id"],
+            accept_limitations="operator accepts F09 cap",
+            by_human=True,
+            apply=True,
+            on_step_complete=_crash,
+        )
+
+    # Resume without re-passing --accept-limitations: journal must restore both decision and note text
+    res = synth_finalize.run_finalize(repo, fx["run_id"], apply=True)
+    assert res.exit_code == 0
+    assert res.state == "finalized-clean"
+    assert res.data["auto_advance"] == "limitations"
+    spec_path = synth_finalize.resolve_record_path(repo, fx["working_doc_id6"])
+    assert spec_path is not None and "to-review" in spec_path.parts
+    text = spec_path.read_text(encoding="utf-8")
+    assert "## Known limitations" in text
+    assert "operator accepts F09 cap" in text
 
 
 def test_research_finalize_flush_caps_structure_completeness_and_refusals(

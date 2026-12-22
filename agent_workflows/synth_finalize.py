@@ -2285,11 +2285,9 @@ def _build_journal_steps(
     # 8. Record terminal run state in events.jsonl, state.json, and run.json
     _add(f"record_terminal_state:{run_id}", "record-terminal-state", run_id)
 
-    # 9. Optional path-scoped --commit (default off)
-    if commit:
-        _add(f"commit_finalized:{run_id}", "commit-finalized", run_id)
-
-    # 10. Final step: write receipt.json (mirrored to post-move <C>)
+    # 9. Final step: write receipt.json (mirrored to post-move <C>)
+    # Note: optional --commit runs immediately after the journal completes so both
+    # finalized <C>/journal.json and <C>/receipt.json are committed cleanly.
     _add(f"write_receipt:{run_id}", "write-receipt", run_id)
 
     return steps
@@ -2331,11 +2329,28 @@ def _run_research_set_outcome_owner(
         )
 
 
+def _check_text_for_leaks(repo_root: Path, text: str, location: str) -> None:
+    """Fail closed with ``leak-detected`` (exit 2) when ``text`` contains a fail-level leak."""
+    ruleset = _leak_sanitizer.build_ruleset(Path(repo_root), include_warn=False)
+    hits = [
+        f"{f.location} [{f.rule}]"
+        for f in _leak_sanitizer.scan_text(text, location, ruleset, include_warn=False)
+        if getattr(f, "severity", "fail") == "fail"
+    ]
+    if hits:
+        raise SynthFinalizeError(
+            "leak-detected",
+            f"fail-level leak finding(s) in {location}: {', '.join(hits[:5])}",
+            exit_code=2,
+            detail={"location": location, "findings": hits},
+        )
+
+
 def _run_research_promote_owner(
     repo_root: Path,
     id6: str,
     new_status: str,
-) -> Path:
+) -> Tuple[Path, List[str]]:
     repo = Path(repo_root)
     research_root = _research_contract.resolve_research_root(repo)
     move, err = _research_archive.plan_transition(research_root, id6, new_status)
@@ -2345,14 +2360,17 @@ def _run_research_promote_owner(
             f"aw research promote failed for {id6} -> {new_status}: {err}",
             exit_code=2,
         )
-    _research_archive.apply_moves(repo, research_root, [move])
-    return move.new_path
+    touched = _research_archive.apply_moves(repo, research_root, [move])
+    return move.new_path, list(touched)
 
 
 def _collect_finalize_commit_paths(
     repo_root: Path,
     run_doc: Mapping[str, Any],
     companion_dir: Optional[Path],
+    *,
+    run_dir: Optional[Path] = None,
+    extra_paths: Sequence[str] = (),
 ) -> List[str]:
     """Collect strictly finalize-touched tracked paths inside ``repo_root`` for ``--commit``."""
     repo = Path(repo_root).resolve()
@@ -2363,7 +2381,21 @@ def _collect_finalize_commit_paths(
     if not rec_root.is_relative_to(repo):
         return []
 
+    run_dir_prefix: Optional[str] = None
+    if run_dir is not None:
+        with contextlib.suppress(ValueError, OSError):
+            run_dir_prefix = (
+                Path(run_dir).resolve().relative_to(repo).as_posix().rstrip("/")
+            )
+
     paths: List[str] = []
+    for ep in extra_paths:
+        if isinstance(ep, str) and ep and not ep.startswith(".."):
+            with contextlib.suppress(ValueError, OSError):
+                ep_p = (repo / ep).resolve()
+                if ep_p.is_relative_to(repo):
+                    paths.append(ep_p.relative_to(repo).as_posix())
+
     record_ids: Set[str] = set()
     brief = run_doc.get("brief") if isinstance(run_doc.get("brief"), Mapping) else {}
     if brief.get("id6"):
@@ -2397,12 +2429,16 @@ def _collect_finalize_commit_paths(
                 with contextlib.suppress(ValueError, OSError):
                     paths.append(child.resolve().relative_to(repo).as_posix())
 
-    # Never include gitignored .aw/state/ paths
-    filtered = [
-        p
-        for p in dict.fromkeys(paths)
-        if not p.startswith(".aw/state/") and not p.startswith("..")
-    ]
+    # Never include gitignored .aw/state/ or <run_dir> paths
+    filtered: List[str] = []
+    for p in dict.fromkeys(paths):
+        if p.startswith(".aw/state/") or p.startswith(".."):
+            continue
+        if run_dir_prefix and (
+            p == run_dir_prefix or p.startswith(run_dir_prefix + "/")
+        ):
+            continue
+        filtered.append(p)
     return filtered
 
 
@@ -2410,8 +2446,17 @@ def _run_finalize_commit(
     repo_root: Path,
     run_doc: Mapping[str, Any],
     companion_dir: Optional[Path],
+    *,
+    run_dir: Optional[Path] = None,
+    extra_paths: Sequence[str] = (),
 ) -> Dict[str, Any]:
-    commit_paths = _collect_finalize_commit_paths(repo_root, run_doc, companion_dir)
+    commit_paths = _collect_finalize_commit_paths(
+        repo_root,
+        run_doc,
+        companion_dir,
+        run_dir=run_dir,
+        extra_paths=extra_paths,
+    )
     if not commit_paths:
         return {"committed": False, "paths": [], "reason": "no-in-repo-tracked-paths"}
     set_id = str(run_doc.get("set_id") or "synth")
@@ -2566,8 +2611,14 @@ def _apply_followup_accept_limitations(
         )
 
     # Update ## Known limitations in spec body with human acceptance note
+    _check_text_for_leaks(repo, accept_limitations, "flag:accept-limitations")
     wpath = resolve_record_path(repo, working_doc_id6) if working_doc_id6 else None
+    followup_extra_paths: List[str] = []
     if wpath is not None and wpath.is_file():
+        with contextlib.suppress(ValueError, OSError):
+            followup_extra_paths.append(
+                wpath.resolve().relative_to(repo.resolve()).as_posix()
+            )
         ctx = _meta_context(repo)
         cur_st = (
             _artifact_meta.read(working_doc_id6, project_context=ctx).status or "draft"
@@ -2669,11 +2720,18 @@ def _apply_followup_accept_limitations(
         companion_dir=companion_dir,
         repo_root=repo,
     )
-    if commit:
-        updated_receipt["commit"] = _run_finalize_commit(repo, run_doc, companion_dir)
     _persist_receipt(run_dir, companion_dir, updated_receipt, repo_root=repo)
+    result_receipt = copy.deepcopy(updated_receipt)
+    if commit:
+        result_receipt["commit"] = _run_finalize_commit(
+            repo,
+            run_doc,
+            companion_dir,
+            run_dir=run_dir,
+            extra_paths=followup_extra_paths,
+        )
     return _result_from_receipt(
-        repo, updated_receipt, applied=True, idempotent_replay=False
+        repo, result_receipt, applied=True, idempotent_replay=False
     )
 
 
@@ -2734,6 +2792,7 @@ def run_finalize(
                 exit_code=2,
                 detail={"run_id": run_id},
             )
+        _check_text_for_leaks(repo, str(accept_limitations), "flag:accept-limitations")
 
     # Enforce per-run locking (R-85): preview checks lock without writing; apply acquires lock
     lock: Optional[_synth_state.RunLockHandle] = None
@@ -2933,6 +2992,41 @@ def run_finalize(
             )
             blocking_conditions = list(decision["blocking_conditions"])
 
+        # Build warnings list (including fixes-unverified if present)
+        warnings_list: List[str] = list(run_doc.get("warnings") or [])
+        for linfo in (run_doc.get("loops") or {}).values():
+            if (
+                isinstance(linfo, Mapping)
+                and linfo.get("outcome") == "capped-unverified"
+            ):
+                if "fixes-unverified" not in warnings_list:
+                    warnings_list.append("fixes-unverified")
+        warnings_list = list(dict.fromkeys(warnings_list))
+
+        # Restore persisted journal state BEFORE rendering ## Known limitations so crash
+        # re-entry before write_final_* produces the exact originally journaled body.
+        eff_accept_limitations = accept_limitations
+        r63_dict_for_receipt = r63.to_dict()
+        r64_dict_for_receipt = r64.to_dict() if r64 is not None else None
+        if resuming_journal and existing_journal is not None:
+            saved_dec = existing_journal.get("decision")
+            if isinstance(saved_dec, Mapping):
+                decision = dict(saved_dec)
+            if isinstance(existing_journal.get("blocking_conditions"), list):
+                blocking_conditions = [
+                    str(x) for x in existing_journal["blocking_conditions"]
+                ]
+            if isinstance(existing_journal.get("warnings"), list):
+                warnings_list = [str(x) for x in existing_journal["warnings"]]
+            if isinstance(existing_journal.get("r63"), Mapping):
+                r63_dict_for_receipt = dict(existing_journal["r63"])
+            if isinstance(existing_journal.get("r64"), Mapping):
+                r64_dict_for_receipt = dict(existing_journal["r64"])
+            if eff_accept_limitations is None and isinstance(
+                existing_journal.get("accept_limitations"), str
+            ):
+                eff_accept_limitations = existing_journal["accept_limitations"]
+
         # Stage ## Known limitations when applicable
         final_prepared_body = staged_with_provenance
         if decision.get("write_known_limitations"):
@@ -2952,7 +3046,7 @@ def run_finalize(
                 blocking_conditions=blocking_conditions,
                 open_material_findings=open_mat,
                 open_conflicts=open_confs,
-                accept_limitations_text=accept_limitations,
+                accept_limitations_text=eff_accept_limitations,
             )
             final_prepared_body = _upsert_l2_section(
                 final_prepared_body, _LIMITATIONS_HEADING, lim_md
@@ -2964,20 +3058,9 @@ def run_finalize(
             run_doc,
             classification=classification,
             decision=decision,
-            accept_limitations=accept_limitations,
+            accept_limitations=eff_accept_limitations,
             commit=commit,
         )
-
-        # Build warnings list (including fixes-unverified if present)
-        warnings_list: List[str] = list(run_doc.get("warnings") or [])
-        for linfo in (run_doc.get("loops") or {}).values():
-            if (
-                isinstance(linfo, Mapping)
-                and linfo.get("outcome") == "capped-unverified"
-            ):
-                if "fixes-unverified" not in warnings_list:
-                    warnings_list.append("fixes-unverified")
-        warnings_list = list(dict.fromkeys(warnings_list))
 
         # 5. Preview mode (apply=False): zero mutations, return planned journal & verdict
         if not apply:
@@ -3029,22 +3112,8 @@ def run_finalize(
             )
 
         # 6. Apply mode: initialize or resume crash-safe journal.json
-        r63_dict_for_receipt = r63.to_dict()
-        r64_dict_for_receipt = r64.to_dict() if r64 is not None else None
         if existing_journal is not None:
             journal = copy.deepcopy(existing_journal)
-            # Recover persisted decision and check snapshots from journal so resumed receipts match
-            saved_dec = journal.get("decision")
-            if isinstance(saved_dec, Mapping):
-                decision = dict(saved_dec)
-            if isinstance(journal.get("blocking_conditions"), list):
-                blocking_conditions = [str(x) for x in journal["blocking_conditions"]]
-            if isinstance(journal.get("warnings"), list):
-                warnings_list = [str(x) for x in journal["warnings"]]
-            if isinstance(journal.get("r63"), Mapping):
-                r63_dict_for_receipt = dict(journal["r63"])
-            if isinstance(journal.get("r64"), Mapping):
-                r64_dict_for_receipt = dict(journal["r64"])
         else:
             now_iso = _synth_state.utc_now_iso()
             journal = {
@@ -3056,6 +3125,7 @@ def run_finalize(
                 "decision": copy.deepcopy(decision),
                 "blocking_conditions": list(blocking_conditions),
                 "warnings": list(warnings_list),
+                "accept_limitations": eff_accept_limitations,
                 "r63": copy.deepcopy(r63_dict_for_receipt),
                 "r64": copy.deepcopy(r64_dict_for_receipt),
                 "steps": planned_steps,
@@ -3066,6 +3136,7 @@ def run_finalize(
         promoted_records: List[str] = []
         archived_records: List[str] = []
         removed_worktrees: List[str] = []
+        touched_commit_paths: List[str] = []
         commit_info: Optional[Dict[str, Any]] = None
         receipt_dict: Optional[Dict[str, Any]] = None
 
@@ -3074,6 +3145,10 @@ def run_finalize(
                 # Reconstruct summary lists from already-completed steps on resume
                 sres = step.get("result")
                 if isinstance(sres, Mapping):
+                    if isinstance(sres.get("touched_paths"), list):
+                        touched_commit_paths.extend(
+                            str(x) for x in sres["touched_paths"] if x
+                        )
                     if step.get("op") in (
                         "research-promote",
                         "research-promote-brief",
@@ -3183,13 +3258,20 @@ def run_finalize(
             elif op == "research-promote":
                 assert isinstance(target, str)
                 new_status = str(params.get("status") or "reference")
-                new_path = _run_research_promote_owner(repo, target, new_status)
+                new_path, touched = _run_research_promote_owner(
+                    repo, target, new_status
+                )
                 rel_new = _portable_record_rel_path(new_path, repo, rec_root)
                 promoted_records.append(rel_new)
+                touched_commit_paths.extend(touched)
                 if target in (run_doc.get("records") or {}):
                     run_doc["records"][target]["status"] = new_status
                     run_doc["records"][target]["path"] = rel_new
-                step_result = {"status": new_status, "new_path": rel_new}
+                step_result = {
+                    "status": new_status,
+                    "new_path": rel_new,
+                    "touched_paths": touched,
+                }
 
             elif op == "research-archive-rejected":
                 assert isinstance(target, str)
@@ -3200,9 +3282,10 @@ def run_finalize(
                     consumed_by=None,
                     clear_consumed=True,
                 )
-                new_path = _run_research_promote_owner(repo, target, "archive")
+                new_path, touched = _run_research_promote_owner(repo, target, "archive")
                 rel_new = _portable_record_rel_path(new_path, repo, rec_root)
                 archived_records.append(rel_new)
+                touched_commit_paths.extend(touched)
                 if target in (run_doc.get("records") or {}):
                     run_doc["records"][target]["status"] = "archive"
                     run_doc["records"][target]["outcome"] = "rejected"
@@ -3211,13 +3294,17 @@ def run_finalize(
                     "status": "archive",
                     "outcome": "rejected",
                     "new_path": rel_new,
+                    "touched_paths": touched,
                 }
 
             elif op == "research-promote-brief":
                 assert isinstance(target, str)
-                new_path = _run_research_promote_owner(repo, target, "reference")
+                new_path, touched = _run_research_promote_owner(
+                    repo, target, "reference"
+                )
                 rel_new = _portable_record_rel_path(new_path, repo, rec_root)
                 promoted_records.append(rel_new)
+                touched_commit_paths.extend(touched)
                 # Dynamically re-resolve <C> IMMEDIATELY after brief promotion moved it!
                 comp = _research_contract.companion_dir_for(new_path)
                 if isinstance(run_doc.get("brief"), dict):
@@ -3235,6 +3322,7 @@ def run_finalize(
                     "status": "reference",
                     "new_path": rel_new,
                     "companion_dir": _portable_record_rel_path(comp, repo, rec_root),
+                    "touched_paths": touched,
                 }
 
             elif op == "specs-note":
@@ -3253,6 +3341,12 @@ def run_finalize(
                         f"aw synth is forbidden from setting spec status {new_status!r} (37jip-mej96 R-62)",
                         exit_code=2,
                     )
+                wpath_before = resolve_record_path(repo, target)
+                old_rel = (
+                    _portable_record_rel_path(wpath_before, repo, rec_root)
+                    if wpath_before is not None
+                    else ""
+                )
                 msg = str(params.get("message") or f"synth finalize ({run_id})")
                 _synth_state.transition_working_spec(
                     repo, target, new_status, message=msg
@@ -3263,11 +3357,18 @@ def run_finalize(
                     if wpath_after is not None
                     else ""
                 )
+                spec_touched = [p for p in (old_rel, rel_after) if p]
+                touched_commit_paths.extend(spec_touched)
                 if target in (run_doc.get("records") or {}):
                     run_doc["records"][target]["status"] = new_status
                     if rel_after:
                         run_doc["records"][target]["path"] = rel_after
-                step_result = {"status": new_status, "new_path": rel_after}
+                step_result = {
+                    "status": new_status,
+                    "old_path": old_rel,
+                    "new_path": rel_after,
+                    "touched_paths": spec_touched,
+                }
 
             elif op == "cleanup-worktrees":
                 removed = _synth_dispatch.cleanup_run_worktrees(repo, run_id)
@@ -3356,7 +3457,13 @@ def run_finalize(
 
             elif op == "commit-finalized":
                 comp = resolve_brief_companion_dir(repo, run_doc)
-                commit_info = _run_finalize_commit(repo, run_doc, comp)
+                commit_info = _run_finalize_commit(
+                    repo,
+                    run_doc,
+                    comp,
+                    run_dir=run_dir,
+                    extra_paths=touched_commit_paths,
+                )
                 step_result = commit_info
 
             elif op == "write-receipt":
@@ -3468,8 +3575,21 @@ def run_finalize(
                 f"finalize completed journal for {run_id} without writing receipt.json",
                 exit_code=2,
             )
+        # Optional path-scoped --commit runs after journal + receipt are finalized on disk
+        # so pre-move tracked deletions, post-move records, <C>/journal.json, and <C>/receipt.json
+        # are all committed cleanly in one commit with zero leftover tracked churn.
+        result_receipt = copy.deepcopy(dict(final_receipt))
+        if commit and commit_info is None:
+            commit_info = _run_finalize_commit(
+                repo,
+                run_doc,
+                comp,
+                run_dir=run_dir,
+                extra_paths=touched_commit_paths,
+            )
+            result_receipt["commit"] = commit_info
         return _result_from_receipt(
-            repo, final_receipt, applied=True, idempotent_replay=False
+            repo, result_receipt, applied=True, idempotent_replay=False
         )
     finally:
         if lock is not None:
