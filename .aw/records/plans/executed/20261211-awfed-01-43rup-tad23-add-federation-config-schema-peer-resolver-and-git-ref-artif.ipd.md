@@ -1,6 +1,6 @@
 ---
 id: 43rup-tad23
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/43rup-tad23.jsonl; use `aw show 43rup-tad23`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add federation config schema, peer resolver, and git-ref artifact reader
