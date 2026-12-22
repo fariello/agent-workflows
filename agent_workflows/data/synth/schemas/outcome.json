@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "aw synth dispatch outcome envelope (outcome.json)",
+  "description": "Strict stage outcome envelope written by a participant inside its isolated outbox.",
+  "type": "object",
+  "required": [
+    "synth_outcome",
+    "run",
+    "dispatch",
+    "stage",
+    "input_digest",
+    "documents"
+  ],
+  "properties": {
+    "synth_outcome": {
+      "type": "integer",
+      "const": 1
+    },
+    "run": {
+      "type": "string",
+      "minLength": 1
+    },
+    "dispatch": {
+      "type": "string",
+      "minLength": 1
+    },
+    "stage": {
+      "type": "string",
+      "enum": [
+        "generate-spec",
+        "generate-research",
+        "review",
+        "revise",
+        "integrate-review",
+        "synthesize-spec",
+        "synthesize-research",
+        "verify"
+      ]
+    },
+    "input_digest": {
+      "type": "string",
+      "minLength": 1
+    },
+    "subject": {
+      "type": ["string", "null"]
+    },
+    "subject_revision": {
+      "type": ["integer", "null"],
+      "minimum": 0
+    },
+    "documents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "bytes", "sha256"],
+        "additionalProperties": false,
+        "properties": {
+          "path": {"type": "string", "minLength": 1},
+          "bytes": {"type": "integer", "minimum": 1},
+          "sha256": {"type": "string", "minLength": 64}
+        }
+      }
+    },
+    "findings": {
+      "type": ["array", "null"],
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "severity",
+          "class",
+          "affects",
+          "evidence",
+          "remedy",
+          "disposition"
+        ],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "severity": {
+            "type": "string",
+            "enum": ["low", "medium", "high", "blocker"]
+          },
+          "class": {
+            "type": "string",
+            "enum": [
+              "correctness",
+              "completeness",
+              "consistency",
+              "contract",
+              "security",
+              "feasibility",
+              "clarity",
+              "style"
+            ]
+          },
+          "affects": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"type": "string", "minLength": 1}
+          },
+          "evidence": {"type": "string", "minLength": 1},
+          "remedy": {"type": "string", "minLength": 1},
+          "disposition": {
+            "type": "string",
+            "enum": [
+              "open",
+              "fixed",
+              "rejected",
+              "deferred",
+              "duplicate",
+              "superseded"
+            ]
+          },
+          "history": {"type": "array"}
+        }
+      }
+    },
+    "dispositions": {
+      "type": ["array", "null"],
+      "items": {
+        "type": "object",
+        "required": ["id", "disposition"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "disposition": {
+            "type": "string",
+            "enum": ["fixed", "rejected", "deferred"]
+          },
+          "section": {"type": ["string", "null"]},
+          "rationale": {"type": ["string", "null"]},
+          "open_question_id": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "coverage": {
+      "type": ["object", "null"]
+    },
+    "matrix": {
+      "type": ["array", "null"]
+    },
+    "conflicts": {
+      "type": ["array", "null"]
+    },
+    "claims": {
+      "type": ["array", "null"]
+    },
+    "sources": {
+      "type": ["array", "null"]
+    },
+    "quality_objectives": {
+      "type": ["object", "array", "null"]
+    },
+    "citation_verdicts": {
+      "type": ["object", "array", "null"]
+    },
+    "notes": {
+      "type": ["string", "null"]
+    }
+  }
+}

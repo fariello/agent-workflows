@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "aw synth companion research claims and sources ledger (claims.json)",
+  "description": "Per-candidate and merged claims, sources, corroboration origins, and confidence caps.",
+  "type": "object",
+  "required": [
+    "synth_schema",
+    "claims",
+    "sources"
+  ],
+  "properties": {
+    "synth_schema": {
+      "type": "integer",
+      "const": 1
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "as_of": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "type",
+          "confidence",
+          "impact"
+        ],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "text": {"type": "string", "minLength": 1},
+          "type": {
+            "type": "string",
+            "enum": ["fact", "inference", "recommendation"]
+          },
+          "sources": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1}
+          },
+          "supporting_sources": {
+            "type": "array"
+          },
+          "contradicting_sources": {
+            "type": "array"
+          },
+          "quotes": {
+            "type": "object"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": ["low", "medium", "high"]
+          },
+          "basis": {"type": "string"},
+          "impact": {
+            "type": "string",
+            "enum": ["high", "normal"]
+          },
+          "introduced_by": {"type": ["string", "null"]},
+          "introduced-by": {"type": ["string", "null"]},
+          "corroboration_count": {"type": "integer", "minimum": 0}
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "locator",
+          "title",
+          "publisher",
+          "published",
+          "accessed"
+        ],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "locator": {"type": "string", "minLength": 1},
+          "title": {"type": "string", "minLength": 1},
+          "publisher": {"type": "string", "minLength": 1},
+          "published": {"type": "string", "minLength": 1},
+          "accessed": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "origin": {"type": ["string", "null"]},
+          "verdict": {
+            "type": ["string", "null"],
+            "enum": ["verified", "unsupported", "inaccessible", "not-checked", null]
+          },
+          "after_as_of": {"type": "boolean"},
+          "tags": {
+            "type": "array",
+            "items": {"type": "string"}
+          }
+        }
+      }
+    },
+    "contradictions": {
+      "type": "array"
+    },
+    "capped_claims": {
+      "type": "array"
+    },
+    "last_checked_snapshot": {
+      "type": ["object", "null"]
+    }
+  }
+}

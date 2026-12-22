@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "aw synth companion publication journal (journal.json)",
+  "description": "Crash-safe ordered list of owner-verb finalization steps.",
+  "type": "object",
+  "required": [
+    "synth_schema",
+    "run_id",
+    "steps"
+  ],
+  "properties": {
+    "synth_schema": {
+      "type": "integer",
+      "const": 1
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["spec", "research"]
+    },
+    "created_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "updated_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["step_key"],
+        "properties": {
+          "step_key": {"type": "string", "minLength": 1},
+          "op": {"type": "string", "minLength": 1},
+          "target": {"type": ["string", "null"]},
+          "completed": {"type": "boolean"},
+          "completed_at": {"type": ["string", "null"]},
+          "result": {}
+        }
+      }
+    }
+  }
+}

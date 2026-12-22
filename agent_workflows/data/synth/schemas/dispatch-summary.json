@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "aw synth companion dispatch summary (dispatches/d<NNN>.json)",
+  "description": "Privacy-safe dispatch provenance summary mirrored into the brief companion (never includes session IDs).",
+  "type": "object",
+  "required": [
+    "synth_schema",
+    "dispatch_id",
+    "stage",
+    "participant",
+    "status"
+  ],
+  "properties": {
+    "synth_schema": {
+      "type": "integer",
+      "const": 1
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "dispatch_id": {
+      "type": "string",
+      "pattern": "^d\\d{3,}$"
+    },
+    "stage": {
+      "type": "string",
+      "enum": [
+        "generate-spec",
+        "generate-research",
+        "review",
+        "revise",
+        "integrate-review",
+        "synthesize-spec",
+        "synthesize-research",
+        "verify"
+      ]
+    },
+    "participant": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "type": "string",
+      "minLength": 1
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "argv": {
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "exit_code": {
+      "type": ["integer", "null"]
+    },
+    "timings": {
+      "type": "object",
+      "properties": {
+        "queue_wait_s": {"type": "number", "minimum": 0},
+        "dispatch_s": {"type": "number", "minimum": 0},
+        "validation_s": {"type": "number", "minimum": 0}
+      }
+    },
+    "queue_wait_s": {"type": "number", "minimum": 0},
+    "dispatch_s": {"type": "number", "minimum": 0},
+    "validation_s": {"type": "number", "minimum": 0},
+    "observed": {
+      "type": ["object", "null"]
+    },
+    "identity_class": {
+      "type": ["string", "null"],
+      "enum": ["confirmed", "echoed", "unobservable", "mismatch", null]
+    },
+    "isolation": {
+      "type": ["string", "null"],
+      "enum": ["enforced", "instruction-only", null]
+    },
+    "failure_class": {
+      "type": ["string", "null"],
+      "enum": [
+        "spawn-failure",
+        "nonzero-exit",
+        "timeout",
+        "stall",
+        "truncated",
+        "malformed",
+        "provenance-invalid",
+        "host-auth",
+        "host-rate-limit",
+        "identity-mismatch",
+        "leak-detected",
+        null
+      ]
+    },
+    "tokens": {},
+    "cost": {},
+    "raw_log_sha256": {
+      "type": ["string", "null"]
+    },
+    "prompt_path": {
+      "type": ["string", "null"]
+    },
+    "prompt_sha256": {
+      "type": ["string", "null"]
+    },
+    "input_digest": {
+      "type": ["string", "null"]
+    },
+    "id6": {
+      "type": ["string", "null"]
+    },
+    "warnings": {
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "unprocessed_obligations": {
+      "type": "array",
+      "items": {"type": "string"}
+    }
+  }
+}

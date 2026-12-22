@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "aw synth companion split unit index (units/<id6>-index.json)",
+  "description": "Manifest partitioning brief obligations across generation units for one split candidate.",
+  "type": "object",
+  "required": [
+    "synth_schema",
+    "doc_id6",
+    "units"
+  ],
+  "properties": {
+    "synth_schema": {
+      "type": "integer",
+      "const": 1
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "doc_id6": {
+      "type": "string",
+      "minLength": 1
+    },
+    "participant": {
+      "type": "string",
+      "minLength": 1
+    },
+    "assembled_sha256": {
+      "type": ["string", "null"]
+    },
+    "units": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["unit_id", "obligations"],
+        "properties": {
+          "unit_id": {
+            "type": "string",
+            "pattern": "^u\\d{2,}$"
+          },
+          "obligations": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^B-[1-9][0-9]*$"
+            }
+          },
+          "path": {"type": ["string", "null"]},
+          "sha256": {"type": ["string", "null"]},
+          "dispatch_id": {"type": ["string", "null"]},
+          "status": {"type": "string"},
+          "depends_on": {
+            "type": "array",
+            "items": {"type": "string"}
+          }
+        }
+      }
+    }
+  }
+}
