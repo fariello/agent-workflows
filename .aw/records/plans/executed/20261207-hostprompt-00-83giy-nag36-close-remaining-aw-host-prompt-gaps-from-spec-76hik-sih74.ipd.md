@@ -1,6 +1,6 @@
 ---
 id: 83giy-nag36
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/83giy-nag36.jsonl; use `aw show 83giy-nag36`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Close remaining aw host prompt gaps from spec 76hik-sih74
@@ -12,6 +12,9 @@ status: approved
 Coordinate backlog item `26wog-yab82` (`Build aw <host> prompt (--text/--file) one-shot verb from spec 76hik-sih74 1.3`) across three sequential child Implementation Plan Documents (IPDs) scoped strictly to the remaining gaps on current `main` (where `aw {oc,agy,kiro} prompt` and `aw prompt run` already ship): (1) adding the `--text <text>` flag with single-source mutual exclusion and tab completion across all three hosts (`79qed-xof87`), (2) enforcing a distinct non-run-and-verify exit code (`EXIT_PROMPT_TRANSPORT_OK = 10`) and unverified transport-only contract while adapting internal callers (`23qup-qot76`), and (3) aligning `command_surface.py`, host prompt help text, `docs/cli-output-contract.md`, and the stale preamble snapshot of specification `76hik-sih74` (`32wub-tic83`).
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
