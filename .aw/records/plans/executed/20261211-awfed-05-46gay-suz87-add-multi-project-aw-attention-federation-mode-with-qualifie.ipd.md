@@ -1,6 +1,6 @@
 ---
 id: 46gay-suz87
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/46gay-suz87.jsonl; use `aw show 46gay-suz87`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add multi-project aw attention federation mode with qualified dependency depths
