@@ -7427,6 +7427,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Blocks-Release flag.",
     )
     p_set.add_argument(
+        "--from-spec",
+        dest="from_spec",
+        default=None,
+        help="Record the spec id6 this artifact graduated from or derives from; '-' clears it.",
+    )
+    p_set.add_argument(
         "--supersedes",
         dest="supersedes",
         default=None,
@@ -8675,12 +8681,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_agyp_add = agy_profile_sub.add_parser(
         "add",
         parents=[common],
-        help="Create an Antigravity profile (NAME --model <model>).",
+        help="Create an Antigravity profile (NAME --model <model> [--variant <level>]).",
         description=(
             "Create a named Antigravity profile by supplying NAME and --model (pass --dry-run to preview). "
-            "Optionally configure --validate or --no-validate. An existing name is never silently "
-            "overwritten; pass --replace to overwrite it. Note that Antigravity profiles do not "
-            "support variant or agent."
+            "Optionally configure --variant (low|medium|high|xhigh|max) and --validate or --no-validate. "
+            "An existing name is never silently overwritten; pass --replace to overwrite it. Note that "
+            "Antigravity profiles do not support agent."
         ),
     )
     p_agyp_add.set_defaults(profile_runner="agy")
@@ -8691,7 +8697,11 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     )
     p_agyp_add.add_argument(
         "--model",
-        help="Exact provider/model identifier (required).",
+        help="Exact model identifier (required).",
+    )
+    p_agyp_add.add_argument(
+        "--variant",
+        help="Antigravity reasoning effort variant (low|medium|high|xhigh|max). Omit for the host default.",
     )
     p_agyp_add.add_argument(
         "--validate",
@@ -10448,6 +10458,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Mnemonic set id (default: derived from --slug or --title).",
     )
     p_specs_new.add_argument(
+        "--order",
+        type=int,
+        default=None,
+        help="Order number within the Set (0-999; default: 1).",
+    )
+    p_specs_new.add_argument(
         "--slug",
         default=None,
         help="Short descriptive kebab slug (default: derived from --title).",
@@ -10575,6 +10591,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=None,
         help="Link this spec to one or more backlog items it graduated from "
         "(one ID or comma-separated IDs); '-' clears it.",
+    )
+    p_specs_set.add_argument(
+        "--from-spec",
+        dest="from_spec",
+        default=None,
+        help="Record the spec id6 this spec derives from; '-' clears it.",
     )
     p_specs_set.add_argument(
         "--by-human",

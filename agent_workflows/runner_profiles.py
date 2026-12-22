@@ -451,6 +451,10 @@ FLAT_MODEL_RE = re.compile(
 #: Variant / agent: one bounded token from the same narrow class, no separators.
 FIELD_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,%d}$" % (MAX_FIELD_LEN - 1))
 
+#: Closed Antigravity (`agy`) reasoning-effort variant vocabulary (`37jip-mej96` R-11).
+#: Enforced identically on stored profiles (`parse_profile`) and explicit flags (`resolve`).
+AGY_VARIANTS: Tuple[str, ...] = ("low", "medium", "high", "xhigh", "max")
+
 
 class RunnerSpec(NamedTuple):
     """One registered runner (host), the launch fields it supports, and its verification posture.
@@ -484,9 +488,10 @@ class RunnerSpec(NamedTuple):
 #:
 #: * ``oc`` (OpenCode): accepts `--model`, `--variant` and `--agent` (`runners/oc.py` appends
 #:   exactly those three), and verification defaults OFF (`--validate` defaults False).
-#: * ``agy`` (Antigravity): accepts `--model` ONLY (`runners/agy.py` declares only `--model` for
-#:   profile launch), so `supports_variant`/`supports_agent`/`supports_effort` are False; and
-#:   verification defaults ON (`--no-verify` is `store_true`, so a bare run verifies).
+#: * ``agy`` (Antigravity): accepts `--model` (flat native IDs via `FLAT_MODEL_RE`) and
+#:   `--variant` (closed :data:`AGY_VARIANTS` vocabulary, per spec `37jip-mej96` R-11), does not
+#:   support `agent` or `effort`, and verification defaults ON (`--no-verify` is `store_true`, so
+#:   a bare run verifies).
 #: * ``kiro`` (Kiro CLI V3): accepts `--model`, `--agent`, and `--effort` (distinct from OpenCode
 #:   `variant`, per spec `72zaw-gop28` D-5 / `36gad-muc32` OQ-01), does not support `variant`,
 #:   and verification defaults ON (fail-closed verification posture).
@@ -508,7 +513,7 @@ RUNNER_REGISTRY: Dict[str, RunnerSpec] = {
     "agy": RunnerSpec(
         name="agy",
         aliases=("antigravity",),
-        supports_variant=False,
+        supports_variant=True,
         supports_agent=False,
         supports_effort=False,
         validate_default=True,
@@ -959,6 +964,19 @@ def _validate_field(kind: str, value: Any) -> str:
     return value
 
 
+def _validate_variant(value: Any, *, runner: str) -> str:
+    """Validate a model variant token, enforcing :data:`AGY_VARIANTS` for ``agy``."""
+
+    token = _validate_field("variant", value)
+    canonical = canonical_runner(runner)
+    if canonical == "agy" and token not in AGY_VARIANTS:
+        allowed = ", ".join(AGY_VARIANTS)
+        raise ProfileSchemaError(
+            f"invalid variant {token!r} for runner 'agy'; expected one of: {allowed}"
+        )
+    return token
+
+
 def validate_execution_profile_name(value: Any) -> str:
     """Validate an execution-profile REQUEST against the closed vocabulary, or raise.
 
@@ -1043,7 +1061,7 @@ def parse_profile(name: str, raw: Any) -> LaunchProfile:
     model = validate_model(raw["model"], runner=runner)
     variant = raw.get("variant")
     if variant is not None:
-        variant = _validate_field("variant", variant)
+        variant = _validate_variant(variant, runner=runner)
         if not spec.supports_variant:
             raise ProfileSchemaError(
                 f"profile {name!r}: runner {runner!r} does not support a model variant"
@@ -1893,8 +1911,14 @@ def resolve(
         "model",
     )
     resolved_variant = pick(
-        _validate_field("variant", variant) if variant is not None else None,
-        applied.variant if applied is not None else None,
+        _validate_variant(variant, runner=resolved_runner)
+        if variant is not None
+        else None,
+        (
+            _validate_variant(applied.variant, runner=resolved_runner)
+            if applied is not None and applied.variant is not None
+            else None
+        ),
         "variant",
     )
     resolved_agent = pick(

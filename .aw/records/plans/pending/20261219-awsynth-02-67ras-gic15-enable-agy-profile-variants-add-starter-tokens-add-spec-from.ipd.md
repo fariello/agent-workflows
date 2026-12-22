@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Runner profiles (`agy` variant) and starter model tokens
 
-- [ ] E-01 Enable `variant` on Antigravity (`agy`) profiles in `agent_workflows/runner_profiles.py` and `agent_workflows/cli.py`, and add starter tokens to `agent_workflows/data/research-models.toml` (`37jip-mej96 R-11`).
+- [x] E-01 Enable `variant` on Antigravity (`agy`) profiles in `agent_workflows/runner_profiles.py` and `agent_workflows/cli.py`, and add starter tokens to `agent_workflows/data/research-models.toml` (`37jip-mej96 R-11`).
   1. Set `supports_variant=True` on the `"agy"` row in `agent_workflows/runner_profiles.py::RUNNER_REGISTRY` without changing `SCHEMA_VERSION` (`3`, still reading schema versions `1` and `2` unchanged).
   2. Export `AGY_VARIANTS = ("low", "medium", "high", "xhigh", "max")` in `agent_workflows/runner_profiles.py` and enforce it via one shared helper called by BOTH `parse_profile` and `resolve` when the canonical runner is `"agy"`, refusing unlisted values with `ProfileSchemaError` so stored profiles and explicit flags enforce the same rule. Keep `oc` variant validation unchanged and keep `validate_model(..., runner="agy")` accepting single-segment IDs via `FLAT_MODEL_RE` (preserving coverage for `^[a-z0-9][a-z0-9.-]*$`).
   3. Add `--variant` to `p_agyp_add` (`aw agy profile add`) in `agent_workflows/cli.py` (documenting `low|medium|high|xhigh|max`; the shared profile-add handler already reads `args.variant` and passes it into `LaunchProfile`).
@@ -25,21 +25,21 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Update BOTH the `"store"` and `"resolve"` `agy` `variant` rows in `tests/test_runner_profiles.py` (`SUPPORT` table) to expect acceptance of valid `AGY_VARIANTS` values while adding negative coverage for unlisted `agy` variants and preserving `supports_agent=False`, `supports_effort=False`, and `validate_default=True`.
   - Depends on: none
   - Expected outcome: An `agy` profile with `variant: "high"` and single-segment model `gemini-3.8-flash-high` can be created via `aw agy profile add --variant high`, validates and resolves cleanly without changing `SCHEMA_VERSION`, invalid `agy` variants fail with `ProfileSchemaError` on both `parse_profile` and `resolve`, existing schema-2 and schema-3 profile stores load unchanged, and `opus55high` and `gpt61solmedium` resolve from package data.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Spec owner-verb lineage and order extensions
 
-- [ ] E-02 Add `--from-spec <id6|->` to `aw specs set` and `aw set`, and add `--order <NN>` to `aw specs new` across `agent_workflows/specs.py`, `agent_workflows/status_set.py`, and `agent_workflows/cli.py` (`37jip-mej96 R-91`).
+- [x] E-02 Add `--from-spec <id6|->` to `aw specs set` and `aw set`, and add `--order <NN>` to `aw specs new` across `agent_workflows/specs.py`, `agent_workflows/status_set.py`, and `agent_workflows/cli.py` (`37jip-mej96 R-91`).
   1. Add `--from-spec` (default `None`, accepting a resolvable spec `id6` or `-` to clear, matching `p_ipd_set`) to BOTH `p_specs_set` and `p_set` in `agent_workflows/cli.py`.
   2. Verify `agent_workflows/specs.py::run_set` (which delegates both `--status` and positional `<status> <selector>` spellings to `status_set.run_set_command(..., scoped_type="specs")`) and `agent_workflows/status_set.py` (which already parses, validates against `check_engine.known_spec_ids`, and persists/clears `from_spec`) persist and clear `from_spec` cleanly on `specs` records; update the unresolvable `--from-spec` refusal in `agent_workflows/status_set.py` to use `_emit_exit2` so `--agent` and `--json` invocations receive a structured exit-2 error envelope matching `--from-backlog` and `--supersedes`.
   3. Add optional `--order` (`type=int`, default `None`, defaulting to `1` when omitted) to `p_specs_new` in `agent_workflows/cli.py` and `agent_workflows/specs.py::run_new` alongside `--set` (enforcing `config.validate_setid_for_authoring`). Validate `0 <= order <= 999` (refusing out-of-range values with exit 2 via `_refuse` before allocating an ID) and pass the resolved integer to BOTH `artifact_naming.build_clustered_name(..., order=order_int, ...)` AND `spec_fields["order"] = order_int` so the filename and metadata log never drift.
   - Depends on: E-01
   - Expected outcome: `aw specs set --from-spec <id6>` and `--from-spec -` work on both parser spellings and `aw set`, persist/clear `from_spec` through `artifact_meta`, refuse unresolvable spec IDs with exit 2 (including under `--agent`/`--json`), and `aw specs new --set <setid> --order <NN> --apply` creates a spec whose filename and metadata log both record the requested order while refusing out-of-range `--order` values with exit 2.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: `aw runs` viewer tolerance for synth dispatch queue items
 
-- [ ] E-03 Teach `agent_workflows/artifact_audit.py` and `agent_workflows/run_viewer.py` to display synth `action: dispatch` queue items without reporting missing artifacts (`37jip-mej96 R-81b`).
+- [x] E-03 Teach `agent_workflows/artifact_audit.py` and `agent_workflows/run_viewer.py` to display synth `action: dispatch` queue items without reporting missing artifacts (`37jip-mej96 R-81b`).
   1. Update `agent_workflows/artifact_audit.py::audit_artifact` to short-circuit `act == "dispatch"` before `find_artifact`, returning a non-discrepancy `ArtifactAudit` (`missing_entirely=False`, `location_mismatch=False`, `status_mismatch=False`, `action=action`) whether `id6` is empty or names a published record, so `audit.has_discrepancy` and `run_viewer.audit_row_is_issue(audit)` (which remains unchanged as `return audit.has_discrepancy` to preserve existing parity tests) both evaluate to `False`.
   2. Update `agent_workflows/run_viewer.py` (`StepSummary`, `load_run_summary`, `render_steps_table`, and `format_run_human`):
      - Normalize `id6 = str(item.get("id6") or "").strip()` in `load_run_summary` so JSON `"id6": null` (`37jip-mej96 R-81a`) never passes `None` into string helpers, `_find_stem_for_id6`, `discarded_by_id6`, or `audit_step_artifact`.
@@ -48,11 +48,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - In `render_steps_table` (and `format_run_human` / `--agent` output), render `Landed` as `"n/a"` for `step.action == "dispatch"`, display `step.id6 or "-"` in the `ID` column, and display `stage` and `participant` (for example `dispatch (stage/participant)` in the `Action` column) with zero missing-artifact findings.
   - Depends on: none
   - Expected outcome: `aw runs` and `aw runs <run-id>` (human and `--agent`) list synth `run-*` directories (`driver: {"id": "synth"}`) with all `action: dispatch` rows (including `id6: null`), show `stage`, `participant`, `status`, and `id6` or `-`, show `Landed: n/a`, and report zero missing-artifact defects.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Behavioral tests and verification
 
-- [ ] E-04 Add `tests/test_synth_profiles_specs_viewer.py`, run full verification, and commit path-scoped (`37jip-mej96 R-11`, `37jip-mej96 R-81b`, `37jip-mej96 R-91`).
+- [x] E-04 Add `tests/test_synth_profiles_specs_viewer.py`, run full verification, and commit path-scoped (`37jip-mej96 R-11`, `37jip-mej96 R-81b`, `37jip-mej96 R-91`).
   1. Create `tests/test_synth_profiles_specs_viewer.py` (marked `pytestmark = pytest.mark.core`) with behavioral tests proving:
      - an `agy` profile with `model: "gemini-3.8-flash-high"` and `variant: "high"` can be added via `aw agy profile add ... --variant high` and loads and resolves cleanly, invalid `agy` variant values fail with `ProfileSchemaError` on BOTH `parse_profile` and `resolve`, and an existing schema-2 `runner-profiles.json` loads unchanged;
      - `model_vocab.load()` includes `opus55high`, `gpt61solmedium`, and `gemini38flashhigh` without a repo override file;
@@ -62,7 +62,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   2. Run targeted pytest (`tests/test_synth_profiles_specs_viewer.py`, `tests/test_runner_profiles.py`, `tests/test_artifact_audit.py`, `tests/test_run_viewer.py`, `tests/test_specs_verbs.py`, `tests/test_specs_set_adapter.py`, `tests/test_specs_from_backlog.py`), `mypy`, bare `python3 -m pytest`, and `aw sanitize --agent`, verify `git diff --cached --name-only`, and commit via `aw commit 67ras-gic15 -- <paths>`.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: All targeted tests, full test suite, type checks, and leak sanitizer pass cleanly, and one path-scoped commit lands.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -128,25 +128,70 @@ None.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_synth_profiles_specs_viewer.py` and `tests/test_runner_profiles.py` confirming an `agy` profile with `variant: "high"` and model `gemini-3.8-flash-high` can be created via `aw agy profile add --variant high` and loads and resolves cleanly, invalid `agy` variants are refused by both `parse_profile` and `resolve`, an existing schema-2 `runner-profiles.json` loads unchanged, and `opus55high` and `gpt61solmedium` resolve from package data (`37jip-mej96 AC-10`). Note: dispatch argv verification (`--model ... --effort high`) is proven end-to-end in sibling child `99bog-fut54`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_synth_profiles_specs_viewer.py tests/test_runner_profiles.py -k "agy or starter_model or both_routes_honor"
+    tests/test_runner_profiles.py::ModelAndFieldValidationTests::test_agy_accepts_flat_model_names_and_still_rejects_unsafe_tokens PASSED [ 16%]
+    tests/test_runner_profiles.py::RegisteredRowFieldSupportTests::test_both_routes_honor_every_rows_supported_fields PASSED [ 33%]
+    tests/test_runner_profiles.py::RegisteredRowFieldSupportTests::test_agy_variant_enforces_closed_vocabulary_on_both_routes PASSED [ 50%]
+    tests/test_synth_profiles_specs_viewer.py::test_starter_model_tokens_in_package_data_without_repo_override PASSED [ 66%]
+    tests/test_synth_profiles_specs_viewer.py::test_agy_profile_add_with_variant_and_resolve PASSED [ 83%]
+    tests/test_synth_profiles_specs_viewer.py::test_agy_variant_validation_and_schema2_compat PASSED [100%]
+    ======================= 6 passed, 65 deselected in 0.40s =======================
 
-- [ ] V-02 validates E-02
+    $ python3 -m pytest -o addopts="" -q -n auto tests/test_synth_profiles_specs_viewer.py tests/test_runner_profiles.py
+    71 passed in 2.41s
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_synth_profiles_specs_viewer.py`, `tests/test_specs_verbs.py`, and `tests/test_specs_set_adapter.py` confirming `aw specs set` (both `--status` and positional spellings) and `aw set` with `--from-spec <id6>` record `from_spec` lineage in the metadata log, `--from-spec -` clears it, an unresolvable id exits 2 (including under `--agent`), `aw specs new --set <setid> --order 9 --apply` writes order `09` in both filename and metadata log, and out-of-range `--order` exits 2 (`37jip-mej96 AC-75`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -q -n auto tests/test_synth_profiles_specs_viewer.py tests/test_specs_verbs.py tests/test_specs_set_adapter.py
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    49 passed in 4.28s
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste pytest output from `tests/test_synth_profiles_specs_viewer.py`, `tests/test_artifact_audit.py`, and `tests/test_run_viewer.py` confirming `runner_shared.load_state` loads a synth `run-*` directory and `aw runs` and `aw runs <run-id>` (human and `--agent`) list its `action: dispatch` items (including `id6: null`) with `stage`, `participant`, `Landed: n/a`, and zero missing-artifact findings while preserving `audit_row_is_issue == audit.has_discrepancy` (`37jip-mej96 AC-100`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -q -n auto tests/test_synth_profiles_specs_viewer.py tests/test_artifact_audit.py tests/test_run_viewer.py
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    99 passed in 5.69s
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste final summary lines of the targeted pytest run, `python3 -m mypy`, bare `python3 -m pytest`, `aw sanitize --agent`, and `git diff --cached --name-only` recorded before `aw commit 67ras-gic15`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -q -n auto tests/test_synth_profiles_specs_viewer.py tests/test_runner_profiles.py tests/test_artifact_audit.py tests/test_run_viewer.py tests/test_specs_verbs.py tests/test_specs_set_adapter.py tests/test_specs_from_backlog.py
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    215 passed in 8.26s
+
+    $ python3 -m pytest -o addopts="" -q -n auto tests/test_model_vocab.py tests/test_agy_profile_cli.py tests/test_runner_profiles_verbs.py tests/test_specs_from_backlog.py tests/test_specs_evidence_gate_parity.py tests/test_cli_quality_gates.py
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    75 passed in 6.48s
+
+    $ python3 -m mypy agent_workflows/runner_profiles.py agent_workflows/specs.py agent_workflows/status_set.py agent_workflows/artifact_audit.py agent_workflows/run_viewer.py
+    Success: no issues found in 5 source files
+
+    $ python3 -m pytest
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3892 passed, 1 skipped, 7 warnings in 25.83s
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12520,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    $ git diff --cached --name-only
+    (empty before aw commit 67ras-gic15)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

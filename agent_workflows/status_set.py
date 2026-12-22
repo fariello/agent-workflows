@@ -3552,6 +3552,7 @@ _RETRY_FLAG_ALLOWLIST: tuple[tuple[str, str, bool], ...] = (
     ("main_checkout", "--main-checkout", True),
     ("local_inputs", "--local-inputs", True),
     ("from_backlog", "--from-backlog", True),
+    ("from_spec", "--from-spec", True),
     ("supersedes", "--supersedes", True),
     ("graduated_to", "--graduated-to", True),
     ("blocks_release", "--blocks-release", True),
@@ -4899,11 +4900,9 @@ def run_set_command(
 
         known = _ce.known_spec_ids(repo_root)
         if known and fs_val not in known:
-            term.status(
-                "fail",
-                f"aw set: unresolvable spec id '{fs_val}' (does not resolve to an existing spec)",
+            return _emit_exit2(
+                f"aw set: unresolvable spec id '{fs_val}' (does not resolve to an existing spec)"
             )
-            return 2
 
     br_val = _normalize_id_flag(
         getattr(args, "blocks_release", None), sentinels=("-", "next")

@@ -1753,6 +1753,26 @@ def audit_artifact(
     effective_type = canonical_queue_type or "plans"
     act = (action or "execute").strip().lower()
 
+    if act == "dispatch":
+        return _classified(
+            ArtifactAudit(
+                id6=id6,
+                stem=stem,
+                run_status=recorded,
+                missing_entirely=False,
+                location_mismatch=False,
+                status_mismatch=False,
+                is_live=is_live,
+                artifact_type=artifact_type,
+                action=action,
+                initial_status=initial_status,
+                expected_status=recorded,
+                type_conflict=False,
+            ),
+            evidence=evidence,
+            ending_head=ending_head,
+        )
+
     search_types = record_types
     if canonical_queue_type and canonical_queue_type in TYPE_PRECEDENCE:
         search_types = (

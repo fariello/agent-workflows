@@ -224,6 +224,9 @@ class StepSummary:
     # 51hum-haw53 E-01: preserve typed queue entry metadata
     artifact_type: str | None = None
     initial_status: str | None = None
+    # 67ras-gic15 E-03 (spec 37jip-mej96 R-81b): synth dispatch queue fields
+    stage: str | None = None
+    participant: str | None = None
     discarded_user_config_count: int = 0
     discarded_user_config_keys: list[str] = field(default_factory=list)
     discarded_user_config: list[dict[str, Any]] = field(default_factory=list)
@@ -1173,7 +1176,12 @@ def load_run_summary(run_dir: Path, repo_root: Path = Path(".")) -> RunSummary |
             driver_id = driver_info.get("id") if isinstance(driver_info, dict) else None
             if driver_id:
                 labels = host_labels_for_driver_id(driver_id)
-                driver_name = labels.product if labels is not None else driver_id
+                if labels is not None:
+                    driver_name = labels.product
+                elif driver_id == "synth":
+                    driver_name = "Synth"
+                else:
+                    driver_name = driver_id
             elif driver_path:
                 norm_driver_path = driver_path.replace("\\", "/")
                 driver_parts = tuple(p for p in norm_driver_path.split("/") if p)
@@ -1261,11 +1269,21 @@ def load_run_summary(run_dir: Path, repo_root: Path = Path(".")) -> RunSummary |
             sessions_index = _list_session_jsonl_files(run_dir)
             for idx, item in enumerate(queue, start=1):
                 pos = item.get("position", idx)
-                id6 = item.get("id6", "")
-                setid = item.get("setid", "")
+                id6 = str(item.get("id6") or "").strip()
+                setid = str(item.get("setid") or "").strip()
                 if setid:
                     set_set.add(setid)
-                action = item.get("action", "execute")
+                action = str(item.get("action") or "execute")
+                raw_stage = item.get("stage")
+                stage = (
+                    str(raw_stage).strip() or None if raw_stage is not None else None
+                )
+                raw_participant = item.get("participant")
+                participant = (
+                    str(raw_participant).strip() or None
+                    if raw_participant is not None
+                    else None
+                )
                 status = item.get("status", "queued")
                 # 51hum-haw53 E-01: preserve typed queue entry metadata
                 raw_atype = item.get("artifact_type")
@@ -1282,17 +1300,24 @@ def load_run_summary(run_dir: Path, repo_root: Path = Path(".")) -> RunSummary |
                     status = f"queued{PROJECTION_SUFFIX}"
                 counts[status] = counts.get(status, 0) + 1
 
-                cfg_file = item.get("configured_file", "")
+                cfg_file = str(item.get("configured_file") or "")
                 stem = ""
                 if cfg_file:
                     stem = _identity_stem(cfg_file)
-                if not stem or stem == id6:
-                    discovered = _find_stem_for_id6(repo_root, id6)
-                    stem = (
-                        discovered
-                        if discovered
-                        else (f"{setid}-{id6}" if setid else id6)
-                    )
+                if not stem or (id6 and stem == id6):
+                    discovered = _find_stem_for_id6(repo_root, id6) if id6 else None
+                    if discovered:
+                        stem = discovered
+                    elif id6:
+                        stem = f"{setid}-{id6}" if setid else id6
+                    elif stage and participant:
+                        stem = f"{stage}:{participant}"
+                    elif stage:
+                        stem = stage
+                    elif participant:
+                        stem = participant
+                    else:
+                        stem = f"{action}-{pos}"
 
                 v_status = item.get("verification_status")
                 attempts = item.get("attempts") or []
@@ -1391,7 +1416,7 @@ def load_run_summary(run_dir: Path, repo_root: Path = Path(".")) -> RunSummary |
                     else []
                 )
 
-                step_discarded = discarded_by_id6.get(id6, [])
+                step_discarded = discarded_by_id6.get(id6, []) if id6 else []
 
                 steps.append(
                     StepSummary(
@@ -1439,6 +1464,8 @@ def load_run_summary(run_dir: Path, repo_root: Path = Path(".")) -> RunSummary |
                         corroboration_reason=item_corr_reason,
                         artifact_type=step_atype,
                         initial_status=step_initial_status,
+                        stage=stage,
+                        participant=participant,
                         discarded_user_config_count=len(step_discarded),
                         discarded_user_config_keys=discarded_user_config_keys(
                             step_discarded
@@ -2572,7 +2599,9 @@ def render_steps_table(
 
         # Landed column derived from the plan's terminal directory on disk (statusvocab 63soc-tik61)
         l_verdict = landed_verdict(audit)
-        if step.action == "review":
+        if step.action == "dispatch":
+            l_verdict = "n/a"
+        elif step.action == "review":
             # A review lands when its commit merges to main; it never moves the plan to executed/.
             if step.review_integrated is True:
                 l_verdict = "yes"
@@ -2599,12 +2628,29 @@ def render_steps_table(
                 else "unknown"
             )
 
-        date, set_id, num, id6 = extract_identity_parts(
-            raw_str=step.stem,
-            id6=step.id6,
-            setid=step.setid,
-            path=step.configured_file,
-        )
+        if step.action == "dispatch" and not step.configured_file:
+            date, set_id, num, id6 = (
+                "-",
+                step.setid or "-",
+                "-",
+                step.id6 or "-",
+            )
+        else:
+            date, set_id, num, id6 = extract_identity_parts(
+                raw_str=step.stem,
+                id6=step.id6,
+                setid=step.setid,
+                path=step.configured_file,
+            )
+
+        action_disp = step.action
+        if step.action == "dispatch":
+            if step.stage and step.participant:
+                action_disp = f"dispatch ({step.stage}/{step.participant})"
+            elif step.stage:
+                action_disp = f"dispatch ({step.stage})"
+            elif step.participant:
+                action_disp = f"dispatch ({step.participant})"
 
         def _style_identity(val: str) -> str:
             if not getattr(term, "color", False):
@@ -2689,7 +2735,7 @@ def render_steps_table(
                     set_disp,
                     num_disp,
                     id6_disp,
-                    step.action,
+                    action_disp,
                     v_disp,
                     issue_disp,
                 ]
@@ -2703,7 +2749,7 @@ def render_steps_table(
                     set_disp,
                     num_disp,
                     id6_disp,
-                    step.action,
+                    action_disp,
                     att_disp,
                     elapsed_disp,
                     cost_disp,

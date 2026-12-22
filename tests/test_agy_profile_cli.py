@@ -238,8 +238,8 @@ class TestAgyProfileAddRefusals(AgyProfileCliTestBase):
         self.assertIn("already exists", err)
         self.assertEqual(self.store_path.read_bytes(), orig_bytes)
 
-    def test_04_refusal_variant_flag_rejected_by_argparse(self):
-        """--variant for agy is rejected by argparse (exit 2) and store is absent."""
+    def test_04_variant_flag_accepts_agy_variants_and_refuses_unlisted(self):
+        """Unlisted --variant for agy is refused (exit 2) leaving store absent; valid AGY_VARIANTS saves."""
         code, out, err = _run_cli(
             [
                 "agy",
@@ -249,13 +249,31 @@ class TestAgyProfileAddRefusals(AgyProfileCliTestBase):
                 "--model",
                 "google/gemini-3-pro",
                 "--variant",
-                "high",
+                "invalid-level",
                 "--yes",
             ]
         )
         self.assertEqual(code, 2)
-        self.assertIn("unrecognized arguments: --variant", err)
+        self.assertIn("agy", err)
         self.assertFalse(self.store_path.exists())
+
+        code, out, err = _run_cli(
+            [
+                "agy",
+                "profile",
+                "add",
+                "quiet",
+                "--model",
+                "gemini-3.8-flash-high",
+                "--variant",
+                "high",
+                "--yes",
+            ]
+        )
+        self.assertEqual(code, 0, f"stderr: {err}")
+        self.assertTrue(self.store_path.exists())
+        data = json.loads(self.store_path.read_text(encoding="utf-8"))
+        self.assertEqual(data["profiles"]["quiet"]["variant"], "high")
 
 
 class TestAgyProfileCrossNamespaceRefusals(AgyProfileCliTestBase):

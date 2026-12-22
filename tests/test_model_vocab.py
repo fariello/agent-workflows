@@ -44,6 +44,8 @@ EXPECTED_HEAD_MODELS = frozenset(
         "gpt56high",
         "gpt56medium",
         "gpt56solhigh",
+        "gpt61solmedium",
+        "opus55high",
         "reconciliation",
         "sonnet5",
         "sonnet5high",
@@ -122,7 +124,7 @@ class TestModelVocab(unittest.TestCase):
         models, norms = _mv.load(None)
         self.assertEqual(models, EXPECTED_HEAD_MODELS)
         self.assertEqual(norms, EXPECTED_HEAD_NORMALIZATIONS)
-        self.assertEqual(len(models), 13)
+        self.assertEqual(len(models), 15)
         self.assertEqual(len(norms), 22)
 
     def test_02_three_layer_additive_merge(self):

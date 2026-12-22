@@ -26,6 +26,7 @@ models = [
   # because the maintainer's own provenance labels carry it and dropping it would make two
   # distinguishable configurations collide on one name.
   "gpt56solhigh",
+  "gpt61solmedium",
   "gemini31pro",
   "gemini31prohigh",
   # Google's "Deep Think" variant of Gemini 3.1 Pro: a DISTINCT reasoning configuration,
@@ -35,6 +36,7 @@ models = [
   "gemini36flash",
   "gemini38flash",
   "gemini38flashhigh",
+  "opus55high",
   "sonnet5",
   "sonnet5high",
   "reconciliation",

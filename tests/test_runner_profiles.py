@@ -3762,11 +3762,10 @@ class RegisteredRowFieldSupportTests(unittest.TestCase):
             "store",
             "antigravity",
             "variant",
-            False,
-            "does not support",
-            "`agy` accepts `--model` ONLY (measured from its driver's argv and its parser), so a "
-            "stored profile carrying a variant is refused. This is what makes "
-            "`supports_variant=False` load-bearing rather than decorative",
+            True,
+            None,
+            "`agy` accepts `--model` and closed-vocabulary `--variant` (`AGY_VARIANTS`, per spec "
+            "`37jip-mej96` R-11), so a stored profile carrying a valid variant is accepted",
         ),
         (
             "a STORED agy profile carrying `agent`",
@@ -3775,7 +3774,7 @@ class RegisteredRowFieldSupportTests(unittest.TestCase):
             "agent",
             False,
             "does not support",
-            "the same for the second unsupported field, so the flags are read per field rather than "
+            "the same for the unsupported field, so the flags are read per field rather than "
             "one of them standing in for both",
         ),
         (
@@ -3783,11 +3782,10 @@ class RegisteredRowFieldSupportTests(unittest.TestCase):
             "resolve",
             "agy",
             "variant",
-            False,
-            "does not support a model variant",
-            "E-08'S RECORDED DECISION, and the reason `route` is a column: `resolve` must refuse "
-            "what `parse_profile` refuses. Accepting it would silently DROP a field the operator "
-            "typed, which is worse than refusing because nothing tells them it was ignored",
+            True,
+            None,
+            "`agy` supports `AGY_VARIANTS` on both store and resolve routes (`37jip-mej96` R-11), "
+            "so an explicit valid variant resolves cleanly",
         ),
         (
             "an EXPLICIT `--agent` for agy",
@@ -3897,6 +3895,39 @@ class RegisteredRowFieldSupportTests(unittest.TestCase):
             f"was written against the FIELD instead of the ROW and the supporting host is broken.\n"
             + "\n".join(wrong),
         )
+
+    def test_agy_variant_enforces_closed_vocabulary_on_both_routes(self):
+        """`agy` accepts every value in `AGY_VARIANTS` and refuses unlisted values on store and resolve."""
+        spec = RP.RUNNER_REGISTRY["agy"]
+        self.assertTrue(spec.supports_variant)
+        self.assertFalse(spec.supports_agent)
+        self.assertFalse(spec.supports_effort)
+        self.assertTrue(spec.validate_default)
+        self.assertEqual(RP.AGY_VARIANTS, ("low", "medium", "high", "xhigh", "max"))
+
+        for valid in RP.AGY_VARIANTS:
+            stored = RP.parse_profile(
+                "agy-var",
+                {"runner": "agy", "model": "gemini-3.8-flash-high", "variant": valid},
+            )
+            self.assertEqual(stored.variant, valid)
+            resolved = RP.resolve(RP.empty_config(), runner="agy", variant=valid)
+            self.assertEqual(resolved.variant, valid)
+
+        for invalid in ("turbo", "minimal", "HIGH", "ultra"):
+            with self.assertRaises(RP.ProfileSchemaError) as store_cm:
+                RP.parse_profile(
+                    "agy-bad",
+                    {
+                        "runner": "agy",
+                        "model": "gemini-3.8-flash-high",
+                        "variant": invalid,
+                    },
+                )
+            self.assertIn("agy", str(store_cm.exception))
+            with self.assertRaises(RP.ProfileSchemaError) as resolve_cm:
+                RP.resolve(RP.empty_config(), runner="agy", variant=invalid)
+            self.assertIn("agy", str(resolve_cm.exception))
 
 
 class NoSilentFallbackTests(unittest.TestCase):

@@ -1708,6 +1708,21 @@ def run_new(args) -> int:
         return _refuse(_set_err)
     explicit_set: Optional[str] = raw_set if raw_set else None
 
+    # Validate optional --order (default 1, bounds 0..999) before allocating (spec 37jip-mej96 R-91).
+    raw_order = getattr(args, "order", None)
+    if raw_order is None:
+        order_int = 1
+    elif isinstance(raw_order, bool) or not isinstance(raw_order, int):
+        return _refuse(
+            f"aw specs new: --order must be an integer between 0 and 999 (got {raw_order!r})"
+        )
+    elif raw_order < 0 or raw_order > 999:
+        return _refuse(
+            f"aw specs new: --order must be between 0 and 999 (got {raw_order})"
+        )
+    else:
+        order_int = raw_order
+
     slug = core.kebab_slug(slug_arg or title, 60, "spec")
 
     # E-01 (IPD 33coy-xiy45): Validate --date format and calendar validity before allocating.
@@ -1762,7 +1777,7 @@ def run_new(args) -> int:
         filename = _naming.build_clustered_name(
             date=date_compact,
             set_id=set_id,
-            order=1,
+            order=order_int,
             id6=allocated_id,
             slug=slug,
             artifact_type="spec",
@@ -1811,7 +1826,7 @@ def run_new(args) -> int:
             "status": "draft",
             "title": title,
             "set": set_id,
-            "order": 1,
+            "order": order_int,
             "author": "aw specs new",
         }
         if short_desc is not None:
