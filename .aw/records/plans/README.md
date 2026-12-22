@@ -415,6 +415,86 @@ only at finalize reconciliation. This spelling applies only to `.aw/records/` ar
 source paths, where literal entries keep the scope fence tight. See Section 4.5 of the IPD structure
 spec.
 
+## Cross-repository project federation
+
+A plan in one repository may depend on artifacts or Sets in declared sibling AW repositories without
+merging repositories into a monorepo or writing into peer repositories. Each repository keeps its
+own Sets, plans, scope fences, isolated lanes, and commits. First-version federation supports
+`records_backend: repository` projects only; unsupported backends (`companion`, `home`,
+`repository-untracked`) are refused by `aw install --name` and `aw config`, flagged by `aw check` as
+`federation-unsupported-backend:<backend>`, and resolve as `unavailable` with that reason when
+referenced as a peer (Decision D8(b)).
+
+### Project-qualified `Item-Dependencies` and Set targets
+
+Qualify a peer target by placing `<name>/` immediately after the condition:
+
+- Artifact targets: `executed:<name>/<id6>`, `exists:<type>:<name>/<id6>`, and
+  `state:<type>:<status>:<name>/<id6>`.
+- Set targets (resolved `OQ-02`): `executed:<name>/set/<setid>` (and local `executed:set/<setid>`),
+  satisfied when the Set's Order-00 orchestrator resides in `plans/executed/` at the peer integration
+  ref or when every child plan is executed if no orchestrator exists; and
+  `exists:set:<name>/set/<setid>` (and local `exists:set:set/<setid>`). `state:set:...` is rejected
+  as malformed.
+
+Every peer name `<name>` must be declared in tracked `.aw/config/project.json` under
+`federation.peers` (configured via `aw config add <peer> to federation.peers` or
+`aw config set federation.peers ...`). Manage edges with `aw ipd dependencies set`:
+
+- An edge naming an undeclared peer fails as `undeclared-peer` ALWAYS, even with `--allow-dangling`.
+- An edge naming a declared peer whose repository is absent on this machine is accepted under
+  `--allow-dangling`, reported as a warning in `aw check` and a visible advisory (exit `0`) in
+  `aw ipd lint`, and promoted to an error (exit `1`) when `--require-peers` is passed to `aw check`
+  or `aw ipd lint`.
+- Multiple distinct repositories matching one peer name fail as `ambiguous-peer` (remedy: pin one
+  checkout in machine-local `.aw/config/local.json` with
+  `aw config set federation.paths.<name> /abs/path`). Linked worktrees of one repository collapse
+  automatically and do not trigger `ambiguous-peer`.
+- Self-qualified edges (`<self>/<id6>`) are normalized to unqualified form by
+  `aw ipd dependencies set` and reported as a non-blocking warning by `aw check` and `aw ipd lint`
+  (Decision D9).
+
+### Read-only integration-ref authority (resolved `OQ-01`)
+
+Peer artifact state is always read through read-only git plumbing at the peer's integration ref,
+never from the peer's working tree and never by running `git fetch` (there is no `--fetch-peers`
+flag in v1). The integration ref resolves in four steps:
+
+1. Tracked `federation.ref` in the peer's `.aw/config/project.json`, when set.
+2. `origin/HEAD`, falling back to `origin/main` or `origin/master` when remote `origin` exists
+   (never silently falling back to local `main`; an unfetched `origin` yields `peer-ref-not-found`).
+3. The sole non-`origin` remote's `HEAD` when `origin` does not exist and one remote is configured.
+4. Local `refs/heads/main` or `refs/heads/master` when the peer has zero remotes.
+
+When a remote-tracking integration ref is behind local `main` or `master`, resolution attaches a
+read-only `local_ahead_hint` so operators see that local peer commits are not yet pushed or fetched.
+
+### Qualified orchestrator rows, `IPD-S408`, board, and runners
+
+Sets remain per repository (Decision D3). An orchestrator tracks a child plan in a declared peer by
+writing a qualified row (`- [ ] E-NN CONFIRM <name>/<id6> REACHED <status>`) and a matching
+qualified ID cell (`` `<name>/<id6>` ``) in `## Child IPDs`:
+
+- `IPD-S408` resolves qualified children through the federated resolver. An `unavailable` peer child
+  emits a visible `info` note (exit `0`) instead of `child-unauthored`; an `undeclared-peer` or
+  `ambiguous-peer` child fails closed.
+- The orchestrator coverage gate counts work assigned to qualified children declared in
+  `## Child IPDs`, matching the rule for local children.
+- `aw ipd board` and `aw ipd execute-set` display peer children read-only with their peer status and
+  never execute or open worktree lanes in a peer repository.
+- Across all host runners (`aw oc run`, `aw agy run`, `aw codex run`, and `aw kiro run`), preflight
+  fails closed on `undeclared-peer` and `ambiguous-peer` and prints a run-start report of qualified
+  dependencies with peer status, ref, commit hash, and `local_ahead_hint`. At dispatch, an
+  unavailable peer holds only dependent items as `peer-unavailable:<name>`. Orchestrator retirement
+  refuses with `peer-children-unfinished` or `peer-unavailable` until every qualified peer child
+  reaches its required status at the peer integration ref. Pass
+  `--allow-unavailable-peers '<why>'` (non-empty justification required; recorded in `aw runs`) to
+  release items held on unavailable peers for a single run without waiving `undeclared-peer` or
+  `ambiguous-peer`.
+
+For multi-project terminal usage (`aw install --name`, `aw project list`, `aw project peers`, and
+`aw attention --federation`), see `docs/cli-human-guide.md`.
+
 ## Execution contract in every plan's gate
 
 Every IPD's `Approval and execution gate` MUST carry an execution contract so the plan is safe to

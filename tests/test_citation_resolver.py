@@ -160,6 +160,22 @@ def test_markdown_heading_exact_and_ambiguous(tmp_path: Path) -> None:
 
 
 @pytest.mark.core
+def test_markdown_link_with_hyphenated_filename_not_matched_as_bare_heading(
+    tmp_path: Path,
+) -> None:
+    """Markdown links like `[label](cli-output-contract.md#slug)` must not match `output-contract.md#slug`."""
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    guide = docs / "guide.md"
+    guide.write_text(
+        "See [Contract](cli-output-contract.md#11-color-precedence) for details.\n",
+        encoding="utf-8",
+    )
+    results = citation_resolver.resolve_file(tmp_path, guide)
+    assert results == []
+
+
+@pytest.mark.core
 def test_quoted_text_unique_ambiguous_and_md18_escapes(tmp_path: Path) -> None:
     """V-01 / AC-13 / MD-18: `path` \"text\" with \\\" and \\\\ unescaping, unique vs ambiguous, line hint."""
     src = tmp_path / "src"

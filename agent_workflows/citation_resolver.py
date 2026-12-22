@@ -149,7 +149,7 @@ _SYMBOL_BARE_RE = re.compile(
 )
 _HEADING_BACKTICK_RE = re.compile(r"(?<!`)`([^`\s#]+)#([^`\n]+?)`(?!`)")
 _HEADING_BARE_RE = re.compile(
-    r"(?<!\]\()(?<![\w/`])"
+    r"(?<!\]\()(?<![\w/`-])"
     r"((?:\.{1,2}/|/|[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.(?:md|markdown))"
     r"#([A-Za-z0-9_.-]+)"
     r"(?![\w#])"

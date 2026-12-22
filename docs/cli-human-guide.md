@@ -125,6 +125,9 @@ in your own scripts for "the command could not run at all".
 | Preview converting legacy metadata records to v2 event logs | `aw migrate metadata --dry-run` |
 | Preview opt-in `id10` artifact ID enablement | `aw migrate artifact-ids` |
 | Preview migrating legacy Markdown open questions | `aw migrate questions` |
+| List all AW projects registered on this machine (or prune missing paths) | `aw project list [--prune]` |
+| Show declared federation peers, resolution source, and ref hash | `aw project peers [--public]` |
+| Scan the current project and declared federation peers read-only | `aw attention --federation [--projects a,b] [--public]` |
 
 For the full `aw migrate` command reference (including `--describe-*`, `--no-describe`, `aw install --migrate`, and the packaged-wheel boundary), see [Repository migrations (`aw migrate`)](migrate.md).
 
@@ -239,3 +242,152 @@ Pass `--include-terminal` only when you explicitly intend to append migrated
 events to terminal logs. Re-running the migration after applying is an
 idempotent no-op. For the other `aw migrate` subcommands, see
 [Repository migrations (`aw migrate`)](migrate.md).
+
+## Cross-repository project federation
+
+Project federation connects separate git repositories that each run their own
+agent-workflows (AW) project. Every repository keeps its own commits, plans,
+scope fences, and isolated lanes. Federation performs read-only queries against
+peer repositories and never writes to, fetches, stages, or commits in a peer.
+
+First-version federation supports only projects using `records_backend: repository`
+(Decision D8(b)). On unsupported backends (`companion`, `home`, or
+`repository-untracked`), `aw install --name` and `aw config` refuse to write a
+`federation` block, `aw check` reports a hand-written block as
+`federation-unsupported-backend:<backend>`, and peer resolution reports that
+peer as `unavailable` with reason `federation-unsupported-backend:<backend>`.
+
+### Registering projects and configuring federation
+
+- **Install registration:** `aw install` automatically registers each installed
+  or updated repository in `AW_HOME/config/registry.json` (idempotent). If
+  `AW_HOME` is unwritable, installation succeeds with a warning that names
+  `aw project attach` as the recovery command. Pass `--name <name>` to write a
+  tracked lowercase ASCII kebab-case `federation.name` in `.aw/config/project.json`
+  and record `federation_name` in the registry. Pass `--no-register` for scratch
+  installs that should skip registry updates.
+- **Federation configuration (`aw config`):** Manage tracked project settings
+  in `.aw/config/project.json` and machine-local path pins in untracked
+  `.aw/config/local.json`. Every `aw config` federation command accepts
+  `--dir DIR` to target another repository.
+  - `aw config get|set|unset federation.name [--dir DIR]` (required whenever a
+    `federation` block exists; never derived from directory names).
+  - `aw config get|set|unset federation.peers [--dir DIR]`, plus list verbs
+    `aw config add <peer> to federation.peers`,
+    `aw config remove <peer> from federation.peers` (alias `rm`), and
+    `aw config is <peer> in federation.peers`.
+  - `aw config get|set|unset federation.ref [--dir DIR]` (optional integration
+    git ref override for this repository when peers read it).
+  - `aw config get|set|unset federation.paths.<name> [--dir DIR]` (machine-local
+    absolute path pin stored in `.aw/config/local.json`).
+- **Inspecting projects and peers (`aw project`):**
+  - `aw project list [--prune]` lists every project registered in `AW_HOME`
+    with its `federation_name`, `project_id`, target paths, and path existence.
+    Pass `--prune` to remove entries whose target paths no longer exist on disk.
+  - `aw project peers [--dir DIR | --repo DIR] [--public]` resolves every
+    declared peer in `federation.peers` and prints its status (`resolved`,
+    `unavailable`, or `ambiguous-peer`), resolution source (`local-binding`,
+    `registry`, or `sibling-dir`), integration ref, commit hash, and any
+    `local_ahead_hint`. Pass `--public` to omit and redact all local absolute
+    filesystem paths.
+
+### Peer resolution and read-only integration-ref precedence
+
+A declared peer resolves through three tiers in order: (1) machine-local
+`.aw/config/local.json` `federation.paths.<name>` (`local-binding`), (2) the
+`AW_HOME` registry (`registry`, collapsing worktrees that share a git common
+directory and returning `ambiguous-peer` when multiple distinct repositories
+remain), and (3) a sibling directory named `<name>` (`sibling-dir`). Each
+candidate is accepted only when its own tracked `federation.name` matches
+through `resolve_project_context`.
+
+Peer artifact state is always read through read-only git plumbing at the peer's
+integration ref, never from the peer's working tree and never by running
+`git fetch` (there is no `--fetch-peers` flag in v1). The integration ref
+resolves in four steps (resolved `OQ-01`):
+
+1. Tracked `federation.ref` on the peer repository, when configured.
+2. `origin/HEAD`, falling back to `origin/main` or `origin/master` when an
+   `origin` remote exists (with no silent fallback to local `main`; an unfetched
+   `origin` yields `peer-ref-not-found`).
+3. The sole non-`origin` remote's `HEAD` when `origin` does not exist and
+   exactly one remote is configured.
+4. Local `refs/heads/main` or `refs/heads/master` when the peer has zero remotes.
+
+When a remote-tracking integration ref is behind the peer's local `main` or
+`master` branch, resolution reports a read-only `local_ahead_hint` so the
+operator knows local peer commits have not yet been pushed or fetched.
+
+### Project-qualified dependencies, orchestrators, and linting
+
+- **Edge grammar:** Qualify a peer target with `<name>/` after the condition:
+  `executed:<name>/<id6>`, `exists:<type>:<name>/<id6>`, and
+  `state:<type>:<status>:<name>/<id6>`. Set targets (resolved `OQ-02`) use
+  `executed:<name>/set/<setid>` (or local `executed:set/<setid>`) and
+  `exists:set:<name>/set/<setid>` (or local `exists:set:set/<setid>`);
+  `state:set:...` is rejected as malformed.
+- **Setting and validating edges:** `aw ipd dependencies set` validates qualified
+  edges through the shared federated resolver, normalizes self-qualified edges
+  (`<self>/<id6>`) to unqualified form, and accepts `unavailable` declared peers
+  only under `--allow-dangling` (never `undeclared-peer` or `ambiguous-peer`).
+  In `aw check` and `aw ipd lint`, `undeclared-peer` and `ambiguous-peer` are
+  always errors, self-qualification is a warning, and `unavailable` is a warning
+  (in `aw check`) or visible advisory with exit `0` (in `aw ipd lint`) unless
+  `--require-peers` promotes `unavailable` to an error (exit `1`).
+- **Orchestrator rows and Set views:** Orchestrators may declare qualified
+  `CONFIRM <name>/<id6> REACHED <status>` rows and `` `<name>/<id6>` `` cells
+  in `## Child IPDs`. Lint rule `IPD-S408` reports `unavailable` peer children
+  as visible `info` notes (exit `0`). `aw ipd board` and `aw ipd execute-set`
+  display peer children read-only with their peer status and never run peer
+  plans locally. See `.aw/records/plans/README.md` for the full plan-level
+  federation rules.
+
+### Multi-project attention (`aw attention --federation`)
+
+Run `aw attention --federation` (or its aliases `aw next`, `aw att`, `aw todo`)
+to scan the current project and its resolved peers read-only in one board:
+
+- `--federation`: scans the current project and all peers in `federation.peers`,
+  computes collision-safe `(project, id6)` dependency depths and cycles, and
+  lists unavailable peers in the header.
+- `--projects a,b`: scans a comma-separated subset of declared federation names
+  (implicitly enables `--federation`; exits `2` on any undeclared name).
+- `--check-peers`: includes resolved peers' contract violations in `--check`
+  gating (requires `--federation` or `--projects`; unavailable peers never fail
+  `--check`).
+- `--public`: scrubs all local absolute filesystem paths from text, JSON, and
+  `--agent` outputs.
+- `--format json`: adds `project` to each item and a top-level `peers` list
+  whose entries carry `name` (canonical key per resolved `OQ-03`), `status`,
+  `root_source`, `ref`, `commit`, `local_ahead_hint`, and `reason`.
+
+### Federated runners and `--allow-unavailable-peers`
+
+Host runners (`aw oc run`, `aw agy run`, `aw codex run`, and `aw kiro run`)
+share one federated preflight and gating implementation:
+
+- Preflight refuses `undeclared-peer` and `ambiguous-peer` before starting and
+  prints a run-start summary of each queued item's qualified peer dependencies
+  with peer status, resolved ref, commit hash, and `local_ahead_hint`.
+- An item waiting on an unavailable peer is held with reason
+  `peer-unavailable:<name>` while independent items continue; no peer repository
+  is ever modified.
+- An orchestrator with qualified peer child rows is refused retirement with
+  `peer-children-unfinished` or `peer-unavailable` until every peer child
+  reaches its required status at the peer integration ref.
+- Pass `--allow-unavailable-peers '<why>'` with a non-empty justification to
+  release items held on unavailable peers for that run (never waives
+  `undeclared-peer` or `ambiguous-peer`, and refuses an empty justification).
+  The recorded justification appears in `aw runs` across human, `--json`, and
+  `--agent` views.
+
+### Shell completion for federation
+
+Static federation subcommands (`aw project list`, `aw project peers`) and flags
+(`--name`, `--no-register`, `--prune`, `--public`, `--require-peers`,
+`--federation`, `--projects`, `--check-peers`, `--allow-unavailable-peers`) are
+auto-introspected across bash, zsh, and fish completions. Dynamic completion
+(`aw __complete`) also completes `aw config` federation keys
+(`federation.name`, `federation.peers`, `federation.ref`, and declared
+`federation.paths.<name>` keys) and `aw attention --projects` declared peer
+names.

@@ -1656,6 +1656,114 @@ def lane_candidates(repo_root: Optional[Path] = None) -> List[str]:
         return []
 
 
+def _effective_repo_root(
+    words: Sequence[str], cword: int, repo_root: Optional[Path]
+) -> Path:
+    """Resolve the repository root for dynamic completion, honoring an earlier ``--dir``/``--repo``."""
+    limit = min(cword, len(words))
+    idx = 1
+    while idx < limit:
+        tok = words[idx]
+        if tok in ("--dir", "--repo") and idx + 1 < limit:
+            val = words[idx + 1].strip()
+            if val:
+                return Path(val)
+            idx += 2
+            continue
+        if tok.startswith("--dir="):
+            val = tok.split("=", 1)[1].strip()
+            if val:
+                return Path(val)
+        elif tok.startswith("--repo="):
+            val = tok.split("=", 1)[1].strip()
+            if val:
+                return Path(val)
+        idx += 1
+    return _repo_root(repo_root)
+
+
+def federation_peer_candidates(repo_root: Optional[Path] = None) -> List[str]:
+    """Return sorted declared federation peer names from tracked ``federation.peers`` (awfed-07).
+
+    Never raises: returns ``[]`` when the repository has no ``federation`` block or cannot be read.
+    """
+    root = _repo_root(repo_root)
+    try:
+        from agent_workflows import federation as _fed
+
+        fed_cfg = _fed.read_project_federation_config(root)
+    except Exception:
+        return []
+    if not isinstance(fed_cfg, dict):
+        return []
+    raw_peers = fed_cfg.get("peers")
+    if not isinstance(raw_peers, list):
+        return []
+    return sorted({str(p) for p in raw_peers if isinstance(p, str) and p})
+
+
+def federation_config_key_candidates(
+    repo_root: Optional[Path] = None, *, list_only: bool = False
+) -> List[str]:
+    """Return dynamic ``aw config`` project federation key candidates (awfed-07).
+
+    Always offers ``federation.name``, ``federation.peers``, and ``federation.ref`` (or
+    ``federation.peers`` alone when ``list_only=True`` for ``add``/``remove``/``is``), plus
+    ``federation.paths.<name>`` for every declared peer and any existing local binding pin.
+    Never raises.
+    """
+    if list_only:
+        return ["federation.peers"]
+    keys = {"federation.name", "federation.peers", "federation.ref"}
+    for peer in federation_peer_candidates(repo_root):
+        keys.add(f"federation.paths.{peer}")
+    root = _repo_root(repo_root)
+    try:
+        local_path = root / ".aw" / "config" / "local.json"
+        if local_path.is_file():
+            raw = json.loads(local_path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                fed_local = raw.get("federation")
+                if isinstance(fed_local, dict):
+                    paths_map = fed_local.get("paths")
+                    if isinstance(paths_map, dict):
+                        for peer_name in paths_map:
+                            if isinstance(peer_name, str) and peer_name:
+                                keys.add(f"federation.paths.{peer_name}")
+    except Exception:
+        pass
+    return sorted(keys)
+
+
+def _complete_comma_separated(candidates: Sequence[str], prefix: str) -> List[str]:
+    """Complete either a single token or the trailing item of a comma-separated list."""
+    if "," not in prefix:
+        return _prefix_filter(list(candidates), prefix)
+    head, tail = prefix.rsplit(",", 1)
+    chosen = {part.strip() for part in head.split(",") if part.strip()}
+    remaining = [c for c in candidates if c not in chosen and c.startswith(tail)]
+    return [f"{head},{c}" for c in sorted(set(remaining))]
+
+
+def _config_positionals_before(words: Sequence[str], cword: int) -> List[str]:
+    """Extract non-option positional tokens after ``aw config`` / ``aw conf`` up to ``cword``."""
+    pos: List[str] = []
+    limit = min(cword, len(words))
+    skip_next = False
+    value_flags = {"--dir", "--fields", "--title-style"}
+    for idx in range(2, limit):
+        tok = words[idx]
+        if skip_next:
+            skip_next = False
+            continue
+        if tok.startswith("-"):
+            if "=" not in tok and tok in value_flags:
+                skip_next = True
+            continue
+        pos.append(tok)
+    return pos
+
+
 def entity_id6_candidates(
     record_type: str, repo_root: Optional[Path] = None
 ) -> List[str]:
@@ -1942,6 +2050,21 @@ def complete_query(
         return []
     prefix = words[cword] if cword < len(words) else ""
 
+    # Dynamic value completion for `aw attention|next|att|todo --projects=<prefix>`.
+    if (
+        cword >= 2
+        and len(words) > 1
+        and words[1] in ("next", "attention", "att", "todo")
+        and prefix.startswith("--projects=")
+    ):
+        val_prefix = prefix.split("=", 1)[1]
+        eff_root = _effective_repo_root(words, cword, repo_root)
+        peers = federation_peer_candidates(eff_root)
+        return [
+            f"--projects={item}"
+            for item in _complete_comma_separated(peers, val_prefix)
+        ]
+
     # A flag prefix is always a static-flag query (never an artifact).
     if prefix.startswith("-"):
         return _prefix_filter(_subcommand_candidates(words, cword), prefix)
@@ -1953,10 +2076,54 @@ def complete_query(
     if status_rt is not None:
         return _prefix_filter(status_candidates(status_rt), prefix)
 
+    # 1a. Dynamic flag value for `aw attention|next|att|todo --projects <peer>[,<peer>]` (awfed-07).
+    if (
+        cword >= 3
+        and len(words) > 1
+        and words[1] in ("next", "attention", "att", "todo")
+        and cword - 1 < len(words)
+        and words[cword - 1] == "--projects"
+    ):
+        eff_root = _effective_repo_root(words, cword, repo_root)
+        return _complete_comma_separated(federation_peer_candidates(eff_root), prefix)
+
     # 1b. Value slot of a value-taking option flag (e.g. `aw agy run --action <TAB>`).
     flag_vals = _flag_choice_candidates(words, cword)
     if flag_vals is not None:
         return _prefix_filter(flag_vals, prefix)
+
+    # 1c. Dynamic `aw config` / `aw conf` project federation keys (awfed-07).
+    if cword >= 3 and len(words) > 1 and words[1] in ("config", "conf"):
+        pos = _config_positionals_before(words, cword)
+        if pos:
+            cfg_verb = pos[0]
+            rest = pos[1:]
+            eff_root = _effective_repo_root(words, cword, repo_root)
+            if cfg_verb in ("get", "set", "unset") and len(rest) == 0:
+                return _prefix_filter(
+                    federation_config_key_candidates(eff_root), prefix
+                )
+            if cfg_verb == "add" and (
+                (len(rest) >= 2 and rest[-1].lower() == "to")
+                or (len(rest) == 0 and prefix.startswith("federation."))
+            ):
+                return _prefix_filter(
+                    federation_config_key_candidates(eff_root, list_only=True), prefix
+                )
+            if cfg_verb in ("remove", "rm") and (
+                (len(rest) >= 2 and rest[-1].lower() == "from")
+                or (len(rest) == 0 and prefix.startswith("federation."))
+            ):
+                return _prefix_filter(
+                    federation_config_key_candidates(eff_root, list_only=True), prefix
+                )
+            if cfg_verb == "is" and (
+                (len(rest) >= 2 and rest[-1].lower() == "in")
+                or (len(rest) == 0 and prefix.startswith("federation."))
+            ):
+                return _prefix_filter(
+                    federation_config_key_candidates(eff_root, list_only=True), prefix
+                )
 
     # 2. Entity id6 positions (aw ipd/specs/backlog/find ...). Only when PAST the subcommand slot
     #    (cword >= 3 so a real selector/positional is being typed, e.g. `aw ipd lint <id6>`); the
