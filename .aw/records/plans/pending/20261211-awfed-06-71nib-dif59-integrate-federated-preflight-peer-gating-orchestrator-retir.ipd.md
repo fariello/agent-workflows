@@ -109,6 +109,7 @@ flowchart TD
 
 - Core peer resolver and git-ref reader: owned by Order 01 (`43rup-tad23`).
   - Carrier: 43rup-tad23
+  - Carrier-Evidence: .aw/records/plans/executed/20261211-awfed-01-43rup-tad23-add-federation-config-schema-peer-resolver-and-git-ref-artif.ipd.md
 - Orchestrator lint, IPD-S408, coverage gate, `aw ipd board`, and `aw ipd execute-set`: owned by Order 04 (`92zed-meq66`).
   - Carrier: 92zed-meq66
 - Whole-Set 16-step live scratch acceptance run, documentation, normative spec, and dual-tier (`pytest` + `make test-all`) verification: owned by Order 07 (`99boc-jij54`).

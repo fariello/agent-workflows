@@ -104,6 +104,7 @@ flowchart TD
 
 - Peer resolution and git-ref artifact reader: owned by Order 01 (`43rup-tad23`).
   - Carrier: 43rup-tad23
+  - Carrier-Evidence: .aw/records/plans/executed/20261211-awfed-01-43rup-tad23-add-federation-config-schema-peer-resolver-and-git-ref-artif.ipd.md
 - Runner preflight, gating, orchestrator retirement, and run-start report: owned by Order 06 (`71nib-dif59`).
   - Carrier: 71nib-dif59
 - Documentation, completions, and whole-Set acceptance evidence: owned by Order 07 (`99boc-jij54`).

@@ -112,6 +112,7 @@ flowchart TD
 
 - Peer resolution primitives and git-ref reader: owned by Order 01 (`43rup-tad23`).
   - Carrier: 43rup-tad23
+  - Carrier-Evidence: .aw/records/plans/executed/20261211-awfed-01-43rup-tad23-add-federation-config-schema-peer-resolver-and-git-ref-artif.ipd.md
 - Orchestrator qualified `CONFIRM` rows, child table IDs, IPD-S408, `aw ipd board`, and `aw ipd execute-set`: owned by Order 04 (`92zed-meq66`).
   - Carrier: 92zed-meq66
 - Multi-project `aw attention --federation`: owned by Order 05 (`46gay-suz87`).

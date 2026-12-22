@@ -100,6 +100,7 @@ flowchart TD
 
 - Core federation schema, registry fields, peer resolver, and git-ref reader: owned by Order 01 (`43rup-tad23`).
   - Carrier: 43rup-tad23
+  - Carrier-Evidence: .aw/records/plans/executed/20261211-awfed-01-43rup-tad23-add-federation-config-schema-peer-resolver-and-git-ref-artif.ipd.md
 - Project-qualified `Item-Dependencies` grammar, checker, lint, and setter: owned by Order 03 (`88nir-mam44`).
   - Carrier: 88nir-mam44
 - Orchestrator qualified rows, `aw attention --federation`, runner integration, and docs/spec sync: owned by Orders 04 through 07 (`92zed-meq66`, `46gay-suz87`, `71nib-dif59`, `99boc-jij54`).
