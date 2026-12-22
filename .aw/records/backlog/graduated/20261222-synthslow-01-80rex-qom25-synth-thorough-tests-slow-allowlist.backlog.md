@@ -1,6 +1,6 @@
 ---
 id: 80rex-qom25
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/80rex-qom25.jsonl; use `aw show 80rex-qom25`; agents read .aw/AGENT_QUICKSTART.md -->
 
