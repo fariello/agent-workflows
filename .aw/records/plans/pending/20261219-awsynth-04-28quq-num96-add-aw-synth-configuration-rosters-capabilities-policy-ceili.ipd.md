@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: User-local synth preferences, project policy, and precedence resolution
 
-- [ ] E-01 Create `agent_workflows/synth_config.py` with schema-1 synth preferences storage, project policy parsing, and value-source precedence resolution (`37jip-mej96 R-14`, `37jip-mej96 R-15`, `37jip-mej96 R-17`, `37jip-mej96 R-18`, `37jip-mej96 R-19`, `37jip-mej96 R-19a`, `37jip-mej96 R-99`, `37jip-mej96 R-121`).
+- [x] E-01 Create `agent_workflows/synth_config.py` with schema-1 synth preferences storage, project policy parsing, and value-source precedence resolution (`37jip-mej96 R-14`, `37jip-mej96 R-15`, `37jip-mej96 R-17`, `37jip-mej96 R-18`, `37jip-mej96 R-19`, `37jip-mej96 R-19a`, `37jip-mej96 R-99`, `37jip-mej96 R-121`).
   1. Resolve the user-local preferences path as `config.config_dir() / "synth-preferences.json"`, reading and writing it atomically (`tempfile.mkstemp` beside the target, `flush`, `os.fsync`, `os.replace`, matching `agent_workflows/runner_profiles.py::save`) and never reading preferences from the repository tree. Enforce `schema_version == 1`, refuse any unknown newer `schema_version` on both load and save with exit 2 without modifying the file, and refuse unknown keys and credential/launch-override keys matching `agent_workflows/runner_profiles.py::FORBIDDEN_PROFILE_KEYS`.
   2. Keep stage roles (`synthesize`, `verify`, `refine`, `synth-refine`) strictly inside the synth preferences file (never mutating `runner-profiles.json`'s `roles` map), refuse `--role generate=<label>` with exit 2, and resolve default stage roles per `37jip-mej96` Section 5.3 (`synthesize`: configured `roles.synthesize` else first participant when `sources >= 2`; `synth-refine`: configured `roles.synth-refine` else first participant that is not the synthesizer, or the sole participant when `N == 1`; `verify`: configured `roles.verify` else the `synth-refine` participant in `thorough` mode; `refine`: cross-review rotation `(i + 1) mod N` in `thorough` with `N >= 2` unless `--review self` or `--role refine=<label>`).
   3. Validate rosters (1 to 12 participants, unique labels matching `[a-z][a-z0-9]{0,11}`, `model` token validated via `agent_workflows/research_contract.py::normalize_model(token, repo_root=repo_root)` requiring BOTH `res.ok` and `res.recognized`, refusing `res.value == "reconciliation"` and any ACE in `agent_workflows/artifact_naming.py::ACES`, stage roles referencing roster labels, optional per-participant `budget` object). Validate `--only <label>[,<label>...]` against the resolved roster (refusing unknown labels or empty subsets with exit 2 and recomputing default stage roles over the subset while refusing an explicit `--role` naming a dropped label). Compute `model-diversity: <distinct model ids> of <participants>` when two participants share a profile.
@@ -26,11 +26,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   6. Implement preview-by-default (`apply: bool = False`) operations for `config init`, `config show`, `config set <key> <value>` (dotted paths and shorthand `defaults.` keys with schema type coercion and referential-integrity refusal on dangling roster names), `config unset <key>`, `config roster set` (`--participant`, `--role`, `--default`), and `config roster rm` (clearing `defaults.roster` if the removed roster was the default so the file stays valid). In `config init`, propose an OpenCode profile for `openai/gpt-6.1-sol` (variant `medium`) when present in the OpenCode catalog (explicitly labelled as a proposal, never a silent substitute for Codex and never mutating `runner-profiles.json`), and set editable starting hints `task_size: small` and `max_input_tokens: 60000` for any `agy` participant whose token starts with `gemini38flash`.
   - Depends on: none
   - Expected outcome: `synth_config.py` validates, resolves, exports, and persists user preferences and project policy with full value-source provenance and fail-closed refusals.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Runner profile resolution, capabilities, catalog checks, and deferred-feature refusals
 
-- [ ] E-02 Add runner-profile resolution, ACE capability verdicts, catalog discovery, and release-1 refusals to `agent_workflows/synth_config.py` (`37jip-mej96 R-10`, `37jip-mej96 R-12`, `37jip-mej96 R-13`, `37jip-mej96 R-16`, `37jip-mej96 R-45`, `37jip-mej96 R-73`, `37jip-mej96 R-80`).
+- [x] E-02 Add runner-profile resolution, ACE capability verdicts, catalog discovery, and release-1 refusals to `agent_workflows/synth_config.py` (`37jip-mej96 R-10`, `37jip-mej96 R-12`, `37jip-mej96 R-13`, `37jip-mej96 R-16`, `37jip-mej96 R-45`, `37jip-mej96 R-73`, `37jip-mej96 R-80`).
   1. Resolve each participant's profile exclusively via `agent_workflows/runner_profiles.py::resolve`, recording `ResolvedLaunch` with provenance and refusing missing, invalid, or model-less (`model is None`) profiles with exit 2 `profile-unresolved`.
   2. Refuse any participant whose resolved runner is not `"oc"` or `"agy"` (including `"codex"` and `"kiro"`) with exit 2 `ace-unsupported` and a message naming the release-1 deferral and the `--prepare-only` plus `aw synth import --returns` route.
   3. Refuse `--synthesizers` in release 1 with exit 2 `deferred-feature` naming `R-45`.
@@ -38,11 +38,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Probe the discoverable model catalog through an injectable seam (reusing `agent_workflows/oc_models.py::discover_models` for `oc` and `agy models` parsed with `oc_models.strip_ansi` for `agy`, always `shell=False` and read-only without `--refresh`) and check host `read_only` verdicts through an injectable seam defaulting to `agent_workflows/host_sandbox_profile.py::detect_host_capabilities(host)` + `check_action_capabilities(ACTION_READ_ONLY, caps, host=host)` mapped via `{"oc": "opencode", "agy": "antigravity"}`. Record per-participant capability rows (`ok`/`confirmable`, `requested-unconfirmable` for `agy` effort, `catalog-missing` refusing `--apply` unless `--allow-uncataloged <label>` names that participant, `refused` when `read_only` is unsatisfied or runner unsupported), emit warning `effort-ambiguous` when an `agy` model ID ends with `-{low|medium|high|xhigh|max}` that disagrees with `variant` (recording both values as requested), and record all `R-80` preview fields (`worktree_isolation: "enforced"`, `out_of_worktree_access: "denied"` for `oc` vs `"not-controlled"` for `agy`, `isolation: "enforced"` for `oc` vs `"instruction-only"` for `agy`, `write_confinement: "detected (tracked paths and inputs only)"`, `network: "not-controlled"`, and `provider`).
   - Depends on: E-01
   - Expected outcome: Preview builds a deterministic capability and isolation table for every participant, refuses unsupported ACEs, unknown tokens, uncataloged models (unless allowed), and `--synthesizers`, and never substitutes models or ACEs.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Token budgets, context discovery, dispatch arithmetic, NN bounds, and gate preview
 
-- [ ] E-03 Create `agent_workflows/synth_budget.py` with participant budgets, OpenCode limit discovery, heuristic packet estimation, dispatch arithmetic, `NN` bounds, filename-length guard, and `--gates each` preview (`37jip-mej96 R-38`, `37jip-mej96 R-38a`, `37jip-mej96 R-50`, `37jip-mej96 R-51`, `37jip-mej96 R-55`, `37jip-mej96 R-56`, `37jip-mej96 R-93`, `37jip-mej96 R-96a`, `37jip-mej96 R-122`).
+- [x] E-03 Create `agent_workflows/synth_budget.py` with participant budgets, OpenCode limit discovery, heuristic packet estimation, dispatch arithmetic, `NN` bounds, filename-length guard, and `--gates each` preview (`37jip-mej96 R-38`, `37jip-mej96 R-38a`, `37jip-mej96 R-50`, `37jip-mej96 R-51`, `37jip-mej96 R-55`, `37jip-mej96 R-56`, `37jip-mej96 R-93`, `37jip-mej96 R-96a`, `37jip-mej96 R-122`).
   1. Resolve each participant budget (`max_input_tokens`, `max_output_tokens`, `reserve_fraction` default `0.5` in `[0.1, 0.9]`, `task_size` in `small|normal|large`) with precedence `--budget` flag (`flag`) > roster entry (`roster`) > discovery (`discovered`) > fallback (`32000`/`8000` labelled `fallback`), recording the source of every field and refusing out-of-range or non-positive values with exit 2.
   2. Discover OpenCode limits through an injectable subprocess seam running `["opencode", "models", "--verbose"]` (`shell=False`, bounded timeout, ANSI stripped via `oc_models.strip_ansi`, never passing `--refresh`), parsing the `provider/model` header-plus-JSON-block output format (`14tek-feh52` V-14, as well as JSON list/dict fixtures) to extract `limit.input` (else `limit.context - limit.output` when positive) and `limit.output`. Refuse with exit 2 any configured `max_input_tokens` or `max_output_tokens` exceeding a discovered limit. Fall back to `32000`/`8000` labelled `fallback` when OpenCode limits are undiscoverable or malformed and for every `agy` participant.
   3. Estimate packet tokens as `ceil(bytes / 4)` labelled `heuristic`, where `bytes = prompt_bytes + inline_bytes + read_factor * repo_files_bytes` (default `read_factor = 0.25`). Report `fits = estimate <= max_input_tokens * (1 - reserve_fraction)` and decide unit splitting per `37jip-mej96 R-52`/`R-56` (keep unsplit whenever the packet fits and either `task_size != "small"` or obligation count is at most 12; never split synthesis or verify).
@@ -57,11 +57,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   7. Compute planned `stage-gate` checkpoints: under `--gates exceptions`, return 0 gates; under `--gates each`, return 2 gates when synthesis runs (`before-synthesize` waiting on the `N` candidate participant slots, and `before-finalize` waiting on the working document slot) or 1 gate (`before-finalize`) when synthesis is skipped (`N == 1` without incumbent), so preview prints the exact number of pauses and awaited document slots before `--apply`.
   - Depends on: E-02
   - Expected outcome: `synth_budget.py` computes exact dispatch bounds, heuristic token fits, discovered vs fallback limits, `NN` capacity, 240-byte filename guards, and `--gates each` pause previews deterministically.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Behavioral tests and verification
 
-- [ ] E-04 Add `tests/test_synth_config.py` and `tests/test_synth_budget_and_planning.py`, run full verification, and commit path-scoped (`37jip-mej96 R-10`, `37jip-mej96 R-12`, `37jip-mej96 R-13`, `37jip-mej96 R-14`, `37jip-mej96 R-15`, `37jip-mej96 R-16`, `37jip-mej96 R-17`, `37jip-mej96 R-18`, `37jip-mej96 R-19`, `37jip-mej96 R-19a`, `37jip-mej96 R-38`, `37jip-mej96 R-38a`, `37jip-mej96 R-45`, `37jip-mej96 R-50`, `37jip-mej96 R-51`, `37jip-mej96 R-55`, `37jip-mej96 R-56`, `37jip-mej96 R-73`, `37jip-mej96 R-80`, `37jip-mej96 R-93`, `37jip-mej96 R-96a`, `37jip-mej96 R-99`, `37jip-mej96 R-121`, `37jip-mej96 R-122`).
+- [x] E-04 Add `tests/test_synth_config.py` and `tests/test_synth_budget_and_planning.py`, run full verification, and commit path-scoped (`37jip-mej96 R-10`, `37jip-mej96 R-12`, `37jip-mej96 R-13`, `37jip-mej96 R-14`, `37jip-mej96 R-15`, `37jip-mej96 R-16`, `37jip-mej96 R-17`, `37jip-mej96 R-18`, `37jip-mej96 R-19`, `37jip-mej96 R-19a`, `37jip-mej96 R-38`, `37jip-mej96 R-38a`, `37jip-mej96 R-45`, `37jip-mej96 R-50`, `37jip-mej96 R-51`, `37jip-mej96 R-55`, `37jip-mej96 R-56`, `37jip-mej96 R-73`, `37jip-mej96 R-80`, `37jip-mej96 R-93`, `37jip-mej96 R-96a`, `37jip-mej96 R-99`, `37jip-mej96 R-121`, `37jip-mej96 R-122`).
   1. Create `tests/test_synth_config.py` (marked `pytestmark = pytest.mark.core`) proving:
      - missing preferences file without `--with` exits 2 `no-roster-configured` with the `aw synth config init --apply` hint, while `--with` succeeds without the file;
      - nonexistent or model-less profile exits 2 `profile-unresolved`, uncataloged model is refused unless `--allow-uncataloged <label>`, `codex` runner is refused with `ace-unsupported` naming `import --returns`, unknown well-formed model token (and `"reconciliation"` / ACE token) is refused with `token-unknown` and `aw research add-model <token> --apply` hint, and `--synthesizers a,b` exits 2 `deferred-feature` naming `R-45`;
@@ -77,7 +77,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. Run targeted pytest, `mypy`, bare `python3 -m pytest`, and `aw sanitize --agent`, verify `git diff --cached --name-only`, and commit via `aw commit 28quq-num96 -- <paths>`.
   - Depends on: E-03
   - Expected outcome: All targeted tests, full test suite, type checks, and leak sanitizer pass cleanly, and one path-scoped commit lands.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -152,25 +152,83 @@ None.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_synth_config.py` proving: (a) missing preferences file without `--with` exits 2 `no-roster-configured` with the init hint while `--with` succeeds (`37jip-mej96 AC-9b`); (b) `config set` previews by default, writes only the user file under `apply=True`, and refuses `schema_version: 2` byte-identically (`37jip-mej96 AC-14`); (c) project policy loaded via `project_context.project_config_dir` refuses `max_participants: 2` with 3 participants naming the key, enforces `allowed_providers` (including `agy -> google`), and rejects `template_dir` escaping `repo_root` (`37jip-mej96 AC-15`); (d) `runner-profiles.json` `roles` map is untouched and `--role generate=x` exits 2 (`37jip-mej96 AC-60`); and (e) `--config <file>` ignores `synth-preferences.json`, preserves budgets, and lets explicit flags override with source `flag` (`37jip-mej96 R-19a`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v -n auto tests/test_synth_config.py
+    PASSED tests/test_synth_config.py::test_missing_prefs_without_with_refuses_no_roster_configured_and_with_succeeds
+    PASSED tests/test_synth_config.py::test_config_set_previews_writes_user_file_and_refuses_newer_schema
+    PASSED tests/test_synth_config.py::test_config_roster_rm_clears_default_and_forbids_forbidden_keys
+    PASSED tests/test_synth_config.py::test_config_init_proposes_sol_and_sets_gemini38flash_hints_without_mutating_profiles
+    PASSED tests/test_synth_config.py::test_project_policy_enforces_ceilings_allowed_providers_and_template_dir
+    PASSED tests/test_synth_config.py::test_runner_profiles_roles_untouched_and_role_generate_refused
+    PASSED tests/test_synth_config.py::test_frozen_config_ignores_prefs_preserves_budgets_and_allows_flag_override
+    PASSED tests/test_synth_config.py::test_model_diversity_computed_for_shared_profile
+    PASSED tests/test_synth_config.py::test_precedence_rotation_roster_bounds_config_show_and_kiro_refusal
+    ============================== 22 passed in 2.44s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_synth_config.py` proving: (a) nonexistent or model-less profile fails at preview with `profile-unresolved` and uncataloged model is refused unless `--allow-uncataloged <label>` (`37jip-mej96 AC-9`); (b) a `codex` participant is refused with `ace-unsupported` naming the deferral and `import --returns` (`37jip-mej96 AC-11`); (c) `agy` effort is `requested-unconfirmable`, mismatched effort suffix plus variant warns `effort-ambiguous` while matching suffix plus variant does not (`37jip-mej96 AC-13`), and `R-80` preview fields report `isolation` (`enforced` vs `instruction-only`), `write_confinement`, `network: not-controlled`, `provider`, and `host_sandbox_profile` `read_only` refusal handling (`37jip-mej96 AC-72`); (d) unknown well-formed model token (and `"reconciliation"` / ACE tokens) is refused with `token-unknown` and `aw research add-model <token> --apply` hint (`37jip-mej96 AC-42`); and (e) `--synthesizers a,b` exits 2 `deferred-feature` naming `R-45` (`37jip-mej96 AC-64`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v -n auto tests/test_synth_config.py
+    PASSED tests/test_synth_config.py::test_profile_unresolved_and_catalog_missing_behavior
+    PASSED tests/test_synth_config.py::test_codex_participant_refused_with_ace_unsupported
+    PASSED tests/test_synth_config.py::test_agy_effort_warnings_r80_fields_and_read_only_refusal
+    PASSED tests/test_synth_config.py::test_agy_catalog_probe_uses_shell_false_and_strips_ansi
+    PASSED tests/test_synth_config.py::test_unknown_reconciliation_or_ace_model_token_refused[brandnewmodel99]
+    PASSED tests/test_synth_config.py::test_unknown_reconciliation_or_ace_model_token_refused[reconciliation]
+    PASSED tests/test_synth_config.py::test_unknown_reconciliation_or_ace_model_token_refused[opencode]
+    PASSED tests/test_synth_config.py::test_unknown_reconciliation_or_ace_model_token_refused[agy]
+    PASSED tests/test_synth_config.py::test_unknown_reconciliation_or_ace_model_token_refused[codex]
+    PASSED tests/test_synth_config.py::test_unknown_reconciliation_or_ace_model_token_refused[claude]
+    PASSED tests/test_synth_config.py::test_unknown_reconciliation_or_ace_model_token_refused[BAD_TOKEN!]
+    PASSED tests/test_synth_config.py::test_with_missing_token_refused_without_deriving
+    PASSED tests/test_synth_config.py::test_synthesizers_flag_refused_as_deferred_feature_r45
+    ============================== 22 passed in 2.44s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste pytest output from `tests/test_synth_budget_and_planning.py` proving: (a) 3-participant thorough preview computes `Q=29, W=87, ceiling=40, M=6` (plus quick/research examples and `quick-as-costly` warning), prints providers and isolation labels, and writes nothing (`37jip-mej96 AC-2`); (b) `M=6 > ceiling=5` exits 2 `ceiling-below-minimum` showing `6` and `5` (`37jip-mej96 AC-95`); (c) fallback `32000/8000 (fallback)` when undiscoverable (`37jip-mej96 AC-35`), OpenCode `--verbose` limit discovery and over-limit configured budget refusal, `--budget` source `flag` and heuristic estimate (`37jip-mej96 AC-66`), and <=12 fitting obligations stay unsplit (`37jip-mej96 AC-67`); (d) Set at `NN` 70 refuses `N=4` with `nn-exhausted` and accepts `N=3` without subtracting reused candidates (`37jip-mej96 AC-51`); (e) derived filename >240 UTF-8 bytes exits 2 `filename-too-long` naming a shorter slug (`37jip-mej96 AC-98`); and (f) `--gates each` preview lists 2 gates for `N=3`, 1 gate for solo without incumbent, and 0 gates for `--gates exceptions` (`37jip-mej96 AC-102`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v -n auto tests/test_synth_budget_and_planning.py
+    PASSED tests/test_synth_budget_and_planning.py::test_dispatch_arithmetic_worked_examples_and_preview_writes_nothing
+    PASSED tests/test_synth_budget_and_planning.py::test_ceiling_below_minimum_refuses_showing_m_and_ceiling
+    PASSED tests/test_synth_budget_and_planning.py::test_opencode_verbose_discovery_fallback_over_limit_and_heuristic_splitting
+    PASSED tests/test_synth_budget_and_planning.py::test_nn_capacity_check_refuses_n4_accepts_n3_and_never_subtracts_reused
+    PASSED tests/test_synth_budget_and_planning.py::test_derived_filename_over_240_bytes_refused_naming_shorter_slug
+    PASSED tests/test_synth_budget_and_planning.py::test_stage_gate_preview_counts_and_awaited_slots
+    PASSED tests/test_synth_budget_and_planning.py::test_cap_bounds_budget_bounds_and_companion_excluded_from_nn_scan
+    ============================== 7 passed in 2.13s ===============================
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste final summary lines of `python3 -m pytest -o addopts="" -q -n auto tests/test_synth_config.py tests/test_synth_budget_and_planning.py`, `python3 -m mypy agent_workflows/synth_config.py agent_workflows/synth_budget.py`, bare `python3 -m pytest`, `aw sanitize --agent`, and `git diff --cached --name-only` recorded before `aw commit 28quq-num96`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -q -n auto tests/test_synth_config.py tests/test_synth_budget_and_planning.py
+    29 passed in 1.81s
+
+    $ python3 -m mypy agent_workflows/synth_config.py agent_workflows/synth_budget.py
+    Success: no issues found in 2 source files
+
+    $ python3 -m pytest
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3921 passed, 1 skipped, 7 warnings in 26.14s
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12521,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    $ git diff --cached --name-only
+    (empty index before path-scoped `aw commit 28quq-num96 -- agent_workflows/synth_config.py agent_workflows/synth_budget.py tests/test_synth_config.py tests/test_synth_budget_and_planning.py .aw/records/plans/pending/20261219-awsynth-04-28quq-num96-add-aw-synth-configuration-rosters-capabilities-policy-ceili.ipd.md`)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
