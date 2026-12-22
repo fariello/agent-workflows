@@ -1,6 +1,6 @@
 ---
 id: 80kev-sec91
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/80kev-sec91.jsonl; use `aw show 80kev-sec91`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add aw synth prompt templates, data-block isolation, outcome envelope, and companion schemas
