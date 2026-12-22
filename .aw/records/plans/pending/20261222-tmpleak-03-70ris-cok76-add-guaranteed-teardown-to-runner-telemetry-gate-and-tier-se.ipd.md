@@ -1,6 +1,6 @@
 ---
 id: 70ris-cok76
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/70ris-cok76.jsonl; use `aw show 70ris-cok76`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add guaranteed teardown to runner, telemetry, gate, and tier-selection tests
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Eliminate uncleaned temporary directories and `NamedTemporaryFile(delete=False)` files across the six remaining runner, telemetry, run-recovery, gate-answer, fix-it-caps, and core-tier-selection test suites so pytest runs leave zero stray entries in `/tmp`. This plan is Order 03 of plan Set `tmpleak` (orchestrated by `10fet-voq47`) for backlog item `40puz-wod72`.
+Eliminate uncleaned temporary directories and `NamedTemporaryFile(delete=False)` files across six test suites so pytest runs leave zero stray entries in `/tmp` or the temporary-directory environment variable (`TMPDIR`). The six suites cover runner, telemetry, run-recovery, fix-it global caps, gate-answer, and core-tier-selection tests. This plan is Order 03 of plan Set `tmpleak` (orchestrated by `10fet-voq47`) for backlog item `40puz-wod72`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -17,22 +17,22 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Add guaranteed teardown to runner, telemetry, recovery, gate, and tier-selection tests
 
-- [ ] E-01 Add guaranteed temporary-directory teardown in `tests/test_oc_runipd.py`, `tests/test_run_analytics_telemetry.py`, and `tests/test_run_recovery_cli.py`. In `tests/test_oc_runipd.py::OcStreamTrackerOutputModeTests.test_run_opencode_updates_tracker_across_output_modes`, wrap the per-mode `tempfile.mkdtemp()` allocation in `with tempfile.TemporaryDirectory()` (or `addCleanup`). In `tests/test_run_analytics_telemetry.py::SamplerTests.test_the_check_interval_is_clamped_against_the_interval`, replace bare `tempfile.mkdtemp()` with `with tempfile.TemporaryDirectory()` and close `collector` in `finally` (matching sibling tests in `SamplerTests`). In `tests/test_run_recovery_cli.py::TestBoundedRetry`, replace both method-local `tmp2 = Path(tempfile.mkdtemp())` calls in `test_retry_of_non_retryable_state_rejected` and `test_evidence_invalidated_after_change` with `with tempfile.TemporaryDirectory()` or `addCleanup` (the class `tearDown` only removes `self.tmp`).
+- [ ] E-01 Add guaranteed temporary-directory teardown in `tests/test_oc_runipd.py`, `tests/test_run_analytics_telemetry.py`, and `tests/test_run_recovery_cli.py`. In `tests/test_oc_runipd.py::OcStreamTrackerOutputModeTests.test_run_opencode_updates_tracker_across_output_modes`, wrap the per-mode `mkdtemp()` parent directory in `with tempfile.TemporaryDirectory() as td:` (`run_dir = Path(td) / f"run-track-{mode}"`), or register `addCleanup` on the parent directory (not on the child `run_dir`, which would leak `run_dir.parent`). In `tests/test_run_analytics_telemetry.py::SamplerTests.test_the_check_interval_is_clamped_against_the_interval`, replace bare `tempfile.mkdtemp()` with `with tempfile.TemporaryDirectory()` and close `collector` in `finally` (matching sibling tests in `SamplerTests`). In `tests/test_run_recovery_cli.py::TestBoundedRetry`, replace both method-local `tmp2 = Path(tempfile.mkdtemp())` calls in `test_retry_of_non_retryable_state_rejected` and `test_evidence_invalidated_after_change` with `with tempfile.TemporaryDirectory()` (the class `tearDown` only cleans `self._tmp` / `self.tmp`, and `tests/test_run_recovery_cli.py` does not import `shutil`).
   - Depends on: none
   - Expected outcome: Running `tests/test_oc_runipd.py::OcStreamTrackerOutputModeTests`, `tests/test_run_analytics_telemetry.py::SamplerTests`, and `tests/test_run_recovery_cli.py::TestBoundedRetry` (and the full files) passes with zero failures and leaves zero `tmp*` directories in `TMPDIR`.
   - Execution state: pending
 
-- [ ] E-02 Guarantee removal of temporary JSON files in `tests/test_fix_it_global_caps.py` and `tests/test_gate_answer_record_released.py`. In `tests/test_fix_it_global_caps.py::TestPerformGateAnswerCap.test_perform_gate_answer_cap_reached` and `tests/test_gate_answer_record_released.py::_drive_gate_answer`, replace uncleaned `tempfile.NamedTemporaryFile("w+", delete=False, suffix=".json")` allocations with `with tempfile.TemporaryDirectory()` (writing the JSON file inside it) or a `try...finally` block that unlinks the temporary file on every exit path.
+- [ ] E-02 Guarantee removal of temporary JSON files in `tests/test_fix_it_global_caps.py` and `tests/test_gate_answer_record_released.py`. In `tests/test_fix_it_global_caps.py::TestPerformGateAnswerCap.test_perform_gate_answer_cap_reached` and `tests/test_gate_answer_record_released.py::_drive_gate_answer`, replace uncleaned `tempfile.NamedTemporaryFile("w+", delete=False, suffix=".json")` allocations with `with tempfile.TemporaryDirectory() as td:` writing and closing `Path(td) / "outcome.json"` before calling `runner_shared.perform_gate_answer` (or close the temporary file before `perform_gate_answer` and unlink it in `finally` with `missing_ok=True` so Windows does not hit open-handle `PermissionError`).
   - Depends on: none
   - Expected outcome: Running `tests/test_fix_it_global_caps.py` and `tests/test_gate_answer_record_released.py` passes with zero failures and leaves zero stray `.json` files in `TMPDIR`.
   - Execution state: pending
 
-- [ ] E-03 Remove the uncleaned `tempfile.mkdtemp(prefix="aw-gate-suite-locks-")` fallback in `tests/test_core_tier_selection.py::_gate_env`. Make `lock_dir: Path` a required parameter of `_gate_env` (all five existing call sites already pass `temp_project / ".suite-locks"`), or require callers to pass a pytest `tmp_path`-owned directory so `_gate_env` can never allocate an uncleaned `/tmp/aw-gate-suite-locks-*` directory.
+- [ ] E-03 Remove the uncleaned `tempfile.mkdtemp(prefix="aw-gate-suite-locks-")` fallback in `tests/test_core_tier_selection.py::_gate_env`. Make `lock_dir: Path` a required parameter of `_gate_env` (all five existing call sites already pass `temp_project / ".suite-locks"`) and remove the now-unused `import tempfile` in `tests/test_core_tier_selection.py`, so `_gate_env` can never allocate an uncleaned `/tmp/aw-gate-suite-locks-*` directory.
   - Depends on: none
   - Expected outcome: `tests/test_core_tier_selection.py::_gate_env` cannot leak `aw-gate-suite-locks-*` directories, and `tests/test_core_tier_selection.py` passes with zero failures.
   - Execution state: pending
 
-- [ ] E-04 Run all six modified test modules under pytest in a fresh isolated `TMPDIR` (with `--basetemp` outside `TMPDIR`) to verify zero failures and zero surviving entries in `TMPDIR`, run bare `python3 -m pytest`, and commit all six modified test files path-scoped via `aw commit 70ris-cok76 -- <paths>`.
+- [ ] E-04 Run all six modified test modules under pytest in a fresh isolated `TMPDIR` (with `--basetemp` outside `TMPDIR`) and list `TMPDIR` (`ls -A`) to verify zero failures and zero surviving entries, then run bare `python3 -m pytest`, and finally commit all six modified test files path-scoped via `aw commit 70ris-cok76 -- <paths>`.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: All six modules pass with zero failures, isolated `TMPDIR` contains zero entries after pytest exits, bare `python3 -m pytest` passes, and all edits are committed path-scoped via `aw commit`.
   - Execution state: pending
@@ -41,10 +41,10 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - `tests/test_oc_runipd.py::OcStreamTrackerOutputModeTests.test_run_opencode_updates_tracker_across_output_modes` allocates `Path(tempfile.mkdtemp()) / f"run-track-{mode}"` inside a loop with no cleanup.
 - `tests/test_run_analytics_telemetry.py::SamplerTests.test_the_check_interval_is_clamped_against_the_interval` calls `tempfile.mkdtemp()` without cleanup, while adjacent methods in `SamplerTests` already use `with tempfile.TemporaryDirectory()`.
-- `tests/test_run_recovery_cli.py::TestBoundedRetry` has a `tearDown` that cleans `self.tmp` only; two methods (`test_retry_of_non_retryable_state_rejected` and `test_evidence_invalidated_after_change`) allocate a second `tmp2 = Path(tempfile.mkdtemp())` that is never cleaned.
-- `tests/test_fix_it_global_caps.py::TestPerformGateAnswerCap.test_perform_gate_answer_cap_reached` and `tests/test_gate_answer_record_released.py::_drive_gate_answer` both open `NamedTemporaryFile("w+", delete=False, suffix=".json")` and never unlink the created files.
-- `tests/test_core_tier_selection.py::_gate_env` falls back to `Path(tempfile.mkdtemp(prefix="aw-gate-suite-locks-"))` with no teardown if `lock_dir` is omitted; every current caller already passes `temp_project / ".suite-locks"`.
-- Order 03 declares strictly disjoint `scope_paths` from Order 01 (`66jop-cek67`) and Order 02 (`72wes-fib69`), allowing safe parallel execution.
+- `tests/test_run_recovery_cli.py::TestBoundedRetry` has a `tearDown` that cleans `self._tmp` (backing `self.tmp`) only; two methods (`test_retry_of_non_retryable_state_rejected` and `test_evidence_invalidated_after_change`) allocate a second `tmp2 = Path(tempfile.mkdtemp())` that is never cleaned.
+- `tests/test_fix_it_global_caps.py::TestPerformGateAnswerCap.test_perform_gate_answer_cap_reached` and `tests/test_gate_answer_record_released.py::_drive_gate_answer` both open `NamedTemporaryFile("w+", delete=False, suffix=".json")`, keep the handle open while calling `runner_shared.perform_gate_answer`, and never unlink the created files.
+- `tests/test_core_tier_selection.py::_gate_env` falls back to `Path(tempfile.mkdtemp(prefix="aw-gate-suite-locks-"))` with no teardown if `lock_dir` is omitted; every current caller already passes `temp_project / ".suite-locks"`, and line 308 is the sole use of `tempfile` in that module.
+- Restrict cleanup strictly to newly allocated temporary files and directories. Order 03 declares strictly disjoint `scope_paths` from Order 01 (`66jop-cek67`) and Order 02 (`72wes-fib69`), allowing safe parallel execution.
 
 ## Findings
 
@@ -58,18 +58,19 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ```mermaid
 flowchart TD
-    R1["E-01: test_oc_runipd.py + test_run_analytics_telemetry.py + test_run_recovery_cli.py"] --> V["E-04: Isolated TMPDIR zero-leak check + bare pytest + aw commit"]
-    R2["E-02: test_fix_it_global_caps.py + test_gate_answer_record_released.py"] --> V
-    R3["E-03: test_core_tier_selection.py::_gate_env"] --> V
-    V --> C{"Leftover entries in TMPDIR == 0?"}
-    C -->|Yes| Done["Ready for finalize"]
+    R1["E-01: test_oc_runipd.py + test_run_analytics_telemetry.py + test_run_recovery_cli.py"] --> Check["E-04: Isolated TMPDIR pytest run + ls -A check"]
+    R2["E-02: test_fix_it_global_caps.py + test_gate_answer_record_released.py"] --> Check
+    R3["E-03: test_core_tier_selection.py::_gate_env"] --> Check
+    Check --> C{"Zero failures and zero entries in TMPDIR?"}
     C -->|No| Fix["Identify and fix remaining leak site"]
-    Fix --> V
+    Fix --> Check
+    C -->|Yes| Suite["E-04: Bare python3 -m pytest + aw commit 70ris-cok76"]
+    Suite --> Done["Ready for finalize"]
 ```
 
-1. **`tests/test_oc_runipd.py`, `tests/test_run_analytics_telemetry.py`, and `tests/test_run_recovery_cli.py` (Remediation Risk: Low):** Replace four method-local `tempfile.mkdtemp()` calls with `with tempfile.TemporaryDirectory()` (or `addCleanup`).
-2. **`tests/test_fix_it_global_caps.py` and `tests/test_gate_answer_record_released.py` (Remediation Risk: Low):** Guarantee deletion of temporary JSON files via `with tempfile.TemporaryDirectory()` or `try...finally: os.unlink(...)`.
-3. **`tests/test_core_tier_selection.py` (Remediation Risk: Low):** Make `lock_dir` required in `_gate_env` so no uncleaned `aw-gate-suite-locks-*` fallback directory can be allocated.
+1. **`tests/test_oc_runipd.py`, `tests/test_run_analytics_telemetry.py`, and `tests/test_run_recovery_cli.py` (Remediation Risk: Low):** Replace four method-local `tempfile.mkdtemp()` calls with `with tempfile.TemporaryDirectory()`, ensuring the parent `mkdtemp()` directory in `tests/test_oc_runipd.py` is wrapped.
+2. **`tests/test_fix_it_global_caps.py` and `tests/test_gate_answer_record_released.py` (Remediation Risk: Low):** Write and close the JSON file inside `with tempfile.TemporaryDirectory()` before calling `perform_gate_answer` (or close before calling and unlink in `finally` with `missing_ok=True`).
+3. **`tests/test_core_tier_selection.py` (Remediation Risk: Low):** Make `lock_dir` required in `_gate_env` and drop the unused `import tempfile` so no uncleaned `aw-gate-suite-locks-*` fallback directory can be allocated.
 
 ## Deferred / out of scope (with reason)
 
@@ -87,8 +88,8 @@ flowchart TD
 
 ## Required tests / validation
 
-- Isolated-`TMPDIR` pytest execution of all six modified modules (`tests/test_oc_runipd.py`, `tests/test_run_analytics_telemetry.py`, `tests/test_run_recovery_cli.py`, `tests/test_fix_it_global_caps.py`, `tests/test_gate_answer_record_released.py`, and `tests/test_core_tier_selection.py`) with `--basetemp` outside `TMPDIR`, confirming exit 0, zero failures, and zero leftover entries in `TMPDIR`.
-- Bare `python3 -m pytest` confirming exit 0 and zero regressions.
+- Isolated-`TMPDIR` pytest execution of all six modified modules (`tests/test_oc_runipd.py`, `tests/test_run_analytics_telemetry.py`, `tests/test_run_recovery_cli.py`, `tests/test_fix_it_global_caps.py`, `tests/test_gate_answer_record_released.py`, and `tests/test_core_tier_selection.py`) using `TMPDIR=<fresh-dir> python3 -m pytest --basetemp=<outside-dir> <modules>` followed by `ls -A <fresh-dir>`, confirming exit 0, zero failures, and zero leftover entries (including dotfiles) in `TMPDIR`.
+- Bare `python3 -m pytest` (no `-n0`, no extra `-q`, no `-p no:randomly`) confirming exit 0 and zero regressions.
 
 ## Spec / documentation sync
 
@@ -103,19 +104,19 @@ No open questions. Backlog `40puz-wod72` and the per-file audit establish every 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Paste actual command output from running `tests/test_oc_runipd.py::OcStreamTrackerOutputModeTests`, `tests/test_run_analytics_telemetry.py`, and `tests/test_run_recovery_cli.py` under pytest with a fresh `TMPDIR` (and `--basetemp` outside `TMPDIR`) followed by listing `TMPDIR`, confirming 0 failures and 0 leftover `tmp*` entries.
+  - Required evidence: Paste actual command output from running `TMPDIR=<fresh-dir> python3 -m pytest --basetemp=<outside-dir> tests/test_oc_runipd.py::OcStreamTrackerOutputModeTests tests/test_run_analytics_telemetry.py tests/test_run_recovery_cli.py` followed by `ls -A <fresh-dir>`, confirming exit 0, 0 failures, and 0 leftover entries (`tmp*`).
   - Observed evidence:
   - Result: pending
 - [ ] V-02 validates E-02
-  - Required evidence: Paste actual command output from running `tests/test_fix_it_global_caps.py` and `tests/test_gate_answer_record_released.py` under pytest with a fresh `TMPDIR` (and `--basetemp` outside `TMPDIR`) followed by listing `TMPDIR`, confirming 0 failures and 0 leftover `.json` files or directories.
+  - Required evidence: Paste actual command output from running `TMPDIR=<fresh-dir> python3 -m pytest --basetemp=<outside-dir> tests/test_fix_it_global_caps.py tests/test_gate_answer_record_released.py` followed by `ls -A <fresh-dir>`, confirming exit 0, 0 failures, and 0 leftover `.json` files or directories.
   - Observed evidence:
   - Result: pending
 - [ ] V-03 validates E-03
-  - Required evidence: Paste actual command output from running `tests/test_core_tier_selection.py` under pytest with a fresh `TMPDIR` (and `--basetemp` outside `TMPDIR`) followed by listing `TMPDIR`, confirming 0 failures and 0 leftover `aw-gate-suite-locks-*` entries.
+  - Required evidence: Paste actual command output from running `TMPDIR=<fresh-dir> python3 -m pytest --basetemp=<outside-dir> tests/test_core_tier_selection.py` followed by `ls -A <fresh-dir>`, confirming exit 0, 0 failures, and 0 leftover `aw-gate-suite-locks-*` entries.
   - Observed evidence:
   - Result: pending
 - [ ] V-04 validates E-04
-  - Required evidence: Paste actual outputs from (1) the combined isolated-`TMPDIR` pytest run of all six modified modules and post-run `TMPDIR` listing showing 0 remaining entries, (2) bare `python3 -m pytest` exiting 0 with 0 failures, and (3) `git show --stat HEAD` confirming only the six declared paths were committed via `aw commit 70ris-cok76`.
+  - Required evidence: Paste actual outputs from (1) the combined isolated-`TMPDIR` pytest run (`TMPDIR=<fresh-dir> python3 -m pytest --basetemp=<outside-dir>` over all six modified modules) and post-run `ls -A <fresh-dir>` listing showing 0 remaining entries, (2) bare `python3 -m pytest` exiting 0 with 0 failures, and (3) `git show --stat HEAD` confirming only the six declared paths were committed via `aw commit 70ris-cok76`.
   - Observed evidence:
   - Result: pending
 
