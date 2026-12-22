@@ -2501,5 +2501,328 @@ class TestSection94NoGoClearing(unittest.TestCase):
             self.assertEqual(after_baseline_sha, orig_baseline_sha)
 
 
+class TestReviewSequenceR1Citations(unittest.TestCase):
+    """Scripted-host tests for pre-pass citation report and Check R1 integration (79rov-coh11 V-03, MD-10)."""
+
+    def _make_citation_plan_fixture(
+        self,
+        repo: Path,
+        *,
+        id6: str,
+        kind: str = "child",
+    ) -> Path:
+        (repo / "src").mkdir(exist_ok=True)
+        (repo / "src" / "app.py").write_text(
+            "def real_helper():\n    return 1\n", encoding="utf-8"
+        )
+        body = _default_plan_body("revsteps2", kind).replace(
+            "A test goal.",
+            "Update `src/app.py::renamed_helper` and preserve `src/app.py::real_helper`.",
+        )
+        if kind == "orchestrator":
+            child_body = (
+                "## Goal\n\nChild test goal.\n\n"
+                "## Detailed Implementation Checklist (TODO)\n\n"
+                "- [ ] E-01 Child action item\n"
+                "  - Depends on: none\n"
+                "  - Expected outcome: done\n"
+                "  - Execution state: pending\n\n"
+                "## Project conventions discovered (Step 0)\n\n- None.\n\n"
+                "## Findings\n\n- None.\n\n"
+                "## Proposed changes (ordered, validatable)\n\n- None.\n\n"
+                "## Deferred / out of scope (with reason)\n\n- None.\n\n"
+                "## Scope check\n\n- None.\n\n"
+                "## Required tests / validation\n\n- None.\n\n"
+                "## Spec / documentation sync\n\n- None.\n\n"
+                "## Open questions\n\n- None.\n\n"
+                "## Validation and cross-check (verify before reporting done)\n\n"
+                "- [ ] V-01 validates E-01\n"
+                "  - Required evidence: pytest output\n"
+                "  - Observed evidence:\n"
+                "  - Result: pending\n\n"
+                "## Approval and execution gate\n\n"
+                "- Size assessment: standard\n"
+                "- Cohesion rationale: not required\n"
+            )
+            RecordBuilder(repo).plan(
+                title="Child Plan chld01",
+                when="2026-10-15",
+                id6="chld01",
+                set="revsteps2",
+                order=1,
+                slug="test",
+                status="to-review",
+                plan_role="child",
+                scope_paths="src/app.py",
+                item_dependencies="none",
+                priority="medium",
+                work_kind="feature",
+                author="test",
+                highest_e_allocated="01",
+                history=list(_DEFAULT_PLAN_HISTORY),
+                body=child_body,
+                raw_fields={"Concern": "Test concern.", "Scope": "Test scope."},
+            )
+            body = body.replace(
+                "- [ ] E-01 Test action item",
+                "- [ ] E-01 CONFIRM chld01 REACHED executed",
+            )
+        plan_path = Path(
+            RecordBuilder(repo).plan(
+                title=f"Citation Test Plan {id6}",
+                when="2026-12-08",
+                id6=id6,
+                set="revsteps2",
+                order=0 if kind == "orchestrator" else 1,
+                slug="citation-test",
+                status="to-review",
+                plan_role=kind,
+                scope_paths="src/app.py",
+                item_dependencies="none",
+                priority="medium",
+                work_kind="feature",
+                author="test",
+                highest_e_allocated="01",
+                history=list(_DEFAULT_PLAN_HISTORY),
+                body=body,
+                raw_fields={"Concern": "Test concern.", "Scope": "Test scope."},
+            )
+        )
+        subprocess.run(["git", "add", "."], cwd=repo, check=True)
+        subprocess.run(
+            ["git", "commit", "-qm", f"add fixture {id6}"], cwd=repo, check=True
+        )
+        return plan_path
+
+    def _finalize_review_log(self, repo: Path, plan_path: Path, id6: str) -> None:
+        ctx = _meta.legacy_context(repo)
+        _meta.append(
+            id6,
+            [
+                {
+                    "op": "review",
+                    "review_kind": "gate",
+                    "round": 1,
+                    "verdict": "APPROVE",
+                    "readiness": "go-pending-approval",
+                    "reviewer": "test/model",
+                    "message": "/plan-review (test/model): APPROVE",
+                },
+                {
+                    "op": "transition",
+                    "from": "to-review",
+                    "to": "reviewed",
+                    "message": "review finalized",
+                },
+            ],
+            actor={"tool": "aw meta log-review"},
+            project_context=ctx,
+        )
+        txt = plan_path.read_text(encoding="utf-8")
+        plan_path.write_text(
+            _meta.apply_in_file_mirror(txt, id6, "ipd", "reviewed"),
+            encoding="utf-8",
+        )
+
+    def _run_scripted_r1_review(
+        self,
+        repo: Path,
+        plan_path: Path,
+        *,
+        id6: str,
+        r1_mode: str,
+        kind: str = "child",
+    ) -> tuple[dict[str, Any], list[str]]:
+        run_dir = repo / ".aw" / "records" / "runs" / f"run-{id6}"
+        run_dir.mkdir(parents=True)
+        rel_plan = plan_path.relative_to(repo).as_posix()
+        item: dict[str, Any] = {
+            "position": 1,
+            "id6": id6,
+            "setid": "revsteps2",
+            "artifact_type": "ipd",
+            "action": "review",
+            "configured_file": rel_plan,
+            "status": "queued",
+            "review_handler": "plan-review",
+            "attempts": [],
+        }
+        state: dict[str, Any] = {
+            "run_id": f"run-{id6}",
+            "repo": str(repo),
+            "options": {
+                "action": "review",
+                "review_mode": "steps",
+                "review_variant": "grouped-6",
+                "isolate_worktree": False,
+            },
+            "queue": [item],
+        }
+
+        prompts_seen: list[str] = []
+        r1_calls = 0
+
+        def fake_oc(
+            st: Any, rd: Any, it: Any, pp: Any, pf: Any, att_no: Any, **kw: Any
+        ) -> tuple[int, str, str, list[str]]:
+            nonlocal r1_calls
+            p_text = Path(pf).read_text(encoding="utf-8")
+            prompts_seen.append(p_text)
+            log_p = rd / f"log-{id6}-{len(prompts_seen)}.jsonl"
+
+            steps_done: list[str] = []
+            findings_extra = ""
+            if "p-proofread.md" in p_text:
+                pass
+            if "r1-references.md" in p_text:
+                r1_calls += 1
+                steps_done.extend(["R1", "R2"])
+                if r1_mode == "record-first":
+                    findings_extra = (
+                        "\n### Findings\n\n"
+                        "| ID | Target | Detail |\n|---|---|---|\n"
+                        "| PR-001 | `src/app.py::renamed_helper` | stale symbol |\n"
+                    )
+                elif r1_mode == "fix-on-reask" and r1_calls >= 2:
+                    cur = plan_path.read_text(encoding="utf-8")
+                    plan_path.write_text(
+                        cur.replace(
+                            "src/app.py::renamed_helper", "src/app.py::real_helper"
+                        ),
+                        encoding="utf-8",
+                    )
+                # r1_mode == "ignore-always": never fix and never record
+            if "r3-security.md" in p_text:
+                steps_done.extend(["R1", "R2", "R3", "R4"])
+            if "r7-cross-plan.md" in p_text:
+                steps_done.extend(["R1", "R2", "R7"])
+
+            s5 = "s5-questions.md" in p_text or "s7-finalize.md" in p_text
+            s6 = "s6-rereview.md" in p_text or "s7-finalize.md" in p_text
+            s7 = "s7-finalize.md" in p_text
+
+            if s5 or s6 or s7:
+                if kind == "orchestrator":
+                    steps_done = ["R1", "R2", "R7"]
+                else:
+                    steps_done = ["R1", "R2", "R3", "R4"]
+
+            rev_p = _write_review_record(
+                repo,
+                id6,
+                proofreading=True,
+                step_t=(kind != "orchestrator"),
+                steps=steps_done or None,
+                s5=s5,
+                s6=s6,
+                s7=s7,
+            )
+            if findings_extra:
+                rev_p.write_text(
+                    rev_p.read_text(encoding="utf-8") + findings_extra,
+                    encoding="utf-8",
+                )
+
+            if "t-tier.md" in p_text and not s6 and not s7:
+                reply = "Rated standard.\nAW-TIER: standard"
+            elif "s6-rereview.md" in p_text:
+                reply = "No further changes.\nAW-REVIEW: DONE"
+            elif s7:
+                self._finalize_review_log(repo, plan_path, id6)
+                reply = "Finalized review."
+            else:
+                reply = "Step completed."
+
+            log_p.write_text(reply, encoding="utf-8")
+            return 0, f"ses-{id6}", str(log_p), ["oc"]
+
+        with (
+            mock.patch.object(oc_runipd, "run_opencode", fake_oc),
+            mock.patch.object(
+                runner_shared,
+                "ask_orchestrator_probe",
+                return_value=(
+                    runner_shared.PROBE_ANSWER_NO_EXECUTIONS,
+                    "all work covered by chld01",
+                    (),
+                ),
+            ),
+        ):
+            oc_runipd.execute_item(run_dir, state, item, recovery=False)
+
+        return item["attempts"][-1], prompts_seen
+
+    def test_r1_prepass_citation_report_and_single_reask_then_fixed(self) -> None:
+        """V-03(a)(b)(c): Prompt 1 gets citation report; unaddressed R1 triggers 1 re-ask; fixing passes."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = _make_test_repo(Path(td))
+            plan_path = self._make_citation_plan_fixture(repo, id6="r1fix1")
+            att, prompts = self._run_scripted_r1_review(
+                repo, plan_path, id6="r1fix1", r1_mode="fix-on-reask"
+            )
+            # (a) Prompt 1 received pre-pass citation report in facts_md
+            self.assertIn("## Citation Check Report (advisory)", prompts[0])
+            self.assertIn("src/app.py::renamed_helper", prompts[0])
+            # (b) Exactly one R1 re-ask in the same session
+            reasks = [p for p in prompts if "Your last reply did not complete R1:" in p]
+            self.assertEqual(len(reasks), 1)
+            self.assertIn("renamed_helper", reasks[0])
+            # (c) Fixing on re-ask lets review complete with no remaining advisories
+            self.assertNotEqual(att.get("review_outcome"), "incomplete")
+            self.assertEqual(att.get("citation_advisories", []), [])
+
+    def test_r1_passes_without_reask_when_recorded_in_findings(self) -> None:
+        """V-03(c): Recording the reported citation in ### Findings lets R1 pass with zero re-asks."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = _make_test_repo(Path(td))
+            plan_path = self._make_citation_plan_fixture(repo, id6="r1rec1")
+            att, prompts = self._run_scripted_r1_review(
+                repo, plan_path, id6="r1rec1", r1_mode="record-first"
+            )
+            self.assertIn("## Citation Check Report (advisory)", prompts[0])
+            reasks = [p for p in prompts if "Your last reply did not complete R1:" in p]
+            self.assertEqual(len(reasks), 0)
+            self.assertNotEqual(att.get("review_outcome"), "incomplete")
+
+    def test_r1_persistent_citation_continues_nonblockingly_md10(self) -> None:
+        """V-03(d) / MD-10: Unaddressed citation after single re-ask records advisory and continues."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = _make_test_repo(Path(td))
+            plan_path = self._make_citation_plan_fixture(repo, id6="r1ign1")
+            att, prompts = self._run_scripted_r1_review(
+                repo, plan_path, id6="r1ign1", r1_mode="ignore-always"
+            )
+            reasks = [p for p in prompts if "Your last reply did not complete R1:" in p]
+            self.assertEqual(len(reasks), 1)
+            # Review did NOT fail incomplete and progressed through S7
+            self.assertNotEqual(att.get("review_outcome"), "incomplete")
+            self.assertNotEqual(att.get("disposition"), "fail-gate")
+            self.assertTrue(any("s7-finalize.md" in p for p in prompts))
+            advisories = att.get("citation_advisories", [])
+            self.assertEqual(len(advisories), 1)
+            self.assertIn("renamed_helper", advisories[0])
+
+    def test_orchestrator_prompt1_r1_citation_reask_and_nonblocking(self) -> None:
+        """V-03 / E-03: Orchestrator Prompt 1 runs R1 citation re-ask once and continues non-blockingly."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = _make_test_repo(Path(td))
+            plan_path = self._make_citation_plan_fixture(
+                repo, id6="r1orc1", kind="orchestrator"
+            )
+            att, prompts = self._run_scripted_r1_review(
+                repo,
+                plan_path,
+                id6="r1orc1",
+                r1_mode="ignore-always",
+                kind="orchestrator",
+            )
+            self.assertIn("## Citation Check Report (advisory)", prompts[0])
+            reasks = [p for p in prompts if "Your last reply did not complete R1:" in p]
+            self.assertEqual(len(reasks), 1)
+            self.assertNotEqual(att.get("review_outcome"), "incomplete")
+            self.assertTrue(any("s7-finalize.md" in p for p in prompts))
+            self.assertEqual(len(att.get("citation_advisories", [])), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

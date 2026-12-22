@@ -621,6 +621,9 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         command="check",
         # metastore `77zot-vet48` (spec `45xew-rij49` 4.6): `aw check meta` is a reserved positional value of
         # this leaf (exit 0 clean, 1 findings, 2 cannot-run), so it shares this declaration.
+        # revsteps2 `79rov-coh11` (spec `34var-nim29` 11.2 / MD-10): `aw check citations [PATH...]` is a
+        # reserved advisory positional value of this leaf (info severity `check.citation-unresolved`,
+        # exit 0 on clean or citation findings, exit 2 only on non-surveyable root or unreadable path).
         command_class="check",
         human_recipe="check",
         agent_record_kind="result",

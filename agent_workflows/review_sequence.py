@@ -231,6 +231,7 @@ def render_prompt(
     reask: str | None = None,
     confirm_changes: Sequence[str] | None = None,
     targeted_diff: str | None = None,
+    citation_report: str | None = None,
 ) -> str:
     """Render a review step prompt.
 
@@ -290,6 +291,14 @@ def render_prompt(
         if not facts_md.strip().startswith("#"):
             lines.append("## Pre-pass facts and diagnostics")
         lines.append(facts_md.strip())
+
+    if (
+        citation_report
+        and citation_report.strip()
+        and (not (first and facts_md and citation_report.strip() in facts_md))
+    ):
+        lines.append("")
+        lines.append(citation_report.strip())
 
     content = "\n".join(lines)
     if lane_notice:
@@ -524,6 +533,90 @@ def check_steps(
             if not non_blank_lines or not non_blank_lines[0].startswith("- Checked:"):
                 return f"The `### Step {c}` subsection starts with a line '- Checked: <what was examined>'."
     return None
+
+
+def _extract_h3_subsection(round_text: str, heading_regex: str) -> str:
+    """Return the body of the first H3 subsection matching ``heading_regex`` in ``round_text``."""
+    m = re.search(heading_regex, round_text, re.MULTILINE | re.IGNORECASE)
+    if not m:
+        return ""
+    sub_start = m.end()
+    next_heading = re.search(r"^#{2,3}\s+.*$", round_text[sub_start:], re.MULTILINE)
+    return (
+        round_text[sub_start : sub_start + next_heading.start()]
+        if next_heading
+        else round_text[sub_start:]
+    )
+
+
+def check_R1_citations(
+    repo_root: Path,
+    plan_path: Path,
+    review_text: str,
+) -> tuple[str | None, list[Any]]:
+    """Re-run citation resolution after check R1 and identify unaddressed problems.
+
+    Implements spec 34var-nim29 Section 6 row R1, Section 11.2, and MD-10
+    (IPD 79rov-coh11 E-03). A non-``ok`` citation counts as addressed when it no
+    longer appears as non-``ok`` in the current plan file, or when its citation
+    target/path is recorded in the current round's ``### Findings`` table or
+    ``### Step R1`` subsection.
+
+    Returns ``(reask_reason_or_None, unaddressed_results)``. Never raises on
+    resolver failures.
+    """
+    try:
+        from agent_workflows import citation_resolver as _cr
+
+        results = _cr.resolve_file(repo_root, plan_path)
+    except Exception:
+        return None, []
+
+    unresolved = [r for r in results if r.status != _cr.STATUS_OK]
+    if not unresolved:
+        return None, []
+
+    round_text = _extract_last_round_text(review_text or "")
+    findings_text = _extract_h3_subsection(round_text, r"^###\s+Findings\b.*$")
+    step_r1_text = _extract_h3_subsection(round_text, r"^###\s+Step\s+R1\b.*$")
+    addressed_text = f"{findings_text}\n{step_r1_text}"
+
+    path_counts: dict[str, int] = {}
+    for r in unresolved:
+        tp = r.entry.target_path
+        if tp:
+            path_counts[tp] = path_counts.get(tp, 0) + 1
+
+    unaddressed: list[Any] = []
+    for r in unresolved:
+        raw_clean = r.entry.raw.strip("`").strip()
+        tp = r.entry.target_path
+        anc = r.entry.anchor
+        is_addressed = False
+        if raw_clean and raw_clean in addressed_text:
+            is_addressed = True
+        elif tp and tp in addressed_text:
+            if r.status in (_cr.STATUS_FILE_MISSING, _cr.STATUS_MOVED_TO):
+                is_addressed = True
+            elif anc and anc in addressed_text:
+                is_addressed = True
+            elif path_counts.get(tp, 0) == 1:
+                is_addressed = True
+        elif not tp and anc and anc in addressed_text:
+            is_addressed = True
+        if not is_addressed:
+            unaddressed.append(r)
+
+    if not unaddressed:
+        return None, []
+
+    summary_items = "; ".join(f"{r.entry.raw} [{r.status_label}]" for r in unaddressed)
+    reason = (
+        "Unaddressed citation problem(s) remain after R1 "
+        "(fix each in the plan or record it in ### Findings or ### Step R1): "
+        f"{summary_items}"
+    )
+    return reason, unaddressed
 
 
 def check_S5(

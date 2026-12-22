@@ -6892,7 +6892,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
                 nargs="?",
                 default=None,
                 help=(
-                    "Artifact type (plans, specs, prompts, research, backlog, walkthroughs, roadmaps, comms, releases), 'all' (default: all), or 'meta' (metadata mirrors and drift)."
+                    "Artifact type (plans, specs, prompts, research, backlog, walkthroughs, roadmaps, comms, releases), 'all' (default: all), 'meta' (metadata mirrors and drift), or 'citations' (advisory durable citation resolver)."
                     if _verb == "check"
                     else "Artifact type (plans, specs, prompts, research, backlog, walkthroughs, roadmaps, comms, releases) or 'all' (optional)."
                 ),
@@ -7151,6 +7151,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
                 "\n"
                 "RESERVED SUB-CHECKS & OPTIONS\n"
                 "  names         Check filename grammar and clustering conformity only\n"
+                "  citations     Resolve durable code, heading, quoted-text, and record citations (advisory info; exit 0)\n"
                 "  --source-citations Scan packaged source for dangling citations (read-only; exit 0 clean, 1 findings)\n"
                 "  -a, --all     Include retired, archived, and terminal artifacts (executed/superseded/parked/done/shipped)\n"
                 "  --agent       Emit machine-readable JSONL (aw.agent/v1)\n"
@@ -7163,6 +7164,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
                 "  aw check backlog             # validate active backlog items (open, graduated, blocked)\n"
                 "  aw check research            # validate active research artifacts\n"
                 "  aw check all                 # validate every active records tree with cross-tree collisions\n"
+                "  aw check citations [PATH...] # resolve durable citations in pending plans or explicit files (advisory)\n"
                 "  aw check plans names         # check plan filename grammar only\n"
                 "  aw check specs names         # check spec filename grammar only\n"
                 "  aw check --all               # include retired/archived/executed artifacts in the check\n"
@@ -25328,6 +25330,153 @@ def _run_check(
         stream.write(rendered)
         stream.flush()
         return res.exit_code
+
+    if raw_type == "citations":
+        from agent_workflows import agent_schema as _schema
+        from agent_workflows import citation_resolver as cr
+
+        raw_paths = list(getattr(args, "selector", None) or [])
+        target_files: List[Path] = []
+        if raw_paths:
+            for raw_p in raw_paths:
+                cand = Path(raw_p)
+                if not cand.is_absolute():
+                    repo_cand = repo_root / cand
+                    cand = repo_cand if repo_cand.exists() else cand
+                if not cand.is_file():
+                    err_msg = (
+                        f"citation target path not found or not a regular file: {raw_p}"
+                    )
+                    if ctx.is_agent or ctx.is_json:
+                        refusal_res = CommandResult(
+                            command="check",
+                            status="cannot-run",
+                            exit_code=EXIT_CANNOT_RUN,
+                            summary=err_msg,
+                            next_actions=[NextAction(command="aw check --help")],
+                            data={"target": "citations", "repo_root": str(repo_root)},
+                            verified=True,
+                            complete=False,
+                        )
+                        return get_renderer(ctx).emit(refusal_res, ctx)
+                    ctx.stderr.write(f"error: {err_msg}\n")
+                    return EXIT_CANNOT_RUN
+                try:
+                    cand.read_bytes()
+                except OSError as exc:
+                    err_msg = f"cannot read citation target path {raw_p}: {exc}"
+                    if ctx.is_agent or ctx.is_json:
+                        refusal_res = CommandResult(
+                            command="check",
+                            status="cannot-run",
+                            exit_code=EXIT_CANNOT_RUN,
+                            summary=err_msg,
+                            next_actions=[NextAction(command="aw check --help")],
+                            data={"target": "citations", "repo_root": str(repo_root)},
+                            verified=True,
+                            complete=False,
+                        )
+                        return get_renderer(ctx).emit(refusal_res, ctx)
+                    ctx.stderr.write(f"error: {err_msg}\n")
+                    return EXIT_CANNOT_RUN
+                target_files.append(cand)
+        else:
+            pending_dir = repo_root / ".aw" / "records" / "plans" / "pending"
+            if pending_dir.is_dir():
+                target_files = sorted(
+                    p
+                    for p in pending_dir.iterdir()
+                    if p.is_file() and p.suffix == ".md" and p.name != "README.md"
+                )
+
+        all_results = cr.resolve_files(repo_root, target_files)
+
+        unresolved = [r for r in all_results if r.status != cr.STATUS_OK]
+        rule_sev = ce.rule_spec("check.citation-unresolved").severity
+
+        summary = (
+            f"0 unresolved citation(s) across {len(target_files)} file(s) ({len(all_results)} checked)"
+            if len(unresolved) == 0
+            else f"{len(unresolved)} unresolved citation(s) across {len(target_files)} file(s) ({len(all_results)} checked; advisory only)"
+        )
+
+        cit_lines: list[str] = [summary]
+        for r in unresolved:
+            cit_lines.append(
+                f"{r.entry.source_path}:{r.entry.line}: [{r.status_label}] {r.entry.raw} ({r.detail})"
+            )
+        human_rendered = "\n".join(cit_lines) + "\n"
+
+        diagnostics: List[Diagnostic] = []
+        for r in unresolved:
+            src_p = Path(r.entry.source_path)
+            if not src_p.is_absolute():
+                src_p = repo_root / src_p
+            diagnostics.append(
+                Diagnostic(
+                    location=f"{_schema.normalize_repo_path(src_p, repo_root)}:{r.entry.line}",
+                    rule="check.citation-unresolved",
+                    detail=f"[{r.status_label}] {r.entry.raw}: {r.detail}",
+                    severity=rule_sev,
+                )
+            )
+
+        exit_code = core.drift_exit_code(diagnostics)
+        if len(unresolved) == 0:
+            status = "clean"
+        elif exit_code == 0:
+            status = "conforms"
+        else:
+            status = "findings"
+
+        err_cnt = sum(1 for d in diagnostics if d.severity not in ("warning", "info"))
+        warn_cnt = sum(1 for d in diagnostics if d.severity == "warning")
+        info_cnt = sum(1 for d in diagnostics if d.severity == "info")
+
+        evidence = [
+            Evidence(
+                key="citations",
+                value={
+                    "files_checked": len(target_files),
+                    "total_citations": len(all_results),
+                    "unresolved_count": len(unresolved),
+                },
+                status=status,
+            ),
+            Evidence(
+                key="rules",
+                value={"errors": err_cnt, "warnings": warn_cnt, "info": info_cnt},
+                status=status,
+            ),
+        ]
+
+        result = CommandResult(
+            command="check",
+            status=status,
+            exit_code=exit_code,
+            summary=summary,
+            diagnostics=diagnostics,
+            evidence=evidence,
+            data={
+                "target": "citations",
+                "repo_root": str(repo_root),
+                "human_rendered": human_rendered,
+                "files_checked": len(target_files),
+                "total_citations": len(all_results),
+                "unresolved_count": len(unresolved),
+                "results": [r.to_dict() for r in all_results],
+            },
+            verified=True,
+            complete=True,
+        )
+        continuation_cmd = _build_check_continuation("citations", len(diagnostics))
+        return _emit_bounded_agent_record(
+            result,
+            ctx,
+            payload_key="diagnostics",
+            continuation_cmd=continuation_cmd,
+            repo_root=repo_root,
+        )
 
     if getattr(args, "source_citations", False):
         from agent_workflows import agent_schema as _schema

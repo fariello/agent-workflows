@@ -360,6 +360,15 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.source-offset-stale": RuleSpec(
         "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
+    # IPD 79rov-coh11 (Set revsteps2 Order 01, spec 34var-nim29 Section 11.2 / MD-10): advisory
+    # existence check for durable code, heading, quoted-text, and record citations in Markdown
+    # technical artifacts (`aw check citations [PATH...]`).
+    # Strictly `info` severity (never `warning`) because `artifact_core.drift_exit_code` and
+    # `cli._run_check` treat `warning` as exit 1, and MD-10 requires that citation problems
+    # never block a plan.
+    "check.citation-unresolved": RuleSpec(
+        "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
+    ),
     # IPD 40qad-ked18 (backlog 11kiv-koz61), amended by IPD 42tuz-wuf50: advisory pending-scoped nudge flagging a
     # pending plan whose front-matter bullets cite a resolvable spec id6 while carrying neither a valid
     # `- From-Spec:` link, an explicit "no spec source" sentinel (`none` or `-`), nor an edit of that

@@ -41912,6 +41912,29 @@ def run_review_sequence(
     tf = review_tier.tier_facts(plan_text_initial, state=state_initial)
     facts_md = review_tier.render_tier_facts(tf)
 
+    citation_report_md = ""
+    try:
+        from agent_workflows import citation_resolver as _cr
+
+        _prepass_citations = _cr.resolve_file(target_root, plan_file)
+        citation_report_md = _cr.render_citation_report(_prepass_citations)
+    except Exception:
+        citation_report_md = ""
+    if citation_report_md:
+        facts_md = f"{facts_md}\n\n{citation_report_md}"
+
+    def _record_citation_advisories(remaining: Sequence[Any]) -> None:
+        if not remaining:
+            return
+        adv_list = attempt.setdefault("citation_advisories", [])
+        for _r in remaining:
+            _msg = (
+                f"{_r.entry.source_path}:{_r.entry.line}: "
+                f"[{_r.status_label}] {_r.entry.raw} ({_r.detail})"
+            )
+            if _msg not in adv_list:
+                adv_list.append(_msg)
+
     _rc_h, head_out, _ = _run_git(target_root, ["rev-parse", "HEAD"])
     baseline_head = head_out.strip() if _rc_h == 0 else ""
 
@@ -42265,6 +42288,11 @@ def run_review_sequence(
             facts_md=None if is_targeted else facts_md,
             lane_notice=lane_notice,
             targeted_diff=targeted_diff,
+            citation_report=(
+                citation_report_md
+                if (is_targeted and "R1" in p1_checks and citation_report_md)
+                else None
+            ),
         )
         p1_text = apply_operator_prompt_wrappers(p1_text, state)
         p1_prompt_path = write_prompt(run_dir, item, p1_text, attempt_no)
@@ -42460,6 +42488,43 @@ def run_review_sequence(
                         session_id,
                     )
 
+        if "R1" in p1_checks:
+            r1_err, r1_unaddr = review_sequence.check_R1_citations(
+                target_root, plan_file, review_text
+            )
+            if r1_err:
+                if not p1_was_reasked:
+                    p1_was_reasked = True
+                    reask_prompt = review_sequence.render_reask("R1", r1_err)
+                    p_text = review_sequence.render_prompt(
+                        p1_checks,
+                        first=False,
+                        plan_rel=plan_rel,
+                        reask=reask_prompt,
+                        targeted_diff=("" if is_targeted else None),
+                    )
+                    p_path = write_prompt(
+                        run_dir,
+                        item,
+                        p_text,
+                        attempt_no,
+                        suffix=f"step-01-{p1_lbl}-r1-reask",
+                    )
+                    _code, session_id, log_path, _ = _dispatch_resumed_step(
+                        p_path, 1, f"{p1_lbl}-r1-reask", session_id
+                    )
+                    plan_text_after = plan_file.read_text(encoding="utf-8")
+                    reply_text = _get_reply_text(log_path)
+                    review_text = _get_review_text()
+                    _r1_err2, r1_remaining = review_sequence.check_R1_citations(
+                        target_root, plan_file, review_text
+                    )
+                    if r1_remaining:
+                        # MD-10: citation problems are advisory and never block or call _fail_incomplete.
+                        _record_citation_advisories(r1_remaining)
+                else:
+                    _record_citation_advisories(r1_unaddr)
+
         if _check_verdict_guard(plan_text_after):
             _revert_verdict_guard(plan_text_initial, plan_text_after)
             p1_was_reasked = True
@@ -42558,6 +42623,11 @@ def run_review_sequence(
             plan_rel=plan_rel,
             confirm_changes=conf_to_pass,
             targeted_diff=step_targeted_diff,
+            citation_report=(
+                citation_report_md
+                if ("R1" in group_checks and citation_report_md)
+                else None
+            ),
         )
         if "S7" in group_checks and limit_instruction:
             p_text = p_text + "\n\n" + limit_instruction
@@ -42799,6 +42869,47 @@ def run_review_sequence(
                         argv,
                         session_id,
                     )
+
+            # Check R1 citations (spec 34var-nim29 Section 6 row R1, Section 11.2, MD-10).
+            if "R1" in group_checks:
+                r1_err, r1_unaddr = review_sequence.check_R1_citations(
+                    target_root, plan_file, review_text
+                )
+                if r1_err:
+                    if not was_reasked:
+                        was_reasked = True
+                        reask_prompt = review_sequence.render_reask("R1", r1_err)
+                        reask_body = review_sequence.render_prompt(
+                            group_checks,
+                            first=False,
+                            plan_rel=plan_rel,
+                            reask=reask_prompt,
+                            confirm_changes=conf_to_pass,
+                        )
+                        reask_p = write_prompt(
+                            run_dir,
+                            item,
+                            reask_body,
+                            attempt_no,
+                            suffix=f"step-{k:02d}-{lbl}-r1-reask",
+                        )
+                        exit_code, session_id, step_log_path, argv = (
+                            _dispatch_resumed_step(
+                                reask_p, k, f"{lbl}-r1-reask", session_id
+                            )
+                        )
+                        plan_text_after = plan_file.read_text(encoding="utf-8")
+                        state_after, history_after = _read_plan_log_state_and_history()
+                        reply_text = _get_reply_text(step_log_path)
+                        review_text = _get_review_text()
+                        _r1_err2, r1_remaining = review_sequence.check_R1_citations(
+                            target_root, plan_file, review_text
+                        )
+                        if r1_remaining:
+                            # MD-10: citation problems never block the review or call _fail_incomplete.
+                            _record_citation_advisories(r1_remaining)
+                    else:
+                        _record_citation_advisories(r1_unaddr)
 
             # Update tier if T was in this prompt
             if "T" in group_checks:
@@ -43042,6 +43153,45 @@ def run_review_sequence(
                                 raise RuntimeError(
                                     f"check {failed_chk} failed after re-ask: {err2}"
                                 )
+
+                        if "R1" in r_checks:
+                            r1_err, r1_unaddr = review_sequence.check_R1_citations(
+                                target_root, plan_file, r_review
+                            )
+                            if r1_err:
+                                if not r_was_reasked:
+                                    r_was_reasked = True
+                                    reask_p = review_sequence.render_reask("R1", r1_err)
+                                    reask_body = r_prompt + "\n\n" + reask_p
+                                    reask_path = write_prompt(
+                                        run_dir,
+                                        item,
+                                        reask_body,
+                                        attempt_no,
+                                        suffix=f"{r_suffix}-r1-reask",
+                                    )
+                                    _rc, session_id, r_log_path, _argv = (
+                                        _dispatch_resumed_step(
+                                            reask_path,
+                                            r_step_num,
+                                            f"p{cur_pno:02d}-{r_lbl}-r1-reask",
+                                            session_id,
+                                        )
+                                    )
+                                    last_rereview_log = Path(r_log_path)
+                                    plan_text_a = plan_file.read_text(encoding="utf-8")
+                                    r_state_a, _ = _read_plan_log_state_and_history()
+                                    r_reply = _get_reply_text(r_log_path)
+                                    r_review = _get_review_text()
+                                    _r1_err2, r1_remaining = (
+                                        review_sequence.check_R1_citations(
+                                            target_root, plan_file, r_review
+                                        )
+                                    )
+                                    if r1_remaining:
+                                        _record_citation_advisories(r1_remaining)
+                                else:
+                                    _record_citation_advisories(r1_unaddr)
 
                     # Verdict guard before S7
                     if _check_verdict_guard(plan_text_a):
@@ -51436,6 +51586,42 @@ def build_prompt(
     # On a recovery turn carrying a fix-it notice, the rule is rendered in the notice block above;
     # otherwise (on a first attempt or recovery without a fix-it notice), it is rendered in the body copy here.
     gate_rule_body = f"\n\n{FIX_IT_RULE_TEXT}\n" if not correction_notice else ""
+    # revsteps2 Order 01 (79rov-coh11 E-04, spec 34var-nim29 Section 11.2 / MD-10):
+    # advisory citation check block using strictly repo/lane-relative paths; never blocks prompt build.
+    citation_report_block = ""
+    try:
+        from agent_workflows import citation_resolver as _cr
+
+        resolve_root = (
+            lane_root
+            if lane_root is not None
+            else (Path(state["repo"]) if state.get("repo") else plan_path.parent)
+        )
+        target_plan_for_cit = plan_path
+        if lane_root is not None:
+            rel_plan_str = paths.prompt_plan
+            if rel_plan_str and not Path(rel_plan_str).is_absolute():
+                lane_plan_cand = lane_root / rel_plan_str
+                if lane_plan_cand.is_file():
+                    target_plan_for_cit = lane_plan_cand
+            elif item.get("configured_file"):
+                cfg_cand = lane_root / str(item["configured_file"])
+                if cfg_cand.is_file():
+                    target_plan_for_cit = cfg_cand
+        if target_plan_for_cit.is_file():
+            cit_results = _cr.resolve_file(resolve_root, target_plan_for_cit)
+            if any(r.status != _cr.STATUS_OK for r in cit_results):
+                rendered_cit = _cr.render_citation_report(
+                    cit_results, only_unresolved=True
+                )
+                if lane_root is not None:
+                    rendered_cit = lane_containment.scrub_out_of_lane_paths(
+                        rendered_cit, lane_root
+                    )
+                if rendered_cit.strip():
+                    citation_report_block = f"\n\n{rendered_cit.strip()}"
+    except Exception:
+        citation_report_block = ""
     return f"""# {labels.product} IPD Driver Turn
 
 Mode: {mode}{lane_notice}{verify_notice}{correction_notice}{isolation_notice}{staged_inputs_notice}{set_baselines_notice}
@@ -51448,7 +51634,7 @@ Plan file at launch: {plan_line}
 Decisions/questions register: {decisions}
 Required JSON outcome: {outcome}
 {report_label}: {report}
-Prior attempt: {json.dumps(prior, sort_keys=True) if prior else "none"}
+Prior attempt: {json.dumps(prior, sort_keys=True) if prior else "none"}{citation_report_block}
 
 ## Concurrent Work
 

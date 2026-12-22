@@ -1172,6 +1172,7 @@ class BeginResult(NamedTuple):
     receipt_path: Optional[Path]
     message: str
     findings: Tuple[str, ...] = ()
+    citation_advisories: Tuple[str, ...] = ()
 
 
 # --------------------------------------------------------------------------------------
@@ -2682,11 +2683,27 @@ def begin(
     # Atomic write - an interrupted write leaves no valid receipt.
     _atomic_write_json(rcpt_path, receipt)
 
+    # revsteps2 Order 01 (79rov-coh11 E-04, spec 34var-nim29 Section 11.2 / MD-10):
+    # advisory citation check at execution start; never fails closed or alters exit 0.
+    citation_advisories: Tuple[str, ...] = ()
+    try:
+        from agent_workflows import citation_resolver as _cr
+
+        _cit_results = _cr.resolve_file(repo_root, plan_path)
+        citation_advisories = tuple(
+            f"{r.entry.source_path}:{r.entry.line}: [{r.status_label}] {r.entry.raw} ({r.detail})"
+            for r in _cit_results
+            if r.status != _cr.STATUS_OK
+        )
+    except Exception:
+        citation_advisories = ()
+
     return BeginResult(
         EXIT_OK,
         receipt,
         rcpt_path,
         f"begin receipt written for {plan_id} at base {head[:12]} (actor {actor}).",
+        citation_advisories=citation_advisories,
     )
 
 
@@ -8367,10 +8384,20 @@ def _run_begin_impl(args) -> int:
         rcpt_path = result.receipt_path or receipt_path_for(
             repo_root, receipt["plan_id"]
         )
+        advisory_diags = [
+            OutDiag(
+                location=plan_rel,
+                rule="check.citation-unresolved",
+                detail=adv,
+                severity="info",
+            )
+            for adv in result.citation_advisories
+        ]
         return _emit(
             EXIT_OK,
             "clean",
             result.message,
+            diags=advisory_diags,
             data={
                 "receipt_path": repo_relative_posix(
                     rcpt_path, checkout_control_root(repo_root).parent
@@ -8378,6 +8405,7 @@ def _run_begin_impl(args) -> int:
                 "plan_id": receipt["plan_id"],
                 "base_head": receipt["base_head"],
                 "requirement_digest": receipt["requirement_digest"],
+                "citation_advisories": list(result.citation_advisories),
             },
         )
     if result.exit_code == EXIT_FINDINGS:

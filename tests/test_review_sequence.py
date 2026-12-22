@@ -613,3 +613,89 @@ def test_render_prompt_targeted_diff() -> None:
     assert ".aw/system/workflows/plan-review/steps/_findings.md" in followup_prompt
     assert "Limit your check to the changed sections" in followup_prompt
     assert "```diff" not in followup_prompt
+
+
+def test_check_R1_citations_unaddressed_fixed_and_recorded(tmp_path) -> None:
+    """79rov-coh11 V-03: check_R1_citations detects unaddressed problems and clears when fixed or recorded."""
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "mod.py").write_text(
+        "def present_fn():\n    return 1\n", encoding="utf-8"
+    )
+    plan_path = tmp_path / "plan.ipd.md"
+    plan_path.write_text(
+        "---\nid: 12rev-cit34\nstatus: to-review\n---\n"
+        "# IPD: Test\n\n## Goal\n\nUses `src/mod.py::missing_a` and `src/mod.py::missing_b`.\n",
+        encoding="utf-8",
+    )
+
+    # Unaddressed when review mentions neither citation
+    empty_review = (
+        "## Round 1\n\n### Step R1\n\n- Checked: citations\n- Result: no findings\n"
+    )
+    err, unaddr = review_sequence.check_R1_citations(tmp_path, plan_path, empty_review)
+    assert err is not None
+    assert len(unaddr) == 2
+    assert "missing_a" in err and "missing_b" in err
+
+    # Partial recording (only missing_a in Findings) still leaves missing_b unaddressed
+    partial_review = (
+        "## Round 1\n\n### Findings\n\n"
+        "| ID | Target | Detail |\n|---|---|---|\n"
+        "| PR-001 | `src/mod.py::missing_a` | renamed |\n\n"
+        "### Step R1\n\n- Checked: citations\n"
+    )
+    err_p, unaddr_p = review_sequence.check_R1_citations(
+        tmp_path, plan_path, partial_review
+    )
+    assert err_p is not None
+    assert len(unaddr_p) == 1
+    assert unaddr_p[0].entry.anchor == "missing_b"
+
+    # Both recorded across ### Findings and ### Step R1 -> passes
+    recorded_review = (
+        "## Round 1\n\n### Findings\n\n"
+        "| ID | Target | Detail |\n|---|---|---|\n"
+        "| PR-001 | `src/mod.py::missing_a` | renamed |\n\n"
+        "### Step R1\n\n- Checked: recorded `src/mod.py::missing_b` as stale\n"
+    )
+    err_rec, unaddr_rec = review_sequence.check_R1_citations(
+        tmp_path, plan_path, recorded_review
+    )
+    assert err_rec is None
+    assert unaddr_rec == []
+
+    # Fixed in plan -> passes even with empty review notes
+    plan_path.write_text(
+        "---\nid: 12rev-cit34\nstatus: to-review\n---\n"
+        "# IPD: Test\n\n## Goal\n\nUses `src/mod.py::present_fn`.\n",
+        encoding="utf-8",
+    )
+    err_fix, unaddr_fix = review_sequence.check_R1_citations(
+        tmp_path, plan_path, empty_review
+    )
+    assert err_fix is None
+    assert unaddr_fix == []
+
+
+def test_render_prompt_includes_citation_report() -> None:
+    """79rov-coh11 V-03: render_prompt attaches citation_report to R1 prompts without duplicating in Prompt 1."""
+    report = (
+        "## Citation Check Report (advisory)\n\nChecked 1 citation(s): 1 unresolved."
+    )
+    r1_prompt = review_sequence.render_prompt(
+        ("R1", "R2"),
+        first=False,
+        plan_rel=".aw/records/plans/pending/test.ipd.md",
+        citation_report=report,
+    )
+    assert "## Citation Check Report (advisory)" in r1_prompt
+
+    p1_facts = "## Pre-pass facts\n- Kind: child\n\n" + report
+    p1_prompt = review_sequence.render_prompt(
+        ("P", "T"),
+        first=True,
+        plan_rel=".aw/records/plans/pending/test.ipd.md",
+        facts_md=p1_facts,
+        citation_report=report,
+    )
+    assert p1_prompt.count("## Citation Check Report (advisory)") == 1
