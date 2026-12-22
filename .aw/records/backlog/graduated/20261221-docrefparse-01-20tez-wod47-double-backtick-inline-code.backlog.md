@@ -1,6 +1,6 @@
 ---
 id: 20tez-wod47
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/20tez-wod47.jsonl; use `aw show 20tez-wod47`; agents read .aw/AGENT_QUICKSTART.md -->
 
