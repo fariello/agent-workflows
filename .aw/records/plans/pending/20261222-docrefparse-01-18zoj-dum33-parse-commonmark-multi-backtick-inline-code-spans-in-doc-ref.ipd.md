@@ -1,6 +1,6 @@
 ---
 id: 18zoj-dum33
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/18zoj-dum33.jsonl; use `aw show 18zoj-dum33`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Parse CommonMark multi-backtick inline code spans in doc reference extractors
@@ -32,9 +32,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: Every new test in `tests/test_doctor.py::InlineCodeSpanExtractionAndDocReferenceTests` (proposed) passes with zero skips and exercises observable extractor and doctor outputs with no code-pinning checks.
   - Execution state: pending
 
-- [ ] E-04 Run targeted behavioral test suites (`tests/test_doctor.py`, `tests/test_installer.py`, `tests/test_agents_block_target_neutral.py`, `tests/test_companion_doctor_and_carriers.py`, `tests/test_records_readme_pointers.py`, `tests/test_cutover_log_defects_unmarked_h1.py`), bare `python3 -m pytest`, `python3 -m tests.tools.pinscan --json`, `aw check --agent`, and `aw sanitize --agent`. Inspect `git diff --cached --name-only` and commit only `agent_workflows/doctor.py`, `tests/test_doctor.py`, and `tests/test_installer.py` through `aw commit 18zoj-dum33`.
+- [ ] E-04 Run targeted behavioral test suites (`python3 -m pytest -m "" -v --durations=0 tests/test_doctor.py tests/test_installer.py tests/test_agents_block_target_neutral.py tests/test_companion_doctor_and_carriers.py tests/test_records_readme_pointers.py tests/test_cutover_log_defects_unmarked_h1.py`), bare `python3 -m pytest`, `python3 -m tests.tools.pinscan --json`, `aw check --agent`, and `aw sanitize --agent`. Inspect `git diff --cached --name-only` and commit only `agent_workflows/doctor.py`, `tests/test_doctor.py`, and `tests/test_installer.py` through `aw commit 18zoj-dum33`.
   - Depends on: E-01, E-02, E-03
-  - Expected outcome: All targeted suites and bare `python3 -m pytest` pass with zero failures and zero unlisted slow tests, `pinscan` reports zero structure-pinning candidates in `tests/test_doctor.py` and `tests/test_installer.py`, `aw check --agent` and `aw sanitize --agent` exit `0`, and only the three declared scope paths are committed.
+  - Expected outcome: All targeted suites (including `slow`-marked `tests/test_installer.py` and `tests/test_agents_block_target_neutral.py`) and bare `python3 -m pytest` pass with zero failures and zero unlisted slow tests, `pinscan` reports zero candidates in `tests/test_doctor.py`, zero candidates in `RecordsRootReadmeResolvableReferenceTests`, and zero new candidates added in `tests/test_installer.py`, `aw check --agent` and `aw sanitize --agent` exit `0`, and only the three declared scope paths are committed.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
@@ -125,10 +125,10 @@ flowchart TD
 
 ## Required tests / validation
 
-- Targeted behavioral suites with per-test timing (`--durations=0`):
-  `python3 -m pytest -v --durations=0 tests/test_doctor.py tests/test_installer.py tests/test_agents_block_target_neutral.py tests/test_companion_doctor_and_carriers.py tests/test_records_readme_pointers.py tests/test_cutover_log_defects_unmarked_h1.py`
+- Targeted behavioral suites with per-test timing (`--durations=0`) and `-m ""` so `slow`-marked `tests/test_installer.py` and `tests/test_agents_block_target_neutral.py` run:
+  `python3 -m pytest -m "" -v --durations=0 tests/test_doctor.py tests/test_installer.py tests/test_agents_block_target_neutral.py tests/test_companion_doctor_and_carriers.py tests/test_records_readme_pointers.py tests/test_cutover_log_defects_unmarked_h1.py`
 - Full repository test suite run bare: `python3 -m pytest` (zero failures, zero unlisted slow tests).
-- Behavioral-test hygiene: `python3 -m tests.tools.pinscan --json` reports zero structure-pinning candidates in `tests/test_doctor.py` and `tests/test_installer.py`.
+- Behavioral-test hygiene: `python3 -m tests.tools.pinscan --json` reports zero candidates in `tests/test_doctor.py`, zero candidates in `RecordsRootReadmeResolvableReferenceTests`, and zero new candidates added in `tests/test_installer.py` relative to the pre-edit baseline.
 - Repository validation: `aw check --agent` and `aw sanitize --agent` exit `0`.
 
 ## Spec / documentation sync
@@ -148,7 +148,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
   - Result: pending
 - [ ] V-02 validates E-02
-  - Required evidence: paste (a) `git diff tests/test_installer.py` showing `RecordsRootReadmeResolvableReferenceTests._extract_and_resolve_references` calling `doctor.extract_inline_code_spans(content)` in place of ``re.findall(r"`([^`]+)`", content)`` plus the new regression tests on `RecordsRootReadmeResolvableReferenceTests`, and (b) verbose pytest output from `python3 -m pytest -v --durations=0 tests/test_installer.py -k RecordsRootReadmeResolvableReferenceTests` showing every existing and new test passing with zero skips and call durations under 2.0 seconds.
+  - Required evidence: paste (a) `git diff tests/test_installer.py` showing `RecordsRootReadmeResolvableReferenceTests._extract_and_resolve_references` calling `doctor.extract_inline_code_spans(content)` in place of ``re.findall(r"`([^`]+)`", content)`` plus the new regression tests on `RecordsRootReadmeResolvableReferenceTests`, and (b) verbose pytest output from `python3 -m pytest -m "" -v --durations=0 tests/test_installer.py -k RecordsRootReadmeResolvableReferenceTests` showing every existing and new test passing with zero skips and call durations under 2.0 seconds.
   - Observed evidence:
   - Result: pending
 - [ ] V-03 validates E-03
@@ -156,7 +156,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
   - Result: pending
 - [ ] V-04 validates E-04
-  - Required evidence: paste (a) pass summary from `python3 -m pytest -v --durations=0 tests/test_doctor.py tests/test_installer.py tests/test_agents_block_target_neutral.py tests/test_companion_doctor_and_carriers.py tests/test_records_readme_pointers.py tests/test_cutover_log_defects_unmarked_h1.py`, (b) summary line and slow-tests report from bare `python3 -m pytest` confirming zero failures and zero unlisted slow tests, (c) `python3 -m tests.tools.pinscan --json` output filtered to `tests/test_doctor.py` and `tests/test_installer.py` showing zero candidates, (d) exit-0 output of `aw check --agent` and `aw sanitize --agent`, and (e) `git diff --cached --name-only` immediately before `aw commit 18zoj-dum33` plus the resulting commit hash confirming only `agent_workflows/doctor.py`, `tests/test_doctor.py`, and `tests/test_installer.py` were committed.
+  - Required evidence: paste (a) pass summary from `python3 -m pytest -m "" -v --durations=0 tests/test_doctor.py tests/test_installer.py tests/test_agents_block_target_neutral.py tests/test_companion_doctor_and_carriers.py tests/test_records_readme_pointers.py tests/test_cutover_log_defects_unmarked_h1.py`, (b) summary line and slow-tests report from bare `python3 -m pytest` confirming zero failures and zero unlisted slow tests, (c) `python3 -m tests.tools.pinscan --json` output filtered to `tests/test_doctor.py` (showing zero candidates) and `tests/test_installer.py` (showing zero candidates in `RecordsRootReadmeResolvableReferenceTests` and zero new candidates added relative to the pre-edit baseline), (d) exit-0 output of `aw check --agent` and `aw sanitize --agent`, and (e) `git diff --cached --name-only` immediately before `aw commit 18zoj-dum33` plus the resulting commit hash confirming only `agent_workflows/doctor.py`, `tests/test_doctor.py`, and `tests/test_installer.py` were committed.
   - Observed evidence:
   - Result: pending
 
