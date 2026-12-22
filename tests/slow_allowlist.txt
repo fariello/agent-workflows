@@ -476,6 +476,25 @@ tests/test_suite_cache.py::test_suite_key_stability_sensitivity_and_zero_side_ef
 tests/test_suite_slot_lock.py::test_stall_watchdog_heartbeat_e2e_agy	Multi-process concurrency contention and lock coordination
 tests/test_suite_slot_lock.py::test_stall_watchdog_heartbeat_e2e_oc	Multi-process concurrency contention and lock coordination
 tests/test_suite_slot_lock.py::test_unit_tests_calling_run_suite_check_ignore_held_host_slots	Multi-process concurrency contention and lock coordination
+tests/test_synth_e2e.py::test_e2e_scenario1_multimodel_thorough_spec_gates_split_conflict_and_finalize	End-to-end thorough synth spec CLI lifecycle with real git worktrees, stage gates, conflict decision, and finalize
+tests/test_synth_e2e.py::test_e2e_scenario3a_multimodel_thorough_research_clean_and_caps	End-to-end thorough synth research CLI lifecycle with origin deduplication, citation checks, synth-refine, and finalize
+tests/test_synth_e2e.py::test_e2e_scenario5_multi_backend_placements_and_post_delete_provenance[companion]	End-to-end synth spec CLI lifecycle across companion git repository placement and post-delete provenance check
+tests/test_synth_e2e.py::test_e2e_scenario5_multi_backend_placements_and_post_delete_provenance[home]	End-to-end synth spec CLI lifecycle across home records placement and post-delete provenance check
+tests/test_synth_engine_spec.py::test_decide_choose_conflict_and_unknown_outcome_recovery_abandon	Thorough synth spec engine lifecycle covering maintainer conflict decision and unknown-outcome recovery
+tests/test_synth_engine_spec.py::test_reject_after_synth_refine_use_from_run_and_reuse_refine	Thorough synth spec engine lifecycle covering post-synth-refine rejection and --from-run --reuse refine
+tests/test_synth_finalize.py::test_all_five_not_multi_model_cases_stay_draft_exit_0	Six seeded synth_finalize lifecycle fixtures verifying all five not-multi-model cases plus imported-identified contrast
+tests/test_synth_finalize.py::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[0]	Transactional journal crash-recovery and fault injection resume across synth_finalize journal steps (bucket 0)
+tests/test_synth_finalize.py::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[1]	Transactional journal crash-recovery and fault injection resume across synth_finalize journal steps (bucket 1)
+tests/test_synth_finalize.py::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[2]	Transactional journal crash-recovery and fault injection resume across synth_finalize journal steps (bucket 2)
+tests/test_synth_finalize.py::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[3]	Transactional journal crash-recovery and fault injection resume across synth_finalize journal steps (bucket 3)
+tests/test_synth_finalize.py::test_journal_resume_before_write_final_preserves_accept_limitations	Transactional journal crash-recovery preserving --accept-limitations across synth_finalize resume
+tests/test_synth_finalize.py::test_multi_backend_repository_companion_and_home_ac105[companion]	Full synth_finalize lifecycle across companion git repository placement and leak-sanitizer verification
+tests/test_synth_finalize.py::test_multi_backend_repository_companion_and_home_ac105[home]	Full synth_finalize lifecycle across home records placement and leak-sanitizer verification
+tests/test_synth_finalize.py::test_preview_writes_nothing_and_refuses_wrong_state_lock_and_hard_blocks	Thirteen seeded synth_finalize fixtures exercising preview isolation, run locking, wrong states, and Section 6.4 hard blocks
+tests/test_synth_finalize.py::test_research_finalize_flush_caps_structure_completeness_and_refusals	Four seeded synth research finalization fixtures covering deferred flush, post-check caps, and completeness blocks
+tests/test_synth_finalize.py::test_soft_limitations_and_accept_limitations_rules	Six seeded synth_finalize fixtures verifying soft limitation blocks and --accept-limitations --by-human follow-up
+tests/test_synth_finalize.py::test_spec_finalize_flushes_matrix_promotes_attention_worktrees_and_commit	Full synth_finalize lifecycle with real git commit, matrix flush, attention transition, and worktree cleanup
+tests/test_synth_finalize.py::test_todo_placeholder_blocks_even_with_accept_limitations_and_clean_3model_advances	Three seeded synth_finalize fixtures verifying TODO/TBD hard blocks and clean three-model auto-advance
 tests/test_system_root_accessor.py::test_read_side_clean_delta_home_bundle	Integration boundary validation under multi-process environment
 tests/test_system_root_accessor.py::test_write_side_clean_delta_install	Full repo install/uninstall filesystem fixture tree lifecycle
 tests/test_term.py::CliNeverLeaksTheColorOverrideTests::test_early_exit_paths_and_nested_invocations	Combinatorial terminal UI renderer and ANSI sequence sweep
