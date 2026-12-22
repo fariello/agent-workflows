@@ -12,8 +12,10 @@ Covers:
 
 from __future__ import annotations
 
+import contextlib
 import tempfile
 import unittest
+from collections.abc import Iterator
 from pathlib import Path
 
 from agent_workflows import artifact_meta as _meta
@@ -428,12 +430,14 @@ def _run_cli(argv, cwd):
     return rc, buf.getvalue()
 
 
-def _repo() -> Path:
-    root = Path(tempfile.mkdtemp())
-    (root / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
-    (root / ".aw" / "records" / "backlog" / "open").mkdir(parents=True)
-    _chain.write_metadata_schema(root, 2)
-    return root
+@contextlib.contextmanager
+def _repo() -> Iterator[Path]:
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
+        (root / ".aw" / "records" / "backlog" / "open").mkdir(parents=True)
+        _chain.write_metadata_schema(root, 2)
+        yield root
 
 
 class BacklogNewRequiresBothTests(unittest.TestCase):
@@ -455,34 +459,34 @@ class BacklogNewRequiresBothTests(unittest.TestCase):
         )
 
     def test_each_missing_flag_is_refused_and_nothing_is_written(self) -> None:
-        root = _repo()
-        for extra, missing in (
-            ((), ("--priority", "--work-kind")),
-            (("--priority", "high"), ("--work-kind",)),
-            (("--work-kind", "bug"), ("--priority",)),
-        ):
-            rc, out = self._new(root, *extra)
-            self.assertEqual(rc, 2, out)
-            for flag in missing:
-                self.assertIn(flag, out)
-            self.assertEqual(
-                list((root / ".aw" / "records" / "backlog").rglob("*.backlog.md")),
-                [],
-                out,
-            )
+        with _repo() as root:
+            for extra, missing in (
+                ((), ("--priority", "--work-kind")),
+                (("--priority", "high"), ("--work-kind",)),
+                (("--work-kind", "bug"), ("--priority",)),
+            ):
+                rc, out = self._new(root, *extra)
+                self.assertEqual(rc, 2, out)
+                for flag in missing:
+                    self.assertIn(flag, out)
+                self.assertEqual(
+                    list((root / ".aw" / "records" / "backlog").rglob("*.backlog.md")),
+                    [],
+                    out,
+                )
 
     def test_both_given_is_written_with_the_chosen_values(self) -> None:
-        root = _repo()
-        rc, out = self._new(root, "--priority", "low", "--work-kind", "feature")
-        self.assertEqual(rc, 0, out)
-        (item,) = list((root / ".aw" / "records" / "backlog").rglob("*.md"))
-        assert_field(item, "priority", "low")
-        assert_field(item, "work_kind", "feature")
+        with _repo() as root:
+            rc, out = self._new(root, "--priority", "low", "--work-kind", "feature")
+            self.assertEqual(rc, 0, out)
+            (item,) = list((root / ".aw" / "records" / "backlog").rglob("*.md"))
+            assert_field(item, "priority", "low")
+            assert_field(item, "work_kind", "feature")
 
     def test_the_kind_alias_still_counts(self) -> None:
-        root = _repo()
-        rc, out = self._new(root, "--priority", "low", "--kind", "chore")
-        self.assertEqual(rc, 0, out)
+        with _repo() as root:
+            rc, out = self._new(root, "--priority", "low", "--kind", "chore")
+            self.assertEqual(rc, 0, out)
 
 
 class ScaffoldRequiresDecidedValuesTests(unittest.TestCase):
@@ -510,33 +514,33 @@ class ScaffoldRequiresDecidedValuesTests(unittest.TestCase):
     def test_scaffold_without_values_or_backlog_is_refused_and_writes_nothing(
         self,
     ) -> None:
-        root = _repo()
-        rc, out = _run_cli(self.BASE, root)
-        self.assertEqual(rc, 2, out)
-        self.assertIn("--priority", out)
-        self.assertIn("--work-kind", out)
-        self.assertIn("--from-backlog", out)
-        self.assertEqual(self._pending(root), [])
+        with _repo() as root:
+            rc, out = _run_cli(self.BASE, root)
+            self.assertEqual(rc, 2, out)
+            self.assertIn("--priority", out)
+            self.assertIn("--work-kind", out)
+            self.assertIn("--from-backlog", out)
+            self.assertEqual(self._pending(root), [])
 
     def test_scaffold_with_explicit_values_writes_them_not_the_sentinel(self) -> None:
-        root = _repo()
-        rc, out = _run_cli(
-            self.BASE + ["--priority", "high", "--work-kind", "bug"], root
-        )
-        self.assertEqual(rc, 0, out)
-        (plan,) = self._pending(root)
-        text = plan.read_text(encoding="utf-8")
-        assert_field(plan, "priority", "high")
-        assert_field(plan, "work_kind", "bug")
-        self.assertNotIn(": unresolved\n- Priority", text)
+        with _repo() as root:
+            rc, out = _run_cli(
+                self.BASE + ["--priority", "high", "--work-kind", "bug"], root
+            )
+            self.assertEqual(rc, 0, out)
+            (plan,) = self._pending(root)
+            text = plan.read_text(encoding="utf-8")
+            assert_field(plan, "priority", "high")
+            assert_field(plan, "work_kind", "bug")
+            self.assertNotIn(": unresolved\n- Priority", text)
 
     def test_scaffold_refuses_an_out_of_vocabulary_value(self) -> None:
-        root = _repo()
-        rc, out = _run_cli(
-            self.BASE + ["--priority", "urgent", "--work-kind", "bug"], root
-        )
-        self.assertEqual(rc, 2, out)
-        self.assertEqual(self._pending(root), [])
+        with _repo() as root:
+            rc, out = _run_cli(
+                self.BASE + ["--priority", "urgent", "--work-kind", "bug"], root
+            )
+            self.assertEqual(rc, 2, out)
+            self.assertEqual(self._pending(root), [])
 
     def _file_item(self, root, *flags) -> str:
         rc, out = _run_cli(
@@ -562,50 +566,60 @@ class ScaffoldRequiresDecidedValuesTests(unittest.TestCase):
     def test_from_backlog_inherits_priority_work_kind_and_records_the_link(
         self,
     ) -> None:
-        root = _repo()
-        item_id = self._file_item(root, "--priority", "low", "--work-kind", "feature")
-        rc, out = _run_cli(self.BASE + ["--from-backlog", item_id], root)
-        self.assertEqual(rc, 0, out)
-        (plan,) = self._pending(root)
-        assert_field(plan, "priority", "low")
-        assert_field(plan, "work_kind", "feature")
-        assert_field(plan, "from_backlog", item_id)
+        with _repo() as root:
+            item_id = self._file_item(
+                root, "--priority", "low", "--work-kind", "feature"
+            )
+            rc, out = _run_cli(self.BASE + ["--from-backlog", item_id], root)
+            self.assertEqual(rc, 0, out)
+            (plan,) = self._pending(root)
+            assert_field(plan, "priority", "low")
+            assert_field(plan, "work_kind", "feature")
+            assert_field(plan, "from_backlog", item_id)
 
     def test_an_explicit_flag_overrides_the_inherited_value(self) -> None:
-        root = _repo()
-        item_id = self._file_item(root, "--priority", "low", "--work-kind", "feature")
-        rc, out = _run_cli(
-            self.BASE + ["--from-backlog", item_id, "--priority", "high"], root
-        )
-        self.assertEqual(rc, 0, out)
-        plan = self._pending(root)[0]
-        assert_field(plan, "priority", "high")
-        assert_field(plan, "work_kind", "feature")
+        with _repo() as root:
+            item_id = self._file_item(
+                root, "--priority", "low", "--work-kind", "feature"
+            )
+            rc, out = _run_cli(
+                self.BASE + ["--from-backlog", item_id, "--priority", "high"], root
+            )
+            self.assertEqual(rc, 0, out)
+            plan = self._pending(root)[0]
+            assert_field(plan, "priority", "high")
+            assert_field(plan, "work_kind", "feature")
 
     def test_an_unknown_backlog_id_is_refused(self) -> None:
-        root = _repo()
-        rc, out = _run_cli(self.BASE + ["--from-backlog", "zzzzzz"], root)
-        self.assertEqual(rc, 2, out)
-        self.assertIn("zzzzzz", out)
-        self.assertEqual(self._pending(root), [])
+        with _repo() as root:
+            rc, out = _run_cli(self.BASE + ["--from-backlog", "zzzzzz"], root)
+            self.assertEqual(rc, 2, out)
+            self.assertIn("zzzzzz", out)
+            self.assertEqual(self._pending(root), [])
 
     def test_from_backlog_inherits_the_release_gate(self) -> None:
         """The gate travels with the work: an item's Blocks-Release lands on the plan."""
-        root = _repo()
-        RecordBuilder(root).release(
-            id6="rel001",
-            status="planned",
-            version="next",
-            when="2026-09-24",
-            summary="next release",
-            slug="next",
-        )
-        item_id = self._file_item(
-            root, "--priority", "high", "--work-kind", "bug", "--blocks-release", "next"
-        )
-        rc, out = _run_cli(self.BASE + ["--from-backlog", item_id], root)
-        self.assertEqual(rc, 0, out)
-        assert_field(self._pending(root)[0], "blocks_release", "next")
+        with _repo() as root:
+            RecordBuilder(root).release(
+                id6="rel001",
+                status="planned",
+                version="next",
+                when="2026-09-24",
+                summary="next release",
+                slug="next",
+            )
+            item_id = self._file_item(
+                root,
+                "--priority",
+                "high",
+                "--work-kind",
+                "bug",
+                "--blocks-release",
+                "next",
+            )
+            rc, out = _run_cli(self.BASE + ["--from-backlog", item_id], root)
+            self.assertEqual(rc, 0, out)
+            assert_field(self._pending(root)[0], "blocks_release", "next")
 
 
 class ApprovalBackstopTests(unittest.TestCase):
@@ -643,74 +657,74 @@ class ApprovalBackstopTests(unittest.TestCase):
             ("high", "unresolved"),
             (None, None),
         ):
-            root = _repo()
-            p = self._plan(root, priority=priority, work_kind=work_kind)
-            before = p.read_text(encoding="utf-8")
-            rc, out = self._approve(root)
-            self.assertNotEqual(rc, 0, out)
-            self.assertIn("refusing to set approved", out)
-            self.assertEqual(p.read_text(encoding="utf-8"), before)
+            with _repo() as root:
+                p = self._plan(root, priority=priority, work_kind=work_kind)
+                before = p.read_text(encoding="utf-8")
+                rc, out = self._approve(root)
+                self.assertNotEqual(rc, 0, out)
+                self.assertIn("refusing to set approved", out)
+                self.assertEqual(p.read_text(encoding="utf-8"), before)
 
     def test_values_passed_in_the_same_call_satisfy_the_backstop(self) -> None:
-        root = _repo()
-        p = self._plan(root, priority="unresolved", work_kind="unresolved")
-        rc, out = self._approve(root, "--priority", "high", "--work-kind", "bug")
-        self.assertEqual(rc, 0, out)
-        assert_field(p, "status", "approved")
-        assert_field(p, "priority", "high")
+        with _repo() as root:
+            p = self._plan(root, priority="unresolved", work_kind="unresolved")
+            rc, out = self._approve(root, "--priority", "high", "--work-kind", "bug")
+            self.assertEqual(rc, 0, out)
+            assert_field(p, "status", "approved")
+            assert_field(p, "priority", "high")
 
     def test_decided_values_approve(self) -> None:
-        root = _repo()
-        p = self._plan(root, priority="medium", work_kind="chore")
-        rc, out = self._approve(root)
-        self.assertEqual(rc, 0, out)
-        assert_field(p, "status", "approved")
+        with _repo() as root:
+            p = self._plan(root, priority="medium", work_kind="chore")
+            rc, out = self._approve(root)
+            self.assertEqual(rc, 0, out)
+            assert_field(p, "status", "approved")
 
     def test_grandfathered_passes_the_backstop_as_it_passes_the_gate(self) -> None:
-        root = _repo()
-        self._plan(root, priority="grandfathered", work_kind="grandfathered")
-        rc, out = self._approve(root)
-        self.assertEqual(rc, 0, out)
+        with _repo() as root:
+            self._plan(root, priority="grandfathered", work_kind="grandfathered")
+            rc, out = self._approve(root)
+            self.assertEqual(rc, 0, out)
 
 
 class ScopePathsPlaceholderTests(unittest.TestCase):
     """The scaffold's Scope-Paths placeholder is not a path and cannot pass the ready gate."""
 
     def test_the_placeholder_is_a_grammar_error(self) -> None:
-        root = _repo()
-        rc, out = _run_cli(
-            [
-                "ipd",
-                "scaffold",
-                "--kind",
-                "child",
-                "--title",
-                "t",
-                "--set",
-                "s",
-                "--order",
-                "1",
-                "--author",
-                "a",
-                "--priority",
-                "medium",
-                "--work-kind",
-                "chore",
-                "--apply",
-            ],
-            root,
-        )
-        self.assertEqual(rc, 0, out)
-        (plan,) = list(
-            (root / ".aw" / "records" / "plans" / "pending").glob("*.ipd.md")
-        )
-        plan_id = _meta.file_id6(plan)
-        assert plan_id is not None
-        st = _meta.read(plan_id, project_context=_meta.legacy_context(root))
-        value = str(st.fields.get("scope_paths") or "")
-        _paths, grand, errors = schema.parse_scope_paths(value)
-        self.assertFalse(grand)
-        self.assertTrue(errors, value)
+        with _repo() as root:
+            rc, out = _run_cli(
+                [
+                    "ipd",
+                    "scaffold",
+                    "--kind",
+                    "child",
+                    "--title",
+                    "t",
+                    "--set",
+                    "s",
+                    "--order",
+                    "1",
+                    "--author",
+                    "a",
+                    "--priority",
+                    "medium",
+                    "--work-kind",
+                    "chore",
+                    "--apply",
+                ],
+                root,
+            )
+            self.assertEqual(rc, 0, out)
+            (plan,) = list(
+                (root / ".aw" / "records" / "plans" / "pending").glob("*.ipd.md")
+            )
+            plan_id = _meta.file_id6(plan)
+            assert plan_id is not None
+            st = _meta.read(plan_id, project_context=_meta.legacy_context(root))
+            value = str(st.fields.get("scope_paths") or "")
+            _paths, grand, errors = schema.parse_scope_paths(value)
+            self.assertFalse(grand)
+            self.assertTrue(errors, value)
 
     def test_a_real_path_list_still_parses(self) -> None:
         _paths, _grand, errors = schema.parse_scope_paths(

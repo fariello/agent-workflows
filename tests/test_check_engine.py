@@ -31,10 +31,12 @@ entry points at once, which is the claim itself.
 from __future__ import annotations
 
 import collections
+import contextlib
 import json
 import shutil
 import tempfile
 import unittest
+from collections.abc import Iterator
 from pathlib import Path
 
 from agent_workflows import attention_contract, check_engine as ce, ipd_lint
@@ -213,9 +215,7 @@ def _walk_text(id6=None, setid=None):
     return _write
 
 
-def _tree(files, *, stamp_schema: bool = True):
-    """Materialize `[(relative path, writer_or_text)]` into a fresh temp repo and return its root."""
-    root = Path(tempfile.mkdtemp())
+def _populate_tree(root: Path, files, *, stamp_schema: bool = True) -> Path:
     if stamp_schema:
         cfg = root / ".aw" / "config"
         cfg.mkdir(parents=True, exist_ok=True)
@@ -231,6 +231,13 @@ def _tree(files, *, stamp_schema: bool = True):
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(content, encoding="utf-8")
     return root
+
+
+@contextlib.contextmanager
+def _tree(files, *, stamp_schema: bool = True) -> Iterator[Path]:
+    """Materialize `[(relative path, writer_or_text)]` into a fresh temp repo and remove it on exit."""
+    with tempfile.TemporaryDirectory() as td:
+        yield _populate_tree(Path(td), files, stamp_schema=stamp_schema)
 
 
 def _rules(drift):
@@ -366,21 +373,21 @@ class NameGrammarTests(unittest.TestCase):
         wrong = []
         for case, rtype, name, text, strict, lenient, why in self.NAMES:
             directory = {"plans": PLANS, "specs": SPECS}[rtype]
-            root = _tree([(f"{directory}/{name}", text)])
-            problems = []
-            for mode, expected, kwargs in (
-                ("default", strict, {}),
-                ("legacy=True", lenient, {"legacy": True}),
-            ):
-                drift = [
-                    d
-                    for d in ce.check_names(root, rtype, **kwargs)
-                    if name in d.location
-                ]
-                if _rules(drift) != sorted(expected):
-                    problems.append(
-                        f"[{mode}] expected {sorted(expected)!r}, got {_counts(drift)}"
-                    )
+            with _tree([(f"{directory}/{name}", text)]) as root:
+                problems = []
+                for mode, expected, kwargs in (
+                    ("default", strict, {}),
+                    ("legacy=True", lenient, {"legacy": True}),
+                ):
+                    drift = [
+                        d
+                        for d in ce.check_names(root, rtype, **kwargs)
+                        if name in d.location
+                    ]
+                    if _rules(drift) != sorted(expected):
+                        problems.append(
+                            f"[{mode}] expected {sorted(expected)!r}, got {_counts(drift)}"
+                        )
             if problems:
                 wrong.append(
                     f"  {case} (type={rtype}, name={name!r}):\n"
@@ -891,12 +898,12 @@ class CollisionTests(unittest.TestCase):
         wrong = []
         clean_row_broken = False
         for case, files, expected, needles, forbidden, why in self.COLLISIONS:
-            root = _tree(files)
-            drift = ce.check_collisions(root)
-            # The collision pass is also reached via the full sweep; that seam is asserted in
-            # `EntryPointTests`, so here the subject is the pass itself plus whatever content rules
-            # the same tree legitimately trips.
-            all_drift = ce.check_types(root, ["all"])
+            with _tree(files) as root:
+                drift = ce.check_collisions(root)
+                # The collision pass is also reached via the full sweep; that seam is asserted in
+                # `EntryPointTests`, so here the subject is the pass itself plus whatever content rules
+                # the same tree legitimately trips.
+                all_drift = ce.check_types(root, ["all"])
             problems = []
             collision_rules = {ID6_COLLISION, SETID_COLLISION, IDENTITY_SLOT}
             got = _rules([d for d in drift if d.rule in collision_rules])
@@ -986,7 +993,10 @@ class CollisionTests(unittest.TestCase):
         self.assertNotEqual(warn.invariant, ce.rule_spec(SETID_COLLISION).invariant)
 
     def _identity_slot_normalization_tree(self) -> Path:
-        root = _tree(
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        return _populate_tree(
+            root,
             (
                 (
                     f"{PLANS}/20260101-demo-01-abc123-owner.ipd.md",
@@ -1008,10 +1018,8 @@ class CollisionTests(unittest.TestCase):
                     f"{WALK}/20260101-demo-02-xyz789-w3.walkthrough.md",
                     _walk_text(),
                 ),
-            )
+            ),
         )
-        self.addCleanup(shutil.rmtree, root, True)
-        return root
 
     @pytest.mark.core
     def test_identity_slot_details_normalize_paths_across_all_three_branches(self):
@@ -1433,8 +1441,8 @@ class LifecyclePlacementTests(unittest.TestCase):
         """E-04: Validate all six rows of the lifecycle placement regression table."""
         wrong = []
         for case, files, expected, why in self.ROWS:
-            root = _tree(files)
-            all_drift = ce.check_types(root, ["all"])
+            with _tree(files) as root:
+                all_drift = ce.check_types(root, ["all"])
             got = _rules(all_drift)
             want = sorted(expected)
             if got != want:
@@ -1446,32 +1454,32 @@ class LifecyclePlacementTests(unittest.TestCase):
     def test_default_scope_retired_filter_does_not_hide_terminal_copy(self):
         """E-04: Under default scope (include_retired=False), the placement rule still fires."""
         files = self.ROWS[0][1]
-        root = _tree(files)
-        drift = ce.check_types(root, ["all"], include_retired=False)
+        with _tree(files) as root:
+            drift = ce.check_types(root, ["all"], include_retired=False)
         self.assertIn(LIFECYCLE_PLACEMENT, _rules(drift))
 
     def test_legacy_row_falsification_fails_without_stem_key(self):
         """E-04 / V-04: Falsification - legacy row fails against declared-Id-only grouping."""
-        root = _tree(self.ROWS[1][1])
-        # With stem key (normal operation):
-        normal_drift = ce.check_types(root, ["all"])
-        self.assertIn(LIFECYCLE_PLACEMENT, _rules(normal_drift))
-
-        # Temporarily mock stem grouping to simulate declared-Id-only implementation:
         from unittest import mock
 
-        orig_find = ce.find_lifecycle_placement_conflicts
+        with _tree(self.ROWS[1][1]) as root:
+            # With stem key (normal operation):
+            normal_drift = ce.check_types(root, ["all"])
+            self.assertIn(LIFECYCLE_PLACEMENT, _rules(normal_drift))
 
-        def declared_id_only(records):
-            conflicts = orig_find(records)
-            # Filter out stem-keyed findings
-            return {k: v for k, v in conflicts.items() if k.kind != "stem"}
+            # Temporarily mock stem grouping to simulate declared-Id-only implementation:
+            orig_find = ce.find_lifecycle_placement_conflicts
 
-        with mock.patch.object(
-            ce, "find_lifecycle_placement_conflicts", side_effect=declared_id_only
-        ):
-            falsified_drift = ce.check_types(root, ["all"])
-            self.assertNotIn(LIFECYCLE_PLACEMENT, _rules(falsified_drift))
+            def declared_id_only(records):
+                conflicts = orig_find(records)
+                # Filter out stem-keyed findings
+                return {k: v for k, v in conflicts.items() if k.kind != "stem"}
+
+            with mock.patch.object(
+                ce, "find_lifecycle_placement_conflicts", side_effect=declared_id_only
+            ):
+                falsified_drift = ce.check_types(root, ["all"])
+                self.assertNotIn(LIFECYCLE_PLACEMENT, _rules(falsified_drift))
 
     @pytest.mark.core
     def test_pure_core_filesystem_independence(self):
@@ -1566,12 +1574,12 @@ class LifecyclePlacementTests(unittest.TestCase):
         from agent_workflows import run_selection_policy as _rsp
 
         # 1. Plans pair: pending/ + executed/
-        root_plans = _tree(self.ROWS[0][1])
-        drift_plans = [
-            d
-            for d in ce.check_lifecycle_placement(root_plans)
-            if d.rule == LIFECYCLE_PLACEMENT
-        ]
+        with _tree(self.ROWS[0][1]) as root_plans:
+            drift_plans = [
+                d
+                for d in ce.check_lifecycle_placement(root_plans)
+                if d.rule == LIFECYCLE_PLACEMENT
+            ]
         self.assertEqual(len(drift_plans), 1)
         d_p = drift_plans[0]
         self.assertIn("pending", d_p.detail)
@@ -1589,22 +1597,22 @@ class LifecyclePlacementTests(unittest.TestCase):
         self.assertIn("/executed/", d_p.detail)
 
         # 2. Backlog pair: open/ + done/ (is_in_terminal_directory answers False for both)
-        root_bklg = _tree(self.ROWS[4][1])
-        p_open = str(
-            root_bklg
-            / ".aw/records/backlog/open/20260101-demo-01-ccc333-item.backlog.md"
-        )
-        p_done = str(
-            root_bklg
-            / ".aw/records/backlog/done/20260101-demo-01-ccc333-item.backlog.md"
-        )
-        self.assertFalse(_rsp.is_in_terminal_directory(p_open))
-        self.assertFalse(_rsp.is_in_terminal_directory(p_done))
-        drift_bklg = [
-            d
-            for d in ce.check_lifecycle_placement(root_bklg)
-            if d.rule == LIFECYCLE_PLACEMENT
-        ]
+        with _tree(self.ROWS[4][1]) as root_bklg:
+            p_open = str(
+                root_bklg
+                / ".aw/records/backlog/open/20260101-demo-01-ccc333-item.backlog.md"
+            )
+            p_done = str(
+                root_bklg
+                / ".aw/records/backlog/done/20260101-demo-01-ccc333-item.backlog.md"
+            )
+            self.assertFalse(_rsp.is_in_terminal_directory(p_open))
+            self.assertFalse(_rsp.is_in_terminal_directory(p_done))
+            drift_bklg = [
+                d
+                for d in ce.check_lifecycle_placement(root_bklg)
+                if d.rule == LIFECYCLE_PLACEMENT
+            ]
         self.assertEqual(len(drift_bklg), 1)
         d_b = drift_bklg[0]
         self.assertNotIn("terminal directory", d_b.detail)
@@ -1613,7 +1621,7 @@ class LifecyclePlacementTests(unittest.TestCase):
         self.assertIn("done", d_b.detail)
 
         # 3. Reusable plans pair: pending/ + reusable/ (is_in_terminal_directory answers True for reusable)
-        root_reuse = _tree(
+        with _tree(
             [
                 (
                     f"{PLANS}/20260101-demo-01-aaa111-ok.ipd.md",
@@ -1624,16 +1632,17 @@ class LifecyclePlacementTests(unittest.TestCase):
                     _plan_text("aaa111", status="approved"),
                 ),
             ]
-        )
-        p_reuse = str(
-            root_reuse / ".aw/records/plans/reusable/20260101-demo-01-aaa111-ok.ipd.md"
-        )
-        self.assertTrue(_rsp.is_in_terminal_directory(p_reuse))
-        drift_reuse = [
-            d
-            for d in ce.check_lifecycle_placement(root_reuse)
-            if d.rule == LIFECYCLE_PLACEMENT
-        ]
+        ) as root_reuse:
+            p_reuse = str(
+                root_reuse
+                / ".aw/records/plans/reusable/20260101-demo-01-aaa111-ok.ipd.md"
+            )
+            self.assertTrue(_rsp.is_in_terminal_directory(p_reuse))
+            drift_reuse = [
+                d
+                for d in ce.check_lifecycle_placement(root_reuse)
+                if d.rule == LIFECYCLE_PLACEMENT
+            ]
         self.assertEqual(len(drift_reuse), 1)
         d_r = drift_reuse[0]
         self.assertNotIn("supersedes", d_r.detail)
@@ -1654,12 +1663,14 @@ class LifecyclePlacementTests(unittest.TestCase):
         """E-02 / V-02: Raising check_lifecycle_placement does not suppress check_collisions."""
         from unittest import mock
 
-        root = _tree(self.ROWS[0][1])
-        with mock.patch.object(
-            ce, "check_lifecycle_placement", side_effect=RuntimeError("simulated error")
-        ):
-            drift = ce.check_types(root, ["all"])
-            self.assertIn(ID6_COLLISION, _rules(drift))
+        with _tree(self.ROWS[0][1]) as root:
+            with mock.patch.object(
+                ce,
+                "check_lifecycle_placement",
+                side_effect=RuntimeError("simulated error"),
+            ):
+                drift = ce.check_types(root, ["all"])
+                self.assertIn(ID6_COLLISION, _rules(drift))
 
 
 class Id6OutsideMetadataRegionTests(unittest.TestCase):
@@ -1673,8 +1684,8 @@ class Id6OutsideMetadataRegionTests(unittest.TestCase):
     NAME = ".aw/records/walkthroughs/20260101-probe-01-prb001-probe.walkthrough.md"
 
     def _drift(self, text):
-        root = _tree([(self.NAME, text)])
-        return ce.check_id_outside_metadata_region(root)
+        with _tree([(self.NAME, text)]) as root:
+            return ce.check_id_outside_metadata_region(root)
 
     def test_a_quoted_id_inside_a_fence_is_not_reported(self):
         for fence in ("```", "~~~", "```markdown"):
@@ -2050,20 +2061,20 @@ class EntryPointTests(unittest.TestCase):
     def test_each_entry_point_composes_exactly_its_declared_sub_checks(self):
         wrong = []
         for case, call, expected, why in self.ENTRY_POINTS:
-            root = _tree(self.TREE)
-            fn, arg = call
-            if fn == "check_names":
-                drift = ce.check_names(root, arg)
-            elif fn == "check_content":
-                drift = ce.check_content(root, arg)
-            elif fn == "check_refs":
-                drift = ce.check_refs(root, arg)
-            elif fn == "check_type":
-                drift = ce.check_type(root, arg)
-            elif fn == "check_type_names_only":
-                drift = ce.check_type(root, arg, names_only=True)
-            else:
-                drift = ce.check_types(root, list(arg))
+            with _tree(self.TREE) as root:
+                fn, arg = call
+                if fn == "check_names":
+                    drift = ce.check_names(root, arg)
+                elif fn == "check_content":
+                    drift = ce.check_content(root, arg)
+                elif fn == "check_refs":
+                    drift = ce.check_refs(root, arg)
+                elif fn == "check_type":
+                    drift = ce.check_type(root, arg)
+                elif fn == "check_type_names_only":
+                    drift = ce.check_type(root, arg, names_only=True)
+                else:
+                    drift = ce.check_types(root, list(arg))
             if _rules(drift) != sorted(expected):
                 wrong.append(
                     f"  {case} ({fn}({arg!r})):\n"
@@ -2248,28 +2259,28 @@ class RetiredAndIgnoredScopeTests(unittest.TestCase):
     def test_is_retired_and_the_default_scope_agree_about_every_artifact(self):
         wrong = []
         active_row_broken = False
-        root = self._tree()
-        for case, rel, _text, expected, why in self.ARTIFACTS:
-            actual = ce.is_retired(root / rel)
-            if actual is not expected:
-                if expected is False:
-                    active_row_broken = True
-                wrong.append(
-                    f"  is_retired: {case} ({rel}):\n"
-                    f"    - expected {expected}, got {actual}\n"
-                    f"    this row exists because: {why}"
-                )
-        for case, which, include, expected, why in self.SCOPES:
-            if which == "names":
-                drift = ce.check_names(root, "plans", include_retired=include)
-            else:
-                drift = ce.check_types(root, ["all"], include_retired=include)
-            if _rules(drift) != sorted(expected):
-                wrong.append(
-                    f"  scope: {case}:\n"
-                    f"    - expected {sorted(expected)!r}, got {_counts(drift)}\n"
-                    f"    this row exists because: {why}"
-                )
+        with self._tree() as root:
+            for case, rel, _text, expected, why in self.ARTIFACTS:
+                actual = ce.is_retired(root / rel)
+                if actual is not expected:
+                    if expected is False:
+                        active_row_broken = True
+                    wrong.append(
+                        f"  is_retired: {case} ({rel}):\n"
+                        f"    - expected {expected}, got {actual}\n"
+                        f"    this row exists because: {why}"
+                    )
+            for case, which, include, expected, why in self.SCOPES:
+                if which == "names":
+                    drift = ce.check_names(root, "plans", include_retired=include)
+                else:
+                    drift = ce.check_types(root, ["all"], include_retired=include)
+                if _rules(drift) != sorted(expected):
+                    wrong.append(
+                        f"  scope: {case}:\n"
+                        f"    - expected {sorted(expected)!r}, got {_counts(drift)}\n"
+                        f"    this row exists because: {why}"
+                    )
         total = len(self.ARTIFACTS) + len(self.SCOPES)
         note = ""
         if active_row_broken:
@@ -2304,7 +2315,7 @@ class RetiredAndIgnoredScopeTests(unittest.TestCase):
         Two ignored locations are covered deliberately: a top-level `tmp/`, and a `tmp/` nested INSIDE
         a records tree, which is the one a directory-name filter catches but a prefix filter does not.
         """
-        root = _tree(
+        with _tree(
             [
                 # Invalid files in an ignored top-level directory.
                 (
@@ -2336,21 +2347,21 @@ class RetiredAndIgnoredScopeTests(unittest.TestCase):
                     _plan_text("bbb222", setid="demo"),
                 ),
             ]
-        )
-        for label, drift in (
-            ("check_names", ce.check_names(root, "plans")),
-            ("check_content", ce.check_content(root, "plans")),
-            ("check_collisions", ce.check_collisions(root)),
-            ("check_types(['all'])", ce.check_types(root, ["all"])),
-        ):
-            leaked = [d for d in drift if "tmp" in d.location]
-            self.assertEqual(
-                leaked,
-                [],
-                f"{label} looked inside an ignored directory and reported "
-                f"{[(d.rule, d.location) for d in leaked]!r}; ignored paths are scratch space, so a "
-                "finding there is noise a user cannot act on and did not ask for",
-            )
+        ) as root:
+            for label, drift in (
+                ("check_names", ce.check_names(root, "plans")),
+                ("check_content", ce.check_content(root, "plans")),
+                ("check_collisions", ce.check_collisions(root)),
+                ("check_types(['all'])", ce.check_types(root, ["all"])),
+            ):
+                leaked = [d for d in drift if "tmp" in d.location]
+                self.assertEqual(
+                    leaked,
+                    [],
+                    f"{label} looked inside an ignored directory and reported "
+                    f"{[(d.rule, d.location) for d in leaked]!r}; ignored paths are scratch space, so a "
+                    "finding there is noise a user cannot act on and did not ask for",
+                )
 
 
 @pytest.mark.core

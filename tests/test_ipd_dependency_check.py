@@ -47,8 +47,10 @@ Nothing deliberately excluded (all tests restored).
 
 from __future__ import annotations
 
+import contextlib
 import tempfile
 import unittest
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -60,11 +62,13 @@ from agent_workflows import ipd_schema as S
 from tests.record_builder import RecordBuilder
 
 
-def _mkrepo() -> Path:
-    d = Path(tempfile.mkdtemp(prefix="aw_depchk_"))
-    (d / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
-    (d / ".aw" / "config").mkdir(parents=True)
-    return d
+@contextlib.contextmanager
+def _mkrepo() -> Iterator[Path]:
+    with tempfile.TemporaryDirectory(prefix="aw_depchk_") as tmp:
+        d = Path(tmp)
+        (d / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
+        (d / ".aw" / "config").mkdir(parents=True)
+        yield d
 
 
 def _set_cutover(repo: Path, date: str | None) -> None:
@@ -301,14 +305,14 @@ class EvaluatorRuleMatrixTests(unittest.TestCase):
     def test_every_dependency_shape_produces_its_own_rule(self):
         failures = []
         for case, plans, specs, phase, expected in self.CASES:
-            repo = _mkrepo()
-            # Cutover set in the past, so a missing statement is an error rather than grandfathered.
-            _set_cutover(repo, "2020-01-01")
-            for id6 in specs:
-                _spec(repo, id6=id6)
-            for id6, order, item_deps in plans:
-                _plan(repo, id6=id6, order=order, item_deps=item_deps)
-            got = _rules(ce.evaluate_ipd_dependencies(repo, phase=phase))
+            with _mkrepo() as repo:
+                # Cutover set in the past, so a missing statement is an error rather than grandfathered.
+                _set_cutover(repo, "2020-01-01")
+                for id6 in specs:
+                    _spec(repo, id6=id6)
+                for id6, order, item_deps in plans:
+                    _plan(repo, id6=id6, order=order, item_deps=item_deps)
+                got = _rules(ce.evaluate_ipd_dependencies(repo, phase=phase))
             if expected is None:
                 if got:
                     failures.append(
@@ -560,28 +564,28 @@ class CheckSurfaceTests(unittest.TestCase):
         wrong = []
         positive_rows_broken = 0
         for case, plans, expected, times, why in self.SURFACES:
-            repo = _mkrepo()
-            # Cutover in the past, so a missing statement would be an error rather than
-            # grandfathered; every row here declares one, so this only removes a confound.
-            _set_cutover(repo, "2020-01-01")
-            for id6, order, item_deps in plans:
-                _plan(repo, id6=id6, order=order, item_deps=item_deps)
-            problems = []
-            for label, run, route_why in self.ROUTES:
-                reported = _rules(run(repo))
-                if expected is None:
-                    if reported:
+            with _mkrepo() as repo:
+                # Cutover in the past, so a missing statement would be an error rather than
+                # grandfathered; every row here declares one, so this only removes a confound.
+                _set_cutover(repo, "2020-01-01")
+                for id6, order, item_deps in plans:
+                    _plan(repo, id6=id6, order=order, item_deps=item_deps)
+                problems = []
+                for label, run, route_why in self.ROUTES:
+                    reported = _rules(run(repo))
+                    if expected is None:
+                        if reported:
+                            problems.append(
+                                f"via {label}: expected NO dependency finding, got {reported!r}"
+                            )
+                        continue
+                    count = reported.count(expected)
+                    if count != times:
                         problems.append(
-                            f"via {label}: expected NO dependency finding, got {reported!r}"
+                            f"via {label}: expected {expected!r} exactly {times} time(s), got {count} "
+                            f"(all dependency findings on this route: "
+                            f"{reported or 'NOTHING AT ALL'}); this route matters because {route_why}"
                         )
-                    continue
-                count = reported.count(expected)
-                if count != times:
-                    problems.append(
-                        f"via {label}: expected {expected!r} exactly {times} time(s), got {count} "
-                        f"(all dependency findings on this route: "
-                        f"{reported or 'NOTHING AT ALL'}); this route matters because {route_why}"
-                    )
             if problems:
                 if expected is None:
                     positive_rows_broken += 1
@@ -861,10 +865,12 @@ class PhasedLintTests(unittest.TestCase):
         for case, cutover, date, statement, expected, why in self.RESOLVED:
             problems = []
             for phase in self.BLOCKING_PHASES:
-                repo = _mkrepo()
-                _set_cutover(repo, cutover)
-                p = _plan(repo, id6="aaaaaa", order=1, item_deps=statement, date=date)
-                res = ipd_lint.lint_file(p, checkpoint=phase)
+                with _mkrepo() as repo:
+                    _set_cutover(repo, cutover)
+                    p = _plan(
+                        repo, id6="aaaaaa", order=1, item_deps=statement, date=date
+                    )
+                    res = ipd_lint.lint_file(p, checkpoint=phase)
                 got = tuple(
                     d.code for d in res.diagnostics if d.code.startswith("check.ipd-")
                 )
@@ -973,11 +979,11 @@ class GrandfatheringTests(unittest.TestCase):
     def test_the_cutover_decides_exactly_which_plans_owe_a_statement(self):
         wrong = []
         for case, cutover, plans, expected_count, why in self.CUTOVERS:
-            repo = _mkrepo()
-            _set_cutover(repo, cutover)
-            for id6, order, date in plans:
-                _plan(repo, id6=id6, order=order, item_deps=None, date=date)
-            drift = ce.check_ipd_dependencies(repo)
+            with _mkrepo() as repo:
+                _set_cutover(repo, cutover)
+                for id6, order, date in plans:
+                    _plan(repo, id6=id6, order=order, item_deps=None, date=date)
+                drift = ce.check_ipd_dependencies(repo)
             found = [
                 d for d in drift if d.rule == "check.ipd-missing-dependency-statement"
             ]
@@ -1136,10 +1142,10 @@ class FromSpecSchemaRecognitionTests(unittest.TestCase):
         that set, by linting a real plan carrying the field and requiring IPD-M103 to be absent. A
         recognition set the metadata check no longer consults would pass the table and fail here.
         """
-        repo = _mkrepo()
-        _spec(repo, id6="spec01")
-        p = _plan_from_spec(repo, id6="aaaaaa", order=1, from_spec="spec01")
-        res = ipd_lint.lint_file(p, checkpoint="author")
+        with _mkrepo() as repo:
+            _spec(repo, id6="spec01")
+            p = _plan_from_spec(repo, id6="aaaaaa", order=1, from_spec="spec01")
+            res = ipd_lint.lint_file(p, checkpoint="author")
         blob = "\n".join(
             f"{getattr(d, 'code', '')} {getattr(d, 'message', '')}"
             for d in res.diagnostics
@@ -1247,23 +1253,23 @@ class FromSpecDanglingRuleTests(unittest.TestCase):
         wrong = []
         positive_rows_broken = 0
         for case, specs, plans, expected, named_id6, why in self.LINKS:
-            repo = _mkrepo()
-            for id6 in specs:
-                _spec(repo, id6=id6)
-            for kind, id6, from_spec in plans:
-                if kind == "from-spec":
-                    _plan_from_spec(repo, id6=id6, order=1, from_spec=from_spec)
-                elif kind == "plain":
-                    _plan(repo, id6=id6, order=1, item_deps="none")
-                else:
-                    RecordBuilder(repo).spec(
-                        id6=id6,
-                        status="draft",
-                        slug="s",
-                        from_spec=from_spec,
-                        body="## Summary\ns",
-                    )
-            drift = ce.check_from_spec_dangling(repo)
+            with _mkrepo() as repo:
+                for id6 in specs:
+                    _spec(repo, id6=id6)
+                for kind, id6, from_spec in plans:
+                    if kind == "from-spec":
+                        _plan_from_spec(repo, id6=id6, order=1, from_spec=from_spec)
+                    elif kind == "plain":
+                        _plan(repo, id6=id6, order=1, item_deps="none")
+                    else:
+                        RecordBuilder(repo).spec(
+                            id6=id6,
+                            status="draft",
+                            slug="s",
+                            from_spec=from_spec,
+                            body="## Summary\ns",
+                        )
+                drift = ce.check_from_spec_dangling(repo)
             problems = []
             got = [d.rule for d in drift]
             if got != expected:

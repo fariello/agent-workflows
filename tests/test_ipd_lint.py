@@ -2067,20 +2067,19 @@ class ExitCodeTests(unittest.TestCase):
         containing a structurally-erroneous IPD to exercise the AGGREGATING `--all` path, whose exit
         code is derived from many results rather than one.
         """
-        import tempfile
-
-        root = Path(tempfile.mkdtemp())
-        pend = root / ".agents" / "plans" / "pending"
-        pend.mkdir(parents=True)
-        (pend / "bad.md").write_text(
-            RecordBuilder().plan(
-                title="bad",
-                plan_role="child",
-                body="## Goal\n\nno checklist here",
-                text_only=True,
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            pend = root / ".agents" / "plans" / "pending"
+            pend.mkdir(parents=True)
+            (pend / "bad.md").write_text(
+                RecordBuilder().plan(
+                    title="bad",
+                    plan_role="child",
+                    body="## Goal\n\nno checklist here",
+                    text_only=True,
+                )
             )
-        )
-        self.assertEqual(self._run(all=True, path=str(root)), 1)
+            self.assertEqual(self._run(all=True, path=str(root)), 1)
 
     def test_all_exits_0_when_no_errors(self):
         """Kept separate: the positive half of `--all`, and it also builds a repository.
@@ -2090,23 +2089,22 @@ class ExitCodeTests(unittest.TestCase):
         (via `RecordBuilder.plan` with default body) to produce that plan, so it pins the scaffolder
         and the linter agreeing.
         """
-        import tempfile
-
-        root = Path(tempfile.mkdtemp())
-        # Use a grammar-conformant filename and companion metadata log: aw ipd lint name-checks plans
-        # (IPD-N001, awcheck-03) and reads log-format plan metadata through artifact_meta.
-        RecordBuilder(root).plan(
-            plan_role="child",
-            title="ok (Set x, Order 1)",
-            author="t",
-            when="2026-08-03",
-            set="x",
-            order=1,
-            id6="aaa111",
-            status="to-review",
-            slug="ok",
-        )
-        self.assertEqual(self._run(all=True, path=str(root)), 0)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            # Use a grammar-conformant filename and companion metadata log: aw ipd lint name-checks plans
+            # (IPD-N001, awcheck-03) and reads log-format plan metadata through artifact_meta.
+            RecordBuilder(root).plan(
+                plan_role="child",
+                title="ok (Set x, Order 1)",
+                author="t",
+                when="2026-08-03",
+                set="x",
+                order=1,
+                id6="aaa111",
+                status="to-review",
+                slug="ok",
+            )
+            self.assertEqual(self._run(all=True, path=str(root)), 0)
 
 
 @pytest.mark.core

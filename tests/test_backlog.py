@@ -534,60 +534,60 @@ class BacklogVerbTests(unittest.TestCase):
         from agent_workflows import releases
 
         # Repo 1: One-call creation
-        tmp1 = tempfile.TemporaryDirectory()
-        r1 = Path(tmp1.name)
-        (r1 / ".aw" / "records" / "backlog").mkdir(parents=True, exist_ok=True)
-        releases.create_release(r1, "2.0.0", "Release 2.0.0")
-        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            B.run_new(
-                _args(
-                    dir=str(r1),
-                    summary="Parity check",
-                    set="parity",
-                    priority="high",
-                    kind="feature",
-                    slug="parity-check",
-                    blocks_release="next",
-                    message="parity note",
-                    apply=True,
+        with tempfile.TemporaryDirectory() as tmp1:
+            r1 = Path(tmp1)
+            (r1 / ".aw" / "records" / "backlog").mkdir(parents=True, exist_ok=True)
+            releases.create_release(r1, "2.0.0", "Release 2.0.0")
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                B.run_new(
+                    _args(
+                        dir=str(r1),
+                        summary="Parity check",
+                        set="parity",
+                        priority="high",
+                        kind="feature",
+                        slug="parity-check",
+                        blocks_release="next",
+                        message="parity note",
+                        apply=True,
+                    )
                 )
-            )
-        item1_file = next((r1 / ".aw/records/backlog/open").glob("*.md"))
-        id1 = META.read_mirror_id6(item1_file.read_text(encoding="utf-8"))
-        assert id1 is not None
-        st1 = META.read(id1, project_context=META.legacy_context(r1))
+            item1_file = next((r1 / ".aw/records/backlog/open").glob("*.md"))
+            id1 = META.read_mirror_id6(item1_file.read_text(encoding="utf-8"))
+            assert id1 is not None
+            st1 = META.read(id1, project_context=META.legacy_context(r1))
 
         # Repo 2: Two-call creation (new then set)
-        tmp2 = tempfile.TemporaryDirectory()
-        r2 = Path(tmp2.name)
-        (r2 / ".aw" / "records" / "backlog").mkdir(parents=True, exist_ok=True)
-        releases.create_release(r2, "2.0.0", "Release 2.0.0")
-        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            B.run_new(
-                _args(
-                    dir=str(r2),
-                    summary="Parity check",
-                    set="parity",
-                    priority="high",
-                    kind="feature",
-                    slug="parity-check",
-                    apply=True,
+        with tempfile.TemporaryDirectory() as tmp2:
+            r2 = Path(tmp2)
+            (r2 / ".aw" / "records" / "backlog").mkdir(parents=True, exist_ok=True)
+            releases.create_release(r2, "2.0.0", "Release 2.0.0")
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                B.run_new(
+                    _args(
+                        dir=str(r2),
+                        summary="Parity check",
+                        set="parity",
+                        priority="high",
+                        kind="feature",
+                        slug="parity-check",
+                        apply=True,
+                    )
                 )
-            )
-            item2_file = next((r2 / ".aw/records/backlog/open").glob("*.md"))
-            B.run_set(
-                _args(
-                    dir=str(r2),
-                    path=str(item2_file),
-                    status="open",
-                    blocks_release="next",
-                    message="parity note",
-                    apply=True,
+                item2_file = next((r2 / ".aw/records/backlog/open").glob("*.md"))
+                B.run_set(
+                    _args(
+                        dir=str(r2),
+                        path=str(item2_file),
+                        status="open",
+                        blocks_release="next",
+                        message="parity note",
+                        apply=True,
+                    )
                 )
-            )
-        id2 = META.read_mirror_id6(item2_file.read_text(encoding="utf-8"))
-        assert id2 is not None
-        st2 = META.read(id2, project_context=META.legacy_context(r2))
+            id2 = META.read_mirror_id6(item2_file.read_text(encoding="utf-8"))
+            assert id2 is not None
+            st2 = META.read(id2, project_context=META.legacy_context(r2))
 
         self.assertEqual(st1.status, st2.status)
         self.assertEqual(st1.set_id, st2.set_id)
@@ -599,9 +599,6 @@ class BacklogVerbTests(unittest.TestCase):
         ):
             self.assertEqual(st1.fields.get(field), st2.fields.get(field), field)
         self.assertEqual(st1.fields.get("blocks_release"), "next")
-
-        tmp1.cleanup()
-        tmp2.cleanup()
 
 
 class BacklogAttentionTests(unittest.TestCase):

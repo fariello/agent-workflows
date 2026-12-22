@@ -13,6 +13,7 @@ Nothing deliberately excluded (all tests restored).
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -43,13 +44,17 @@ def _init_git(root: Path):
 
 def _mkrepo() -> Path:
     d = Path(tempfile.mkdtemp(prefix="aw_depgate_"))
-    _init_git(d)
-    (d / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
-    (d / ".aw" / "config").mkdir(parents=True)
-    # cutover active in the past so dependency mandatoriness applies to these plans
-    (d / ".aw" / "config" / "project.json").write_text(
-        '{"dependency_schema_cutover": {"date": "2020-01-01"}}', encoding="utf-8"
-    )
+    try:
+        _init_git(d)
+        (d / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
+        (d / ".aw" / "config").mkdir(parents=True)
+        # cutover active in the past so dependency mandatoriness applies to these plans
+        (d / ".aw" / "config" / "project.json").write_text(
+            '{"dependency_schema_cutover": {"date": "2020-01-01"}}', encoding="utf-8"
+        )
+    except BaseException:
+        shutil.rmtree(d, ignore_errors=True)
+        raise
     return d
 
 
@@ -79,6 +84,7 @@ def _commit_all(repo: Path, msg="seed"):
 class HookRefusalTests(unittest.TestCase):
     def setUp(self):
         self.repo = _mkrepo()
+        self.addCleanup(shutil.rmtree, self.repo, True)
         self.builder = RecordBuilder(self.repo)
 
     @pytest.mark.core
@@ -381,6 +387,7 @@ class HookRefusalTests(unittest.TestCase):
 class InstallWriterTests(unittest.TestCase):
     def setUp(self):
         self.repo = Path(tempfile.mkdtemp(prefix="aw_depgate_inst_"))
+        self.addCleanup(shutil.rmtree, self.repo, True)
         _init_git(self.repo)
 
     def _config_text(self) -> str:

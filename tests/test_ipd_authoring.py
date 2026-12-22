@@ -11,9 +11,10 @@ import argparse
 import io
 import os
 import re
-import tempfile
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -66,6 +67,7 @@ def _run(fn, ns) -> tuple:
 class ScaffoldTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.plans = _init_project(self.tmp)
 
     def test_dry_run_writes_nothing(self):
@@ -385,6 +387,7 @@ class ScaffoldTests(unittest.TestCase):
 class SyncTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.plans = _init_project(self.tmp)
         self.path = self.plans / "plan.md"
         rc, out = _run(
@@ -645,12 +648,13 @@ class SyncTests(unittest.TestCase):
 
 class AtomicWriteTests(unittest.TestCase):
     def test_atomic_write_leaves_no_temp(self):
-        tmp = Path(tempfile.mkdtemp())
-        target = tmp / "x.md"
-        A._atomic_write(target, "hello\n")
-        self.assertEqual(target.read_text(), "hello\n")
-        leftovers = [p for p in tmp.iterdir() if p.name.startswith(".ipd-tmp-")]
-        self.assertEqual(leftovers, [])
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            target = tmp / "x.md"
+            A._atomic_write(target, "hello\n")
+            self.assertEqual(target.read_text(), "hello\n")
+            leftovers = [p for p in tmp.iterdir() if p.name.startswith(".ipd-tmp-")]
+            self.assertEqual(leftovers, [])
 
 
 class AtomicWriteDelegatesToCoreTests(unittest.TestCase):
@@ -663,59 +667,63 @@ class AtomicWriteDelegatesToCoreTests(unittest.TestCase):
     """
 
     def test_a_plan_written_through_it_carries_no_trailing_whitespace(self):
-        tmp = Path(tempfile.mkdtemp())
-        target = tmp / "p.ipd.md"
-        A._atomic_write(target, "# IPD: x\n\nbody with trailing   \nsecond\t\n\n\n")
-        text = target.read_text(encoding="utf-8")
-        self.assertEqual([ln for ln in text.split("\n") if ln != ln.rstrip()], [])
-        self.assertTrue(text.endswith("\n"))
-        self.assertFalse(text.endswith("\n\n"))
-        self.assertEqual(
-            [p for p in tmp.iterdir() if p.name.startswith(".ipd-tmp-")], []
-        )
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            target = tmp / "p.ipd.md"
+            A._atomic_write(target, "# IPD: x\n\nbody with trailing   \nsecond\t\n\n\n")
+            text = target.read_text(encoding="utf-8")
+            self.assertEqual([ln for ln in text.split("\n") if ln != ln.rstrip()], [])
+            self.assertTrue(text.endswith("\n"))
+            self.assertFalse(text.endswith("\n\n"))
+            self.assertEqual(
+                [p for p in tmp.iterdir() if p.name.startswith(".ipd-tmp-")], []
+            )
 
     def test_scaffold_and_sync_both_write_a_clean_plan(self):
         """Proven THROUGH THE REAL VERBS, since the helper alone was never the risk."""
-        tmp = Path(tempfile.mkdtemp())
-        plans = _init_project(tmp)
-        target = plans / "20260916-wsprobe-01-zz9zz9-probe.ipd.md"
-        buf = io.StringIO()
-        with redirect_stdout(buf):
-            rc = A.run_scaffold(
-                _ns(
-                    kind="child",
-                    title="Probe",
-                    path=str(target),
-                    dir=str(tmp),
-                    set="wsprobe",
-                    order=1,
-                    author="opencode test",
-                    apply=True,
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            plans = _init_project(tmp)
+            target = plans / "20260916-wsprobe-01-zz9zz9-probe.ipd.md"
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = A.run_scaffold(
+                    _ns(
+                        kind="child",
+                        title="Probe",
+                        path=str(target),
+                        dir=str(tmp),
+                        set="wsprobe",
+                        order=1,
+                        author="opencode test",
+                        apply=True,
+                    )
                 )
+            self.assertEqual(rc, 0, buf.getvalue())
+            scaffolded = target.read_text(encoding="utf-8")
+            self.assertEqual(
+                [ln for ln in scaffolded.split("\n") if ln != ln.rstrip()], []
             )
-        self.assertEqual(rc, 0, buf.getvalue())
-        scaffolded = target.read_text(encoding="utf-8")
-        self.assertEqual([ln for ln in scaffolded.split("\n") if ln != ln.rstrip()], [])
 
-        # Hand-inject dirt (NOT through the write path) plus an unassigned leaf, then sync.
-        dirty = scaffolded.replace(
-            "- [ ] E-01",
-            "- [ ] E-NEW a new leaf with trailing whitespace   \n"
-            "  - Depends on: none\n"
-            "  - Expected outcome: TODO observable result.\n"
-            "  - Execution state: pending\n\n"
-            "- [ ] E-01",
-            1,
-        )
-        target.write_text(dirty, encoding="utf-8")
-        self.assertTrue([ln for ln in dirty.split("\n") if ln != ln.rstrip()])
+            # Hand-inject dirt (NOT through the write path) plus an unassigned leaf, then sync.
+            dirty = scaffolded.replace(
+                "- [ ] E-01",
+                "- [ ] E-NEW a new leaf with trailing whitespace   \n"
+                "  - Depends on: none\n"
+                "  - Expected outcome: TODO observable result.\n"
+                "  - Execution state: pending\n\n"
+                "- [ ] E-01",
+                1,
+            )
+            target.write_text(dirty, encoding="utf-8")
+            self.assertTrue([ln for ln in dirty.split("\n") if ln != ln.rstrip()])
 
-        buf = io.StringIO()
-        with redirect_stdout(buf):
-            rc = A.run_sync(argparse.Namespace(path=str(target), apply=True))
-        self.assertEqual(rc, 0, buf.getvalue())
-        synced = target.read_text(encoding="utf-8")
-        self.assertEqual([ln for ln in synced.split("\n") if ln != ln.rstrip()], [])
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = A.run_sync(argparse.Namespace(path=str(target), apply=True))
+            self.assertEqual(rc, 0, buf.getvalue())
+            synced = target.read_text(encoding="utf-8")
+            self.assertEqual([ln for ln in synced.split("\n") if ln != ln.rstrip()], [])
 
 
 class ScaffoldDurableCarrierGateTests(unittest.TestCase):
