@@ -130,21 +130,36 @@ def test_is_bin_dir_on_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     assert install_more.is_bin_dir_on_path(bin_dir) is True
 
 
+_SAMPLE_EXTRAS: tuple[install_more.ExtraTool, ...] = (
+    install_more.ExtraTool(
+        name="aw-model-compare-demo",
+        module="agent_workflows.model_compare",
+        entrypoint="main",
+        description="Sample companion tool A (model comparison CLI)",
+    ),
+    install_more.ExtraTool(
+        name="aw-companion-alias",
+        module="agent_workflows.model_compare",
+        entrypoint="main",
+        description="Sample companion tool B (alias)",
+    ),
+)
+
+
 @pytest.mark.core
 def test_extra_tool_validation_and_launcher_rendering() -> None:
-    names = [e.name for e in install_more.MORE_EXTRAS]
-    assert "gemini-quota" in names
-    assert "agy-quota" in names
-    assert "agy-quota-collector" in names
+    assert isinstance(install_more.MORE_EXTRAS, tuple)
 
     with pytest.raises(install_more.InstallMoreError):
-        install_more.ExtraTool("../escape", "agent_workflows.gemini_quota", "main", "x")
+        install_more.ExtraTool(
+            "../escape", "agent_workflows.model_compare", "main", "x"
+        )
     with pytest.raises(install_more.InstallMoreError):
-        install_more.ExtraTool("a/b", "agent_workflows.gemini_quota", "main", "x")
+        install_more.ExtraTool("a/b", "agent_workflows.model_compare", "main", "x")
     with pytest.raises(install_more.InstallMoreError):
         install_more.ExtraTool("ok", "agent-workflows.bad", "main", "x")
     with pytest.raises(install_more.InstallMoreError):
-        install_more.ExtraTool("ok", "agent_workflows.gemini_quota", "not-valid", "x")
+        install_more.ExtraTool("ok", "agent_workflows.model_compare", "not-valid", "x")
 
     custom = install_more.ExtraTool(
         name="custom-tool",
@@ -203,37 +218,56 @@ def test_extra_tool_validation_and_launcher_rendering() -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.core
+def test_empty_catalog_exits_cleanly(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bin_dir = tmp_path / "empty-catalog-bin"
+    monkeypatch.setenv("XDG_BIN_HOME", str(bin_dir))
+    monkeypatch.setattr(install_more, "MORE_EXTRAS", ())
+
+    rc, stdout, _stderr = _run_cli(["install", "more", "--no-interactive"])
+    assert rc == 0
+    assert "quotamon" in stdout
+    assert not bin_dir.exists()
+
+    rc_j, stdout_j, _stderr_j = _run_cli(["install", "more", "--json"])
+    assert rc_j == 0
+    jdata = json.loads(stdout_j)
+    assert jdata["outcome"] == "ok"
+    assert jdata["results"] == []
+
+
 def test_interactive_accept_installs_executable_launchers_and_decline_writes_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(install_more, "MORE_EXTRAS", _SAMPLE_EXTRAS)
     bin_dir_decline = tmp_path / "bin-decline"
     monkeypatch.setenv("XDG_BIN_HOME", str(bin_dir_decline))
     monkeypatch.setattr(term_mod, "is_interactive", lambda *a, **kw: True)
 
     # Decline all extras -> directory is never created
-    answers_no: Iterator[str] = iter(["n", "", "n"])
+    answers_no: Iterator[str] = iter(["n", ""])
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers_no))
     rc, stdout, _stderr = _run_cli(["install", "more"])
     assert rc == 0
     assert not bin_dir_decline.exists()
-    assert "Skipped gemini-quota" in stdout
-    assert "Skipped agy-quota" in stdout
-    assert "Skipped agy-quota-collector" in stdout
+    assert "Skipped aw-model-compare-demo" in stdout
+    assert "Skipped aw-companion-alias" in stdout
 
     # Accept all extras -> executable sentinel-guarded launchers installed and runnable
     bin_dir_accept = tmp_path / "bin-accept"
     monkeypatch.setenv("XDG_BIN_HOME", str(bin_dir_accept))
     monkeypatch.setenv("PATH", "")  # trigger PATH guidance without editing dotfiles
-    answers_yes: Iterator[str] = iter(["y", "yes", "y"])
+    answers_yes: Iterator[str] = iter(["y", "yes"])
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers_yes))
     rc, stdout, _stderr = _run_cli(["install", "more"])
     assert rc == 0
     assert install_more.format_path_hint(bin_dir_accept) in stdout
 
     for tool_name, expected_prog in (
-        ("gemini-quota", "gemini-quota"),
-        ("agy-quota", "gemini-quota"),
-        ("agy-quota-collector", "agy-quota-collector"),
+        ("aw-model-compare-demo", "aw-model-compare"),
+        ("aw-companion-alias", "aw-model-compare"),
     ):
         launcher = install_more._launcher_path(bin_dir_accept, tool_name)
         assert launcher.is_file()
@@ -270,6 +304,7 @@ def test_interactive_accept_installs_executable_launchers_and_decline_writes_not
 def test_non_interactive_refusal_yes_install_and_dry_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(install_more, "MORE_EXTRAS", _SAMPLE_EXTRAS)
     bin_dir = tmp_path / "bin-dir"
     monkeypatch.setenv("XDG_BIN_HOME", str(bin_dir))
 
@@ -277,8 +312,8 @@ def test_non_interactive_refusal_yes_install_and_dry_run(
     rc, stdout, _stderr = _run_cli(["install", "more", "--dry-run", "--no-interactive"])
     assert rc == 0
     assert not bin_dir.exists()
-    assert "gemini-quota" in stdout
-    assert "agy-quota" in stdout
+    assert "aw-model-compare-demo" in stdout
+    assert "aw-companion-alias" in stdout
     assert "[DRY RUN]" in stdout
 
     # Non-interactive without --yes refuses all writes and exits 1 with --yes hint
@@ -349,23 +384,24 @@ def test_bin_dir_regular_file_exits_2(
 def test_foreign_collision_force_backup_symlink_and_uninstall(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(install_more, "MORE_EXTRAS", _SAMPLE_EXTRAS)
     bin_dir = tmp_path / "bin-collision"
     bin_dir.mkdir()
     monkeypatch.setenv("XDG_BIN_HOME", str(bin_dir))
 
-    foreign_path = install_more._launcher_path(bin_dir, "gemini-quota")
+    foreign_path = install_more._launcher_path(bin_dir, "aw-model-compare-demo")
     foreign_path.write_text("#!/bin/sh\necho foreign\n", encoding="utf-8")
 
-    gemini_extra = install_more.MORE_EXTRAS[0]
-    assert install_more.is_foreign_extra(gemini_extra, bin_dir) is True
-    assert install_more.is_extra_installed(gemini_extra, bin_dir) is False
+    first_extra = install_more.MORE_EXTRAS[0]
+    assert install_more.is_foreign_extra(first_extra, bin_dir) is True
+    assert install_more.is_extra_installed(first_extra, bin_dir) is False
 
     # Direct API: refuses collision when force=False
-    res_refused = install_more.install_extra(gemini_extra, bin_dir, force=False)
+    res_refused = install_more.install_extra(first_extra, bin_dir, force=False)
     assert res_refused.status == "collision"
     assert foreign_path.read_text(encoding="utf-8") == "#!/bin/sh\necho foreign\n"
 
-    # CLI non-interactive --yes: installs agy-quota, leaves foreign gemini-quota untouched, exits 1
+    # CLI non-interactive --yes: installs second tool, leaves foreign first tool untouched, exits 1
     rc, stdout, _stderr = _run_cli(["install", "more", "--yes", "--no-interactive"])
     assert rc == 1
     assert foreign_path.read_text(encoding="utf-8") == "#!/bin/sh\necho foreign\n"
@@ -373,26 +409,24 @@ def test_foreign_collision_force_backup_symlink_and_uninstall(
     assert str(foreign_path) in stdout
 
     # uninstall_extra leaves foreign file untouched, removes managed launcher
-    un_foreign = install_more.uninstall_extra("gemini-quota", bin_dir)
+    un_foreign = install_more.uninstall_extra("aw-model-compare-demo", bin_dir)
     assert un_foreign.status == "foreign"
     assert foreign_path.exists()
 
-    un_managed = install_more.uninstall_extra("agy-quota", bin_dir)
+    un_managed = install_more.uninstall_extra("aw-companion-alias", bin_dir)
     assert un_managed.status == "removed"
-    assert not install_more._launcher_path(bin_dir, "agy-quota").exists()
+    assert not install_more._launcher_path(bin_dir, "aw-companion-alias").exists()
 
     # Interactive confirm backs up foreign file to .bak and installs managed launcher
     monkeypatch.setattr(term_mod, "is_interactive", lambda *a, **kw: True)
-    answers: Iterator[str] = iter(
-        ["y", "y", "n", "n"]
-    )  # gemini-quota yes, backup yes, agy-quota no, agy-quota-collector no
+    answers: Iterator[str] = iter(["y", "y", "n"])  # first yes, backup yes, second no
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers))
     rc, _stdout, _stderr = _run_cli(["install", "more"])
     assert rc == 0
     backup1 = foreign_path.with_name(f"{foreign_path.name}.bak")
     assert backup1.is_file()
     assert backup1.read_text(encoding="utf-8") == "#!/bin/sh\necho foreign\n"
-    assert install_more.is_extra_installed(gemini_extra, bin_dir) is True
+    assert install_more.is_extra_installed(first_extra, bin_dir) is True
 
     # Symlink collision with force=True backs up symlink itself without writing through target
     if sys.platform != "win32":
@@ -400,8 +434,8 @@ def test_foreign_collision_force_backup_symlink_and_uninstall(
         target_outside.write_text("do-not-overwrite\n", encoding="utf-8")
         foreign_path.unlink()
         foreign_path.symlink_to(target_outside)
-        assert install_more.is_foreign_extra(gemini_extra, bin_dir) is True
-        res_forced = install_more.install_extra(gemini_extra, bin_dir, force=True)
+        assert install_more.is_foreign_extra(first_extra, bin_dir) is True
+        res_forced = install_more.install_extra(first_extra, bin_dir, force=True)
         assert res_forced.status == "installed"
         assert res_forced.backup_path == foreign_path.with_name(
             f"{foreign_path.name}.bak.1"
@@ -409,7 +443,7 @@ def test_foreign_collision_force_backup_symlink_and_uninstall(
         assert res_forced.backup_path.is_symlink()
         assert target_outside.read_text(encoding="utf-8") == "do-not-overwrite\n"
         assert not foreign_path.is_symlink()
-        assert install_more.is_extra_installed(gemini_extra, bin_dir) is True
+        assert install_more.is_extra_installed(first_extra, bin_dir) is True
 
 
 # ---------------------------------------------------------------------------
@@ -421,6 +455,7 @@ def test_foreign_collision_force_backup_symlink_and_uninstall(
 def test_agent_and_json_output_modes_and_home_redaction(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(install_more, "MORE_EXTRAS", _SAMPLE_EXTRAS)
     bin_dir = tmp_path / "machine-bin"
     monkeypatch.setenv("XDG_BIN_HOME", str(bin_dir))
     monkeypatch.setenv("PATH", "")
@@ -465,7 +500,7 @@ def test_agent_and_json_output_modes_and_home_redaction(
     # 4. --agent --yes with partial collision (1 foreign, 1 managed) -> outcome="partial", exit=1
     bin_partial = tmp_path / "machine-partial"
     bin_partial.mkdir()
-    install_more._launcher_path(bin_partial, "gemini-quota").write_text(
+    install_more._launcher_path(bin_partial, "aw-model-compare-demo").write_text(
         "foreign\n", encoding="utf-8"
     )
     rc, stdout, _stderr = _run_cli(
@@ -525,8 +560,9 @@ def test_agent_and_json_output_modes_and_home_redaction(
     assert "exampleperson" not in rec["bin_dir"]
     assert all("exampleperson" not in r["path"] for r in rec["results"])
 
-    # Restore resolve_bin_dir for --json checks
+    # Restore resolve_bin_dir for --json checks (re-patch MORE_EXTRAS after undo)
     monkeypatch.undo()
+    monkeypatch.setattr(install_more, "MORE_EXTRAS", _SAMPLE_EXTRAS)
     monkeypatch.setenv("XDG_BIN_HOME", str(tmp_path / "json-bin"))
     monkeypatch.setenv("PATH", "")
 
@@ -565,6 +601,7 @@ def test_agent_and_json_output_modes_and_home_redaction(
 def test_install_more_tip_after_real_aw_install_and_suppressions(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(install_more, "MORE_EXTRAS", _SAMPLE_EXTRAS)
     bin_dir = tmp_path / "tip-bin"
     monkeypatch.setenv("XDG_BIN_HOME", str(bin_dir))
     # Silence completion tip noise by simulating current completion
@@ -577,7 +614,7 @@ def test_install_more_tip_after_real_aw_install_and_suppressions(
     rc, stdout, _stderr = _run_cli(["install", str(repo1), "--yes", "--no-interactive"])
     assert rc == 0
     assert stdout.count("aw install more") == 1
-    assert "gemini-quota" in stdout
+    assert "aw-model-compare-demo" in stdout
 
     # `--dry-run` omits the tip
     rc, stdout, _stderr = _run_cli(
@@ -618,6 +655,7 @@ def test_install_more_tip_after_real_aw_install_and_suppressions(
 def test_install_more_tip_once_for_install_all(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(install_more, "MORE_EXTRAS", _SAMPLE_EXTRAS)
     bin_dir = tmp_path / "tip-all-bin"
     monkeypatch.setenv("XDG_BIN_HOME", str(bin_dir))
     monkeypatch.setattr(cli, "_completion_state", lambda: "current")

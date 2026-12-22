@@ -153,12 +153,7 @@ aw install more --yes                    # install without interactive prompts
 aw install more --bin-dir ~/bin --yes    # install launchers into a custom directory
 ```
 
-Currently included companion tools:
-
-| Tool | Purpose |
-|---|---|
-| `gemini-quota` | Gemini and third-party quota/credit status and burn-rate forecast CLI for Antigravity (AGY). |
-| `agy-quota` | Alias for `gemini-quota` wrapping the same packaged module (`agent_workflows.gemini_quota`). |
+Currently included companion tools: none (Antigravity and Codex quota monitoring, including `agy-quota`, `gemini-quota`, and `agy-quota-collector`, graduated into the standalone `quotamon` project).
 
 By default, launchers are written to `$XDG_BIN_HOME` when set, or `~/.local/bin` otherwise (overridable with `--bin-dir`). Key safety rules:
 

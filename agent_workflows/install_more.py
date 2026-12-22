@@ -98,34 +98,10 @@ class ExtraInstallResult:
     message: str = ""
 
 
-MORE_EXTRAS: tuple[ExtraTool, ...] = (
-    ExtraTool(
-        name="gemini-quota",
-        module="agent_workflows.gemini_quota",
-        entrypoint="main",
-        description=(
-            "Gemini and third-party quota/credit status and burn-rate forecast CLI "
-            "for Antigravity (AGY)"
-        ),
-    ),
-    ExtraTool(
-        name="agy-quota",
-        module="agent_workflows.gemini_quota",
-        entrypoint="main",
-        description=(
-            "Alias for gemini-quota (Antigravity quota/credit status and "
-            "burn-rate forecast CLI)"
-        ),
-    ),
-    ExtraTool(
-        name="agy-quota-collector",
-        module="agent_workflows.agy_quota_collector",
-        entrypoint="main",
-        description=(
-            "Longitudinal Antigravity quota, AI credits, and host-load SQLite collector"
-        ),
-    ),
-)
+# Optional companion CLI tools bundled with agent-workflows.
+# Antigravity/Codex quota monitoring (gemini-quota, agy-quota, agy-quota-collector)
+# graduated into the standalone `quotamon` project.
+MORE_EXTRAS: tuple[ExtraTool, ...] = ()
 
 
 def _launcher_path(bin_dir: Path, name: str, *, platform: str | None = None) -> Path:

@@ -282,8 +282,8 @@ _DESCRIPTIONS = {
         "Install or update the agent-workflows framework in one or more target repos "
         "(idempotent: safe to re-run). With no target, acts on the current directory; "
         "'install all' installs into every configured/discovered repo; 'install more' "
-        "offers opt-in installation of optional companion CLI tools (such as gemini-quota "
-        "and agy-quota) into --bin-dir, $XDG_BIN_HOME, or ~/.local/bin after confirmation. "
+        "offers opt-in installation of optional companion CLI tools into --bin-dir, "
+        "$XDG_BIN_HOME, or ~/.local/bin after confirmation. "
         "For repo installs, runs the policy wizard, writes the managed AGENTS.md pointer + "
         "host shims, and backs up before overwrite unless --no-backup. A repo on the "
         "never-install exclude list is skipped (non-interactive) or guarded (interactive). "
@@ -13242,8 +13242,7 @@ EXAMPLES
             formatter_class=_AlphaHelpFormatter,
             help="Show synth preferences, project policy, and resolved roster capabilities.",
             epilog=_synth_epilog(
-                "  aw synth config show\n"
-                "  aw synth config show --roster trio --agent",
+                "  aw synth config show\n  aw synth config show --roster trio --agent",
                 "  Strictly read-only; succeeds even when no synth-preferences.json exists yet.",
                 "  Exit codes: 0 clean, 1 capability warnings, 2 invalid config/roster.\n"
                 "  Agent mode: --agent emits one aw.agent/v1 JSONL record on stdout.",
@@ -13266,7 +13265,7 @@ EXAMPLES
             formatter_class=_AlphaHelpFormatter,
             help="Preview or write a starter synth-preferences.json.",
             epilog=_synth_epilog(
-                "  aw synth config init\n" "  aw synth config init --apply",
+                "  aw synth config init\n  aw synth config init --apply",
                 "  Previews by default without writing; pass --apply to write atomically.\n"
                 "  Never modifies runner-profiles.json.",
                 "  Exit codes: 0 preview/written, 1 written with warnings, 2 refusal/error.\n"
@@ -13460,7 +13459,7 @@ EXAMPLES
             formatter_class=_AlphaHelpFormatter,
             help="Preview or delete disposable terminal synth run directories and stale worktrees.",
             epilog=_synth_epilog(
-                "  aw synth prune\n" "  aw synth prune --older-than 14 --apply",
+                "  aw synth prune\n  aw synth prune --older-than 14 --apply",
                 "  Previews without --apply. Only targets unlocked terminal runs older than --older-than days.\n"
                 "  Never touches tracked records or brief companions.",
                 "  Exit codes: 0 preview/pruned, 1 no eligible runs, 2 invalid argument.\n"
@@ -14768,6 +14767,24 @@ def _install_more(
             payload["message"] = message
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         return exit_code
+
+    if not _im.MORE_EXTRAS:
+        empty_msg = (
+            "No optional companion tools are currently bundled "
+            "(Antigravity/Codex quota monitoring moved to the standalone 'quotamon' project)."
+        )
+        if ctx.is_agent or ctx.is_json:
+            return _emit_machine(
+                outcome="preview" if dry_run else "ok",
+                exit_code=0,
+                complete=not dry_run,
+                applied=False,
+                results=[],
+                next_cmd=None,
+                message=empty_msg,
+            )
+        term.status("info", empty_msg)
+        return 0
 
     if dry_run:
         preview_results: list[_im.ExtraInstallResult] = []
