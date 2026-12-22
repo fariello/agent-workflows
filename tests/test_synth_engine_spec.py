@@ -1463,6 +1463,7 @@ def test_reject_after_synth_refine_use_from_run_and_reuse_refine(
         brief_path=brief,
         set_id="rejset3",
         mode="quick",
+        synth_refine_cap=0,
         from_run=r3.run_id,
         reuse="refine",
         with_participants=[
@@ -1653,6 +1654,103 @@ def test_decide_choose_conflict_and_unknown_outcome_recovery_abandon(
         apply=True,
     )
     assert a_ab.exit_code == 0
+
+    # Resume after recovering d001 (opus) and abandoning d002 (sol):
+    # opus must NOT be re-dispatched for generate; sol IS dispatched; synthesis receives R-RD1
+    launched_after: List[Dict[str, Any]] = []
+    res_after_rec = synth_engine.run_resume(
+        repo,
+        u_run_id,
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(
+            kind="spec", captured_prompts=launched_after
+        ),
+        install_signals=False,
+    )
+    assert res_after_rec.state == "ready-to-finalize"
+    gen_parts = [
+        c["participant"] for c in launched_after if c["stage"].startswith("generate")
+    ]
+    assert gen_parts == ["sol"]
+    synth_prompts = [c for c in launched_after if c["stage"].startswith("synthesize")]
+    assert synth_prompts and "R-RD1" in synth_prompts[0]["prompt_text"]
+
+
+def test_resume_imported_synthesize_run_preserves_start_stage_and_mapping_finalize(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, _commit, prof_cfg = _init_repo(tmp_path, monkeypatch)
+    brief = repo / "imp_res.md"
+    brief.write_text(
+        "# Imported Resume Spec\n\n## Objectives\n- Resume imported synthesis.\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", "imp_res.md")
+    _git(repo, "commit", "-q", "-m", "add imp_res brief")
+
+    cand_a = tmp_path / "alpha.md"
+    cand_a.write_text(_make_valid_spec_body("Alpha", "R-ALP1"), encoding="utf-8")
+    cand_b = tmp_path / "beta.md"
+    cand_b.write_text(_make_valid_spec_body("Beta", "R-BET1"), encoding="utf-8")
+
+    paused = synth_engine.run_import_candidates(
+        repo,
+        kind="spec",
+        brief_path=brief,
+        set_id="impres",
+        mode="quick",
+        from_stage="synthesize",
+        refine_cap=2,
+        candidates=[f"alpha={cand_a}", f"beta={cand_b}"],
+        with_participants=["opus=opus-high:opus55high"],
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(kind="spec", add_conflict=True),
+        install_signals=False,
+        **_catalog_probes(),
+    )
+    assert paused.state == "waiting-for-human"
+    assert paused.reason == "decision-needed"
+    run_id = paused.run_id or ""
+
+    synth_engine.run_decide(
+        repo, run_id, "X-1", choose="recommendation", message="ok", by_human=True
+    )
+
+    launched_resume: List[Dict[str, Any]] = []
+    seen_commit_flag: List[bool] = []
+
+    def _dict_finalize(
+        _repo: Path, _rid: str, *, apply: bool = True, commit: bool = False
+    ) -> Dict[str, Any]:
+        seen_commit_flag.append(commit)
+        return {
+            "state": "finalized-clean",
+            "exit": 0,
+            "outcome": "ok",
+            "auto_advance": "not-multi-model",
+            "message": "Finalized via dict seam.",
+        }
+
+    resumed = synth_engine.run_resume(
+        repo,
+        run_id,
+        finalize=True,
+        finalize_fn=_dict_finalize,
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(
+            kind="spec", captured_prompts=launched_resume
+        ),
+        install_signals=False,
+    )
+    assert resumed.state == "finalized-clean"
+    assert resumed.exit_code == 0
+    assert seen_commit_flag == [False]
+    # Must NOT have generated roster participant 'opus' or re-run candidate refine
+    assert [c for c in launched_resume if c["stage"].startswith("generate")] == []
+    assert [c for c in launched_resume if c["stage"].startswith("synthesize")] == []
 
 
 # ==================================================================================================

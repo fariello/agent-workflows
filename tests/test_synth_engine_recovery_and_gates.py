@@ -989,3 +989,74 @@ def test_lock_free_status_findings_list_and_prune(
     assert not old_wt.exists()  # surviving worktree deleted
     assert rdir.is_dir()  # active run untouched!
     assert old_comp.is_dir()  # brief companion untouched (R-68, AC-76)!
+
+
+def test_verify_failure_not_marked_completed_and_retries_on_resume(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, _commit, prof_cfg = _init_repo(tmp_path, monkeypatch)
+    brief = repo / "vfail.md"
+    brief.write_text(
+        "# Verify Retry Spec\n\n## Objectives\n- Retry verify on failure.\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", "vfail.md")
+    _git(repo, "commit", "-q", "-m", "add vfail brief")
+
+    verify_calls = {"count": 0}
+    base_launcher = _make_scripted_launcher(kind="spec")
+
+    def _fail_first_verify(argv: Any, *, cwd: Path, env: Any) -> Any:
+        from tests.test_synth_engine_spec import _FakeProc, _extract_prompt_and_stage
+
+        _rid, _did, stage, _dig, _pt, _sub, _rev = _extract_prompt_and_stage(argv, cwd)
+        if stage == "verify":
+            verify_calls["count"] += 1
+            if verify_calls["count"] == 1:
+                return _FakeProc(rc=1, stdout="simulated verify failure\n")
+        return base_launcher(argv, cwd=cwd, env=env)
+
+    r1 = synth_engine.run_start(
+        repo,
+        kind="spec",
+        brief_path=brief,
+        set_id="vfailset",
+        mode="thorough",
+        refine_cap=0,
+        synth_refine_cap=0,
+        retry_budget=0,
+        with_participants=["opus=opus-high:opus55high"],
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_fail_first_verify,
+        install_signals=False,
+        **_catalog_probes(),
+    )
+    assert r1.state == "waiting-for-human"
+    assert r1.reason == "stage-failed"
+    assert verify_calls["count"] == 1
+
+    run_id = r1.run_id or ""
+    rdir = synth_state.resolve_run_selector(repo, run_id, mutating=False).run_dir
+    rdoc = json.loads((rdir / "run.json").read_text(encoding="utf-8"))
+    assert not rdoc.get("verify_completed")
+
+    # Bare resume must refuse with retry-stage-required
+    with pytest.raises(synth_engine.SynthEngineError) as exc_rs:
+        synth_engine.run_resume(repo, run_id, apply=True, profile_config=prof_cfg)
+    assert exc_rs.value.code == "retry-stage-required"
+
+    # Resume with --retry-stage must actually execute verify a second time and finish
+    r2 = synth_engine.run_resume(
+        repo,
+        run_id,
+        retry_stage=True,
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_fail_first_verify,
+        install_signals=False,
+    )
+    assert r2.state == "ready-to-finalize"
+    assert verify_calls["count"] == 2
+    rdoc2 = json.loads((rdir / "run.json").read_text(encoding="utf-8"))
+    assert rdoc2.get("verify_completed") is True

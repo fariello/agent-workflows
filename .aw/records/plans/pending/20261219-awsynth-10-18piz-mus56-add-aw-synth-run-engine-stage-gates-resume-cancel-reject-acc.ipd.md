@@ -180,7 +180,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     PASSED tests/test_synth_engine_spec.py::test_reduced_participation_2_of_3_1_of_3_and_0_of_3
     PASSED tests/test_synth_engine_spec.py::test_reduced_participation_1_of_3_single_survivor_and_0_of_3
     PASSED tests/test_synth_engine_spec.py::test_attention_active_at_decision_needed_and_done_after_finalize_seam
-    21 passed in 7.14s
+    23 passed in 6.50s
     ```
   - Result: pass
 
@@ -197,7 +197,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     PASSED tests/test_synth_engine_spec.py::test_reject_after_synth_refine_use_from_run_and_reuse_refine
     PASSED tests/test_synth_engine_spec.py::test_decide_choose_conflict_and_unknown_outcome_recovery_abandon
     PASSED tests/test_synth_engine_recovery_and_gates.py::test_artifact_modified_accept_edit_leak_scan_stale_and_restore_path
-    21 passed in 7.14s
+    23 passed in 6.50s
     ```
   - Result: pass
 
@@ -208,11 +208,13 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     $ python3 -m pytest -o addopts="" -v -n auto tests/test_synth_engine_spec.py tests/test_synth_engine_recovery_and_gates.py
     PASSED tests/test_synth_engine_spec.py::test_candidate_import_preview_leaks_facets_and_roster_match
     PASSED tests/test_synth_engine_spec.py::test_prepare_only_resume_and_import_returns_full_and_partial
+    PASSED tests/test_synth_engine_spec.py::test_resume_imported_synthesize_run_preserves_start_stage_and_mapping_finalize
     PASSED tests/test_synth_engine_recovery_and_gates.py::test_cancel_preview_receipt_guard_teardown_and_cross_terminal_under_5s
     PASSED tests/test_synth_engine_recovery_and_gates.py::test_crash_resume_reconciliation_stale_worktrees_profile_drift_catalog_missing
+    PASSED tests/test_synth_engine_recovery_and_gates.py::test_verify_failure_not_marked_completed_and_retries_on_resume
     PASSED tests/test_synth_engine_recovery_and_gates.py::test_all_eleven_waiting_reasons_next_actions_and_refusal_codes
     PASSED tests/test_synth_engine_recovery_and_gates.py::test_lock_free_status_findings_list_and_prune
-    21 passed in 7.14s
+    23 passed in 6.50s
     ```
   - Result: pass
 
@@ -221,17 +223,18 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
     ```text
     $ python3 -m pytest -o addopts="" -q -n auto tests/test_synth_engine_spec.py tests/test_synth_engine_recovery_and_gates.py
-    21 passed in 6.58s
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    23 passed in 6.71s
 
     $ python3 -m mypy agent_workflows/synth_engine.py
     Success: no issues found in 1 source file
 
     $ python3 -m pytest
     0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
-    3994 passed, 1 skipped, 7 warnings in 28.86s
+    3994 passed, 1 skipped, 7 warnings in 28.89s
 
     $ aw sanitize --agent
-    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12556,"findings":0,"evidence":["leak-scan"],"next":null}
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12559,"findings":0,"evidence":["leak-scan"],"next":null}
 
     $ git diff --cached --name-only (pre-commit verification before path-scoped aw commit 18piz-mus56)
     (clean index before aw commit; path-scoped paths committed via aw commit 18piz-mus56:

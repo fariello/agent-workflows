@@ -1914,6 +1914,177 @@ def _lazy_import_finalize() -> FinalizeFn:
     return _synth_finalize.run_finalize
 
 
+def _invoke_finalize_seam(
+    repo: Path,
+    run_id: str,
+    run_doc: Mapping[str, Any],
+    result: EngineResult,
+    *,
+    cmd: str,
+    finalize_fn: Optional[FinalizeFn],
+    commit: bool,
+) -> EngineResult:
+    """Invoke the finalize seam consistently across start, import, and resume."""
+    fn = finalize_fn if finalize_fn is not None else _lazy_import_finalize()
+    fin_out = fn(repo, run_id, apply=True, commit=commit)
+    if isinstance(fin_out, EngineResult):
+        return fin_out
+    if isinstance(fin_out, Mapping):
+        kind = str(run_doc.get("kind") or "spec")
+        f_state = str(fin_out.get("state") or "finalized-clean")
+        f_exit = int(
+            fin_out.get(
+                "exit",
+                fin_out.get("exit_code", 0 if f_state == "finalized-clean" else 1),
+            )
+        )
+        f_outcome = str(
+            fin_out.get("outcome")
+            or ("ok" if f_state == "finalized-clean" else "findings")
+        )
+        nxt, nxt_acts = build_next_actions(
+            run_id,
+            state=f_state,
+            kind=kind,
+            working_doc_id6=run_doc.get("working_doc_id6"),
+            auto_advance=fin_out.get("auto_advance"),
+        )
+        return EngineResult(
+            cmd=cmd,
+            exit_code=f_exit,
+            outcome=f_outcome,
+            state=f_state,
+            applied=True,
+            verified=True,
+            complete=True,
+            run_id=run_id,
+            set_id=str(run_doc.get("set_id") or result.set_id or ""),
+            next=str(fin_out.get("next") or nxt),
+            next_actions=tuple(fin_out.get("next_actions") or nxt_acts),
+            warnings=tuple(fin_out.get("warnings") or result.warnings),
+            message=str(fin_out.get("message") or f"Finalized run {run_id}."),
+            data=_redact_payload(repo, dict(fin_out)),
+        )
+    return result
+
+
+def _adopt_recovered_generation_outcome(
+    repo: Path,
+    run_dir: Path,
+    run_doc: Dict[str, Any],
+    comp: Path,
+    *,
+    dispatch_id: str,
+    participant: str,
+    outcome: _synth_outcome.ValidatedOutcome,
+) -> Optional[str]:
+    """Publish a recovered generation outcome into ``run_doc`` if not yet published."""
+    if not outcome.documents or not participant:
+        return None
+    cands = run_doc.setdefault("candidates", {})
+    if participant in cands and cands[participant].get("id6"):
+        return str(cands[participant]["id6"])
+    kind = str(run_doc["kind"])
+    run_id = str(run_doc["run_id"])
+    cfg = run_doc.get("resolved_config") or {}
+    handles = {
+        h.label: h
+        for h in _participant_handles_from_frozen(cfg, run_doc.get("budgets") or {})
+    }
+    h = handles.get(participant)
+    body = outcome.documents[0].publishable_text
+    from_spec_info = run_doc.get("from_spec")
+    if len(handles) == 1 and not cfg.get("has_hidden_incumbent"):
+        if kind == "spec":
+            pub = _synth_state.publish_working_spec(
+                repo,
+                run_dir,
+                set_id=str(run_doc["set_id"]),
+                slug=str(run_doc["slug"]),
+                title=str((run_doc.get("brief") or {}).get("title") or run_doc["slug"]),
+                body=body,
+                summary=f"Recovered working spec for {participant}",
+                companion_dir=comp,
+                date_str=str(run_doc["date"]),
+                assurance=str(cfg.get("mode") or "thorough"),
+                from_spec=(
+                    str(from_spec_info["id6"])
+                    if isinstance(from_spec_info, Mapping) and from_spec_info.get("id6")
+                    else None
+                ),
+                run_id=run_id,
+            )
+        else:
+            pub = _synth_research.stage_research_findings(
+                repo,
+                run_dir,
+                set_id=str(run_doc["set_id"]),
+                slug=str(run_doc["slug"]),
+                summary=f"Recovered research findings for {participant}",
+                body=body,
+                companion_dir=comp,
+                stage="generate",
+                participant_count=1,
+                has_incumbent=False,
+                participant=participant,
+                ace=h.effective_ace if h else None,
+                model=h.model_token if h else None,
+                identity_class="unobservable",
+                isolation=h.effective_isolation if h else "enforced",
+                assurance=str(cfg.get("mode") or "thorough"),
+                date_str=str(run_doc["date"]),
+                run_id=run_id,
+            )
+        run_doc["working_doc_id6"] = pub.id6
+        run_doc["working_doc_type"] = pub.record_type
+    else:
+        pub = _synth_state.publish_research_record(
+            repo,
+            run_dir,
+            set_id=str(run_doc["set_id"]),
+            kind="source-draft",
+            slug=str(run_doc["slug"]),
+            summary=f"Recovered candidate for {participant}",
+            body=body,
+            run_role="candidate",
+            run_kind=kind,
+            participant=participant,
+            ace=h.effective_ace if h else None,
+            model=h.model_token if h else None,
+            identity_class="unobservable",
+            isolation=h.effective_isolation if h else "enforced",
+            assurance=str(cfg.get("mode") or "thorough"),
+            date_str=str(run_doc["date"]),
+            companion_dir=comp,
+            target_status="active",
+            run_id=run_id,
+        )
+    run_doc.setdefault("records", {})[pub.id6] = pub.to_dict()
+    cands[participant] = {
+        "id6": pub.id6,
+        "participant": participant,
+        "record_type": pub.record_type,
+        "path": pub.rel_path,
+        "revision": 0,
+        "rev0_sha256": pub.body_sha256,
+        "body_sha256": pub.body_sha256,
+        "coverage": dict(outcome.coverage) if outcome.coverage is not None else None,
+        "ace": h.effective_ace if h else None,
+        "model": h.model_token if h else None,
+        "model_id": h.model_id if h else None,
+        "identity_class": "unobservable",
+        "identity_supplied": True,
+        "isolation": h.effective_isolation if h else "enforced",
+        "independence": _synth_dispatch.format_independence_label(
+            "independent", h.effective_isolation if h else "enforced"
+        ),
+        "dispatch_id": dispatch_id,
+        "failed": False,
+        "rejected": False,
+    }
+    return pub.id6
+
+
 def _build_staged_input_files(
     *,
     brief_body: str,
@@ -2538,10 +2709,13 @@ def _execute_stage_machine(
         }
 
         # Identify which participants still need generation (or regeneration after reject)
+        persisted_start = str(run_doc.get("start_from_stage") or "generate")
         labels_to_generate: List[str] = []
         for h in handles:
             if h.label in pending_regens:
                 labels_to_generate.append(h.label)
+                continue
+            if persisted_start != "generate":
                 continue
             existing_c = candidates_map.get(h.label)
             if (
@@ -3980,6 +4154,9 @@ def _execute_stage_machine(
                 run_doc["records"][str(existing_wdoc)]["body_sha256"] = (
                     rev_rec.body_sha256
                 )
+            if str(existing_wdoc) in run_doc.get("loops", {}):
+                run_doc["loops"][str(existing_wdoc)]["stale"] = True
+            run_doc["verify_completed"] = False
             wdoc_id6 = str(existing_wdoc)
         else:
             if kind == "spec":
@@ -4383,50 +4560,87 @@ def _execute_stage_machine(
             if cl_loaded is not None:
                 claims_text_verify = json.dumps(cl_loaded, indent=2, sort_keys=True)
 
-        vres = _synth_synthesis.run_verify_dispatch(
-            repo,
-            rdir,
-            companion_dir=comp,
-            set_id=set_id,
-            base_slug=base_slug,
-            working_doc_id6=working_doc_id6,
-            working_doc_kind=kind,
-            working_doc_body=cur_wbody,
-            working_doc_revision=cur_wrev,
-            working_doc_coverage=run_doc.get("working_doc_coverage"),
-            matrix_body=matrix_body_text,
-            label_map=synth_result_label_map,
-            verify_participant=verify_h,
-            synth_refine_reviewer_label=sr_reviewer_lbl,
-            synth_refine_assessment_id6=run_doc.get("synth_refine_assessment_id6"),
-            synth_refine_loop_outcome=str(cur_wloop.get("outcome") or "skipped"),
-            synth_refine_iterations=int(cur_wloop.get("iterations", 0)),
-            synth_refine_cap=synth_refine_cap,
-            brief_text=brief_body,
-            brief_path=brief_path_rel,
-            obligations=obligations,
-            source_commit=source_commit,
-            all_participants=handles,
-            permitted_budgets=permitted_budgets,
-            claims_text=claims_text_verify,
-            verify_already_ran=bool(run_doc.get("verify_completed")),
-            deterministic_check_fn=det_check_fn,
-            ledger=ledger,
-            dispatch_counter=dispatch_counter,
-            wall_clock=wall_clock,
-            dispatch_id_seq=dispatch_id_seq,
-            retry_budget=retry_budget,
-            delimiter_token=delimiter_token,
-            template_dir=template_dir,
-            subprocess_launcher=subprocess_launcher,
-            oc_export_launcher=oc_export_launcher,
-            clock_fn=clock_fn,
-            sleep_fn=sleep_fn,
-            start_token_fn=start_token_fn,
-            interrupt_controller=guard.interrupt_controller,
-            install_sigint_handler=False,
-            run_id=run_id,
-        )
+        try:
+            vres = _synth_synthesis.run_verify_dispatch(
+                repo,
+                rdir,
+                companion_dir=comp,
+                set_id=set_id,
+                base_slug=base_slug,
+                working_doc_id6=working_doc_id6,
+                working_doc_kind=kind,
+                working_doc_body=cur_wbody,
+                working_doc_revision=cur_wrev,
+                working_doc_coverage=run_doc.get("working_doc_coverage"),
+                matrix_body=matrix_body_text,
+                label_map=synth_result_label_map,
+                verify_participant=verify_h,
+                synth_refine_reviewer_label=sr_reviewer_lbl,
+                synth_refine_assessment_id6=run_doc.get("synth_refine_assessment_id6"),
+                synth_refine_loop_outcome=str(cur_wloop.get("outcome") or "skipped"),
+                synth_refine_iterations=int(cur_wloop.get("iterations", 0)),
+                synth_refine_cap=synth_refine_cap,
+                brief_text=brief_body,
+                brief_path=brief_path_rel,
+                obligations=obligations,
+                source_commit=source_commit,
+                all_participants=handles,
+                permitted_budgets=permitted_budgets,
+                claims_text=claims_text_verify,
+                verify_already_ran=bool(run_doc.get("verify_completed")),
+                deterministic_check_fn=det_check_fn,
+                ledger=ledger,
+                dispatch_counter=dispatch_counter,
+                wall_clock=wall_clock,
+                dispatch_id_seq=dispatch_id_seq,
+                retry_budget=retry_budget,
+                delimiter_token=delimiter_token,
+                template_dir=template_dir,
+                subprocess_launcher=subprocess_launcher,
+                oc_export_launcher=oc_export_launcher,
+                clock_fn=clock_fn,
+                sleep_fn=sleep_fn,
+                start_token_fn=start_token_fn,
+                interrupt_controller=guard.interrupt_controller,
+                install_sigint_handler=False,
+                run_id=run_id,
+            )
+        except _synth_loops.SynthLoopError as exc:
+            _synth_dispatch.cleanup_run_worktrees(repo, run_id)
+            if exc.code == "context-overflow":
+                return _stop_result(
+                    "waiting-for-human",
+                    reason="context-overflow",
+                    extra_event=exc.detail,
+                    message=exc.message,
+                )
+            raise
+        except _synth_synthesis.SynthSynthesisError as exc:
+            _synth_dispatch.cleanup_run_worktrees(repo, run_id)
+            if exc.code == "max-seconds":
+                return _stop_result("capped", reason="max-seconds", message=exc.message)
+            if exc.code == "max-dispatches":
+                return _stop_result(
+                    "capped", reason="max-dispatches", message=exc.message
+                )
+            if exc.code in ("interrupted", "sigint"):
+                return _stop_result("interrupted", reason="sigint", message=exc.message)
+            if exc.code in ("leak-detected", "identity-mismatch"):
+                return _stop_result(
+                    "waiting-for-human", reason=exc.code, message=exc.message
+                )
+            return _stop_result(
+                "waiting-for-human",
+                reason="stage-failed",
+                extra_event={"stage": "verify", "error": exc.code},
+                message=exc.message,
+            )
+        if vres.run_state in ("capped", "interrupted", "waiting-for-human"):
+            ledger.save(comp)
+            _save_run_doc(rdir, run_doc, repo_root=repo, companion_dir=comp)
+            _synth_dispatch.cleanup_run_worktrees(repo, run_id)
+            return _stop_result(vres.run_state, reason=vres.stop_reason)
+
         run_doc["verify_completed"] = True
         cur_wloop["outcome"] = vres.final_loop_outcome
         if vres.promoted_from_capped_unverified:
@@ -4435,9 +4649,6 @@ def _execute_stage_machine(
         ledger.save(comp)
         _save_run_doc(rdir, run_doc, repo_root=repo, companion_dir=comp)
         _synth_dispatch.cleanup_run_worktrees(repo, run_id)
-
-        if vres.run_state in ("capped", "interrupted", "waiting-for-human"):
-            return _stop_result(vres.run_state, reason=vres.stop_reason)
 
         # If verify reopened synth-refine with remaining cap, run remaining iterations (R-48)
         if vres.reopen_synth_refine:
@@ -5478,13 +5689,13 @@ def run_start(
             ),
         )
 
-    _save_run_doc(run_dir, run_doc, repo_root=repo, companion_dir=comp)
-
     start_stage = (
         "synthesize"
         if reuse == "refine"
         else ("refine" if reuse == "generate" else "generate")
     )
+    run_doc["start_from_stage"] = start_stage
+    _save_run_doc(run_dir, run_doc, repo_root=repo, companion_dir=comp)
 
     # Acquire per-run lock and execute foreground stage machine
     lock = _synth_state.acquire_run_lock(run_dir)
@@ -5510,49 +5721,15 @@ def run_start(
 
     # Optional --finalize seam (invoked after releasing our run lock so synth_finalize can lock cleanly)
     if finalize and result.state == "ready-to-finalize":
-        fn = finalize_fn if finalize_fn is not None else _lazy_import_finalize()
-        fin_out = fn(
-            repo, freeze_res.run_id, apply=True, commit=bool(resolved_cfg.commit)
+        return _invoke_finalize_seam(
+            repo,
+            freeze_res.run_id,
+            run_doc,
+            result,
+            cmd=f"synth {kind}",
+            finalize_fn=finalize_fn,
+            commit=bool(resolved_cfg.commit),
         )
-        if isinstance(fin_out, EngineResult):
-            return fin_out
-        if isinstance(fin_out, Mapping):
-            f_state = str(fin_out.get("state") or "finalized-clean")
-            f_exit = int(
-                fin_out.get(
-                    "exit",
-                    fin_out.get("exit_code", 0 if f_state == "finalized-clean" else 1),
-                )
-            )
-            f_outcome = str(
-                fin_out.get("outcome")
-                or ("ok" if f_state == "finalized-clean" else "findings")
-            )
-            nxt, nxt_acts = build_next_actions(
-                freeze_res.run_id,
-                state=f_state,
-                kind=kind,
-                working_doc_id6=run_doc.get("working_doc_id6"),
-                auto_advance=fin_out.get("auto_advance"),
-            )
-            return EngineResult(
-                cmd=f"synth {kind}",
-                exit_code=f_exit,
-                outcome=f_outcome,
-                state=f_state,
-                applied=True,
-                verified=True,
-                complete=True,
-                run_id=freeze_res.run_id,
-                set_id=freeze_res.set_id,
-                next=str(fin_out.get("next") or nxt),
-                next_actions=tuple(fin_out.get("next_actions") or nxt_acts),
-                warnings=tuple(fin_out.get("warnings") or result.warnings),
-                message=str(
-                    fin_out.get("message") or f"Finalized run {freeze_res.run_id}."
-                ),
-                data=_redact_payload(repo, dict(fin_out)),
-            )
 
     return result
 
@@ -6704,10 +6881,22 @@ def run_decide(
             new_replayed, _ = _replay_effective_state(run_dir, fail_closed_state=False)
             run_doc["state"] = new_replayed.state
             run_doc["waiting_reason"] = new_replayed.waiting_reason
+            pub_id6: Optional[str] = None
+            if dinfo.get("stage") in ("generate", "generate-spec", "generate-research"):
+                pub_id6 = _adopt_recovered_generation_outcome(
+                    repo,
+                    run_dir,
+                    run_doc,
+                    comp,
+                    dispatch_id=target_id,
+                    participant=str(dinfo.get("participant") or ""),
+                    outcome=rec_out.outcome,
+                )
             run_doc.setdefault("recovered_dispatches", {})[target_id] = {
                 "dispatch_id": target_id,
                 "stage": dinfo.get("stage"),
                 "participant": dinfo.get("participant"),
+                "id6": pub_id6,
                 "documents": [d.to_dict() for d in rec_out.outcome.documents],
             }
             _save_run_doc(run_dir, run_doc, repo_root=repo, companion_dir=comp)
@@ -7128,6 +7317,7 @@ def run_import_candidates(
 
         run_doc["candidates"] = candidates_map
         run_doc["generation_completed"] = True
+        run_doc["start_from_stage"] = from_stage
         run_doc["participation"] = (
             f"{len(parsed_candidates)} of {len(parsed_candidates)}"
         )
@@ -7160,12 +7350,15 @@ def run_import_candidates(
         lock.release()
 
     if finalize and result.state == "ready-to-finalize":
-        fn = finalize_fn if finalize_fn is not None else _lazy_import_finalize()
-        fin_out = fn(
-            repo, freeze_res.run_id, apply=True, commit=bool(resolved_cfg.commit)
+        return _invoke_finalize_seam(
+            repo,
+            freeze_res.run_id,
+            run_doc,
+            result,
+            cmd="synth import",
+            finalize_fn=finalize_fn,
+            commit=bool(resolved_cfg.commit),
         )
-        if isinstance(fin_out, EngineResult):
-            return fin_out
 
     result.cmd = "synth import"
     return result
@@ -7616,6 +7809,30 @@ def run_import_returns(
                     "identity_supplied": id_supplied,
                 }
             )
+
+        # If the run was waiting on unknown-outcome and none remain, clear waiting state
+        if (
+            replayed.state == "waiting-for-human"
+            and (replayed.waiting_reason or run_doc.get("waiting_reason"))
+            == "unknown-outcome"
+        ):
+            after_replayed, _ = _replay_effective_state(
+                run_dir, fail_closed_state=False
+            )
+            still_unknown = [
+                d
+                for d, info in after_replayed.dispatches.items()
+                if info.get("status") == "unknown-outcome"
+            ]
+            if not still_unknown:
+                _record_state_transition(
+                    run_dir,
+                    run_doc,
+                    "interrupted",
+                    repo_root=repo,
+                    companion_dir=comp,
+                    reason="unknown-outcome-imported",
+                )
 
         _save_run_doc(run_dir, run_doc, repo_root=repo, companion_dir=comp)
         partial = len(refused_entries) > 0
@@ -8077,113 +8294,25 @@ def run_resume(
                 dinfo.get("stage") in ("generate", "generate-spec", "generate-research")
                 and rec_outcome.documents
             ):
-                p_lbl = str(dinfo.get("participant") or "")
-                cands = run_doc.setdefault("candidates", {})
-                if p_lbl and (p_lbl not in cands or not cands[p_lbl].get("id6")):
-                    cfg = run_doc.get("resolved_config") or {}
-                    handles = {
-                        h.label: h
-                        for h in _participant_handles_from_frozen(
-                            cfg, run_doc.get("budgets") or {}
-                        )
-                    }
-                    h = handles.get(p_lbl)
-                    body = rec_outcome.documents[0].publishable_text
-                    if len(handles) == 1 and not cfg.get("has_hidden_incumbent"):
-                        if kind == "spec":
-                            pub = _synth_state.publish_working_spec(
-                                repo,
-                                run_dir,
-                                set_id=str(run_doc["set_id"]),
-                                slug=str(run_doc["slug"]),
-                                title=str(
-                                    (run_doc.get("brief") or {}).get("title")
-                                    or run_doc["slug"]
-                                ),
-                                body=body,
-                                summary=f"Recovered working spec for {p_lbl}",
-                                companion_dir=comp,
-                                date_str=str(run_doc["date"]),
-                                assurance=str(cfg.get("mode") or "thorough"),
-                                run_id=run_id,
-                            )
-                        else:
-                            pub = _synth_research.stage_research_findings(
-                                repo,
-                                run_dir,
-                                set_id=str(run_doc["set_id"]),
-                                slug=str(run_doc["slug"]),
-                                summary=f"Recovered research findings for {p_lbl}",
-                                body=body,
-                                companion_dir=comp,
-                                stage="generate",
-                                participant_count=1,
-                                has_incumbent=False,
-                                participant=p_lbl,
-                                ace=h.effective_ace if h else None,
-                                model=h.model_token if h else None,
-                                identity_class="unobservable",
-                                isolation=h.effective_isolation if h else "enforced",
-                                assurance=str(cfg.get("mode") or "thorough"),
-                                date_str=str(run_doc["date"]),
-                                run_id=run_id,
-                            )
-                        run_doc["working_doc_id6"] = pub.id6
-                        run_doc["working_doc_type"] = pub.record_type
-                    else:
-                        pub = _synth_state.publish_research_record(
-                            repo,
-                            run_dir,
-                            set_id=str(run_doc["set_id"]),
-                            kind="source-draft",
-                            slug=str(run_doc["slug"]),
-                            summary=f"Recovered candidate for {p_lbl}",
-                            body=body,
-                            run_role="candidate",
-                            run_kind=kind,
-                            participant=p_lbl,
-                            ace=h.effective_ace if h else None,
-                            model=h.model_token if h else None,
-                            identity_class="unobservable",
-                            isolation=h.effective_isolation if h else "enforced",
-                            assurance=str(cfg.get("mode") or "thorough"),
-                            date_str=str(run_doc["date"]),
-                            companion_dir=comp,
-                            target_status="active",
-                            run_id=run_id,
-                        )
-                    run_doc.setdefault("records", {})[pub.id6] = pub.to_dict()
-                    cands[p_lbl] = {
-                        "id6": pub.id6,
-                        "participant": p_lbl,
-                        "record_type": pub.record_type,
-                        "path": pub.rel_path,
-                        "revision": 0,
-                        "rev0_sha256": pub.body_sha256,
-                        "body_sha256": pub.body_sha256,
-                        "coverage": (
-                            dict(rec_outcome.coverage)
-                            if rec_outcome.coverage is not None
-                            else None
-                        ),
-                        "ace": h.effective_ace if h else None,
-                        "model": h.model_token if h else None,
-                        "model_id": h.model_id if h else None,
-                        "identity_class": "unobservable",
-                        "identity_supplied": True,
-                        "isolation": h.effective_isolation if h else "enforced",
-                        "independence": _synth_dispatch.format_independence_label(
-                            "independent", h.effective_isolation if h else "enforced"
-                        ),
-                        "dispatch_id": rec_did,
-                        "failed": False,
-                        "rejected": False,
-                    }
+                _adopt_recovered_generation_outcome(
+                    repo,
+                    run_dir,
+                    run_doc,
+                    comp,
+                    dispatch_id=rec_did,
+                    participant=str(dinfo.get("participant") or ""),
+                    outcome=rec_outcome,
+                )
 
         # Reclaim stale worktrees from completed stages before continuing (R-81, AC-44c)
         _synth_dispatch.cleanup_run_worktrees(repo, run_id)
         _save_run_doc(run_dir, run_doc, repo_root=repo, companion_dir=comp)
 
+        effective_start = (
+            "generate"
+            if run_doc.get("pending_regenerations")
+            else str(run_doc.get("start_from_stage") or "generate")
+        )
         with _EngineRunGuard(run_dir, install_signals=install_signals) as guard:
             final_result = _execute_stage_machine(
                 repo_root=repo,
@@ -8191,7 +8320,7 @@ def run_resume(
                 run_doc=run_doc,
                 companion_dir=comp,
                 guard=guard,
-                start_from_stage="generate",
+                start_from_stage=effective_start,
                 continue_reduced_confirmed=continue_reduced,
                 defer_decisions_confirmed=defer_decisions,
                 retry_stage_budget=retry_stage,
@@ -8207,14 +8336,21 @@ def run_resume(
         if rec_res.recovered_dispatches or rec_res.lost_dispatches:
             final_result.data["reconciled"] = rec_res.to_dict()
         should_finalize = bool(finalize and final_result.state == "ready-to-finalize")
+        commit_on_finalize = bool((run_doc.get("resolved_config") or {}).get("commit"))
     finally:
         lock.release()
 
     if should_finalize:
-        fn = finalize_fn if finalize_fn is not None else _lazy_import_finalize()
-        fin_out = fn(repo, run_id, apply=True)
-        if isinstance(fin_out, EngineResult):
-            return fin_out
+        assert final_result is not None
+        return _invoke_finalize_seam(
+            repo,
+            run_id,
+            run_doc,
+            final_result,
+            cmd="synth resume",
+            finalize_fn=finalize_fn,
+            commit=commit_on_finalize,
+        )
 
     assert final_result is not None
     return final_result
