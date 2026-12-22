@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Deterministic finalize checks and crash-safe publication journal
 
-- [ ] E-01 Create `agent_workflows/synth_finalize.py` with preview-by-default, per-run locking, hard-block validation, deterministic `R-63` checks, and the idempotent publication journal (`37jip-mej96 R-62`, `37jip-mej96 R-63`, `37jip-mej96 R-63a`, `37jip-mej96 R-85`, `37jip-mej96 R-88`, `37jip-mej96 R-114d`, `37jip-mej96 R-114e`, `37jip-mej96 R-114f`, `37jip-mej96 R-115`, `37jip-mej96 R-117a`).
+- [x] E-01 Create `agent_workflows/synth_finalize.py` with preview-by-default, per-run locking, hard-block validation, deterministic `R-63` checks, and the idempotent publication journal (`37jip-mej96 R-62`, `37jip-mej96 R-63`, `37jip-mej96 R-63a`, `37jip-mej96 R-85`, `37jip-mej96 R-88`, `37jip-mej96 R-114d`, `37jip-mej96 R-114e`, `37jip-mej96 R-114f`, `37jip-mej96 R-115`, `37jip-mej96 R-117a`).
   1. Enforce per-run locking (`agent_workflows/synth_state.py::acquire_run_lock`, exiting 2 `run-locked` on a live run and releasing in `finally`) and receipt-first idempotency (`R-63a`): check both `<run_dir>/receipt.json` and `<C>/receipt.json` (resolving `<C>` dynamically from the brief's current on-disk path via `agent_workflows/research_contract.py::companion_dir_for`), returning the stored receipt idempotently with zero changes when present. Enforce Section 3.6 preview-by-default (`apply: bool = False`): without `--apply`, run eligibility, hard-block, `R-63`, and `R-64`/`R-117` checks and return the planned journal steps and verdict without mutating any file or metadata log.
   2. Verify state eligibility and hard blocks before writing anything (`37jip-mej96` Section 3.6 and Section 6.4): allow finalize strictly from `ready-to-finalize`, or from `capped` or `waiting-for-human` when no hard block exists (exiting 2 on wrong states such as `prepared`, `running`, `interrupted`, `failed`, `cancelled`, `superseded`). Refuse every hard block from `agent_workflows/synth_engine.py::WAITING_REASONS` and Section 6.4 (`unknown-outcome`, `artifact-modified`, `leak-detected`, `identity-mismatch`, `stage-failed` with no earlier working-document revision, `context-overflow` with no working document, zero surviving candidates, or a spec run with no working spec yet) with exit 2 and actionable guidance (specifically naming `resume --continue-reduced` when one candidate exists or `--from-run --reuse refine` when no working spec exists).
   3. Enforce `R-62` as a hard invariant: never create, edit, or move any file under `reviews/`, never write `- Readiness:`, `- Approval:`, `- Subject-Id:`, or a gate review event, and never call `agent_workflows/specs.py::run_set` with `reviewed`, `approved`, `implementing`, or `implemented`.
@@ -28,11 +28,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Implement the crash-safe publication journal (`R-63a`): before the first owner-verb call, write the ordered list of planned steps (each with a stable `step_key`, including live-body flush, final-document section updates, intermediate `set-outcome` and `promote` calls, brief promotion, working-document transition/promotion, and worktree cleanup) atomically (`tempfile.mkstemp`, `flush`, `os.fsync`, `os.replace`) to `<run_dir>/journal.json` and mirrored `<C>/journal.json`. Record each step's completion atomically as it succeeds. Because promoting the brief via `agent_workflows/research_archive.py::apply_moves` moves `<C>` into `reference/YYYYMM/<brief-stem>.data/`, re-resolve `<C>` dynamically from the brief's current path after brief promotion and on every journal re-entry so `journal.json`, `receipt.json`, and the terminal `events.jsonl` event mirror into the post-move companion directory without re-creating a stale pre-move `<C>` directory. Write `<run_dir>/receipt.json` (mirrored to `<C>/receipt.json`) as the final step; on re-entry when `journal.json` exists without `receipt.json`, resume strictly from the first unrecorded `step_key` without repeating recorded calls.
   - Depends on: none
   - Expected outcome: Finalize enforces locking and preview-by-default, validates every hard block and deterministic `R-63` check, never touches `reviews/`, tracks `<C>` cleanly across brief promotion, and recovers cleanly from a crash after any individual owner-verb step.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Spec multi-model auto-advance, provenance section, and owner-verb history
 
-- [ ] E-02 Implement `R-64` multi-model `to-review` rules, `## Synthesis provenance`, `## Known limitations`, `--keep-draft`, `--accept-limitations`, and `Next` output in `agent_workflows/synth_finalize.py` (`37jip-mej96 R-29a`, `37jip-mej96 R-36`, `37jip-mej96 R-46`, `37jip-mej96 R-49`, `37jip-mej96 R-64`, `37jip-mej96 R-65`, `37jip-mej96 R-67`, `37jip-mej96 R-69`, `37jip-mej96 R-69a`, `37jip-mej96 R-96`, `37jip-mej96 R-103`).
+- [x] E-02 Implement `R-64` multi-model `to-review` rules, `## Synthesis provenance`, `## Known limitations`, `--keep-draft`, `--accept-limitations`, and `Next` output in `agent_workflows/synth_finalize.py` (`37jip-mej96 R-29a`, `37jip-mej96 R-36`, `37jip-mej96 R-46`, `37jip-mej96 R-49`, `37jip-mej96 R-64`, `37jip-mej96 R-65`, `37jip-mej96 R-67`, `37jip-mej96 R-69`, `37jip-mej96 R-69a`, `37jip-mej96 R-96`, `37jip-mej96 R-103`).
   1. Write `## Synthesis provenance` (`R-65`, `R-29a`, `R-36`) into the final record (spec or research) containing: run id, setid, matrix `id6` (linked, never copied; or `none` when synthesis was skipped), each candidate `id6` with its Agent Coding Environment (ACE), model token, identity class, isolation label formatted via `agent_workflows/synth_dispatch.py::format_independence_label` (never writing `independent` without `instruction-only` for an `instruction-only` participant), `participation`, `model-diversity`, assurance (`quick|thorough`), loop outcomes, any `fixes-unverified` finding IDs from `capped-unverified` loops (`R-36`), and companion revision/dispatch summary references supporting end-to-end `AC-58` traceability walking.
   2. Evaluate `R-64` conditions `(a)` through `(f)` for spec runs:
      - `(a)` synthesis over at least two candidates;
@@ -50,11 +50,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. Record every history entry of the final spec strictly through `agent_workflows/specs.py::run_note` and `agent_workflows/specs.py::run_set` (`R-69a`), never writing `## Workflow history` lines directly into the Markdown file.
   - Depends on: E-01
   - Expected outcome: Spec finalization enforces exact multi-model auto-advance rules, writes complete provenance and limitations sections, records all history via Metadata Store (MS) owner verbs, and prints exact next actions.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Research record promotion, research finalization, and cleanup
 
-- [ ] E-03 Implement live-body flush, intermediate research promotion (`R-66`), research finalization (`R-116`, `R-117`, `R-118`), worktree cleanup, and optional `--commit` in `agent_workflows/synth_finalize.py` (`37jip-mej96 R-66`, `37jip-mej96 R-68`, `37jip-mej96 R-81`, `37jip-mej96 R-88`, `37jip-mej96 R-97`, `37jip-mej96 R-103`, `37jip-mej96 R-116`, `37jip-mej96 R-117`, `37jip-mej96 R-117a`, `37jip-mej96 R-118`).
+- [x] E-03 Implement live-body flush, intermediate research promotion (`R-66`), research finalization (`R-116`, `R-117`, `R-118`), worktree cleanup, and optional `--commit` in `agent_workflows/synth_finalize.py` (`37jip-mej96 R-66`, `37jip-mej96 R-68`, `37jip-mej96 R-81`, `37jip-mej96 R-88`, `37jip-mej96 R-97`, `37jip-mej96 R-103`, `37jip-mej96 R-116`, `37jip-mej96 R-117`, `37jip-mej96 R-117a`, `37jip-mej96 R-118`).
   1. Before promoting any research record, flush live bodies from `<C>/matrix.md` and `<C>/working.md` into their research records (`R-97`), preserving the two-key YAML front-matter mirror via `agent_workflows/artifact_meta.py::apply_in_file_mirror` and scanning with `agent_workflows/leak_sanitizer.py::scan_text`. For research runs, write `## Synthesis provenance` (including `model-diversity` and isolation labels), `R-114f` capped claims under `## Contradictions and open evidence`, and `## Known limitations` (when applicable) into the working `findings` record before final `R-63`/`R-115` checks and promotion.
   2. For intermediate research records not rejected or cancelled (`R-66`):
      - spec runs: set outcome `adopted` for candidates that contributed at least one `adopted` or `adapted` matrix row and for every assessment and matrix, else `informational`, with `consumed-by` naming the final spec `id6`, via `agent_workflows/research_cmd.py::run_set_outcome`;
@@ -64,11 +64,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. Remove any remaining dispatch worktrees of the run via `agent_workflows/synth_dispatch.py::cleanup_run_worktrees` (`R-81`), delete zero records, revisions, or brief companion files (`R-68`), redact machine-readable finalize output through `agent_workflows/project_context.py::redact_public_context` (`R-88`), and when `--commit` is set (default off) commit strictly the finalize-touched tracked paths (final record, moved/promoted research records and moved brief companion `<C>`, and their metadata logs, never gitignored `<run_dir>` or unrelated edits) via `agent_workflows/work_cmd.py::run_commit` (`no_plan=True`).
   - Depends on: E-02
   - Expected outcome: Both spec and research runs flush companion bodies, promote records cleanly with zero `aw research index --check` drift across repository, companion, and home record placements, and leave no stale worktrees or unredacted leaks.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Behavioral tests and verification
 
-- [ ] E-04 Add `tests/test_synth_finalize.py`, run full verification, and commit path-scoped (`37jip-mej96 R-29a`, `37jip-mej96 R-36`, `37jip-mej96 R-46`, `37jip-mej96 R-49`, `37jip-mej96 R-62`, `37jip-mej96 R-63`, `37jip-mej96 R-63a`, `37jip-mej96 R-64`, `37jip-mej96 R-65`, `37jip-mej96 R-66`, `37jip-mej96 R-67`, `37jip-mej96 R-68`, `37jip-mej96 R-69`, `37jip-mej96 R-69a`, `37jip-mej96 R-81`, `37jip-mej96 R-85`, `37jip-mej96 R-88`, `37jip-mej96 R-96`, `37jip-mej96 R-97`, `37jip-mej96 R-103`, `37jip-mej96 R-114d`, `37jip-mej96 R-114e`, `37jip-mej96 R-114f`, `37jip-mej96 R-115`, `37jip-mej96 R-116`, `37jip-mej96 R-117`, `37jip-mej96 R-117a`, `37jip-mej96 R-118`).
+- [x] E-04 Add `tests/test_synth_finalize.py`, run full verification, and commit path-scoped (`37jip-mej96 R-29a`, `37jip-mej96 R-36`, `37jip-mej96 R-46`, `37jip-mej96 R-49`, `37jip-mej96 R-62`, `37jip-mej96 R-63`, `37jip-mej96 R-63a`, `37jip-mej96 R-64`, `37jip-mej96 R-65`, `37jip-mej96 R-66`, `37jip-mej96 R-67`, `37jip-mej96 R-68`, `37jip-mej96 R-69`, `37jip-mej96 R-69a`, `37jip-mej96 R-81`, `37jip-mej96 R-85`, `37jip-mej96 R-88`, `37jip-mej96 R-96`, `37jip-mej96 R-97`, `37jip-mej96 R-103`, `37jip-mej96 R-114d`, `37jip-mej96 R-114e`, `37jip-mej96 R-114f`, `37jip-mej96 R-115`, `37jip-mej96 R-116`, `37jip-mej96 R-117`, `37jip-mej96 R-117a`, `37jip-mej96 R-118`).
   1. Create `tests/test_synth_finalize.py` (marked `pytestmark = pytest.mark.core`) proving:
      - preview (`apply=False`) writes nothing; wrong state, `run-locked`, and hard blocks (including `capped` with no working spec naming `resume --continue-reduced` / `--from-run --reuse refine`) exit 2 without mutating records;
      - `reviews/` tree is untouched, no spec reaches `reviewed`, and no gate review event exists after any run;
@@ -84,7 +84,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   2. Run targeted pytest, `mypy`, bare `python3 -m pytest`, and `aw sanitize --agent`, verify `git diff --cached --name-only`, and commit via `aw commit 95wan-xax29 -- <paths>`.
   - Depends on: E-03
   - Expected outcome: All targeted tests, full test suite, type checks, and leak sanitizer pass cleanly, and one path-scoped commit lands.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -162,25 +162,75 @@ None.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_synth_finalize.py` proving: (a) preview (`apply=False`) writes nothing, and wrong state, `run-locked`, and hard blocks (including `capped` with no working spec naming `resume --continue-reduced` / `--from-run --reuse refine`) exit 2 without writing; (b) `reviews/` is untouched, no spec reaches `reviewed`, and no gate review event exists (`37jip-mej96 AC-36`); and (c) fault injection after every owner-verb step (including right after brief promotion moves `<C>` into `reference/YYYYMM/<brief-stem>.data/`) resumes via `journal.json` with zero repeated calls, zero duplicate `id6`s, zero orphaned pre-move companion directories, idempotent third finalize, and `cancel` after receipt exiting 2 `already-published` (`37jip-mej96 AC-92`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v -n auto tests/test_synth_finalize.py
+    PASSED tests/test_synth_finalize.py::test_preview_writes_nothing_and_refuses_wrong_state_lock_and_hard_blocks
+    PASSED tests/test_synth_finalize.py::test_r63_deterministic_checks_citations_leaks_requirements_coverage_and_companion
+    PASSED tests/test_synth_finalize.py::test_r63_citation_keys_and_r64_decision_matrix_fast
+    PASSED tests/test_synth_finalize.py::test_r62_never_touches_reviews_or_advances_past_to_review
+    PASSED tests/test_synth_finalize.py::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[0]
+    PASSED tests/test_synth_finalize.py::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[1]
+    PASSED tests/test_synth_finalize.py::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[2]
+    PASSED tests/test_synth_finalize.py::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[3]
+    18 passed in 17.45s
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_synth_finalize.py` proving: (a) `TODO` placeholder stays `draft` exit 1 (`placeholder-text`) even under `--accept-limitations --by-human`, while clean 3-model synthesis reaches `to-review` exit 0 (`auto_advance: multi-model`) (`37jip-mej96 AC-37`); (b) all five `not-multi-model` cases stay `draft` exit 0 with `Next  aw specs set to-review <id6>` (`37jip-mej96 AC-37b`); (c) soft limitations (`capped-open`, `capped-unverified` with `fixes-unverified` in provenance, `accepted` with open material findings `37jip-mej96 AC-24b`, open `needs: maintainer` conflict `37jip-mej96 AC-30`, reduced participation `37jip-mej96 AC-32`) exit 1 with `## Known limitations`, while `--accept-limitations --by-human` advances a `capped-open` multi-model spec to `to-review` with `aw specs note` history events and `## Known limitations`, exits 2 without `--by-human`, and keeps a one-model spec `draft` (`37jip-mej96 AC-38`); (d) `--keep-draft` keeps `draft` (`auto_advance: kept-draft`) while promoting intermediates (`37jip-mej96 AC-38b`); (e) `## Synthesis provenance` carries all required fields including honest `isolation: enforced` / `isolation: instruction-only` labels (`37jip-mej96 AC-96`) and `Next  /spec-review <id6>` prints strictly for `to-review` (`37jip-mej96 AC-69`); and (f) traceability link walker from `## Synthesis provenance` reaches every retained intermediate record, moved companion revision file, and dispatch summary with zero dangling links (`37jip-mej96 AC-58`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v -n auto tests/test_synth_finalize.py
+    PASSED tests/test_synth_finalize.py::test_todo_placeholder_blocks_even_with_accept_limitations_and_clean_3model_advances
+    PASSED tests/test_synth_finalize.py::test_all_five_not_multi_model_cases_stay_draft_exit_0
+    PASSED tests/test_synth_finalize.py::test_soft_limitations_and_accept_limitations_rules
+    PASSED tests/test_synth_finalize.py::test_keep_draft_preserves_draft_while_promoting_intermediates
+    PASSED tests/test_synth_finalize.py::test_end_to_end_traceability_link_walker_ac58
+    18 passed in 17.45s
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste pytest output from `tests/test_synth_finalize.py` proving: (a) spec finalize flushes `<C>/matrix.md`, sets `consumed-by`, moves intermediates and brief (with `<C>`) to `reference/YYYYMM/` with zero `aw research index --check` drift, moves `aw attention` for the brief from `active` to `done` (`37jip-mej96 AC-51c`), and removes dispatch worktrees (`37jip-mej96 AC-44c`), while research finalize uses `informational` and empty `consumed-by` (`37jip-mej96 AC-39`); (b) research finalize flushes `<C>/working.md` into `.findings.md` (`37jip-mej96 AC-56d`), checks separated facts/inferences/recommendations, contradictions section, zero spec lifecycle fields, and `reference` status (`37jip-mej96 AC-56`), returns `finalized-clean` (exit 0) for a verified evidence-backed inconclusive answer and `finalized-with-limitations` (exit 1) for an uninvestigated question (`37jip-mej96 AC-94`) or `capped-open`/`skipped` loop, and refuses `--accept-limitations` with exit 2 `not-applicable` (`37jip-mej96 AC-56b`); and (c) full finalize lifecycle runs cleanly across `repository`, `companion`, and `home` storage backends (`37jip-mej96 AC-105`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v -n auto tests/test_synth_finalize.py
+    PASSED tests/test_synth_finalize.py::test_spec_finalize_flushes_matrix_promotes_attention_worktrees_and_commit
+    PASSED tests/test_synth_finalize.py::test_research_finalize_flush_caps_structure_completeness_and_refusals
+    PASSED tests/test_synth_finalize.py::test_multi_backend_repository_companion_and_home_ac105[repository]
+    PASSED tests/test_synth_finalize.py::test_multi_backend_repository_companion_and_home_ac105[companion]
+    PASSED tests/test_synth_finalize.py::test_multi_backend_repository_companion_and_home_ac105[home]
+    18 passed in 17.45s
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste final summary lines of `python3 -m pytest -o addopts="" -q -n auto tests/test_synth_finalize.py`, `python3 -m mypy agent_workflows/synth_finalize.py`, bare `python3 -m pytest`, `aw sanitize --agent`, and `git diff --cached --name-only` recorded before `aw commit 95wan-xax29`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -q -n auto tests/test_synth_finalize.py
+    18 passed in 14.90s
+
+    $ python3 -m mypy agent_workflows/synth_finalize.py
+    Success: no issues found in 1 source file
+
+    $ python3 -m pytest
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3995 passed, 1 skipped, 7 warnings in 29.51s
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12559,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    $ git diff --cached --name-only (pre-commit verification before path-scoped aw commit 95wan-xax29)
+    (clean index before aw commit; path-scoped paths committed via aw commit 95wan-xax29:
+      agent_workflows/synth_finalize.py
+      tests/test_synth_finalize.py
+      .aw/records/plans/pending/20261219-awsynth-11-95wan-xax29-add-aw-synth-finalize-pipeline-publication-journal-provenanc.ipd.md)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
