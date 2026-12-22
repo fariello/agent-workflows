@@ -17,17 +17,17 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Document slow thorough-tier `aw synth` tests in `tests/slow_allowlist.txt`
 
-- [ ] E-01 Insert the 19 empirically measured slow thorough-tier `aw synth` test node IDs into `tests/slow_allowlist.txt` in alphabetical order between `tests/test_suite_slot_lock.py::test_unit_tests_calling_run_suite_check_ignore_held_host_slots` and `tests/test_system_root_accessor.py::test_read_side_clean_delta_home_bundle`, using the file's `<node_id><TAB><reason>` format (exact tab separator, no duplicate node IDs).
+- [x] E-01 Insert the 19 empirically measured slow thorough-tier `aw synth` test node IDs into `tests/slow_allowlist.txt` in alphabetical order between `tests/test_suite_slot_lock.py::test_unit_tests_calling_run_suite_check_ignore_held_host_slots` and `tests/test_system_root_accessor.py::test_read_side_clean_delta_home_bundle`, using the file's `<node_id><TAB><reason>` format (exact tab separator, no duplicate node IDs).
   1. Insert the 19 tab-delimited `<node_id><TAB><reason>` lines listed in `## Proposed changes (ordered, validatable)` into `tests/slow_allowlist.txt` (4 from `tests/test_synth_e2e.py`, 2 from `tests/test_synth_engine_spec.py`, and 13 from `tests/test_synth_finalize.py`), separating each node ID and reason with one literal ASCII tab (`\t`).
   2. Run `python3 -m pytest tests/test_synth_finalize.py tests/test_synth_e2e.py` and `python3 -m pytest tests/test_synth_*.py`. If any additional thorough-tier (non-`@pytest.mark.core`) test in `tests/test_synth_*.py` exceeds 2.0s under execution-time host load, insert its exact collected node ID and concise reason in alphabetical order in `tests/slow_allowlist.txt` and re-run until both commands report `0 unlisted slow tests`. Do not allowlist a `@pytest.mark.core` test silently; if a core-marked test exceeds 2.0s under load, re-run or report it instead.
   3. After all edits to `tests/slow_allowlist.txt` are complete, run a Python check invoking `conftest._load_slow_allowlist` to verify that every inserted `tests/test_synth_*.py` node ID parses with a non-empty reason, has no duplicate entry in `tests/slow_allowlist.txt`, and matches a real collected node ID from `python3 -m pytest -o addopts="" --collect-only -q tests/test_synth_*.py`.
   - Depends on: none
   - Expected outcome: `tests/slow_allowlist.txt` documents all slow thorough-tier `aw synth` tests with valid tab-delimited `<node_id><TAB><reason>` entries, zero duplicates, and every node ID matching a collected pytest item.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Validate pytest reports, repository checks, and commit
 
-- [ ] E-02 Validate the updated `tests/slow_allowlist.txt` across the required `pytest` and repository checks, then commit `tests/slow_allowlist.txt` path-scoped through `aw commit 83boh-yaw73 -- tests/slow_allowlist.txt`.
+- [x] E-02 Validate the updated `tests/slow_allowlist.txt` across the required `pytest` and repository checks, then commit `tests/slow_allowlist.txt` path-scoped through `aw commit 83boh-yaw73 -- tests/slow_allowlist.txt`.
   1. Run `python3 -m pytest tests/test_synth_finalize.py tests/test_synth_e2e.py` and confirm all tests pass and `SLOW TESTS REPORT` prints `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`.
   2. Run `python3 -m pytest tests/test_synth_*.py` and confirm all tests pass and `SLOW TESTS REPORT` prints `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`.
   3. Run `python3 -m pytest tests/test_slow_report.py` and confirm all slow-report hook tests pass.
@@ -36,7 +36,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   6. Inspect `git diff --cached --name-only` to verify zero unrelated paths are staged, then commit `tests/slow_allowlist.txt` through `aw commit 83boh-yaw73 -- tests/slow_allowlist.txt`.
   - Depends on: E-01
   - Expected outcome: All targeted suites, bare `python3 -m pytest`, `aw check --agent`, and `aw sanitize --agent` pass with exit code 0 and `0 unlisted slow tests`, and only `tests/slow_allowlist.txt` is committed.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -122,14 +122,47 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste (a) `git diff -- tests/slow_allowlist.txt` showing the newly added tab-delimited entries inserted alphabetically between `tests/test_suite_slot_lock.py` and `tests/test_system_root_accessor.py`, and (b) output from a Python verification command using `conftest._load_slow_allowlist(Path("."))` confirming every added `tests/test_synth_*.py` entry parses with a non-empty reason, has zero duplicates in `tests/slow_allowlist.txt`, and is present in the output of `python3 -m pytest -o addopts="" --collect-only -q tests/test_synth_*.py`.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+  - Observed evidence: (a) `git diff -- tests/slow_allowlist.txt` (commit `19396d3a522f1669dde9b13973b40107799b3bd6`):
+    ```diff
+    diff --git a/tests/slow_allowlist.txt b/tests/slow_allowlist.txt
+    index b9f6f08a6..1ebc04bc7 100644
+    --- a/tests/slow_allowlist.txt
+    +++ b/tests/slow_allowlist.txt
+    @@ -476,6 +476,25 @@ tests/test_suite_cache.py::test_suite_key_stability_sensitivity_and_zero_side_ef
+     tests/test_suite_slot_lock.py::test_stall_watchdog_heartbeat_e2e_agy	Multi-process concurrency contention and lock coordination
+     tests/test_suite_slot_lock.py::test_stall_watchdog_heartbeat_e2e_oc	Multi-process concurrency contention and lock coordination
+     tests/test_suite_slot_lock.py::test_unit_tests_calling_run_suite_check_ignore_held_host_slots	Multi-process concurrency contention and lock coordination
+    +tests/test_synth_e2e.py::test_e2e_scenario1_multimodel_thorough_spec_gates_split_conflict_and_finalize	End-to-end thorough synth spec CLI lifecycle with real git worktrees, stage gates, conflict decision, and finalize
+    +tests/test_synth_e2e.py::test_e2e_scenario3a_multimodel_thorough_research_clean_and_caps	End-to-end thorough synth research CLI lifecycle with origin deduplication, citation checks, synth-refine, and finalize
+    +tests/test_synth_e2e.py::test_e2e_scenario5_multi_backend_placements_and_post_delete_provenance[companion]	End-to-end synth spec CLI lifecycle across companion git repository placement and post-delete provenance check
+    +tests/test_synth_e2e.py::test_e2e_scenario5_multi_backend_placements_and_post_delete_provenance[home]	End-to-end synth spec CLI lifecycle across home records placement and post-delete provenance check
+    +tests/test_synth_engine_spec.py::test_decide_choose_conflict_and_unknown_outcome_recovery_abandon	Thorough synth spec engine lifecycle covering maintainer conflict decision and unknown-outcome recovery
+    +tests/test_synth_engine_spec.py::test_reject_after_synth_refine_use_from_run_and_reuse_refine	Thorough synth spec engine lifecycle covering post-synth-refine rejection and --from-run --reuse refine
+    +tests/test_synth_finalize.py::test_all_five_not_multi_model_cases_stay_draft_exit_0	Six seeded synth_finalize lifecycle fixtures verifying all five not-multi-model cases plus imported-identified contrast
+    +tests/test_synth_finalize.py::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[0]	Transactional journal crash-recovery and fault injection resume across synth_finalize journal steps (bucket 0)
+    +tests/test_synth_finalize.py::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[1]	Transactional journal crash-recovery and fault injection resume across synth_finalize journal steps (bucket 1)
+    +tests/test_synth_finalize.py::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[2]	Transactional journal crash-recovery and fault injection resume across synth_finalize journal steps (bucket 2)
+    +tests/test_synth_finalize.py::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[3]	Transactional journal crash-recovery and fault injection resume across synth_finalize journal steps (bucket 3)
+    +tests/test_synth_finalize.py::test_journal_resume_before_write_final_preserves_accept_limitations	Transactional journal crash-recovery preserving --accept-limitations across synth_finalize resume
+    +tests/test_synth_finalize.py::test_multi_backend_repository_companion_and_home_ac105[companion]	Full synth_finalize lifecycle across companion git repository placement and leak-sanitizer verification
+    +tests/test_synth_finalize.py::test_multi_backend_repository_companion_and_home_ac105[home]	Full synth_finalize lifecycle across home records placement and leak-sanitizer verification
+    +tests/test_synth_finalize.py::test_preview_writes_nothing_and_refuses_wrong_state_lock_and_hard_blocks	Thirteen seeded synth_finalize fixtures exercising preview isolation, run locking, wrong states, and Section 6.4 hard blocks
+    +tests/test_synth_finalize.py::test_research_finalize_flush_caps_structure_completeness_and_refusals	Four seeded synth research finalization fixtures covering deferred flush, post-check caps, and completeness blocks
+    +tests/test_synth_finalize.py::test_soft_limitations_and_accept_limitations_rules	Six seeded synth_finalize fixtures verifying soft limitation blocks and --accept-limitations --by-human follow-up
+    +tests/test_synth_finalize.py::test_spec_finalize_flushes_matrix_promotes_attention_worktrees_and_commit	Full synth_finalize lifecycle with real git commit, matrix flush, attention transition, and worktree cleanup
+    +tests/test_synth_finalize.py::test_todo_placeholder_blocks_even_with_accept_limitations_and_clean_3model_advances	Three seeded synth_finalize fixtures verifying TODO/TBD hard blocks and clean three-model auto-advance
+     tests/test_system_root_accessor.py::test_read_side_clean_delta_home_bundle	Integration boundary validation under multi-process environment
+     tests/test_system_root_accessor.py::test_write_side_clean_delta_install	Full repo install/uninstall filesystem fixture tree lifecycle
+     tests/test_term.py::CliNeverLeaksTheColorOverrideTests::test_early_exit_paths_and_nested_invocations	Combinatorial terminal UI renderer and ANSI sequence sweep
+    ```
+    (b) Python verification using `conftest._load_slow_allowlist(Path("."))` against `python3 -m pytest -o addopts="" --collect-only -q tests/test_synth_*.py`: `total_raw_entries=571`, `duplicate_entries=0`, `synth_entries_loaded=19`, `synth_entries_with_empty_reason=0`, `collected_synth_node_ids=204`, `missing_from_collection=0`, `ALL_CHECKS_PASSED` (exit 0).
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Paste actual command outputs from: (a) `python3 -m pytest tests/test_synth_finalize.py tests/test_synth_e2e.py` showing all tests pass and `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`; (b) `python3 -m pytest tests/test_synth_*.py` showing all tests pass and `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`; (c) `python3 -m pytest tests/test_slow_report.py` showing exit code 0; (d) bare `python3 -m pytest` showing exit code 0 and `0 unlisted slow tests`; (e) `aw check --agent` (0 errors, 0 warnings) and `aw sanitize --agent` (`outcome: clean`, `findings: 0`); and (f) `git diff --cached --name-only` (before commit) and `git show --stat HEAD` confirming only `tests/slow_allowlist.txt` was committed through `aw commit 83boh-yaw73 -- tests/slow_allowlist.txt`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: (a) `python3 -m pytest tests/test_synth_finalize.py tests/test_synth_e2e.py`: exit 0; `============================= SLOW TESTS REPORT ===============================`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `29 passed in 19.87s`. (b) `python3 -m pytest tests/test_synth_*.py`: exit 0; `============================= SLOW TESTS REPORT ===============================`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `204 passed in 30.94s`. (c) `python3 -m pytest tests/test_slow_report.py`: exit 0; `============================= SLOW TESTS REPORT ===============================`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `2 passed in 6.67s`. (d) Bare `python3 -m pytest`: exit 0; `============================= SLOW TESTS REPORT ===============================`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `3975 passed, 1 skipped, 7 warnings in 28.98s` (first attempt under concurrent host load 6.18 on 12 CPUs passed all 3975 tests with 0 unlisted slow tests in 57.35s and exited 1 on the 30.00s core wall-time budget; second attempt at host load 3.41 exited 0 in 28.98s). (e) `aw check --agent`: exit 0; `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":49,"findings_by_severity":{"error":0,"warning":0,"info":49},...}` (0 errors, 0 warnings); `aw sanitize --agent`: exit 0; `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12612,"findings":0,"evidence":["leak-scan"],"next":null}`. (f) `git diff --cached --name-only` before commit returned empty output (0 unrelated staged paths); `aw commit 83boh-yaw73 -m "Add 19 thorough-tier synth slow tests to tests/slow_allowlist.txt" -- tests/slow_allowlist.txt` printed `aw commit: committed 1 path(s): 19396d3a522f1669dde9b13973b40107799b3bd6`; `git show --stat HEAD` reported `tests/slow_allowlist.txt | 19 +++++++++++++++++++` (`1 file changed, 19 insertions(+)`).
+  - Result: pass
 
 
 ## Approval and execution gate
