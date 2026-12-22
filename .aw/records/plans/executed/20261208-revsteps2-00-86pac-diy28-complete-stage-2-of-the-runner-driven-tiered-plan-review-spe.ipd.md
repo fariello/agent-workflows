@@ -1,6 +1,6 @@
 ---
 id: 86pac-diy28
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/86pac-diy28.jsonl; use `aw show 86pac-diy28`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Complete Stage 2 of the runner-driven tiered plan review (spec 34var-nim29)
@@ -12,6 +12,9 @@ status: approved
 Coordinate the five Stage 2 child plans of specification `34var-nim29` (Plan Review Redesign, Section 15 Orders 03, 05-rest, 06, 07, and 08) under Set `revsteps2` following the maintainer's 2026-10-26 BUILD THE REST ruling on Stage 1 pilot `53kuj-pem47` (research report `84yew-jey44`), and confirm that every child reaches `executed`. This orchestrator carries no code, test, or documentation edits of its own.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
