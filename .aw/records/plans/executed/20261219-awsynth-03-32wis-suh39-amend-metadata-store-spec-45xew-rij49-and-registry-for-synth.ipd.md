@@ -1,6 +1,6 @@
 ---
 id: 32wis-suh39
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/32wis-suh39.jsonl; use `aw show 32wis-suh39`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Amend metadata store spec 45xew-rij49 and registry for synth fields, relations, and refinement review events
