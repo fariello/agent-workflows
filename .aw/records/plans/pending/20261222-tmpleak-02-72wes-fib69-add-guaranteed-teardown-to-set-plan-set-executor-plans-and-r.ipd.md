@@ -17,30 +17,30 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Add guaranteed teardown to IPD-set, plans, and research test suites
 
-- [ ] E-01 Add guaranteed temporary-directory teardown in `tests/test_ipd_set_plan.py`, `tests/test_ipd_set_executor.py`, and `tests/test_exec_set_workflow.py` (importing `shutil` where `shutil.rmtree` is used). In `tests/test_ipd_set_plan.py`, register `self.addCleanup(shutil.rmtree, self.root, True)` (or `tempfile.TemporaryDirectory` with `addCleanup`) immediately after allocating `self.root` and before later setup steps in `ResolveSetV01.setUp`, `CompileManifestV02.setUp`, and `PlanOnlyV03.setUp`, and wrap `root2` in `CompileManifestV02.test_high_confidence_read_only_can_be_parallel`. In `tests/test_ipd_set_executor.py`, wrap `_approved_manifest` in `with tempfile.TemporaryDirectory()` (it resolves and compiles in memory before returning), register `self.addCleanup(shutil.rmtree, self.root, True)` immediately after `mkdtemp()` and before `git init` in `WorktreeLeaseV02.setUp`, and wrap `root` in `LifecycleV03.test_resume_fails_closed_on_unknown_outcome`. In `tests/test_exec_set_workflow.py`, wrap all four `tempfile.mkdtemp()` calls in `ExecSetCliSurfaceV02` with `with tempfile.TemporaryDirectory()` or `addCleanup`.
+- [x] E-01 Add guaranteed temporary-directory teardown in `tests/test_ipd_set_plan.py`, `tests/test_ipd_set_executor.py`, and `tests/test_exec_set_workflow.py` (importing `shutil` where `shutil.rmtree` is used). In `tests/test_ipd_set_plan.py`, register `self.addCleanup(shutil.rmtree, self.root, True)` (or `tempfile.TemporaryDirectory` with `addCleanup`) immediately after allocating `self.root` and before later setup steps in `ResolveSetV01.setUp`, `CompileManifestV02.setUp`, and `PlanOnlyV03.setUp`, and wrap `root2` in `CompileManifestV02.test_high_confidence_read_only_can_be_parallel`. In `tests/test_ipd_set_executor.py`, wrap `_approved_manifest` in `with tempfile.TemporaryDirectory()` (it resolves and compiles in memory before returning), register `self.addCleanup(shutil.rmtree, self.root, True)` immediately after `mkdtemp()` and before `git init` in `WorktreeLeaseV02.setUp`, and wrap `root` in `LifecycleV03.test_resume_fails_closed_on_unknown_outcome`. In `tests/test_exec_set_workflow.py`, wrap all four `tempfile.mkdtemp()` calls in `ExecSetCliSurfaceV02` with `with tempfile.TemporaryDirectory()` or `addCleanup`.
   - Depends on: none
   - Expected outcome: Running `tests/test_ipd_set_plan.py`, `tests/test_ipd_set_executor.py`, and `tests/test_exec_set_workflow.py` passes with zero failures and leaves zero `tmp*` directories in `TMPDIR`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Add guaranteed temporary-directory teardown in `tests/test_plans_archive.py` and `tests/test_plans_index.py` (importing `shutil` where `shutil.rmtree` is used). Register `self.addCleanup(shutil.rmtree, self.root, True)` (or `tempfile.TemporaryDirectory` with `addCleanup`) immediately after allocating `self.root` and before subsequent setup steps in `tests/test_plans_archive.py` (`ShardMoveTests.setUp` and `ArchiveVerbTests.setUp`) and in `tests/test_plans_index.py` (`ScanTests.setUp`, `FindTests.setUp`, and `CheckDriftTests.setUp`).
+- [x] E-02 Add guaranteed temporary-directory teardown in `tests/test_plans_archive.py` and `tests/test_plans_index.py` (importing `shutil` where `shutil.rmtree` is used). Register `self.addCleanup(shutil.rmtree, self.root, True)` (or `tempfile.TemporaryDirectory` with `addCleanup`) immediately after allocating `self.root` and before subsequent setup steps in `tests/test_plans_archive.py` (`ShardMoveTests.setUp` and `ArchiveVerbTests.setUp`) and in `tests/test_plans_index.py` (`ScanTests.setUp`, `FindTests.setUp`, and `CheckDriftTests.setUp`).
   - Depends on: none
   - Expected outcome: Running `tests/test_plans_archive.py` and `tests/test_plans_index.py` passes with zero failures and leaves zero `tmp*` directories in `TMPDIR`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Add guaranteed temporary-directory teardown in `tests/test_research_archive.py` and `tests/test_research_cmd_create.py` (importing `shutil` in `tests/test_research_cmd_create.py` where `shutil.rmtree` is used). In `tests/test_research_archive.py`, register `self.addCleanup(shutil.rmtree, self.root, True)` (or `TemporaryDirectory` with `addCleanup`) immediately after allocating `self.root` and before later setup steps in all seven uncleaned `setUp` methods (`TransitionTests`, `TargetedArchiveTests`, `SweepTests`, `MiscategorizedTests`, `IndexRefreshTests`, `SuggestTriageTests`, and `BehavioralParityAndRefusalTests`), and wrap the two method-local `tempfile.mkdtemp()` calls in `GuardTests.test_legacy_layout_parity` and `GuardTests.test_confinement_guard`. In `tests/test_research_cmd_create.py`, register `addCleanup` immediately after allocating `self.root` in all four uncleaned `setUp` methods (`NewPlanTests`, `WriteSafetyTests`, `ComparisonTests`, and `SetOutcomeTests`). In `SetOutcomeTests.test_run_set_outcome_tolerates_two_spellings_of_one_dir`, wrap the parent temporary directory of the `alias` symlink (for example `with tempfile.TemporaryDirectory() as td: alias = Path(td) / "alias"`, or register `self.addCleanup(shutil.rmtree, alias_parent, True)` on the `mkdtemp()` parent before `os.symlink`) rather than passing the `alias` symlink itself to `shutil.rmtree`, so the parent directory is always removed even when `os.symlink` triggers `skipTest`.
+- [x] E-03 Add guaranteed temporary-directory teardown in `tests/test_research_archive.py` and `tests/test_research_cmd_create.py` (importing `shutil` in `tests/test_research_cmd_create.py` where `shutil.rmtree` is used). In `tests/test_research_archive.py`, register `self.addCleanup(shutil.rmtree, self.root, True)` (or `TemporaryDirectory` with `addCleanup`) immediately after allocating `self.root` and before later setup steps in all seven uncleaned `setUp` methods (`TransitionTests`, `TargetedArchiveTests`, `SweepTests`, `MiscategorizedTests`, `IndexRefreshTests`, `SuggestTriageTests`, and `BehavioralParityAndRefusalTests`), and wrap the two method-local `tempfile.mkdtemp()` calls in `GuardTests.test_legacy_layout_parity` and `GuardTests.test_confinement_guard`. In `tests/test_research_cmd_create.py`, register `addCleanup` immediately after allocating `self.root` in all four uncleaned `setUp` methods (`NewPlanTests`, `WriteSafetyTests`, `ComparisonTests`, and `SetOutcomeTests`). In `SetOutcomeTests.test_run_set_outcome_tolerates_two_spellings_of_one_dir`, wrap the parent temporary directory of the `alias` symlink (for example `with tempfile.TemporaryDirectory() as td: alias = Path(td) / "alias"`, or register `self.addCleanup(shutil.rmtree, alias_parent, True)` on the `mkdtemp()` parent before `os.symlink`) rather than passing the `alias` symlink itself to `shutil.rmtree`, so the parent directory is always removed even when `os.symlink` triggers `skipTest`.
   - Depends on: none
   - Expected outcome: Running `tests/test_research_archive.py` and `tests/test_research_cmd_create.py` passes with zero failures and leaves zero `tmp*` directories in `TMPDIR`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add guaranteed temporary-directory teardown in `tests/test_research_index.py`. Register `self.addCleanup(shutil.rmtree, self.root, True)` (or `tempfile.TemporaryDirectory` with `addCleanup`) immediately after allocating `self.root` and before later setup steps in all nine uncleaned `setUp` methods (`IndexBuildTests`, `FindTests`, `CheckDriftTests`, `UnrunDerivationTests`, `StaleStateDriftTests`, `ConsumedByIndexTests`, `ConsumedByValidationTests`, `PendingQueryTests`, and `StatusTierMismatchTests`), while keeping the existing four `tearDown`-managed classes intact.
+- [x] E-04 Add guaranteed temporary-directory teardown in `tests/test_research_index.py`. Register `self.addCleanup(shutil.rmtree, self.root, True)` (or `tempfile.TemporaryDirectory` with `addCleanup`) immediately after allocating `self.root` and before later setup steps in all nine uncleaned `setUp` methods (`IndexBuildTests`, `FindTests`, `CheckDriftTests`, `UnrunDerivationTests`, `StaleStateDriftTests`, `ConsumedByIndexTests`, `ConsumedByValidationTests`, `PendingQueryTests`, and `StatusTierMismatchTests`), while keeping the existing four `tearDown`-managed classes intact.
   - Depends on: none
   - Expected outcome: Running `tests/test_research_index.py` passes with zero failures and leaves zero `tmp*` directories in `TMPDIR`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run all eight modified test modules under pytest in a fresh isolated `TMPDIR` (with `--basetemp` outside `TMPDIR`) and list `TMPDIR` (`ls -A`) to verify zero failures and zero surviving entries, then run bare `python3 -m pytest`, and finally commit all eight modified test files path-scoped via `aw commit 72wes-fib69 -- <paths>`.
+- [x] E-05 Run all eight modified test modules under pytest in a fresh isolated `TMPDIR` (with `--basetemp` outside `TMPDIR`) and list `TMPDIR` (`ls -A`) to verify zero failures and zero surviving entries, then run bare `python3 -m pytest`, and finally commit all eight modified test files path-scoped via `aw commit 72wes-fib69 -- <paths>`.
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: All eight modules pass with zero failures, isolated `TMPDIR` contains zero entries after pytest exits, bare `python3 -m pytest` passes, and all edits are committed path-scoped via `aw commit`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -110,26 +110,26 @@ No open questions. Backlog `40puz-wod72` and the per-file audit establish every 
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste actual command output from running `TMPDIR=<fresh-dir> python3 -m pytest --basetemp=<outside-dir> tests/test_ipd_set_plan.py tests/test_ipd_set_executor.py tests/test_exec_set_workflow.py` followed by `ls -A <fresh-dir>`, confirming exit 0, 0 failures, and 0 leftover entries.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+  - Observed evidence: Ran `TMPDIR="$fresh" python3 -m pytest --basetemp="$base" tests/test_ipd_set_plan.py tests/test_ipd_set_executor.py tests/test_exec_set_workflow.py` followed by `ls -A "$fresh"`. Output: `.............................................................. [100%]`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `62 passed in 3.13s`, `EXIT_CODE=0`, `LS_A_START` / `LS_A_END` (0 entries remaining).
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Paste actual command output from running `TMPDIR=<fresh-dir> python3 -m pytest --basetemp=<outside-dir> tests/test_plans_archive.py tests/test_plans_index.py` followed by `ls -A <fresh-dir>`, confirming exit 0, 0 failures, and 0 leftover entries (`tmp*`).
-  - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+  - Observed evidence: Ran `TMPDIR="$fresh" python3 -m pytest --basetemp="$base" tests/test_plans_archive.py tests/test_plans_index.py` followed by `ls -A "$fresh"`. Output: `.......................... [100%]`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `26 passed in 3.70s`, `EXIT_CODE=0`, `LS_A_START` / `LS_A_END` (0 entries remaining).
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Paste actual command output from running `TMPDIR=<fresh-dir> python3 -m pytest --basetemp=<outside-dir> tests/test_research_archive.py tests/test_research_cmd_create.py` followed by `ls -A <fresh-dir>`, confirming exit 0, 0 failures, and 0 leftover entries (`tmp*`).
-  - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+  - Observed evidence: Ran `TMPDIR="$fresh" python3 -m pytest --basetemp="$base" tests/test_research_archive.py tests/test_research_cmd_create.py` followed by `ls -A "$fresh"`. Output: `................................................... [100%]`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `51 passed in 2.86s`, `EXIT_CODE=0`, `LS_A_START` / `LS_A_END` (0 entries remaining).
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Paste actual command output from running `TMPDIR=<fresh-dir> python3 -m pytest --basetemp=<outside-dir> tests/test_research_index.py` followed by `ls -A <fresh-dir>`, confirming exit 0, 0 failures, and 0 leftover entries (`tmp*`).
-  - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+  - Observed evidence: Ran `TMPDIR="$fresh" python3 -m pytest --basetemp="$base" tests/test_research_index.py` followed by `ls -A "$fresh"`. Output: `................................................ [100%]`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `48 passed in 2.07s`, `EXIT_CODE=0`, `LS_A_START` / `LS_A_END` (0 entries remaining).
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: Paste actual outputs from (1) the combined isolated-`TMPDIR` pytest run (`TMPDIR=<fresh-dir> python3 -m pytest --basetemp=<outside-dir>` over all eight modified modules) and post-run `ls -A <fresh-dir>` listing showing 0 remaining entries, (2) bare `python3 -m pytest` exiting 0 with 0 failures, and (3) `git show --stat HEAD` confirming only the eight declared paths were committed via `aw commit 72wes-fib69`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: (1) Combined isolated-`TMPDIR` run across all eight modules (`TMPDIR="$fresh" python3 -m pytest --basetemp="$base" tests/test_ipd_set_plan.py tests/test_ipd_set_executor.py tests/test_exec_set_workflow.py tests/test_plans_archive.py tests/test_plans_index.py tests/test_research_archive.py tests/test_research_cmd_create.py tests/test_research_index.py` followed by `ls -A "$fresh"`): `187 passed in 4.77s`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `COMBINED_EXIT_CODE=0`, `LS_A_START` / `LS_A_END` (0 entries remaining). (2) Bare `python3 -m pytest`: exited 0 (`3975 passed, 1 skipped, 7 warnings in 28.43s`, `BARE_PYTEST_EXIT_CODE=0`; two earlier runs under concurrent host load of 5.30 and 5.27 passed all 3975 tests with 0 failures in 55.59s and 30.29s before the third run completed within the 30.00s core wall-time budget). (3) `aw commit 72wes-fib69` committed `e40a1009fef07778db9b453e662326335724f198` (`aw commit: committed 8 path(s): e40a1009fef07778db9b453e662326335724f198`); `git show --stat HEAD` showed strictly the eight declared paths: `tests/test_exec_set_workflow.py | 140 +++++++++++++++++-----------------`, `tests/test_ipd_set_executor.py | 152 +++++++++++++++++++------------------`, `tests/test_ipd_set_plan.py | 60 ++++++++-------`, `tests/test_plans_archive.py | 3 +`, `tests/test_plans_index.py | 4 +`, `tests/test_research_archive.py | 154 ++++++++++++++++++++------------------`, `tests/test_research_cmd_create.py | 30 +++++---`, `tests/test_research_index.py | 10 +++` (`8 files changed, 304 insertions(+), 249 deletions(-)`).
+  - Result: pass
 
 
 ## Approval and execution gate
