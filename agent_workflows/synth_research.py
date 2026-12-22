@@ -1738,16 +1738,18 @@ def merge_claims_ledger(
                 src_entry["verdict"] = verdicts_map[sid]
             sources_by_id[sid] = src_entry
     else:
-        # Collect candidate sources, namespacing on ID collision with different canonical locators
-        id_locators: Dict[str, Set[str]] = {}
+        # Collect candidate sources, namespacing on ID collision with different locator/origin
+        id_keys: Dict[str, Set[Tuple[str, str]]] = {}
         for cand_label, cledger in validated_cands.items():
             for src in cledger.sources:
-                id_locators.setdefault(src["id"], set()).add(src["canonical_locator"])
+                id_keys.setdefault(src["id"], set()).add(
+                    (src["canonical_locator"], src["canonical_origin"])
+                )
 
         for cand_label, cledger in validated_cands.items():
             for src in cledger.sources:
                 orig_sid = src["id"]
-                collides = len(id_locators.get(orig_sid, set())) > 1
+                collides = len(id_keys.get(orig_sid, set())) > 1
                 merged_sid = f"{cand_label}:{orig_sid}" if collides else orig_sid
                 cand_source_id_map[(cand_label, orig_sid)] = merged_sid
                 if merged_sid not in sources_by_id:
@@ -2614,7 +2616,7 @@ def enforce_confidence_caps(
 
     # Track per-source verdicts observed across claims so top-level source verdict stays honest
     source_verified_on_any_claim: Set[str] = set()
-    source_invalidated_by_text_change: Set[str] = set()
+    source_invalidated_on_any_claim: Set[str] = set()
 
     for claim in claims_list:
         if not isinstance(claim, dict):
@@ -2697,7 +2699,7 @@ def enforce_confidence_caps(
                     post_check_text_changed = True
                     for entry in sup_entries + contra_entries:
                         entry["verdict"] = "not-checked"
-                        source_invalidated_by_text_change.add(entry["source_id"])
+                        source_invalidated_on_any_claim.add(entry["source_id"])
                     _add_r114e_reason("text-changed-after-citation-check")
                 else:
                     # Text unchanged: check each supporting & contradicting source individually
@@ -2708,6 +2710,7 @@ def enforce_confidence_caps(
                         )
                         if sid not in prev_sup_sigs or prev_sup_sigs[sid] != cur_sig:
                             entry["verdict"] = "not-checked"
+                            source_invalidated_on_any_claim.add(sid)
                             post_check_sources_changed = True
                         else:
                             # Unchanged source retains its checked verdict
@@ -2729,6 +2732,7 @@ def enforce_confidence_caps(
                             or prev_contra_sigs[sid] != cur_sig
                         ):
                             entry["verdict"] = "not-checked"
+                            source_invalidated_on_any_claim.add(sid)
                             post_check_sources_changed = True
                         else:
                             checked_v = (
@@ -2832,8 +2836,8 @@ def enforce_confidence_caps(
             }
             capped_claims.append(capped_entry)
 
-    # Update top-level source verdicts when invalidated by text change and not verified elsewhere
-    for sid in source_invalidated_by_text_change:
+    # Update top-level source verdicts when invalidated on a claim and not verified elsewhere
+    for sid in source_invalidated_on_any_claim:
         if sid not in source_verified_on_any_claim and sid in sources_by_id:
             sources_by_id[sid]["verdict"] = "not-checked"
 
@@ -3216,13 +3220,48 @@ def format_contradictions_and_open_evidence_section(
     """Render a compliant '## Contradictions and open evidence' section from a claims ledger."""
     contradictions = list(claims_ledger.get("contradictions") or ())
     capped_claims = list(claims_ledger.get("capped_claims") or ())
-    unverified: List[Mapping[str, Any]] = [
-        src
-        for src in (claims_ledger.get("sources") or ())
-        if isinstance(src, Mapping)
-        and str(src.get("verdict") or "not-checked").strip().lower()
-        in UNVERIFIED_VERDICTS
-    ]
+    unverified_by_id: Dict[str, Dict[str, Any]] = {}
+    sources_by_id: Dict[str, Mapping[str, Any]] = {}
+    for src in claims_ledger.get("sources") or ():
+        if not isinstance(src, Mapping) or not src.get("id"):
+            continue
+        sid = str(src["id"]).strip()
+        sources_by_id[sid] = src
+        verdict = str(src.get("verdict") or "not-checked").strip().lower()
+        if verdict in UNVERIFIED_VERDICTS:
+            unverified_by_id[sid] = {
+                "id": sid,
+                "verdict": verdict,
+                "locator": str(
+                    src.get("locator") or src.get("canonical_locator") or ""
+                ),
+            }
+    for claim in claims_ledger.get("claims") or ():
+        if not isinstance(claim, Mapping):
+            continue
+        for key in ("supporting_sources", "contradicting_sources"):
+            for entry in claim.get(key) or ():
+                if not isinstance(entry, Mapping):
+                    continue
+                sid = str(entry.get("source_id") or entry.get("id") or "").strip()
+                verdict = str(entry.get("verdict") or "not-checked").strip().lower()
+                if (
+                    sid
+                    and verdict in UNVERIFIED_VERDICTS
+                    and sid not in unverified_by_id
+                ):
+                    src = sources_by_id.get(sid, {})
+                    unverified_by_id[sid] = {
+                        "id": sid,
+                        "verdict": verdict,
+                        "locator": str(
+                            src.get("locator")
+                            or src.get("canonical_locator")
+                            or entry.get("canonical_locator")
+                            or ""
+                        ),
+                    }
+    unverified: List[Mapping[str, Any]] = list(unverified_by_id.values())
 
     lines: List[str] = [f"## {CONTRADICTIONS_HEADING}", ""]
     if not contradictions and not capped_claims and not unverified:
@@ -3338,7 +3377,7 @@ def _count_verified_sources_for_question(
         for vsid in answer.get("verified_source_ids") or ():
             if isinstance(vsid, str) and vsid.strip():
                 clean_vsid = vsid.strip()
-                if clean_vsid in sources_by_id:
+                if claims_ledger is not None:
                     _check_source_id(clean_vsid)
                 else:
                     verified_ids.add(clean_vsid)

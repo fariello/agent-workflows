@@ -1404,3 +1404,104 @@ def test_stage_research_findings_single_survivor_model_only_and_unattributed(
         research_index.derive_pipeline_positions(entries).get("ressurv1") == "partial"
     )
     assert research_index.check_drift(repo, rroot) == []
+
+
+def test_verifier_edge_cases_quote_invalidation_origin_collision_and_unknown_verified_id() -> (
+    None
+):
+    """Verify hardening fixes:
+    1) post-check quote edit on unchanged claim text invalidates top-level source verdict and
+       renders in format_contradictions_and_open_evidence_section (passing R-115 validation);
+    2) source verified on one claim and invalidated on another still renders in open evidence;
+    3) same source ID with same locator but differing explicit origins namespaces cleanly;
+    4) nonexistent verified_source_ids are not trusted when claims_ledger is provided."""
+    # 1 & 2: shared verified source S-shared across C-keep and C-edit, plus quote-edited S-quote
+    base = synth_research.merge_claims_ledger(
+        {
+            "opus": {
+                "sources": [
+                    _source("S-shared", "https://example.org/shared"),
+                    _source("S-quote", "https://example.org/quote-src"),
+                ],
+                "claims": [
+                    _claim("C-keep", sources=["S-shared"], confidence="high"),
+                    _claim("C-edit", sources=["S-shared"], confidence="high"),
+                    _claim("C-qedit", sources=["S-quote"], confidence="high"),
+                ],
+            }
+        },
+        as_of="2026-12-15",
+    )
+    verdicts = {"S-shared": "verified", "S-quote": "verified"}
+    snap = synth_research.capture_last_checked_snapshot(base, verdicts)
+
+    edited = copy.deepcopy(base)
+    edited["last_checked_snapshot"] = snap
+    for claim in edited["claims"]:
+        if claim["id"] == "C-edit":
+            claim["text"] = "Edited claim text invalidating S-shared on C-edit only."
+        elif claim["id"] == "C-qedit":
+            claim["quotes"]["S-quote"] = "Modified quote after citation check."
+
+    cap = synth_research.enforce_confidence_caps(
+        edited, citation_verdicts=verdicts, last_checked_snapshot=snap
+    )
+    src_by_id = {s["id"]: s for s in cap.claims_ledger["sources"]}
+    assert src_by_id["S-quote"]["verdict"] == "not-checked"
+    assert src_by_id["S-shared"]["verdict"] == "verified"
+
+    report = (
+        "# Report\n\n"
+        "## Facts\n\n- Kept fact [S-shared].\n\n"
+        "## Inferences\n\n- Inf.\n\n"
+        "## Recommendations\n\n- Rec.\n\n"
+        + synth_research.format_contradictions_and_open_evidence_section(
+            cap.claims_ledger
+        )
+    )
+    struct = synth_research.validate_research_report_structure(
+        report, cap.claims_ledger
+    )
+    assert struct.valid is True, f"unexpected defects: {struct.defects}"
+
+    # 3: same source ID + same locator with different origins preserves both origins
+    merged_diff_origin = synth_research.merge_claims_ledger(
+        {
+            "opus": {
+                "sources": [
+                    _source("S-1", "https://mirror.example.org/page", origin=None)
+                ],
+                "claims": [_claim("C-1", sources=["S-1"])],
+            },
+            "gem": {
+                "sources": [
+                    _source(
+                        "S-1",
+                        "https://mirror.example.org/page",
+                        origin="https://primary.example.org/original",
+                    )
+                ],
+                "claims": [_claim("C-1", sources=["S-1"])],
+            },
+        },
+        as_of="2026-12-15",
+        citation_verdicts={"opus:S-1": "verified", "gem:S-1": "verified"},
+    )
+    assert {s["id"] for s in merged_diff_origin["sources"]} == {"opus:S-1", "gem:S-1"}
+    assert merged_diff_origin["claims"][0]["corroboration_count"] == 2
+
+    # 4: nonexistent verified_source_ids rejected when claims_ledger is supplied
+    comp = synth_research.check_question_completeness(
+        ["B-1"],
+        {"B-1": ["opus"]},
+        answers={
+            "B-1": {
+                "status": "inconclusive",
+                "text": "Cannot be decided.",
+                "verified_source_ids": ["S-does-not-exist"],
+            }
+        },
+        claims_ledger={"synth_schema": 1, "sources": [], "claims": []},
+    )
+    assert comp.complete is False
+    assert comp.unsupported_inconclusive_questions == ("B-1",)
