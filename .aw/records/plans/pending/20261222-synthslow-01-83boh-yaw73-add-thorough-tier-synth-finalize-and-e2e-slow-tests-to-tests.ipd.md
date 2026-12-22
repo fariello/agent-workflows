@@ -1,6 +1,6 @@
 ---
 id: 83boh-yaw73
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/83boh-yaw73.jsonl; use `aw show 83boh-yaw73`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add thorough-tier synth finalize and E2E slow tests to tests/slow_allowlist.txt
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Document the thorough-tier `aw synth` finalization, engine, and End-to-End (E2E) Command-Line Interface (CLI) tests that exceed the 2.0s slow-test threshold in `tests/slow_allowlist.txt` so targeted and thorough `pytest` runs report `0 unlisted slow tests` and front-load those long-pole tests under `pytest-xdist`. This plan graduates open backlog item `80rex-qom25`.
+Add the thorough-tier `aw synth` finalization, engine, and End-to-End (E2E) Command-Line Interface (CLI) tests that exceed the 2.0s slow-test threshold to `tests/slow_allowlist.txt`. Listing these tests ensures that targeted and thorough `pytest` runs report `0 unlisted slow tests` and lets `conftest.py::pytest_collection_modifyitems` schedule them early under `pytest-xdist`. This plan graduates backlog item `80rex-qom25`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -19,8 +19,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-01 Insert the 19 empirically measured slow thorough-tier `aw synth` test node IDs into `tests/slow_allowlist.txt` in alphabetical order between `tests/test_suite_slot_lock.py::test_unit_tests_calling_run_suite_check_ignore_held_host_slots` and `tests/test_system_root_accessor.py::test_read_side_clean_delta_home_bundle`, using the file's `<node_id><TAB><reason>` format (exact tab separator, no duplicate node IDs).
   1. Insert the 19 tab-delimited `<node_id><TAB><reason>` lines listed in `## Proposed changes (ordered, validatable)` into `tests/slow_allowlist.txt` (4 from `tests/test_synth_e2e.py`, 2 from `tests/test_synth_engine_spec.py`, and 13 from `tests/test_synth_finalize.py`), separating each node ID and reason with one literal ASCII tab (`\t`).
-  2. Verify with a Python check invoking `conftest._load_slow_allowlist` that every inserted node ID parses with a non-empty reason, has no duplicate entry in `tests/slow_allowlist.txt`, and matches a real collected node ID from `python3 -m pytest -o addopts="" --collect-only -q tests/test_synth_e2e.py tests/test_synth_engine_spec.py tests/test_synth_finalize.py`.
-  3. Run `python3 -m pytest tests/test_synth_finalize.py tests/test_synth_e2e.py` and `python3 -m pytest tests/test_synth_*.py`. If any additional thorough-tier (non-`@pytest.mark.core`) test in those three files exceeds 2.0s under execution-time host load, insert its exact collected node ID and concise reason in alphabetical order in `tests/slow_allowlist.txt` and re-run until both commands report `0 unlisted slow tests`.
+  2. Run `python3 -m pytest tests/test_synth_finalize.py tests/test_synth_e2e.py` and `python3 -m pytest tests/test_synth_*.py`. If any additional thorough-tier (non-`@pytest.mark.core`) test in `tests/test_synth_*.py` exceeds 2.0s under execution-time host load, insert its exact collected node ID and concise reason in alphabetical order in `tests/slow_allowlist.txt` and re-run until both commands report `0 unlisted slow tests`. Do not allowlist a `@pytest.mark.core` test silently; if a core-marked test exceeds 2.0s under load, re-run or report it instead.
+  3. After all edits to `tests/slow_allowlist.txt` are complete, run a Python check invoking `conftest._load_slow_allowlist` to verify that every inserted `tests/test_synth_*.py` node ID parses with a non-empty reason, has no duplicate entry in `tests/slow_allowlist.txt`, and matches a real collected node ID from `python3 -m pytest -o addopts="" --collect-only -q tests/test_synth_*.py`.
   - Depends on: none
   - Expected outcome: `tests/slow_allowlist.txt` documents all slow thorough-tier `aw synth` tests with valid tab-delimited `<node_id><TAB><reason>` entries, zero duplicates, and every node ID matching a collected pytest item.
   - Execution state: pending
@@ -44,8 +44,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - `conftest.py::pytest_terminal_summary` warns on any test whose call duration exceeds `AW_SLOW_REPORT_SECONDS` (default `2.0` seconds) when its `nodeid` is not in `tests/slow_allowlist.txt`, and prints `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` when all slow tests are listed.
 - `conftest.py::pytest_collection_modifyitems` also reads `tests/slow_allowlist.txt` to front-load listed slow tests (`long_pole_listed`) ahead of fast tests under `pytest-xdist` work-stealing, improving parallel balance during thorough test runs.
 - `tests/slow_allowlist.txt` keeps its primary section sorted alphabetically by pytest node ID (with existing entries from `tests/test_suite_slot_lock.py` immediately preceding `tests/test_system_root_accessor.py`), and uses one concise technical reason after a single tab (`\t`). Recent commits `0b58a0eee` and `ccd1b8b8e` follow this exact alphabetical insertion convention.
-- `tests/test_synth_finalize.py` (19 tests), `tests/test_synth_e2e.py` (10 tests), and `tests/test_synth_engine_spec.py` (14 tests) already follow the repository's core-tier marker contract (`AGENTS.md` "CORE-TIER MARKER AUTHORING"): each file applies per-test `@pytest.mark.core` only to 1 or 2 fast behavioral invariants (`test_r63_citation_keys_and_r64_decision_matrix_fast` at 0.40s to 0.42s and `test_e2e_cli_help_and_cross_noun_epilogs_ac107` at 0.01s to 0.02s), leaving the multi-scenario git and CLI integration tests in the thorough tier.
-- Both `tests/test_synth_finalize.py::_get_template_repo` and `tests/test_synth_e2e.py::_get_template_repo` already cache their initialized git template repository via `shutil.copytree`, and `tests/test_synth_finalize.py::test_fault_injection_after_every_journal_step_and_cancel_after_receipt` already shards crash indices across 4 parametrized buckets (`[0]` through `[3]`) copied from a single seeded repository.
+- `tests/test_synth_finalize.py` (19 tests), `tests/test_synth_e2e.py` (10 tests), and `tests/test_synth_engine_spec.py` (14 tests) already follow the repository's core-tier marker contract (`AGENTS.md` "CORE-TIER MARKER AUTHORING"): each file applies per-test `@pytest.mark.core` only to 1 or 2 fast behavioral invariants (`test_r63_citation_keys_and_r64_decision_matrix_fast` at 0.40s to 0.42s in `tests/test_synth_finalize.py`, `test_e2e_cli_help_and_cross_noun_epilogs_ac107` at 0.01s to 0.02s in `tests/test_synth_e2e.py`, and `test_preview_thorough_three_participants_zero_side_effects` plus `test_single_participant_creates_working_spec_directly_no_matrix` in `tests/test_synth_engine_spec.py`), leaving the multi-scenario git and CLI integration tests in the thorough tier.
+- `tests/test_synth_finalize.py::_get_template_repo`, `tests/test_synth_e2e.py::_get_template_repo`, and `tests/test_synth_engine_spec.py::_get_template_repo` already cache their initialized git template repository via `shutil.copytree`, and `tests/test_synth_finalize.py::test_fault_injection_after_every_journal_step_and_cancel_after_receipt` already shards crash indices across 4 parametrized buckets (`[0]` through `[3]`) copied from a single seeded repository.
 - No test in the repository flags an allowlisted thorough-tier test for occasionally completing under 2.0s on an unloaded host; `tests/test_slow_report.py::SlowReportBehaviorTests` validates only the warning/omission behavior of the hook in synthetic temporary repositories.
 - No Mermaid diagram is included in this plan per `.aw/system/workflows/technical-writing/technical-writing.md` requirement 12(c) because the plan edits a single file (`tests/slow_allowlist.txt`) through a two-step linear checklist.
 
@@ -60,7 +60,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Proposed changes (ordered, validatable)
 
-1. **`tests/slow_allowlist.txt` (`E-01`, Remediation Risk: Low):** Insert the 19 empirically measured slow thorough-tier `aw synth` node IDs below in alphabetical order between `tests/test_suite_slot_lock.py` and `tests/test_system_root_accessor.py` with a single tab (`\t`) between each node ID and reason, verify parsing via `conftest._load_slow_allowlist` against collected node IDs, and verify zero unlisted slow tests remain during targeted and all-synth `pytest` runs.
+1. **`tests/slow_allowlist.txt` (`E-01`, Remediation Risk: Low):** Insert the 19 empirically measured slow thorough-tier `aw synth` node IDs below in alphabetical order between `tests/test_suite_slot_lock.py` and `tests/test_system_root_accessor.py` with a single tab (`\t`) between each node ID and reason, run the targeted and all-synth `pytest` suites to capture any additional thorough-tier slow test in `tests/test_synth_*.py` under load, and verify all added entries via `conftest._load_slow_allowlist` against collected node IDs in `tests/test_synth_*.py`.
 
 | Node ID | Reason (after `<TAB>`) |
 | --- | --- |
@@ -88,13 +88,13 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Deferred / out of scope (with reason)
 
-- Refactoring or splitting multi-scenario thorough-tier tests in `tests/test_synth_finalize.py`, `tests/test_synth_e2e.py`, or `tests/test_synth_engine_spec.py` below 2.0s: declined because fixture caching (`_get_template_repo`) and 4-way fault-injection sharding are already in place, the remaining cost is genuine multi-scenario finalization and real git/CLI integration, and documenting thorough-tier integration tests in `tests/slow_allowlist.txt` is the repository's established mechanism (554 existing entries, plus `conftest.py::pytest_collection_modifyitems` xdist front-loading).
+- Refactoring or splitting multi-scenario thorough-tier tests in `tests/test_synth_finalize.py`, `tests/test_synth_e2e.py`, or `tests/test_synth_engine_spec.py` below 2.0s: declined because fixture caching (`_get_template_repo`) and 4-way fault-injection sharding are already in place, the remaining cost is genuine multi-scenario finalization and real git/CLI integration, and documenting thorough-tier integration tests in `tests/slow_allowlist.txt` is the repository's established mechanism (552 existing entries, plus `conftest.py::pytest_collection_modifyitems` xdist front-loading).
   - Carrier-Declined: Backlog 80rex-qom25 explicitly permits documenting these thorough-tier tests in tests/slow_allowlist.txt, and the suites already cache git templates and isolate fast core invariants under @pytest.mark.core.
 
 ## Scope check
 
 - Over-scope: none. Only `tests/slow_allowlist.txt` is modified. Including the 2 slow thorough-tier tests observed in `tests/test_synth_engine_spec.py` (`2.55s` and `2.03s` during `python3 -m pytest tests/test_synth_*.py`) and the 2 borderline multi-backend variants in `tests/test_synth_e2e.py` (`2.68s` and `1.97s`) touches no extra files and prevents `pytest tests/test_synth_*.py` and `make test-all` from emitting unlisted-slow-test warnings on the same synth test corpus.
-- Under-scope: none. All 16 `tests/test_synth_*.py` files were measured under both parallel `-n auto` and serial execution; every test exceeding 2.0s (plus the 1.97s `[home]` sibling of the 2.68s `[companion]` multi-backend E2E test) is covered, and `E-01` step 3 handles any additional thorough-tier test in those three files that tips over 2.0s under execution-time host load.
+- Under-scope: none. All 16 `tests/test_synth_*.py` files were measured under both parallel `-n auto` and serial execution; every test exceeding 2.0s (plus the 1.97s `[home]` sibling of the 2.68s `[companion]` multi-backend E2E test) is covered, and `E-01` step 2 handles any additional thorough-tier test in `tests/test_synth_*.py` that tips over 2.0s under execution-time host load.
 
 ## Required tests / validation
 
@@ -123,7 +123,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Paste (a) `git diff -- tests/slow_allowlist.txt` showing the newly added tab-delimited entries inserted alphabetically between `tests/test_suite_slot_lock.py` and `tests/test_system_root_accessor.py`, and (b) output from a Python verification command using `conftest._load_slow_allowlist(Path("."))` confirming every added `tests/test_synth_*.py` entry parses with a non-empty reason, has zero duplicates in `tests/slow_allowlist.txt`, and is present in the output of `python3 -m pytest -o addopts="" --collect-only -q tests/test_synth_e2e.py tests/test_synth_engine_spec.py tests/test_synth_finalize.py`.
+  - Required evidence: Paste (a) `git diff -- tests/slow_allowlist.txt` showing the newly added tab-delimited entries inserted alphabetically between `tests/test_suite_slot_lock.py` and `tests/test_system_root_accessor.py`, and (b) output from a Python verification command using `conftest._load_slow_allowlist(Path("."))` confirming every added `tests/test_synth_*.py` entry parses with a non-empty reason, has zero duplicates in `tests/slow_allowlist.txt`, and is present in the output of `python3 -m pytest -o addopts="" --collect-only -q tests/test_synth_*.py`.
   - Observed evidence:
   - Result: pending
 - [ ] V-02 validates E-02
