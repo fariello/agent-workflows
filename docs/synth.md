@@ -25,6 +25,7 @@ flowchart TD
     Mode -->|Yes| Prep["prepared: prompts rendered in brief companion"]
     Prep --> Ext["External execution + aw synth import --returns --apply"]
     Ext --> Resume["aw synth resume --apply"]
+    Resume --> Ref
     Mode -->|No| Gen["generate: isolated worktrees per participant"]
     Gen --> Ref{"thorough and N >= 2?"}
     Ref -->|Yes| CandRef["refine: bounded review-revise per candidate"]
