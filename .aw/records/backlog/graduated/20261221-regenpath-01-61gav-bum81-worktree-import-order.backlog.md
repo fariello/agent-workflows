@@ -1,6 +1,6 @@
 ---
 id: 61gav-bum81
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/61gav-bum81.jsonl; use `aw show 61gav-bum81`; agents read .aw/AGENT_QUICKSTART.md -->
 
