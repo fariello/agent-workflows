@@ -1,6 +1,6 @@
 ---
 id: 12boz-zix68
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/12boz-zix68.jsonl; use `aw show 12boz-zix68`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Wire aw synth CLI subcommands, aw.agent/v1 machine protocol, command declarations, epilogs, and completion
