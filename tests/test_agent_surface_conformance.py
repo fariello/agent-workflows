@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import json
 import subprocess
+import time
 from pathlib import Path
-from typing import List
+from typing import Any, List
 
 import pytest
 
@@ -33,6 +34,7 @@ from tests.conformance_matrix import (
     run_cli,
     run_cli_inproc,
     semantic_facts_from_agent,
+    stub_isolated_catalog_probes,
 )
 
 
@@ -225,9 +227,12 @@ def installed_template(tmp_path_factory) -> InstalledProjectTemplate:
 
 @pytest.fixture
 def isolated_mutation_project(
-    tmp_path: Path, installed_template: InstalledProjectTemplate
+    tmp_path: Path,
+    installed_template: InstalledProjectTemplate,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> IsolatedProject:
     """Per-leaf isolated clone of the installed project template (E-01)."""
+    stub_isolated_catalog_probes(monkeypatch)
     return clone_isolated_project(installed_template, tmp_path / "leaf_iso")
 
 
@@ -345,3 +350,157 @@ def test_agent_surface_conformance_mutation(
     assert (
         actual_subdirs <= allowed_subdirs
     ), f"Leaf {leaf!r}: writes leaked outside isolation roots: {actual_subdirs - allowed_subdirs}"
+
+
+def _install_catalog_subprocess_blocker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> List[str]:
+    """Wrap subprocess.run to fail immediately if opencode or agy is launched."""
+    orig_subprocess_run = subprocess.run
+    probe_launches: List[str] = []
+
+    def _guarded_subprocess_run(*args: Any, **kwargs: Any) -> Any:
+        cmd = args[0] if args else kwargs.get("args")
+        exe_token = cmd[0] if isinstance(cmd, (list, tuple)) and cmd else cmd
+        exe_name = Path(str(exe_token)).name if exe_token is not None else ""
+        if exe_name in ("opencode", "agy"):
+            probe_launches.append(str(exe_token))
+            raise AssertionError(
+                f"Unexpected live catalog subprocess launch in isolated fixture: {cmd!r}"
+            )
+        return orig_subprocess_run(*args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", _guarded_subprocess_run)
+    return probe_launches
+
+
+def test_synth_config_init_isolated_fixture_stubs_catalog_probes(
+    isolated_mutation_project: IsolatedProject,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Assert synth config init in isolated_mutation_project skips live probes and finishes fast."""
+    iso = isolated_mutation_project
+    probe_launches = _install_catalog_subprocess_blocker(monkeypatch)
+
+    t0 = time.perf_counter()
+    res = run_cli_inproc(
+        ["synth", "config", "init", "--agent"],
+        cwd=iso.project_dir,
+        env_overrides=iso.env_overrides,
+    )
+    elapsed = time.perf_counter() - t0
+
+    assert res.returncode == 0, (
+        f"synth config init --agent exited {res.returncode}\n"
+        f"Stdout: {res.stdout}\nStderr: {res.stderr}"
+    )
+    assert probe_launches == []
+    assert (
+        elapsed < 2.0
+    ), f"synth config init --agent took {elapsed:.3f}s (expected < 2.0s)"
+
+    terminal_recs = []
+    for line in res.stdout.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        rec = json.loads(line)
+        if isinstance(rec, dict) and rec.get("kind") in ("result", "summary", "error"):
+            terminal_recs.append(rec)
+
+    assert terminal_recs, f"Expected a terminal aw.agent/v1 record, got: {res.stdout!r}"
+    last_rec = terminal_recs[-1]
+    assert validate_agent_record(last_rec) == []
+    assert last_rec.get("exit") == 0
+    assert last_rec.get("outcome") == "preview"
+    assert last_rec.get("applied") is False
+
+
+def test_isolated_catalog_probe_stubs_preserve_fallback_and_runner_delegation(
+    isolated_mutation_project: IsolatedProject,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Assert catalog probe stubs preserve isolated opencode.json fallback and runner delegation."""
+    from agent_workflows import oc_models, synth_config
+
+    iso = isolated_mutation_project
+    probe_launches = _install_catalog_subprocess_blocker(monkeypatch)
+
+    cfg_path = iso.xdg_config_home / "opencode" / "opencode.json"
+    cfg_path.parent.mkdir(parents=True, exist_ok=True)
+    cfg_path.write_text(
+        json.dumps(
+            {
+                "provider": {
+                    "openai": {
+                        "models": {
+                            "gpt-6.1-sol": {"name": "GPT 6.1 Sol"},
+                        }
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    fallback_catalog = oc_models.discover_models(
+        env=iso.env_overrides,
+        cwd=iso.project_dir,
+    )
+    assert fallback_catalog.models == ("openai/gpt-6.1-sol",)
+    assert fallback_catalog.source == oc_models.CATALOG_SOURCE_CONFIG
+    assert fallback_catalog.reason == oc_models.CATALOG_MISSING_BINARY
+    assert probe_launches == []
+
+    no_fallback_catalog = oc_models.discover_models(
+        env=iso.env_overrides,
+        cwd=iso.project_dir,
+        allow_config_fallback=False,
+    )
+    assert no_fallback_catalog.models == ()
+    assert no_fallback_catalog.source == oc_models.CATALOG_SOURCE_NONE
+    assert no_fallback_catalog.reason == oc_models.CATALOG_MISSING_BINARY
+    assert probe_launches == []
+
+    oc_runner_calls: List[Any] = []
+
+    def _fake_oc_runner(argv: Any, **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+        oc_runner_calls.append(argv)
+        return subprocess.CompletedProcess(
+            args=argv,
+            returncode=0,
+            stdout="anthropic/claude-opus-5-5\nopenai/gpt-6.1-sol\n",
+            stderr="",
+        )
+
+    delegated_oc = oc_models.discover_models(
+        runner=_fake_oc_runner,
+        env=iso.env_overrides,
+        cwd=iso.project_dir,
+    )
+    assert oc_runner_calls == [["opencode", "models"]]
+    assert delegated_oc.source == oc_models.CATALOG_SOURCE_CLI
+    assert delegated_oc.models == (
+        "anthropic/claude-opus-5-5",
+        "openai/gpt-6.1-sol",
+    )
+    assert probe_launches == []
+
+    assert synth_config.discover_agy_catalog() is None
+    assert probe_launches == []
+
+    agy_runner_calls: List[Any] = []
+
+    def _fake_agy_runner(argv: Any, **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+        agy_runner_calls.append(argv)
+        return subprocess.CompletedProcess(
+            args=argv,
+            returncode=0,
+            stdout="gemini-3.8-flash-high   Gemini 3.8 Flash High\n",
+            stderr="",
+        )
+
+    delegated_agy = synth_config.discover_agy_catalog(runner=_fake_agy_runner)
+    assert agy_runner_calls == [["agy", "models"]]
+    assert delegated_agy == ("gemini-3.8-flash-high",)
+    assert probe_launches == []

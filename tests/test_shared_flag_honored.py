@@ -38,6 +38,7 @@ from tests.conformance_matrix import (
     build_installed_project_template,
     clone_isolated_project,
     get_seeded_project_dir,
+    stub_isolated_catalog_probes,
 )
 from tests.support import run_cli_inproc
 from tests.test_agent_surface_conformance import (
@@ -149,9 +150,12 @@ def installed_template(tmp_path_factory) -> InstalledProjectTemplate:
 
 @pytest.fixture
 def isolated_mutation_project(
-    tmp_path: Path, installed_template: InstalledProjectTemplate
+    tmp_path: Path,
+    installed_template: InstalledProjectTemplate,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> IsolatedProject:
     """Per-leaf isolated clone of the installed project template."""
+    stub_isolated_catalog_probes(monkeypatch)
     return clone_isolated_project(installed_template, tmp_path / "leaf_iso")
 
 

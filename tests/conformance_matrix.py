@@ -47,7 +47,7 @@ import sys
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from agent_workflows import runner_shared, set_records
 from agent_workflows.command_surface import (
@@ -1118,6 +1118,76 @@ def clone_isolated_project(
         baseline_status=template.baseline_status,
         baseline_head=template.baseline_head,
         env_overrides=env_overrides,
+    )
+
+
+def stub_isolated_catalog_probes(monkeypatch: Any) -> None:
+    """Stub live opencode and agy CLI catalog probes in isolated conformance fixtures.
+
+    Imports ``agent_workflows.oc_models`` and ``agent_workflows.synth_config`` lazily so
+    this module keeps its top-level import posture. When a caller passes an explicit
+    ``runner``, both stubs delegate to the original callable. Otherwise,
+    ``discover_models`` uses ``catalog_from_config`` when ``allow_config_fallback`` is
+    true and falls back to an unavailable ``ModelCatalog``, and ``discover_agy_catalog``
+    returns ``None`` without spawning external CLI subprocesses.
+    """
+    from agent_workflows import oc_models, synth_config
+
+    orig_discover_models = oc_models.discover_models
+    orig_discover_agy_catalog = synth_config.discover_agy_catalog
+
+    def _stub_discover_models(
+        opencode: str = "opencode",
+        *,
+        timeout: float = oc_models.CATALOG_TIMEOUT,
+        runner: Optional[Callable[..., Any]] = None,
+        env: Optional[Mapping[str, str]] = None,
+        cwd: Optional[Path] = None,
+        allow_config_fallback: bool = True,
+    ) -> Any:
+        if runner is not None:
+            return orig_discover_models(
+                opencode,
+                timeout=timeout,
+                runner=runner,
+                env=env,
+                cwd=cwd,
+                allow_config_fallback=allow_config_fallback,
+            )
+        if allow_config_fallback:
+            fallback, _fallback_reason = oc_models.catalog_from_config(env=env, cwd=cwd)
+            if fallback:
+                return oc_models.ModelCatalog(
+                    models=fallback,
+                    source=oc_models.CATALOG_SOURCE_CONFIG,
+                    reason=oc_models.CATALOG_MISSING_BINARY,
+                    detail="catalog probe stubbed in isolated conformance fixture",
+                )
+        return oc_models.ModelCatalog(
+            source=oc_models.CATALOG_SOURCE_NONE,
+            reason=oc_models.CATALOG_MISSING_BINARY,
+            detail="catalog probe stubbed in isolated conformance fixture",
+        )
+
+    def _stub_discover_agy_catalog(
+        agy_binary: str = "agy",
+        *,
+        timeout: float = synth_config.AGY_CATALOG_TIMEOUT,
+        runner: Optional[Callable[..., Any]] = None,
+        which_fn: Optional[Callable[[str], Optional[str]]] = None,
+    ) -> Optional[Tuple[str, ...]]:
+        if runner is not None:
+            return orig_discover_agy_catalog(
+                agy_binary,
+                timeout=timeout,
+                runner=runner,
+                which_fn=which_fn,
+            )
+        return None
+
+    monkeypatch.setattr(oc_models, "discover_models", _stub_discover_models)
+    monkeypatch.setattr(
+        synth_config, "discover_agy_catalog", _stub_discover_agy_catalog
     )
 
 
