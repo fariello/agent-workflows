@@ -4793,7 +4793,7 @@ def is_shim_customized_vs_expected(content: str, expected: str) -> bool:
     return norm_actual != norm_expected
 
 
-# Pinned historical records-root README hashes (closed census of 5 commits, 3 distinct hashes; F-02).
+# Pinned historical records-root README hashes (3 retired hashes; F-02, 69vah-qum94).
 # Hashed via manifest.normalize_for_hash (manifest.hash_content) under the M13 invariant.
 RETIRED_RECORDS_ROOT_README_HASHES: frozenset[str] = frozenset(
     {
@@ -4801,6 +4801,8 @@ RETIRED_RECORDS_ROOT_README_HASHES: frozenset[str] = frozenset(
         "7bc1cdde5ef768f1d05ca8979db8cca78c42cff25815537521b08cce8a41ab7f",
         # e2a362bf: heading '# .aw/records/'
         "d31ab028bcc84f3172a3db9dfd04fd8e3dbb1148765c817d9072cf2ec3d350e5",
+        # 8c73db5dc (pre-26yaj-mek30): prior .aw/system/workflows/templates/agents-legacy-README.md
+        "cec5b6766b17ee049872cb401bb05699e1199810bc8240afa27806acbfa91047",
     }
 )
 
@@ -4811,19 +4813,21 @@ RETIRED_AW_RECORDS_ROOT_README_HASHES: frozenset[str] = frozenset(
     {
         # .aw/system/workflows/templates/agents-legacy-README.md (current, retired in aw layout)
         "633836503a5e5ee14729db7cd073e8eed43c045781a4ac6e15e1f2598700196e",
-        # .aw/system/workflows/templates/agents-legacy-README.md (prior, pre-26yaj-mek30)
-        "cec5b6766b17ee049872cb401bb05699e1199810bc8240afa27806acbfa91047",
         # .aw/system/workflows/templates/agents-README.md (prior, pre-26yaj-mek30)
         "604b435ea4a0d65ae477dd5a12769f83741536aa43b96f3d512b0f0f6d7f6355",
     }
 )
 
-# Pinned historical research README template hashes (closed census of 10 commits, 9 distinct hashes; 76bor-sid24 E-06, 33juw-zon88 E-07, 41zox-yub52, 26yaj-mek30).
+# Pinned historical research README template hashes (closed census of 12 prior commits, 11 distinct hashes; 76bor-sid24 E-06, 33juw-zon88 E-07, 41zox-yub52, 26yaj-mek30, 69vah-qum94).
 # Hashed via manifest.normalize_for_hash (manifest.hash_content) under the M13 invariant.
 RETIRED_RESEARCH_README_HASHES: frozenset[str] = frozenset(
     {
         # pre-26yaj-mek30: before read-before-editing rule and aw check citations pointer
         "846c6f18581ea58229135c26379043c9eda92363b2d79f067f04900cef3bb078",
+        # 5079765c0 (2026-12-03): chore(migrate): apply m0001 metadata-v2 migration
+        "f3dc0c407c8852af4e0abc6f4f936c66d82b802e762e80131d9cffa13cb8c377",
+        # 1ddfb7f91 (2026-11-23): docs(kkftwj): describe the metadata cache instead of generated INDEX files in the plans and research READMEs
+        "8fe74769b9d4e48aafc8736039111fd64619c7c9eb5ac3d6167da30288e0a0cb",
         # 416f4e2d (2026-10-13): companion directories; still described generated INDEX files (41zox-yub52)
         "76a49e6008ac0c4e93facbb9c0b63cc25a825195073f5f6cb0555e11598479e3",
         # 1039ce1e (2026-10-12): removed retired paths, statuses and naming rules; pre-rescomp

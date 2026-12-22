@@ -5883,13 +5883,14 @@ class ClassifyRecordsRootReadmeUnitTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
 
     def test_retired_hash_literals_match_historical_texts(self):
-        """Self-check: pinned hash literals in engine.py match normalized fixture texts."""
+        """Self-check: pinned hash literals in engine.py include normalized fixture texts."""
         v1_hash = INS.manifest_mod.hash_content(_RETIRED_V1_TEXT)
         v2_hash = INS.manifest_mod.hash_content(_RETIRED_V2_TEXT)
-        self.assertEqual(
-            INS.RETIRED_RECORDS_ROOT_README_HASHES,
-            frozenset({v1_hash, v2_hash}),
-            "RETIRED_RECORDS_ROOT_README_HASHES in engine.py does not match computed hashes of historical texts",
+        self.assertTrue(
+            frozenset({v1_hash, v2_hash}).issubset(
+                INS.RETIRED_RECORDS_ROOT_README_HASHES
+            ),
+            "RETIRED_RECORDS_ROOT_README_HASHES in engine.py is missing computed hashes of historical v1/v2 texts",
         )
 
     def test_current_template_classifies_current(self):
