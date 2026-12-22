@@ -1,6 +1,6 @@
 ---
 id: 32fir-xak20
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/32fir-xak20.jsonl; use `aw show 32fir-xak20`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add aw synth refinement loops, unit splitting and assembly, and blind synthesis provenance
