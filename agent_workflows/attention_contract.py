@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import re
 from typing import (
+    Any,
     Dict,
     FrozenSet,
     Mapping,
@@ -1190,3 +1191,40 @@ def escape_markdown_inline(value: str) -> str:
     for raw, rep in _MARKDOWN_INLINE_ESCAPES:
         out = out.replace(raw, rep)
     return out
+
+
+# --------------------------------------------------------------------------------------
+# Federation peer summary contract (Set awfed Order 05, 46gay-suz87; OQ-03 / D11)
+# --------------------------------------------------------------------------------------
+
+FEDERATION_PEER_STATUSES: FrozenSet[str] = frozenset(
+    ("resolved", "unavailable", "ambiguous-peer")
+)
+
+
+class PeerSummary(NamedTuple):
+    """Summary of one federation peer's resolution outcome for multi-project attention views.
+
+    Uses canonical ``name`` (never ``alias``) per Decision D11 and resolved ``OQ-03``, and
+    deliberately omits machine-local ``peer_root`` and raw candidate paths.
+    """
+
+    name: str
+    status: str
+    root_source: Optional[str] = None
+    ref_name: Optional[str] = None
+    commit_hash: Optional[str] = None
+    local_ahead_hint: Optional[str] = None
+    reason: Optional[str] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Serialize to the canonical JSON/agent ``peers[]`` entry shape (OQ-03)."""
+        return {
+            "name": self.name,
+            "status": self.status,
+            "root_source": self.root_source,
+            "ref": self.ref_name,
+            "commit": self.commit_hash,
+            "local_ahead_hint": self.local_ahead_hint,
+            "reason": self.reason,
+        }

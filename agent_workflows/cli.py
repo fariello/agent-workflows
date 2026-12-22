@@ -7872,6 +7872,46 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         ),
     )
     p_attention.add_argument(
+        "--federation",
+        dest="federation",
+        action="store_true",
+        default=False,
+        help=(
+            "Scan the current project and all declared federation peers read-only at each peer's "
+            "integration ref, labeling items by federation name and computing cross-project "
+            "QualifiedId dependency depths."
+        ),
+    )
+    p_attention.add_argument(
+        "--projects",
+        dest="projects",
+        action="append",
+        default=[],
+        metavar="NAMES",
+        help=(
+            "Comma-separated federation names to scan (implicitly enables --federation). "
+            "Fails closed (exit 2) if any name is not declared in federation.peers or the "
+            "current project."
+        ),
+    )
+    p_attention.add_argument(
+        "--check-peers",
+        dest="check_peers",
+        action="store_true",
+        default=False,
+        help=(
+            "Include resolved federation peers' contract violations in --check gating "
+            "(requires --federation or --projects; unavailable peers never fail --check)."
+        ),
+    )
+    p_attention.add_argument(
+        "--public",
+        dest="public",
+        action="store_true",
+        default=False,
+        help="Scrub all local absolute filesystem paths from output for safe sharing.",
+    )
+    p_attention.add_argument(
         "--all",
         action="store_true",
         help="Show done/parked items in the board (hidden by default unless --all, a terminal status, or an item's own ID/path is given).",

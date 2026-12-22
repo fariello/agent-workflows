@@ -45,6 +45,8 @@ from agent_workflows import artifact_naming as _naming
 from agent_workflows.artifact_types import EXIT_CANNOT_RUN
 from agent_workflows import attention_contract as A
 from agent_workflows import check_engine as _ce
+from agent_workflows import federation as _fed
+from agent_workflows.federation import QualifiedId
 from agent_workflows import ipd_schema as _schema
 from agent_workflows import lifecycle_style as LS
 from agent_workflows import plans as plans_mod
@@ -156,6 +158,7 @@ class Item(NamedTuple):
     attended_waiting_on: Tuple[str, ...] = ()
     plan_role: Optional[str] = None
     gate_discharged: Optional[Dict[str, str]] = None
+    project: Optional[str] = None
 
 
 _OQ_SECTION_RE = re.compile(
@@ -731,10 +734,12 @@ def _annotate_discharged_gates(
     return out if changed else items
 
 
-def _item_dict(it: Item) -> Dict[str, Any]:
+def _item_dict(it: Item, *, include_project: bool = False) -> Dict[str, Any]:
     d = it._asdict()
     if d.get("last_history_precision") is None:
         d.pop("last_history_precision", None)
+    if not include_project and d.get("project") is None:
+        d.pop("project", None)
     d["attended_waiting_on"] = list(it.attended_waiting_on)
     return d
 
@@ -2620,6 +2625,381 @@ _ORIGINAL_SCAN = scan
 
 
 # --------------------------------------------------------------------------------------
+# Multi-project federation scan (Set awfed Order 05, 46gay-suz87; R6.1-R6.3, D1, D2, D6)
+# --------------------------------------------------------------------------------------
+
+
+class FederatedScanResult(NamedTuple):
+    """Result of scanning the current project plus selected federation peers read-only."""
+
+    local_project: Optional[str]
+    items: List[Item]
+    drift: List[core.Drift]
+    local_drift: List[core.Drift]
+    peer_drift: List[core.Drift]
+    peers: List[A.PeerSummary]
+    known_paths: Tuple[str, ...] = ()
+
+
+def parse_federation_projects(
+    raw: Optional[Any],
+) -> Optional[Tuple[str, ...]]:
+    """Parse ``--projects`` values into an ordered, deduplicated tuple of federation names.
+
+    Returns ``None`` when ``raw`` was not supplied (``None`` or empty list). Raises
+    ``ValueError`` if supplied with no valid names (e.g. ``--projects ""``).
+    """
+    if raw is None:
+        return None
+    if isinstance(raw, str):
+        chunks = [raw]
+    else:
+        chunks = [str(v) for v in raw if v is not None]
+        if not chunks:
+            return None
+    out: List[str] = []
+    seen: set[str] = set()
+    for chunk in chunks:
+        for part in chunk.split(","):
+            tok = part.strip()
+            if tok and tok not in seen:
+                seen.add(tok)
+                out.append(tok)
+    if not out:
+        raise ValueError("--projects requires at least one federation name")
+    return tuple(out)
+
+
+def _peer_artifact_to_item(
+    peer_name: str,
+    art: _fed.PeerArtifact,
+) -> Tuple[Optional[Item], List[core.Drift]]:
+    """Convert one read-only ``PeerArtifact`` into an attention ``Item`` and per-artifact drift."""
+    tree = art.artifact_type
+    if tree not in A.TRACKED_TREES:
+        return None, []
+
+    loc = f"{peer_name}:{art.rel_path}"
+    drift: List[core.Drift] = []
+
+    if tree == "plans":
+        raw_st = (art.status or "").strip()
+        if not raw_st:
+            return None, [core.Drift(loc, "attention.missing-status", "no plan Status")]
+        status = plans_mod.normalize_status(raw_st.split()[0])
+        if status not in plans_mod.RECOGNIZED:
+            return None, [
+                core.Drift(
+                    loc,
+                    "attention.unknown-status",
+                    f"plan status {status!r}",
+                )
+            ]
+        disp = _plan_disposition_from_rel(art.rel_path) or (art.bucket or "")
+        norm_disp = "executed" if disp == "done" else disp
+        canonical_terminal_dir = plans_mod.DIR_TERMINAL.get(norm_disp)
+        if (
+            canonical_terminal_dir is not None
+            and canonical_terminal_dir != status
+            and status in plans_mod.TERMINAL
+        ):
+            drift.append(
+                core.Drift(
+                    loc,
+                    "attention.disposition-mismatch",
+                    f"dir {disp} vs status {status}",
+                )
+            )
+    elif tree == "specs":
+        raw_st = (art.status or "").strip()
+        if not raw_st or len(raw_st.split()) != 1:
+            return None, [core.Drift(loc, "attention.missing-status", "no spec Status")]
+        if raw_st not in A.SPEC_STATUSES:
+            return None, [
+                core.Drift(
+                    loc,
+                    "attention.unknown-status",
+                    f"spec status {raw_st!r}",
+                )
+            ]
+        status = raw_st
+    elif tree == "research":
+        raw_st = (art.status or "").strip()
+        if not raw_st:
+            return None, [
+                core.Drift(
+                    loc, "attention.missing-status", "no research frontmatter status"
+                )
+            ]
+        norm = research_contract.normalize_status(raw_st)
+        if not norm.ok:
+            return None, [
+                core.Drift(
+                    loc,
+                    "attention.unknown-status",
+                    f"research status {raw_st!r}",
+                )
+            ]
+        status = norm.value or raw_st
+    elif tree == "backlog":
+        from agent_workflows import backlog as backlog_mod
+
+        raw_st = (art.status or "").strip()
+        if not raw_st or len(raw_st.split()) != 1:
+            return None, [
+                core.Drift(loc, "attention.missing-status", "no backlog Status")
+            ]
+        if raw_st not in backlog_mod.STATUSES:
+            return None, [
+                core.Drift(
+                    loc,
+                    "attention.unknown-status",
+                    f"backlog status {raw_st!r}",
+                )
+            ]
+        status = raw_st
+    elif tree == "releases":
+        raw_st = (art.status or "").strip()
+        if not raw_st or len(raw_st.split()) != 1:
+            return None, [
+                core.Drift(loc, "attention.missing-status", "no release Status")
+            ]
+        status = raw_st
+    elif tree == "prompts":
+        disp = (
+            _prompt_disposition_from_rel(art.rel_path)
+            or (art.bucket or "")
+            or (art.status or "").strip()
+        )
+        if not disp:
+            return None, [
+                core.Drift(
+                    loc, "attention.missing-status", "prompt has no bucket directory"
+                )
+            ]
+        status = "executed" if disp == "done" else disp
+    else:
+        return None, []
+
+    try:
+        cls = A.class_of(tree, status)
+    except A.UnknownNativeStatus:
+        drift.append(
+            core.Drift(loc, "attention.unknown-status", f"{tree} status {status!r}")
+        )
+        return None, drift
+
+    item_deps: Optional[Tuple[str, ...]] = None
+    if art.item_dependencies:
+        canon_deps: List[str] = []
+        for raw_dep in art.item_dependencies:
+            tok = _canonical_dep_edge(raw_dep)
+            canon_deps.append(tok if tok is not None else raw_dep)
+        item_deps = tuple(canon_deps)
+
+    prole = (
+        _plan_role_from_fields(
+            {"plan_role": art.plan_role} if art.plan_role else None,
+            art.rel_path,
+        )
+        if tree == "plans"
+        else None
+    )
+    detail_kind = "title" if art.title else None
+    detail_text = art.title if art.title else None
+
+    return (
+        Item(
+            id=art.id6,
+            path=art.rel_path,
+            tree=tree,
+            native_status=status,
+            attention_class=cls,
+            gate=None,
+            last_history_at=None,
+            priority=art.priority,
+            blocks_release=None,
+            detail_kind=detail_kind,
+            detail_text=detail_text,
+            readiness=None,
+            oqs=0,
+            rqs=0,
+            item_dependencies=item_deps,
+            plan_role=prole,
+            project=peer_name,
+        ),
+        drift,
+    )
+
+
+def scan_federation(
+    repo_root: Path,
+    *,
+    projects: Optional[Sequence[str]] = None,
+    type_filters: Optional[Collection[str]] = None,
+    check_peers: bool = False,
+    aw_home: Optional[str] = None,
+) -> FederatedScanResult:
+    """Scan the current project and selected federation peers strictly read-only (R6.1-R6.3).
+
+    Reads tracked ``federation.name`` and ``federation.peers`` through
+    ``project_context.resolve_project_context`` (via ``federation.read_project_federation_config``),
+    scans the current project normally (tagging local items with ``project=local_project``),
+    resolves each selected peer via ``federation.resolve_peer`` (D8(a)), and reads resolved peer
+    items at the peer's integration ref via ``federation.inventory_peer_at_ref`` (D6, R4.6).
+
+    Raises ``ValueError`` if ``projects`` names an undeclared peer (D1). Keeps ``local_drift``
+    and ``peer_drift`` separate so gating ``drift`` includes peer violations only when
+    ``check_peers=True`` (R6.3); ``unavailable`` peers never produce gating drift (R3.3).
+    """
+    from agent_workflows import config as _cfg
+
+    repo_path = Path(repo_root)
+    fed_cfg = _fed.read_project_federation_config(repo_path, aw_home=aw_home)
+    local_project: Optional[str] = (
+        str(fed_cfg["name"])
+        if isinstance(fed_cfg, dict) and isinstance(fed_cfg.get("name"), str)
+        else None
+    )
+    declared_peers: List[str] = (
+        [str(p) for p in fed_cfg.get("peers", []) if isinstance(p, str)]
+        if isinstance(fed_cfg, dict) and isinstance(fed_cfg.get("peers"), list)
+        else []
+    )
+    declared_set = set(declared_peers)
+
+    if projects is not None:
+        requested = parse_federation_projects(projects) or ()
+        for name in requested:
+            if local_project and name == local_project:
+                continue
+            if name not in declared_set:
+                declared_str = ", ".join(declared_peers) if declared_peers else "(none)"
+                raise ValueError(
+                    f"undeclared federation peer {name!r}; declared peers: {declared_str}"
+                )
+        target_peers = [name for name in requested if name != local_project]
+    else:
+        target_peers = list(declared_peers)
+
+    local_items_raw, local_drift = scan(repo_path, type_filters=type_filters)
+    local_items = [it._replace(project=local_project) for it in local_items_raw]
+
+    known_paths: List[str] = [str(repo_path)]
+    try:
+        known_paths.append(str(repo_path.resolve()))
+    except OSError:
+        pass
+    try:
+        eff_aw_home = aw_home if aw_home is not None else str(_cfg.get_aw_home()[0])
+        if eff_aw_home:
+            known_paths.append(eff_aw_home)
+    except Exception:
+        pass
+    try:
+        _, local_paths_map, _ = _cfg.get_project_federation_value(
+            "federation.paths", repo_dir=repo_path
+        )
+        if isinstance(local_paths_map, dict):
+            for raw_p in local_paths_map.values():
+                if isinstance(raw_p, str) and raw_p:
+                    known_paths.append(raw_p)
+    except Exception:
+        pass
+
+    peers: List[A.PeerSummary] = []
+    peer_items: List[Item] = []
+    peer_drift: List[core.Drift] = []
+
+    for peer_name in target_peers:
+        res = _fed.resolve_peer(repo_path, peer_name, aw_home=aw_home)
+        if res.peer_root is not None:
+            known_paths.append(str(res.peer_root))
+        for cand in res.candidates:
+            known_paths.append(str(cand))
+
+        peers.append(
+            A.PeerSummary(
+                name=res.name,
+                status=res.status,
+                root_source=res.root_source,
+                ref_name=res.ref_name,
+                commit_hash=res.commit_hash,
+                local_ahead_hint=res.local_ahead_hint,
+                reason=res.reason,
+            )
+        )
+
+        if (
+            res.status == _fed.PEER_STATUS_RESOLVED
+            and res.peer_root is not None
+            and res.ref_name
+        ):
+            try:
+                inv = _fed.inventory_peer_at_ref(
+                    res.peer_root,
+                    res.ref_name,
+                    records_rel=res.records_rel or ".aw/records",
+                )
+            except ValueError as exc:
+                peer_drift.append(
+                    core.Drift(
+                        f"{peer_name}:{res.records_rel or '.aw/records'}",
+                        "attention.unreadable",
+                        str(exc),
+                    )
+                )
+                continue
+
+            peer_seen_ids: Dict[str, str] = {}
+            for art in inv.artifacts:
+                if art.artifact_type not in A.TRACKED_TREES:
+                    continue
+                if type_filters and art.artifact_type not in type_filters:
+                    continue
+                rec, rec_drift = _peer_artifact_to_item(peer_name, art)
+                peer_drift.extend(rec_drift)
+                if rec is None:
+                    continue
+                if rec.id:
+                    if rec.id in peer_seen_ids:
+                        peer_drift.append(
+                            core.Drift(
+                                f"{peer_name}:{rec.path}",
+                                "attention.duplicate-id",
+                                A.escape_detail(
+                                    f"id {rec.id} also on {peer_seen_ids[rec.id]}"
+                                ),
+                            )
+                        )
+                    else:
+                        peer_seen_ids[rec.id] = rec.path
+                peer_items.append(rec)
+
+    all_items = sort_items(local_items + peer_items)
+    local_drift_sorted = sorted(local_drift, key=lambda d: (d.location, d.rule))
+    peer_drift_sorted = sorted(peer_drift, key=lambda d: (d.location, d.rule))
+    gating_drift = (
+        sorted(
+            local_drift_sorted + peer_drift_sorted, key=lambda d: (d.location, d.rule)
+        )
+        if check_peers
+        else list(local_drift_sorted)
+    )
+
+    dedup_known = tuple(dict.fromkeys(kp for kp in known_paths if kp))
+    return FederatedScanResult(
+        local_project=local_project,
+        items=all_items,
+        drift=gating_drift,
+        local_drift=local_drift_sorted,
+        peer_drift=peer_drift_sorted,
+        peers=peers,
+        known_paths=dedup_known,
+    )
+
+
+# --------------------------------------------------------------------------------------
 # Ordering (worksequence 80bup-tip78, E-04 .. E-08)
 # --------------------------------------------------------------------------------------
 
@@ -2728,74 +3108,125 @@ def _name_grammar_fields(path: str) -> Tuple[Optional[str], Optional[int]]:
         return m.group("set"), None
 
 
-def dependency_depths(items: Sequence[Item]) -> Tuple[Dict[str, int], List[List[str]]]:
+def _format_cycle_node(node: Any) -> str:
+    """Format a cycle node (bare ``str`` or ``QualifiedId``) for human/agent notices."""
+    if isinstance(node, QualifiedId):
+        return f"{node.project}/{node.id6}" if node.project else node.id6
+    return str(node)
+
+
+def dependency_depths(items: Sequence[Item]) -> Tuple[Dict[Any, int], List[List[Any]]]:
     """Longest declared prerequisite chain ending at each item, plus any cycles found.
 
-    Returns ``(depth_by_id6, cycles)``. Depth 0 means the item declares no prerequisite that is
-    itself present in the view, so roots sort first and a dependent always follows what it depends
-    on: the ordering the work must actually be done in (spec 76hik-sih74 5.4 rule 4, and the same
-    direction `oc_runipd.queue_sort_key` puts `dependency_depth` first in).
+    Returns ``(depth_by_key, cycles)``. When no item carries ``project``, keys are bare ``id6``
+    strings (``Dict[str, int]``, ``List[List[str]]``) with byte-identical single-project behavior.
+    When items carry ``project`` (federated mode), keys are ``QualifiedId(project, id6)`` (D2),
+    every artifact edge resolves relative to the declaring item's own project
+    (``edge.project if edge.project is not None else it.project``), and self-edge skipping
+    compares full ``QualifiedId`` keys so cross-project colliding IDs still connect.
 
-    Type-agnostic BY CONSTRUCTION: the edges carry their own target type, and this view holds plans,
-    specs, backlog items, research and releases together keyed by id6, so a plan declaring a
-    `backlog` target orders against that backlog item without any per-type special case. It differs
-    from the runner's `dependency_depth` in exactly one way, deliberately: the runner restricts edges
-    to QUEUE MEMBERS (`edge.id6 not in by_id` is skipped) because its queue is homogeneous IPDs,
-    whereas here every tracked artifact is in scope.
+    Depth 0 means the item declares no prerequisite that is itself present in the view, so roots
+    sort first and a dependent always follows what it depends on: the ordering the work must
+    actually be done in (spec 76hik-sih74 5.4 rule 4, and the same direction
+    `oc_runipd.queue_sort_key` puts `dependency_depth` first in).
 
     Cycle-safe and non-recursive-on-the-caller's-behalf: a node already on the current path
     contributes 0 rather than recursing forever, so a hand-edited cyclic edge set cannot hang the
-    view. Cycles are DETECTED and returned so the caller can REPORT them (E-08) instead of silently
-    reordering around a real defect that `aw check` has its own rule for. Pure.
+    view. Cycles are DETECTED and returned via ``ipd_schema.item_dependency_cycles`` so the caller
+    can REPORT them (E-08) instead of silently reordering around a real defect that `aw check` has
+    its own rule for. Pure.
     """
-    # Only edges whose target is IN THE VIEW can order the view; an edge to an artifact outside it
-    # (or a typo'd id6) is a leaf and contributes no ordering, exactly as an out-of-queue edge does
-    # for the runner.
-    present: Dict[str, Item] = {it.id: it for it in items if it.id}
-    edges_by_id: Dict[str, List[str]] = {}
+    federated_mode = any(it.project is not None for it in items)
+
+    if not federated_mode:
+        # Single-project path: keep bare str keys and byte-identical behavior.
+        present: Dict[str, Item] = {it.id: it for it in items if it.id}
+        edges_by_id: Dict[str, List[str]] = {}
+        for it in items:
+            if not it.id:
+                continue
+            targets: List[str] = []
+            for token in it.item_dependencies or ():
+                edge, err = _schema._parse_item_dependency_edge(token)
+                if err or edge is None or edge.is_set_target:
+                    continue
+                if edge.project is None and edge.id6 in present and edge.id6 != it.id:
+                    targets.append(edge.id6)
+            edges_by_id[it.id] = sorted(set(targets))
+
+        cycles = _schema.item_dependency_cycles(edges_by_id)
+        in_cycle = {node for cyc in cycles for node in cyc}
+
+        depths: Dict[str, int] = {}
+
+        def _depth(node: str, on_path: frozenset) -> int:
+            if node in on_path:
+                return 0
+            cached = depths.get(node)
+            if cached is not None:
+                return cached
+            best = 0
+            for target in edges_by_id.get(node, ()):
+                best = max(best, 1 + _depth(target, on_path | {node}))
+            if not (on_path & in_cycle) and node not in in_cycle:
+                depths[node] = best
+            return best
+
+        out: Dict[str, int] = {}
+        for node in sorted(edges_by_id):
+            out[node] = _depth(node, frozenset())
+        return out, cycles
+
+    # Federated path (D2): key nodes by QualifiedId(project, id6) so colliding id6s stay distinct.
+    present_q: Dict[QualifiedId, Item] = {
+        QualifiedId(it.project, it.id): it for it in items if it.id
+    }
+    edges_by_q: Dict[QualifiedId, List[QualifiedId]] = {}
     for it in items:
         if not it.id:
             continue
-        targets: List[str] = []
+        item_key = QualifiedId(it.project, it.id)
+        targets_q: List[QualifiedId] = []
         for token in it.item_dependencies or ():
             edge, err = _schema._parse_item_dependency_edge(token)
-            if err or edge is None:
+            if err or edge is None or edge.is_set_target:
                 continue
-            if edge.id6 in present and edge.id6 != it.id:
-                targets.append(edge.id6)
-        edges_by_id[it.id] = sorted(set(targets))
+            target_project = edge.project if edge.project is not None else it.project
+            target_key = QualifiedId(target_project, edge.id6)
+            if target_key in present_q and target_key != item_key:
+                targets_q.append(target_key)
+        edges_by_q[item_key] = sorted(
+            set(targets_q), key=lambda q: (q.project or "", q.id6)
+        )
 
-    # Cycle detection is DELEGATED to the shipped pure helper rather than re-implemented here.
-    cycles = _schema.item_dependency_cycles(edges_by_id)
-    in_cycle = {node for cyc in cycles for node in cyc}
+    cycles_q = _schema.item_dependency_cycles(edges_by_q)
+    in_cycle_q = {node for cyc in cycles_q for node in cyc}
 
-    depths: Dict[str, int] = {}
+    depths_q: Dict[QualifiedId, int] = {}
 
-    def _depth(node: str, on_path: frozenset) -> int:
+    def _depth_q(node: QualifiedId, on_path: frozenset) -> int:
         if node in on_path:
             return 0
-        cached = depths.get(node)
+        cached = depths_q.get(node)
         if cached is not None:
             return cached
         best = 0
-        for target in edges_by_id.get(node, ()):
-            best = max(best, 1 + _depth(target, on_path | {node}))
-        # Only memoize a value computed off the recursion path, so a cycle cannot poison the cache
-        # for nodes reached through it.
-        if not (on_path & in_cycle) and node not in in_cycle:
-            depths[node] = best
+        for target in edges_by_q.get(node, ()):
+            best = max(best, 1 + _depth_q(target, on_path | {node}))
+        if not (on_path & in_cycle_q) and node not in in_cycle_q:
+            depths_q[node] = best
         return best
 
-    out: Dict[str, int] = {}
-    for node in sorted(edges_by_id):
-        out[node] = _depth(node, frozenset())
-    return out, cycles
+    out_q: Dict[QualifiedId, int] = {}
+    for node in sorted(edges_by_q, key=lambda q: (q.project or "", q.id6)):
+        out_q[node] = _depth_q(node, frozenset())
+    return out_q, cycles_q
 
 
 def _order_key(
     it: Item,
     order_by: str,
-    depths: Optional[Dict[str, int]],
+    depths: Optional[Mapping[Any, int]],
     repo_root: Optional[Path] = None,
     run_map: Optional[Dict[str, str]] = None,
     times_map: Optional[Mapping[str, _sel.ArtifactTimes]] = None,
@@ -2851,9 +3282,12 @@ def _order_key(
         blk = it.blocks_release
         return (_PRESENT, blk) if (blk and blk != "-") else (_ABSENT, "")
     if order_by == "depth":
-        if depths is None:
+        if depths is None or not it.id:
             return (_ABSENT, 0)
-        return (_PRESENT, depths.get(it.id, 0)) if it.id else (_ABSENT, 0)
+        qkey = QualifiedId(it.project, it.id)
+        if qkey in depths:
+            return (_PRESENT, depths[qkey])
+        return (_PRESENT, depths.get(it.id, 0))
     if order_by == "id6":
         return (_PRESENT, it.id) if it.id else (_ABSENT, "")
     if order_by == "path":
@@ -2990,13 +3424,13 @@ def sort_items_with_notices(
         run_map = get_active_runs_map(repo_root) if repo_root else {}
 
     notices: List[str] = []
-    depths: Optional[Dict[str, int]] = None
+    depths: Optional[Dict[Any, int]] = None
     if "depth" in keys:
         depths, cycles = dependency_depths(items)
         for cyc in cycles:
             notices.append(
                 "dependency cycle: "
-                + " -> ".join(cyc)
+                + " -> ".join(_format_cycle_node(n) for n in cyc)
                 + " (those items keep the default order; run `aw check plans` for the fail-closed finding)"
             )
 
@@ -3048,6 +3482,7 @@ def sort_items_with_notices(
                 _order_key(it, k, depths, repo_root, run_map, times_map) for k in keys
             ),
             A.ATTENTION_CLASS_ORDER.index(it.attention_class),
+            it.project or "",
             it.path,
             it.id,
         )
@@ -4700,15 +5135,25 @@ def _collect_review_contexts(
     meta_ctx: Any = None,
     records_root: Optional[Path] = None,
     state_by_rel: Optional[Mapping[str, Any]] = None,
-) -> Dict[str, Dict[str, Any]]:
-    """Enrich only applicable ``no-go`` plans in ``items`` (read-only, keyed by ``it.path``)."""
-    out: Dict[str, Dict[str, Any]] = {}
+    local_project: Optional[str] = None,
+    federated: bool = False,
+) -> Dict[Any, Dict[str, Any]]:
+    """Enrich only applicable ``no-go`` plans in ``items`` (read-only).
+
+    Keyed by ``it.path`` in single-project mode and ``(it.project, it.path)`` in federated
+    mode (D2) so colliding relative paths across projects never overwrite each other; peer
+    items read from git refs are skipped because their files do not live in ``repo_root``.
+    """
+    out: Dict[Any, Dict[str, Any]] = {}
     for it in items:
         if not _is_review_context_applicable(it):
             continue
-        if it.path in out:
+        if federated and it.project != local_project:
             continue
-        out[it.path] = _build_review_context(
+        key: Any = (it.project, it.path) if federated else it.path
+        if key in out:
+            continue
+        out[key] = _build_review_context(
             it,
             repo_root=repo_root,
             meta_ctx=meta_ctx,
@@ -4716,6 +5161,21 @@ def _collect_review_contexts(
             state_by_rel=state_by_rel,
         )
     return out
+
+
+def _lookup_review_context(
+    review_contexts: Optional[Mapping[Any, Dict[str, Any]]],
+    it: Item,
+) -> Optional[Dict[str, Any]]:
+    """Look up an item's review context using ``(it.project, it.path)`` first, then ``it.path``."""
+    if review_contexts is None:
+        return None
+    pair_key = (it.project, it.path)
+    if pair_key in review_contexts:
+        return review_contexts[pair_key]
+    if it.project is None:
+        return review_contexts.get(it.path)
+    return None
 
 
 def _format_review_context_lines(
@@ -4785,6 +5245,98 @@ def _format_review_context_lines(
 # --------------------------------------------------------------------------------------
 
 
+_PUBLIC_WIN_PATH_RE = re.compile(r"[A-Za-z]:[\\/][^\s,)'\";:]+")
+_PUBLIC_FILE_URI_RE = re.compile(r"file://[^\s,)'\";:]+")
+# Match multi-segment absolute POSIX paths (e.g. /tmp/x, /home/u/repo, /mnt/md1/x) while
+# preserving URLs (https://...), relative paths (.aw/...), ratios (0/5), qualified IDs
+# (alpha/id6), and single-segment slash commands (/aw-setup-repo).
+_PUBLIC_POSIX_ABS_PATH_RE = re.compile(
+    r"(?<![A-Za-z0-9._:/-])/(?:[A-Za-z0-9._~+@%-]+/)+[A-Za-z0-9._~+@%-]+"
+)
+
+
+def _collect_public_known_paths(
+    repo_root: Optional[Path], known_paths: Sequence[str] = ()
+) -> Tuple[str, ...]:
+    out: List[str] = list(known_paths)
+    if repo_root is not None:
+        out.append(str(repo_root))
+        try:
+            out.append(str(repo_root.resolve()))
+        except OSError:
+            pass
+    return tuple(dict.fromkeys(p for p in out if p))
+
+
+def _scrub_public_text(
+    text: Optional[str], known_paths: Sequence[str] = ()
+) -> Optional[str]:
+    """Scrub all local absolute filesystem paths from ``text`` for ``--public`` output (R6.2)."""
+    if text is None:
+        return None
+    from agent_workflows import agent_schema as _agent_schema
+
+    out = str(text)
+    expanded: List[str] = []
+    for raw_p in known_paths:
+        if not raw_p:
+            continue
+        s = str(raw_p).rstrip("/\\")
+        if s and s != "/":
+            expanded.append(s)
+            posix_s = s.replace("\\", "/")
+            if posix_s != s:
+                expanded.append(posix_s)
+    for kp in sorted(set(expanded), key=len, reverse=True):
+        if kp in out:
+            out = out.replace(kp, "<redacted-path>")
+    out = _PUBLIC_FILE_URI_RE.sub("<redacted-path>", out)
+    out = _PUBLIC_WIN_PATH_RE.sub("<redacted-path>", out)
+    out = str(_agent_schema.redact_home_paths(out))
+    out = _PUBLIC_POSIX_ABS_PATH_RE.sub("<redacted-path>", out)
+    return out
+
+
+def _scrub_public_value(val: Any, known_paths: Sequence[str] = ()) -> Any:
+    """Recursively scrub all absolute filesystem paths from JSON/agent payload values (R6.2)."""
+    if isinstance(val, str):
+        return _scrub_public_text(val, known_paths)
+    if isinstance(val, list):
+        return [_scrub_public_value(v, known_paths) for v in val]
+    if isinstance(val, tuple):
+        return [_scrub_public_value(v, known_paths) for v in val]
+    if isinstance(val, dict):
+        return {k: _scrub_public_value(v, known_paths) for k, v in val.items()}
+    return val
+
+
+def _format_unavailable_peers_header(
+    peers: Optional[Sequence[A.PeerSummary]],
+    *,
+    term: T.Term,
+    colored: bool,
+    public: bool = False,
+    known_paths: Sequence[str] = (),
+) -> Optional[str]:
+    """Format a visible top header line listing unavailable or ambiguous federation peers (R6.1)."""
+    if not peers:
+        return None
+    problem = [p for p in peers if p.status != _fed.PEER_STATUS_RESOLVED]
+    if not problem:
+        return None
+    parts: List[str] = []
+    for p in problem:
+        reason = p.reason
+        if public and reason:
+            reason = _scrub_public_text(reason, known_paths)
+        if reason:
+            parts.append(f"{p.name} ({p.status}: {A.escape_detail(reason)})")
+        else:
+            parts.append(f"{p.name} ({p.status})")
+    line = "Unavailable peers: " + ", ".join(parts)
+    return term.color256(line, 214, bold=True) if colored else line
+
+
 def render_json(
     items: List[Item],
     drift: List[core.Drift],
@@ -4792,7 +5344,10 @@ def render_json(
     parked_questions: List[Dict[str, Any]] | None = None,
     *,
     details: bool = False,
-    review_contexts: Optional[Mapping[str, Dict[str, Any]]] = None,
+    review_contexts: Optional[Mapping[Any, Dict[str, Any]]] = None,
+    peers: Optional[Sequence[A.PeerSummary]] = None,
+    public: bool = False,
+    known_paths: Sequence[str] = (),
 ) -> str:
     if parked_questions is None:
         if repo_root is not None:
@@ -4803,15 +5358,79 @@ def render_json(
         else:
             parked_questions = []
 
-    eff_review_contexts: Optional[Mapping[str, Dict[str, Any]]] = None
+    federated = (peers is not None) or any(it.project is not None for it in items)
+    eff_known = _collect_public_known_paths(repo_root, known_paths) if public else ()
+
+    eff_review_contexts: Optional[Mapping[Any, Dict[str, Any]]] = None
     if details:
         eff_review_contexts = (
             review_contexts
             if review_contexts is not None
-            else _collect_review_contexts(items, repo_root=repo_root)
+            else _collect_review_contexts(
+                items, repo_root=repo_root, federated=federated
+            )
         )
 
-    obj = {
+    item_objs: List[Dict[str, Any]] = [
+        {
+            "id": it.id,
+            "path": it.path,
+            "tree": it.tree,
+            "native_status": it.native_status,
+            "attention_class": it.attention_class,
+            "gate": it.gate,
+            "last_history_at": it.last_history_at,
+            "priority": it.priority,
+            "blocks_release": it.blocks_release,
+            "readiness": it.readiness,
+            "oqs": it.oqs,
+            "rqs": it.rqs,
+            "detail_kind": it.detail_kind,
+            "detail_text": it.detail_text,
+            "review_stale": list(it.review_stale),
+            "attended": it.attended,
+            "attended_waiting_on": list(it.attended_waiting_on),
+            "plan_role": it.plan_role,
+            "gate_discharged": it.gate_discharged,
+            **({"project": it.project} if federated else {}),
+            **(
+                {"last_history_precision": it.last_history_precision}
+                if it.last_history_precision is not None
+                else {}
+            ),
+            **(
+                {
+                    "review_context": (
+                        _lookup_review_context(eff_review_contexts, it)
+                        if eff_review_contexts is not None
+                        else None
+                    )
+                }
+                if details
+                else {}
+            ),
+        }
+        for it in items
+    ]
+    violation_objs: List[Dict[str, Any]] = [
+        {"location": d.location, "rule": d.rule, "detail": d.detail} for d in drift
+    ]
+    stranded_objs: List[Dict[str, Any]] = [
+        {"branch": d.location, "rule": d.rule, "detail": d.detail}
+        for d in drift
+        if d.rule
+        in (
+            LANE_STRANDED_RULE,
+            LANE_UNKNOWN_RULE,
+            LANE_SUPERSEDED_RULE,
+            LANE_AWAITING_HUMAN_RULE,
+        )
+    ]
+    pq_objs: List[Dict[str, Any]] = (
+        list(parked_questions) if parked_questions is not None else []
+    )
+
+    obj: Dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "mapping_version": MAPPING_VERSION,
         # THE SAME CONVENTION AS THE EXIT CODE, deliberately. `core.drift_exit_code` exempts exactly
@@ -4819,49 +5438,8 @@ def render_json(
         # for an advisory-only run. That is the same payload/gate contradiction this surface exists to
         # remove, pointing the other way. Any non-`info` drift still makes this false.
         "valid": core.drift_exit_code(drift) == 0,
-        "items": [
-            {
-                "id": it.id,
-                "path": it.path,
-                "tree": it.tree,
-                "native_status": it.native_status,
-                "attention_class": it.attention_class,
-                "gate": it.gate,
-                "last_history_at": it.last_history_at,
-                "priority": it.priority,
-                "blocks_release": it.blocks_release,
-                "readiness": it.readiness,
-                "oqs": it.oqs,
-                "rqs": it.rqs,
-                "detail_kind": it.detail_kind,
-                "detail_text": it.detail_text,
-                "review_stale": list(it.review_stale),
-                "attended": it.attended,
-                "attended_waiting_on": list(it.attended_waiting_on),
-                "plan_role": it.plan_role,
-                "gate_discharged": it.gate_discharged,
-                **(
-                    {"last_history_precision": it.last_history_precision}
-                    if it.last_history_precision is not None
-                    else {}
-                ),
-                **(
-                    {
-                        "review_context": (
-                            eff_review_contexts.get(it.path)
-                            if eff_review_contexts is not None
-                            else None
-                        )
-                    }
-                    if details
-                    else {}
-                ),
-            }
-            for it in items
-        ],
-        "violations": [
-            {"location": d.location, "rule": d.rule, "detail": d.detail} for d in drift
-        ],
+        "items": item_objs,
+        "violations": violation_objs,
         # lanestrand-01 (`28har-haj56`) E-05: the machine-readable stranded-lane set. APPENDED, never a
         # repurposed key, so an existing consumer parsing this payload is byte-unchanged in every
         # pre-existing field and every pre-existing key keeps its position.
@@ -4873,21 +5451,22 @@ def render_json(
         # wrong at a time.
         #
         # `location` is a git BRANCH and never a path, so nothing absolute can reach this payload.
-        "stranded_lanes": [
-            {"branch": d.location, "rule": d.rule, "detail": d.detail}
-            for d in drift
-            if d.rule
-            in (
-                LANE_STRANDED_RULE,
-                LANE_UNKNOWN_RULE,
-                LANE_SUPERSEDED_RULE,
-                LANE_AWAITING_HUMAN_RULE,
-            )
-        ],
+        "stranded_lanes": stranded_objs,
         # qchan-06 (`90gug-dit65`) E-05: live runs holding parked questions. APPENDED, never a
         # repurposed key, [] when none.
-        "parked_questions": parked_questions if parked_questions is not None else [],
+        "parked_questions": pq_objs,
     }
+    if federated:
+        obj["peers"] = [p.to_dict() for p in (peers or ())]
+    if public:
+        obj["items"] = _scrub_public_value(obj["items"], eff_known)
+        obj["violations"] = _scrub_public_value(obj["violations"], eff_known)
+        obj["stranded_lanes"] = _scrub_public_value(obj["stranded_lanes"], eff_known)
+        obj["parked_questions"] = _scrub_public_value(
+            obj["parked_questions"], eff_known
+        )
+        if "peers" in obj:
+            obj["peers"] = _scrub_public_value(obj["peers"], eff_known)
     # canonical: fixed key order (insertion order above), 2-space indent, sorted item keys off, LF, final newline
     return json.dumps(obj, indent=2, ensure_ascii=True) + "\n"
 
@@ -5529,6 +6108,10 @@ def _render_item_row(
     runs_mode: bool = False,
     run_state: Optional[str] = None,
     review_context: Optional[Mapping[str, Any]] = None,
+    *,
+    federated: bool = False,
+    public: bool = False,
+    known_paths: Sequence[str] = (),
 ) -> str:
     """Render ONE board row for an item, in the compact columnar human form (colored) or the
     stable machine form (uncolored). Extracted so the release-blockers section renders items
@@ -5601,11 +6184,14 @@ def _render_item_row(
             attended_badge = "  " + term.color256(
                 f"[waits-attended: {ids_str}]", 214, bold=True
             )
+        proj_prefix = (
+            f"[{it.project or '-'}] " if (federated or it.project is not None) else ""
+        )
         # The GLYPH IMMEDIATELY PRECEDES THE STATUS WORD (Section 9.1: "glyph MUST immediately
         # precede either id6 or status so its referent is obvious"), and it is padded by RENDERED
         # width by `format_lifecycle_marker`, so the two glyphs carrying U+FE0E (`⚠︎`, `↩︎`) occupy
         # the same column count as the single-codepoint ones.
-        line = f"- {lead}{marker} {status_padded}  {type_prefix}{path_txt}{run_txt}{prio}{blocking}{stale_review}{attended_badge}{inline_gate}{discharged_gate}"
+        line = f"- {lead}{marker} {status_padded}  {proj_prefix}{type_prefix}{path_txt}{run_txt}{prio}{blocking}{stale_review}{attended_badge}{inline_gate}{discharged_gate}"
         if details and it.detail_text:
             tag = it.detail_kind or "summary"
             tag_txt = term.color256(f"{tag}:", 244)
@@ -5618,7 +6204,7 @@ def _render_item_row(
             )
             if rc_lines:
                 line += "\n" + "\n".join(rc_lines)
-        return line
+        return (_scrub_public_text(line, known_paths) or "") if public else line
     suffix = ""
     if it.gate:
         g = it.gate
@@ -5637,7 +6223,10 @@ def _render_item_row(
         attended_sfx = "  [attended]"
     elif it.attended_waiting_on:
         attended_sfx = f"  [waits-attended: {', '.join(it.attended_waiting_on)}]"
-    line = f"- [{it.tree}] {it.path} ({status_word}){run_sfx}{stale_sfx}{attended_sfx}{suffix}{discharged_sfx}"
+    proj_tag = (
+        f"[{it.project or '-'}] " if (federated or it.project is not None) else ""
+    )
+    line = f"- {proj_tag}[{it.tree}] {it.path} ({status_word}){run_sfx}{stale_sfx}{attended_sfx}{suffix}{discharged_sfx}"
     if details and it.detail_text:
         tag = it.detail_kind or "summary"
         line += f"\n      {tag}: {_safe_detail(it.detail_text)}"
@@ -5647,7 +6236,7 @@ def _render_item_row(
         )
         if rc_lines:
             line += "\n" + "\n".join(rc_lines)
-    return line
+    return (_scrub_public_text(line, known_paths) or "") if public else line
 
 
 @functools.lru_cache(maxsize=256)
@@ -5745,7 +6334,11 @@ def _color_dep_id(dep: str, target: Optional[Item], term: T.Term, colored: bool)
 
 
 def _extract_dependency_id6s(it: Item) -> List[str]:
-    """Extract ordered unique dependency artifact ID strings for an item."""
+    """Extract ordered unique dependency artifact ID strings for an item.
+
+    Preserves ``<project>/<id6>`` qualification for cross-project edges so federated views
+    display and look up qualified targets without colliding across projects (D2).
+    """
     ids: List[str] = []
     seen: set = set()
 
@@ -5756,6 +6349,13 @@ def _extract_dependency_id6s(it: Item) -> List[str]:
 
     if it.item_dependencies:
         for dep in it.item_dependencies:
+            edge, err = _schema._parse_item_dependency_edge(dep)
+            if not err and edge is not None and not edge.is_set_target:
+                tok = f"{edge.project}/{edge.id6}" if edge.project else edge.id6
+                if tok not in seen:
+                    seen.add(tok)
+                    ids.append(tok)
+                continue
             cand = dep.rsplit(":", 1)[-1].strip(" \t")
             _add(cand)
     if it.gate and isinstance(it.gate, dict):
@@ -5773,6 +6373,29 @@ def _extract_dependency_id6s(it: Item) -> List[str]:
                     _add(m.group(1))
 
     return ids
+
+
+def _lookup_dep_item(
+    dep: str,
+    it: Item,
+    id_map: Optional[Mapping[Any, Item]],
+) -> Optional[Item]:
+    """Resolve a dependency display token against single-project or federated ``id_map``."""
+    if not id_map:
+        return None
+    if "/" in dep:
+        proj, dep_id = dep.split("/", 1)
+        found = id_map.get((proj, dep_id)) or id_map.get(QualifiedId(proj, dep_id))
+        if found is not None:
+            return found
+        return id_map.get(dep_id)
+    if it.project is not None:
+        found = id_map.get((it.project, dep)) or id_map.get(
+            QualifiedId(it.project, dep)
+        )
+        if found is not None:
+            return found
+    return id_map.get(dep)
 
 
 def _resolve_runs_repo_root(repo_root: Path) -> Path:
@@ -6042,6 +6665,8 @@ TABLE_COLUMN_ALIASES: Dict[str, str] = {
     "deps": "deps",
     "dep": "deps",
     "dependencies": "deps",
+    "project": "project",
+    "proj": "project",
 }
 
 
@@ -6129,12 +6754,16 @@ def _render_table_row(
     valid_w: int = 5,
     run_w: int = 14,
     run_has_glyph: bool = True,
-    id_map: Optional[Dict[str, Item]] = None,
+    id_map: Optional[Mapping[Any, Item]] = None,
     runs_mode: bool = False,
     run_state: Optional[str] = None,
     columns: Optional[Sequence[str]] = None,
     status_w: int = 8,
     review_context: Optional[Mapping[str, Any]] = None,
+    *,
+    proj_w: int = 7,
+    public: bool = False,
+    known_paths: Sequence[str] = (),
 ) -> str:
     st_raw = _abbrev_status(it.native_status)
     # ONE resolution per row, from the shared resolver (R10.3). Computed even when `colored` is
@@ -6361,7 +6990,7 @@ def _render_table_row(
     dep_ids = _extract_dependency_id6s(it)
     if dep_ids:
         deps_styled_parts = [
-            _color_dep_id(dep, id_map.get(dep) if id_map else None, term, colored)
+            _color_dep_id(dep, _lookup_dep_item(dep, it, id_map), term, colored)
             for dep in dep_ids
         ]
         deps_col = ", ".join(deps_styled_parts)
@@ -6409,7 +7038,12 @@ def _render_table_row(
     path_pad = " " * max(0, path_w - len(path_val))
     path_col = f"{path_styled}{path_pad}"
 
+    proj_raw = it.project or "-"
+    proj_styled = term.color256("-", 244) if (colored and proj_raw == "-") else proj_raw
+    proj_col = f"{proj_styled}{' ' * max(0, proj_w - len(proj_raw))}"
+
     col_cells = {
+        "project": proj_col,
         "status": st_col,
         "run": run_col,
         "type": tp_col,
@@ -6443,7 +7077,7 @@ def _render_table_row(
         if rc_lines:
             row_line += "\n" + "\n".join(rc_lines)
 
-    return row_line
+    return (_scrub_public_text(row_line, known_paths) or "") if public else row_line
 
 
 def is_explicit_order(order_by: Optional[str]) -> bool:
@@ -6854,23 +7488,30 @@ def render_table(
     repo_root: Optional[Path] = None,
     order_by: Optional[str] = None,
     legend: bool = True,
-    id_map: Optional[Dict[str, Item]] = None,
+    id_map: Optional[Mapping[Any, Item]] = None,
     runs_mode: bool = True,
     run_map: Optional[Dict[str, str]] = None,
     directly_named: Optional[Collection[str]] = None,
     columns: Optional[Sequence[str]] = None,
-    review_contexts: Optional[Mapping[str, Dict[str, Any]]] = None,
+    review_contexts: Optional[Mapping[Any, Dict[str, Any]]] = None,
+    *,
+    peers: Optional[Sequence[A.PeerSummary]] = None,
+    public: bool = False,
+    known_paths: Sequence[str] = (),
 ) -> str:
     """Render items in a compact columnar table for interactive/TTY viewing.
 
     Default columns: Type, SetID, N, ID, Status, Run (dynamically sized to visible run states),
     Priority, Blocks, Readiness, OQs, Exec, Valid, Date, Deps (under ``long=True``, Path moves
-    just before Deps). Pass ``columns`` (from :func:`parse_table_columns`) to display a chosen
-    subset/order.
+    just before Deps). In federated mode, prepends a leading ``Project`` column unless explicit
+    ``columns`` were supplied. Pass ``columns`` (from :func:`parse_table_columns`) to display a
+    chosen subset/order.
     """
     if term is None:
         term = T.Term(color=True)
     colored = bool(getattr(term, "color", False))
+    federated = (peers is not None) or any(it.project is not None for it in items)
+    eff_known = _collect_public_known_paths(repo_root, known_paths) if public else ()
 
     base_cols = TABLE_COLUMNS_LONG if long else TABLE_COLUMNS
     active_cols: Tuple[str, ...] = (
@@ -6878,6 +7519,8 @@ def render_table(
         if columns is not None
         else (base_cols if runs_mode else tuple(c for c in base_cols if c != "run"))
     )
+    if federated and columns is None and "project" not in active_cols:
+        active_cols = ("project",) + active_cols
     include_run = "run" in active_cols
 
     if repo_root is None:
@@ -6912,8 +7555,16 @@ def render_table(
             "VIEW INVALID: contract violations must be resolved before this board is authoritative."
         )
         for d in blocking_drift:
-            lines.append(f"  ! {d.location}: {d.rule}: {d.detail}")
+            loc = _scrub_public_text(d.location, eff_known) if public else d.location
+            det = _scrub_public_text(d.detail, eff_known) if public else d.detail
+            lines.append(f"  ! {loc}: {d.rule}: {det}")
         lines.append("")
+
+    peer_hdr = _format_unavailable_peers_header(
+        peers, term=term, colored=colored, public=public, known_paths=eff_known
+    )
+    if peer_hdr:
+        lines.append(peer_hdr)
 
     direct_set = set(directly_named) if directly_named else set()
     visible = [
@@ -6923,10 +7574,14 @@ def render_table(
     ]
 
     if not visible:
-        return "\n".join(lines).rstrip("\n") + "\n" if lines else ""
+        out_empty = "\n".join(lines).rstrip("\n") + "\n" if lines else ""
+        return (_scrub_public_text(out_empty, eff_known) or "") if public else out_empty
 
     if id_map is None:
-        id_map = {it.id: it for it in items if it.id}
+        if federated:
+            id_map = {(it.project, it.id): it for it in items if it.id}
+        else:
+            id_map = {it.id: it for it in items if it.id}
 
     if not is_explicit_order(order_by):
 
@@ -6948,6 +7603,7 @@ def render_table(
                     id6 if id6 != "-" else (it.id or ""),
                     prio_rank,
                     name,
+                    it.project or "",
                     it.path,
                 )
             return (
@@ -6956,6 +7612,7 @@ def render_table(
                 1,
                 prio_rank,
                 name,
+                it.project or "",
                 it.path,
             )
 
@@ -6966,8 +7623,13 @@ def render_table(
     shared_gate = _shared_gate_ref(visible, long=long)
     if shared_gate:
         note = f"all {len(visible)} gated by {shared_gate}"
+        if public:
+            note = _scrub_public_text(note, eff_known) or note
         lines.append(term.color256(note, 244) if colored else note)
 
+    proj_w = max(
+        len("Project"), max((len(it.project or "-") for it in visible), default=1)
+    )
     col_title = "Path" if long else "SetID"
     visible_set_vals = [
         it.path if long else _extract_identity_parts(it)[1] for it in visible
@@ -7014,6 +7676,7 @@ def render_table(
     # Two leading spaces align the `Status` heading above the status word rather than above the
     # 2-column lifecycle glyph gutter; `status_w` sizes dynamically (minimum 8) so full canonical
     # status names render without truncation.
+    proj_hdr = "Project".ljust(proj_w)
     st_hdr = "  " + "Status".ljust(status_w)
     run_hdr = ("  " if run_has_glyph else "") + "Run".ljust(run_w)
     tp_hdr = "Type".ljust(8)
@@ -7031,6 +7694,7 @@ def render_table(
     deps_hdr = "Deps"
 
     col_headers = {
+        "project": proj_hdr,
         "status": st_hdr,
         "run": run_hdr,
         "type": tp_hdr,
@@ -7050,12 +7714,14 @@ def render_table(
     header = " ".join(col_headers[c] for c in active_cols if c in col_headers)
     lines.append(term.colorize(header, "bold") if colored else header)
 
-    eff_review_contexts: Optional[Mapping[str, Dict[str, Any]]] = None
+    eff_review_contexts: Optional[Mapping[Any, Dict[str, Any]]] = None
     if details:
         eff_review_contexts = (
             review_contexts
             if review_contexts is not None
-            else _collect_review_contexts(visible, repo_root=repo_root)
+            else _collect_review_contexts(
+                visible, repo_root=repo_root, federated=federated
+            )
         )
 
     for it, run_st in zip(visible, visible_run_states):
@@ -7082,11 +7748,10 @@ def render_table(
                 run_state=run_st,
                 columns=active_cols,
                 status_w=status_w,
-                review_context=(
-                    eff_review_contexts.get(it.path)
-                    if eff_review_contexts is not None
-                    else None
-                ),
+                review_context=_lookup_review_context(eff_review_contexts, it),
+                proj_w=proj_w,
+                public=public,
+                known_paths=eff_known,
             )
         )
 
@@ -7124,7 +7789,8 @@ def render_table(
         if any(it.gate_discharged for it in visible):
             lines.append(_DISCHARGED_GATE_LEGEND)
 
-    return "\n".join(lines).rstrip("\n") + "\n"
+    rendered = "\n".join(lines).rstrip("\n") + "\n"
+    return (_scrub_public_text(rendered, eff_known) or "") if public else rendered
 
 
 def render_board(
@@ -7137,20 +7803,25 @@ def render_board(
     legend: bool | None = None,
     repo_root: Path | None = None,
     order_by: Optional[str] = None,
-    id_map: Optional[Dict[str, Item]] = None,
+    id_map: Optional[Mapping[Any, Item]] = None,
     runs_mode: Optional[bool] = None,
     run_map: Optional[Dict[str, str]] = None,
     directly_named: Optional[Collection[str]] = None,
     columns: Optional[Sequence[str]] = None,
-    review_contexts: Optional[Mapping[str, Dict[str, Any]]] = None,
+    review_contexts: Optional[Mapping[Any, Dict[str, Any]]] = None,
+    *,
+    peers: Optional[Sequence[A.PeerSummary]] = None,
+    public: bool = False,
+    known_paths: Sequence[str] = (),
 ) -> str:
     """Render the attention board.
 
     When ``term`` is colored (a real TTY / FORCE_COLOR) or ``columns`` is explicitly given,
     the human view renders the columnar table (Status, Run, Type, Blocks, Priority, Readiness,
-    OQs, Exec, Valid, Date, SetID, N, ID, Deps). When color is OFF and no ``columns`` are
-    specified (piped / agent / NO_COLOR / no ``term``), it emits the stable machine-readable
-    ``- [tree] path (status){gate}`` form so agents and grep keep a fixed, parseable shape.
+    OQs, Exec, Valid, Date, SetID, N, ID, Deps; with a leading Project column in federated mode).
+    When color is OFF and no ``columns`` are specified (piped / agent / NO_COLOR / no ``term``),
+    it emits the stable machine-readable ``- [tree] path (status){gate}`` form (prefixed by
+    ``[<project>]`` in federated mode) so agents and grep keep a fixed, parseable shape.
     """
     if term is None:
         term = T.Term(color=False)
@@ -7173,13 +7844,18 @@ def render_board(
             directly_named=directly_named,
             columns=columns,
             review_contexts=review_contexts,
+            peers=peers,
+            public=public,
+            known_paths=known_paths,
         )
     runs_mode = bool(runs_mode)
     if legend is None:
         legend = colored
+    federated = (peers is not None) or any(it.project is not None for it in items)
+    eff_known = _collect_public_known_paths(repo_root, known_paths) if public else ()
 
     direct_set = set(directly_named) if directly_named else set()
-    eff_review_contexts: Optional[Mapping[str, Dict[str, Any]]] = None
+    eff_review_contexts: Optional[Mapping[Any, Dict[str, Any]]] = None
     if details:
         if review_contexts is not None:
             eff_review_contexts = review_contexts
@@ -7190,7 +7866,7 @@ def render_board(
                 if _is_item_visible(it, show_all=show_all, directly_named=direct_set)
             ]
             eff_review_contexts = _collect_review_contexts(
-                visible_for_ctx, repo_root=repo_root
+                visible_for_ctx, repo_root=repo_root, federated=federated
             )
     lines: List[str] = []
     # Match `render_json`'s `valid` and `core.drift_exit_code`: advisory `info` drift (such as
@@ -7201,8 +7877,16 @@ def render_board(
             "VIEW INVALID: contract violations must be resolved before this board is authoritative."
         )
         for d in blocking_drift:
-            lines.append(f"  ! {d.location}: {d.rule}: {d.detail}")
+            loc = _scrub_public_text(d.location, eff_known) if public else d.location
+            det = _scrub_public_text(d.detail, eff_known) if public else d.detail
+            lines.append(f"  ! {loc}: {d.rule}: {det}")
         lines.append("")
+
+    peer_hdr = _format_unavailable_peers_header(
+        peers, term=term, colored=colored, public=public, known_paths=eff_known
+    )
+    if peer_hdr:
+        lines.append(peer_hdr)
 
     if is_explicit_order(order_by):
         # Under an explicit order, emit ONE globally-ordered list instead of class-partitioned sections.
@@ -7227,16 +7911,20 @@ def render_board(
                     gate_in_header=False,
                     runs_mode=runs_mode,
                     run_state=run_st,
-                    review_context=(
-                        eff_review_contexts.get(it.path)
-                        if eff_review_contexts is not None
-                        else None
-                    ),
+                    review_context=_lookup_review_context(eff_review_contexts, it),
+                    federated=federated,
+                    public=public,
+                    known_paths=eff_known,
                 )
             )
         if legend and any(it.gate_discharged for it in visible):
             lines.append(_DISCHARGED_GATE_LEGEND)
-        return "\n".join(lines).rstrip("\n") + "\n" if lines else ""
+        rendered_ord = "\n".join(lines).rstrip("\n") + "\n" if lines else ""
+        return (
+            (_scrub_public_text(rendered_ord, eff_known) or "")
+            if public
+            else rendered_ord
+        )
 
     by_class: Dict[str, List[Item]] = {}
     for it in items:
@@ -7275,11 +7963,12 @@ def render_board(
                             gate_in_header=False,
                             runs_mode=runs_mode,
                             run_state=run_st,
-                            review_context=(
-                                eff_review_contexts.get(it.path)
-                                if eff_review_contexts is not None
-                                else None
+                            review_context=_lookup_review_context(
+                                eff_review_contexts, it
                             ),
+                            federated=federated,
+                            public=public,
+                            known_paths=eff_known,
                         )
                     )
             if hidden_in_cls > 0 and not colored:
@@ -7310,11 +7999,10 @@ def render_board(
                     gate_in_header=bool(shared_gate),
                     runs_mode=runs_mode,
                     run_state=run_st,
-                    review_context=(
-                        eff_review_contexts.get(it.path)
-                        if eff_review_contexts is not None
-                        else None
-                    ),
+                    review_context=_lookup_review_context(eff_review_contexts, it),
+                    federated=federated,
+                    public=public,
+                    known_paths=eff_known,
                 )
             )
     if colored and legend:
@@ -7323,7 +8011,12 @@ def render_board(
         )
     if legend and any(it.gate_discharged for it in visible_board_items):
         lines.append(_DISCHARGED_GATE_LEGEND)
-    return "\n".join(lines).rstrip("\n") + "\n" if lines else ""
+    rendered_board = "\n".join(lines).rstrip("\n") + "\n" if lines else ""
+    return (
+        (_scrub_public_text(rendered_board, eff_known) or "")
+        if public
+        else rendered_board
+    )
 
 
 # --------------------------------------------------------------------------------------
@@ -7413,13 +8106,27 @@ def prune_drift_to_selection(
             elif root.startswith(".agents/"):
                 tree_roots.append(".aw/records/" + root[len(".agents/") :] + "/")
 
+    def _strip_peer_prefix(loc: str) -> str:
+        if (
+            ":" in loc
+            and not loc.startswith(("/", "."))
+            and not (len(loc) >= 2 and loc[1] == ":")
+        ):
+            _peer, rest = loc.split(":", 1)
+            if rest.startswith((".aw/", ".agents/")):
+                return rest
+        return loc
+
     def _keep(d: core.Drift) -> bool:
         loc_norm = _norm_path(str(d.location))
         if loc_norm in selected_paths:
             return True
+        stripped = _strip_peer_prefix(loc_norm)
+        if stripped in selected_paths:
+            return True
         # RETAINED: a violation from a SELECTED TREE whose file produced no item (unparseable,
         # missing status, unreadable). This is the fail-closed half.
-        return any(loc_norm.startswith(r) for r in tree_roots)
+        return any(stripped.startswith(r) for r in tree_roots)
 
     return [d for d in drift if _keep(d)]
 
@@ -7532,6 +8239,11 @@ def filter_items_by_selectors(
                     continue
             if (
                 (it.id and it.id.lower() == tok_lower)
+                or (
+                    it.project
+                    and it.id
+                    and f"{it.project}/{it.id}".lower() == tok_lower
+                )
                 or (it.tree and it.tree.lower() == tok_lower)
                 or (it.attention_class and it.attention_class.lower() == tok_lower)
                 or (it.native_status and it.native_status.lower() == tok_lower)
@@ -7546,6 +8258,7 @@ def filter_items_by_selectors(
         matches = it_norm in matched_rel_paths
         if not matches:
             id_low = it.id.lower() if it.id else ""
+            qual_low = f"{it.project}/{it.id}".lower() if (it.project and it.id) else ""
             tree_low = it.tree.lower() if it.tree else ""
             cls_low = it.attention_class.lower() if it.attention_class else ""
             status_low = it.native_status.lower() if it.native_status else ""
@@ -7554,6 +8267,7 @@ def filter_items_by_selectors(
             for tok_lower in token_lowers:
                 if (
                     id_low == tok_lower
+                    or (qual_low and qual_low == tok_lower)
                     or tree_low == tok_lower
                     or cls_low == tok_lower
                     or status_low == tok_lower
@@ -8284,8 +8998,16 @@ def run(args) -> int:
         )
         parse_plan_kind_filters(getattr(args, "plan_kind", None), flag="--kind")
         parse_plan_kind_filters(getattr(args, "not_plan_kind", None), flag="--not-kind")
+        _fed_projects = parse_federation_projects(getattr(args, "projects", None))
+        _fed_mode = bool(getattr(args, "federation", False)) or (
+            _fed_projects is not None
+        )
+        if bool(getattr(args, "check_peers", False)) and not _fed_mode:
+            raise ValueError("--check-peers requires --federation or --projects")
     except ValueError as exc:
         msg = str(exc)
+        if bool(getattr(args, "public", False)):
+            msg = _scrub_public_text(msg, _collect_public_known_paths(repo_root)) or msg
         if ctx.is_agent or ctx.is_json:
             res = CommandResult(
                 command="attention",
@@ -8447,8 +9169,17 @@ def _run_with_scan_once(
         not_kind_filters = parse_plan_kind_filters(
             getattr(args, "not_plan_kind", None), flag="--not-kind"
         )
+        projects_filter = parse_federation_projects(getattr(args, "projects", None))
+        federation_flag = bool(getattr(args, "federation", False))
+        check_peers = bool(getattr(args, "check_peers", False))
+        public_mode = bool(getattr(args, "public", False))
+        federated_mode = federation_flag or (projects_filter is not None)
+        if check_peers and not federated_mode:
+            raise ValueError("--check-peers requires --federation or --projects")
     except ValueError as exc:
         msg = str(exc)
+        if bool(getattr(args, "public", False)):
+            msg = _scrub_public_text(msg, _collect_public_known_paths(repo_root)) or msg
         if ctx.is_agent or ctx.is_json:
             res = CommandResult(
                 command="attention",
@@ -8491,7 +9222,8 @@ def _run_with_scan_once(
         and (fmt_early == "json" or ctx.is_json)
     )
     use_db_first = (
-        (not check)
+        (not federated_mode)
+        and (not check)
         and (not is_unfiltered_full_json_audit)
         and (scan is _ORIGINAL_SCAN)
         and _is_metadata_v2_repo(repo_root, records_root)
@@ -8502,9 +9234,30 @@ def _run_with_scan_once(
     reclassified_research = False
     used_selector_pushdown = False
     rec_pfx_db = ""
+    local_project: Optional[str] = None
+    peers_list: Optional[List[A.PeerSummary]] = None
+    known_paths: Tuple[str, ...] = (
+        _collect_public_known_paths(repo_root) if public_mode else ()
+    )
 
     try:
-        if use_db_first:
+        if federated_mode:
+            fed_res = scan_federation(
+                repo_root,
+                projects=projects_filter,
+                type_filters=type_filters or None,
+                check_peers=check_peers,
+            )
+            local_project = fed_res.local_project
+            peers_list = list(fed_res.peers)
+            known_paths = _collect_public_known_paths(repo_root, fed_res.known_paths)
+            items = list(fed_res.items)
+            drift = list(fed_res.drift)
+            unnarrowed_items = list(items)
+            unnarrowed_drift = list(drift)
+            fact_items = unnarrowed_items
+            fact_drift = unnarrowed_drift
+        elif use_db_first:
             if selectors_arg:
                 resolved_selectors = _sel.resolve_tokens_across_types(
                     repo_root, _SELECTOR_RECORD_TYPES, selectors_arg
@@ -8596,29 +9349,57 @@ def _run_with_scan_once(
             unnarrowed_drift = list(drift)
             fact_items = unnarrowed_items
             fact_drift = unnarrowed_drift
-    except (
-        Exception
-    ) as exc:  # a could-not-run condition (missing contract symbol, etc.)
+    except ValueError as exc:
+        err_msg = (
+            _scrub_public_text(str(exc), known_paths) if public_mode else str(exc)
+        ) or str(exc)
         if ctx.is_agent or ctx.is_json:
             res = CommandResult(
                 command="attention",
                 status="cannot-run",
                 exit_code=2,
-                summary=f"could not run: {exc}",
+                summary=err_msg,
+            )
+            return get_renderer(ctx).emit(res, ctx)
+        T.Term(stream=sys.stderr, color=False).status(
+            "fail", f"aw attention: {err_msg}"
+        )
+        return EXIT_CANNOT_RUN
+    except (
+        Exception
+    ) as exc:  # a could-not-run condition (missing contract symbol, etc.)
+        err_detail = (
+            _scrub_public_text(str(exc), known_paths) if public_mode else str(exc)
+        ) or str(exc)
+        err_loc = (
+            _scrub_public_text(str(repo_root), known_paths)
+            if public_mode
+            else str(repo_root)
+        ) or "<redacted-path>"
+        if ctx.is_agent or ctx.is_json:
+            res = CommandResult(
+                command="attention",
+                status="cannot-run",
+                exit_code=2,
+                summary=f"could not run: {err_detail}",
                 diagnostics=[
                     Diagnostic(
-                        location=str(repo_root),
+                        location=err_loc,
                         rule="attention.scan_error",
-                        detail=str(exc),
+                        detail=err_detail,
                         severity="error",
                     )
                 ],
             )
             return get_renderer(ctx).emit(res, ctx)
-        sys.stderr.write(f"aw attention: could not run: {exc}\n")
+        sys.stderr.write(f"aw attention: could not run: {err_detail}\n")
         return 2
 
-    all_items_by_id = {it.id: it for it in unnarrowed_items if it.id}
+    all_items_by_id: Dict[Any, Item] = (
+        {(it.project, it.id): it for it in unnarrowed_items if it.id}
+        if federated_mode
+        else {it.id: it for it in unnarrowed_items if it.id}
+    )
 
     if not use_db_first and type_filters:
         items = [it for it in items if it.tree in type_filters]
@@ -8726,7 +9507,16 @@ def _run_with_scan_once(
             fact_drift = unnarrowed_drift
             if type_filters:
                 try:
-                    fact_items, fact_drift = scan(repo_root)
+                    if federated_mode:
+                        _full_fed = scan_federation(
+                            repo_root,
+                            projects=projects_filter,
+                            type_filters=None,
+                            check_peers=check_peers,
+                        )
+                        fact_items, fact_drift = _full_fed.items, _full_fed.drift
+                    else:
+                        fact_items, fact_drift = scan(repo_root)
                 except Exception:
                     # A scan that fails here must not break the view: fall back to the narrowed result,
                     # which can only ever UNDER-report a match. Under-reporting means the refusal does not
@@ -9004,9 +9794,17 @@ def _run_with_scan_once(
             # registrations a registry edit rather than a code change here.
             diagnostics = [
                 Diagnostic(
-                    location=d.location,
+                    location=(
+                        (_scrub_public_text(d.location, known_paths) or d.location)
+                        if public_mode
+                        else d.location
+                    ),
                     rule=d.rule,
-                    detail=d.detail,
+                    detail=(
+                        (_scrub_public_text(d.detail, known_paths) or d.detail)
+                        if public_mode
+                        else d.detail
+                    ),
                     severity=_ce.enrich_drift(d).severity or "error",
                 )
                 for d in drift
@@ -9018,6 +9816,17 @@ def _run_with_scan_once(
                     status=status,
                 )
             ]
+            check_data: Dict[str, Any] = {
+                "items": [
+                    _item_dict(it, include_project=federated_mode) for it in items
+                ],
+                "drift": [d._asdict() for d in drift],
+            }
+            if federated_mode:
+                check_data["peers"] = [p.to_dict() for p in (peers_list or ())]
+            if public_mode:
+                check_data = _scrub_public_value(check_data, known_paths)
+                summary = _scrub_public_text(summary, known_paths) or summary
             res = CommandResult(
                 command="attention",
                 status=status,
@@ -9025,16 +9834,23 @@ def _run_with_scan_once(
                 summary=summary,
                 diagnostics=diagnostics,
                 evidence=evidence,
-                data={
-                    "items": [_item_dict(it) for it in items],
-                    "drift": [d._asdict() for d in drift],
-                },
+                data=check_data,
             )
             return get_renderer(ctx).emit(res, ctx)
 
         if drift:
             for d in drift:
-                sys.stdout.write(f"{d.location}: {d.rule}: {d.detail}\n")
+                loc = (
+                    _scrub_public_text(d.location, known_paths)
+                    if public_mode
+                    else d.location
+                )
+                det = (
+                    _scrub_public_text(d.detail, known_paths)
+                    if public_mode
+                    else d.detail
+                )
+                sys.stdout.write(f"{loc}: {d.rule}: {det}\n")
             sys.stdout.write(f"aw attention --check: {summary}.\n")
         else:
             sys.stdout.write(f"aw attention --check: the view is valid. {summary}.\n")
@@ -9056,7 +9872,10 @@ def _run_with_scan_once(
                     sys.stdout.write(f"{val}\n")
         elif paths_only:
             for it in visible:
-                sys.stdout.write(f"{it.path}\n")
+                p_out = (
+                    _scrub_public_text(it.path, known_paths) if public_mode else it.path
+                )
+                sys.stdout.write(f"{p_out}\n")
         elif filenames_only:
             for it in visible:
                 name = Path(it.path).name
@@ -9067,15 +9886,24 @@ def _run_with_scan_once(
         exit_code = core.drift_exit_code(drift)
         status = "clean" if exit_code == 0 else "findings"
         summary = f"{len(items)} attention item(s)"
+        repo_loc = (
+            (_scrub_public_text(str(repo_root), known_paths) or "<redacted-path>")
+            if public_mode
+            else str(repo_root)
+        )
         # worksequence 80bup-tip78 E-08: an ordering notice must reach an AGENT too, not only the human
         # board, or `--agent -o depth` would silently absorb a cycle. Emitted as a WARNING diagnostic
         # so it is visible without affecting the exit code (which `core.drift_exit_code(drift)` above
         # has already decided from the drift set alone).
         notice_diagnostics = [
             Diagnostic(
-                location=str(repo_root),
+                location=repo_loc,
                 rule="attention.order-notice",
-                detail=notice,
+                detail=(
+                    (_scrub_public_text(notice, known_paths) or notice)
+                    if public_mode
+                    else notice
+                ),
                 severity="warning",
             )
             for notice in order_notices
@@ -9083,9 +9911,17 @@ def _run_with_scan_once(
         # 78tem-cud62 E-03: Read each drift's real severity via check_engine.enrich_drift(d).severity or "error".
         diagnostics = notice_diagnostics + [
             Diagnostic(
-                location=d.location,
+                location=(
+                    (_scrub_public_text(d.location, known_paths) or d.location)
+                    if public_mode
+                    else d.location
+                ),
                 rule=d.rule,
-                detail=d.detail,
+                detail=(
+                    (_scrub_public_text(d.detail, known_paths) or d.detail)
+                    if public_mode
+                    else d.detail
+                ),
                 severity=_ce.enrich_drift(d).severity or "error",
             )
             for d in drift
@@ -9140,18 +9976,27 @@ def _run_with_scan_once(
             _rec = _chk.read_checkup_record(repo_root)
             if _rec is not None:
                 _chk_line = _chk.format_checkup_line(_rec, repo_root=repo_root)
+                if public_mode:
+                    _chk_line = _scrub_public_text(_chk_line, known_paths) or _chk_line
                 _is_warn = _chk.is_checkup_warning(_rec, repo_root)
+                _chk_val = (
+                    _scrub_public_value(
+                        {"line": _chk_line, "record": _rec}, known_paths
+                    )
+                    if public_mode
+                    else {"line": _chk_line, "record": _rec}
+                )
                 evidence.append(
                     Evidence(
                         key="checkup",
-                        value={"line": _chk_line, "record": _rec},
+                        value=_chk_val,
                         status="warning" if _is_warn else "clean",
                     )
                 )
                 if _is_warn:
                     diagnostics.append(
                         Diagnostic(
-                            location=str(repo_root),
+                            location=repo_loc,
                             rule="attention.ci-checkup",
                             detail=_chk_line,
                             severity="warning",
@@ -9178,14 +10023,19 @@ def _run_with_scan_once(
                     meta_ctx=meta_ctx,
                     records_root=records_root,
                     state_by_rel=state_by_rel,
+                    local_project=local_project,
+                    federated=federated_mode,
                 )
                 for it in applicable_items:
-                    rc = agent_review_contexts.get(it.path)
+                    rc = _lookup_review_context(agent_review_contexts, it)
                     if rc is not None:
+                        rc_out = (
+                            _scrub_public_value(rc, known_paths) if public_mode else rc
+                        )
                         evidence.append(
                             Evidence(
                                 key="review-context",
-                                value={"id": it.id, "review_context": rc},
+                                value={"id": it.id, "review_context": rc_out},
                                 status="verified",
                             )
                         )
@@ -9197,6 +10047,16 @@ def _run_with_scan_once(
                     )
                 )
 
+        agent_data: Dict[str, Any] = {
+            "items": [_item_dict(it, include_project=federated_mode) for it in items],
+            "drift": [d._asdict() for d in drift],
+        }
+        if federated_mode:
+            agent_data["peers"] = [p.to_dict() for p in (peers_list or ())]
+        if public_mode:
+            agent_data = _scrub_public_value(agent_data, known_paths)
+            summary = _scrub_public_text(summary, known_paths) or summary
+
         res = CommandResult(
             command="attention",
             status=status,
@@ -9205,10 +10065,7 @@ def _run_with_scan_once(
             diagnostics=diagnostics,
             evidence=evidence,
             next_actions=next_actions,
-            data={
-                "items": [_item_dict(it) for it in items],
-                "drift": [d._asdict() for d in drift],
-            },
+            data=agent_data,
         )
         return get_renderer(ctx).emit(res, ctx)
 
@@ -9221,6 +10078,8 @@ def _run_with_scan_once(
                 meta_ctx=meta_ctx,
                 records_root=records_root,
                 state_by_rel=state_by_rel,
+                local_project=local_project,
+                federated=federated_mode,
             )
             if details_flag
             else None
@@ -9232,6 +10091,9 @@ def _run_with_scan_once(
                 repo_root=repo_root,
                 details=details_flag,
                 review_contexts=json_review_contexts,
+                peers=peers_list if federated_mode else None,
+                public=public_mode,
+                known_paths=known_paths,
             )
         )
     else:
@@ -9246,7 +10108,7 @@ def _run_with_scan_once(
         long = getattr(args, "long", False)
         show_all = effective_show_all
         details = getattr(args, "details", False)
-        human_review_contexts: Optional[Dict[str, Dict[str, Any]]] = None
+        human_review_contexts: Optional[Dict[Any, Dict[str, Any]]] = None
         if details:
             visible_for_ctx = [
                 it
@@ -9261,6 +10123,8 @@ def _run_with_scan_once(
                 meta_ctx=meta_ctx,
                 records_root=records_root,
                 state_by_rel=state_by_rel,
+                local_project=local_project,
+                federated=federated_mode,
             )
         show_table = bool(colored or selected_columns is not None)
         if selected_columns is not None:
@@ -9290,11 +10154,16 @@ def _run_with_scan_once(
                     run_map=run_map,
                     directly_named=directly_named,
                     review_contexts=human_review_contexts,
+                    peers=peers_list if federated_mode else None,
+                    public=public_mode,
+                    known_paths=known_paths,
                 )
             else:
                 blockers = release_blockers(items, repo_root)
-                blocker_keys = {it.path for it in blockers}
-                main_items = [it for it in items if it.path not in blocker_keys]
+                blocker_keys = {(it.project, it.path) for it in blockers}
+                main_items = [
+                    it for it in items if (it.project, it.path) not in blocker_keys
+                ]
 
                 board = render_board(
                     main_items,
@@ -9310,6 +10179,9 @@ def _run_with_scan_once(
                     run_map=run_map,
                     directly_named=directly_named,
                     review_contexts=human_review_contexts,
+                    peers=peers_list if federated_mode else None,
+                    public=public_mode,
+                    known_paths=known_paths,
                 )
                 if blockers:
                     # Name the release the blockers gate (id6 + version), not just a count, so the
@@ -9337,11 +10209,12 @@ def _run_with_scan_once(
                                 details=details,
                                 runs_mode=runs_mode,
                                 run_state=run_st,
-                                review_context=(
-                                    human_review_contexts.get(it.path)
-                                    if human_review_contexts is not None
-                                    else None
+                                review_context=_lookup_review_context(
+                                    human_review_contexts, it
                                 ),
+                                federated=federated_mode,
+                                public=public_mode,
+                                known_paths=known_paths,
                             )
                             + "\n"
                         )
@@ -9379,6 +10252,9 @@ def _run_with_scan_once(
                 directly_named=directly_named,
                 columns=selected_columns,
                 review_contexts=human_review_contexts,
+                peers=peers_list if federated_mode else None,
+                public=public_mode,
+                known_paths=known_paths,
             )
 
         total_matching = len(items)
@@ -9641,6 +10517,8 @@ def _run_with_scan_once(
             board = board.rstrip("\n") + "\n" + "\n".join(footer_lines) + "\n"
         else:
             board = board.rstrip("\n") + "\n"
+        if public_mode:
+            board = _scrub_public_text(board, known_paths) or ""
         sys.stdout.write(board)
     # a plain view still fails closed if invalid, so consumers cannot treat an invalid view as authoritative
     return core.drift_exit_code(drift)
