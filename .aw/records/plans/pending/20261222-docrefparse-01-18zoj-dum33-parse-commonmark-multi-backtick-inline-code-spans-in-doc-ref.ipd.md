@@ -1,6 +1,6 @@
 ---
 id: 18zoj-dum33
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/18zoj-dum33.jsonl; use `aw show 18zoj-dum33`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Parse CommonMark multi-backtick inline code spans in doc reference extractors

@@ -1,6 +1,6 @@
 ---
 id: 83boh-yaw73
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/83boh-yaw73.jsonl; use `aw show 83boh-yaw73`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add thorough-tier synth finalize and E2E slow tests to tests/slow_allowlist.txt

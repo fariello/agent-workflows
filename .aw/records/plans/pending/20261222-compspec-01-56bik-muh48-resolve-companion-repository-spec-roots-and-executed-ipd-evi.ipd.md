@@ -1,6 +1,6 @@
 ---
 id: 56bik-muh48
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/56bik-muh48.jsonl; use `aw show 56bik-muh48`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Resolve companion-repository spec roots and executed-IPD evidence

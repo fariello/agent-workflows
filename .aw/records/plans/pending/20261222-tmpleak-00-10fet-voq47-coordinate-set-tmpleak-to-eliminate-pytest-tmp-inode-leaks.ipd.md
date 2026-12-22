@@ -1,6 +1,6 @@
 ---
 id: 10fet-voq47
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/10fet-voq47.jsonl; use `aw show 10fet-voq47`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set tmpleak to eliminate pytest /tmp inode leaks

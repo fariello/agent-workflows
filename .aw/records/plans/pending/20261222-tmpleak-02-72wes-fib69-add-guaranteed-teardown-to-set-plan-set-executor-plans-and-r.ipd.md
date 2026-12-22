@@ -1,6 +1,6 @@
 ---
 id: 72wes-fib69
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/72wes-fib69.jsonl; use `aw show 72wes-fib69`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add guaranteed teardown to set-plan, set-executor, plans, and research tests
