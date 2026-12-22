@@ -1,6 +1,6 @@
 ---
 id: 71nib-dif59
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/71nib-dif59.jsonl; use `aw show 71nib-dif59`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Integrate federated preflight, peer gating, orchestrator retirement, and run-start report across runners
