@@ -7106,40 +7106,67 @@ def run_set_command(
     return 1 if skipped_refusals else 0
 
 
+@dataclass(frozen=True)
+class DependencyTargetResolution:
+    """Categorized federated target-resolution verdicts from ``check_engine``."""
+
+    dangling: list[tuple[str, str]]
+    ambiguous: list[tuple[str, str]]
+    undeclared_peer: list[tuple[str, str]]
+    ambiguous_peer: list[tuple[str, str]]
+    unavailable: list[tuple[str, str]]
+
+
 def resolve_dependency_edge_targets(
     repo_root: Path,
     edges: list,
-) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
-    """Resolve each parsed dependency edge's TARGET against the repository identity index.
+    *,
+    fed_index: Any = None,
+) -> DependencyTargetResolution:
+    """Resolve each parsed dependency edge's TARGET against the shared federated resolver.
 
-    Returns ``(dangling, ambiguous)``, each a list of ``(canonical_edge, detail)`` pairs in the
-    input order. An ``ok`` edge appears in neither list.
+    Returns a ``DependencyTargetResolution`` grouping non-``ok`` edges by verdict
+    (``dangling``, ``ambiguous``, ``undeclared_peer``, ``ambiguous_peer``, ``unavailable``),
+    each a list of ``(canonical_edge, detail)`` pairs in input order. An ``ok`` edge appears
+    in none of the lists.
 
-    ONE EDGE RESOLVER, DELIBERATELY THE CHECKER'S (depverb 89duq-jac70 E-01, finding F-11). This
-    delegates ENTIRELY to ``check_engine.build_dependency_index`` + ``check_engine._resolve_edge``,
-    the SAME pair ``check_engine.evaluate_ipd_dependencies`` calls, so the setter and ``aw check``
-    cannot disagree about an edge. It deliberately does NOT use ``match_selector``: that resolver
-    has no edge TYPE enforcement (``ipd_schema.ITEM_DEP_TYPE_TO_RECORD_TYPE``) and no ``ambiguous``
-    verdict, and the divergence is REAL rather than theoretical - id6 ``59reh-rip26`` is owned by one
-    ``plans`` record and two ``research`` records in this repository, so a selector-based existence
-    check and the shared evaluator can reach different conclusions about the same id6. Building on
-    ``match_selector`` would create the second authority spec 76hik-sih74 section 2.10 forbids ("All
-    surfaces call this evaluator; none reimplements it").
-
-    Pure with respect to the repository: reads only, writes nothing.
+    ONE EDGE RESOLVER, DELIBERATELY THE CHECKER'S (depverb 89duq-jac70 E-01; Set awfed Order 03
+    88nir-mam44). Delegates ENTIRELY to ``check_engine.build_federated_dependency_index`` +
+    ``check_engine._resolve_federated_edge``, the SAME pair ``check_engine.evaluate_ipd_dependencies``
+    calls, so the setter, linter, pre-commit gate, and ``aw check`` cannot disagree (spec
+    76hik-sih74 section 2.10). Pure with respect to the repository: reads only, writes nothing.
     """
     from agent_workflows import check_engine as _ce
 
-    index = _ce.build_dependency_index(Path(repo_root))
+    idx = (
+        fed_index
+        if fed_index is not None
+        else _ce.build_federated_dependency_index(Path(repo_root))
+    )
     dangling: list[tuple[str, str]] = []
     ambiguous: list[tuple[str, str]] = []
+    undeclared_peer: list[tuple[str, str]] = []
+    ambiguous_peer: list[tuple[str, str]] = []
+    unavailable: list[tuple[str, str]] = []
     for edge in edges:
-        verdict, detail = _ce._resolve_edge(edge, index)
+        verdict, detail = _ce._resolve_federated_edge(edge, idx)
         if verdict == "dangling":
             dangling.append((edge.canonical(), detail or ""))
         elif verdict == "ambiguous":
             ambiguous.append((edge.canonical(), detail or ""))
-    return dangling, ambiguous
+        elif verdict == "undeclared-peer":
+            undeclared_peer.append((edge.canonical(), detail or ""))
+        elif verdict == "ambiguous-peer":
+            ambiguous_peer.append((edge.canonical(), detail or ""))
+        elif verdict == "unavailable":
+            unavailable.append((edge.canonical(), detail or ""))
+    return DependencyTargetResolution(
+        dangling=dangling,
+        ambiguous=ambiguous,
+        undeclared_peer=undeclared_peer,
+        ambiguous_peer=ambiguous_peer,
+        unavailable=unavailable,
+    )
 
 
 def run_dependencies_set_command(
@@ -7147,25 +7174,21 @@ def run_dependencies_set_command(
     repo_root: Path | None = None,
     term: Term | None = None,
 ) -> int:
-    """`aw ipd dependencies set <selector> <edge...>` (ipddeps Order 90sut-kay64 E-03).
+    """`aw ipd dependencies set <selector> <edge...>` (ipddeps Order 90sut-kay64 E-03; awfed Order 03).
 
     Sets a plan's machine-readable, id6-grounded cross-IPD ``Item-Dependencies`` field. Reuses the
     SAME hoisted, status-branch-independent write as ``aw ipd set --from-backlog`` by driving a
     same-status (no-op) transition through ``run_set_command`` while carrying the canonicalized
-    value in ``args.item_dependencies``; persistence-on-no-op is thus inherited, not reimplemented.
-    Validates + canonicalizes the edges via ``ipd_schema.canonical_item_dependencies`` BEFORE any
-    write, so a malformed statement is rejected non-zero and nothing is written. A history receipt
-    is appended by ``apply_status_change`` (like every other setter). This is a DIFFERENT field
-    from the intra-plan ``Depends on:`` E-item ordering; the two namespaces never collide.
-
-    EXISTENCE IS CHECKED PRE-WRITE TOO, NOT ONLY GRAMMAR (depverb 89duq-jac70 E-01/E-02). Every target is
-    resolved through ``resolve_dependency_edge_targets`` (the checker's own resolver) at the SAME
-    point the grammar is validated, so a typo is refused before anything is written rather than
-    surfacing later from ``aw check``. ``--allow-dangling`` admits a DELIBERATE forward reference
-    (authoring a Set parent-first, naming a child that does not exist yet) and names every target it
-    admits; it deliberately does NOT admit an ``ambiguous`` target, because an id6 owned by two
-    artifacts cannot become unambiguous by waiting.
+    value in ``args.item_dependencies``. Validates grammar and resolves every target through the
+    shared federated evaluator in ``check_engine`` BEFORE any write:
+    - Self-qualified edges are normalized to unqualified form with an info notice, deduplicated,
+      and re-sorted canonically (D9).
+    - ``undeclared-peer``, ``ambiguous-peer``, and ``ambiguous`` targets are refused unconditionally
+      (exit 2) even when ``--allow-dangling`` is passed (R4.5, D1, D5).
+    - ``unavailable`` peers and ``dangling`` targets are refused by default (exit 2) and admitted
+      only with ``--allow-dangling`` plus a loud warning (R4.5).
     """
+    from agent_workflows import check_engine as _ce
     from agent_workflows import ipd_schema as _schema
     from agent_workflows.project_context import resolve_verb_repo_root
 
@@ -7187,28 +7210,79 @@ def run_dependencies_set_command(
     # `-` / empty / `none` clears to the explicit `none`; `unresolved` is preserved as the sentinel.
     if raw_value in ("", "-", _schema.ITEM_DEPENDENCIES_NONE):
         canonical_value: str = _schema.ITEM_DEPENDENCIES_NONE
+    elif raw_value == _schema.ITEM_DEPENDENCIES_UNRESOLVED:
+        canonical_value = _schema.ITEM_DEPENDENCIES_UNRESOLVED
     else:
-        canonical_value_opt, err = _schema.canonical_item_dependencies(raw_value)
-        if err is not None or canonical_value_opt is None:
+        parsed_edges, _ready, err = _schema.parse_item_dependencies(raw_value)
+        if err is not None:
             term.status(
                 "fail",
                 f"aw ipd dependencies set: invalid Item-Dependencies value: {err}. "
                 "Refusing before making changes.",
             )
             return 2
-        canonical_value = canonical_value_opt
 
-        # EXISTENCE, at the same pre-write seam as the grammar (depverb 89duq-jac70 E-01). The grammar
-        # check above proves the token is WELL FORMED; this proves the target is REAL. Both refuse
-        # with the same established "Refusing before making changes." contract, so a typo can never
-        # be persisted and then reported later by a different surface.
-        parsed_edges, _ready, _perr = _schema.parse_item_dependencies(canonical_value)
-        dangling, ambiguous = resolve_dependency_edge_targets(repo_root, parsed_edges)
-        # AMBIGUOUS IS REFUSED UNCONDITIONALLY, and `--allow-dangling` does not reach it: unlike a
-        # forward reference, an id6 owned by two artifacts of the target type can never become valid
-        # by the target being authored later, so admitting it would write an unresolvable edge.
-        if ambiguous:
-            for _canon, detail in ambiguous:
+        fed_index = _ce.build_federated_dependency_index(repo_root)
+        # D9: normalize self-qualified edges before resolving and writing, deduplicating any
+        # duplicate introduced by normalization and re-sorting canonically.
+        normalized_edges: list[_schema.ItemDependency] = []
+        seen_canon: set[str] = set()
+        for edge in parsed_edges:
+            norm = _schema.normalize_self_qualified(edge, fed_index.local_project)
+            if norm != edge:
+                term.status(
+                    "info",
+                    f"aw ipd dependencies set: normalized self-qualified edge "
+                    f"{edge.canonical()} to {norm.canonical()} "
+                    f"(local project {fed_index.local_project!r}).",
+                )
+            ctok = norm.canonical()
+            if ctok not in seen_canon:
+                seen_canon.add(ctok)
+                normalized_edges.append(norm)
+        normalized_edges.sort(key=lambda e: e._sort_key())
+        canonical_value = (
+            ", ".join(e.canonical() for e in normalized_edges)
+            if normalized_edges
+            else _schema.ITEM_DEPENDENCIES_NONE
+        )
+
+        # EXISTENCE & FEDERATION VERDICTS via the shared check_engine evaluator.
+        resolution = resolve_dependency_edge_targets(
+            repo_root, normalized_edges, fed_index=fed_index
+        )
+        # UNCONDITIONAL REFUSALS: undeclared-peer, ambiguous-peer, and ambiguous targets cannot be
+        # admitted with --allow-dangling (R4.5, D1, D5).
+        unconditional_fail = False
+        if resolution.undeclared_peer:
+            unconditional_fail = True
+            for _canon, detail in resolution.undeclared_peer:
+                term.status(
+                    "fail",
+                    f"aw ipd dependencies set: undeclared peer in Item-Dependencies: {detail}. "
+                    "Refusing before making changes.",
+                )
+            term.status(
+                "info",
+                "An undeclared peer cannot be admitted with --allow-dangling; declare it in "
+                "tracked federation.peers via `aw config set federation.peers ...` first.",
+            )
+        if resolution.ambiguous_peer:
+            unconditional_fail = True
+            for _canon, detail in resolution.ambiguous_peer:
+                term.status(
+                    "fail",
+                    f"aw ipd dependencies set: ambiguous peer in Item-Dependencies: {detail}. "
+                    "Refusing before making changes.",
+                )
+            term.status(
+                "info",
+                "An ambiguous peer cannot be admitted with --allow-dangling; pin one checkout "
+                "in .aw/config/local.json under federation.paths.<name>.",
+            )
+        if resolution.ambiguous:
+            unconditional_fail = True
+            for _canon, detail in resolution.ambiguous:
                 term.status(
                     "fail",
                     f"aw ipd dependencies set: ambiguous Item-Dependencies target: {detail}. "
@@ -7219,12 +7293,40 @@ def run_dependencies_set_command(
                 "An ambiguous target cannot be admitted with --allow-dangling; repair the "
                 "duplicate stable identity instead.",
             )
+        if unconditional_fail:
             return 2
-        if dangling:
-            if getattr(args, "allow_dangling", False):
-                # LOUD, not silent: name every admitted target so the deferral is visible in the
-                # transcript, and say that the repository gate still reports it.
-                for canon, detail in dangling:
+
+        allow_dangling = bool(getattr(args, "allow_dangling", False))
+        conditional_fail = False
+        if resolution.unavailable:
+            if allow_dangling:
+                for canon, detail in resolution.unavailable:
+                    term.status(
+                        "warn",
+                        f"aw ipd dependencies set: accepting UNAVAILABLE peer target {canon} "
+                        f"(--allow-dangling, {_schema.RULE_IPD_DEP_PEER_UNAVAILABLE}): {detail}",
+                    )
+                term.status(
+                    "info",
+                    f"`aw check` reports an unavailable peer as a warning "
+                    f"({_schema.RULE_IPD_DEP_PEER_UNAVAILABLE}, or error under --require-peers).",
+                )
+            else:
+                conditional_fail = True
+                for _canon, detail in resolution.unavailable:
+                    term.status(
+                        "fail",
+                        f"aw ipd dependencies set: unavailable peer in Item-Dependencies: {detail}. "
+                        "Refusing before making changes.",
+                    )
+                term.status(
+                    "info",
+                    "Pass --allow-dangling to record an edge to a declared peer that is not "
+                    "currently available on this machine.",
+                )
+        if resolution.dangling:
+            if allow_dangling:
+                for canon, detail in resolution.dangling:
                     term.status(
                         "warn",
                         f"aw ipd dependencies set: accepting DANGLING target {canon} "
@@ -7236,7 +7338,8 @@ def run_dependencies_set_command(
                     f"({_schema.RULE_IPD_DEP_DANGLING}); resolve it before the plan advances.",
                 )
             else:
-                for _canon, detail in dangling:
+                conditional_fail = True
+                for _canon, detail in resolution.dangling:
                     term.status(
                         "fail",
                         f"aw ipd dependencies set: dangling Item-Dependencies target: {detail}. "
@@ -7247,7 +7350,8 @@ def run_dependencies_set_command(
                     "Pass --allow-dangling to record a deliberate forward reference to a target "
                     "that does not exist yet.",
                 )
-                return 2
+        if conditional_fail:
+            return 2
 
     # Resolve the plan(s) to read each one's CURRENT status (the setter performs a no-op transition).
     all_records = inventory_all_artifacts(repo_root)
@@ -7366,6 +7470,7 @@ def run_dependencies_remove_command(
       the parser treats that as the not-ready sentinel, so writing it would flip the plan not-ready
       as a side effect of dropping one edge.
     """
+    from agent_workflows import check_engine as _ce
     from agent_workflows import ipd_schema as _schema
     from agent_workflows.project_context import resolve_verb_repo_root
 
@@ -7407,7 +7512,14 @@ def run_dependencies_remove_command(
             "Refusing before making changes.",
         )
         return 2
-    wanted = [e.canonical() for e in requested]
+    local_project, _declared_peers = _ce._read_local_federation_policy(repo_root)
+    wanted: list[str] = []
+    seen_wanted: set[str] = set()
+    for e in requested:
+        norm_tok = _schema.normalize_self_qualified(e, local_project).canonical()
+        if norm_tok not in seen_wanted:
+            seen_wanted.add(norm_tok)
+            wanted.append(norm_tok)
 
     all_records = inventory_all_artifacts(repo_root)
     matches = match_selector(selector, all_records, repo_root, scoped_type="plans")
@@ -7443,8 +7555,15 @@ def run_dependencies_remove_command(
             )
             rc_final = 2
             continue
-        present = [e.canonical() for e in current_edges]
-        absent = [c for c in wanted if c not in present]
+        present_pairs = [
+            (
+                e.canonical(),
+                _schema.normalize_self_qualified(e, local_project).canonical(),
+            )
+            for e in current_edges
+        ]
+        present_norm_set = {norm for _orig, norm in present_pairs}
+        absent = [c for c in wanted if c not in present_norm_set]
         if absent:
             names = ", ".join(absent)
             if if_present:
@@ -7461,8 +7580,8 @@ def run_dependencies_remove_command(
                 )
                 rc_final = 2
                 continue
-        remaining = [c for c in present if c not in wanted]
-        if remaining == present:
+        remaining = [orig for orig, norm in present_pairs if norm not in wanted]
+        if len(remaining) == len(present_pairs):
             # Nothing to write for this plan (every requested edge was absent under --if-present):
             # a clean no-op, which is what makes repeated removal idempotent rather than a
             # partial write.

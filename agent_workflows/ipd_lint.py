@@ -2938,6 +2938,9 @@ def check_plan_work_kind(
 _DEP_BLOCKING_CHECKPOINTS = frozenset(
     ("review-finalize", "pre-execution", "pre-transition")
 )
+_DEP_FEDERATED_CHECKPOINTS = frozenset(
+    ("author", "review-finalize", "pre-execution", "pre-transition")
+)
 
 
 def check_item_dependencies(
@@ -3790,6 +3793,7 @@ def lint_file(
     suppress_s408: bool = False,
     membership: Optional[Any] = None,
     membership_cache: Optional[Dict[str, Any]] = None,
+    require_peers: bool = False,
 ) -> LintResult:
     text = path.read_text(encoding="utf-8")
     from agent_workflows import artifact_meta as _meta
@@ -3805,6 +3809,7 @@ def lint_file(
             suppress_s408=suppress_s408,
             membership=membership,
             membership_cache=membership_cache,
+            require_peers=require_peers,
         )
 
 
@@ -3818,6 +3823,7 @@ def _lint_file_impl(
     suppress_s408: bool = False,
     membership: Optional[Any] = None,
     membership_cache: Optional[Dict[str, Any]] = None,
+    require_peers: bool = False,
 ) -> LintResult:
     # Parse ONCE and share the parse with the pure linter below, so the repo-aware checks that follow
     # consume the already-parsed document instead of re-parsing the same text.
@@ -3899,43 +3905,71 @@ def _lint_file_impl(
         _history_loader=_load_tracked_history if tracked_state is not None else None,
         excluded_paths=quick_excluded,
     )
-    # ipddeps 75zec-yag10 (spec 2.9-2.11): RESOLUTION-level Item-Dependencies checks (dangling / ambiguous
-    # / cycle) need the repo, so they run HERE (lint_file has the path -> repo_root) via the ONE
-    # shared check_engine evaluator, only at the blocking phases (author stays pure/advisory). They
-    # are merged into the LintResult so a dangling/cyclic statement blocks at review-readiness+.
-    if checkpoint in _DEP_BLOCKING_CHECKPOINTS and result.disposition in (
+    # ipddeps 75zec-yag10 (spec 2.9-2.11) & Set awfed Order 03 (88nir-mam44): RESOLUTION-level
+    # Item-Dependencies checks run HERE via the ONE shared check_engine evaluator. Local
+    # dangling/ambiguous/cycle/retired-target/missing stay gated to _DEP_BLOCKING_CHECKPOINTS so
+    # `--phase author` draft behavior is unchanged, while federated peer verdicts
+    # (undeclared-peer, ambiguous-peer, peer-unavailable, self-qualified) run across all
+    # non-terminal checkpoints (including `author`) whenever the statement carries a qualifier.
+    if checkpoint in _DEP_FEDERATED_CHECKPOINTS and result.disposition in (
         S.DISPOSITION_CONFORMING,
         S.DISPOSITION_ERROR,
     ):
-        try:
-            from agent_workflows import check_engine as _ce
+        is_blocking_phase = checkpoint in _DEP_BLOCKING_CHECKPOINTS
+        raw_dep_for_fed = _read_formatted_state_meta(
+            tracked_state,
+            "item_dependencies",
+            doc,
+            S.META_ITEM_DEPENDENCIES,
+        )
+        should_eval_deps = is_blocking_phase or (
+            raw_dep_for_fed is not None and "/" in raw_dep_for_fed
+        )
+        if should_eval_deps:
+            try:
+                from agent_workflows import check_engine as _ce
 
-            repo_root = _plan_repo_root(path)
-            resolution_rules = {
-                S.RULE_IPD_DEP_DANGLING,
-                S.RULE_IPD_DEP_AMBIGUOUS,
-                S.RULE_IPD_DEP_CYCLE,
-                S.RULE_IPD_DEP_RETIRED_TARGET,
-                # MISSING is cutover-gated in the evaluator (post-cutover plans only), so it is applied
-                # here (repo-aware) rather than in the pure lint_text; pre-cutover/no-cutover plans
-                # are grandfathered and never blocked.
-                S.RULE_IPD_DEP_MISSING,
-            }
-            extra = [
-                Diagnostic(0, 0, d.rule, d.detail)
+                repo_root = _plan_repo_root(path)
+                local_blocking_rules = {
+                    S.RULE_IPD_DEP_DANGLING,
+                    S.RULE_IPD_DEP_AMBIGUOUS,
+                    S.RULE_IPD_DEP_CYCLE,
+                    S.RULE_IPD_DEP_RETIRED_TARGET,
+                    S.RULE_IPD_DEP_MISSING,
+                }
+                fed_blocking_rules = {
+                    S.RULE_IPD_DEP_UNDECLARED_PEER,
+                    S.RULE_IPD_DEP_AMBIGUOUS_PEER,
+                }
+                extra_blocking: List[Diagnostic] = []
+                extra_advisory: List[Diagnostic] = []
                 for d in _ce.evaluate_ipd_dependencies(
-                    repo_root, phase=checkpoint, plans=[(path, text)]
-                )
-                if d.rule in resolution_rules
-            ]
-            if extra:
-                merged = list(result.diagnostics) + extra
-                result = LintResult(
-                    S.DISPOSITION_ERROR, merged, list(result.advisories)
-                )
-        except Exception:
-            # Resolution is best-effort; a repo-scan failure never masks the pure lint result.
-            pass
+                    repo_root,
+                    phase=checkpoint,
+                    plans=[(path, text)],
+                    require_peers=require_peers,
+                ):
+                    if d.rule in fed_blocking_rules:
+                        extra_blocking.append(Diagnostic(0, 0, d.rule, d.detail))
+                    elif d.rule == S.RULE_IPD_DEP_PEER_UNAVAILABLE:
+                        if require_peers or d.severity == "error":
+                            extra_blocking.append(Diagnostic(0, 0, d.rule, d.detail))
+                        else:
+                            extra_advisory.append(Diagnostic(0, 0, d.rule, d.detail))
+                    elif d.rule == S.RULE_IPD_DEP_SELF_QUALIFIED:
+                        extra_advisory.append(Diagnostic(0, 0, d.rule, d.detail))
+                    elif is_blocking_phase and d.rule in local_blocking_rules:
+                        extra_blocking.append(Diagnostic(0, 0, d.rule, d.detail))
+                if extra_blocking or extra_advisory:
+                    merged_diags = list(result.diagnostics) + extra_blocking
+                    merged_advs = list(result.advisories) + extra_advisory
+                    new_disp = (
+                        S.DISPOSITION_ERROR if extra_blocking else result.disposition
+                    )
+                    result = LintResult(new_disp, merged_diags, merged_advs)
+            except Exception:
+                # Resolution is best-effort; a repo-scan failure never masks the pure lint result.
+                pass
     result = _apply_legacy_format(path, result, checkpoint, doc)
     result = _merge_review_escalation(path, result, text, checkpoint, doc)
     result = _merge_durable_carrier(path, result, text, checkpoint, doc)
@@ -4510,7 +4544,14 @@ BOUNDARY_TEXT = (
 # reaches `diagnostics`), and the `--agent`/`--json` paths already emit every advisory unconditionally
 # with `severity: "info"`, so they need no change and must not gain one.
 _ALWAYS_VISIBLE_ADVISORY_CODES = frozenset(
-    (C_CITATION_ANCHOR, C_PROSE_DASH, C_FOLLOWABLE, C_QUICK_PIPELINE_FALLBACK)
+    (
+        C_CITATION_ANCHOR,
+        C_PROSE_DASH,
+        C_FOLLOWABLE,
+        C_QUICK_PIPELINE_FALLBACK,
+        S.RULE_IPD_DEP_PEER_UNAVAILABLE,
+        S.RULE_IPD_DEP_SELF_QUALIFIED,
+    )
 )
 
 
@@ -4608,6 +4649,7 @@ def run_lint(args: argparse.Namespace) -> int:
     legacy = getattr(args, "legacy", False)
     detail = getattr(args, "detail", False) or getattr(args, "long", False)
     citation_anchors = getattr(args, "citation_anchors", False)
+    require_peers = bool(getattr(args, "require_peers", False))
     term = Term(color=False if getattr(args, "no_color", False) else None)
 
     def _format_lint_line(path: Path, disp: str, has_advisories: bool = False) -> str:
@@ -4815,6 +4857,7 @@ def run_lint(args: argparse.Namespace) -> int:
                         legacy=legacy,
                         citation_anchors=citation_anchors,
                         membership_cache=membership_cache,
+                        require_peers=require_peers,
                     )
                     diags, disp = _with_name_check(res, f, legacy)
                     counts[disp] = counts.get(disp, 0) + 1
@@ -4952,6 +4995,7 @@ def run_lint(args: argparse.Namespace) -> int:
                     legacy=legacy,
                     citation_anchors=citation_anchors,
                     membership_cache=membership_cache,
+                    require_peers=require_peers,
                 )
                 diags, disp = _with_name_check(res, path, legacy)
                 if disp == S.DISPOSITION_ERROR:

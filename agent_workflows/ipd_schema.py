@@ -27,14 +27,17 @@ from __future__ import annotations
 import datetime
 import re
 from typing import (
+    TYPE_CHECKING,
     Any,
     Dict,
     FrozenSet,
     List,
+    Mapping,
     NamedTuple,
     Optional,
     Sequence,
     Tuple,
+    TypeVar,
     Union,
 )
 
@@ -42,6 +45,10 @@ from agent_workflows import artifact_core as _core
 from agent_workflows import backlog as _backlog
 from agent_workflows import lifecycle_dirs as _LD
 from agent_workflows import plans as _plans
+from agent_workflows import project_schema as _project_schema
+
+if TYPE_CHECKING:
+    from agent_workflows.federation import QualifiedId
 
 # --------------------------------------------------------------------------------------
 # Plan kinds
@@ -1235,38 +1242,219 @@ _ITEM_DEP_STATE_STATUSES: Dict[str, FrozenSet[str]] = {
     # (GUIDING_PRINCIPLES P8) and a future status addition cannot silently desync this gate.
     "backlog": _backlog.STATUSES,
 }
-# Kind rank for canonical ordering: executed < exists < state, then type, then status, then id6.
+# Kind rank for canonical ordering: executed < exists < state, then type, then status, then project, then id6.
 _ITEM_DEP_KIND_RANK: Dict[str, int] = {"executed": 0, "exists": 1, "state": 2}
+# Matches artifact_naming._LEGACY_KEBAB_SETID_RE so both mnemonic and legacy/singleton setids parse
+# while rejecting path traversal, uppercase, whitespace, and trailing newlines (OQ-02 Option 1).
+_ITEM_DEP_SETID_RE = re.compile(r"\A[a-z0-9]+(?:-[a-z0-9]+)*\Z", re.ASCII)
 
 
 class ItemDependency(NamedTuple):
-    """One parsed cross-IPD dependency edge.
+    """One parsed cross-IPD dependency edge (R4.1, OQ-02 Option 1).
 
     ``kind`` is ``executed`` | ``exists`` | ``state``. ``target_type`` is the artifact type
-    (``ipd``/``spec``/``backlog``; always ``ipd`` for an ``executed`` edge). ``status`` is the
-    required status for a ``state`` edge (else None). ``id6`` is the target's stable handle.
+    (``ipd``/``spec``/``backlog``; always ``ipd`` for an artifact ``executed`` edge) or ``"set"``
+    for a Set target (``executed:[<name>/]set/<setid>``, ``exists:set:[<name>/]set/<setid>``).
+    ``status`` is the required status for a ``state`` edge (else None). ``id6`` is the target's
+    stable artifact ID, or the ``<setid>`` when ``target_type == "set"``. ``project`` is the
+    optional federation project qualifier (``None`` for local targets).
     """
 
     kind: str
     target_type: str
     status: Optional[str]
     id6: str
+    project: Optional[str] = None
+
+    @property
+    def is_set_target(self) -> bool:
+        """True when this edge targets a Set rather than an individual artifact."""
+        return self.target_type == "set"
+
+    @property
+    def set_id(self) -> Optional[str]:
+        """Return the target Set ID when ``is_set_target`` is True, else None."""
+        return self.id6 if self.target_type == "set" else None
 
     def canonical(self) -> str:
         """Render this edge back to its canonical token form."""
+        if self.is_set_target:
+            target = (
+                "{0}/set/{1}".format(self.project, self.id6)
+                if self.project
+                else "set/{0}".format(self.id6)
+            )
+        else:
+            target = (
+                "{0}/{1}".format(self.project, self.id6) if self.project else self.id6
+            )
         if self.kind == "executed":
-            return "executed:{0}".format(self.id6)
+            return "executed:{0}".format(target)
         if self.kind == "exists":
-            return "exists:{0}:{1}".format(self.target_type, self.id6)
-        return "state:{0}:{1}:{2}".format(self.target_type, self.status, self.id6)
+            return "exists:{0}:{1}".format(self.target_type, target)
+        return "state:{0}:{1}:{2}".format(self.target_type, self.status, target)
 
-    def _sort_key(self) -> Tuple[int, str, str, str]:
+    def _sort_key(self) -> Tuple[int, str, str, str, str]:
         return (
             _ITEM_DEP_KIND_RANK.get(self.kind, 99),
             self.target_type,
             self.status or "",
+            self.project or "",
             self.id6,
         )
+
+
+def normalize_self_qualified(
+    edge: ItemDependency, local_project: Optional[str]
+) -> ItemDependency:
+    """Normalize a self-qualified edge to its unqualified local form (D9).
+
+    When ``edge.project`` matches ``local_project`` (a non-empty federation name), returns a
+    copy of ``edge`` with ``project=None``. Otherwise returns ``edge`` unchanged. Pure.
+    """
+    if local_project and edge.project is not None and edge.project == local_project:
+        return edge._replace(project=None)
+    return edge
+
+
+def _parse_item_dependency_target(
+    raw_target: str,
+    *,
+    kind: str,
+    tok: str,
+    allow_set: bool,
+    require_set: bool,
+) -> Tuple[Optional[str], Optional[str], bool, Optional[str]]:
+    """Parse an edge target into ``(project, target_id, is_set, error)``. Pure.
+
+    Recognizes:
+      * ``<id6>`` (local artifact)
+      * ``<name>/<id6>`` (qualified artifact)
+      * ``set/<setid>`` (local Set target, when ``allow_set=True``)
+      * ``<name>/set/<setid>`` (qualified Set target, when ``allow_set=True``)
+    """
+    if not raw_target:
+        return None, None, False, "{0} target is empty in {1!r}".format(kind, tok)
+    if "/" not in raw_target:
+        if require_set:
+            return (
+                None,
+                None,
+                False,
+                "exists:set target {0!r} must be 'set/<setid>' or '<name>/set/<setid>' "
+                "in {1!r}".format(raw_target, tok),
+            )
+        if not _core.is_valid_artifact_id(raw_target):
+            return (
+                None,
+                None,
+                False,
+                "{0} target {1!r} is not a legacy 6-char base36 id or a "
+                "MNCuVCu-CuVCuMN id".format(kind, raw_target),
+            )
+        return None, raw_target, False, None
+
+    segs = raw_target.split("/")
+    if any(not s for s in segs):
+        return (
+            None,
+            None,
+            False,
+            "malformed {0} target {1!r} (empty slash segment) in {2!r}".format(
+                kind, raw_target, tok
+            ),
+        )
+    if len(segs) == 2:
+        first, second = segs
+        if first == "set":
+            if not allow_set:
+                return (
+                    None,
+                    None,
+                    False,
+                    "Set target {0!r} is not valid for this edge type in {1!r}".format(
+                        raw_target, tok
+                    ),
+                )
+            if not _ITEM_DEP_SETID_RE.match(second):
+                return (
+                    None,
+                    None,
+                    False,
+                    "invalid Set id {0!r} in {1!r} (must be lowercase ASCII "
+                    "alphanumeric/kebab)".format(second, tok),
+                )
+            return None, second, True, None
+        if require_set:
+            return (
+                None,
+                None,
+                False,
+                "exists:set target {0!r} must be 'set/<setid>' or '<name>/set/<setid>' "
+                "in {1!r}".format(raw_target, tok),
+            )
+        if not _project_schema.validate_federation_name(first):
+            return (
+                None,
+                None,
+                False,
+                "invalid project qualifier {0!r} in {1!r} (must be lowercase ASCII "
+                "kebab-case)".format(first, tok),
+            )
+        if not _core.is_valid_artifact_id(second):
+            return (
+                None,
+                None,
+                False,
+                "{0} target {1!r} is not a legacy 6-char base36 id or a "
+                "MNCuVCu-CuVCuMN id".format(kind, second),
+            )
+        return first, second, False, None
+    if len(segs) == 3:
+        project, mid, setid = segs
+        if mid != "set":
+            return (
+                None,
+                None,
+                False,
+                "malformed {0} target {1!r} (expected '<name>/set/<setid>') in {2!r}".format(
+                    kind, raw_target, tok
+                ),
+            )
+        if not allow_set:
+            return (
+                None,
+                None,
+                False,
+                "Set target {0!r} is not valid for this edge type in {1!r}".format(
+                    raw_target, tok
+                ),
+            )
+        if not _project_schema.validate_federation_name(project):
+            return (
+                None,
+                None,
+                False,
+                "invalid project qualifier {0!r} in {1!r} (must be lowercase ASCII "
+                "kebab-case)".format(project, tok),
+            )
+        if not _ITEM_DEP_SETID_RE.match(setid):
+            return (
+                None,
+                None,
+                False,
+                "invalid Set id {0!r} in {1!r} (must be lowercase ASCII "
+                "alphanumeric/kebab)".format(setid, tok),
+            )
+        return project, setid, True, None
+    return (
+        None,
+        None,
+        False,
+        "malformed {0} target {1!r} (too many '/' segments) in {2!r}".format(
+            kind, raw_target, tok
+        ),
+    )
 
 
 def _parse_item_dependency_edge(
@@ -1277,39 +1465,72 @@ def _parse_item_dependency_edge(
     kind = parts[0]
     if kind == "executed":
         if len(parts) != 2:
-            return None, "executed edge must be 'executed:<id6>' in {0!r}".format(tok)
-        id6 = parts[1]
-        if not _core.is_valid_artifact_id(id6):
             return (
                 None,
-                "executed target {0!r} is not a legacy 6-char base36 id or a "
-                "MNCuVCu-CuVCuMN id".format(id6),
+                "executed edge must be 'executed:[<name>/]<id6>' or "
+                "'executed:[<name>/]set/<setid>' in {0!r}".format(tok),
             )
-        return ItemDependency("executed", "ipd", None, id6), None
+        project, target_id, is_set, err = _parse_item_dependency_target(
+            parts[1],
+            kind="executed",
+            tok=tok,
+            allow_set=True,
+            require_set=False,
+        )
+        if err is not None or target_id is None:
+            return None, err
+        ttype = "set" if is_set else "ipd"
+        return ItemDependency("executed", ttype, None, target_id, project), None
     if kind == "exists":
         if len(parts) != 3:
-            return None, "exists edge must be 'exists:<type>:<id6>' in {0!r}".format(
-                tok
-            )
-        target_type, id6 = parts[1], parts[2]
-        if target_type not in ITEM_DEP_TYPES:
-            return None, "exists edge type {0!r} must be one of {1} in {2!r}".format(
-                target_type, list(ITEM_DEP_TYPES), tok
-            )
-        if not _core.is_valid_artifact_id(id6):
             return (
                 None,
-                "exists target {0!r} is not a legacy 6-char base36 id or a "
-                "MNCuVCu-CuVCuMN id".format(id6),
+                "exists edge must be 'exists:<type>:[<name>/]<id6>' or "
+                "'exists:set:[<name>/]set/<setid>' in {0!r}".format(tok),
             )
-        return ItemDependency("exists", target_type, None, id6), None
+        target_type, raw_target = parts[1], parts[2]
+        if target_type == "set":
+            project, target_id, _is_set, err = _parse_item_dependency_target(
+                raw_target,
+                kind="exists",
+                tok=tok,
+                allow_set=True,
+                require_set=True,
+            )
+            if err is not None or target_id is None:
+                return None, err
+            return ItemDependency("exists", "set", None, target_id, project), None
+        if target_type not in ITEM_DEP_TYPES:
+            return None, "exists edge type {0!r} must be one of {1} in {2!r}".format(
+                target_type, list(ITEM_DEP_TYPES) + ["set"], tok
+            )
+        project, target_id, _is_set, err = _parse_item_dependency_target(
+            raw_target,
+            kind="exists",
+            tok=tok,
+            allow_set=False,
+            require_set=False,
+        )
+        if err is not None or target_id is None:
+            return None, err
+        return ItemDependency("exists", target_type, None, target_id, project), None
     if kind == "state":
         if len(parts) != 4:
             return (
                 None,
-                "state edge must be 'state:<type>:<status>:<id6>' in {0!r}".format(tok),
+                "state edge must be 'state:<type>:<status>:[<name>/]<id6>' in {0!r}".format(
+                    tok
+                ),
             )
-        target_type, status, id6 = parts[1], parts[2], parts[3]
+        target_type, status, raw_target = parts[1], parts[2], parts[3]
+        if target_type == "set":
+            return (
+                None,
+                "state edge does not support 'set' targets in {0!r}; use "
+                "'executed:[<name>/]set/<setid>' or 'exists:set:[<name>/]set/<setid>'".format(
+                    tok
+                ),
+            )
         if target_type not in ITEM_DEP_TYPES:
             return None, "state edge type {0!r} must be one of {1} in {2!r}".format(
                 target_type, list(ITEM_DEP_TYPES), tok
@@ -1327,13 +1548,16 @@ def _parse_item_dependency_edge(
                     status, target_type, tok
                 ),
             )
-        if not _core.is_valid_artifact_id(id6):
-            return (
-                None,
-                "state target {0!r} is not a legacy 6-char base36 id or a "
-                "MNCuVCu-CuVCuMN id".format(id6),
-            )
-        return ItemDependency("state", target_type, status, id6), None
+        project, target_id, _is_set, err = _parse_item_dependency_target(
+            raw_target,
+            kind="state",
+            tok=tok,
+            allow_set=False,
+            require_set=False,
+        )
+        if err is not None or target_id is None:
+            return None, err
+        return ItemDependency("state", target_type, status, target_id, project), None
     if E_ID_STRICT.match(tok):
         return (
             None,
@@ -1434,6 +1658,13 @@ RULE_IPD_DEP_DANGLING = "check.ipd-dependency-dangling"
 RULE_IPD_DEP_AMBIGUOUS = "check.ipd-dependency-ambiguous"
 RULE_IPD_DEP_CYCLE = "check.ipd-dependency-cycle"
 RULE_IPD_DEP_RETIRED_TARGET = "check.ipd-dependency-retired-target"
+# Federated dependency and federation-config rule vocabulary (Set awfed Order 03, 88nir-mam44).
+RULE_IPD_DEP_UNDECLARED_PEER = "check.ipd-dependency-undeclared-peer"
+RULE_IPD_DEP_PEER_UNAVAILABLE = "check.ipd-dependency-peer-unavailable"
+RULE_IPD_DEP_AMBIGUOUS_PEER = "check.ipd-dependency-ambiguous-peer"
+RULE_IPD_DEP_SELF_QUALIFIED = "check.ipd-dependency-self-qualified"
+RULE_FEDERATION_INVALID_CONFIG = "check.federation-invalid-config"
+RULE_FEDERATION_UNSUPPORTED_BACKEND = "check.federation-unsupported-backend"
 
 # The type token used in an edge maps to the artifact record_type used by the resolver.
 ITEM_DEP_TYPE_TO_RECORD_TYPE: Dict[str, str] = {
@@ -1442,25 +1673,41 @@ ITEM_DEP_TYPE_TO_RECORD_TYPE: Dict[str, str] = {
     "backlog": "backlog",
 }
 
+_CycleNode = TypeVar("_CycleNode", str, "QualifiedId")
 
-def item_dependency_cycles(edges_by_plan: Dict[str, List[str]]) -> List[List[str]]:
+
+def _cycle_node_sort_key(node: Any) -> Tuple[int, str, str]:
+    """None-safe deterministic sort key for bare ``str`` or ``QualifiedId(project, id6)`` nodes (D2)."""
+    if isinstance(node, str):
+        return (0, "", node)
+    if hasattr(node, "project") and hasattr(node, "id6"):
+        return (1, getattr(node, "project") or "", str(getattr(node, "id6")))
+    if isinstance(node, tuple) and len(node) == 2:
+        return (1, str(node[0] or ""), str(node[1]))
+    return (2, "", str(node))
+
+
+def item_dependency_cycles(
+    edges_by_plan: Mapping[_CycleNode, Sequence[_CycleNode]],
+) -> List[List[_CycleNode]]:
     """Detect directed cycles in the IPD->IPD dependency graph. Pure.
 
-    ``edges_by_plan`` maps an owner id6 to the list of target IPD id6s it depends on (only the
-    IPD-typed edges - ``executed:`` / ``exists:ipd:`` / ``state:ipd:`` - participate; spec/backlog
-    targets are graph leaves). Returns each detected cycle as a list of id6s in visitation order
-    (the first repeated node closes the cycle); returns [] when the graph is acyclic. Deterministic:
-    nodes and neighbors are visited in sorted order so the reported cycles are stable.
+    Accepts either legacy ``Dict[str, List[str]]`` (bare ``id6`` nodes) or federated
+    ``Dict[QualifiedId, List[QualifiedId]]`` (collision-safe ``(project, id6)`` nodes per D2).
+    Only IPD-typed artifact edges participate; spec/backlog/Set targets are graph leaves. Returns
+    each detected cycle as a list of nodes in visitation order (the first repeated node closes the
+    cycle); returns ``[]`` when the graph is acyclic. Deterministic: nodes and neighbors are
+    visited in ``None``-safe sorted order so the reported cycles are stable.
     """
     WHITE, GRAY, BLACK = 0, 1, 2
-    color: Dict[str, int] = {}
-    cycles: List[List[str]] = []
-    nodes = sorted(edges_by_plan.keys())
+    color: Dict[_CycleNode, int] = {}
+    cycles: List[List[_CycleNode]] = []
+    nodes = sorted(edges_by_plan.keys(), key=_cycle_node_sort_key)
 
-    def visit(node: str, stack: List[str]) -> None:
+    def visit(node: _CycleNode, stack: List[_CycleNode]) -> None:
         color[node] = GRAY
         stack.append(node)
-        for nxt in sorted(edges_by_plan.get(node, [])):
+        for nxt in sorted(edges_by_plan.get(node, ()), key=_cycle_node_sort_key):
             if nxt not in edges_by_plan:
                 # target is not itself an owner in the graph (leaf / external) - no cycle through it
                 continue
@@ -1480,7 +1727,7 @@ def item_dependency_cycles(edges_by_plan: Dict[str, List[str]]) -> List[List[str
             visit(n, [])
     # De-duplicate cycles by their normalized node set (a cycle may be discovered from several starts).
     seen: set = set()
-    unique: List[List[str]] = []
+    unique: List[List[_CycleNode]] = []
     for cyc in cycles:
         key = frozenset(cyc)
         if key not in seen:

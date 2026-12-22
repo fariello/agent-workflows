@@ -676,6 +676,25 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.ipd-missing-dependency-statement": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-08"
     ),
+    # Federated cross-IPD dependency rules (Set awfed Order 03, 88nir-mam44; D1, D4, D5, D8(b), D9).
+    "check.ipd-dependency-undeclared-peer": RuleSpec(
+        "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-08"
+    ),
+    "check.ipd-dependency-peer-unavailable": RuleSpec(
+        "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-08"
+    ),
+    "check.ipd-dependency-ambiguous-peer": RuleSpec(
+        "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-08"
+    ),
+    "check.ipd-dependency-self-qualified": RuleSpec(
+        "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-08"
+    ),
+    "check.federation-invalid-config": RuleSpec(
+        "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
+    ),
+    "check.federation-unsupported-backend": RuleSpec(
+        "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
+    ),
     # Recognized-but-optional Priority enum on a plan's own metadata (xprio 11het-haw85). An out-of-vocab
     # `- Priority:` value is an error; an absent Priority is silent (optional). The shared vocab is
     # backlog.PRIORITIES (not forked). This is a plain metadata-enum check (precedent: backlog's own
@@ -1750,6 +1769,8 @@ def check_content(
     legacy: bool = False,
     include_untracked: bool = False,
     include_retired: bool = False,
+    *,
+    require_peers: bool = False,
 ) -> List[_core.Drift]:
     """Front-matter/status/contract validation, delegated to the existing per-type validators."""
     repo_root = Path(repo_root)
@@ -1827,7 +1848,11 @@ def check_content(
         # (deliberately NOT also added to the collisions-only cross-tree sweep).
         try:
             drift.extend(
-                check_ipd_dependencies(repo_root, include_retired=include_retired)
+                check_ipd_dependencies(
+                    repo_root,
+                    include_retired=include_retired,
+                    require_peers=require_peers,
+                )
             )
         except Exception:
             pass
@@ -6329,6 +6354,8 @@ def check_type(
     _from_all: bool = False,
     include_untracked: bool = False,
     include_retired: bool = False,
+    *,
+    require_peers: bool = False,
 ) -> List[_core.Drift]:
     """Compose the supported sub-checks for one type into a single Drift list."""
     kinds = SUPPORTED.get(record_type)
@@ -6371,6 +6398,7 @@ def check_type(
                 legacy=legacy,
                 include_untracked=include_untracked,
                 include_retired=include_retired,
+                require_peers=require_peers,
             )
         )
     if "refs" in kinds:
@@ -6390,6 +6418,7 @@ def check_types(
     strict_setid_length: bool = False,
     *,
     grandfathered: bool = False,
+    require_peers: bool = False,
 ) -> List[_core.Drift]:
     """Fan out check_type over the given types (or every SUPPORTED type for the ['all'] sentinel),
     concatenating Drift; unsupported types are skipped. The ['all'] sentinel implies
@@ -6426,6 +6455,7 @@ def check_types(
                 _from_all=True,
                 include_untracked=include_untracked,
                 include_retired=include_retired,
+                require_peers=require_peers,
             )
         )
     if not collisions:
@@ -6682,6 +6712,13 @@ def check_types(
                     include_retired=include_retired,
                 )
             )
+        except Exception:
+            pass
+    # Set awfed Order 03 (88nir-mam44): validate tracked federation config (D4 and D8(b))
+    # once per check_types run whenever plans or the full sweep are checked (never double-reported).
+    if not names_only and (collisions or "plans" in target):
+        try:
+            drift.extend(check_federation_config(repo_root))
         except Exception:
             pass
     return drift
@@ -10663,6 +10700,12 @@ _DEP_BLOCKING_PHASES = frozenset(
 class _DepIndex(NamedTuple):
     # id6 -> list of (record_type, status, path_str) owners (len>1 => ambiguous).
     owners: Dict[str, List[Tuple[str, Optional[str], str]]]
+    # set_id -> list of (id6, status, path_str) plan members (optional default for 1-arg callers).
+    sets: Optional[Dict[str, List[Tuple[str, Optional[str], str]]]] = None
+
+
+# Bound cross-project cycle graph traversal so pathological multi-repo links terminate cleanly.
+_MAX_FEDERATED_CYCLE_PEERS = 32
 
 
 # revgate Order 03 (98det-qay16) E-03. An `executed:` edge whose target resolves but carries recorded
@@ -10687,10 +10730,12 @@ def _findings_blocks_for(repo_root: Path, dep_id6: str, threshold: Optional[str]
 
 
 def build_dependency_index(repo_root: Path) -> _DepIndex:
-    """Build the repo identity index for dependency resolution: id6 -> [(record_type,status,path)].
+    """Build the repo identity index for dependency resolution: id6 -> [(record_type,status,path)]
+    and plan set_id -> [(id6,status,path)].
 
-    Uses the unified artifact inventory (plans/specs/backlog + more) so an edge's typed id6 can be
-    resolved and a multi-owner id6 (ambiguous) detected. Lazy import avoids any import cycle.
+    Uses the unified artifact inventory (plans/specs/backlog + more) so an edge's typed id6 or
+    local Set target can be resolved and a multi-owner id6 (ambiguous) detected. Lazy import avoids
+    any import cycle.
     """
     from agent_workflows import selectors as _selectors
 
@@ -10705,18 +10750,23 @@ def build_dependency_index(repo_root: Path) -> _DepIndex:
             cache_key = None
 
     owners: Dict[str, List[Tuple[str, Optional[str], str]]] = {}
+    sets: Dict[str, List[Tuple[str, Optional[str], str]]] = {}
     try:
         from agent_workflows import status_set as _ss
 
         records = _ss.inventory_all_artifacts(Path(repo_root))
     except Exception:
-        return _DepIndex(owners)
+        return _DepIndex(owners, sets)
     for rec in records:
         rid = getattr(rec, "id6", None)
+        if rec.record_type == "plans":
+            sid = getattr(rec, "set_id", None)
+            if sid:
+                sets.setdefault(sid, []).append((rid or "", rec.status, str(rec.path)))
         if not rid:
             continue
         owners.setdefault(rid, []).append((rec.record_type, rec.status, str(rec.path)))
-    dep_index = _DepIndex(owners)
+    dep_index = _DepIndex(owners, sets)
     if scan_cache is not None and cache_key is not None:
         scan_cache[cache_key] = dep_index
     return dep_index
@@ -10725,9 +10775,25 @@ def build_dependency_index(repo_root: Path) -> _DepIndex:
 def _resolve_edge(
     edge: _S.ItemDependency, index: _DepIndex
 ) -> Tuple[str, Optional[str]]:
-    """Resolve one edge against the index. Returns (verdict, detail):
-    verdict in {"ok","dangling","ambiguous"}. An `executed:`/state:ipd:.../exists:ipd: edge must
-    resolve to a plans record; exists:spec:/state:spec: to a specs record; backlog to backlog."""
+    """Resolve one local edge against the index. Returns (verdict, detail):
+    verdict in {"ok","dangling","ambiguous","undeclared-peer"}.
+
+    An `executed:`/state:ipd:.../exists:ipd: artifact edge resolves to a plans record;
+    exists:spec:/state:spec: to a specs record; backlog to backlog; local Set targets
+    (`executed:set/<setid>`, `exists:set:set/<setid>`) resolve against `index.sets`.
+    """
+    if edge.project is not None:
+        return "undeclared-peer", (
+            f"{edge.canonical()}: project qualifier {edge.project!r} is not declared "
+            "in tracked federation.peers in .aw/config/project.json"
+        )
+    if edge.is_set_target:
+        set_members = (index.sets or {}).get(edge.id6, [])
+        if not set_members:
+            return "dangling", (
+                f"{edge.canonical()}: no plan Set has set_id {edge.id6}"
+            )
+        return "ok", None
     want_rt = _S.ITEM_DEP_TYPE_TO_RECORD_TYPE.get(edge.target_type)
     hits = index.owners.get(edge.id6, [])
     typed = [h for h in hits if want_rt is None or h[0] == want_rt]
@@ -10741,6 +10807,370 @@ def _resolve_edge(
             f"artifacts ({', '.join(h[2] for h in typed)})"
         )
     return "ok", None
+
+
+def _read_json_dict_safe(path: Path) -> Optional[Dict[str, Any]]:
+    import json as _json
+
+    try:
+        if not path.is_file():
+            return None
+        data = _json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except (OSError, _json.JSONDecodeError):
+        return None
+
+
+def _locate_project_json_and_backend(
+    repo_root: Path, *, aw_home: Optional[str] = None
+) -> Tuple[Optional[Path], Optional[Dict[str, Any]], Optional[str]]:
+    """Locate tracked ``project.json`` via ``resolve_project_context`` with in-tree fallback.
+
+    Returns ``(project_json_path, raw_dict, records_backend)``. Never raises.
+    """
+    from agent_workflows import project_context as _pc
+    from agent_workflows import project_schema as _ps
+
+    repo_path = Path(repo_root).resolve()
+    in_tree = repo_path / ".aw" / "config" / "project.json"
+    records_backend: Optional[str] = None
+    ctx_proj: Optional[Path] = None
+    try:
+        eff_aw_home, _, _ = _pc._resolve_effective_aw_home(aw_home=aw_home)
+        ctx = _pc.resolve_project_context(
+            target_repo=str(repo_path), aw_home=eff_aw_home
+        )
+        records_backend = ctx.records_backend
+        cfg_str = (ctx.physical_classes or {}).get(_ps.RootClass.CONFIG_PROJECT.value)
+        if cfg_str:
+            ctx_proj = Path(cfg_str)
+    except Exception:
+        ctx_proj = None
+
+    candidates: List[Path] = []
+    if ctx_proj is not None:
+        candidates.append(ctx_proj)
+    if all(c != in_tree for c in candidates):
+        candidates.append(in_tree)
+
+    chosen_path: Optional[Path] = None
+    chosen_raw: Optional[Dict[str, Any]] = None
+    for cand in candidates:
+        raw = _read_json_dict_safe(cand)
+        if raw is None:
+            continue
+        if chosen_raw is None:
+            chosen_path, chosen_raw = cand, raw
+        if "federation" in raw and raw["federation"] is not None:
+            chosen_path, chosen_raw = cand, raw
+            break
+
+    if chosen_raw is not None and records_backend is None:
+        raw_rb = chosen_raw.get("records_backend")
+        if isinstance(raw_rb, str) and raw_rb.strip():
+            records_backend = raw_rb.strip()
+        else:
+            preset_val = chosen_raw.get("preset")
+            if preset_val == _ps.Preset.PRIVATE_TARGET.value:
+                records_backend = _ps.RecordsBackend.REPOSITORY.value
+            elif preset_val == _ps.Preset.PUBLIC_TARGET_PRIVATE_COMPANION.value:
+                records_backend = _ps.RecordsBackend.COMPANION.value
+            elif preset_val in (
+                _ps.Preset.COMPLETELY_CLEAN_TARGET.value,
+                _ps.Preset.LOCAL_ONLY.value,
+            ):
+                records_backend = _ps.RecordsBackend.HOME.value
+
+    return chosen_path, chosen_raw, records_backend
+
+
+def _read_local_federation_policy(
+    repo_root: Path, *, aw_home: Optional[str] = None
+) -> Tuple[Optional[str], FrozenSet[str]]:
+    """Read tracked ``(federation.name, frozenset(federation.peers))`` for ``repo_root``.
+
+    Returns ``(None, frozenset())`` when no valid ``federation`` block exists. Never raises.
+    """
+    from agent_workflows import project_schema as _ps
+
+    _proj_path, raw_proj, _backend = _locate_project_json_and_backend(
+        repo_root, aw_home=aw_home
+    )
+    if raw_proj is None or raw_proj.get("federation") is None:
+        return None, frozenset()
+    try:
+        parsed = _ps.parse_portable_policy(
+            {"schema_version": 2, "federation": raw_proj["federation"]}
+        )
+    except ValueError:
+        return None, frozenset()
+    fed = parsed.federation
+    if not isinstance(fed, dict):
+        return None, frozenset()
+    local_name = fed.get("name")
+    peers = fed.get("peers")
+    return (
+        local_name if isinstance(local_name, str) and local_name else None,
+        frozenset(p for p in peers if isinstance(p, str))
+        if isinstance(peers, list)
+        else frozenset(),
+    )
+
+
+def _inventory_peer_cached(
+    peer_root: Path, ref_name: str, commit_hash: str, records_rel: str
+) -> Any:
+    """Read a peer's git-ref inventory with per-scan caching by ``(peer_root, commit_hash)``."""
+    from agent_workflows import federation as _fed
+    from agent_workflows import selectors as _selectors
+
+    scan_cache = _selectors.current_scan_cache()
+    cache_key = None
+    if scan_cache is not None:
+        try:
+            cache_key = (
+                "check_engine.peer_inventory",
+                str(Path(peer_root).resolve()),
+                commit_hash,
+            )
+            if cache_key in scan_cache:
+                return scan_cache[cache_key]
+        except OSError:
+            cache_key = None
+
+    inv = _fed.inventory_peer_at_ref(peer_root, ref_name, records_rel=records_rel)
+    if scan_cache is not None and cache_key is not None:
+        scan_cache[cache_key] = inv
+    return inv
+
+
+class _FederatedDepIndex:
+    """Lazy federated dependency index keyed by ``QualifiedId(project, id6)`` (D2, D6, R4.6).
+
+    Indexes only declared peers actually referenced by edges using ``federation.resolve_peer``
+    and ``federation.inventory_peer_at_ref`` (strictly read-only), caching peer inventories by
+    ``(str(peer_root.resolve()), commit_hash)`` inside ``selectors.current_scan_cache()``.
+    """
+
+    def __init__(
+        self,
+        repo_root: Path,
+        local_index: _DepIndex,
+        local_project: Optional[str],
+        declared_peers: FrozenSet[str],
+        *,
+        aw_home: Optional[str] = None,
+    ) -> None:
+        from agent_workflows.federation import QualifiedId
+
+        self.repo_root = Path(repo_root)
+        self.local_index = local_index
+        self.local_project = local_project
+        self.declared_peers = declared_peers
+        self.aw_home = aw_home
+        self.peer_resolutions: Dict[str, Any] = {}
+        self.peer_inventories: Dict[str, Any] = {}
+        self.owners: Dict[Any, List[Tuple[str, Optional[str], str]]] = {
+            QualifiedId(local_project, rid): list(entries)
+            for rid, entries in local_index.owners.items()
+        }
+        self.peer_artifacts: Dict[Any, List[Any]] = {}
+        self.peer_sets: Dict[Tuple[str, str], List[Any]] = {}
+
+    def ensure_peer(self, peer_name: str) -> Any:
+        """Lazily resolve and index one declared peer; returns ``federation.PeerResolution``."""
+        if peer_name in self.peer_resolutions:
+            return self.peer_resolutions[peer_name]
+
+        from agent_workflows import federation as _fed
+
+        res = _fed.resolve_peer(self.repo_root, peer_name, aw_home=self.aw_home)
+        if (
+            res.status == _fed.PEER_STATUS_RESOLVED
+            and res.peer_root is not None
+            and res.ref_name
+            and res.commit_hash
+        ):
+            try:
+                inv = _inventory_peer_cached(
+                    res.peer_root,
+                    res.ref_name,
+                    res.commit_hash,
+                    res.records_rel or ".aw/records",
+                )
+            except (ValueError, OSError) as exc:
+                res = _fed.PeerResolution(
+                    name=peer_name,
+                    status=_fed.PEER_STATUS_UNAVAILABLE,
+                    root_source=res.root_source,
+                    peer_root=res.peer_root,
+                    records_rel=res.records_rel,
+                    reason=f"peer-ref-error: {exc}",
+                )
+            else:
+                self.peer_inventories[peer_name] = inv
+                for art in inv.artifacts:
+                    qid = _fed.QualifiedId(peer_name, art.id6)
+                    self.owners.setdefault(qid, []).append(
+                        (art.artifact_type, art.status, art.rel_path)
+                    )
+                    self.peer_artifacts.setdefault(qid, []).append(art)
+                    if art.artifact_type == "plans" and art.set_id:
+                        self.peer_sets.setdefault((peer_name, art.set_id), []).append(
+                            art
+                        )
+        self.peer_resolutions[peer_name] = res
+        return res
+
+
+def build_federated_dependency_index(
+    repo_root: Path,
+    *,
+    local_index: Optional[_DepIndex] = None,
+    aw_home: Optional[str] = None,
+) -> _FederatedDepIndex:
+    """Build a lazy federated dependency index for ``repo_root`` (D2, D6, R4.2, R4.6).
+
+    Reads tracked ``federation.name`` and ``federation.peers`` without resolving any peer until
+    an edge references that peer, keeping single-project repositories completely zero-cost.
+    """
+    repo_path = Path(repo_root)
+    idx = local_index if local_index is not None else build_dependency_index(repo_path)
+    local_project, declared_peers = _read_local_federation_policy(
+        repo_path, aw_home=aw_home
+    )
+    return _FederatedDepIndex(
+        repo_path, idx, local_project, declared_peers, aw_home=aw_home
+    )
+
+
+def _resolve_federated_edge(
+    edge: _S.ItemDependency, fed_index: _FederatedDepIndex
+) -> Tuple[str, Optional[str]]:
+    """Resolve one edge (local or qualified, artifact or Set target) against ``fed_index``.
+
+    Returns ``(verdict, detail)`` where ``verdict`` is in:
+    ``{"ok", "dangling", "ambiguous", "undeclared-peer", "ambiguous-peer", "unavailable"}``.
+    """
+    from agent_workflows import federation as _fed
+    from agent_workflows import project_schema as _ps
+
+    eff = _S.normalize_self_qualified(edge, fed_index.local_project)
+    if eff.project is None:
+        return _resolve_edge(eff, fed_index.local_index)
+
+    # D1: declared-peer check runs FIRST from tracked project.json federation.peers only.
+    if (
+        not _ps.validate_federation_name(eff.project)
+        or eff.project not in fed_index.declared_peers
+    ):
+        return "undeclared-peer", (
+            f"{eff.canonical()}: project qualifier {eff.project!r} is not declared "
+            "in tracked federation.peers in .aw/config/project.json"
+        )
+
+    res = fed_index.ensure_peer(eff.project)
+    if res.status == _fed.PEER_STATUS_AMBIGUOUS:
+        cands = ", ".join(res.candidates) if res.candidates else "multiple checkouts"
+        return "ambiguous-peer", (
+            f"{eff.canonical()}: peer {eff.project!r} matches multiple repositories "
+            f"({cands}); pin one checkout in .aw/config/local.json under "
+            f"federation.paths.{eff.project}"
+        )
+    if res.status != _fed.PEER_STATUS_RESOLVED:
+        reason = res.reason or "peer-not-found"
+        return "unavailable", (
+            f"{eff.canonical()}: declared peer {eff.project!r} is unavailable ({reason})"
+        )
+
+    ref_desc = (
+        f"{res.ref_name} ({res.commit_hash[:12]})"
+        if res.ref_name and res.commit_hash
+        else (res.ref_name or "integration ref")
+    )
+    if eff.is_set_target:
+        set_plans = fed_index.peer_sets.get((eff.project, eff.id6), [])
+        if not set_plans:
+            return "dangling", (
+                f"{eff.canonical()}: peer {eff.project!r} has no plan Set with "
+                f"set_id {eff.id6} at {ref_desc}"
+            )
+        return "ok", None
+
+    want_rt = _S.ITEM_DEP_TYPE_TO_RECORD_TYPE.get(eff.target_type)
+    peer_hits = fed_index.peer_artifacts.get(_fed.QualifiedId(eff.project, eff.id6), [])
+    typed = [a for a in peer_hits if want_rt is None or a.artifact_type == want_rt]
+    if not typed:
+        return "dangling", (
+            f"{eff.canonical()}: peer {eff.project!r} has no {eff.target_type} "
+            f"artifact with id6 {eff.id6} at {ref_desc}"
+        )
+    if len(typed) > 1:
+        paths_str = ", ".join(a.rel_path for a in typed)
+        return "ambiguous", (
+            f"{eff.canonical()}: peer {eff.project!r} id6 {eff.id6} matches multiple "
+            f"{eff.target_type} artifacts ({paths_str})"
+        )
+    return "ok", None
+
+
+def check_federation_config(repo_root: Path) -> List[_core.Drift]:
+    """Enforce D4 and D8(b) tracked federation config checks in ``aw check`` (Set awfed Order 03).
+
+    Locates ``project.json`` via ``project_context.resolve_project_context`` (with fallback to
+    ``<repo>/.aw/config/project.json`` when a malformed policy raises ``ValueError``):
+    - Single-project repos with no ``federation`` block yield ``[]``.
+    - Any non-``repository`` backend carrying a ``federation`` block emits
+      ``RULE_FEDERATION_UNSUPPORTED_BACKEND`` containing the exact token
+      ``federation-unsupported-backend:<backend>`` (D8(b)).
+    - Any invalid ``federation`` block (missing/invalid ``federation.name``, invalid ``peers``,
+      or invalid ``ref``) emits ``RULE_FEDERATION_INVALID_CONFIG`` (D4).
+    """
+    from agent_workflows import project_schema as _ps
+
+    proj_path, raw_proj, records_backend = _locate_project_json_and_backend(repo_root)
+    if proj_path is None or raw_proj is None:
+        return []
+    if "federation" not in raw_proj or raw_proj["federation"] is None:
+        return []
+
+    drift: List[_core.Drift] = []
+    loc = str(proj_path)
+
+    backend_err = _ps.check_federation_backend_supported(records_backend)
+    if backend_err is not None:
+        drift.append(
+            enrich_drift(
+                _core.Drift(
+                    loc,
+                    _S.RULE_FEDERATION_UNSUPPORTED_BACKEND,
+                    f"federation is not supported for this records backend ({backend_err})",
+                ),
+                observed=f"records_backend={records_backend!r}",
+                required="records_backend='repository'",
+                recovery="remove the federation block from project.json or use records_backend='repository'",
+            )
+        )
+
+    try:
+        _ps.parse_portable_policy(
+            {"schema_version": 2, "federation": raw_proj["federation"]}
+        )
+    except ValueError as exc:
+        drift.append(
+            enrich_drift(
+                _core.Drift(
+                    loc,
+                    _S.RULE_FEDERATION_INVALID_CONFIG,
+                    f"invalid federation config in project.json: {exc}",
+                ),
+                observed=str(raw_proj.get("federation")),
+                required="valid federation.name (lowercase kebab-case), optional peers list, optional safe ref",
+                recovery="fix the federation block in .aw/config/project.json",
+            )
+        )
+
+    return drift
 
 
 def _plan_date(text: str) -> Optional[str]:
@@ -10759,6 +11189,7 @@ def evaluate_ipd_dependencies(
     overlay_states: Optional[Dict[str, Any]] = None,
     include_retired: bool = False,
     actions: Optional[Dict[str, str]] = None,
+    require_peers: bool = False,
 ) -> List[_core.Drift]:
     """The shared cross-IPD dependency evaluator. Returns Drift findings (deterministic order).
 
@@ -10782,12 +11213,8 @@ def evaluate_ipd_dependencies(
     prerequisite". So the findings-blocked check below (which is a statement about the TARGET's
     execution-readiness) does NOT apply to a review turn, and applying it there contradicts the spec.
 
-    MEASURED DEFECT THIS CLOSES (2026-09-08): `aw oc run runanalytics orchprobe hostdefault ...` was
-    refused at preflight because `53heq-pic48` declares `executed:47sav-zer94, executed:69qiw-huk95` and those two
-    targets carry unresolved gating findings. But every one of those plans was `to-review`, i.e. the
-    consuming action was `review`, and the run reviewed nothing at all: 8 selectors and 21 items were
-    refused over an edge whose own spec row exempts them. Worse, it was CIRCULAR, because the
-    `orchprobe` Set exists to fix orchestrator gate defects and the gate blocked reviewing it.
+    `require_peers` (Set awfed Order 03, D1): when True, stamps ``severity="error"`` onto
+    ``RULE_IPD_DEP_PEER_UNAVAILABLE`` findings (default ``severity="warning"``).
 
     ABSENT/UNKNOWN action is treated as the STRICT (execute) reading, so every existing caller
     (`aw check`, `aw ipd lint`, the pre-commit hook) keeps its current behavior unchanged and this
@@ -10806,6 +11233,7 @@ def evaluate_ipd_dependencies(
             overlay_states=overlay_states,
             include_retired=include_retired,
             actions=actions,
+            require_peers=require_peers,
         )
 
 
@@ -10822,6 +11250,25 @@ def _meta_raw_item_dependencies(st: Any) -> Optional[str]:
     return str(val).strip()
 
 
+def _parse_peer_artifact_edges(
+    raw_items: Sequence[str],
+) -> List[_S.ItemDependency]:
+    """Parse ``PeerArtifact.item_dependencies`` tokens into ``ItemDependency`` objects."""
+    parsed: List[_S.ItemDependency] = []
+    for raw in raw_items:
+        for tok in str(raw).split(","):
+            cleaned = tok.strip()
+            if not cleaned or cleaned in (
+                _S.ITEM_DEPENDENCIES_NONE,
+                _S.ITEM_DEPENDENCIES_UNRESOLVED,
+            ):
+                continue
+            edge, err = _S._parse_item_dependency_edge(cleaned)
+            if err is None and edge is not None:
+                parsed.append(edge)
+    return parsed
+
+
 def _evaluate_ipd_dependencies_impl(
     repo_root: Path,
     *,
@@ -10831,9 +11278,11 @@ def _evaluate_ipd_dependencies_impl(
     overlay_states: Optional[Dict[str, Any]] = None,
     include_retired: bool = False,
     actions: Optional[Dict[str, str]] = None,
+    require_peers: bool = False,
 ) -> List[_core.Drift]:
     from agent_workflows import artifact_meta as _meta
     from agent_workflows import config as _config
+    from agent_workflows import federation as _fed
     from agent_workflows import selectors as _selectors
 
     cutover_date = _config.dependency_cutover_date(repo_root)
@@ -10864,16 +11313,18 @@ def _evaluate_ipd_dependencies_impl(
     if cached_graph is not None:
         (
             index,
+            fed_index,
             state_map,
             all_plans,
             own_id,
             dep_value,
             plan_path_set,
-            cycles,
-            id_to_path,
+            q_cycles,
+            q_to_path,
         ) = cached_graph
     else:
         index = build_dependency_index(repo_root)
+        fed_index = build_federated_dependency_index(repo_root, local_index=index)
         disk_plans: List[Tuple[Path, str]] = list(_iter_plan_ipds(repo_root))
         merged: Dict[str, str] = {str(p): text for p, text in disk_plans}
         for ov_ps, ov_text in overlay.items():
@@ -10887,13 +11338,6 @@ def _evaluate_ipd_dependencies_impl(
         plan_path_set = set(merged.keys())
         for p, text in all_plans:
             ps = str(p)
-            # IPD `66vip-yit47`: the owner id6 is read from the plan's METADATA REGION, the same bound every
-            # other identity reader uses, so a plan that QUOTES another plan's metadata block cannot be
-            # entered into the dependency graph under the quoted id6. Measured at the time of the change:
-            # no plan in the corpus changes its graph identity, so this is a fail-safe alignment rather
-            # than a behavior change - which is exactly why it should be made now, before a plan
-            # discussing `Item-Dependencies` (a normal thing for a plan about the graph to do) acquires a
-            # quoted `- Id:` and silently takes over another plan's node.
             if ps in overlay_states:
                 st_obj = overlay_states[ps]
             elif ps in overlay:
@@ -10910,35 +11354,113 @@ def _evaluate_ipd_dependencies_impl(
                 own_id[ps] = mid_declared
             dep_value[ps] = _meta_raw_item_dependencies(st_obj)
 
-        # Build the IPD->IPD edge graph (by owner id6) from ALL plans for cycle detection.
-        edges_by_plan: Dict[str, List[str]] = {}
+        # Build the collision-safe IPD->IPD edge graph keyed by QualifiedId(project, id6) (D2).
+        local_proj = fed_index.local_project
+        edges_by_qnode: Dict[_fed.QualifiedId, List[_fed.QualifiedId]] = {}
+        peer_queue: List[Tuple[str, Path, FrozenSet[str]]] = []
+        visited_peers: Set[str] = set()
+        if local_proj:
+            visited_peers.add(local_proj)
+
         for ps, oid in own_id.items():
+            qnode = _fed.QualifiedId(local_proj, oid)
+            edges_by_qnode.setdefault(qnode, [])
             raw = dep_value.get(ps)
             if not raw:
                 continue
             edges, _ready, err = _S.parse_item_dependencies(raw)
             if err:
                 continue
-            ipd_targets = [e.id6 for e in edges if e.target_type == "ipd"]
-            if oid not in edges_by_plan:
-                edges_by_plan[oid] = []
-            edges_by_plan[oid].extend(ipd_targets)
+            for e in edges:
+                eff = _S.normalize_self_qualified(e, local_proj)
+                if eff.target_type != "ipd":
+                    continue
+                target_proj = eff.project if eff.project is not None else local_proj
+                edges_by_qnode[qnode].append(_fed.QualifiedId(target_proj, eff.id6))
+                if (
+                    eff.project is not None
+                    and eff.project in fed_index.declared_peers
+                    and eff.project not in visited_peers
+                ):
+                    visited_peers.add(eff.project)
+                    peer_queue.append(
+                        (eff.project, repo_root, fed_index.declared_peers)
+                    )
 
-        cycles = _S.item_dependency_cycles(edges_by_plan)
-        # Map an owner id6 back to a path for cycle reporting.
-        id_to_path = {oid: ps for ps, oid in own_id.items()}
+        # Lazily visit referenced resolved peers (bounded) to detect cross-project cycles (D2).
+        q_idx = 0
+        while q_idx < len(peer_queue) and q_idx < _MAX_FEDERATED_CYCLE_PEERS:
+            peer_name, from_root, _from_peers = peer_queue[q_idx]
+            q_idx += 1
+            if from_root == repo_root and peer_name in fed_index.declared_peers:
+                res = fed_index.ensure_peer(peer_name)
+                inv = fed_index.peer_inventories.get(peer_name)
+            else:
+                res = _fed.resolve_peer(from_root, peer_name, aw_home=fed_index.aw_home)
+                inv = None
+                if (
+                    res.status == _fed.PEER_STATUS_RESOLVED
+                    and res.peer_root is not None
+                    and res.ref_name
+                    and res.commit_hash
+                ):
+                    try:
+                        inv = _inventory_peer_cached(
+                            res.peer_root,
+                            res.ref_name,
+                            res.commit_hash,
+                            res.records_rel or ".aw/records",
+                        )
+                    except (ValueError, OSError):
+                        inv = None
+            if (
+                res.status != _fed.PEER_STATUS_RESOLVED
+                or inv is None
+                or res.peer_root is None
+            ):
+                continue
+
+            _p_name, peer_declared = _read_local_federation_policy(
+                res.peer_root, aw_home=fed_index.aw_home
+            )
+            for art in inv.plans():
+                p_qnode = _fed.QualifiedId(peer_name, art.id6)
+                edges_by_qnode.setdefault(p_qnode, [])
+                for pe in _parse_peer_artifact_edges(art.item_dependencies):
+                    eff_p = _S.normalize_self_qualified(pe, peer_name)
+                    if eff_p.target_type != "ipd":
+                        continue
+                    tgt_proj = eff_p.project if eff_p.project is not None else peer_name
+                    edges_by_qnode[p_qnode].append(
+                        _fed.QualifiedId(tgt_proj, eff_p.id6)
+                    )
+                    if (
+                        eff_p.project is not None
+                        and eff_p.project in peer_declared
+                        and eff_p.project not in visited_peers
+                        and len(visited_peers) < _MAX_FEDERATED_CYCLE_PEERS + 1
+                    ):
+                        visited_peers.add(eff_p.project)
+                        peer_queue.append((eff_p.project, res.peer_root, peer_declared))
+
+        q_cycles = _S.item_dependency_cycles(edges_by_qnode)
+        q_to_path = {
+            _fed.QualifiedId(local_proj, oid): ps for ps, oid in own_id.items()
+        }
         if scan_cache is not None and graph_key is not None:
             scan_cache[graph_key] = (
                 index,
+                fed_index,
                 state_map,
                 all_plans,
                 own_id,
                 dep_value,
                 plan_path_set,
-                cycles,
-                id_to_path,
+                q_cycles,
+                q_to_path,
             )
 
+    local_proj = fed_index.local_project
     drift: List[_core.Drift] = []
     blocking = phase in _DEP_BLOCKING_PHASES
 
@@ -11035,9 +11557,38 @@ def _evaluate_ipd_dependencies_impl(
                 )
             )
             continue
-        # self-edge (a plan depending on its own id6) is malformed - the parser cannot see the
-        # owner, so detect it here.
-        if oid and any(e.id6 == oid for e in edges):
+
+        # D9: detect self-qualified edges (warning offering unqualified rewrite) and normalize.
+        norm_pairs: List[Tuple[_S.ItemDependency, _S.ItemDependency]] = []
+        for e in edges:
+            eff = _S.normalize_self_qualified(e, local_proj)
+            if eff != e:
+                owner_label = oid or "<owner-id6>"
+                drift.append(
+                    enrich_drift(
+                        _core.Drift(
+                            ps,
+                            _S.RULE_IPD_DEP_SELF_QUALIFIED,
+                            (
+                                f"self-qualified Item-Dependencies edge `{e.canonical()}` "
+                                f"targets local project {local_proj!r}; rewrite as "
+                                f"`{eff.canonical()}`"
+                            ),
+                            severity="warning",
+                        ),
+                        observed=e.canonical(),
+                        required=eff.canonical(),
+                        recovery=f"aw ipd dependencies set {owner_label} {eff.canonical()}",
+                    )
+                )
+            norm_pairs.append((e, eff))
+
+        # Local self-dependency check applies ONLY to local artifact edges (D2: never colliding
+        # peer IDs, never singleton Set targets).
+        if oid and any(
+            eff.project is None and not eff.is_set_target and eff.id6 == oid
+            for _, eff in norm_pairs
+        ):
             drift.append(
                 _core.Drift(
                     ps,
@@ -11046,111 +11597,193 @@ def _evaluate_ipd_dependencies_impl(
                 )
             )
             continue
-        # (4)/(5) resolve each edge -> dangling / ambiguous
+
+        # (4)/(5) resolve each edge -> undeclared-peer / ambiguous-peer / unavailable / dangling / ambiguous
         owner_is_retired = (
             any(part.lower() in _RETIRED_PATH_SEGMENTS for part in p.parts)
             or (getattr(st_t, "status", None) or "").strip().lower()
             in _RETIRED_STATUSES
         )
-        for e in edges:
-            verdict, detail = _resolve_edge(e, index)
-            if verdict == "dangling":
+        for _orig_e, eff in norm_pairs:
+            verdict, detail = _resolve_federated_edge(eff, fed_index)
+            if verdict == "undeclared-peer":
+                drift.append(
+                    enrich_drift(
+                        _core.Drift(
+                            ps,
+                            _S.RULE_IPD_DEP_UNDECLARED_PEER,
+                            detail or "",
+                            severity="error",
+                        ),
+                        observed=eff.canonical(),
+                        required="declare peer in tracked federation.peers in .aw/config/project.json",
+                        recovery="aw config set federation.peers <comma-separated-peers>",
+                    )
+                )
+            elif verdict == "ambiguous-peer":
+                drift.append(
+                    enrich_drift(
+                        _core.Drift(
+                            ps,
+                            _S.RULE_IPD_DEP_AMBIGUOUS_PEER,
+                            detail or "",
+                            severity="error",
+                        ),
+                        observed=eff.canonical(),
+                        required=f"unambiguous checkout for peer {eff.project!r}",
+                        recovery=(
+                            f"aw config set --local federation.paths.{eff.project} <path>"
+                        ),
+                    )
+                )
+            elif verdict == "unavailable":
+                unav_sev = "error" if require_peers else "warning"
+                drift.append(
+                    enrich_drift(
+                        _core.Drift(
+                            ps,
+                            _S.RULE_IPD_DEP_PEER_UNAVAILABLE,
+                            detail or "",
+                            severity=unav_sev,
+                        ),
+                        observed=eff.canonical(),
+                        required=f"available checkout and fetched integration ref for peer {eff.project!r}",
+                        recovery="aw project peers",
+                    )
+                )
+            elif verdict == "dangling":
                 drift.append(_core.Drift(ps, _S.RULE_IPD_DEP_DANGLING, detail or ""))
             elif verdict == "ambiguous":
                 drift.append(_core.Drift(ps, _S.RULE_IPD_DEP_AMBIGUOUS, detail or ""))
             elif verdict == "ok":
-                # retorphan 99xak-miq88 E-01: an `executed:<id6>` edge on a live plan whose
-                # target plan is `superseded` or `not-executed` can never reach `executed`
-                # (runner_shared.edge_satisfied refuses both statuses for execute and review).
-                # Emit regardless of `actions`, and never emit for `executed` targets or
-                # retired owning plans (even when `include_retired=True`).
-                if e.kind == "executed" and not owner_is_retired:
-                    want_rt = _S.ITEM_DEP_TYPE_TO_RECORD_TYPE.get(e.target_type)
-                    matched_owners = [
-                        h
-                        for h in index.owners.get(e.id6, [])
-                        if want_rt is None or h[0] == want_rt
-                    ]
-                    for _rec_type, target_status, target_path in matched_owners:
-                        t_stat = (target_status or "").strip().lower()
-                        t_dir = Path(target_path).parent.name.strip().lower()
-                        retired_status: Optional[str] = None
-                        if t_stat in ("superseded", "not-executed"):
-                            retired_status = t_stat
-                        elif t_dir in ("superseded", "not-executed"):
-                            retired_status = t_dir
-                        if retired_status is not None:
-                            owner_label = oid or "<owner-id6>"
-                            drift.append(
-                                enrich_drift(
+                if eff.kind == "executed" and not eff.is_set_target:
+                    if eff.project is None:
+                        # Local artifact edge: check local retired targets and local findings.
+                        if not owner_is_retired:
+                            want_rt = _S.ITEM_DEP_TYPE_TO_RECORD_TYPE.get(
+                                eff.target_type
+                            )
+                            matched_owners = [
+                                h
+                                for h in index.owners.get(eff.id6, [])
+                                if want_rt is None or h[0] == want_rt
+                            ]
+                            for _rec_type, target_status, target_path in matched_owners:
+                                t_stat = (target_status or "").strip().lower()
+                                t_dir = Path(target_path).parent.name.strip().lower()
+                                retired_status: Optional[str] = None
+                                if t_stat in ("superseded", "not-executed"):
+                                    retired_status = t_stat
+                                elif t_dir in ("superseded", "not-executed"):
+                                    retired_status = t_dir
+                                if retired_status is not None:
+                                    owner_label = oid or "<owner-id6>"
+                                    drift.append(
+                                        enrich_drift(
+                                            _core.Drift(
+                                                ps,
+                                                _S.RULE_IPD_DEP_RETIRED_TARGET,
+                                                (
+                                                    f"dependency `{eff.canonical()}` targets retired plan "
+                                                    f"{eff.id6} (status '{retired_status}'), which will "
+                                                    "never reach 'executed'"
+                                                ),
+                                            ),
+                                            observed=f"{eff.canonical()} -> {eff.id6} ({retired_status})",
+                                            required=(
+                                                "every executed:<id6> edge on a live plan must target a "
+                                                "live or executed plan (not superseded or not-executed)"
+                                            ),
+                                            recovery=(
+                                                f"aw ipd dependencies set {owner_label} none|<edge...> "
+                                                f"(retarget or remove {eff.canonical()})"
+                                            ),
+                                        )
+                                    )
+                                    break
+                        if (actions or {}).get(ps) != "review":
+                            if eff.id6 not in _findings_cache:
+                                _findings_cache[eff.id6] = tuple(
+                                    _findings_blocks_for(
+                                        repo_root, eff.id6, _findings_thr
+                                    )
+                                )
+                            for blk in _findings_cache[eff.id6]:
+                                drift.append(
                                     _core.Drift(
                                         ps,
-                                        _S.RULE_IPD_DEP_RETIRED_TARGET,
+                                        _REVIEW_DEP_BLOCKED_RULE,
                                         (
-                                            f"dependency `{e.canonical()}` targets retired plan "
-                                            f"{e.id6} (status '{retired_status}'), which will "
-                                            "never reach 'executed'"
+                                            f"dependency `{eff.canonical()}` resolves but does not satisfy the edge: "
+                                            f"{blk.describe()} (recorded in {Path(blk.review_path).name})"
                                         ),
-                                    ),
-                                    observed=f"{e.canonical()} -> {e.id6} ({retired_status})",
-                                    required=(
-                                        "every executed:<id6> edge on a live plan must target a "
-                                        "live or executed plan (not superseded or not-executed)"
-                                    ),
-                                    recovery=(
-                                        f"aw ipd dependencies set {owner_label} none|<edge...> "
-                                        f"(retarget or remove {e.canonical()})"
-                                    ),
+                                    )
                                 )
+                    else:
+                        # Peer artifact edge: check retired target against peer's PeerArtifact only,
+                        # and NEVER bleed local _findings_blocks_for (D2).
+                        if not owner_is_retired:
+                            peer_hits = fed_index.peer_artifacts.get(
+                                _fed.QualifiedId(eff.project, eff.id6), []
                             )
-                            break
-                # (7) revgate Order 03 (98det-qay16) E-03: the edge's identity is fine, but an `executed:`
-                # edge additionally requires the target to be sound. Spec 76hik-sih74 Section 2.9 is
-                # explicit that an `executed:` edge is satisfied only by "verified terminal execution,
-                # not merely a file whose status text says `executed`", so an unresolved gating finding
-                # on the target is a legitimate non-satisfaction rather than a novel restriction.
-                #
-                # Scoped to `executed:` DELIBERATELY: only that edge kind asserts work was completed
-                # and verified. `exists:`/`state:` are structural checks and keep their semantics.
-                #
-                # ACTION-SCOPED (2026-09-08): spec 2.9's review row exempts a REVIEW turn from
-                # execution-readiness entirely ("terminal execution evidence is NOT required, because
-                # a review turn writes no code and therefore cannot be invalidated by an unexecuted
-                # prerequisite"). An unresolved gating finding on the target is a statement about that
-                # target's readiness to be BUILT ON, so it cannot bear on reading and critiquing the
-                # dependent's prose. Absent/unknown action keeps the STRICT reading, so every
-                # non-runner caller is unchanged and this can only relax a provably code-free turn.
-                if e.kind == "executed" and (actions or {}).get(ps) != "review":
-                    if e.id6 not in _findings_cache:
-                        _findings_cache[e.id6] = tuple(
-                            _findings_blocks_for(repo_root, e.id6, _findings_thr)
-                        )
-                    for blk in _findings_cache[e.id6]:
-                        drift.append(
-                            _core.Drift(
-                                ps,
-                                _REVIEW_DEP_BLOCKED_RULE,
-                                (
-                                    f"dependency `{e.canonical()}` resolves but does not satisfy the edge: "
-                                    f"{blk.describe()} (recorded in {Path(blk.review_path).name})"
-                                ),
-                            )
-                        )
+                            for art in peer_hits:
+                                if art.artifact_type != "plans":
+                                    continue
+                                t_stat = (art.status or "").strip().lower()
+                                t_bucket = (art.bucket or "").strip().lower()
+                                retired_status = None
+                                if t_stat in ("superseded", "not-executed"):
+                                    retired_status = t_stat
+                                elif t_bucket in ("superseded", "not-executed"):
+                                    retired_status = t_bucket
+                                if retired_status is not None:
+                                    owner_label = oid or "<owner-id6>"
+                                    drift.append(
+                                        enrich_drift(
+                                            _core.Drift(
+                                                ps,
+                                                _S.RULE_IPD_DEP_RETIRED_TARGET,
+                                                (
+                                                    f"dependency `{eff.canonical()}` targets retired peer plan "
+                                                    f"{eff.project}/{eff.id6} (status '{retired_status}'), "
+                                                    "which will never reach 'executed'"
+                                                ),
+                                            ),
+                                            observed=f"{eff.canonical()} -> {eff.project}/{eff.id6} ({retired_status})",
+                                            required=(
+                                                "every executed edge on a live plan must target a "
+                                                "live or executed plan (not superseded or not-executed)"
+                                            ),
+                                            recovery=(
+                                                f"aw ipd dependencies set {owner_label} none|<edge...> "
+                                                f"(retarget or remove {eff.canonical()})"
+                                            ),
+                                        )
+                                    )
+                                    break
 
-    # (6) cycles - report once per cycle, located at the (sorted-first) member's path if known.
-    for cyc in cycles:
-        # When evaluating a subset (lint of one plan), only report a cycle that involves a target.
-        if plans is not None and not (set(cyc) & target_ids):
+    # (6) cycles - report once per cycle involving local plan(s), located at the sorted-first local member.
+    target_qids = {_fed.QualifiedId(local_proj, tid) for tid in target_ids}
+    for cyc in q_cycles:
+        if not any(q.project == local_proj for q in cyc):
             continue
-        member_paths = [id_to_path.get(c, c) for c in cyc]
-        loc = sorted(pp for pp in member_paths if pp in plan_path_set) or [
-            member_paths[0]
-        ]
+        if plans is not None and not (set(cyc) & target_qids):
+            continue
+        local_paths = [q_to_path[q] for q in cyc if q in q_to_path]
+        loc = sorted(pp for pp in local_paths if pp in plan_path_set) or (
+            [sorted(local_paths)[0]] if local_paths else [cyc[0].format()]
+        )
+        all_local = all(q.project == local_proj for q in cyc)
+        chain_str = (
+            " -> ".join(q.id6 for q in cyc)
+            if all_local
+            else " -> ".join(q.format() for q in cyc)
+        )
         drift.append(
             _core.Drift(
                 loc[0],
                 _S.RULE_IPD_DEP_CYCLE,
-                "cross-IPD dependency cycle: " + " -> ".join(cyc),
+                "cross-IPD dependency cycle: " + chain_str,
             )
         )
 
@@ -11186,12 +11819,17 @@ def _is_grandfathered_plan(
 def check_ipd_dependencies(
     repo_root: Path,
     include_retired: bool = False,
+    *,
+    require_peers: bool = False,
 ) -> List[_core.Drift]:
     """Repo-wide cross-IPD dependency check for `aw check` (phase="check"). Mirrors the
     `check_from_backlog` scan shape; wired into the plans-type content path so BOTH `aw check plans`
     and `aw check all` surface it exactly once (never double-reported)."""
     return evaluate_ipd_dependencies(
-        repo_root, phase="check", include_retired=include_retired
+        repo_root,
+        phase="check",
+        include_retired=include_retired,
+        require_peers=require_peers,
     )
 
 

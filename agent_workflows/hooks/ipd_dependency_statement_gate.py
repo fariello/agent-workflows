@@ -304,6 +304,8 @@ def check(repo_root: Optional[Path] = None) -> Tuple[int, List[str]]:
             _S.RULE_IPD_DEP_AMBIGUOUS,
             _S.RULE_IPD_DEP_CYCLE,
             _S.RULE_IPD_DEP_RETIRED_TARGET,
+            _S.RULE_IPD_DEP_UNDECLARED_PEER,
+            _S.RULE_IPD_DEP_AMBIGUOUS_PEER,
         }
         for d in drift:
             # Commit-scoping: never block on a finding located in a file this commit did not touch.

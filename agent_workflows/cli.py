@@ -2824,6 +2824,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         dest="detail",
         help="Show detailed diagnostic and advisory findings underneath items.",
     )
+    p_ipd_lint.add_argument(
+        "--require-peers",
+        dest="require_peers",
+        action="store_true",
+        help="Treat unavailable declared federation peers as errors (exit 1) instead of advisories.",
+    )
 
     p_ipd_scaffold = ipd_sub.add_parser(
         "scaffold",
@@ -7210,6 +7216,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
                 dest="grandfathered",
                 action="store_true",
                 help="Report grandfathered release-gate close findings (advisory info; does not set an exit code).",
+            )
+            _p.add_argument(
+                "--require-peers",
+                dest="require_peers",
+                action="store_true",
+                help="Treat unavailable declared federation peers as errors instead of warnings.",
             )
             _p.add_argument(
                 "--source-citations",
@@ -26396,6 +26408,7 @@ def _run_check(
                 include_retired=include_retired,
                 strict_setid_length=bool(getattr(args, "strict_setid_length", False)),
                 grandfathered=bool(getattr(args, "grandfathered", False)),
+                require_peers=bool(getattr(args, "require_peers", False)),
             )
         except MetadataSchemaError as exc:
             return _emit_schema_refusal(exc, norm)
