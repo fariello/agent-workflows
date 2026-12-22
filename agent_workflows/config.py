@@ -222,6 +222,30 @@ CONFIG_SCHEMA: Dict[str, ConfigKeySpec] = {
 }
 
 
+_PROJECT_FEDERATION_FIXED_KEYS = frozenset(
+    {
+        "federation",
+        "federation.name",
+        "federation.peers",
+        "federation.ref",
+        "federation.paths",
+    }
+)
+
+
+def is_project_federation_key(key: str) -> bool:
+    """Return True iff ``key`` names a project-scoped federation config key (D11)."""
+    if not isinstance(key, str):
+        return False
+    raw = key.strip()
+    if not raw or any(ch.isspace() for ch in raw):
+        return False
+    low = raw.lower()
+    if low in _PROJECT_FEDERATION_FIXED_KEYS:
+        return True
+    return low.startswith("federation.paths.") and len(raw) > len("federation.paths.")
+
+
 def parse_set_args(tokens: Sequence[str]) -> Tuple[str, str]:
     """Parse flexible assignment syntax: 'var val', 'var=val', 'var = val', 'var to val'."""
     if not tokens:
@@ -284,14 +308,16 @@ def parse_add_args(tokens: Sequence[str]) -> Tuple[str, str]:
             "Missing variable name. Usage: aw config add <value> to <varname>"
         )
 
-    first = toks[0].strip().lower()
-    last = toks[-1].strip().lower()
-    if last in CONFIG_SCHEMA:
-        return " ".join(toks[:-1]).strip(), toks[-1].strip()
-    if first in CONFIG_SCHEMA:
-        return " ".join(toks[1:]).strip(), toks[0].strip()
+    first_raw = toks[0].strip()
+    last_raw = toks[-1].strip()
+    first = first_raw.lower()
+    last = last_raw.lower()
+    if last in CONFIG_SCHEMA or is_project_federation_key(last_raw):
+        return " ".join(toks[:-1]).strip(), last_raw
+    if first in CONFIG_SCHEMA or is_project_federation_key(first_raw):
+        return " ".join(toks[1:]).strip(), first_raw
 
-    return " ".join(toks[:-1]).strip(), toks[-1].strip()
+    return " ".join(toks[:-1]).strip(), last_raw
 
 
 def parse_remove_args(tokens: Sequence[str]) -> Tuple[str, str]:
@@ -321,14 +347,16 @@ def parse_remove_args(tokens: Sequence[str]) -> Tuple[str, str]:
             "Missing variable name. Usage: aw config remove <value> from <varname>"
         )
 
-    first = toks[0].strip().lower()
-    last = toks[-1].strip().lower()
-    if last in CONFIG_SCHEMA:
-        return " ".join(toks[:-1]).strip(), toks[-1].strip()
-    if first in CONFIG_SCHEMA:
-        return " ".join(toks[1:]).strip(), toks[0].strip()
+    first_raw = toks[0].strip()
+    last_raw = toks[-1].strip()
+    first = first_raw.lower()
+    last = last_raw.lower()
+    if last in CONFIG_SCHEMA or is_project_federation_key(last_raw):
+        return " ".join(toks[:-1]).strip(), last_raw
+    if first in CONFIG_SCHEMA or is_project_federation_key(first_raw):
+        return " ".join(toks[1:]).strip(), first_raw
 
-    return " ".join(toks[:-1]).strip(), toks[-1].strip()
+    return " ".join(toks[:-1]).strip(), last_raw
 
 
 def parse_is_args(tokens: Sequence[str]) -> Tuple[str, str]:
@@ -358,14 +386,16 @@ def parse_is_args(tokens: Sequence[str]) -> Tuple[str, str]:
             "Missing variable name. Usage: aw config is <value> in <varname>"
         )
 
-    first = toks[0].strip().lower()
-    last = toks[-1].strip().lower()
-    if last in CONFIG_SCHEMA:
-        return " ".join(toks[:-1]).strip(), toks[-1].strip()
-    if first in CONFIG_SCHEMA:
-        return " ".join(toks[1:]).strip(), toks[0].strip()
+    first_raw = toks[0].strip()
+    last_raw = toks[-1].strip()
+    first = first_raw.lower()
+    last = last_raw.lower()
+    if last in CONFIG_SCHEMA or is_project_federation_key(last_raw):
+        return " ".join(toks[:-1]).strip(), last_raw
+    if first in CONFIG_SCHEMA or is_project_federation_key(first_raw):
+        return " ".join(toks[1:]).strip(), first_raw
 
-    return " ".join(toks[:-1]).strip(), toks[-1].strip()
+    return " ".join(toks[:-1]).strip(), last_raw
 
 
 def _normalize_item_for_key(
@@ -857,6 +887,530 @@ def unset_config_value(
         save(normalized)
 
     return normalized, canon_key
+
+
+# --------------------------------------------------------------------------------------
+# Project-scoped federation config helpers (Set awfed Order 02, 70qiz-veg50 E-03)
+# --------------------------------------------------------------------------------------
+
+
+def _parse_project_federation_key(key: str) -> Tuple[str, Optional[str]]:
+    """Classify a project federation key, preserving peer name case for validation."""
+    from agent_workflows import project_schema as _ps
+
+    raw = key.strip()
+    low = raw.lower()
+    if low in _PROJECT_FEDERATION_FIXED_KEYS:
+        return low, None
+    if low.startswith("federation.paths."):
+        peer_name = raw[len("federation.paths.") :]
+        if not _ps.validate_federation_name(peer_name):
+            raise ConfigError(
+                f"Invalid federation peer name {peer_name!r} in '{key}': "
+                "must be lowercase ASCII kebab-case (matching [a-z][a-z0-9-]*) (D4)."
+            )
+        return f"federation.paths.{peer_name}", peer_name
+    raise ConfigError(
+        f"Unknown project federation key '{key}'. "
+        "Valid federation keys: federation.name, federation.peers, federation.ref, federation.paths.<name>."
+    )
+
+
+def _resolve_federation_config_files(
+    repo_dir: Optional[str | Path] = None,
+) -> Tuple[Path, Any, Path, Path]:
+    """Resolve ``(repo_root, project_context, project_json_path, local_json_path)`` via D8(a)."""
+    from agent_workflows import project_context as _pc
+    from agent_workflows import project_schema as _ps
+
+    explicit = str(repo_dir) if repo_dir is not None and str(repo_dir).strip() else None
+    repo_root = _pc.resolve_verb_repo_root(explicit)
+    refusal = _pc.nonsurveyable_root_refusal(
+        "config", repo_root, explicit_dir=bool(explicit)
+    )
+    if not refusal.may_proceed:
+        raise ConfigError(refusal.human_message)
+
+    try:
+        ctx = _pc.resolve_project_context(target_repo=str(repo_root))
+    except _pc.ProjectContextError as exc:
+        raise ConfigError(f"Cannot resolve project context for {repo_root}: {exc}")
+
+    physical = ctx.physical_classes or {}
+    proj_path_str = physical.get(_ps.RootClass.CONFIG_PROJECT.value)
+    local_path_str = physical.get(_ps.RootClass.CONFIG_LOCAL.value)
+    if not proj_path_str or not local_path_str:
+        raise ConfigError(
+            f"Project context for {repo_root} is missing config_project or config_local paths."
+        )
+    return repo_root, ctx, Path(proj_path_str), Path(local_path_str)
+
+
+def _read_json_mapping(path: Path) -> Dict[str, Any]:
+    if not path.is_file():
+        return {}
+    try:
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ConfigError(f"Failed to read {path}: {exc}")
+    if not isinstance(loaded, dict):
+        raise ConfigError(f"Expected JSON object in {path}.")
+    return loaded
+
+
+def _write_json_mapping_atomic(path: Path, data: Dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(data, fh, indent=2)
+            fh.write("\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, str(path))
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
+def _ensure_tracked_federation_backend(ctx: Any) -> None:
+    from agent_workflows import project_schema as _ps
+
+    backend_err = _ps.check_federation_backend_supported(ctx.records_backend)
+    if backend_err is not None:
+        raise ConfigError(
+            f"{backend_err}: tracked federation configuration requires records_backend='repository' "
+            f"(current backend: {ctx.records_backend!r}; D8(b))."
+        )
+
+
+def _sync_registry_federation_name(
+    repo_root: Path, ctx: Any, federation_name: str
+) -> List[str]:
+    """Refresh AW_HOME registry federation_name after project.json update (warning-only, R2.2)."""
+    from agent_workflows import project_registry as _pr
+
+    try:
+        _pr.register_or_update_project(
+            repo_path=str(repo_root),
+            aw_home=str(ctx.effective_aw_home),
+            project_id=ctx.project_id,
+            delivery_mode=ctx.delivery_mode,
+            records_backend=ctx.records_backend,
+            enabled_hosts=list(ctx.enabled_hosts),
+            federation_name=federation_name,
+        )
+        return []
+    except (_pr.ProjectRegistryError, OSError) as exc:
+        return [
+            f"Could not update AW_HOME registry for federation.name ({exc}); "
+            f"project.json was updated. Run `aw project attach {ctx.project_id}` to sync manually."
+        ]
+
+
+def _parse_federation_peers_list(raw_value: Any) -> List[str]:
+    from agent_workflows import project_schema as _ps
+
+    if isinstance(raw_value, list):
+        items = [str(x).strip() for x in raw_value if str(x).strip()]
+    elif isinstance(raw_value, str):
+        s = raw_value.strip()
+        if s in ("", "[]", "none", "null"):
+            items = []
+        elif s.startswith("[") and s.endswith("]"):
+            try:
+                loaded = json.loads(s)
+                if isinstance(loaded, list):
+                    items = [str(x).strip() for x in loaded if str(x).strip()]
+                else:
+                    raise ConfigError(
+                        f"Invalid federation.peers list value: '{raw_value}'"
+                    )
+            except json.JSONDecodeError:
+                items = [x.strip() for x in s[1:-1].split(",") if x.strip()]
+        elif "," in s:
+            items = [x.strip() for x in s.split(",") if x.strip()]
+        else:
+            items = [s]
+    else:
+        raise ConfigError(f"Invalid federation.peers list value: {raw_value!r}")
+
+    deduped: List[str] = []
+    seen: set[str] = set()
+    for item in items:
+        if not _ps.validate_federation_name(item):
+            raise ConfigError(
+                f"Invalid federation peer name {item!r}: "
+                "must be lowercase ASCII kebab-case (matching [a-z][a-z0-9-]*) (D4)."
+            )
+        if item not in seen:
+            seen.add(item)
+            deduped.append(item)
+    return deduped
+
+
+def get_project_federation_value(
+    key: str, *, repo_dir: Optional[str | Path] = None
+) -> Tuple[str, Any, Path]:
+    """Read a project-scoped federation key from tracked project.json or machine-local local.json."""
+    from agent_workflows import project_schema as _ps
+
+    canon_key, peer_name = _parse_project_federation_key(key)
+    _, _, proj_json, local_json = _resolve_federation_config_files(repo_dir)
+
+    if peer_name is not None or canon_key == "federation.paths":
+        raw_local = _read_json_mapping(local_json)
+        parsed_local = _ps.parse_local_binding(raw_local) if raw_local else None
+        paths_map = (
+            dict((parsed_local.federation or {}).get("paths") or {})
+            if parsed_local is not None and isinstance(parsed_local.federation, dict)
+            else {}
+        )
+        if canon_key == "federation.paths":
+            return canon_key, paths_map, local_json
+        return canon_key, paths_map.get(peer_name), local_json
+
+    raw_proj = _read_json_mapping(proj_json)
+    fed_block: Optional[Dict[str, Any]] = None
+    if raw_proj and raw_proj.get("federation") is not None:
+        try:
+            parsed_proj = _ps.parse_portable_policy(raw_proj)
+            fed_block = parsed_proj.federation
+        except ValueError as exc:
+            raise ConfigError(f"Invalid federation config in {proj_json}: {exc}")
+
+    if canon_key == "federation":
+        return canon_key, fed_block, proj_json
+    if canon_key == "federation.name":
+        return (
+            canon_key,
+            fed_block.get("name") if isinstance(fed_block, dict) else None,
+            proj_json,
+        )
+    if canon_key == "federation.peers":
+        return (
+            canon_key,
+            list(fed_block.get("peers") or []) if isinstance(fed_block, dict) else [],
+            proj_json,
+        )
+    if canon_key == "federation.ref":
+        return (
+            canon_key,
+            fed_block.get("ref") if isinstance(fed_block, dict) else None,
+            proj_json,
+        )
+    raise ConfigError(f"Unknown project federation key '{key}'.")
+
+
+def set_project_federation_value(
+    key: str,
+    raw_value: Any,
+    *,
+    repo_dir: Optional[str | Path] = None,
+) -> Tuple[str, Any, Path, List[str]]:
+    """Set a project-scoped federation key atomically with D4/D8(b) guards and registry sync."""
+    from agent_workflows import project_schema as _ps
+
+    canon_key, peer_name = _parse_project_federation_key(key)
+    if canon_key in ("federation", "federation.paths"):
+        raise ConfigError(
+            f"Cannot set container key '{canon_key}' directly. "
+            "Use federation.name, federation.peers, federation.ref, or federation.paths.<name>."
+        )
+
+    repo_root, ctx, proj_json, local_json = _resolve_federation_config_files(repo_dir)
+
+    # Machine-local binding: local.json federation.paths.<name>
+    if peer_name is not None:
+        if not isinstance(raw_value, (str, Path)) or not str(raw_value).strip():
+            raise ConfigError(
+                f"Invalid path value for '{canon_key}': expected a non-empty path."
+            )
+        path_val = str(raw_value).strip()
+        if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in path_val):
+            raise ConfigError(
+                f"Invalid path value for '{canon_key}': control characters are not allowed."
+            )
+        if ".." in path_val.replace("\\", "/").split("/"):
+            raise ConfigError(
+                f"Invalid path value for '{canon_key}': path traversal '..' is not allowed."
+            )
+
+        raw_local = _read_json_mapping(local_json)
+        if not raw_local:
+            raw_local = {"schema_version": 2, "project_id": ctx.project_id}
+        local_fed = raw_local.get("federation")
+        fed_dict = dict(local_fed) if isinstance(local_fed, dict) else {}
+        paths_dict = (
+            dict(fed_dict["paths"]) if isinstance(fed_dict.get("paths"), dict) else {}
+        )
+        paths_dict[peer_name] = path_val
+        fed_dict["paths"] = paths_dict
+        raw_local["federation"] = fed_dict
+        try:
+            validated_local = _ps.parse_local_binding(raw_local)
+        except ValueError as exc:
+            raise ConfigError(str(exc))
+        _write_json_mapping_atomic(local_json, validated_local.to_dict())
+        return canon_key, path_val, local_json, []
+
+    # Tracked project.json federation keys (D8(b) backend guard)
+    _ensure_tracked_federation_backend(ctx)
+    raw_proj = _read_json_mapping(proj_json)
+    if not raw_proj:
+        raw_proj = {
+            "schema_version": 2,
+            "preset": _ps.Preset.PRIVATE_TARGET.value,
+            "delivery_mode": ctx.delivery_mode,
+            "records_backend": ctx.records_backend,
+        }
+
+    existing_fed = raw_proj.get("federation")
+    fed_dict = dict(existing_fed) if isinstance(existing_fed, dict) else {}
+    warnings: List[str] = []
+
+    if canon_key == "federation.name":
+        if not isinstance(raw_value, str) or not _ps.validate_federation_name(
+            raw_value.strip()
+        ):
+            raise ConfigError(
+                f"Invalid federation.name {raw_value!r}: "
+                "must be lowercase ASCII kebab-case (matching [a-z][a-z0-9-]*) (D4)."
+            )
+        new_name = raw_value.strip()
+        fed_dict["name"] = new_name
+        if "peers" not in fed_dict or not isinstance(fed_dict.get("peers"), list):
+            fed_dict["peers"] = []
+        raw_proj["federation"] = fed_dict
+        try:
+            validated_proj = _ps.parse_portable_policy(raw_proj)
+        except ValueError as exc:
+            raise ConfigError(str(exc))
+        _write_json_mapping_atomic(proj_json, validated_proj.to_dict())
+        warnings.extend(_sync_registry_federation_name(repo_root, ctx, new_name))
+        return canon_key, new_name, proj_json, warnings
+
+    # D4: federation.name is required before writing federation.peers or federation.ref
+    if not fed_dict.get("name") or not _ps.validate_federation_name(
+        fed_dict.get("name")
+    ):
+        raise ConfigError(
+            f"Cannot set '{canon_key}' before federation.name is configured; "
+            "set it first with: aw config set federation.name <name> (D4)."
+        )
+
+    if canon_key == "federation.peers":
+        peers_list = _parse_federation_peers_list(raw_value)
+        fed_dict["peers"] = peers_list
+        raw_proj["federation"] = fed_dict
+        try:
+            validated_proj = _ps.parse_portable_policy(raw_proj)
+        except ValueError as exc:
+            raise ConfigError(str(exc))
+        _write_json_mapping_atomic(proj_json, validated_proj.to_dict())
+        return canon_key, peers_list, proj_json, []
+
+    if canon_key == "federation.ref":
+        ref_val = str(raw_value).strip() if isinstance(raw_value, str) else ""
+        if not _ps.validate_federation_ref(ref_val):
+            raise ConfigError(
+                f"Invalid federation.ref {raw_value!r}: unsafe or malformed git ref."
+            )
+        fed_dict["ref"] = ref_val
+        raw_proj["federation"] = fed_dict
+        try:
+            validated_proj = _ps.parse_portable_policy(raw_proj)
+        except ValueError as exc:
+            raise ConfigError(str(exc))
+        _write_json_mapping_atomic(proj_json, validated_proj.to_dict())
+        return canon_key, ref_val, proj_json, []
+
+    raise ConfigError(f"Unknown project federation key '{key}'.")
+
+
+def unset_project_federation_value(
+    key: str, *, repo_dir: Optional[str | Path] = None
+) -> Tuple[str, Path, List[str]]:
+    """Unset a project-scoped federation key atomically with D4/D8(b) guards."""
+    from agent_workflows import project_schema as _ps
+
+    canon_key, peer_name = _parse_project_federation_key(key)
+    if canon_key in ("federation", "federation.paths"):
+        raise ConfigError(
+            f"Cannot unset container key '{canon_key}' directly. "
+            "Use federation.name, federation.peers, federation.ref, or federation.paths.<name>."
+        )
+
+    repo_root, ctx, proj_json, local_json = _resolve_federation_config_files(repo_dir)
+
+    if peer_name is not None:
+        if not local_json.is_file():
+            return canon_key, local_json, []
+        raw_local = _read_json_mapping(local_json)
+        local_fed = raw_local.get("federation")
+        if not isinstance(local_fed, dict):
+            return canon_key, local_json, []
+        paths_dict = local_fed.get("paths")
+        if not isinstance(paths_dict, dict) or peer_name not in paths_dict:
+            return canon_key, local_json, []
+        new_paths = dict(paths_dict)
+        new_paths.pop(peer_name, None)
+        new_fed = dict(local_fed)
+        if new_paths:
+            new_fed["paths"] = new_paths
+            raw_local["federation"] = new_fed
+        else:
+            new_fed.pop("paths", None)
+            if new_fed:
+                raw_local["federation"] = new_fed
+            else:
+                raw_local.pop("federation", None)
+        validated_local = _ps.parse_local_binding(raw_local)
+        _write_json_mapping_atomic(local_json, validated_local.to_dict())
+        return canon_key, local_json, []
+
+    _ensure_tracked_federation_backend(ctx)
+    if not proj_json.is_file():
+        return canon_key, proj_json, []
+    raw_proj = _read_json_mapping(proj_json)
+    existing_fed = raw_proj.get("federation")
+    if not isinstance(existing_fed, dict):
+        return canon_key, proj_json, []
+
+    fed_dict = dict(existing_fed)
+    warnings: List[str] = []
+
+    if canon_key == "federation.name":
+        existing_peers = fed_dict.get("peers")
+        has_peers = isinstance(existing_peers, list) and len(existing_peers) > 0
+        has_ref = bool(fed_dict.get("ref"))
+        if has_peers or has_ref:
+            raise ConfigError(
+                "Cannot unset federation.name while federation.peers or federation.ref is still configured; "
+                "unset them first (D4)."
+            )
+        raw_proj.pop("federation", None)
+        validated_proj = _ps.parse_portable_policy(raw_proj)
+        _write_json_mapping_atomic(proj_json, validated_proj.to_dict())
+        warnings.extend(_sync_registry_federation_name(repo_root, ctx, ""))
+        return canon_key, proj_json, warnings
+
+    if canon_key == "federation.peers":
+        fed_dict["peers"] = []
+        raw_proj["federation"] = fed_dict
+        validated_proj = _ps.parse_portable_policy(raw_proj)
+        _write_json_mapping_atomic(proj_json, validated_proj.to_dict())
+        return canon_key, proj_json, []
+
+    if canon_key == "federation.ref":
+        if "ref" not in fed_dict:
+            return canon_key, proj_json, []
+        fed_dict.pop("ref", None)
+        raw_proj["federation"] = fed_dict
+        validated_proj = _ps.parse_portable_policy(raw_proj)
+        _write_json_mapping_atomic(proj_json, validated_proj.to_dict())
+        return canon_key, proj_json, []
+
+    raise ConfigError(f"Unknown project federation key '{key}'.")
+
+
+def add_project_federation_item(
+    key: str, item_raw: str, *, repo_dir: Optional[str | Path] = None
+) -> Tuple[str, List[str], bool, str, Path]:
+    """Add a peer name to tracked ``federation.peers`` with D4 and D8(b) guards."""
+    from agent_workflows import project_schema as _ps
+
+    canon_key, _ = _parse_project_federation_key(key)
+    if canon_key != "federation.peers":
+        raise ConfigError(
+            f"Cannot add item to '{canon_key}': only 'federation.peers' is a list."
+        )
+    peer = item_raw.strip()
+    if not _ps.validate_federation_name(peer):
+        raise ConfigError(
+            f"Invalid federation peer name {peer!r}: "
+            "must be lowercase ASCII kebab-case (matching [a-z][a-z0-9-]*) (D4)."
+        )
+
+    _, ctx, proj_json, _ = _resolve_federation_config_files(repo_dir)
+    _ensure_tracked_federation_backend(ctx)
+    raw_proj = _read_json_mapping(proj_json)
+    existing_fed = raw_proj.get("federation")
+    if not isinstance(existing_fed, dict) or not _ps.validate_federation_name(
+        existing_fed.get("name")
+    ):
+        raise ConfigError(
+            "Cannot add to 'federation.peers' before federation.name is configured; "
+            "set it first with: aw config set federation.name <name> (D4)."
+        )
+
+    fed_dict = dict(existing_fed)
+    peers_list = list(fed_dict.get("peers") or [])
+    if peer in peers_list:
+        return canon_key, peers_list, False, peer, proj_json
+
+    peers_list.append(peer)
+    fed_dict["peers"] = peers_list
+    raw_proj["federation"] = fed_dict
+    try:
+        validated_proj = _ps.parse_portable_policy(raw_proj)
+    except ValueError as exc:
+        raise ConfigError(str(exc))
+    _write_json_mapping_atomic(proj_json, validated_proj.to_dict())
+    return canon_key, peers_list, True, peer, proj_json
+
+
+def remove_project_federation_item(
+    key: str, item_raw: str, *, repo_dir: Optional[str | Path] = None
+) -> Tuple[str, List[str], bool, str, Path]:
+    """Remove a peer name from tracked ``federation.peers`` with D8(b) guard."""
+    from agent_workflows import project_schema as _ps
+
+    canon_key, _ = _parse_project_federation_key(key)
+    if canon_key != "federation.peers":
+        raise ConfigError(
+            f"Cannot remove item from '{canon_key}': only 'federation.peers' is a list."
+        )
+    peer = item_raw.strip()
+
+    _, ctx, proj_json, _ = _resolve_federation_config_files(repo_dir)
+    _ensure_tracked_federation_backend(ctx)
+    raw_proj = _read_json_mapping(proj_json)
+    existing_fed = raw_proj.get("federation")
+    if not isinstance(existing_fed, dict):
+        return canon_key, [], False, peer, proj_json
+
+    peers_list = list(existing_fed.get("peers") or [])
+    if peer not in peers_list:
+        return canon_key, peers_list, False, peer, proj_json
+
+    kept = [p for p in peers_list if p != peer]
+    fed_dict = dict(existing_fed)
+    fed_dict["peers"] = kept
+    raw_proj["federation"] = fed_dict
+    validated_proj = _ps.parse_portable_policy(raw_proj)
+    _write_json_mapping_atomic(proj_json, validated_proj.to_dict())
+    return canon_key, kept, True, peer, proj_json
+
+
+def is_project_federation_item_present(
+    key: str, item_raw: str, *, repo_dir: Optional[str | Path] = None
+) -> Tuple[str, bool, str]:
+    """Check membership of a peer name in tracked ``federation.peers``."""
+    canon_key, _ = _parse_project_federation_key(key)
+    if canon_key != "federation.peers":
+        raise ConfigError(
+            f"Cannot check membership in '{canon_key}': only 'federation.peers' is a list."
+        )
+    peer = item_raw.strip()
+    _, val, _ = get_project_federation_value(canon_key, repo_dir=repo_dir)
+    peers_list = list(val) if isinstance(val, list) else []
+    return canon_key, peer in peers_list, peer
 
 
 def config_dir() -> Path:

@@ -538,13 +538,24 @@ _DESCRIPTIONS = {
         "PATHS for this repo) and 'aw path <root>' (one resolved path, for scripting)."
     ),
     "project": (
-        "Owner verbs for AW project identity and the AW_HOME registry: 'status' (identity "
-        "and matching), 'attach' (bind a repo to a project id), 'move' (update the target "
-        "path association)."
+        "Owner verbs for AW project identity, the AW_HOME registry, and federation peers: "
+        "'status' (identity and matching), 'list' (registered projects, optional --prune), "
+        "'peers' (declared federation peers and resolution provenance), 'attach' (bind a "
+        "repo to a project id), 'move' (update the target path association)."
     ),
     "project status": (
         "Inspect this repo's project identity and how it matches the AW_HOME registry "
         "(matched/unmatched, the bound entry). --json for machine-readable output."
+    ),
+    "project list": (
+        "List every AW project registered in AW_HOME/config/registry.json with its "
+        "federation name, project id, target paths, and per-path existence status. "
+        "Pass --prune to remove entries whose target paths all fail to exist on disk."
+    ),
+    "project peers": (
+        "Inspect this project's declared federation peers, their resolution status "
+        "(resolved, unavailable, ambiguous-peer), provenance, integration ref, commit "
+        "hash, and local-ahead hint. Pass --public to omit and redact all local paths."
     ),
     "project attach": (
         "Attach this repository to a specific project id in the registry. --yes "
@@ -2399,6 +2410,16 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         type=Path,
         default=None,
         help="Target bin directory for 'install more' launchers (default: $XDG_BIN_HOME or ~/.local/bin).",
+    )
+    p_install.add_argument(
+        "--name",
+        default=None,
+        help="Set the portable federation name (lowercase kebab-case) in tracked project.json and register it in AW_HOME.",
+    )
+    p_install.add_argument(
+        "--no-register",
+        action="store_true",
+        help="Skip registering this project in AW_HOME/config/registry.json (for scratch installs).",
     )
     grp_relocate = p_install.add_mutually_exclusive_group()
     grp_relocate.add_argument(
@@ -5967,17 +5988,22 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_project = sub.add_parser(
         "project",
         parents=[common],
-        help="Owner verbs for project identity, registry status, attach, and move.",
+        help="Owner verbs for project identity, registry status/list, federation peers, attach, and move.",
         formatter_class=_AlphaHelpFormatter,
         epilog=(
             "EXAMPLES\n"
             "  aw project status            # inspect project identity and registry matching\n"
+            "  aw project list              # list registered projects and path existence\n"
+            "  aw project list --prune      # remove stale entries with no existing target paths\n"
+            "  aw project peers             # inspect declared federation peers and ref provenance\n"
+            "  aw project peers --public    # inspect peers with all local paths redacted\n"
             "  aw project attach PRJ_ID     # attach this repository to project ID\n"
             "  aw project move PRJ_ID PATH  # update project target path association\n"
             "\n"
             "SAFETY & DEFAULTS\n"
             "  Mutations (attach/move) support --dry-run to preview before write.\n"
             "  Interactive confirmation required unless --yes is passed.\n"
+            "  Registry pruning requires explicit --prune on 'aw project list'.\n"
             "\n"
             "OUTPUT & EXITS\n"
             "  Exit codes: 0 clean/matched, 1 mismatch, 2 cannot-run/usage error.\n"
@@ -5993,6 +6019,40 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     )
     p_project_status.add_argument(
         "--repo", default=None, help="Target repository path (default: current dir)."
+    )
+
+    p_project_list = project_sub.add_parser(
+        "list",
+        parents=[common],
+        help="List registered AW projects in AW_HOME registry (with optional --prune).",
+    )
+    p_project_list.add_argument(
+        "--prune",
+        action="store_true",
+        help="Remove registry entries whose target paths all fail to exist on disk.",
+    )
+
+    p_project_peers = project_sub.add_parser(
+        "peers",
+        parents=[common],
+        help="Inspect declared federation peers and their resolution status.",
+    )
+    p_project_peers.add_argument(
+        "--dir",
+        dest="dir",
+        default=None,
+        help="Target repository path (default: current project).",
+    )
+    p_project_peers.add_argument(
+        "--repo",
+        dest="repo",
+        default=None,
+        help="Alias for --dir: target repository path.",
+    )
+    p_project_peers.add_argument(
+        "--public",
+        action="store_true",
+        help="Omit and redact all absolute filesystem paths for safe sharing.",
     )
 
     p_project_attach = project_sub.add_parser(
@@ -6213,7 +6273,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "varname",
         nargs="?",
         default=None,
-        help="Optional variable name to inspect (e.g. 'repos', 'repos.search', 'defaults.backup').",
+        help="Optional variable name to inspect (e.g. 'repos', 'repos.search', 'defaults.backup', 'federation.name').",
+    )
+    p_config_show.add_argument(
+        "--dir",
+        default=None,
+        help="Target project directory for project-scoped federation.* keys (default: current project).",
     )
 
     p_config_get = config_sub.add_parser(
@@ -6231,7 +6296,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     )
     p_config_get.add_argument(
         "varname",
-        help="Variable name to read (e.g. 'defaults.backup', 'repos.search', 'aw_home').",
+        help="Variable name to read (e.g. 'defaults.backup', 'repos.search', 'aw_home', 'federation.name').",
+    )
+    p_config_get.add_argument(
+        "--dir",
+        default=None,
+        help="Target project directory for project-scoped federation.* keys (default: current project).",
     )
 
     p_config_set = config_sub.add_parser(
@@ -6248,7 +6318,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_config_set.add_argument(
         "set_args",
         nargs="+",
-        help="Variable name and value (e.g. 'defaults.backup false', 'repos.search to ~/src,~/work').",
+        help="Variable name and value (e.g. 'defaults.backup false', 'repos.search to ~/src,~/work', 'federation.name alpha').",
+    )
+    p_config_set.add_argument(
+        "--dir",
+        default=None,
+        help="Target project directory for project-scoped federation.* keys (default: current project).",
     )
 
     p_config_unset = config_sub.add_parser(
@@ -6264,7 +6339,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     )
     p_config_unset.add_argument(
         "varname",
-        help="Variable name to unset (e.g. 'defaults.migrate_layout', 'color_depth').",
+        help="Variable name to unset (e.g. 'defaults.migrate_layout', 'color_depth', 'federation.ref').",
+    )
+    p_config_unset.add_argument(
+        "--dir",
+        default=None,
+        help="Target project directory for project-scoped federation.* keys (default: current project).",
     )
 
     p_config_add = config_sub.add_parser(
@@ -6281,7 +6361,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_config_add.add_argument(
         "add_args",
         nargs="+",
-        help="Item value and variable name (e.g. '~/src to repos.search', '~/src repos.search').",
+        help="Item value and variable name (e.g. '~/src to repos.search', 'beta to federation.peers').",
+    )
+    p_config_add.add_argument(
+        "--dir",
+        default=None,
+        help="Target project directory for project-scoped federation.* keys (default: current project).",
     )
 
     p_config_remove = config_sub.add_parser(
@@ -6299,7 +6384,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_config_remove.add_argument(
         "remove_args",
         nargs="+",
-        help="Item value and variable name (e.g. '~/src from repos.search', '~/src repos.search').",
+        help="Item value and variable name (e.g. '~/src from repos.search', 'beta from federation.peers').",
+    )
+    p_config_remove.add_argument(
+        "--dir",
+        default=None,
+        help="Target project directory for project-scoped federation.* keys (default: current project).",
     )
 
     p_config_is = config_sub.add_parser(
@@ -6316,7 +6406,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_config_is.add_argument(
         "is_args",
         nargs="+",
-        help="Item value and variable name (e.g. '~/src in repos.search', '~/src repos.search').",
+        help="Item value and variable name (e.g. '~/src in repos.search', 'beta in federation.peers').",
+    )
+    p_config_is.add_argument(
+        "--dir",
+        default=None,
+        help="Target project directory for project-scoped federation.* keys (default: current project).",
     )
 
     p_config_exclude = config_sub.add_parser(
@@ -12843,6 +12938,8 @@ def _install_one_impl(
             prune=not getattr(args, "no_prune", False),
             yes=getattr(args, "yes", False),
             no_color=getattr(args, "no_color", False),
+            federation_name=getattr(args, "name", None),
+            register=not getattr(args, "no_register", False),
         )
     except (
         Exception,
@@ -12850,6 +12947,9 @@ def _install_one_impl(
     ) as exc:  # isolate one repo's failure from a batch (R-4).
         term.status("fail", f"{repo_root}: {exc}")
         return "failed"
+
+    for reg_warn in result.get("warnings", []) or []:
+        term.status("warn", reg_warn)
 
     workflows = engine.parse_manifest(source_root)
     engine_args = copy.copy(args)
@@ -13138,6 +13238,8 @@ _INSTALL_MORE_DISALLOWED_FLAGS: tuple[tuple[str, str], ...] = (
     ("leftovers", "--leftovers"),
     ("completion", "--completion"),
     ("migrate", "--migrate"),
+    ("name", "--name"),
+    ("no_register", "--no-register"),
     ("relocate", "--relocate"),
     ("relocate_resume", "--relocate-resume"),
     ("relocate_rollback", "--relocate-rollback"),
@@ -13490,6 +13592,12 @@ def _run_install(
         )
 
     if "all" in targets:
+        if getattr(args, "name", None) is not None:
+            term.status(
+                "fail",
+                "--name cannot be used with 'install all' because each repository requires a unique federation name (D4).",
+            )
+            return 2
         if (
             getattr(args, "relocate", False)
             or getattr(args, "relocate_resume", False)
@@ -13505,6 +13613,13 @@ def _run_install(
     repo_roots = (
         [Path(t).expanduser().resolve() for t in targets] if targets else [Path.cwd()]
     )
+
+    if getattr(args, "name", None) is not None and len(repo_roots) > 1:
+        term.status(
+            "fail",
+            "--name cannot be used when installing into multiple repositories because each repository requires a unique federation name (D4).",
+        )
+        return 2
 
     if not config.config_path().is_file() and not targets:
         term.status(
@@ -13640,6 +13755,7 @@ def _run_install(
                     explicit_delivery=getattr(args, "delivery_mode", None),
                     explicit_backend=getattr(args, "records_backend", None),
                     explicit_companion=getattr(args, "companion_dir", None),
+                    explicit_federation_name=getattr(args, "name", None),
                     allow_placement_switch=is_relocate,
                     allow_records_switch=is_relocate,
                     dry_run=(getattr(args, "dry_run", False) is True),
@@ -16366,18 +16482,28 @@ def _emit_config_agent_error(
 
 def _run_config_show(args: argparse.Namespace, term: Term) -> int:
     """Display the configuration file location, status, and settings (or a single variable)."""
-    cfg = config.load()
-    cfg_file = config.config_path()
-    present = cfg_file.is_file()
-    cfg_path_str = config._preserve_home(str(cfg_file))
     varname = getattr(args, "varname", None)
 
     if varname:
         varname = str(varname).strip()
-        try:
-            canon_key, val = config.get_config_value(varname, cfg)
-        except config.ConfigError as exc:
-            return _emit_config_agent_error("config-show", str(exc), term, args)
+        if config.is_project_federation_key(varname):
+            try:
+                canon_key, val, cfg_file = config.get_project_federation_value(
+                    varname, repo_dir=getattr(args, "dir", None)
+                )
+            except config.ConfigError as exc:
+                return _emit_config_agent_error("config-show", str(exc), term, args)
+            present = cfg_file.is_file()
+            cfg_path_str = config._preserve_home(str(cfg_file))
+        else:
+            cfg = config.load()
+            cfg_file = config.config_path()
+            present = cfg_file.is_file()
+            cfg_path_str = config._preserve_home(str(cfg_file))
+            try:
+                canon_key, val = config.get_config_value(varname, cfg)
+            except config.ConfigError as exc:
+                return _emit_config_agent_error("config-show", str(exc), term, args)
 
         if getattr(args, "json", False) or getattr(args, "as_json", False):
             payload = {
@@ -16419,6 +16545,11 @@ def _run_config_show(args: argparse.Namespace, term: Term) -> int:
         else:
             _config_show_setting_line(term, canon_key, val)
         return 0
+
+    cfg = config.load()
+    cfg_file = config.config_path()
+    present = cfg_file.is_file()
+    cfg_path_str = config._preserve_home(str(cfg_file))
 
     if getattr(args, "json", False) or getattr(args, "as_json", False):
         payload = {
@@ -16503,7 +16634,6 @@ def _config_show_setting_line(term: Term, label: str, val: Any) -> None:
 
 def _run_config_get(args: argparse.Namespace, term: Term) -> int:
     """Get the value of a configuration variable."""
-    cfg = config.load()
     varname = getattr(args, "varname", "").strip()
     if not varname:
         return _emit_config_agent_error(
@@ -16514,7 +16644,13 @@ def _run_config_get(args: argparse.Namespace, term: Term) -> int:
         )
 
     try:
-        canon_key, val = config.get_config_value(varname, cfg)
+        if config.is_project_federation_key(varname):
+            canon_key, val, _ = config.get_project_federation_value(
+                varname, repo_dir=getattr(args, "dir", None)
+            )
+        else:
+            cfg = config.load()
+            canon_key, val = config.get_config_value(varname, cfg)
     except config.ConfigError as exc:
         return _emit_config_agent_error("config-get", str(exc), term, args)
 
@@ -16552,38 +16688,49 @@ def _run_config_set(args: argparse.Namespace, term: Term) -> int:
     except config.ConfigError as exc:
         return _emit_config_agent_error("config-set", str(exc), term, args)
 
+    reg_warnings: List[str] = []
     try:
-        updated_cfg, canon_key, final_val = config.set_config_value(
-            varname, val_expr, auto_save=True
-        )
+        if config.is_project_federation_key(varname):
+            canon_key, final_val, cfg_file, reg_warnings = (
+                config.set_project_federation_value(
+                    varname, val_expr, repo_dir=getattr(args, "dir", None)
+                )
+            )
+        else:
+            _, canon_key, final_val = config.set_config_value(
+                varname, val_expr, auto_save=True
+            )
+            cfg_file = config.config_path()
     except config.ConfigError as exc:
         return _emit_config_agent_error("config-set", str(exc), term, args)
 
-    cfg_file = config.config_path()
     cfg_path_str = config._preserve_home(str(cfg_file))
 
     if getattr(args, "json", False) or getattr(args, "as_json", False):
-        print(
-            json.dumps(
-                {canon_key: final_val, "config_file": str(cfg_file)},
-                indent=2,
-                sort_keys=True,
-            )
-        )
+        payload: Dict[str, Any] = {
+            canon_key: final_val,
+            "config_file": str(cfg_file),
+        }
+        if reg_warnings:
+            payload["warnings"] = reg_warnings
+        print(json.dumps(payload, indent=2, sort_keys=True))
         return 0
 
     if getattr(args, "agent", False):
+        extra: Dict[str, Any] = {
+            "key": canon_key,
+            "value": final_val,
+            "config_file": cfg_path_str,
+        }
+        if reg_warnings:
+            extra["warnings"] = reg_warnings
         return _emit_config_agent_record(
             cmd="config-set",
             outcome="clean",
             exit_code=0,
             verified=True,
             complete=True,
-            extra={
-                "key": canon_key,
-                "value": final_val,
-                "config_file": cfg_path_str,
-            },
+            extra=extra,
             args=args,
         )
 
@@ -16591,6 +16738,8 @@ def _run_config_set(args: argparse.Namespace, term: Term) -> int:
         "ok",
         f"{term.color256(canon_key, 39, bold=True)} = {term.colorize(str(final_val), 'bold')} (saved to {cfg_path_str})",
     )
+    for w in reg_warnings:
+        term.status("warn", w)
     return 0
 
 
@@ -16605,32 +16754,38 @@ def _run_config_unset(args: argparse.Namespace, term: Term) -> int:
             args,
         )
 
+    reg_warnings: List[str] = []
     try:
-        updated_cfg, canon_key = config.unset_config_value(varname, auto_save=True)
+        if config.is_project_federation_key(varname):
+            canon_key, cfg_file, reg_warnings = config.unset_project_federation_value(
+                varname, repo_dir=getattr(args, "dir", None)
+            )
+        else:
+            _, canon_key = config.unset_config_value(varname, auto_save=True)
+            cfg_file = config.config_path()
     except config.ConfigError as exc:
         return _emit_config_agent_error("config-unset", str(exc), term, args)
 
-    cfg_file = config.config_path()
     cfg_path_str = config._preserve_home(str(cfg_file))
 
     if getattr(args, "json", False) or getattr(args, "as_json", False):
-        print(
-            json.dumps(
-                {"unset": canon_key, "config_file": str(cfg_file)},
-                indent=2,
-                sort_keys=True,
-            )
-        )
+        payload: Dict[str, Any] = {"unset": canon_key, "config_file": str(cfg_file)}
+        if reg_warnings:
+            payload["warnings"] = reg_warnings
+        print(json.dumps(payload, indent=2, sort_keys=True))
         return 0
 
     if getattr(args, "agent", False):
+        extra: Dict[str, Any] = {"key": canon_key, "config_file": cfg_path_str}
+        if reg_warnings:
+            extra["warnings"] = reg_warnings
         return _emit_config_agent_record(
             cmd="config-unset",
             outcome="clean",
             exit_code=0,
             verified=True,
             complete=True,
-            extra={"key": canon_key, "config_file": cfg_path_str},
+            extra=extra,
             args=args,
         )
 
@@ -16638,6 +16793,8 @@ def _run_config_unset(args: argparse.Namespace, term: Term) -> int:
         "ok",
         f"{term.color256(canon_key, 39, bold=True)} unset (saved to {cfg_path_str})",
     )
+    for w in reg_warnings:
+        term.status("warn", w)
     return 0
 
 
@@ -16650,13 +16807,20 @@ def _run_config_add(args: argparse.Namespace, term: Term) -> int:
         return _emit_config_agent_error("config-add", str(exc), term, args)
 
     try:
-        updated_cfg, canon_key, updated_list, was_added, stored = (
-            config.add_config_item(varname, item_val, auto_save=True)
-        )
+        if config.is_project_federation_key(varname):
+            canon_key, updated_list, was_added, stored, cfg_file = (
+                config.add_project_federation_item(
+                    varname, item_val, repo_dir=getattr(args, "dir", None)
+                )
+            )
+        else:
+            _, canon_key, updated_list, was_added, stored = config.add_config_item(
+                varname, item_val, auto_save=True
+            )
+            cfg_file = config.config_path()
     except config.ConfigError as exc:
         return _emit_config_agent_error("config-add", str(exc), term, args)
 
-    cfg_file = config.config_path()
     cfg_path_str = config._preserve_home(str(cfg_file))
 
     if getattr(args, "json", False) or getattr(args, "as_json", False):
@@ -16714,13 +16878,20 @@ def _run_config_remove(args: argparse.Namespace, term: Term) -> int:
         return _emit_config_agent_error("config-remove", str(exc), term, args)
 
     try:
-        updated_cfg, canon_key, updated_list, was_removed, stored = (
-            config.remove_config_item(varname, item_val, auto_save=True)
-        )
+        if config.is_project_federation_key(varname):
+            canon_key, updated_list, was_removed, stored, cfg_file = (
+                config.remove_project_federation_item(
+                    varname, item_val, repo_dir=getattr(args, "dir", None)
+                )
+            )
+        else:
+            _, canon_key, updated_list, was_removed, stored = config.remove_config_item(
+                varname, item_val, auto_save=True
+            )
+            cfg_file = config.config_path()
     except config.ConfigError as exc:
         return _emit_config_agent_error("config-remove", str(exc), term, args)
 
-    cfg_file = config.config_path()
     cfg_path_str = config._preserve_home(str(cfg_file))
 
     if getattr(args, "json", False) or getattr(args, "as_json", False):
@@ -16779,7 +16950,14 @@ def _run_config_is(args: argparse.Namespace, term: Term) -> int:
         return _emit_config_agent_error("config-is", str(exc), term, args)
 
     try:
-        canon_key, present, stored = config.is_config_item_present(varname, item_val)
+        if config.is_project_federation_key(varname):
+            canon_key, present, stored = config.is_project_federation_item_present(
+                varname, item_val, repo_dir=getattr(args, "dir", None)
+            )
+        else:
+            canon_key, present, stored = config.is_config_item_present(
+                varname, item_val
+            )
     except config.ConfigError as exc:
         return _emit_config_agent_error("config-is", str(exc), term, args)
 
@@ -18028,6 +18206,375 @@ def _run_project_status(
                 description="attach to project",
             ),
         )
+    return 0
+
+
+_PUBLIC_WIN_PATH_RE = re.compile(r"[A-Za-z]:[\\/][^\s,)'\";:]+")
+_PUBLIC_FILE_URI_RE = re.compile(r"file://[^\s,)'\";:]+")
+_PUBLIC_POSIX_PATH_RE = re.compile(
+    r"(?<![A-Za-z0-9._-])/(?:[A-Za-z0-9._~+@%-]+/)*[A-Za-z0-9._~+@%-]+"
+)
+
+
+def _scrub_public_paths(
+    text: Optional[str], known_paths: Sequence[str] = ()
+) -> Optional[str]:
+    """Scrub all local absolute filesystem paths from ``text`` for ``--public`` output (D10)."""
+    if text is None:
+        return None
+    out = str(text)
+    for raw_p in sorted(
+        {str(p) for p in known_paths if p and str(p) != "/"},
+        key=len,
+        reverse=True,
+    ):
+        out = out.replace(raw_p, "<redacted-path>")
+        posix_p = raw_p.replace("\\", "/")
+        if posix_p != raw_p:
+            out = out.replace(posix_p, "<redacted-path>")
+    out = _PUBLIC_FILE_URI_RE.sub("<redacted-path>", out)
+    out = _PUBLIC_WIN_PATH_RE.sub("<redacted-path>", out)
+    out = _PUBLIC_POSIX_PATH_RE.sub("<redacted-path>", out)
+    return out
+
+
+def _sanitize_project_agent_value(val: Any) -> Any:
+    """Recursively redact home paths so aw.agent/v1 validation never rejects paths under $HOME."""
+    from agent_workflows import agent_schema
+
+    if isinstance(val, str):
+        return agent_schema.redact_home_paths(val)
+    if isinstance(val, list):
+        return [_sanitize_project_agent_value(v) for v in val]
+    if isinstance(val, dict):
+        return {k: _sanitize_project_agent_value(v) for k, v in val.items()}
+    return val
+
+
+def _peer_resolution_to_dict(
+    peer_res: Any,
+    *,
+    public: bool,
+    known_paths: Sequence[str],
+) -> Dict[str, Any]:
+    """Serialize one ``PeerResolution`` with complete ``--public`` path scrubbing when requested."""
+    if not public:
+        return dict(peer_res.to_dict(public=False))
+    data: Dict[str, Any] = {
+        "name": peer_res.name,
+        "status": peer_res.status,
+        "root_source": peer_res.root_source,
+        "records_rel": peer_res.records_rel,
+        "ref_name": peer_res.ref_name,
+        "commit_hash": peer_res.commit_hash,
+        "local_ahead_hint": _scrub_public_paths(peer_res.local_ahead_hint, known_paths),
+        "reason": _scrub_public_paths(peer_res.reason, known_paths),
+        "candidates": [
+            f"<redacted-candidate-{i}>"
+            for i in range(1, len(getattr(peer_res, "candidates", ()) or ()) + 1)
+        ],
+    }
+    return data
+
+
+def _run_project_list(
+    args: argparse.Namespace, term: Term, context: Optional[Any] = None
+) -> int:
+    """List every project registered in AW_HOME/config/registry.json (with optional --prune)."""
+    from agent_workflows import project_registry
+    from agent_workflows.renderers import AgentRenderer, get_renderer
+    from agent_workflows.result_types import (
+        CommandResult,
+        Evidence,
+        NextAction,
+        select_output,
+    )
+
+    ctx = context or select_output(args)
+    aw_home, home_source = config.get_aw_home()
+    do_prune = bool(getattr(args, "prune", False))
+
+    pruned: List[project_registry.ProjectRegistryEntry] = []
+    if do_prune:
+        pruned = project_registry.prune_registry(aw_home=str(aw_home))
+
+    infos = project_registry.list_registered_projects(aw_home=str(aw_home))
+
+    if ctx.is_agent:
+        items = [_sanitize_project_agent_value(info.to_dict()) for info in infos]
+        stream = AgentRenderer().render_stream(
+            items,
+            cmd="project list",
+            context=ctx,
+            outcome="clean",
+            exit_code=0,
+        )
+        ctx.stdout.write(stream)
+        ctx.stdout.flush()
+        return 0
+
+    if ctx.is_json:
+        list_data: Dict[str, Any] = {
+            "effective_aw_home": str(aw_home),
+            "aw_home_source": home_source,
+            "pruned": [e.to_dict() for e in pruned],
+            "projects": [info.to_dict() for info in infos],
+        }
+        res = CommandResult(
+            command="project list",
+            status="clean",
+            exit_code=0,
+            summary=(
+                f"{len(infos)} registered project(s)"
+                + (f" (pruned {len(pruned)})" if do_prune else "")
+            ),
+            evidence=[
+                Evidence(
+                    key="registered-projects",
+                    value={"count": len(infos), "pruned": len(pruned)},
+                    status="verified",
+                )
+            ],
+            next_actions=(
+                [
+                    NextAction(
+                        command="aw install <repo>",
+                        description="install and register a project",
+                    )
+                ]
+                if not infos
+                else []
+            ),
+            data=list_data,
+        )
+        return get_renderer(ctx).emit(res, ctx)
+
+    term.heading("AW Registered Projects")
+    term.status("info", f"AW_HOME: {aw_home} ({home_source})")
+    if do_prune:
+        if pruned:
+            term.status(
+                "ok",
+                f"Pruned {len(pruned)} stale registry entry(ies): "
+                + ", ".join(e.project_id for e in pruned),
+            )
+        else:
+            term.status("info", "Pruned 0 stale registry entries.")
+
+    if not infos:
+        term.empty_result(
+            summary="no registered projects found",
+            filters={"aw_home": str(aw_home)},
+            next_action=NextAction(
+                command="aw install <repo>",
+                description="install and register a project",
+            ),
+        )
+        return 0
+
+    for info in infos:
+        entry = info.entry
+        fed_label = entry.federation_name or "(unnamed)"
+        term.line(
+            f"  {fed_label}  [{entry.project_id}]  "
+            f"(backend={entry.records_backend}, mode={entry.delivery_mode})"
+        )
+        if not entry.target_paths:
+            term.line("    - (no target paths)")
+        for tp in entry.target_paths:
+            exists = bool(info.target_path_exists.get(tp, False))
+            state_label = "exists" if exists else "missing"
+            term.line(f"    - {tp}  [{state_label}]")
+    return 0
+
+
+def _run_project_peers(
+    args: argparse.Namespace, term: Term, context: Optional[Any] = None
+) -> int:
+    """Inspect declared federation peers and their resolution provenance (D10)."""
+    from agent_workflows import federation, project_context, renderers
+    from agent_workflows.renderers import AgentRenderer, get_renderer
+    from agent_workflows.result_types import (
+        CommandResult,
+        Evidence,
+        NextAction,
+        select_output,
+    )
+
+    ctx = context or select_output(args)
+    public_mode = bool(getattr(args, "public", False))
+    dir_arg = getattr(args, "dir", None)
+    repo_arg = getattr(args, "repo", None)
+
+    if dir_arg and repo_arg:
+        if (
+            Path(dir_arg).expanduser().resolve()
+            != Path(repo_arg).expanduser().resolve()
+        ):
+            msg = "Cannot specify conflicting paths for --dir and --repo."
+            if ctx.is_agent or ctx.is_json:
+                return renderers.emit_usage_refusal(
+                    "project peers", msg, "aw project peers --help", ctx
+                )
+            term.status("fail", msg)
+            return 2
+
+    explicit_dir = dir_arg or repo_arg
+    repo_root = project_context.resolve_verb_repo_root(explicit_dir)
+    refusal = project_context.nonsurveyable_root_refusal(
+        "project peers", repo_root, explicit_dir=bool(explicit_dir)
+    )
+    if not refusal.may_proceed:
+        if ctx.is_agent or ctx.is_json:
+            next_acts = (
+                [
+                    NextAction(
+                        command=refusal.next_action_command or "",
+                        description=refusal.next_action_description or "",
+                    )
+                ]
+                if refusal.next_action is not None
+                else []
+            )
+            res = CommandResult(
+                command="project peers",
+                status="cannot-run",
+                exit_code=2,
+                summary=refusal.summary or "no AW project found",
+                next_actions=next_acts,
+                verified=False,
+                complete=False,
+            )
+            return get_renderer(ctx).emit(res, ctx)
+        sys.stderr.write((refusal.human_message or "no AW project found") + "\n")
+        return 2
+
+    aw_home, _ = config.get_aw_home()
+    try:
+        fed_cfg = federation.read_project_federation_config(repo_root)
+        resolutions = federation.resolve_all_peers(repo_root)
+    except (project_context.ProjectContextError, ValueError) as exc:
+        err_msg = (
+            _scrub_public_paths(str(exc), [str(repo_root), str(aw_home)])
+            if public_mode
+            else str(exc)
+        )
+        if ctx.is_agent or ctx.is_json:
+            return renderers.emit_usage_refusal(
+                "project peers",
+                err_msg or "project peers failed",
+                "aw project peers --help",
+                ctx,
+            )
+        term.status("fail", err_msg or str(exc))
+        return 2
+
+    known_paths: List[str] = [str(repo_root), str(aw_home)]
+    for peer_res in resolutions:
+        if peer_res.peer_root is not None:
+            known_paths.append(str(peer_res.peer_root))
+        for cand in peer_res.candidates:
+            known_paths.append(str(cand))
+
+    current_fed_name = fed_cfg.get("name") if isinstance(fed_cfg, dict) else None
+    peer_dicts = [
+        _peer_resolution_to_dict(r, public=public_mode, known_paths=known_paths)
+        for r in resolutions
+    ]
+
+    if ctx.is_agent:
+        items = (
+            peer_dicts
+            if public_mode
+            else [_sanitize_project_agent_value(d) for d in peer_dicts]
+        )
+        stream = AgentRenderer().render_stream(
+            items,
+            cmd="project peers",
+            context=ctx,
+            outcome="clean",
+            exit_code=0,
+        )
+        ctx.stdout.write(stream)
+        ctx.stdout.flush()
+        return 0
+
+    if ctx.is_json:
+        peers_data: Dict[str, Any] = {
+            "project": current_fed_name,
+            "public": public_mode,
+            "peers": peer_dicts,
+        }
+        if not public_mode:
+            peers_data["repo_root"] = str(repo_root)
+        resolved_count = sum(
+            1 for r in resolutions if r.status == federation.PEER_STATUS_RESOLVED
+        )
+        res = CommandResult(
+            command="project peers",
+            status="clean",
+            exit_code=0,
+            summary=(
+                f"{resolved_count}/{len(resolutions)} declared peer(s) resolved"
+                if resolutions
+                else "no federation peers declared"
+            ),
+            evidence=[
+                Evidence(
+                    key="federation-peers",
+                    value={"total": len(resolutions), "resolved": resolved_count},
+                    status="verified",
+                )
+            ],
+            next_actions=(
+                [
+                    NextAction(
+                        command="aw config add <peer> to federation.peers",
+                        description="declare a federation peer",
+                    )
+                ]
+                if not resolutions
+                else []
+            ),
+            data=peers_data,
+        )
+        return get_renderer(ctx).emit(res, ctx)
+
+    term.heading("AW Federation Peers")
+    proj_label = current_fed_name or "(unnamed)"
+    if public_mode:
+        term.status("info", f"Project: {proj_label} (public redacted)")
+    else:
+        term.status("info", f"Project: {proj_label} ({repo_root})")
+
+    if not resolutions:
+        term.empty_result(
+            summary="no federation peers declared",
+            filters=None if public_mode else {"repo_root": str(repo_root)},
+            next_action=NextAction(
+                command="aw config add <peer> to federation.peers",
+                description="declare a federation peer",
+            ),
+        )
+        return 0
+
+    for peer_res, pdict in zip(resolutions, peer_dicts):
+        src = pdict.get("root_source") or "none"
+        status_str = str(pdict["status"])
+        line = f"  {pdict['name']}  [{status_str}]  source={src}"
+        if not public_mode and pdict.get("peer_root"):
+            line += f"  root={pdict['peer_root']}"
+        term.line(line)
+        if pdict.get("ref_name") or pdict.get("commit_hash"):
+            term.line(
+                f"    ref: {pdict.get('ref_name') or '-'}  commit: {pdict.get('commit_hash') or '-'}"
+            )
+        if pdict.get("local_ahead_hint"):
+            term.line(f"    hint: {pdict['local_ahead_hint']}")
+        if pdict.get("candidates"):
+            term.line("    candidates: " + ", ".join(pdict["candidates"]))
+        if pdict.get("reason"):
+            term.line(f"    reason: {pdict['reason']}")
     return 0
 
 
@@ -29905,6 +30452,10 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         project_cmd = getattr(args, "project_command", None)
         if project_cmd == "status":
             return _run_project_status(args, term, context=context)
+        if project_cmd == "list":
+            return _run_project_list(args, term, context=context)
+        if project_cmd == "peers":
+            return _run_project_peers(args, term, context=context)
         if project_cmd == "attach":
             return _run_project_attach(args, term)
         if project_cmd == "move":

@@ -9503,6 +9503,99 @@ def _build_skill_members(
     return bundle.skill_files()
 
 
+def _check_direct_federation_prewrite(repo_root: Path, federation_name: str) -> None:
+    """Validate explicit ``federation_name`` and backend guard before writing files (D4, D8(b))."""
+    from agent_workflows import project_context as _pc
+    from agent_workflows import project_schema as _ps
+    from agent_workflows.install_wizard import InvalidPolicyError
+
+    if not _ps.validate_federation_name(federation_name):
+        raise InvalidPolicyError(
+            f"Invalid federation name {federation_name!r}: "
+            "must be lowercase ASCII kebab-case (matching [a-z][a-z0-9-]*) (D4)."
+        )
+
+    clean = _is_clean_delta_install(repo_root)
+    proj_cfg_file = _pc.project_config_dir(repo_root) / "project.json"
+    has_explicit_backend = False
+    if proj_cfg_file.is_file():
+        try:
+            raw = json.loads(proj_cfg_file.read_text(encoding="utf-8"))
+            if isinstance(raw, dict) and (
+                raw.get("records_backend") is not None or raw.get("preset") is not None
+            ):
+                has_explicit_backend = True
+        except (OSError, ValueError):
+            pass
+
+    if clean or has_explicit_backend:
+        eff_backend = _resolve_records_backend(repo_root)
+        backend_err = _ps.check_federation_backend_supported(eff_backend)
+        if backend_err is not None:
+            raise InvalidPolicyError(
+                f"{backend_err}: federation requires records_backend='repository' "
+                f"(cannot set federation.name on backend {eff_backend!r}; D8(b))."
+            )
+
+
+def _persist_direct_federation_name(repo_root: Path, federation_name: str) -> None:
+    """Persist ``federation.name`` into tracked ``project.json`` for direct library callers (D4, D8(b))."""
+    from agent_workflows import project_context as _pc
+    from agent_workflows import project_schema as _ps
+    from agent_workflows.install_wizard import InvalidPolicyError
+
+    _check_direct_federation_prewrite(repo_root, federation_name)
+
+    proj_cfg_dir = _pc.project_config_dir(repo_root)
+    proj_json = proj_cfg_dir / "project.json"
+    data: dict[str, Any] = {}
+    if proj_json.is_file():
+        try:
+            loaded = json.loads(proj_json.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                data = loaded
+        except (OSError, ValueError):
+            data = {}
+
+    if data.get("records_backend") is not None or data.get("preset") is not None:
+        eff_backend = _resolve_records_backend(repo_root)
+        backend_err = _ps.check_federation_backend_supported(eff_backend)
+        if backend_err is not None:
+            raise InvalidPolicyError(
+                f"{backend_err}: federation requires records_backend='repository' "
+                f"(cannot set federation.name on backend {eff_backend!r}; D8(b))."
+            )
+    else:
+        data.setdefault("schema_version", 2)
+        data.setdefault("preset", _ps.Preset.PRIVATE_TARGET.value)
+        data.setdefault("delivery_mode", _ps.DeliveryMode.TRACKED.value)
+        data.setdefault("records_backend", _ps.RecordsBackend.REPOSITORY.value)
+
+    existing_fed = data.get("federation")
+    if (
+        isinstance(existing_fed, dict)
+        and existing_fed.get("name") == federation_name
+        and proj_json.is_file()
+    ):
+        return
+
+    fed_block = dict(existing_fed) if isinstance(existing_fed, dict) else {}
+    fed_block["name"] = federation_name
+    if "peers" not in fed_block or not isinstance(fed_block.get("peers"), list):
+        fed_block["peers"] = []
+    data["federation"] = fed_block
+
+    # Validate through portable policy schema before writing.
+    _ps.parse_portable_policy(data)
+
+    proj_json.parent.mkdir(parents=True, exist_ok=True)
+    tmp_proj = proj_json.with_name(".tmp_project.json")
+    with open(tmp_proj, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(data, fh, indent=2)
+        fh.write("\n")
+    os.replace(tmp_proj, proj_json)
+
+
 def install_into_repo(
     repo_root: Path,
     source_root: Path,
@@ -9513,6 +9606,8 @@ def install_into_repo(
     yes: bool = False,
     no_color: bool = False,
     target_layout: Optional[str] = None,
+    federation_name: Optional[str] = None,
+    register: bool = True,
 ) -> dict:
     """Install/update the framework into a single repo. Returns a structured result.
 
@@ -9539,6 +9634,8 @@ def install_into_repo(
                 yes=yes,
                 no_color=no_color,
                 target_layout=target_layout,
+                federation_name=federation_name,
+                register=register,
             )
     return _install_into_repo_impl(
         repo_root,
@@ -9549,6 +9646,8 @@ def install_into_repo(
         yes=yes,
         no_color=no_color,
         target_layout=target_layout,
+        federation_name=federation_name,
+        register=register,
     )
 
 
@@ -9562,7 +9661,13 @@ def _install_into_repo_impl(
     yes: bool = False,
     no_color: bool = False,
     target_layout: Optional[str] = None,
+    federation_name: Optional[str] = None,
+    register: bool = True,
 ) -> dict:
+    if federation_name is not None:
+        _check_direct_federation_prewrite(repo_root, federation_name)
+
+    warnings: list[str] = []
     plan = InstallPlan(
         source_root=source_root,
         repo_root=repo_root,
@@ -9775,10 +9880,59 @@ def _install_into_repo_impl(
                 plan.repo_root, _mig_chain.CURRENT_METADATA_SCHEMA
             )
         _config.sync_cutovers_on_install(plan.repo_root)
+        if federation_name is not None:
+            _persist_direct_federation_name(plan.repo_root, federation_name)
         # 32kod-hes46 E-02: stage wizard-written tracked policy files so commit captures them
         if not clean:
             stage_tracked_policy_files(plan.repo_root, use_git, installed)
             warn_tracking_and_scan(plan, use_git)
+
+        # Set awfed Order 02 (70qiz-veg50, R2.1 / R2.2): idempotently register or update
+        # this project in AW_HOME/config/registry.json. Registration failures warn (naming
+        # `aw project attach`) and never fail the install.
+        if register:
+            from agent_workflows import project_context as _pc
+            from agent_workflows import project_registry as _pr
+            from agent_workflows import project_schema as _ps
+
+            reg_ctx = None
+            try:
+                reg_ctx = _pc.resolve_project_context(target_repo=str(plan.repo_root))
+                resolved_fed_name: Optional[str] = None
+                cfg_proj_path = (reg_ctx.physical_classes or {}).get(
+                    _ps.RootClass.CONFIG_PROJECT.value
+                )
+                if cfg_proj_path and Path(cfg_proj_path).is_file():
+                    try:
+                        raw_cfg = json.loads(
+                            Path(cfg_proj_path).read_text(encoding="utf-8")
+                        )
+                        if isinstance(raw_cfg, dict) and isinstance(
+                            raw_cfg.get("federation"), dict
+                        ):
+                            cand_name = raw_cfg["federation"].get("name")
+                            if _ps.validate_federation_name(cand_name):
+                                resolved_fed_name = cand_name
+                    except (OSError, ValueError):
+                        pass
+                if resolved_fed_name is None and federation_name is not None:
+                    resolved_fed_name = federation_name
+
+                _pr.register_or_update_project(
+                    repo_path=str(plan.repo_root),
+                    aw_home=str(reg_ctx.effective_aw_home),
+                    project_id=reg_ctx.project_id,
+                    delivery_mode=reg_ctx.delivery_mode,
+                    records_backend=reg_ctx.records_backend,
+                    enabled_hosts=list(reg_ctx.enabled_hosts),
+                    federation_name=resolved_fed_name,
+                )
+            except (_pr.ProjectRegistryError, _pc.ProjectContextError, OSError) as exc:
+                pid_hint = reg_ctx.project_id if reg_ctx is not None else "<project-id>"
+                warnings.append(
+                    f"Could not register project in AW_HOME registry ({exc}); "
+                    f"install succeeded. Register manually later with: aw project attach {pid_hint}"
+                )
 
     return {
         "repo": repo_root,
@@ -9798,6 +9952,7 @@ def _install_into_repo_impl(
         "backups_ignore_status": backups_ignore_status,
         "untracked_ignore_status": untracked_ignore_status,
         "target_layout": target_layout,
+        "warnings": warnings,
     }
 
 

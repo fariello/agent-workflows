@@ -22,6 +22,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -43,8 +44,10 @@ from agent_workflows.project_schema import (
     ProjectRole,
     RecordsBackend,
     RootClass,
+    check_federation_backend_supported,
     parse_local_binding,
     parse_portable_policy,
+    validate_federation_name,
 )
 from agent_workflows import term as _term_mod
 from agent_workflows.term import Term
@@ -323,6 +326,7 @@ class ProjectPolicy:
     migration_required: bool = False
     create_companion: bool = False
     init_companion_git: bool = False
+    federation_name: Optional[str] = None
 
     def __post_init__(self):
         # Fill defaults if placements or git_policies are empty
@@ -416,8 +420,22 @@ class ProjectPolicy:
                 f"Forbidden system placement '{sys_placement}': system root MUST NOT be placed in companion repository."
             )
 
+        # Invariant (D4 / D8(b)): explicit federation_name must be valid kebab-case and requires repository backend
+        if self.federation_name is not None:
+            if not validate_federation_name(self.federation_name):
+                raise InvalidPolicyError(
+                    f"Invalid federation name {self.federation_name!r}: "
+                    "must be lowercase ASCII kebab-case (matching [a-z][a-z0-9-]*) (D4)."
+                )
+            backend_err = check_federation_backend_supported(self.records_backend)
+            if backend_err is not None:
+                raise InvalidPolicyError(
+                    f"{backend_err}: federation requires records_backend='repository' "
+                    f"(cannot configure federation.name on backend {self.records_backend!r}; D8(b))."
+                )
+
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        d: Dict[str, Any] = {
             "schema_version": 2,
             "preset": self.preset,
             "role": self.role,
@@ -433,6 +451,9 @@ class ProjectPolicy:
             "target_visibility": self.target_visibility,
             "migration_required": self.migration_required,
         }
+        if self.federation_name is not None:
+            d["federation_name"] = self.federation_name
+        return d
 
 
 def format_policy_summary(policy: ProjectPolicy) -> str:
@@ -860,6 +881,7 @@ def resolve_policy_noninteractive(
     explicit_hosts: Optional[List[str]] = None,
     assume_yes: bool = False,
     *,
+    explicit_federation_name: Optional[str] = None,
     allow_placement_switch: bool = False,
     allow_records_switch: bool = False,
 ) -> ProjectPolicy:
@@ -906,6 +928,7 @@ def resolve_policy_noninteractive(
             placements=placements,
             git_policies=git_policies,
             non_secret_consent=dict(existing_policy.non_secret_consent or {}),
+            federation_name=explicit_federation_name,
         )
         pol.validate(repo_path=repo_path)
 
@@ -1007,6 +1030,7 @@ def resolve_policy_noninteractive(
         else ["opencode", "claude", "antigravity"],
         placements=pls,
         git_policies=gps,
+        federation_name=explicit_federation_name,
     )
     pol.validate(repo_path=repo_path)
     return pol
@@ -1024,6 +1048,7 @@ def collect_policy_interactive(
     explicit_aw_home: Optional[str] = None,
     explicit_hosts: Optional[List[str]] = None,
     *,
+    explicit_federation_name: Optional[str] = None,
     allow_placement_switch: bool = False,
     allow_records_switch: bool = False,
     interactive: Optional[bool] = None,
@@ -1058,6 +1083,7 @@ def collect_policy_interactive(
             explicit_aw_home=explicit_aw_home,
             explicit_hosts=explicit_hosts,
             assume_yes=assume_yes,
+            explicit_federation_name=explicit_federation_name,
             allow_placement_switch=allow_placement_switch,
             allow_records_switch=allow_records_switch,
         )
@@ -1084,6 +1110,24 @@ def collect_policy_interactive(
             raise PolicyCancelledError("Policy update cancelled by user.")
 
         if choice in ("", "y", "yes"):
+            if explicit_federation_name is not None:
+                updated = ProjectPolicy(
+                    preset=existing_policy.preset,
+                    role=existing_policy.role,
+                    delivery_mode=existing_policy.delivery_mode,
+                    records_backend=existing_policy.records_backend,
+                    durability_state=existing_policy.durability_state,
+                    aw_home=existing_policy.aw_home,
+                    companion_dir=existing_policy.companion_dir,
+                    enabled_hosts=list(existing_policy.enabled_hosts),
+                    placements=dict(existing_policy.placements),
+                    git_policies=dict(existing_policy.git_policies),
+                    non_secret_consent=dict(existing_policy.non_secret_consent or {}),
+                    target_visibility=existing_policy.target_visibility,
+                    federation_name=explicit_federation_name,
+                )
+                updated.validate(repo_path=repo_path)
+                return updated
             return existing_policy
 
     # Preset-First Interview Subflow (spec Section 6 & E-02)
@@ -1268,10 +1312,39 @@ def collect_policy_interactive(
                 init_companion_git = True
 
     pls, gps, dm, rb, ds = get_preset_defaults(selected_preset)
+    eff_backend = explicit_backend or rb
+
+    # Optional interactive federation name prompt (D4: may suggest directory name, defaults to blank if skipped).
+    fed_name_final: Optional[str] = explicit_federation_name
+    if (
+        fed_name_final is None
+        and check_federation_backend_supported(eff_backend) is None
+    ):
+        raw_dir_name = Path(repo_path).name.lower()
+        suggested = re.sub(r"[^a-z0-9]+", "-", raw_dir_name).strip("-")
+        if not validate_federation_name(suggested):
+            suggested = ""
+        hint = (
+            f" (e.g. '{suggested}'; leave blank to skip)"
+            if suggested
+            else " (leave blank to skip)"
+        )
+        term.line()
+        try:
+            fed_input = input(
+                f"Optional federation name (lowercase kebab-case{hint}): "
+            ).strip()
+        except EOFError:
+            fed_input = ""
+        except KeyboardInterrupt:
+            raise PolicyCancelledError("Federation name entry cancelled by user.")
+        if fed_input:
+            fed_name_final = fed_input
+
     policy = ProjectPolicy(
         preset=selected_preset,
         delivery_mode=explicit_delivery or dm,
-        records_backend=explicit_backend or rb,
+        records_backend=eff_backend,
         durability_state=ds,
         aw_home=explicit_aw_home,
         companion_dir=companion_dir,
@@ -1283,6 +1356,7 @@ def collect_policy_interactive(
         target_visibility=target_vis,
         create_companion=create_companion,
         init_companion_git=init_companion_git,
+        federation_name=fed_name_final,
     )
     policy.validate(repo_path=repo_path)
 
@@ -1301,6 +1375,19 @@ def persist_project_policy(
     replace_config: bool = False,
 ) -> Dict[str, Any]:
     """Persist confirmed policy atomically to project.json and local.json (E-03)."""
+    if policy.federation_name is not None:
+        if not validate_federation_name(policy.federation_name):
+            raise InvalidPolicyError(
+                f"Invalid federation name {policy.federation_name!r}: "
+                "must be lowercase ASCII kebab-case (matching [a-z][a-z0-9-]*) (D4)."
+            )
+        backend_err = check_federation_backend_supported(policy.records_backend)
+        if backend_err is not None:
+            raise InvalidPolicyError(
+                f"{backend_err}: federation requires records_backend='repository' "
+                f"(cannot configure federation.name on backend {policy.records_backend!r}; D8(b))."
+            )
+
     if dry_run:
         res = policy.to_dict()
         res["written_paths"] = []
@@ -1418,6 +1505,18 @@ def persist_project_policy(
 
     merged_consent = {**existing_consent, **(policy.non_secret_consent or {})}
 
+    final_federation: Optional[Dict[str, Any]]
+    if policy.federation_name is not None:
+        fed_block = (
+            dict(existing_federation) if isinstance(existing_federation, dict) else {}
+        )
+        fed_block["name"] = policy.federation_name
+        if "peers" not in fed_block or not isinstance(fed_block.get("peers"), list):
+            fed_block["peers"] = []
+        final_federation = fed_block
+    else:
+        final_federation = existing_federation
+
     proj_schema = ProjectPolicySchema(
         schema_version=2,
         preset=policy.preset,
@@ -1431,7 +1530,7 @@ def persist_project_policy(
         cutovers=existing_cutovers,
         setids=existing_setids,
         metadata_schema=existing_metadata_schema,
-        federation=existing_federation,
+        federation=final_federation,
         unknown_fields=existing_unknown if existing_unknown else None,
     )
     tmp_proj = config_dir / ".tmp_project.json"
