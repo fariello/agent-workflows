@@ -572,7 +572,11 @@ def build_review_event(
     from agent_workflows import artifact_meta as _meta
     from agent_workflows import ipd_schema as _schema
 
-    if not isinstance(round_number, int) or round_number < 1:
+    if (
+        isinstance(round_number, bool)
+        or not isinstance(round_number, int)
+        or round_number < 1
+    ):
         raise ReviewEventRefused(
             "meta-log-review.bad-round",
             "--round must be a positive integer, got {0!r}".format(round_number),
@@ -880,6 +884,7 @@ def record_review(
     reviewer: Optional[str] = None,
     review_ref: Optional[str] = None,
     findings_summary: Optional[str] = None,
+    actor: Optional[Dict[str, Any]] = None,
 ) -> Any:
     """Append one `op: review` event to ``subject_id6``'s log and return a `CommandResult`.
 
@@ -1021,12 +1026,18 @@ def record_review(
                 mismatch_msg,
                 suggested_cmd,
             )
+    if actor is not None and not isinstance(actor, dict):
+        return _refuse(
+            "meta-log-review.writer-refused",
+            "{0}: actor must be a dict, got {1}".format(verb, type(actor).__name__),
+        )
+    actor_payload = dict(actor) if actor is not None else {"tool": "aw meta log-review"}
     try:
         res = _meta.append(
             tok,
             [event],
             project_context=ctx,
-            actor={"tool": "aw meta log-review"},
+            actor=actor_payload,
         )
     except (ValueError, RuntimeError) as exc:
         return _refuse(

@@ -1522,6 +1522,12 @@ def check_meta(repo_root: Path) -> CommandResult:
             continue
         kept.append(st)
 
+    assessment_ids: Set[str] = {
+        st.id6
+        for st in kept
+        if st.type == "research" and st.fields.get("research_kind") == "assessment"
+    }
+
     # Read cached review_files, reviews, files, and artifact_paths
     # from the already-fresh SQLite cache in one pass.
     review_files_rows: List[Tuple[str, str, Optional[str], int, int]] = []
@@ -1542,10 +1548,13 @@ def check_meta(repo_root: Path) -> CommandResult:
         ).fetchall():
             if rnd is not None:
                 legacy_review_rounds.setdefault(str(src_path), []).append(int(rnd))
-        for sid, rref, rnd in conn.execute(
-            "SELECT subject_id6, review_ref, round FROM reviews WHERE source_path = '' ORDER BY subject_id6, seq"
+        for sid, rref, rnd, rkind in conn.execute(
+            "SELECT subject_id6, review_ref, round, review_kind "
+            "FROM reviews WHERE source_path = '' ORDER BY subject_id6, seq"
         ).fetchall():
             if rnd is not None:
+                if rkind == "refinement" and rref in assessment_ids:
+                    continue
                 logged_review_rounds.setdefault((str(sid), rref), []).append(int(rnd))
         for fpath, frole, fid6, ferr in conn.execute(
             "SELECT path, file_role, id6, load_error FROM files"
@@ -2117,6 +2126,8 @@ def _plan_review_rebind_actions(
     if art_type not in ("ipd", "spec") or not replayed_reviews:
         return [], [], [], []
 
+    from agent_workflows import artifact_core as _core
+
     log_path = ctx.records_root / "meta" / f"{tok}.jsonl"
     log_loc = _display_location(log_path, ctx, f"meta/{tok}.jsonl")
     reviews_dir = ctx.records_root / "reviews"
@@ -2176,6 +2187,21 @@ def _plan_review_rebind_actions(
         old_ref = r.get("review_ref")
         if old_ref in existing_file_refs:
             continue
+        if (
+            r.get("review_kind") == "refinement"
+            and isinstance(old_ref, str)
+            and _core.is_valid_artifact_id(old_ref)
+        ):
+            try:
+                ref_state = _meta.read(old_ref, project_context=ctx)
+            except Exception:
+                ref_state = None
+            if (
+                ref_state is not None
+                and ref_state.type == "research"
+                and ref_state.fields.get("research_kind") == "assessment"
+            ):
+                continue
         raw_rnd = r.get("round")
         if raw_rnd is None:
             continue

@@ -492,6 +492,11 @@ K3. An iterative refinement pipeline writes `refinement` events. The `verdict` o
    least the two `60tad-deg11` values. A `refinement` event NEVER has `readiness`. A `refinement` event
    alone never satisfies the transition authority for `->reviewed` (4.4). A subject can have any
    number of refinement rounds. The round number orders rounds within one review file, and `seq` orders all events for the subject.
+   AMENDED 2026-12-22 (spec `37jip-mej96` `R-130` and `R-131`, plan `32wis-suh39`): the closed
+   `refinement` verdict vocabulary adds the `aw synth` refinement loop outcomes `converged`,
+   `accepted`, `capped-unverified`, `capped-open`, `oscillating`, `failed`, and `skipped` alongside
+   the existing legacy refinement verdicts. A `refinement` event must not carry `readiness` and
+   never satisfies gate-review attestation for `->reviewed`.
 K4. How each event is matched to its review file (`review_ref`):
    - A review record whose filename `id6` differs from its subject keeps its own `id6` as a reference.
      The writer records the reference as `review_ref` in the subject's events and as `ref: <own-id6>` in its
@@ -521,6 +526,14 @@ K4. How each event is matched to its review file (`review_ref`):
    mismatched or omitted `--review-ref` before writing to the log. An orphaned historical binding
    may be corrected append-only by appending `op: review_rebind` through confirmed `aw meta repair
    <id6> --apply --confirm` without modifying any prior log line.
+   AMENDED 2026-12-22 (spec `37jip-mej96` `R-130` and `R-131`, plan `32wis-suh39`): an `op: review`
+   event with `review_kind: refinement` may name a tracked `research` record whose `research_kind`
+   is `assessment` by its canonical `id6` as `review_ref`. Such an event must not carry `readiness`,
+   and the Section 4.6 review-file round-count rule skips it because that rule applies only to
+   events bound to review files under `reviews/`. Gate review events (even if `review_ref` names an
+   assessment `id6`), review-file-backed refinement events under `reviews/`, and refinement events
+   whose `review_ref` is missing, dangling, or names a non-assessment record remain checked by
+   Section 4.6.
 K5. The migration keeps every legacy verdict string UNCHANGED in the event field `legacy_verdict`. The
    vocabulary checks apply only to events written after the cutover. So the migration keeps the 29
    off-vocabulary verdicts measured at round 5, and it does not map them to new values (the
@@ -895,11 +908,16 @@ registry must also include:
 | other keys of the prompt `aw-prompt` comment: `Created` 24, `Author` 16, `Targets` 14, `Concerns` 12, `Set` 8, `Results-go-to` 5, `Results` 4, `Grounding` 2, `Goal` 2, `Reviews-spec`, `Basis`, `Relation` 1 each (r18) | staged prompts | `prompts`, `prompts_index` | Log fields or recorded drops, never body text, because a staged prompt has no visible non-prompt line (OQ-25). 3 research-prompt records also embed a non-leading `aw-prompt` comment below their YAML front matter; the plan decides whether it is metadata (log or drop) or body prose. |
 | `ace`, `model` (D177 filename facets) | reviews, staged prompts, specs, research (32 files at r17) | `DECISIONS.md` D177 | Registry fields for every type that can carry them, migrated from the filename, checked as filename mirrors (4.6, OQ-32). Research's existing `model` YAML key maps to the same `model` field. |
 | `plan_role` legacy values | plans | `Kind` | Values other than `child` and `orchestrator` (2 at r18: `different-approach`, `tool-defect`) and an absent `Kind` (102 plans) are kept as migrated values under 4.2a; the census lists them; an absent role uses the orchestrator rule of `ipd_lifecycle.retire_orchestrator` (no `plan_role` and `order` 0; spec `95mon-hep29`). |
+| `run_kind` (`spec`, `research`), `run_role` (`brief`, `candidate`, `imported-candidate`, `assessment`, `reconciliation`, `final`), `participant`, `identity_class` (`confirmed`, `echoed`, `unobservable`, `mismatch`, `unknown`), `isolation` (`enforced`, `instruction-only`) | research | spec `37jip-mej96` (`R-130`, Sections 6.10 and 6.11), plan `32wis-suh39` | Amended 2026-12-22. Generic registry fields on `research` records written through owner verbs. `run_kind`, `run_role`, `identity_class`, and `isolation` are closed enums validated by `artifact_meta.validate_event`; `participant` is a string. |
+| `revision`, `assurance` (`quick`, `thorough`) | research, specs | spec `37jip-mej96` (`R-130`, Sections 6.10 and 6.11), plan `32wis-suh39` | Amended 2026-12-22. Generic registry fields on `research` and `spec` records. `revision` is a non-negative integer (not boolean); `assurance` is a closed enum validated by `artifact_meta.validate_event`. |
+| `assessment_subject`, `reused_from` (`<id6>@r<k>`), `supersedes` (on `research`) | research | spec `37jip-mej96` (`R-130`, Sections 6.10 and 6.11), plan `32wis-suh39` | Amended 2026-12-22. Generic registry fields and `lineage` relations on `research` records. `assessment_subject` and `supersedes` are canonical artifact ID references (`artifact_core.is_valid_artifact_id`). `reused_from` accepts `<valid-artifact-id>@r<non-negative-int>`; `lineage` preserves the full `<id6>@r<k>` string in `parent_raw` and resolves `parent_id6` by stripping the trailing `@r<k>` suffix. |
 
 Specs that are still at `draft` add more fields. Spec `60tad-deg11` adds `Prior-Id`, `Slot`, `ACE`,
 `Requested-Model`, `Resolved-Model`, `Variant`, `Iteration`, `Contributors`, `Matrix-Ref` and
-`Supersedes`. Spec `44hej-nac64` adds research YAML keys. This spec does NOT add these fields to the
-registry now. Whichever spec is implemented second must agree with the other (section 9).
+`Supersedes`. Spec `44hej-nac64` adds research YAML keys. Spec `37jip-mej96` supersedes
+`60tad-deg11` and registers its post-cutover `aw synth` fields, lineage relations, and refinement
+review rules through the 2026-12-22 amendment rows above (plan `32wis-suh39`). Any other spec
+implemented later must agree with this section (section 9).
 
 ### 4.3 The single interface: `agent_workflows/artifact_meta.py`
 
@@ -1272,7 +1290,7 @@ column for each registry field of that type, generated from the registry.
 | (execution record) | see spec `34yef-mak44` | The tables `changed_paths`, `plan_items`, `turns` and `turn_items` are specified in spec `34yef-mak44`. |
 | `scope_exceptions` | (`id6`, `ordinal`) PK, `path`, `reason`, `exception_kind`, `source` | `exception_kind` is `out-of-scope` or `widened`; `source` is `checkpoint` or `finalize`. The parsed legacy `Scope-Exceeded` entries of a migrated checkpoint (`exception_kind` `out-of-scope`), and the `out_of_scope_paths` and `widened_paths` that finalize writes after the cutover (4.2c). `ordinal` numbers all rows of the plan from 1, out-of-scope entries first and then widened, so it is unique across both kinds. |
 | `dependencies` | (`dependent_id6`, `ordinal`) PK, `condition` (`executed`, `exists` or `state`), `target_type`, `required_status`, `target_raw`, `target_id6` | The parsed `Item-Dependencies` (4.2). An index on `target_id6` answers "which artifacts wait for X" with one lookup. |
-| `lineage` | (`child_id6`, `relation`, `parent_raw`) PK, `parent_id6` | `relation` is `from_backlog`, `from_spec`, `from_plan` or `supersedes`. These are individual artifact-origin links. Explicit `graduated-to` Set declarations remain separate in `graduation_targets`; reversing lineage does not replace them (OQ-15). |
+| `lineage` | (`child_id6`, `relation`, `parent_raw`) PK, `parent_id6` | `relation` is `from_backlog`, `from_spec`, `from_plan`, `supersedes` (including `research` records per the 2026-12-22 amendment, spec `37jip-mej96` `R-130`), `assessment_subject`, or `reused_from`. For `reused_from`, `parent_raw` preserves `<id6>@r<k>` and `parent_id6` resolves `<id6>` by stripping the trailing `@r<k>` suffix. These are individual artifact-origin links. Explicit `graduated-to` Set declarations remain separate in `graduation_targets`; reversing lineage does not replace them (OQ-15). |
 | `graduation_targets` | (`source_id6`, `ordinal`) PK, `target_raw`, `target_set_id` | Each explicitly declared `Graduated-To` plan Set. The source log preserves the declaration as a multi-value field. `target_raw` retains the declaration; `target_set_id` is its resolved Set id, or NULL if no plan Set resolves. This is a group reference, not an artifact id6 and not an artifact foreign key. Preserve declaration order and duplicates so existing checks can diagnose them. |
 | `release_gates` | (`id6`, `release_raw`) PK, `release_id6` | `Blocks-Release`. `release_raw` keeps `next` as written. `release_id6` holds the current resolution after target refresh, even when the source log is unchanged (4.3). |
 | `gates` | `id6` PK, `gate_kind`, `gate_ref`, `gate_summary` | The typed blocked-by gate of a blocked item. `gate_ref` can name an issue, a date or an external item, so the toolkit never resolves it as an `id6`. |
@@ -1347,7 +1365,7 @@ and `aw meta repair --apply` can repair each one.
 | Disposition directory | N1 | Must agree with the replayed status, by the rules of the artifact's type. |
 | Logged path | 4.2 PATH HISTORY (OQ-17) | The `path` of the newest path-bearing event must equal the discovered location. A difference is `path-drift`. `aw meta repair` completes a journaled pending move (4.3) with no event, or else appends a confirmed `rename` event (4.2). |
 | Orphans | (none stated) | A log with no record, or an artifact or walkthrough with no log, is an error. A review file is a DEPENDENT of its subject, never an orphan (4.1a). Comms messages and research companion data files are not checked (4.1, OQ-2). The migration creates no log for a sidecar `id6` that has no tracked record (5.2 step 2), so the rule never fires on the migrated corpus for that reason. |
-| Review rounds | 4.1a | Every `## Round <n>` has exactly one matching `review` event for the stable file binding, and every such event has a matching round. Missing, duplicate or different round numbers fail even when the counts match (4.1a K4). Amended 2026-12-21 (backlog `56buf-zut96`, plan `92gum-yiz22`): `aw check meta` reads effective replayed bindings from the SQLite `reviews` table (`source_path = ''`), and `aw meta repair <id6> --apply --confirm` appends `review_rebind` when an orphaned logged binding has exactly one eligible candidate review file (failing closed on 0 or >1 candidates). |
+| Review rounds | 4.1a | Every `## Round <n>` has exactly one matching `review` event for the stable file binding, and every such event has a matching round. Missing, duplicate or different round numbers fail even when the counts match (4.1a K4). Amended 2026-12-21 (backlog `56buf-zut96`, plan `92gum-yiz22`): `aw check meta` reads effective replayed bindings from the SQLite `reviews` table (`source_path = ''`), and `aw meta repair <id6> --apply --confirm` appends `review_rebind` when an orphaned logged binding has exactly one eligible candidate review file (failing closed on 0 or >1 candidates). Amended 2026-12-22 (spec `37jip-mej96` `R-130` and `R-131`, plan `32wis-suh39`): this review-file round-count rule applies only to `op: review` events bound to files under `reviews/` and skips an `op: review` event when `review_kind` is `refinement` and `review_ref` names a tracked `research` record whose `research_kind` is `assessment`. Gate review events (even if `review_ref` names an assessment `id6`), review-file-backed refinement events under `reviews/`, and refinement events with a missing, dangling, or non-assessment `review_ref` remain checked and fail closed with `meta.review-rounds-drift`. |
 | Short description | 4.2 (OQ-19) | Not a mirror: the body prose may differ. No drift rule. |
 
 ### 4.7 Concurrency and merges
@@ -1538,7 +1556,7 @@ erDiagram
     }
     LINEAGE["LINEAGE: one row per individual origin link of an artifact."] {
         text child_id6 PK, FK "The artifact that names its origin."
-        text relation PK "from_backlog, from_spec, from_plan or supersedes."
+        text relation PK "from_backlog, from_spec, from_plan, supersedes, assessment_subject, or reused_from."
         text parent_raw PK "The reference exactly as written."
         text parent_id6 "id6 the reference resolves to. NULL when dangling."
     }

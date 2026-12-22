@@ -17,18 +17,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Amend specification `45xew-rij49`
 
-- [ ] E-01 Amend `.aw/records/specs/implemented/20260925-metastore-01-45xew-rij49-artifact-metadata-store.spec.md` Sections 4.1a, 4.2c, and 4.6 for `aw synth` metadata (`37jip-mej96 R-130`).
+- [x] E-01 Amend `.aw/records/specs/implemented/20260925-metastore-01-45xew-rij49-artifact-metadata-store.spec.md` Sections 4.1a, 4.2c, and 4.6 for `aw synth` metadata (`37jip-mej96 R-130`).
   1. Amend `45xew-rij49#4.2c Field registry obligations (round 2, finding SR-106)` (and the field/relation registry tables) to register the synth fields `run_kind`, `run_role`, `participant`, `revision`, `identity_class`, `isolation`, and `assurance`, the new lineage relations `assessment_subject` and `reused_from` (`<id6>@r<k>`), and `supersedes` on `research` records (matching `37jip-mej96` Sections 6.10 and 6.11), citing specification `37jip-mej96` (`R-130`).
   2. Amend `45xew-rij49#4.1a Review records are events in their SUBJECT's log` (K3) to add the synth refinement loop verdict vocabulary (`converged`, `accepted`, `capped-unverified`, `capped-open`, `oscillating`, `failed`, `skipped`) alongside the existing legacy refinement verdicts.
   3. Amend `45xew-rij49#4.1a Review records are events in their SUBJECT's log` (K4) and `45xew-rij49#4.6 Mirrors and drift (`aw check meta`)` to state explicitly that an `op: review` event with `review_kind: refinement` may name a tracked research `assessment` `id6` as `review_ref`, must not carry `readiness`, and is skipped by the Section 4.6 review-file round-count rule (which applies only to events bound to files under `reviews/`), while gate review events and events with dangling or non-assessment `review_ref` values remain checked.
   4. Proofread the amended sections per `.aw/system/workflows/technical-writing/technical-writing.md` with zero em or en dashes in added or edited text (`spec.prose-dash`) and without altering any unrelated requirement of `45xew-rij49`.
   - Depends on: none
   - Expected outcome: Specification `45xew-rij49` documents the synth registry fields, `assessment_subject`, `reused_from`, and research `supersedes` lineage relations, synth refinement verdict vocabulary, and assessment-backed refinement review-event round-count exemption with zero new `aw specs check` findings.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Update `artifact_meta.py` registry and review event validation
 
-- [ ] E-02 Register the synth fields, lineage relations, value validations, and refinement verdicts in `agent_workflows/artifact_meta.py` (`37jip-mej96 R-130`).
+- [x] E-02 Register the synth fields, lineage relations, value validations, and refinement verdicts in `agent_workflows/artifact_meta.py` (`37jip-mej96 R-130`).
   1. Add the synth registry fields and research `supersedes` to `agent_workflows/artifact_meta.py::REGISTRY["research"]`:
      - `run_kind` (`closed enum`, `generic`, `frozenset(("spec", "research"))`);
      - `run_role` (`closed enum`, `generic`, `frozenset(("brief", "candidate", "imported-candidate", "assessment", "reconciliation", "final"))`);
@@ -46,21 +46,21 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Add `"assessment_subject"` and `"reused_from"` to `agent_workflows/artifact_meta.py::_LINEAGE_RELATIONS` (and matching entries in `_LINEAGE_BULLET_KEYS`), and update `_resolve_lineage_parent_id` so that for `relation == "reused_from"` it strips the trailing `@r<digits>` revision suffix to resolve `parent_id6` while `_project_lineage_rows` preserves the full `<id6>@r<k>` string in `parent_raw` inside the SQLite `lineage` table.
   - Depends on: E-01
   - Expected outcome: `artifact_meta` validates and rejects malformed values for all new synth fields, persists and round-trips valid fields through SQLite cache rebuilds, projects `assessment_subject`, `reused_from` (with resolved `parent_id6`), and research `supersedes` into the `lineage` table, and accepts all synth refinement verdicts while refusing `readiness` on refinement events.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Refinement review writer and `aw check meta` round-count rule
 
-- [ ] E-03 Update `agent_workflows/reviews.py` and `agent_workflows/meta_cli.py` to support assessment-backed refinement review events (`37jip-mej96 R-130`, `37jip-mej96 R-131`).
+- [x] E-03 Update `agent_workflows/reviews.py` and `agent_workflows/meta_cli.py` to support assessment-backed refinement review events (`37jip-mej96 R-130`, `37jip-mej96 R-131`).
   1. Verify and extend `agent_workflows/reviews.py::record_review` (and `build_review_event`) so callers (including `aw synth`) can append one `op: review` event with `review_kind="refinement"`, a synth refinement `verdict` from `REFINEMENT_VERDICTS`, `readiness=None`, `review_ref=<assessment-id6>`, and an optional `actor: Optional[Dict[str, Any]] = None` (defaulting to `{"tool": "aw meta log-review"}` so `aw synth` can pass `{"tool": "aw synth", "run_id": ...}` per `37jip-mej96` Section 6.10) onto a working spec's metadata log, while continuing to refuse `readiness` on refinement events and refusing to record review events on research subjects.
   2. Update the Section 10 review-round check (`meta.review-rounds-drift`) in `agent_workflows/meta_cli.py::check_meta`: build `assessment_ids = {st.id6 for st in kept if st.type == "research" and st.fields.get("research_kind") == "assessment"}` from the already-fetched `include_fields=True` rows, and skip an `op: review` event when populating `logged_review_rounds` only when `ev.get("review_kind") == "refinement"` AND `ev.get("review_ref") in assessment_ids`. Keep gate review events (even if pointing at an assessment `id6`), review-file-backed refinement events under `reviews/`, and refinement events whose `review_ref` is missing or names a non-assessment record strictly checked so invalid bindings still fail closed with `meta.review-rounds-drift`.
   3. Confirm that `agent_workflows/review_findings.py::review_attestation_missing` (via `artifact_meta.query(latest_gate_review_of=...)`, which filters `review_kind = 'gate'`) and `aw specs set reviewed <spec-id6>` ignore `review_kind == "refinement"` events and continue to refuse `to-review -> reviewed` when no gate review record exists.
   - Depends on: E-02
   - Expected outcome: A refinement round on a working spec writes an `op: review` event with `review_kind: refinement`, no `readiness`, optional custom `actor`, and `review_ref` naming a tracked research `assessment` `id6`; `aw check meta` reports zero round-count drift for valid assessment bindings while failing closed on dangling, non-assessment, or gate-kind bindings; and `aw specs set reviewed <spec-id6>` still refuses without a gate review.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Behavioral tests and verification
 
-- [ ] E-04 Add `tests/test_synth_metastore_amendment.py`, run full verification, and commit path-scoped (`37jip-mej96 R-130`, `37jip-mej96 R-131`).
+- [x] E-04 Add `tests/test_synth_metastore_amendment.py`, run full verification, and commit path-scoped (`37jip-mej96 R-130`, `37jip-mej96 R-131`).
   1. Create `tests/test_synth_metastore_amendment.py` (marked `pytestmark = pytest.mark.core`) proving:
      - every new synth field (`run_kind`, `run_role`, `participant`, `revision`, `identity_class`, `isolation`, `assurance`), `supersedes` on `research`, and both new lineage relations (`assessment_subject`, `reused_from`) round-trip cleanly through `artifact_meta` append, SQLite cache rebuild, `read()`, and the `lineage` table (with `reused_from` preserving `<id6>@r<k>` in `parent_raw` and resolving `<id6>` in `parent_id6`);
      - invalid enum values, non-integer or boolean `revision`, invalid `assessment_subject`, and malformed `reused_from` values are refused by `artifact_meta.validate_event`;
@@ -70,7 +70,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   2. Run targeted pytest (`tests/test_synth_metastore_amendment.py`, `tests/test_artifact_meta_registry.py`, `tests/test_artifact_meta_cache.py`, `tests/test_artifact_meta_read.py`, `tests/test_check_meta.py`, `tests/test_reviews_record_walkthrough_new.py`, `tests/test_spec_review_gate_kind.py`), `mypy`, bare `python3 -m pytest`, `aw check meta`, and `aw sanitize --agent`, verify `git diff --cached --name-only`, and commit via `aw commit 32wis-suh39 -- <paths>`.
   - Depends on: E-03
   - Expected outcome: All targeted tests, `aw check meta`, full test suite, type checks, and leak sanitizer pass cleanly, and one path-scoped commit lands.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -135,25 +135,107 @@ None.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff -- .aw/records/specs/implemented/20260925-metastore-01-45xew-rij49-artifact-metadata-store.spec.md` and `aw specs check .aw/records/specs/implemented/20260925-metastore-01-45xew-rij49-artifact-metadata-store.spec.md` confirming Sections 4.1a, 4.2c, and 4.6 document all seven fields, `assessment_subject`, `reused_from`, research `supersedes`, the synth refinement verdict vocabulary, and the round-count exemption with zero new `spec.prose-dash` or other findings.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/.aw/records/specs/implemented/20260925-metastore-01-45xew-rij49-artifact-metadata-store.spec.md b/.aw/records/specs/implemented/20260925-metastore-01-45xew-rij49-artifact-metadata-store.spec.md
+    index d0089d149..74d085f55 100644
+    --- a/.aw/records/specs/implemented/20260925-metastore-01-45xew-rij49-artifact-metadata-store.spec.md
+    +++ b/.aw/records/specs/implemented/20260925-metastore-01-45xew-rij49-artifact-metadata-store.spec.md
+    @@ -492,6 +492,11 @@ K3. An iterative refinement pipeline writes `refinement` events. The `verdict` o
+        least the two `60tad-deg11` values. A `refinement` event NEVER has `readiness`. A `refinement` event
+        alone never satisfies the transition authority for `->reviewed` (4.4). A subject can have any
+        number of refinement rounds. The round number orders rounds within one review file, and `seq` orders all events for the subject.
+    +   AMENDED 2026-12-22 (spec `37jip-mej96` `R-130` and `R-131`, plan `32wis-suh39`): the closed
+    +   `refinement` verdict vocabulary adds the `aw synth` refinement loop outcomes `converged`,
+    +   `accepted`, `capped-unverified`, `capped-open`, `oscillating`, `failed`, and `skipped` alongside
+    +   the existing legacy refinement verdicts. A `refinement` event must not carry `readiness` and
+    +   never satisfies gate-review attestation for `->reviewed`.
+     @@ -521,6 +526,14 @@ K4. How each event is matched to its review file (`review_ref`):
+        mismatched or omitted `--review-ref` before writing to the log. An orphaned historical binding
+        may be corrected append-only by appending `op: review_rebind` through confirmed `aw meta repair
+        <id6> --apply --confirm` without modifying any prior log line.
+    +   AMENDED 2026-12-22 (spec `37jip-mej96` `R-130` and `R-131`, plan `32wis-suh39`): an `op: review`
+    +   event with `review_kind: refinement` may name a tracked `research` record whose `research_kind`
+    +   is `assessment` by its canonical `id6` as `review_ref`. Such an event must not carry `readiness`,
+    +   and the Section 4.6 review-file round-count rule skips it because that rule applies only to
+    +   events bound to review files under `reviews/`. Gate review events (even if `review_ref` names an
+    +   assessment `id6`), review-file-backed refinement events under `reviews/`, and refinement events
+    +   whose `review_ref` is missing, dangling, or names a non-assessment record remain checked by
+    +   Section 4.6.
+    @@ -895,11 +908,16 @@ registry must also include:
+     | `plan_role` legacy values | plans | `Kind` | Values other than `child` and `orchestrator` (2 at r18: `different-approach`, `tool-defect`) and an absent `Kind` (102 plans) are kept as migrated values under 4.2a; the census lists them; an absent role uses the orchestrator rule of `ipd_lifecycle.retire_orchestrator` (no `plan_role` and `order` 0; spec `95mon-hep29`). |
+    +| `run_kind` (`spec`, `research`), `run_role` (`brief`, `candidate`, `imported-candidate`, `assessment`, `reconciliation`, `final`), `participant`, `identity_class` (`confirmed`, `echoed`, `unobservable`, `mismatch`, `unknown`), `isolation` (`enforced`, `instruction-only`) | research | spec `37jip-mej96` (`R-130`, Sections 6.10 and 6.11), plan `32wis-suh39` | Amended 2026-12-22. Generic registry fields on `research` records written through owner verbs. `run_kind`, `run_role`, `identity_class`, and `isolation` are closed enums validated by `artifact_meta.validate_event`; `participant` is a string. |
+    +| `revision`, `assurance` (`quick`, `thorough`) | research, specs | spec `37jip-mej96` (`R-130`, Sections 6.10 and 6.11), plan `32wis-suh39` | Amended 2026-12-22. Generic registry fields on `research` and `spec` records. `revision` is a non-negative integer (not boolean); `assurance` is a closed enum validated by `artifact_meta.validate_event`. |
+    +| `assessment_subject`, `reused_from` (`<id6>@r<k>`), `supersedes` (on `research`) | research | spec `37jip-mej96` (`R-130`, Sections 6.10 and 6.11), plan `32wis-suh39` | Amended 2026-12-22. Generic registry fields and `lineage` relations on `research` records. `assessment_subject` and `supersedes` are canonical artifact ID references (`artifact_core.is_valid_artifact_id`). `reused_from` accepts `<valid-artifact-id>@r<non-negative-int>`; `lineage` preserves the full `<id6>@r<k>` string in `parent_raw` and resolves `parent_id6` by stripping the trailing `@r<k>` suffix. |
+    @@ -1272,7 +1290,7 @@ column for each registry field of that type, generated from the registry.
+    -| `lineage` | (`child_id6`, `relation`, `parent_raw`) PK, `parent_id6` | `relation` is `from_backlog`, `from_spec`, `from_plan` or `supersedes`. These are individual artifact-origin links. Explicit `graduated-to` Set declarations remain separate in `graduation_targets`; reversing lineage does not replace them (OQ-15). |
+    +| `lineage` | (`child_id6`, `relation`, `parent_raw`) PK, `parent_id6` | `relation` is `from_backlog`, `from_spec`, `from_plan`, `supersedes` (including `research` records per the 2026-12-22 amendment, spec `37jip-mej96` `R-130`), `assessment_subject`, or `reused_from`. For `reused_from`, `parent_raw` preserves `<id6>@r<k>` and `parent_id6` resolves `<id6>` by stripping the trailing `@r<k>` suffix. These are individual artifact-origin links. Explicit `graduated-to` Set declarations remain separate in `graduation_targets`; reversing lineage does not replace them (OQ-15). |
+    @@ -1347,7 +1365,7 @@ and `aw meta repair --apply` can repair each one.
+    -| Review rounds | 4.1a | Every `## Round <n>` has exactly one matching `review` event for the stable file binding, and every such event has a matching round. Missing, duplicate or different round numbers fail even when the counts match (4.1a K4). Amended 2026-12-21 (backlog `56buf-zut96`, plan `92gum-yiz22`): `aw check meta` reads effective replayed bindings from the SQLite `reviews` table (`source_path = ''`), and `aw meta repair <id6> --apply --confirm` appends `review_rebind` when an orphaned logged binding has exactly one eligible candidate review file (failing closed on 0 or >1 candidates). |
+    +| Review rounds | 4.1a | Every `## Round <n>` has exactly one matching `review` event for the stable file binding, and every such event has a matching round. Missing, duplicate or different round numbers fail even when the counts match (4.1a K4). Amended 2026-12-21 (backlog `56buf-zut96`, plan `92gum-yiz22`): `aw check meta` reads effective replayed bindings from the SQLite `reviews` table (`source_path = ''`), and `aw meta repair <id6> --apply --confirm` appends `review_rebind` when an orphaned logged binding has exactly one eligible candidate review file (failing closed on 0 or >1 candidates). Amended 2026-12-22 (spec `37jip-mej96` `R-130` and `R-131`, plan `32wis-suh39`): this review-file round-count rule applies only to `op: review` events bound to files under `reviews/` and skips an `op: review` event when `review_kind` is `refinement` and `review_ref` names a tracked `research` record whose `research_kind` is `assessment`. Gate review events (even if `review_ref` names an assessment `id6`), review-file-backed refinement events under `reviews/`, and refinement events with a missing, dangling, or non-assessment `review_ref` remain checked and fail closed with `meta.review-rounds-drift`. |
+    @@ -1538,7 +1556,7 @@ erDiagram
+    -        text relation PK "from_backlog, from_spec, from_plan or supersedes."
+    +        text relation PK "from_backlog, from_spec, from_plan, supersedes, assessment_subject, or reused_from."
+    ```
+    ```text
+    $ aw specs check .aw/records/specs/implemented/20260925-metastore-01-45xew-rij49-artifact-metadata-store.spec.md
+    .aw/records/specs/implemented/20260925-metastore-01-45xew-rij49-artifact-metadata-store.spec.md: spec.prose-dash: line 104, col 727: prose contains em dash (U+2014) (spec 26suj-qic41 R-07)
+    .aw/records/specs/implemented/20260925-metastore-01-45xew-rij49-artifact-metadata-store.spec.md: spec.prose-dash: line 104, col 822: prose contains em dash (U+2014) (spec 26suj-qic41 R-07)
+    aw specs check: 1 specs checked. (exit 0; zero new findings beyond the two pre-existing line-104 notes)
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_synth_metastore_amendment.py` and `tests/test_artifact_meta_registry.py` confirming all seven synth fields (`run_kind`, `run_role`, `participant`, `revision`, `identity_class`, `isolation`, `assurance`), research `supersedes`, both new lineage relations (`assessment_subject`, `reused_from` with `parent_raw="<id6>@r<k>"` and `parent_id6="<id6>"` in the `lineage` table), and all seven synth refinement verdicts validate and round-trip through `artifact_meta`, and malformed field values are refused.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v -n auto tests/test_synth_metastore_amendment.py tests/test_artifact_meta_registry.py
+    PASSED tests/test_synth_metastore_amendment.py::test_synth_fields_and_lineage_round_trip_through_cache_rebuild
+    PASSED tests/test_synth_metastore_amendment.py::test_synth_field_validation_accepts_every_allowed_enum_and_valid_formats
+    PASSED tests/test_synth_metastore_amendment.py::test_synth_field_validation_refuses_malformed_values[...] (25 parametrized refusal cases)
+    PASSED tests/test_synth_metastore_amendment.py::test_record_review_supports_synth_verdicts_custom_actor_and_refusals
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 67 passed in 2.10s ============================== (exit 0)
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste pytest output from `tests/test_synth_metastore_amendment.py`, `tests/test_check_meta.py`, and `tests/test_spec_review_gate_kind.py` proving a refinement round on a working spec writes one `op: review` event with `review_kind: refinement`, no `readiness`, custom `actor`, and `review_ref` naming a tracked research `assessment` `id6`; `aw check meta` reports zero round-count defects for it while flagging dangling, non-assessment, and gate-kind assessment bindings as `meta.review-rounds-drift`; and `aw specs set reviewed <id6>` is refused when no gate review exists (`37jip-mej96 AC-106`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v -n auto tests/test_synth_metastore_amendment.py tests/test_check_meta.py tests/test_spec_review_gate_kind.py
+    PASSED tests/test_synth_metastore_amendment.py::test_record_review_supports_synth_verdicts_custom_actor_and_refusals
+    PASSED tests/test_synth_metastore_amendment.py::test_check_meta_exempts_assessment_backed_refinement_events_across_shelves
+    PASSED tests/test_synth_metastore_amendment.py::test_check_meta_fails_closed_on_invalid_refinement_and_gate_bindings
+    PASSED tests/test_synth_metastore_amendment.py::test_spec_set_reviewed_refused_with_only_assessment_backed_refinement_events
+    PASSED tests/test_spec_review_gate_kind.py::test_refinement_only_spec_is_refused_reviewed_by_the_flag_spelling
+    PASSED tests/test_spec_review_gate_kind.py::test_refinement_only_spec_is_refused_reviewed_by_the_positional_spelling
+    PASSED tests/test_check_meta.py::test_drift_review_rounds
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 58 passed in 2.52s ============================== (exit 0)
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste final summary lines of the targeted pytest run, `python3 -m mypy`, bare `python3 -m pytest`, `aw check meta`, `aw sanitize --agent`, and `git diff --cached --name-only` recorded before `aw commit 32wis-suh39`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    Targeted pytest: 176 passed in 3.87s (exit 0)
+    python3 -m mypy agent_workflows/artifact_meta.py agent_workflows/meta_cli.py agent_workflows/reviews.py: Success: no issues found in 3 source files (exit 0)
+    Bare python3 -m pytest: 3886 passed, 1 skipped, 7 warnings in 29.89s (exit 0)
+    aw check meta: 0 metadata drift findings across 4142 record(s) (exit 0)
+    aw sanitize --agent: {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12519,"findings":0,"evidence":["leak-scan"],"next":null}
+    git diff --cached --name-only (verified empty prior to path-scoped `aw commit 32wis-suh39 -- <6 declared scope paths>`):
+    .aw/records/plans/pending/20261219-awsynth-03-32wis-suh39-amend-metadata-store-spec-45xew-rij49-and-registry-for-synth.ipd.md
+    .aw/records/specs/implemented/20260925-metastore-01-45xew-rij49-artifact-metadata-store.spec.md
+    agent_workflows/artifact_meta.py
+    agent_workflows/meta_cli.py
+    agent_workflows/reviews.py
+    tests/test_synth_metastore_amendment.py
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

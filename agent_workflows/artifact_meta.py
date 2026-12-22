@@ -139,7 +139,41 @@ SUPPORTED_OVERRIDES: FrozenSet[str] = frozenset(
 REFINEMENT_VERDICTS: Tuple[str, ...] = (
     "REVIEWED - MATERIAL CHANGES APPLIED",
     "REVIEWED - NO MATERIAL IMPROVEMENTS FOUND IN THIS ITERATION",
+    "converged",
+    "accepted",
+    "capped-unverified",
+    "capped-open",
+    "oscillating",
+    "failed",
+    "skipped",
 )
+
+_SYNTH_RUN_KIND_VALUES: FrozenSet[str] = frozenset(("spec", "research"))
+_SYNTH_RUN_ROLE_VALUES: FrozenSet[str] = frozenset(
+    (
+        "brief",
+        "candidate",
+        "imported-candidate",
+        "assessment",
+        "reconciliation",
+        "final",
+    )
+)
+_SYNTH_IDENTITY_CLASS_VALUES: FrozenSet[str] = frozenset(
+    ("confirmed", "echoed", "unobservable", "mismatch", "unknown")
+)
+_SYNTH_ISOLATION_VALUES: FrozenSet[str] = frozenset(("enforced", "instruction-only"))
+_SYNTH_ASSURANCE_VALUES: FrozenSet[str] = frozenset(("quick", "thorough"))
+
+_SYNTH_ENUM_FALLBACKS: Dict[str, FrozenSet[str]] = {
+    "run_kind": _SYNTH_RUN_KIND_VALUES,
+    "run_role": _SYNTH_RUN_ROLE_VALUES,
+    "identity_class": _SYNTH_IDENTITY_CLASS_VALUES,
+    "isolation": _SYNTH_ISOLATION_VALUES,
+    "assurance": _SYNTH_ASSURANCE_VALUES,
+}
+
+_REUSED_FROM_RE = re.compile(r"\A([^@\s]+)@r([0-9]+)\Z", re.ASCII)
 
 GATE_VERDICTS: Tuple[str, ...] = tuple(_plan_read.VERDICTS.keys())
 
@@ -368,6 +402,10 @@ REGISTRY: Dict[str, Dict[str, FieldDef]] = {
         "author": FieldDef("author", "string", "generic"),
         "canonical": FieldDef("canonical", "string", "generic"),
         "implemented": FieldDef("implemented", "string", "migration-only"),
+        "revision": FieldDef("revision", "integer", "generic"),
+        "assurance": FieldDef(
+            "assurance", "closed enum", "generic", _SYNTH_ASSURANCE_VALUES
+        ),
     },
     "backlog": {
         **_COMMON_FIELDS,
@@ -416,6 +454,26 @@ REGISTRY: Dict[str, Dict[str, FieldDef]] = {
         "topic": FieldDef("topic", "string list", "generic"),
         "created": FieldDef("created", "string", "migration-only"),
         "summary": FieldDef("summary", "string", "migration-only"),
+        "run_kind": FieldDef(
+            "run_kind", "closed enum", "generic", _SYNTH_RUN_KIND_VALUES
+        ),
+        "run_role": FieldDef(
+            "run_role", "closed enum", "generic", _SYNTH_RUN_ROLE_VALUES
+        ),
+        "participant": FieldDef("participant", "string", "generic"),
+        "revision": FieldDef("revision", "integer", "generic"),
+        "identity_class": FieldDef(
+            "identity_class", "closed enum", "generic", _SYNTH_IDENTITY_CLASS_VALUES
+        ),
+        "isolation": FieldDef(
+            "isolation", "closed enum", "generic", _SYNTH_ISOLATION_VALUES
+        ),
+        "assurance": FieldDef(
+            "assurance", "closed enum", "generic", _SYNTH_ASSURANCE_VALUES
+        ),
+        "supersedes": FieldDef("supersedes", "reference", "generic"),
+        "assessment_subject": FieldDef("assessment_subject", "reference", "generic"),
+        "reused_from": FieldDef("reused_from", "string", "generic"),
     },
     "release": {
         **_COMMON_FIELDS,
@@ -937,6 +995,56 @@ def validate_event(
                 if sr not in ("within", "widened", "exceeded"):
                     raise ValueError(
                         f"invalid scope_result {sr!r}; expected one of ('exceeded', 'widened', 'within')"
+                    )
+            reg_for_type = REGISTRY.get(artifact_type, {}) if artifact_type else {}
+            for enum_field in (
+                "run_kind",
+                "run_role",
+                "identity_class",
+                "isolation",
+                "assurance",
+            ):
+                if enum_field in fields and fields[enum_field] is not None:
+                    fval = fields[enum_field]
+                    fdef = reg_for_type.get(enum_field)
+                    allowed = (
+                        fdef.allowed_values
+                        if fdef is not None and fdef.allowed_values is not None
+                        else _SYNTH_ENUM_FALLBACKS[enum_field]
+                    )
+                    if not isinstance(fval, str) or fval not in allowed:
+                        raise ValueError(
+                            f"invalid {enum_field} {fval!r}; expected one of {tuple(sorted(allowed))}"
+                        )
+            if "revision" in fields and fields["revision"] is not None:
+                rev_val = fields["revision"]
+                if (
+                    isinstance(rev_val, bool)
+                    or not isinstance(rev_val, int)
+                    or rev_val < 0
+                ):
+                    raise ValueError(
+                        f"invalid revision {rev_val!r}; expected a non-negative integer"
+                    )
+            if (
+                "assessment_subject" in fields
+                and fields["assessment_subject"] is not None
+            ):
+                asub = fields["assessment_subject"]
+                if not isinstance(asub, str) or not _core.is_valid_artifact_id(asub):
+                    raise ValueError(
+                        f"invalid assessment_subject {asub!r}; expected a valid canonical artifact ID"
+                    )
+            if "reused_from" in fields and fields["reused_from"] is not None:
+                rf_val = fields["reused_from"]
+                if not isinstance(rf_val, str):
+                    raise ValueError(
+                        f"invalid reused_from {rf_val!r}; expected '<artifact-id>@r<non-negative-int>'"
+                    )
+                rf_match = _REUSED_FROM_RE.match(rf_val)
+                if not rf_match or not _core.is_valid_artifact_id(rf_match.group(1)):
+                    raise ValueError(
+                        f"invalid reused_from {rf_val!r}; expected '<artifact-id>@r<non-negative-int>'"
                     )
 
 
@@ -1804,12 +1912,16 @@ _LINEAGE_RELATIONS: Tuple[str, ...] = (
     "from_spec",
     "from_plan",
     "supersedes",
+    "assessment_subject",
+    "reused_from",
 )
 _LINEAGE_BULLET_KEYS: Dict[str, str] = {
     "From-Backlog": "from_backlog",
     "From-Spec": "from_spec",
     "From-Plan": "from_plan",
     "Supersedes": "supersedes",
+    "Assessment-Subject": "assessment_subject",
+    "Reused-From": "reused_from",
 }
 _LINEAGE_MD_LINK_RE = re.compile(r"\A\[([^\]]+)\]\([^)]+\)\Z")
 
@@ -1818,14 +1930,23 @@ def _resolve_lineage_parent_id(relation: str, raw_s: str) -> Optional[str]:
     """Resolve one lineage entry to a canonical parent artifact ID, or None.
 
     ``from_backlog`` delegates to ``ipd_schema.classify_source_link`` so comma-bearing
-    scalar values and absent sentinels yield ``None``. Other relations accept an exact
-    canonical artifact ID, a quote- or backtick-wrapped single ID, or a whole-string
+    scalar values and absent sentinels yield ``None``. ``reused_from`` strips the trailing
+    ``@r<digits>`` revision suffix and validates the base artifact ID. Other relations accept
+    an exact canonical artifact ID, a quote- or backtick-wrapped single ID, or a whole-string
     Markdown link ``[<id>](...)`` whose label is a valid canonical artifact ID, without
     scanning free prose.
     """
     if relation == "from_backlog":
         cls = _ipd_schema.classify_source_link(raw_s)
         return cls.id6 if cls.verdict == _ipd_schema.SOURCE_LINK_USABLE else None
+    if relation == "reused_from":
+        cleaned = raw_s.strip("\"'`").strip()
+        m_rf = _REUSED_FROM_RE.match(cleaned)
+        if m_rf:
+            cand_id = m_rf.group(1)
+            if _core.is_valid_artifact_id(cand_id):
+                return cand_id
+        return None
     if _core.is_valid_artifact_id(raw_s):
         return raw_s
     cleaned = raw_s.strip("\"'`").strip()
