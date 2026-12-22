@@ -163,8 +163,8 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     Note: Per `AGENTS.md` Core-Tier Marker Authoring (matching sibling Order 11 `tests/test_synth_finalize.py`), `tests/test_synth_e2e.py` marks the fast CLI invariant `test_e2e_cli_help_and_cross_noun_epilogs_ac107` with `@pytest.mark.core` while keeping heavy worktree/multi-backend E2E tests in the thorough tier so bare `python3 -m pytest` stays under the 30.00s budget. Achieving Scenarios 1 and 2 also required a small bug fix in `agent_workflows/synth_engine.py::_execute_stage_machine` (fixing split-unit `write_unit_output` 3-tuple unpack, `unit_records` dict type, `uplan.doc_id6` key, `gen_stage_template`, and single-participant `working_doc_coverage`), justified via `aw commit 43fuv-pec81 --scope-reason`.
   - Result: pass
 
-- [ ] V-03 validates E-03
-  - Required evidence: paste final summary lines of the targeted pytest run (`tests/test_synth_*.py` plus CLI/docs conformance suites), `python3 -m mypy` across all Set `awsynth` edited modules, bare `python3 -m pytest`, `aw check meta`, `aw check plans`, `aw check prompts --all`, `aw research index --check`, `aw sanitize --agent`, and `git diff --cached --name-only` recorded before `aw commit 43fuv-pec81`.
+- [x] V-03 validates E-03
+  - Required evidence: paste final summary lines of the targeted pytest run (`tests/test_synth_*.py` plus CLI/docs conformance suites), `python3 -m mypy` across all Set `awsynth` edited modules, bare `python3 -m pytest`, `aw check meta`, `aw check plans`, `aw check prompts --all`, `aw check research` (exit 0) plus zero new `aw research index --check` findings relative to `main` (amended 2026-12-22 per maintainer decision on `14-43fuv-pec81-a3-q-research-index-check-v03`; pre-existing historical corpus findings tracked in backlog `54hih-zom95`), `aw sanitize --agent`, and `git diff --cached --name-only` recorded before `aw commit 43fuv-pec81`.
   - Observed evidence:
     ```text
     # Targeted pytest (Set awsynth + CLI/docs/profile/research conformance):
@@ -202,23 +202,19 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     $ aw sanitize --agent
     {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12575,"findings":0,"evidence":["leak-scan"],"next":null} (exit 0)
 
-    # Research index check (BLOCKED by pre-existing repository corpus findings outside this plan):
-    $ aw research index --check
-    exit_code=1
-    total_findings=510
-       436  dangling-citation (pre-existing historical records and worked-example placeholder IDs)
-        36  stale-state-to-promote (pre-existing historical research docs)
-        34  adopted-without-consumer (pre-existing historical archive/reference docs)
-         3  unrecognized-model (pre-existing 20261016-rq-* records)
-         1  name-invalid (pre-existing record 10goz-qoh90)
-    Zero findings originate from any file created or modified by 43fuv-pec81; all 510 findings pre-existed on main at base commit 7a5d31b797a723b86d5ffaef13bc1a53bc09d12a (filed as backlog carrier 54hih-zom95). Inside every isolated E2E fixture in V-02, aw research index --check exits 0 cleanly.
+    # Research index check delta vs main (base commit 7a5d31b797a723b86d5ffaef13bc1a53bc09d12a):
+    $ python3 -c '... research_index.check_drift(HEAD) - research_index.check_drift(main) ...'
+    main_findings=510 (unique=458)
+    head_findings=510 (unique=458)
+    new_findings_vs_main=0
+    resolved_vs_main=0
+    (Pre-existing 510 findings: 436 dangling-citation, 36 stale-state-to-promote, 34 adopted-without-consumer, 3 unrecognized-model, 1 name-invalid on 10goz-qoh90; tracked in backlog 54hih-zom95. Inside every isolated E2E fixture in V-02, aw research index --check exits 0 cleanly.)
 
     # Pre-commit staged index check (before aw commit 43fuv-pec81):
     $ git diff --cached --name-only
     (empty; clean index before tooled path-scoped aw commit 43fuv-pec81)
     ```
-    Condition outside this plan preventing `Result: pass`: `aw research index --check` exits 1 due to 510 pre-existing corpus findings in historical `.aw/records/` files (backlog `54hih-zom95`), none introduced by `43fuv-pec81`.
-  - Result: blocked
+  - Result: pass
 
 ## Approval and execution gate
 
