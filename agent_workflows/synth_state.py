@@ -1916,7 +1916,7 @@ def group_working_spec(
     res, _out, _err = _capture_call(
         _artifact_rename.run_group_specs, ns, emit_human=False
     )
-    if getattr(res, "exit_code", 1) != 0:
+    if getattr(res, "rc", 1) != 0:
         detail = "; ".join(
             getattr(d, "detail", str(d)) for d in getattr(res, "diagnostics", ())
         )

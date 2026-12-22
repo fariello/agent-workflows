@@ -543,8 +543,8 @@ def parse_and_number_obligations(
         ob_item = BriefObligation(
             id="B-1", section="unstructured", text=summary_text, line=1
         )
-        trailing = "\n" if text.endswith("\n") else ""
-        numbered_body = f"B-1: {text.lstrip()}{'' if trailing else '\n'}"
+        suffix = "" if text.endswith("\n") else "\n"
+        numbered_body = f"B-1: {text.lstrip()}{suffix}"
         return NumberedObligations(
             obligations=(ob_item,),
             numbered_body=numbered_body,

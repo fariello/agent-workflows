@@ -874,3 +874,25 @@ def test_set_date_preservation_for_research_and_spec_only_existing_sets(
     )
     assert spec2.path.name.startswith("20261024-oldspec-03-")
     assert spec2.date_str == "20261024"
+
+    # Verify group_working_spec (use_group_rename=True) and from_spec lineage through owner verbs
+    spec3 = synth_state.publish_working_spec(
+        repo,
+        r2_dir,
+        set_id="oldspec",
+        slug="grouped-follow",
+        title="Grouped Follow Up Spec",
+        body="# Spec: Grouped Follow Up\n\n## Requirements\n- R-1: Grouped via owner verb.\n",
+        companion_dir=brief2.companion_dir,
+        from_spec=existing_spec.id6,
+        use_group_rename=True,
+        date_str="20261222",
+    )
+    assert spec3.path.is_file()
+    assert spec3.path.name.startswith(f"20261024-oldspec-04-{spec3.id6}-")
+    st_spec3 = artifact_meta.read(
+        spec3.id6, project_context=artifact_meta.legacy_context(repo)
+    )
+    assert st_spec3.fields["set"] == "oldspec"
+    assert st_spec3.fields["order"] == 4
+    assert st_spec3.fields["from_spec"] == existing_spec.id6
