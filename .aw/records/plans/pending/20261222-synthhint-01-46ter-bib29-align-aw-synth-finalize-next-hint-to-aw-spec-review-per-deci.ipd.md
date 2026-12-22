@@ -1,0 +1,197 @@
+---
+id: 46ter-bib29
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/46ter-bib29.jsonl; use `aw show 46ter-bib29`; agents read .aw/AGENT_QUICKSTART.md -->
+# IPD: Align aw synth finalize Next hint to /aw-spec-review per Decision D178
+
+> Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
+
+## Goal
+
+Update specification `37jip-mej96`, `agent_workflows/synth_finalize.py`, `agent_workflows/synth_engine.py`, `docs/synth.md`, and the affected `aw synth` test suites so finalized specifications that reach `to-review` emit `Next  /aw-spec-review <id6>` instead of the retired bare `/spec-review <id6>` command. This aligns `aw synth` output with Decision D178 (`DECISIONS.md` "D178. Public slash-command syntax is `/aw-<verb>` only; remove the unreleased `/aw` dispatcher") and graduates open backlog item `50vas-ric52`.
+
+## Detailed Implementation Checklist (TODO)
+
+Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
+
+### Task group 1: Align specification `37jip-mej96` and user documentation
+
+- [ ] E-01 Update specification `37jip-mej96` (resolved through `aw show 37jip-mej96`, currently at `.aw/records/specs/implementing/20261024-specflow-30-37jip-mej96-synth-merged.spec.md`) so all nine `/spec-review` references use `/aw-spec-review`, and log the amendment through `aw specs note`.
+  1. Replace every bare `/spec-review` reference in specification `37jip-mej96` with `/aw-spec-review` across these nine locations:
+     - Section `1.1 Summary` (step 6): change ``hands the spec to `/spec-review` `` to ``hands the spec to `/aw-spec-review` ``.
+     - Section `1.2 Problem` (item 3): change ``without a `/spec-review` `` to ``without a `/aw-spec-review` ``, keeping the historical dates, record IDs, and `14tek-feh52` verification citation intact.
+     - Section `1.3 Actors` (table row): change ``| `/spec-review` |`` to ``| `/aw-spec-review` |``.
+     - Section `4.8 Finalization and lifecycle` (`R-67`): change ``Next  /spec-review <spec-id6>`` to ``Next  /aw-spec-review <spec-id6>``.
+     - Section `6.11 Revisions, renames, and refinement events under MS`: change ``without a `/spec-review` `` to ``without a `/aw-spec-review` ``, keeping the `60tad-deg11` historical note intact.
+     - Section `7.7 Spec flow` (Mermaid flowchart node): change `TR --> HAND["Next: /spec-review"]` to `TR --> HAND["Next: /aw-spec-review"]`.
+     - Section `9. Requirement-to-acceptance matrix` (`AC-69`): change ``Next  /spec-review <id6>`` to ``Next  /aw-spec-review <id6>``.
+     - Section `10.1 Risks` (table row): change ``; `/spec-review` remains the gate.`` to ``; `/aw-spec-review` remains the gate.``.
+     - Section `12.3.2 Multi-model thorough spec run with \`--gates each\`` (worked transcript): change `Next  /spec-review h4ty6e` to `Next  /aw-spec-review h4ty6e`.
+  2. Append a workflow history note to `.aw/records/meta/37jip-mej96.jsonl` through the owner verb (do not edit the JSON Lines (JSONL) file by hand):
+     `aw specs note 37jip-mej96 --message "Align /spec-review references and R-67/AC-69 Next hint to /aw-spec-review per Decision D178 (plan 46ter-bib29, backlog 50vas-ric52)"`
+  3. Run `aw specs check 37jip-mej96` to verify the updated specification conforms.
+  - Depends on: none
+  - Expected outcome: Specification `37jip-mej96` contains zero bare `/spec-review` tokens, specifies `Next  /aw-spec-review <spec-id6>` in `R-67` and `AC-69`, carries the audit note in `.aw/records/meta/37jip-mej96.jsonl`, and passes `aw specs check 37jip-mej96`.
+  - Execution state: pending
+
+- [ ] E-02 Update `docs/synth.md` under `docs/synth.md#Finalization rules` ("Specification finalization (`to-review` versus `draft`)") so the multi-model auto-advance summary reads ``Next  /aw-spec-review <id6>`` instead of ``Next  /spec-review <id6>``. Leave the existing `/aw-spec-review` reference later in the same section and all non-multi-model `Next  aw specs set to-review <id6>` guidance intact.
+  - Depends on: E-01
+  - Expected outcome: `docs/synth.md` contains zero bare `/spec-review` tokens and matches updated specification `37jip-mej96` `R-67`.
+  - Execution state: pending
+
+### Task group 2: Update `synth_finalize.py` and `synth_engine.py` production emitters
+
+- [ ] E-03 Update all four production `Next` hint emitters in `agent_workflows/synth_finalize.py` and `agent_workflows/synth_engine.py` from `f"/spec-review {working_doc_id6}"` to `f"/aw-spec-review {working_doc_id6}"`.
+  1. In `agent_workflows/synth_finalize.py::_decide_spec_outcome`, update the `auto_advance == "multi-model"` branch (`if multi_model_ok and c_to_f_all_hold:`) from `nxt = f"/spec-review {working_doc_id6}"` to `nxt = f"/aw-spec-review {working_doc_id6}"`.
+  2. In `agent_workflows/synth_finalize.py::_decide_spec_outcome`, update the single-shot `--accept-limitations` `auto_advance == "limitations"` branch (`if multi_model_ok and r64.cond_c_r63_passed:`) from `nxt = f"/spec-review {working_doc_id6}"` to `nxt = f"/aw-spec-review {working_doc_id6}"`.
+  3. In `agent_workflows/synth_finalize.py::_apply_followup_accept_limitations`, update the `if can_advance:` branch from `nxt = f"/spec-review {working_doc_id6}"` to `nxt = f"/aw-spec-review {working_doc_id6}"`.
+  4. In `agent_workflows/synth_engine.py::build_next_actions`, update the `elif state == "finalized-clean":` branch (`if auto_advance in ("multi-model", "limitations"):`) from `actions.append(f"/spec-review {working_doc_id6}")` to `actions.append(f"/aw-spec-review {working_doc_id6}")`.
+  5. Leave all other `Next` outputs unchanged (`aw specs set to-review <id6>` for `not-multi-model` and `kept-draft`, `aw synth finalize <run> --accept-limitations ...` for draft specs with unresolved limitations, the final record path for research runs, and immutable receipt replay in `agent_workflows/synth_finalize.py::_result_from_receipt` per `R-63a`).
+  - Depends on: E-01
+  - Expected outcome: Both `agent_workflows/synth_finalize.py` and `agent_workflows/synth_engine.py` emit `/aw-spec-review <id6>` (and `Next  /aw-spec-review <id6>` in `next_display`) whenever a finalized spec reaches `to-review`, and contain zero remaining `/spec-review` strings.
+  - Execution state: pending
+
+### Task group 3: Update synth tests, add behavioral coverage, validate, and commit
+
+- [ ] E-04 Update the affected `aw synth` test suites and add direct behavioral coverage for `agent_workflows/synth_engine.py::build_next_actions`, `agent_workflows/synth_engine.py::run_status`, and human-mode Command-Line Interface (CLI) rendering (assert observable outputs only; do not use `inspect`, `ast`, regex, or source-file inspection).
+  1. In `tests/test_synth_finalize.py`:
+     - In `tests/test_synth_finalize.py::test_r63_citation_keys_and_r64_decision_matrix_fast`, update `dec_mm["next"] == "/spec-review abc123"` to `"/aw-spec-review abc123"` (also assert `dec_mm["next_display"] == "Next  /aw-spec-review abc123"`), and assert `dec_lim["next"] == "/aw-spec-review abc123"` and `dec_lim["next_display"] == "Next  /aw-spec-review abc123"` for the single-shot `--accept-limitations` path.
+     - In `tests/test_synth_finalize.py::test_todo_placeholder_blocks_even_with_accept_limitations_and_clean_3model_advances`, update `res_clean.next` and `res_clean.data["next_display"]` assertions to `f"/aw-spec-review {spec_id6}"` and `f"Next  /aw-spec-review {spec_id6}"`.
+     - In `tests/test_synth_finalize.py::test_soft_limitations_and_accept_limitations_rules`, update `res_co_acc.next` to `f"/aw-spec-review {fx_co['working_doc_id6']}"` and assert `res_co_acc.data["next_display"] == f"Next  /aw-spec-review {fx_co['working_doc_id6']}"`.
+  2. In `tests/test_synth_engine_spec.py`:
+     - In `tests/test_synth_engine_spec.py::test_attention_active_at_decision_needed_and_done_after_finalize_seam`, update `_stub_finalize` from `f"/spec-review {wdoc_id}"` to `f"/aw-spec-review {wdoc_id}"`.
+     - Add a behavioral test exercising `agent_workflows/synth_engine.py::build_next_actions` for `state="finalized-clean"` and `kind="spec"` across `auto_advance` values `"multi-model"`, `"limitations"`, `"not-multi-model"`, and `"kept-draft"`, and exercising `agent_workflows/synth_engine.py::run_status` on a `finalized-clean` spec run with `auto_advance="multi-model"`. Assert `next == f"/aw-spec-review {wdoc_id}"` and `next_actions == (f"/aw-spec-review {wdoc_id}",)` for `"multi-model"` and `"limitations"`, and `f"aw specs set to-review {wdoc_id}"` for `"not-multi-model"` and `"kept-draft"`.
+  3. In `tests/test_synth_cli_and_protocol.py`:
+     - In `tests/test_synth_cli_and_protocol.py::test_agent_protocol_outcomes_fields_json_progress_and_empty_reads`, update `_fake_fin_clean` from `"/spec-review m8kd4s"` to `"/aw-spec-review m8kd4s"`, assert `rec_fin["next"] == "/aw-spec-review m8kd4s"` and `rec_fin["next_actions"] == ["/aw-spec-review m8kd4s"]`, and assert that `agent_workflows/synth_cli.py::render_human_record` prints `Next  /aw-spec-review m8kd4s` for that finalized record.
+  - Depends on: E-03
+  - Expected outcome: Every affected synth test asserts `/aw-spec-review <id6>` across finalize unit paths, end-to-end finalize paths, follow-up `--accept-limitations`, `build_next_actions` / `run_status`, `--agent` JSONL output, and human CLI rendering.
+  - Execution state: pending
+
+- [ ] E-05 Run targeted tests, full-suite tests, type checking, repository checks, and commit all modified scope paths through `aw commit 46ter-bib29`.
+  1. Run `python3 -m pytest tests/test_synth_finalize.py tests/test_synth_engine_spec.py tests/test_synth_cli_and_protocol.py tests/test_synth_e2e.py`.
+  2. Run bare `python3 -m pytest` (without `-n0`, extra `-q`, or `-p no:randomly`).
+  3. Run `python3 -m mypy agent_workflows`, `aw specs check 37jip-mej96`, `aw check --agent`, `aw check citations`, `aw attention --check`, and `aw sanitize --agent`.
+  4. Verify `git diff --cached --name-only` contains zero unrelated staged files, then commit the modified scope paths through `aw commit 46ter-bib29 -- <modified scope paths>`.
+  - Depends on: E-01, E-02, E-03, E-04
+  - Expected outcome: Targeted suites, full pytest suite, `mypy`, `aw specs check`, `aw check`, `aw check citations`, `aw attention --check`, and `aw sanitize` all pass with exit code 0, and only this plan's declared scope paths are committed cleanly.
+  - Execution state: pending
+
+## Project conventions discovered (Step 0)
+
+- Decision D178 (`DECISIONS.md` "D178. Public slash-command syntax is `/aw-<verb>` only; remove the unreleased `/aw` dispatcher", 2026-12-08, closing backlog `50gov-zib19`) replaced all 25 bare `/<verb>` slash commands with prefixed `/aw-<verb>` commands and removed the unreleased `/aw <verb>` dispatcher.
+- Specification `37jip-mej96` (`.aw/records/specs/implementing/20261024-specflow-30-37jip-mej96-synth-merged.spec.md`, status `implementing`) was authored on 2026-10-24 and reviewed on 2026-11-07, before Decision D178. Its `R-67` (`### 4.8 Finalization and lifecycle`), `AC-69` (`## 9. Requirement-to-acceptance matrix`), `### 7.7 Spec flow` diagram, `#### 12.3.2` transcript, and five prose/table mentions still name `/spec-review`.
+- `agent_workflows/synth_finalize.py` emits `/spec-review <id6>` in three places: `agent_workflows/synth_finalize.py::_decide_spec_outcome` (`auto_advance == "multi-model"` and single-shot `auto_advance == "limitations"`) and `agent_workflows/synth_finalize.py::_apply_followup_accept_limitations` (`can_advance` follow-up `--accept-limitations`).
+- `agent_workflows/synth_engine.py::build_next_actions` emits `/spec-review <id6>` in one place (`state == "finalized-clean"` when `kind == "spec"` and `auto_advance in ("multi-model", "limitations")`), which `agent_workflows/synth_engine.py::run_status` calls when reporting a finalized spec run.
+- `agent_workflows/synth_cli.py::render_human_record` does not hardcode `/spec-review`; it formats `record["next_actions"]` or `record["next"]` through `term.format_next_action(act)`, so updating `synth_finalize.py` and `synth_engine.py` updates both human CLI output and `--agent` JSONL output automatically.
+- `docs/synth.md` already uses `/aw-spec-review` in its review-tree separation paragraph under `docs/synth.md#Finalization rules` ("Specification finalization (`to-review` versus `draft`)"), while the opening sentence of that same subsection still prints `Next  /spec-review <id6>`.
+- Spec metadata lives in `.aw/records/meta/37jip-mej96.jsonl` (never hand-edited); recording a spec amendment note uses `aw specs note 37jip-mej96 --message "..."`, and `.aw/records/plans/README.md` recommends the status-agnostic glob `.aw/records/specs/**/20261024-specflow-30-37jip-mej96-synth-merged.spec.md` in `scope_paths` so the declaration survives if `37jip-mej96` transitions from `implementing` to `implemented` before execution.
+- Behavioral test rule (`GEMINI.md` Rule 6): tests must assert observable outputs, exit codes, and side effects rather than inspecting Python source files with `inspect`, `ast`, regex, or line counting.
+
+## Findings
+
+| ID | Severity | Remediation Risk | Persona | Finding |
+|---|---|---|---|---|
+| F-01 | Medium | Low | Spec / Contract | Specification `37jip-mej96` still specifies `Next  /spec-review <spec-id6>` in `R-67` and `AC-69` and uses bare `/spec-review` in seven other sections, contradicting Decision D178. |
+| F-02 | Medium | Low | Runtime / User Experience | `agent_workflows/synth_finalize.py::_decide_spec_outcome`, `agent_workflows/synth_finalize.py::_apply_followup_accept_limitations`, and `agent_workflows/synth_engine.py::build_next_actions` emit `/spec-review <id6>`, which no longer exists in host slash-command menus after Decision D178. |
+| F-03 | Low | Low | Documentation | `docs/synth.md#Finalization rules` ("Specification finalization (`to-review` versus `draft`)") is internally inconsistent: its first sentence documents `Next  /spec-review <id6>` while a later paragraph in the same subsection names `/aw-spec-review`. |
+| F-04 | Low | Low | Quality Assurance | `tests/test_synth_finalize.py`, `tests/test_synth_engine_spec.py`, and `tests/test_synth_cli_and_protocol.py` still assert or stub `/spec-review`, and no existing test directly exercises `agent_workflows/synth_engine.py::build_next_actions` or `run_status` for `finalized-clean` spec runs with `auto_advance` set to `"multi-model"` or `"limitations"`. |
+
+## Proposed changes (ordered, validatable)
+
+### Artifact and component alignment
+
+```mermaid
+erDiagram
+    DECISION_D178 ||--|| SPEC_37JIP_MEJ96 : "governs slash syntax in"
+    SPEC_37JIP_MEJ96 ||--|| DOCS_SYNTH_MD : "documented by"
+    SPEC_37JIP_MEJ96 ||--|| SYNTH_FINALIZE_PY : "implemented by"
+    SPEC_37JIP_MEJ96 ||--|| SYNTH_ENGINE_PY : "implemented by"
+    SYNTH_FINALIZE_PY ||--o{ SYNTH_TESTS : "verified by"
+    SYNTH_ENGINE_PY ||--o{ SYNTH_TESTS : "verified by"
+```
+
+### Finalized specification `Next` hint selection flow
+
+```mermaid
+flowchart TD
+    Fin["synth_finalize or synth_engine.build_next_actions"] --> State{"Spec finalized to-review?"}
+    State -->|Yes: auto_advance is multi-model or limitations| ReviewHint["Emit /aw-spec-review <id6> and Next  /aw-spec-review <id6>"]
+    State -->|No: clean not-multi-model or kept-draft| SetHint["Emit aw specs set to-review <id6>"]
+    State -->|No: finalized-with-limitations| LimHint["Emit aw synth finalize <run> --accept-limitations <text> --by-human --apply"]
+    ReviewHint --> Cli["synth_cli.render_human_record and --agent JSONL output"]
+```
+
+1. **Specification `37jip-mej96` (`E-01`, Remediation Risk: Low):** Replace all nine bare `/spec-review` references with `/aw-spec-review`, append an audit note via `aw specs note 37jip-mej96`, and validate with `aw specs check 37jip-mej96`.
+2. **`docs/synth.md` (`E-02`, Remediation Risk: Low):** Update `Next  /spec-review <id6>` to `Next  /aw-spec-review <id6>` under `docs/synth.md#Finalization rules` ("Specification finalization (`to-review` versus `draft`)").
+3. **`agent_workflows/synth_finalize.py` and `agent_workflows/synth_engine.py` (`E-03`, Remediation Risk: Low):** Update all four production `Next` hint emitters (`_decide_spec_outcome` multi-model, `_decide_spec_outcome` single-shot `--accept-limitations`, `_apply_followup_accept_limitations`, and `build_next_actions`) to emit `f"/aw-spec-review {working_doc_id6}"`.
+4. **Synth test suites (`E-04`, Remediation Risk: Low):** Update existing assertions and stubs in `tests/test_synth_finalize.py`, `tests/test_synth_engine_spec.py`, and `tests/test_synth_cli_and_protocol.py` to `/aw-spec-review`, and add behavioral assertions covering single-shot `--accept-limitations`, `build_next_actions` / `run_status`, and `render_human_record`.
+5. **Validation and commit (`E-05`, Remediation Risk: Low):** Run targeted synth tests, bare `python3 -m pytest`, `mypy`, `aw specs check`, `aw check`, `aw check citations`, `aw attention --check`, and `aw sanitize`, then commit path-scoped through `aw commit 46ter-bib29`.
+
+## Deferred / out of scope (with reason)
+
+- Non-synth legacy `/spec-review` parsers, redaction guards, and containment allowlists (`agent_workflows/plan_readiness.py`, `agent_workflows/lane_containment.py`, `agent_workflows/agy_clean_sessions.py`, `agent_workflows/render_stream.py`, and historical review-record fixtures under `tests/`): intentionally preserved because they recognize historical pre-D178 workflow history lines, session logs, and slash-command redaction tokens, and fall outside backlog `50vas-ric52`.
+  - Carrier-Declined: Legacy history-line parsers and redaction guards intentionally retain compatibility with pre-D178 recorded artifacts and are not user-facing Next hints emitted by aw synth.
+- Rewriting previously persisted `receipt.json` files on disk via `agent_workflows/synth_finalize.py::_result_from_receipt`: declined because specification `37jip-mej96` `R-63a` requires receipt replay to return the stored receipt verbatim without mutating historical finalized runs.
+  - Carrier-Declined: Historical receipt replay is immutable by design under specification 37jip-mej96 R-63a; all newly finalized runs and follow-up --accept-limitations transitions emit /aw-spec-review <id6>.
+
+## Scope check
+
+- Over-scope: none. Every declared scope path is named by backlog `50vas-ric52` (specification `37jip-mej96` plus its owner-verb metadata log `.aw/records/meta/37jip-mej96.jsonl`, `agent_workflows/synth_finalize.py`, `agent_workflows/synth_engine.py`, `docs/synth.md`, and the three synth test files containing `/spec-review` assertions or stubs).
+- Under-scope: none. Exhaustive repository search across `agent_workflows/synth*.py`, `agent_workflows/data/`, `docs/synth.md`, `tests/test_synth*.py`, and specification `37jip-mej96` confirmed these are the exact four production emit sites, one doc site, nine spec sites, and three affected test files (`agent_workflows/synth_cli.py` forwards `result.next` / `result.next_actions` without hardcoding `/spec-review`, and `tests/test_synth_e2e.py` contains zero `/spec-review` strings).
+
+## Required tests / validation
+
+- Spec check: `aw specs check 37jip-mej96` (`V-01`, `V-05`).
+- Targeted synth suites: `python3 -m pytest tests/test_synth_finalize.py tests/test_synth_engine_spec.py tests/test_synth_cli_and_protocol.py tests/test_synth_e2e.py` (`V-03`, `V-04`, `V-05`).
+- Bare core test suite: `python3 -m pytest` (without `-n0`, extra `-q`, or `-p no:randomly`) (`V-05`).
+- Static and repository checks: `python3 -m mypy agent_workflows`, `aw check --agent`, `aw check citations`, `aw attention --check`, and `aw sanitize --agent` (`V-05`).
+
+## Spec / documentation sync
+
+- Specification `37jip-mej96` (`.aw/records/specs/**/20261024-specflow-30-37jip-mej96-synth-merged.spec.md`) is updated in `E-01` with an `aw specs note` audit entry in `.aw/records/meta/37jip-mej96.jsonl`.
+- User guide `docs/synth.md` (`docs/synth.md#Finalization rules`, subsection "Specification finalization (`to-review` versus `draft`)") is updated in `E-02`.
+
+## Open questions
+
+No open questions. Decision D178 (`DECISIONS.md` "D178. Public slash-command syntax is `/aw-<verb>` only; remove the unreleased `/aw` dispatcher") and backlog item `50vas-ric52` completely determine the required `/aw-spec-review <id6>` syntax and every target file without requiring human input.
+
+## Validation and cross-check (verify before reporting done)
+
+Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
+
+- [ ] V-01 validates E-01
+  - Required evidence: Paste (a) `grep -n "/spec-review" <resolved 37jip-mej96 path>` output confirming zero matches (exit 1), (b) `git diff -- <resolved 37jip-mej96 path>` showing all nine `/aw-spec-review` updates including `R-67`, `AC-69`, the Section `7.7` diagram node, and the Section `12.3.2` transcript, (c) `aw show 37jip-mej96 --history` tail showing the new `aw specs note` entry, and (d) `aw specs check 37jip-mej96` output confirming exit code 0.
+  - Observed evidence:
+  - Result: pending
+- [ ] V-02 validates E-02
+  - Required evidence: Paste (a) `git diff -- docs/synth.md` showing `Next  /spec-review <id6>` changed to `Next  /aw-spec-review <id6>`, and (b) `grep -n "/spec-review" docs/synth.md` confirming zero matches (exit 1).
+  - Observed evidence:
+  - Result: pending
+- [ ] V-03 validates E-03
+  - Required evidence: Paste (a) `git diff -- agent_workflows/synth_finalize.py agent_workflows/synth_engine.py` confirming all four emitters now produce `f"/aw-spec-review {working_doc_id6}"`, and (b) `grep -n "/spec-review" agent_workflows/synth_finalize.py agent_workflows/synth_engine.py` confirming zero matches (exit 1).
+  - Observed evidence:
+  - Result: pending
+- [ ] V-04 validates E-04
+  - Required evidence: Paste (a) `grep -n "/spec-review" tests/test_synth*.py` confirming zero matches (exit 1), and (b) pytest output from `python3 -m pytest tests/test_synth_finalize.py tests/test_synth_engine_spec.py tests/test_synth_cli_and_protocol.py` confirming all updated and newly added behavioral tests pass with zero failures or skips (covering `_decide_spec_outcome` `multi-model` and `limitations`, clean 3-model `run_finalize`, follow-up `--accept-limitations`, `build_next_actions`, `run_status`, `--agent` JSONL output, and `render_human_record`).
+  - Observed evidence:
+  - Result: pending
+- [ ] V-05 validates E-05
+  - Required evidence: Paste actual command outputs from: (a) `python3 -m pytest tests/test_synth_finalize.py tests/test_synth_engine_spec.py tests/test_synth_cli_and_protocol.py tests/test_synth_e2e.py` (0 failures); (b) bare `python3 -m pytest` (exit 0, 0 failures); (c) `python3 -m mypy agent_workflows` (0 issues); (d) `aw specs check 37jip-mej96` (exit 0), `aw check --agent` (0 errors, 0 warnings), `aw check citations` (exit 0), `aw attention --check` (exit 0), and `aw sanitize --agent` (`outcome: clean`, `findings: 0`); and (e) `git show --stat HEAD` and `git status --short` confirming only the declared scope paths were committed through `aw commit 46ter-bib29` with a clean working tree.
+  - Observed evidence:
+  - Result: pending
+
+
+## Approval and execution gate
+
+- Size assessment: standard
+- Cohesion rationale: not required
+
+Human review and explicit approval (`aw ipd set approved 46ter-bib29 --by-human --message "<reason>"`) are required before execution.
+
+Execution contract:
+1. Open questions: none blocking.
+2. Scope fence: declared `scope_paths` (inspect with `aw show 46ter-bib29`) are `.aw/records/specs/**/20261024-specflow-30-37jip-mej96-synth-merged.spec.md`, `.aw/records/meta/37jip-mej96.jsonl`, `agent_workflows/synth_finalize.py`, `agent_workflows/synth_engine.py`, `docs/synth.md`, `tests/test_synth_finalize.py`, `tests/test_synth_engine_spec.py`, and `tests/test_synth_cli_and_protocol.py`. Do not expand scope casually; if the work genuinely requires a file outside the fence, make the edit and justify it with `--scope-reason` at finalize, and acknowledge any declared-but-unmodified path with `--scope-ack`.
+3. Honesty rule: you must paste actual command outputs for every `V-*` item; never claim tests or checks passed without running them and pasting their output.
+4. Commit and push: work in an isolated git worktree under `.aw/worktrees/`, inspect `git diff --cached --name-only` before committing, commit only this plan's modified paths through `aw commit 46ter-bib29 -- <paths>`, and never push without explicit human instruction.
+5. Lifecycle transition: finalization is required once all `E-*` items are `performed` and all `V-*` items have pasted passing evidence. When running under a runner (`AW_EXECUTION_ROLE=worker`), the runner owns `aw ipd finalize` and the worker must not call it; in a standalone session, run `aw ipd finalize 46ter-bib29 --actor <agent/model> --message "<summary>" --apply` (never hand-run `git mv` to `executed/`).
