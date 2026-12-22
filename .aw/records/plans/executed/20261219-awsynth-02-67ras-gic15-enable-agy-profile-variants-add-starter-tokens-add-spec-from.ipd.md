@@ -1,6 +1,6 @@
 ---
 id: 67ras-gic15
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/67ras-gic15.jsonl; use `aw show 67ras-gic15`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Enable agy profile variants, add starter tokens, add spec from-spec and order flags, and render synth dispatches in aw runs
