@@ -1100,6 +1100,54 @@ def test_precedence_rotation_roster_bounds_config_show_and_kiro_refusal(
         "sol": "sol",
     }
 
+    # Explicit --review cross flag overrides a roster-level roles.refine binding (flag > roster)
+    sc.config_roster_set(
+        "trio-fixed-refine",
+        [
+            "opus=opus-high:opus55high",
+            "gem=agy-gem:gemini38flashhigh",
+            "sol=sol-med:gpt61solmedium",
+        ],
+        roles={"refine": "sol"},
+        prefs_path=prefs_path,
+        profiles_path=profiles_path,
+        repo_root=repo,
+        oc_catalog_probe=_default_oc_catalog,
+        agy_catalog_probe=_default_agy_catalog,
+        host_capability_checker=_ok_ro_checker,
+        apply=True,
+    )
+    res_roster_refine = sc.resolve_synth_config(
+        repo_root=repo,
+        roster="trio-fixed-refine",
+        prefs_path=prefs_path,
+        profiles_path=profiles_path,
+        oc_catalog_probe=_default_oc_catalog,
+        agy_catalog_probe=_default_agy_catalog,
+        host_capability_checker=_ok_ro_checker,
+    )
+    assert dict(res_roster_refine.roles.refine_reviewers) == {
+        "opus": "sol",
+        "gem": "sol",
+        "sol": "sol",
+    }
+    res_flag_cross = sc.resolve_synth_config(
+        repo_root=repo,
+        roster="trio-fixed-refine",
+        review="cross",
+        prefs_path=prefs_path,
+        profiles_path=profiles_path,
+        oc_catalog_probe=_default_oc_catalog,
+        agy_catalog_probe=_default_agy_catalog,
+        host_capability_checker=_ok_ro_checker,
+    )
+    assert dict(res_flag_cross.roles.refine_reviewers) == {
+        "opus": "gem",
+        "gem": "sol",
+        "sol": "opus",
+    }
+    assert res_flag_cross.value_sources["roles.refine"] == "flag"
+
     # config_show inspects resolved roster read-only
     shown = sc.config_show(
         repo_root=repo,

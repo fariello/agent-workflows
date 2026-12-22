@@ -1806,9 +1806,13 @@ def resolve_stage_roles(
             for lbl in labels:
                 refine_reviewers[lbl] = explicit_refine
             sources["roles.refine"] = "flag"
-        elif review_flag_explicit and review_mode == "self":
-            for lbl in labels:
-                refine_reviewers[lbl] = lbl
+        elif review_flag_explicit:
+            if review_mode == "self":
+                for lbl in labels:
+                    refine_reviewers[lbl] = lbl
+            else:
+                for idx, lbl in enumerate(labels):
+                    refine_reviewers[lbl] = labels[(idx + 1) % n]
             sources["roles.refine"] = "flag"
         elif roster_roles.get("refine") in label_set:
             explicit_refine = roster_roles["refine"]
