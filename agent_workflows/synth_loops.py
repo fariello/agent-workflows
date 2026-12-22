@@ -662,15 +662,24 @@ def merge_review_findings_into_ledger(
     iteration: int,
     actor: str,
     repo_root: Union[str, Path],
+    deduplicate_open: bool = False,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], Optional[Dict[str, Any]]]:
     """Reopen matching fixed/rejected findings or allocate fresh IDs into ledger (R-32, R-35).
+
+    When ``deduplicate_open`` is True, an incoming finding matching an already-``open``
+    finding on the same document (by normalized ``affects`` + first 120 chars of evidence)
+    updates that existing open finding instead of allocating a duplicate finding ID.
 
     Returns ``(new_findings, reopened_findings, double_reopen_oscillation)``.
     """
     prior_closed_by_key: Dict[Tuple[frozenset[str], str], Dict[str, Any]] = {}
+    prior_open_by_key: Dict[Tuple[frozenset[str], str], Dict[str, Any]] = {}
     for existing in ledger.for_doc(doc_id6):
-        if existing.get("disposition") in ("fixed", "rejected"):
+        disp = existing.get("disposition")
+        if disp in ("fixed", "rejected"):
             prior_closed_by_key[_finding_match_key(existing)] = existing
+        elif disp == "open":
+            prior_open_by_key[_finding_match_key(existing)] = existing
 
     genuinely_new: List[Mapping[str, Any]] = []
     reopened_list: List[Dict[str, Any]] = []
@@ -681,6 +690,11 @@ def merge_review_findings_into_ledger(
             raw, require_history=False, require_allocated_id=False
         )
         key = _finding_match_key(validated)
+        if deduplicate_open and key in prior_open_by_key:
+            open_match = prior_open_by_key[key]
+            open_match["evidence"] = validated["evidence"]
+            open_match["remedy"] = validated["remedy"]
+            continue
         matched = prior_closed_by_key.get(key)
         if matched is not None:
             prev_reopens = int(matched.get("reopen_count") or 0)
@@ -795,6 +809,8 @@ def extract_markdown_section_hashes(markdown_text: str) -> Dict[str, str]:
 
 def detect_section_oscillation(
     revision_texts: Sequence[str],
+    *,
+    base_revision: int = 0,
 ) -> Optional[Dict[str, Any]]:
     """Detect R-35 oscillation when revision k (k >= 2) restores any L2/L3 section to rev k-2."""
     if len(revision_texts) < 3:
@@ -813,8 +829,8 @@ def detect_section_oscillation(
                 return {
                     "reason": "section-oscillation",
                     "section": sec_key,
-                    "revision": k,
-                    "restored_from": k - 2,
+                    "revision": base_revision + k,
+                    "restored_from": base_revision + k - 2,
                     "sha256": h_curr[sec_key],
                 }
     return None
@@ -1618,15 +1634,21 @@ def run_refinement_loop(
         det_defects = _run_det_checks(current_body, current_coverage)
         det_allocated: List[Dict[str, Any]] = []
         if det_defects:
-            det_new, _det_reopened, _ = merge_review_findings_into_ledger(
-                eff_ledger,
-                doc_id6=doc_id6,
-                proposed_findings=det_defects,
-                iteration=iterations,
-                actor="deterministic-check",
-                repo_root=repo,
+            det_new, det_reopened, det_double_reopen = (
+                merge_review_findings_into_ledger(
+                    eff_ledger,
+                    doc_id6=doc_id6,
+                    proposed_findings=det_defects,
+                    iteration=iterations,
+                    actor="deterministic-check",
+                    repo_root=repo,
+                    deduplicate_open=True,
+                )
             )
             det_allocated.extend(det_new)
+            det_allocated.extend(det_reopened)
+            if double_reopen is None and det_double_reopen is not None:
+                double_reopen = det_double_reopen
 
         eff_ledger.save(comp)
 
@@ -1922,7 +1944,8 @@ def run_refinement_loop(
         eff_ledger.save(comp)
 
         # Check R-35 section SHA-256 oscillation
-        osc = detect_section_oscillation(revision_texts)
+        rev_history_base = max(0, current_rev - (len(revision_texts) - 1))
+        osc = detect_section_oscillation(revision_texts, base_revision=rev_history_base)
         if osc is not None:
             oscillation_detail = osc
             final_outcome = "oscillating"
@@ -2225,15 +2248,6 @@ def partition_obligations_into_units(
         "packet-exceeds-budget" if total_est > usable else "small-task-obligation-limit"
     )
 
-    # Group consecutive obligations sharing the same heading (in topological order) so
-    # obligations under one heading stay together whenever they fit in a single unit.
-    heading_runs: List[List[_synth_freeze.BriefObligation]] = []
-    for o in topo_obs:
-        if heading_runs and heading_runs[-1][0].section == o.section:
-            heading_runs[-1].append(o)
-        else:
-            heading_runs.append([o])
-
     def _fits_bucket(bucket: Sequence[_synth_freeze.BriefObligation]) -> bool:
         if len(bucket) > max_per_unit:
             return False
@@ -2247,30 +2261,53 @@ def partition_obligations_into_units(
         )
         return est <= usable
 
-    # Greedy heading-preserving packing producing the smallest unit count k
+    # Optimal contiguous DP partitioning: strictly minimizes unit count k first, and
+    # among all k-unit partitions strictly minimizes the number of split brief headings.
+    n_obs = len(topo_obs)
+    inf_cost = (n_obs + 1, n_obs + 1)
+    dp_cost: List[Tuple[int, int]] = [inf_cost] * (n_obs + 1)
+    dp_prev: List[int] = [-1] * (n_obs + 1)
+    dp_cost[0] = (0, 0)
+
+    for end_idx in range(1, n_obs + 1):
+        best_cost = inf_cost
+        best_start = -1
+        for start_idx in range(end_idx - 1, -1, -1):
+            if end_idx - start_idx > max_per_unit:
+                break
+            if not _fits_bucket(topo_obs[start_idx:end_idx]):
+                break
+            prev_units, prev_splits = dp_cost[start_idx]
+            if prev_units >= inf_cost[0]:
+                continue
+            heading_split = (
+                1
+                if (
+                    start_idx > 0
+                    and topo_obs[start_idx - 1].section == topo_obs[start_idx].section
+                )
+                else 0
+            )
+            cand_cost = (prev_units + 1, prev_splits + heading_split)
+            if cand_cost < best_cost:
+                best_cost = cand_cost
+                best_start = start_idx
+        dp_cost[end_idx] = best_cost
+        dp_prev[end_idx] = best_start
+
     buckets: List[List[_synth_freeze.BriefObligation]] = []
-    current_bucket: List[_synth_freeze.BriefObligation] = []
-
-    for run in heading_runs:
-        if current_bucket and _fits_bucket(current_bucket + run):
-            current_bucket.extend(run)
-            continue
-        if _fits_bucket(run):
-            if current_bucket:
-                buckets.append(current_bucket)
-            current_bucket = list(run)
-            continue
-        # The heading run itself exceeds one unit; pack item-by-item
-        for item in run:
-            if current_bucket and _fits_bucket(current_bucket + [item]):
-                current_bucket.append(item)
-            else:
-                if current_bucket:
-                    buckets.append(current_bucket)
-                current_bucket = [item]
-
-    if current_bucket:
-        buckets.append(current_bucket)
+    cur_end = n_obs
+    while cur_end > 0:
+        cur_start = dp_prev[cur_end]
+        if cur_start < 0:
+            raise SynthLoopError(
+                "context-overflow",
+                f"unable to partition obligations within budget for {label!r}",
+                exit_code=1,
+            )
+        buckets.append(list(topo_obs[cur_start:cur_end]))
+        cur_end = cur_start
+    buckets.reverse()
 
     # Compute inter-unit dependencies and verify topological unit order
     ob_to_bucket: Dict[str, int] = {}
@@ -2447,7 +2484,7 @@ def assemble_split_units(
         unit_file = comp / str(rel_path)
 
         if (
-            status not in ("finished", "validated", "published", "")
+            status not in ("finished", "validated", "published")
             or not unit_file.is_file()
         ):
             missing_units.append(uid or str(rel_path))
@@ -2613,6 +2650,28 @@ def run_integration_review(
     ob_text = _format_obligations_block(obligations)
     unit_index_text = Path(unit_index_path).read_text(encoding="utf-8")
 
+    if wall_clock is not None and wall_clock.is_exceeded():
+        _synth_state.append_event(
+            rdir,
+            "run-state-changed",
+            {
+                "state": "capped",
+                "reason": "max-seconds",
+                "doc_id6": doc_id6,
+                "stage": "integrate-review",
+            },
+            run_id=eff_run_id,
+            companion_dir=comp,
+            repo_root=repo,
+        )
+        if (rdir / _synth_state.STATE_FILENAME).is_file():
+            _synth_state.update_run_state_status(rdir, "capped", reason="max-seconds")
+        raise SynthLoopError(
+            "max-seconds",
+            f"active wall-clock limit reached before integration review for {doc_id6}",
+            exit_code=1,
+        )
+
     int_did = eff_seq.next_id()
     int_input_digest = _compute_input_digest(
         {
@@ -2667,6 +2726,12 @@ def run_integration_review(
         rendered_int.text,
     )
 
+    int_timeout: Optional[float] = None
+    if wall_clock is not None:
+        rem_s = wall_clock.remaining_seconds()
+        if rem_s is not None:
+            int_timeout = max(0.05, rem_s)
+
     int_req = _synth_dispatch.DispatchRequest(
         run_id=eff_run_id,
         dispatch_id=int_did,
@@ -2683,6 +2748,7 @@ def run_integration_review(
         agent=author.agent,
         id6=doc_id6,
         retry_budget=retry_budget,
+        dispatch_timeout=int_timeout,
     )
     int_res = _synth_dispatch.run_dispatch(
         repo,
@@ -2825,6 +2891,12 @@ def run_integration_review(
                 comp / "prompts" / f"{revise_did}-revise-{author.label}.md",
                 rendered_rev.text,
             )
+            rev_timeout: Optional[float] = None
+            if wall_clock is not None:
+                rem_s = wall_clock.remaining_seconds()
+                if rem_s is not None:
+                    rev_timeout = max(0.05, rem_s)
+
             rev_req = _synth_dispatch.DispatchRequest(
                 run_id=eff_run_id,
                 dispatch_id=revise_did,
@@ -2842,6 +2914,7 @@ def run_integration_review(
                 open_material_finding_ids=open_ids,
                 id6=doc_id6,
                 retry_budget=retry_budget,
+                dispatch_timeout=rev_timeout,
             )
             rev_res = _synth_dispatch.run_dispatch(
                 repo,

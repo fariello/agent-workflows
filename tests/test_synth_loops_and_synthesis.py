@@ -3009,3 +3009,166 @@ def test_v03_thorough_verify_at_most_once_reopens_caps_and_upgrades_capped_unver
     assert (
         "These findings were NOT fixed. The document is not clean." in v3.warning_block
     )
+
+
+def test_verification_edge_cases_dp_split_blank_status_blind_id_leak_and_verify_wall_clock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Edge cases: smallest-k DP partitioning across 3 headings, blank unit status refusal,
+    open deterministic finding deduplication, base_revision oscillation reporting,
+    candidate doc_id6/antigravity leak detection, and verify pre-launch wall-clock cap."""
+    # 1. 3 headings (7 + 7 + 6 = 20 obs, small task -> max 12/unit) MUST produce smallest k=2
+    obs_3h = [
+        synth_freeze.BriefObligation(
+            f"B-{i}",
+            "SecA" if i <= 7 else ("SecB" if i <= 14 else "SecC"),
+            f"Obligation {i}",
+            i,
+        )
+        for i in range(1, 21)
+    ]
+    small_budget = synth_budget.ParticipantBudget(
+        label="gem",
+        max_input_tokens=60000,
+        max_output_tokens=8000,
+        reserve_fraction=0.5,
+        task_size="small",
+        sources={"task_size": "flag"},
+    )
+    plan_3h = synth_loops.partition_obligations_into_units(
+        obs_3h, small_budget, shared_brief_bytes=400, doc_id6="dp12ab"
+    )
+    assert len(plan_3h.units) == 2
+    assert all(len(u.obligations) <= 12 for u in plan_3h.units)
+
+    # 2. Blank status in unit-index.json fails unit-missing
+    comp = tmp_path / "comp"
+    synth_loops.write_unit_output(comp, doc_id6="st12ab", unit_id="u01", body="## A\n")
+    synth_state.atomic_write_json(
+        comp / "units" / "st12ab-index.json",
+        {
+            "synth_schema": 1,
+            "run_id": "run-st",
+            "doc_id6": "st12ab",
+            "participant": "gem",
+            "units": [
+                {
+                    "unit_id": "u01",
+                    "obligations": ["B-1"],
+                    "path": "units/st12ab-u01.md",
+                    "status": "",
+                }
+            ],
+        },
+    )
+    with pytest.raises(synth_loops.SynthLoopError) as blank_exc:
+        synth_loops.assemble_split_units(
+            comp,
+            doc_id6="st12ab",
+            expected_obligation_ids=["B-1"],
+            unit_coverages={"u01": {"B-1": ["#a"]}},
+        )
+    assert blank_exc.value.code == "unit-missing"
+
+    # 3. Open deterministic finding deduplication & base_revision oscillation reporting
+    repo, _commit = _init_migrated_repo(tmp_path, monkeypatch)
+    ledger = synth_loops.FindingsLedger(run_id="run-dedup")
+    det_f = {
+        "id": "det-coverage",
+        "severity": "high",
+        "class": "completeness",
+        "affects": ["B-1"],
+        "evidence": "Missing coverage for B-1.",
+        "remedy": "Add coverage.",
+        "disposition": "open",
+    }
+    n1, r1, _ = synth_loops.merge_review_findings_into_ledger(
+        ledger,
+        doc_id6="dd12ab",
+        proposed_findings=[det_f],
+        iteration=1,
+        actor="deterministic-check",
+        repo_root=repo,
+        deduplicate_open=True,
+    )
+    n2, r2, _ = synth_loops.merge_review_findings_into_ledger(
+        ledger,
+        doc_id6="dd12ab",
+        proposed_findings=[det_f],
+        iteration=2,
+        actor="deterministic-check",
+        repo_root=repo,
+        deduplicate_open=True,
+    )
+    assert len(n1) == 1 and len(r1) == 0
+    assert len(n2) == 0 and len(r2) == 0
+    assert len(ledger.for_doc("dd12ab")) == 1
+
+    osc = synth_loops.detect_section_oscillation(
+        ["## Sec\nA\n", "## Sec\nB\n", "## Sec\nA\n"],
+        base_revision=1,
+    )
+    assert osc is not None
+    assert osc["revision"] == 3
+    assert osc["restored_from"] == 1
+
+    # 4. verify_blind_input_directory catches leaked candidate doc_id6 and "antigravity"
+    leak_dir = tmp_path / "blind-leak"
+    leak_dir.mkdir(parents=True, exist_ok=True)
+    src = synth_synthesis.SynthesisSource(
+        doc_id6="zz99yy",
+        source_kind="candidate",
+        revision=0,
+        body="# Spec\n",
+        rev0_sha256="0" * 64,
+        participant_label="alpha",
+        ace="agy",
+        model_token="gemini38flashhigh",
+        model_id="gemini-3.8-flash-high",
+    )
+    (leak_dir / "candidate-A.md").write_text(
+        "Leaked zz99yy from antigravity.\n", encoding="utf-8"
+    )
+    with pytest.raises(synth_synthesis.SynthSynthesisError) as leak_exc:
+        synth_synthesis.verify_blind_input_directory(leak_dir, sources=[src])
+    assert leak_exc.value.code == "blind-packet-leak"
+    leak_msgs = " ".join(leak_exc.value.detail["leaks"])
+    assert "zz99yy" in leak_msgs
+    assert "antigravity" in leak_msgs
+
+    # 5. run_verify_dispatch respects already-exceeded wall_clock before launching
+    run_id, run_dir = synth_state.create_run_dir(
+        repo, set_id="verwc", kind="spec", state="running"
+    )
+    now = [0.0]
+    wc = synth_loops.ActiveWallClock(max_seconds=10.0, clock_fn=lambda: now[0])
+    now[0] = 15.0
+    lmap = synth_synthesis.assign_blind_labels([src], run_id=run_id)
+    vres = synth_synthesis.run_verify_dispatch(
+        repo,
+        run_dir,
+        companion_dir=comp,
+        set_id="verwc",
+        base_slug="vwc",
+        working_doc_id6="wk12ab",
+        working_doc_kind="spec",
+        working_doc_body="# Spec\n",
+        working_doc_revision=0,
+        working_doc_coverage=None,
+        matrix_body="# Matrix\n",
+        label_map=lmap,
+        verify_participant=_make_participant("beta"),
+        synth_refine_reviewer_label="beta",
+        synth_refine_assessment_id6=None,
+        synth_refine_loop_outcome="capped-unverified",
+        synth_refine_iterations=1,
+        synth_refine_cap=2,
+        brief_text="# Brief\n",
+        obligations=[],
+        source_commit="0" * 40,
+        wall_clock=wc,
+    )
+    assert vres.ran is False
+    assert vres.run_state == "capped"
+    assert vres.stop_reason == "max-seconds"
+    assert synth_state.load_run_state(run_dir)["state"] == "capped"

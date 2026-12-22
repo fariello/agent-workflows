@@ -530,9 +530,10 @@ def _collect_sensitive_tokens(
     tokens: Set[str] = set()
     single_char_labels: Set[str] = set()
 
-    # Closed ACE names are always sensitive inside blind packets
+    # Closed ACE names and aliases are always sensitive inside blind packets
     for ace_name in _artifact_naming.ACES:
         tokens.add(ace_name)
+    tokens.add("antigravity")
 
     def _add_label(lbl: Optional[str]) -> None:
         if not lbl:
@@ -696,6 +697,15 @@ def verify_blind_input_directory(
     filenames, tokens, single_char_labels = _collect_sensitive_tokens(
         sources, participants
     )
+    candidate_doc_ids = sorted(
+        {
+            src.doc_id6.strip()
+            for src in sources
+            if not src.is_incumbent and src.doc_id6.strip()
+        },
+        key=len,
+        reverse=True,
+    )
     leaks: List[str] = []
 
     for fpath in sorted(root.rglob("*")):
@@ -707,6 +717,11 @@ def verify_blind_input_directory(
         for fname in filenames:
             if fname and fname in rel:
                 leaks.append(f"{rel}: filename contains source filename {fname!r}")
+        for cid in candidate_doc_ids:
+            if re.search(
+                r"(?<![A-Za-z0-9-])" + re.escape(cid) + r"(?![A-Za-z0-9-])", rel
+            ):
+                leaks.append(f"{rel}: filename contains candidate record ID {cid!r}")
         for tok in tokens:
             if re.search(
                 r"(?<![A-Za-z0-9_])" + re.escape(tok) + r"(?![A-Za-z0-9_])",
@@ -725,6 +740,14 @@ def verify_blind_input_directory(
         for fname in filenames:
             if fname and fname in content:
                 leaks.append(f"{rel}: contains source filename {fname!r}")
+
+        # Zero candidate record IDs
+        for cid in candidate_doc_ids:
+            if re.search(
+                r"(?<![A-Za-z0-9-])" + re.escape(cid) + r"(?![A-Za-z0-9-])",
+                content,
+            ):
+                leaks.append(f"{rel}: contains candidate record ID {cid!r}")
 
         # Zero participant/ACE/model tokens
         for tok in tokens:
@@ -2099,6 +2122,12 @@ def run_synthesis(
         last_prov_result.clear()
         last_prov_result.append(res)
 
+    synth_timeout: Optional[float] = None
+    if wall_clock is not None:
+        rem_s = wall_clock.remaining_seconds()
+        if rem_s is not None:
+            synth_timeout = max(0.05, rem_s)
+
     synth_req = _synth_dispatch.DispatchRequest(
         run_id=eff_run_id,
         dispatch_id=synth_did,
@@ -2114,6 +2143,7 @@ def run_synthesis(
         variant=synthesizer.variant,
         agent=synthesizer.agent,
         retry_budget=retry_budget,
+        dispatch_timeout=synth_timeout,
     )
     synth_res = _synth_dispatch.run_dispatch(
         repo,
@@ -2134,6 +2164,24 @@ def run_synthesis(
     if not synth_res.ok or synth_res.outcome is None or not synth_res.outcome.documents:
         if synth_res.failure_class == "provenance-invalid" and last_prov_error:
             raise last_prov_error[0]
+        if wall_clock is not None and wall_clock.is_exceeded():
+            _synth_state.append_event(
+                rdir,
+                "run-state-changed",
+                {"state": "capped", "reason": "max-seconds", "stage": stage_name},
+                run_id=eff_run_id,
+                companion_dir=comp,
+                repo_root=repo,
+            )
+            if (rdir / _synth_state.STATE_FILENAME).is_file():
+                _synth_state.update_run_state_status(
+                    rdir, "capped", reason="max-seconds"
+                )
+            raise SynthSynthesisError(
+                "max-seconds",
+                f"active wall-clock limit reached during synthesis dispatch {synth_did}",
+                exit_code=1,
+            )
         raise SynthSynthesisError(
             synth_res.failure_class or synth_res.status or "synthesis-failed",
             f"synthesis dispatch {synth_did} failed ({synth_res.status}/{synth_res.failure_class})",
@@ -2339,6 +2387,33 @@ def run_verify_dispatch(
             final_loop_outcome=synth_refine_loop_outcome,
         )
 
+    if wall_clock is not None and wall_clock.is_exceeded():
+        _synth_state.append_event(
+            rdir,
+            "run-state-changed",
+            {"state": "capped", "reason": "max-seconds", "stage": "verify"},
+            run_id=eff_run_id,
+            companion_dir=comp,
+            repo_root=repo,
+        )
+        if (rdir / _synth_state.STATE_FILENAME).is_file():
+            _synth_state.update_run_state_status(rdir, "capped", reason="max-seconds")
+        return VerifyResult(
+            ran=False,
+            already_ran=False,
+            dispatch_id=None,
+            assessment_id6=synth_refine_assessment_id6,
+            appended_to_synth_assessment=False,
+            findings=(),
+            open_material_findings=(),
+            citation_verdicts=None,
+            blind_packet_dir=None,
+            reopen_synth_refine=False,
+            final_loop_outcome=synth_refine_loop_outcome,
+            run_state="capped",
+            stop_reason="max-seconds",
+        )
+
     eff_ledger = (
         ledger
         if ledger is not None
@@ -2449,6 +2524,12 @@ def run_verify_dispatch(
         rendered_verify.text,
     )
 
+    verify_timeout: Optional[float] = None
+    if wall_clock is not None:
+        rem_s = wall_clock.remaining_seconds()
+        if rem_s is not None:
+            verify_timeout = max(0.05, rem_s)
+
     verify_req = _synth_dispatch.DispatchRequest(
         run_id=eff_run_id,
         dispatch_id=verify_did,
@@ -2465,6 +2546,7 @@ def run_verify_dispatch(
         agent=verify_participant.agent,
         id6=working_doc_id6,
         retry_budget=retry_budget,
+        dispatch_timeout=verify_timeout,
     )
     verify_res = _synth_dispatch.run_dispatch(
         repo,

@@ -201,17 +201,17 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     ```text
     $ python3 -m pytest -o addopts="" -q -n auto tests/test_synth_loops_and_synthesis.py
     0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
-    15 passed in 3.20s
+    16 passed in 4.38s
 
     $ python3 -m mypy agent_workflows/synth_loops.py agent_workflows/synth_synthesis.py
     Success: no issues found in 2 source files
 
     $ python3 -m pytest
     0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
-    3978 passed, 1 skipped, 7 warnings in 29.01s
+    3979 passed, 1 skipped, 7 warnings in 28.05s
 
     $ aw sanitize --agent
-    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12551,"findings":0,"evidence":["leak-scan"],"next":null}
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12554,"findings":0,"evidence":["leak-scan"],"next":null}
 
     $ git diff --cached --name-only
     (empty index before path-scoped `aw commit 32fir-xak20 -- agent_workflows/synth_loops.py agent_workflows/synth_synthesis.py tests/test_synth_loops_and_synthesis.py .aw/records/plans/pending/20261219-awsynth-08-32fir-xak20-add-aw-synth-refinement-loops-unit-splitting-and-assembly-an.ipd.md`)
