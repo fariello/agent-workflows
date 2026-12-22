@@ -1,6 +1,6 @@
 ---
 id: 70qiz-veg50
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/70qiz-veg50.jsonl; use `aw show 70qiz-veg50`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Wire install auto-registration, federation config setters, and aw project list and peers

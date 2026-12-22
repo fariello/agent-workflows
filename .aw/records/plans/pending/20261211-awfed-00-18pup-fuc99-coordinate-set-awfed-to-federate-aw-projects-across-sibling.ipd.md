@@ -1,6 +1,6 @@
 ---
 id: 18pup-fuc99
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/18pup-fuc99.jsonl; use `aw show 18pup-fuc99`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set awfed to federate AW projects across sibling repositories

@@ -1,6 +1,6 @@
 ---
 id: 88nir-mam44
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/88nir-mam44.jsonl; use `aw show 88nir-mam44`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Extend Item-Dependencies grammar, federated check and lint resolver, and dependency setter

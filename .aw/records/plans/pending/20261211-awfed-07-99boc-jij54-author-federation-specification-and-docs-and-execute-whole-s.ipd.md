@@ -1,6 +1,6 @@
 ---
 id: 99boc-jij54
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/99boc-jij54.jsonl; use `aw show 99boc-jij54`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Author federation specification and docs and execute whole-Set acceptance evidence
