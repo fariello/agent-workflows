@@ -82,7 +82,7 @@ flowchart TD
 ## Deferred / out of scope (with reason)
 
 - Per-test `tempfile.mkdtemp()` leaks in Orders 01, 02, and 03 test modules: owned by Orders 01 (`66jop-cek67`), 02 (`72wes-fib69`), and 03 (`70ris-cok76`), which must reach `executed` before Order 04 executes (`Item-Dependencies`).
-  - Carrier: 72wes-fib69, 70ris-cok76
+  - Carrier: 70ris-cok76
 - Adding explicit `pytest_unconfigure` registration to the 11 per-module `_get_*_template` helpers that already register `atexit.register(shutil.rmtree, ...)`: unnecessary because clean pytest runs already clean them via `atexit` and runner-killed sessions are fully contained by `suite_cache.py`'s scoped `TMPDIR`.
   - Carrier-Declined: existing atexit cleanup handles clean runs and suite_cache.py scoped TMPDIR removes the entire child tree on abnormal runner exits.
 

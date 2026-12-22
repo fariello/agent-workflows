@@ -79,6 +79,7 @@ flowchart TD
   - Carrier-Evidence: .aw/records/plans/executed/20261222-tmpleak-01-66jop-cek67-add-guaranteed-teardown-to-dependency-check-engine-and-ipd-t.ipd.md
 - Uncleaned `tempfile.mkdtemp()` sites in IPD-set, plans, and research suites: handled by sibling Order 02 (`72wes-fib69`).
   - Carrier: 72wes-fib69
+  - Carrier-Evidence: .aw/records/plans/executed/20261222-tmpleak-02-72wes-fib69-add-guaranteed-teardown-to-set-plan-set-executor-plans-and-r.ipd.md
 - Process-cached template directory teardown, `suite_cache.py` `TMPDIR` containment, and whole-Set zero-leak behavioral regression tests: handled by Order 04 (`86cub-hap72`).
   - Carrier: 86cub-hap72
 
