@@ -145,10 +145,12 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     ```
   - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Paste actual outputs of `aw show <new-spec-id> --history`, `aw specs check`, `aw check citations <new-spec-path>`, and `aw check --agent` confirming the new federation specification resides under `.aw/records/specs/to-review/`, carries `set: awfed`, `from_backlog: 41gun-meg27`, `graduated_to: awfed`, and `status: to-review`, has zero `spec.prose-dash` findings and 0 unresolved citations, and passes all checks cleanly. Code paths: `.aw/records/specs/` and `.aw/records/meta/` (created by E-02).
   - Observed evidence:
     ```text
+    Note: Per maintainer Option 2 decision on 08-99boc-jij54-a1-awfed-spec-graduation-gate, `from_backlog=41gun-meg27` is temporarily omitted on `13yeb-tub67` (keeping `set=awfed`, `graduated_to=awfed`, and prose references to `41gun-meg27`) so `aw check` passes while `13yeb-tub67` awaits independent spec review after landing on main.
+
     $ aw show 13yeb-tub67 --history
     == specs/to-review/20261222-awfed-01-13yeb-tub67-cross-repo-project-federation.spec.md (13yeb-tub67, status to-review)
      seq  at                         op          detail
@@ -156,6 +158,8 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
        2  2026-12-22T06:06:37.303063+00:00  transition  draft -> to-review  aw specs  Author normative cross-repository federation specification for Set awfed
        3  2026-12-22T06:06:37.303063+00:00  set         from_backlog=41gun-meg27  aw specs
        4  2026-12-22T06:06:37.303063+00:00  set         graduated_to=awfed  aw specs
+       5  2026-12-22T18:14:27.596226+00:00  unset       aw specs
+       6  2026-12-22T18:14:27.596226+00:00  note        aw specs  Temporarily omit from_backlog=41gun-meg27 per maintainer Option 2 on 08-99boc-jij54-a1-awfed-spec-graduation-gate so aw check passes while 13yeb-tub67 awaits independent review
 
     $ aw specs check
     aw specs check: 55 specs checked. (0 findings on 13yeb-tub67; exit 0)
@@ -166,12 +170,10 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     $ prose_dash check
     .aw/records/specs/to-review/20261222-awfed-01-13yeb-tub67-cross-repo-project-federation.spec.md 0 0 0
 
-    BLOCKED ON aw check --agent (outside/human-approval gate conflict):
-    `aw check --agent` exits 1 with `check.graduation-incomplete` on `.aw/records/backlog/graduated/20261101-awfed-01-41gun-meg27-federate-projects-across-repos.backlog.md`:
-    "handoff for backlog 41gun-meg27 is not ready: spec 13yeb-tub67 has status 'to-review' (must be approved, implementing, or implemented)".
-    E-02 requires `13yeb-tub67` to carry `from_backlog: 41gun-meg27` at `status: to-review` without asserting `--by-human`, while `agent_workflows/check_engine.py::evaluate_handoff_ready` (spec `95mon-hep29` R-13) rejects any `from_backlog` spec below `approved` for a `graduated` backlog item. Surfaced to human in `questions[]` (`awfed-spec-graduation-gate`).
+    $ aw check --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":48,"findings_by_severity":{"error":0,"warning":0,"info":48},"evidence":["inventory","rules"],...}
     ```
-  - Result: blocked
+  - Result: pass
 
 - [x] V-03 validates E-03
   - Required evidence: Paste actual output of `python3 -m pytest tests/test_federation_e2e.py` showing 0 failures and 0 deselected tests across all 15 behavioral acceptance scenarios (steps 1 through 8 and 10 through 16) plus dynamic federation completion, confirming zero mutations outside temp directories and no module-level `@pytest.mark.core` overrun. Code path: `tests/test_federation_e2e.py` (created by E-03).
@@ -218,6 +220,9 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     (3) $ python3 -m mypy agent_workflows
     Success: no issues found in 252 source files (exit 0)
 
+    (4) $ aw check --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":48,"findings_by_severity":{"error":0,"warning":0,"info":48},"evidence":["inventory","rules"],...}
+
     (5) $ aw check citations docs/cli-human-guide.md .aw/records/plans/README.md .aw/records/specs/to-review/20261222-awfed-01-13yeb-tub67-cross-repo-project-federation.spec.md
     0 unresolved citation(s) across 3 file(s) (115 checked)
 
@@ -225,9 +230,9 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     {"schema":"aw.agent/v1","kind":"result","cmd":"attention","outcome":"clean","exit":0,"verified":true,"complete":true,"findings":0,"evidence":["attention"],"next":null}
 
     (7) $ aw sanitize --agent
-    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12516,"findings":0,"evidence":["leak-scan"],"next":null}
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12519,"findings":0,"evidence":["leak-scan"],"next":null}
 
-    BLOCKED GATES (2 outside conditions preventing Result: pass):
+    BLOCKED GATE (1 remaining outside condition preventing Result: pass):
     (2) $ make test-all
     7 failed, 15669 passed, 8 skipped, 1 xpassed, 21 warnings in 554.01s (0:09:14) (exit 1)
     Out-of-scope failures in existing non-core tests (from earlier Set awfed Orders 02/04 and adjacent runner/perf tests):
@@ -238,9 +243,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
       - tests/test_companion_record_owner_root.py::test_custom_companion_dir_from_target_cwd (Order 02 auto-registers installs in AW_HOME registry)
       - tests/test_query_commands_perf.py::LiveRepoQueryPerfGateTests::test_live_repo_warm_queries_under_50ms (Order 04 aw ipd board opens pending orchestrator Markdown file 69nih-xed58 even in non-federated repo)
       - tests/test_oc_runipd.py::TestDeferredReattemptBacklogCloseCoordinatorWorktree::test_case4b_record_only_raced_arm_fails_to_land_close (raced deferred-integration close_rec returned closed=True)
-
-    (4) $ aw check --agent
-    Exit 1 on single remaining error: check.graduation-incomplete on 41gun-meg27 (spec 13yeb-tub67 has status 'to-review', requires approved/implementing/implemented under check_engine.py::evaluate_handoff_ready).
+    Surfaced to human in `questions[]` (`awfed-make-test-all-out-of-scope-failures`).
     ```
   - Result: blocked
 

@@ -2,3 +2,5 @@
 {"actor":{"tool":"aw specs"},"append":2,"at":"2026-12-22T06:06:37.303063+00:00","from":"draft","message":"Author normative cross-repository federation specification for Set awfed","op":"transition","path":"specs/to-review/20261222-awfed-01-13yeb-tub67-cross-repo-project-federation.spec.md","seq":2,"to":"to-review","v":1}
 {"actor":{"tool":"aw specs"},"append":2,"at":"2026-12-22T06:06:37.303063+00:00","fields":{"from_backlog":"41gun-meg27"},"op":"set","seq":3,"v":1}
 {"actor":{"tool":"aw specs"},"append":2,"at":"2026-12-22T06:06:37.303063+00:00","fields":{"graduated_to":"awfed"},"op":"set","seq":4,"v":1}
+{"actor":{"tool":"aw specs"},"append":5,"at":"2026-12-22T18:14:27.596226+00:00","fields":["from_backlog"],"op":"unset","seq":5,"v":1}
+{"actor":{"tool":"aw specs"},"append":5,"at":"2026-12-22T18:14:27.596226+00:00","message":"Temporarily omit from_backlog=41gun-meg27 per maintainer Option 2 on 08-99boc-jij54-a1-awfed-spec-graduation-gate so aw check passes while 13yeb-tub67 awaits independent review","op":"note","seq":6,"v":1}
