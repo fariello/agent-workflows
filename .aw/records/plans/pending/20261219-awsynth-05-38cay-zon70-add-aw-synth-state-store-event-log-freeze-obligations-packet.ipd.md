@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Run directory, state.json queue, event log, locks, and companion provenance
 
-- [ ] E-01 Create `agent_workflows/synth_state.py` with `mint_run_dir` run storage, `state.json` dispatch queue, hash-chained event log, locking, selector resolution, and durable companion mirroring (`37jip-mej96 R-68`, `37jip-mej96 R-70`, `37jip-mej96 R-72`, `37jip-mej96 R-74`, `37jip-mej96 R-75`, `37jip-mej96 R-77`, `37jip-mej96 R-81a`, `37jip-mej96 R-85`, `37jip-mej96 R-88`).
+- [x] E-01 Create `agent_workflows/synth_state.py` with `mint_run_dir` run storage, `state.json` dispatch queue, hash-chained event log, locking, selector resolution, and durable companion mirroring (`37jip-mej96 R-68`, `37jip-mej96 R-70`, `37jip-mej96 R-72`, `37jip-mej96 R-74`, `37jip-mej96 R-75`, `37jip-mej96 R-77`, `37jip-mej96 R-81a`, `37jip-mej96 R-85`, `37jip-mej96 R-88`).
   1. Define the closed run-state partition (`TERMINAL_RUN_STATES = frozenset({"finalized-clean", "finalized-with-limitations", "superseded", "cancelled"})`, non-terminal `{"prepared", "running", "waiting-for-human", "capped", "interrupted", "failed"}`). Create run directories exclusively via `agent_workflows/runner_shared.py::mint_run_dir` under `agent_workflows/runner_shared.py::state_root` (producing `run-*` names). Write `state.json` atomically (`tempfile.mkstemp`, `flush`, `os.fsync`, `os.replace`) satisfying `agent_workflows/runner_shared.py::load_state`: `driver: {"id": "synth"}` and a `queue` list containing one object per dispatch with `position`, `action: "dispatch"`, `stage`, `participant`, `status`, and `id6` (published record identifier or `null`). Keep session identifiers, absolute paths, user names, and host names strictly in the gitignored run directory, and pass machine-readable run views through `agent_workflows/project_context.py::redact_public_context`.
   2. Implement an append-only canonical JavaScript Object Notation (JSON) event log (`events.jsonl`) with monotonic 1-based `seq` and a Secure Hash Algorithm 256-bit (SHA-256) `prev_hash` chain reusing `agent_workflows/run_ledger_store.py::compute_record_hash` and `GENESIS_HASH`, plus deterministic state reconstruction (`replay_run_state`) that fails closed with run state `failed` on any chain break, sequence gap, or corrupt JSON line, and atomic mirror copying (`mkstemp` + `fsync` + `os.replace`) to `<brief-companion>/events.jsonl` after every event.
   3. Implement per-run locking (`acquire_run_lock`) using non-blocking `agent_workflows/platform_lock.py::acquire` (never `blocking=True`), translating `platform_lock.LockBusy` into exit 2 `run-locked`. While holding the lock, atomically write a readable sidecar `<run_dir>/lock.json` recording process identifier (PID), host, and process start token via `agent_workflows/worktree_lease.py::_process_start_token` (because `platform_lock` does not store start tokens and held Windows lock files cannot be read by another process). Allow read verbs to run lock-free, and provide `request_cancel_locked_run` so `cancel` writes `<run_dir>/cancel-requested.json` atomically and sends `SIGTERM` when the `lock.json` PID and start token match without waiting on the lock.
@@ -31,11 +31,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - On initial publish (`r00`) and every subsequent revision (`r<NN>`), store the body atomically in `<C>/revisions/<id6>-r<NN>.md` while keeping the record's `id6` and filename unchanged, update non-deferred-body records atomically preserving the two-key front-matter mirror via `agent_workflows/artifact_meta.py::apply_in_file_mirror`, append one `set` event `{"revision": k}` via `artifact_meta.append`, and record the body SHA-256 in `events.jsonl`. Never delete any record, revision, or companion file, and mirror `run.json`, dispatch summaries (without session IDs), findings, claims, decisions, live matrix/working bodies, journal, and event log atomically into `<C>` (`research_contract.companion_dir_for(brief_path)`) as soon as `<C>` exists, using repo-relative paths only.
   - Depends on: none
   - Expected outcome: `synth_state.py` manages crash-safe, lock-protected synth runs whose `state.json` loads via `runner_shared.load_state` and `run_viewer.load_run_summary`, whose cross-tree `NN` and Set date never collide or drift, and whose durable companion provenance survives deletion of the run directory with zero session IDs.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Brief freeze, obligations, source packet, and request idempotency
 
-- [ ] E-02 Create `agent_workflows/synth_freeze.py` to validate brief inputs, number obligations, build source packets, and freeze runs idempotently (`37jip-mej96 R-01`, `37jip-mej96 R-04`, `37jip-mej96 R-04a`, `37jip-mej96 R-20`, `37jip-mej96 R-21`, `37jip-mej96 R-24`, `37jip-mej96 R-24a`, `37jip-mej96 R-95`, `37jip-mej96 R-110`).
+- [x] E-02 Create `agent_workflows/synth_freeze.py` to validate brief inputs, number obligations, build source packets, and freeze runs idempotently (`37jip-mej96 R-01`, `37jip-mej96 R-04`, `37jip-mej96 R-04a`, `37jip-mej96 R-20`, `37jip-mej96 R-21`, `37jip-mej96 R-24`, `37jip-mej96 R-24a`, `37jip-mej96 R-95`, `37jip-mej96 R-110`).
   1. Validate brief input sources: accept exactly one of file path, `-` (refusing an interactive terminal with exit 2 `stdin-is-terminal`), or `--brief-text`. Exit 2 `brief-source-ambiguous` for more than one and `brief-missing` for none. Enforce readable 8-bit Unicode Transformation Format (UTF-8) of at most 256 KiB (262,144 bytes) on ALL brief sources (file, stdin, and `--brief-text`), exiting 2 on oversize or invalid UTF-8, and leak-scan the brief via `leak_sanitizer.scan_text` before freeze (exiting 2 `leak-detected` on `fail` without creating a run). Derive the default base slug from the H1 heading or first nonempty line (kebab-cased, <=48 characters, exiting 2 `slug-missing` if empty; brief slug `<base>-brief`) and default setid (<=14 characters cut back to the last hyphen inside the first 14 characters, else the first 14 characters), validating every explicit or derived setid via `agent_workflows/config.py::validate_setid_for_authoring` (which enforces mnemonic syntax, no artifact-ID collision, <=14 warn, >24 refuse) and refusing `last` with exit 2.
   2. Number brief obligations `B-1..B-n` in document order for every top-level list item under Markdown headings `Objectives`, `Constraints`, `Acceptance`, and `Questions` (case-insensitive, ignoring fenced code blocks, keeping nested sub-bullets attached to their parent), write the `B-1..B-n`-prefixed brief body into the published `research-prompt` record, and persist `<C>/obligations.json` (`synth_schema: 1`). For spec briefs lacking these headings, create one `B-1` with warning `brief-unstructured`. For research briefs, require a `Questions` heading with at least one top-level list item (or `--brief-text` as `B-1`), else exit 2 `research-questions-missing` before freeze; validate `--as-of YYYY-MM-DD` (format and calendar date via `datetime.date.fromisoformat`, defaulting to the Coordinated Universal Time (UTC) start date) and write `as_of` into both the brief record and `run.json`.
   3. Resolve and validate the frozen source commit (`HEAD` unless `--source-commit` is passed, verified via `git rev-parse --verify <rev>^{commit}`; check `git status --porcelain` and either exit 2 when `--freeze-worktree` is set or emit warning `worktree-dirty-not-frozen`). Build `<C>/packet.json` (`synth_schema: 1`): reject absolute paths, `..` traversal, or missing paths; list every repository path with its SHA-256 at the frozen commit (`git show <commit>:<path>`); enforce repeatable `--source-scope <path>` using normalized `PurePosixPath` component-prefix containment (so `docs/` matches `docs/a.md` and refuses `docs2/a.md` and `agent_workflows/cli.py` with exit 2 `source-out-of-scope`); leak-scan external source files before copying into `<C>/sources/s<NN>-<slug>.<ext>` (exiting 2 `leak-detected` on `fail`), recording only companion-relative paths and SHA-256 digests in `packet.json`.
@@ -43,11 +43,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Compute the canonical frozen request digest (`run_ledger_store.compute_record_hash`) over brief bytes/SHA-256, obligations, source commit, packet manifest and source scope, resolved roster and launches, stage profile, caps, gates mode, template IDs/SHA-256s, and engine version. For `--prepare-only --apply`, freeze, publish the brief record, invoke an injectable `prompt_renderer` callback (returning `{prompt_filename: prompt_text}`, supplied by `synth_templates.py` in sibling `80kev-sec91` or test fixtures) to write pre-dispatch prompts atomically into `<C>/prompts/` with recorded SHA-256 digests, and stop in `prepared` without launching any process; provide `verify_prepared_prompts(run_dir)` so `resume` confirms stored prompt digests are unchanged without re-rendering. Preserve the existing Set's 8-digit date prefix across both trees (passing `date_str` `YYYYMMDD` to `research_cmd.plan_new` and `--date <YYYY-MM-DD>` to `aw specs new`).
   - Depends on: E-01
   - Expected outcome: `synth_freeze.py` freezes briefs, obligations, packets, and request digests atomically and idempotently, enforcing source scopes, research questions, Set dates, `set-busy`, and `--prepare-only` prompt persistence.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: `--from-run` superseding and reuse
 
-- [ ] E-03 Implement `--from-run <old> --reuse generate|refine|none` hand-off, superseding, and digest-checked output reuse in `agent_workflows/synth_freeze.py` (`37jip-mej96 R-25`, `37jip-mej96 R-25b`, `37jip-mej96 R-95`).
+- [x] E-03 Implement `--from-run <old> --reuse generate|refine|none` hand-off, superseding, and digest-checked output reuse in `agent_workflows/synth_freeze.py` (`37jip-mej96 R-25`, `37jip-mej96 R-25b`, `37jip-mej96 R-95`).
   1. Provide `verify_resume_digests(run_dir, *, brief_bytes=None, config_digest=None)` so `resume` refuses any brief change (`brief-changed`) or config change (`config-changed`) with exit 2 and requires a new run via `--from-run`. Under `--reuse generate|refine`, inherit `<old>`'s frozen source commit and exit 2 `commit-mismatch-under-reuse` if an explicit `--source-commit` differs (validating before minting `<new>` or modifying `<old>`).
   2. Under `--apply` with `--from-run <old>`, after all pre-freeze input and `--request-id`/`set-busy` checks succeed inside the repo-wide synth lock, acquire `<old>`'s per-run lock non-blocking via `synth_state.acquire_run_lock`: if `<old>` is locked or `running`, exit 2 `run-locked` without minting `<new>` or mutating `<old>`. Otherwise mint `<new>` via `mint_run_dir` (so `<new>`'s run ID is known), then: if `<old>` is non-terminal, record `superseded-by: <new run>` in `<old>`, transition `<old>` to terminal `superseded`, set each unfinalized intermediate research record of `<old>` to outcome `informational` and status `archive` via `aw research set-outcome` and `aw research promote`, and set any working spec of `<old>` to `superseded` via `aw specs set superseded <id6> --message "superseded by synth run <new run>"`; if `<old>` is already terminal, modify nothing in `<old>`. Release `<old>`'s lock before returning.
   3. Copy reused outputs into fresh records of `<new>` via `synth_state.publish_research_record` (new `id6`, next cross-tree `NN`, `reused_from: "<old-id6>@r<k>"`, `revision: 0`, body copied to `<C_new>/revisions/<new-id6>-r00.md`) so two runs never share a record:
@@ -57,11 +57,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. Exempt `<old>` from the `set-busy` check for `<new>` while still blocking any other unrelated non-terminal run on the same setid.
   - Depends on: E-02
   - Expected outcome: `--from-run` validates before mutating, cleanly supersedes a non-terminal prior run while holding its lock, copies reused candidates and open findings into isolated new records with `reused_from` and `was:` lineage without copying old working documents, and never races a live run.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Behavioral tests and verification
 
-- [ ] E-04 Add `tests/test_synth_state.py` and `tests/test_synth_freeze_and_reuse.py`, run full verification, and commit path-scoped (`37jip-mej96 R-01`, `37jip-mej96 R-04`, `37jip-mej96 R-04a`, `37jip-mej96 R-20`, `37jip-mej96 R-21`, `37jip-mej96 R-24`, `37jip-mej96 R-24a`, `37jip-mej96 R-25`, `37jip-mej96 R-25b`, `37jip-mej96 R-68`, `37jip-mej96 R-70`, `37jip-mej96 R-72`, `37jip-mej96 R-74`, `37jip-mej96 R-75`, `37jip-mej96 R-77`, `37jip-mej96 R-81a`, `37jip-mej96 R-85`, `37jip-mej96 R-88`, `37jip-mej96 R-95`, `37jip-mej96 R-110`).
+- [x] E-04 Add `tests/test_synth_state.py` and `tests/test_synth_freeze_and_reuse.py`, run full verification, and commit path-scoped (`37jip-mej96 R-01`, `37jip-mej96 R-04`, `37jip-mej96 R-04a`, `37jip-mej96 R-20`, `37jip-mej96 R-21`, `37jip-mej96 R-24`, `37jip-mej96 R-24a`, `37jip-mej96 R-25`, `37jip-mej96 R-25b`, `37jip-mej96 R-68`, `37jip-mej96 R-70`, `37jip-mej96 R-72`, `37jip-mej96 R-74`, `37jip-mej96 R-75`, `37jip-mej96 R-77`, `37jip-mej96 R-81a`, `37jip-mej96 R-85`, `37jip-mej96 R-88`, `37jip-mej96 R-95`, `37jip-mej96 R-110`).
   1. Create `tests/test_synth_state.py` (marked `pytestmark = pytest.mark.core`) proving:
      - `mint_run_dir` produces `run-*` directories whose `state.json` loads cleanly via `runner_shared.load_state` and `run_viewer.load_run_summary` with `action: "dispatch"` queue items and zero missing-artifact findings;
      - hash-chained `events.jsonl` replay (`run_ledger_store.compute_record_hash` / `GENESIS_HASH`) rebuilds state deterministically and fails closed (`failed`) on a tampered `prev_hash` or sequence gap;
@@ -81,7 +81,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. Run targeted pytest, `mypy`, bare `python3 -m pytest`, and `aw sanitize --agent`, verify `git diff --cached --name-only`, and commit via `aw commit 38cay-zon70 -- <paths>`.
   - Depends on: E-03
   - Expected outcome: All targeted tests, full test suite, type checks, and leak sanitizer pass cleanly, and one path-scoped commit lands.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -158,25 +158,72 @@ None.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_synth_state.py` proving: (a) `run-*` directory and `state.json` load via `runner_shared.load_state` and `run_viewer.load_run_summary` with `action: "dispatch"` items and zero missing-artifact findings (`37jip-mej96 AC-100`); (b) hash-chained `events.jsonl` replay rebuilds state deterministically and fails closed on tampering; (c) globally unique `id6`s, cross-tree `NN` allocation across research and specs, `R-97` front-matter-only live matrix/working records, leak quarantine (`leak-detected`), and preserved revision bodies in `<C>/revisions/` (`37jip-mej96 AC-40`); (d) matrix filename uses `.reconciliation.` with no ACE facet (`37jip-mej96 AC-42`); (e) concurrent mutator exits 2 `run-locked` and `request_cancel_locked_run` writes `cancel-requested.json` without blocking (`37jip-mej96 AC-47`); (f) research records carry required Section 6.10 metadata passing `aw research index --check` (`37jip-mej96 AC-70`); (g) deleting the run directory leaves `run.json`, event log copy, dispatch summaries, decisions, and journal readable in `<C>` with zero session IDs and `redact_public_context` applied (`37jip-mej96 AC-71`); and (h) an existing Set dated `20261024` (research or spec-only) preserves `20261024` on the working spec filename (`37jip-mej96 AC-99`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_synth_state.py
+    tests/test_synth_state.py::test_hash_chained_event_log_replay_and_fail_closed_tampering PASSED [ 14%]
+    tests/test_synth_state.py::test_companion_provenance_survives_run_dir_deletion_with_zero_session_ids PASSED [ 28%]
+    tests/test_synth_state.py::test_run_selector_resolution_and_doc_in_run_scoping PASSED [ 42%]
+    tests/test_synth_state.py::test_set_date_preservation_for_research_and_spec_only_existing_sets PASSED [ 57%]
+    tests/test_synth_state.py::test_per_run_lock_refuses_second_mutator_and_nonblocking_cancel PASSED [ 71%]
+    tests/test_synth_state.py::test_owner_verb_publishing_d177_r97_revisions_leaks_and_research_index_check PASSED [ 85%]
+    tests/test_synth_state.py::test_mint_run_dir_state_json_loads_via_runner_shared_and_run_viewer PASSED [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 7 passed in 1.80s ===============================
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_synth_freeze_and_reuse.py` proving: (a) ambiguous brief sources exit 2 `brief-source-ambiguous` writing no file, TTY stdin exits 2 `stdin-is-terminal`, >256 KiB brief exits 2, fail-level brief leak exits 2 `leak-detected`, and `last` or >24-char setids exit 2 via `validate_setid_for_authoring` (`37jip-mej96 AC-1`); (b) `synth_freeze.freeze_run(..., prepare_only=True)` (via injectable `prompt_renderer`) ends in `prepared` with zero processes launched and `synth_freeze.verify_prepared_prompts` confirms unchanged prompt digests (`37jip-mej96 AC-4`; full v1 template rendering and live `resume --apply` dispatch launching are proven in sibling children `80kev-sec91`, `18piz-mus56`, and `43fuv-pec81`); (c) structured brief numbering `B-1..B-n` (ignoring fenced code blocks) and unstructured spec brief `B-1` + `brief-unstructured` (`37jip-mej96 AC-17`); (d) `set-busy` refusal and release (`37jip-mej96 AC-51b`); (e) `packet.json` hashes matching `git show <commit>:<path> | sha256sum` (`37jip-mej96 AC-63`), leak-scanned `<C>/sources/` copies with companion-relative paths, and `--source-scope docs/` accepting `docs/a.md` while refusing `docs2/a.md` and `agent_workflows/cli.py` with `source-out-of-scope` (`37jip-mej96 AC-103`); (f) research brief without `Questions` exiting 2 `research-questions-missing`, `--brief-text` creating `B-1`, and `--as-of` calendar validation (`37jip-mej96 AC-79`); and (g) `--request-id` reuse (`request_id_reused: true` even while the first run is active), conflict (`request-id-conflict`), and omitted-token fresh run (`37jip-mej96 AC-90`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_synth_freeze_and_reuse.py
+    tests/test_synth_freeze_and_reuse.py::test_brief_source_validation_size_utf8_leaks_and_setid PASSED [ 14%]
+    tests/test_synth_freeze_and_reuse.py::test_obligation_numbering_and_research_brief_rules PASSED [ 28%]
+    tests/test_synth_freeze_and_reuse.py::test_request_id_idempotency_conflict_and_set_busy PASSED [ 42%]
+    tests/test_synth_freeze_and_reuse.py::test_packet_hashes_external_sources_source_scope_and_dirty_worktree PASSED [ 71%]
+    tests/test_synth_freeze_and_reuse.py::test_prepare_only_with_prompt_renderer_and_verify_prepared_prompts PASSED [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 7 passed in 2.59s ===============================
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste pytest output from `tests/test_synth_freeze_and_reuse.py` proving: (a) editing the brief triggers `brief-changed` (and altered config triggers `config-changed`) via `synth_freeze.verify_resume_digests`, and `--from-run --reuse generate` reuses candidate drafts by digest with `reused_from` (`37jip-mej96 AC-16`; CLI `aw synth resume` wiring is proven in `18piz-mus56` and `12boz-zix68`); (b) `--from-run --reuse generate` inherits the old commit and refuses a different `--source-commit` with `commit-mismatch-under-reuse` before mutating `<old>` (`37jip-mej96 AC-16b`); and (c) `--from-run` on a `capped` run bypasses `set-busy`, supersedes the old run and working spec, archives old intermediates with outcome `informational`, copies candidate outputs (never copying earlier working documents or matrices, `37jip-mej96 AC-29`) with new `id6`s, `reused_from`, and `was:` finding links, and exits 2 `run-locked` without mutating `<old>` when the old run is `running` (`37jip-mej96 AC-77`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_synth_freeze_and_reuse.py
+    tests/test_synth_freeze_and_reuse.py::test_verify_resume_digests_and_from_run_reuse_generate PASSED [ 57%]
+    tests/test_synth_freeze_and_reuse.py::test_from_run_on_capped_running_and_terminal_with_reuse_refine PASSED [ 85%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 7 passed in 2.59s ===============================
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste final summary lines of `python3 -m pytest -o addopts="" -q -n auto tests/test_synth_state.py tests/test_synth_freeze_and_reuse.py`, `python3 -m mypy agent_workflows/synth_state.py agent_workflows/synth_freeze.py`, bare `python3 -m pytest`, `aw sanitize --agent`, and `git diff --cached --name-only` recorded before `aw commit 38cay-zon70`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -q -n auto tests/test_synth_state.py tests/test_synth_freeze_and_reuse.py
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    14 passed in 3.41s
+
+    $ python3 -m mypy agent_workflows/synth_state.py agent_workflows/synth_freeze.py
+    Success: no issues found in 2 source files
+
+    $ python3 -m pytest
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3935 passed, 1 skipped, 7 warnings in 28.13s
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12525,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    $ git diff --cached --name-only
+    (empty index before path-scoped `aw commit 38cay-zon70 -- agent_workflows/synth_state.py agent_workflows/synth_freeze.py tests/test_synth_state.py tests/test_synth_freeze_and_reuse.py .aw/records/plans/pending/20261219-awsynth-05-38cay-zon70-add-aw-synth-state-store-event-log-freeze-obligations-packet.ipd.md`)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
