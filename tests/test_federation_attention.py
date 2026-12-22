@@ -704,7 +704,7 @@ def test_render_json_table_agent_and_public_three_repo_federation(
     beta = _make_federated_repo(tmp_path / "beta", "beta", peers=["alpha"])
     gamma = _make_federated_repo(tmp_path / "gamma", "gamma", peers=["beta"])
 
-    missing_abs = str(tmp_path / "secret-local-dir" / "ghost-offline")
+    missing_abs = str(tmp_path / "secret local dir" / "ghost-offline")
     _write_local_json(alpha, federation_paths={"ghost-offline": missing_abs})
 
     _add_plan(
@@ -740,6 +740,7 @@ def test_render_json_table_agent_and_public_three_repo_federation(
         str(beta),
         str(gamma),
         missing_abs,
+        "secret local dir",
         str(aw_home),
     ]
 
@@ -895,6 +896,26 @@ def test_render_json_table_agent_and_public_three_repo_federation(
     single_tbl = att.render_table(single_items, single_drift, term=T.Term(color=False))
     assert not single_tbl.splitlines()[0].startswith("Project")
 
+    # 6. --public outside an AW project must scrub the non-project absolute path (including spaces).
+    non_aw_dir = tmp_path / "non aw dir with spaces"
+    non_aw_dir.mkdir()
+    for extra_flags in ([], ["--format", "json"], ["--agent"]):
+        rc_na, out_na, err_na = _run_cli(
+            [
+                "attention",
+                "--dir",
+                str(non_aw_dir),
+                "--federation",
+                "--public",
+                *extra_flags,
+            ]
+        )
+        assert rc_na == 2
+        _assert_no_absolute_paths(
+            out_na + err_na,
+            [str(tmp_path), str(non_aw_dir), "non aw dir with spaces"],
+        )
+
 
 # --------------------------------------------------------------------------------------
 # V-04: End-to-end CLI tests (flags, aliases, --projects subset, exit-2 refusals, --check-peers)
@@ -1024,6 +1045,38 @@ def test_cli_federation_flags_projects_subset_and_refusals(
             "beta",
             "gamma",
         }
+
+    # 5b. Qualified <project>/<id6> selectors (single and multi-token) match without false refusal
+    rc_q1, out_q1, err_q1 = _run_cli(
+        [
+            "attention",
+            "--dir",
+            str(alpha),
+            "--federation",
+            "beta/22ced-feg33",
+            "--format",
+            "json",
+        ]
+    )
+    assert rc_q1 == 0, err_q1
+    q1_items = json.loads(out_q1)["items"]
+    assert [(it["project"], it["id"]) for it in q1_items] == [("beta", "22ced-feg33")]
+
+    rc_q2, out_q2, err_q2 = _run_cli(
+        [
+            "attention",
+            "--dir",
+            str(alpha),
+            "--federation",
+            "alpha/11bab-bob22",
+            "gamma/33hih-jok44",
+            "--format",
+            "json",
+        ]
+    )
+    assert rc_q2 == 0, err_q2
+    q2_pairs = {(it["project"], it["id"]) for it in json.loads(out_q2)["items"]}
+    assert q2_pairs == {("alpha", "11bab-bob22"), ("gamma", "33hih-jok44")}
 
     # 6. --check ignores peer drift by default and fails closed with --check-peers
     bad_plan = (

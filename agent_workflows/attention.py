@@ -2890,22 +2890,36 @@ def scan_federation(
         known_paths.append(str(repo_path.resolve()))
     except OSError:
         pass
+    main_repo_for_paths: Optional[Path] = None
+    try:
+        from agent_workflows import project_context as _pc
+
+        main_wt = _pc.checkout_main_root(repo_path)
+        if main_wt is not None:
+            main_repo_for_paths = main_wt
+            known_paths.append(str(main_wt))
+            known_paths.append(str(main_wt.resolve()))
+    except Exception:
+        pass
     try:
         eff_aw_home = aw_home if aw_home is not None else str(_cfg.get_aw_home()[0])
         if eff_aw_home:
             known_paths.append(eff_aw_home)
     except Exception:
         pass
-    try:
-        _, local_paths_map, _ = _cfg.get_project_federation_value(
-            "federation.paths", repo_dir=repo_path
-        )
-        if isinstance(local_paths_map, dict):
-            for raw_p in local_paths_map.values():
-                if isinstance(raw_p, str) and raw_p:
-                    known_paths.append(raw_p)
-    except Exception:
-        pass
+    for pin_repo in (repo_path, main_repo_for_paths):
+        if pin_repo is None:
+            continue
+        try:
+            _, local_paths_map, _ = _cfg.get_project_federation_value(
+                "federation.paths", repo_dir=pin_repo
+            )
+            if isinstance(local_paths_map, dict):
+                for raw_p in local_paths_map.values():
+                    if isinstance(raw_p, str) and raw_p:
+                        known_paths.append(raw_p)
+        except Exception:
+            pass
 
     peers: List[A.PeerSummary] = []
     peer_items: List[Item] = []
@@ -6386,9 +6400,7 @@ def _lookup_dep_item(
     if "/" in dep:
         proj, dep_id = dep.split("/", 1)
         found = id_map.get((proj, dep_id)) or id_map.get(QualifiedId(proj, dep_id))
-        if found is not None:
-            return found
-        return id_map.get(dep_id)
+        return found
     if it.project is not None:
         found = id_map.get((it.project, dep)) or id_map.get(
             QualifiedId(it.project, dep)
@@ -7437,6 +7449,9 @@ def directly_named_item_paths(
     direct: set[str] = set()
     for it in items:
         if it.id and it.id.lower() in token_lowers:
+            direct.add(it.path)
+            continue
+        if it.project and it.id and f"{it.project}/{it.id}".lower() in token_lowers:
             direct.add(it.path)
             continue
         it_rel = _normalize_rel_posix(it.path)
@@ -8537,12 +8552,13 @@ def selector_match_facts(
     # Precompute normalized item matching fields once only for multi-token calls; single-token
     # calls stream and short-circuit on the first match with zero per-item Path.resolve() calls.
     root_state: List[Any] = [False, None, None]
-    item_fields: Optional[List[Tuple[str, str, str, str, str, str, str]]] = None
+    item_fields: Optional[List[Tuple[str, str, str, str, str, str, str, str]]] = None
     if len(tokens) > 1:
         item_fields = [
             (
                 _normalize_item_path_with_cache(it.path, repo_root, root_state),
                 it.id.lower() if it.id else "",
+                f"{it.project}/{it.id}".lower() if (it.project and it.id) else "",
                 it.tree.lower() if it.tree else "",
                 it.attention_class.lower() if it.attention_class else "",
                 it.native_status.lower() if it.native_status else "",
@@ -8566,6 +8582,7 @@ def selector_match_facts(
             for (
                 it_norm,
                 id_low,
+                qual_low,
                 tree_low,
                 cls_low,
                 status_low,
@@ -8575,6 +8592,7 @@ def selector_match_facts(
                 if (
                     it_norm in tok_rel_paths
                     or id_low == tok_lower
+                    or (qual_low and qual_low == tok_lower)
                     or tree_low == tok_lower
                     or cls_low == tok_lower
                     or status_low == tok_lower
@@ -8591,6 +8609,11 @@ def selector_match_facts(
                 if (
                     it_norm in tok_rel_paths
                     or (it.id and it.id.lower() == tok_lower)
+                    or (
+                        it.project
+                        and it.id
+                        and f"{it.project}/{it.id}".lower() == tok_lower
+                    )
                     or (it.tree and it.tree.lower() == tok_lower)
                     or (it.attention_class and it.attention_class.lower() == tok_lower)
                     or (it.native_status and it.native_status.lower() == tok_lower)
@@ -8767,8 +8790,12 @@ def _emit_unresolved_selector_refusal(
       shipped `aw runs` refusal, which goes to stderr "so a refusal never lands in a report a caller
       is parsing on stdout".
     """
+    public_mode = bool(getattr(args, "public", False))
+    known_pub = _collect_public_known_paths(repo_root) if public_mode else ()
     if ctx.is_agent or ctx.is_json or getattr(args, "format", None) == "json":
         record = unresolved_selector_agent_record(facts)
+        if public_mode:
+            record = _scrub_public_value(record, known_pub)
         # `--json` (and `--format json`) pretty-print; `--agent` is one compact line. This mirrors how
         # `run_viewer.emit_unresolvable_target_refusal` chooses its indent.
         indent = 2 if (ctx.is_json or getattr(args, "format", None) == "json") else None
@@ -8777,7 +8804,10 @@ def _emit_unresolved_selector_refusal(
 
     color = False if getattr(args, "no_color", False) else None
     term = T.Term(stream=sys.stderr, color=color)
-    sys.stderr.write(format_unresolved_selector_message(facts, term=term) + "\n")
+    msg = format_unresolved_selector_message(facts, term=term)
+    if public_mode:
+        msg = _scrub_public_text(msg, known_pub) or msg
+    sys.stderr.write(msg + "\n")
     return EXIT_UNRESOLVED_SELECTOR
 
 
@@ -8953,11 +8983,36 @@ def run(args) -> int:
                 f"{no_project_items} items checked, 0 violations.\n"
             )
             return 0
+        public_early = bool(getattr(args, "public", False))
+        refusal_known = (
+            _collect_public_known_paths(
+                repo_root, (str(explicit_dir),) if explicit_dir else ()
+            )
+            if public_early
+            else ()
+        )
+        refusal_summary = refusal.summary
+        refusal_human = refusal.human_message or ""
+        refusal_next_cmd = (
+            refusal.next_action_command if refusal.next_action is not None else None
+        )
+        if public_early:
+            refusal_summary = (
+                _scrub_public_text(refusal_summary, refusal_known) or refusal_summary
+            )
+            refusal_human = (
+                _scrub_public_text(refusal_human, refusal_known) or refusal_human
+            )
+            if refusal_next_cmd is not None:
+                refusal_next_cmd = (
+                    _scrub_public_text(refusal_next_cmd, refusal_known)
+                    or refusal_next_cmd
+                )
         if ctx.is_agent or ctx.is_json:
             next_actions = (
                 [
                     NextAction(
-                        command=refusal.next_action_command,
+                        command=refusal_next_cmd or "",
                         description=refusal.next_action_description,
                     )
                 ]
@@ -8968,11 +9023,11 @@ def run(args) -> int:
                 command="attention",
                 status="cannot-run",
                 exit_code=2,
-                summary=refusal.summary,
+                summary=refusal_summary,
                 next_actions=next_actions,
             )
             return get_renderer(ctx).emit(res, ctx)
-        sys.stderr.write((refusal.human_message or "") + "\n")
+        sys.stderr.write(refusal_human + "\n")
         return EXIT_CANNOT_RUN
 
     from agent_workflows import artifact_meta as _att_meta
@@ -9145,6 +9200,11 @@ def _run_with_scan_once(
             )
         except ValueError as exc:
             msg = str(exc)
+            if bool(getattr(args, "public", False)):
+                msg = (
+                    _scrub_public_text(msg, _collect_public_known_paths(repo_root))
+                    or msg
+                )
             if ctx.is_agent or ctx.is_json:
                 res = CommandResult(
                     command="attention",
