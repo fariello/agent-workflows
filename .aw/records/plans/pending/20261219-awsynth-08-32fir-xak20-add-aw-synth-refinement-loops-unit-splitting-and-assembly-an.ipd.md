@@ -128,6 +128,7 @@ flowchart TD
   - Carrier: 18piz-mus56
 - `R-93` two-digit Set order (`NN`) bound computation (`6*N + 7`, yielding 25 for `N=3`) is implemented by transitive prerequisite `28quq-num96` (Order 04) and cross-checked here alongside `R-53` for `AC-82`.
   - Carrier: 28quq-num96
+  - Carrier-Evidence: .aw/records/plans/executed/20261219-awsynth-04-28quq-num96-add-aw-synth-configuration-rosters-capabilities-policy-ceili.ipd.md
 
 ## Scope check
 
