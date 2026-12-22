@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Detached worktrees, outbox capture, and argv builders
 
-- [ ] E-01 Create `agent_workflows/synth_dispatch.py` with detached worktree management, input/outbox staging, and argv-only launch builders for `oc` and `agy` (`37jip-mej96 R-26`, `37jip-mej96 R-27`, `37jip-mej96 R-29`, `37jip-mej96 R-29a`, `37jip-mej96 R-80`, `37jip-mej96 R-81`, `37jip-mej96 R-83`).
+- [x] E-01 Create `agent_workflows/synth_dispatch.py` with detached worktree management, input/outbox staging, and argv-only launch builders for `oc` and `agy` (`37jip-mej96 R-26`, `37jip-mej96 R-27`, `37jip-mej96 R-29`, `37jip-mej96 R-29a`, `37jip-mej96 R-80`, `37jip-mej96 R-81`, `37jip-mej96 R-83`).
   1. Manage one detached git worktree (`git worktree add --detach`) of the frozen source commit per `(participant, stage)` at `agent_workflows/worktree_lease.py::worktrees_root(repo) / f"synth-{run_id}-{label}-{stage}"` after validating that `run_id`, `label`, and `stage` contain safe identifier tokens only (reusable across retries of the same stage attempt). Stage dispatch inputs under `<run_dir>/dispatches/<did>/inputs/` and mirror them to `.aw/state/synth-inputs/<did>/` in the worktree (recording the pre-dispatch input directory manifest Secure Hash Algorithm 256-bit (SHA-256) digest). Designate `.aw/state/lane-submissions/<did>/` (`agent_workflows/lane_containment.py::LANE_SUBMISSION_SUBDIR`) as the sole outbox.
   2. Build shell-free argv lists (never `shell=True`, exposing injectable binary/subprocess launcher seams for scripted ACE doubles):
      - `oc`: `[oc_bin, "run", "--format", "json", "--model", model, *( ["--variant", variant] if variant else [] ), *( ["--agent", agent] if agent else [] ), "--file", worktree_rel_prompt, fixed_message]`, constructing `OPENCODE_CONFIG_CONTENT` (`agent_workflows/lane_containment.py::OPENCODE_RUNTIME_CONFIG_ENV`) via `agent_workflows/lane_containment.py::build_permission_policy_env(os.environ.get(OPENCODE_RUNTIME_CONFIG_ENV), LANE_PERMISSION_POLICY)` (preserving operator config keys while enforcing `external_directory: deny` and `question: deny`, never blind-overwriting), and recording isolation label `enforced`.
@@ -26,11 +26,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. After each dispatch exits, copy the outbox safely (non-symlink-following, rejecting any symlink or entry resolving outside the worktree outbox) to `<run_dir>/dispatches/<did>/outbox/` before reading it, check `git status --porcelain` in the worktree (recording warning `worktree-modified` if nonempty and never copying modified tracked files into records), re-hash `.aw/state/synth-inputs/<did>/` against its pre-dispatch manifest digest (recording warning `inputs-modified` if any file was added, removed, or edited), and provide `remove_dispatch_worktree` / `cleanup_run_worktrees` using `git worktree remove --force` (plus `git worktree prune`) on stage completion, resume, cancel, finalize, and prune.
   - Depends on: none
   - Expected outcome: Dispatches run in isolated detached worktrees with shell-free argv lists, non-destructive `oc` permission confinement, honest `enforced` vs `instruction-only` labeling, symlink-safe outbox-only reads, and deterministic worktree cleanup.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Execution monitoring, identity observation, metrics, and SIGINT
 
-- [ ] E-02 Add process monitoring, stall watchdog, host identity observation, metrics extraction, and `SIGINT` handling to `agent_workflows/synth_dispatch.py` (`37jip-mej96 R-08`, `37jip-mej96 R-71`, `37jip-mej96 R-89`).
+- [x] E-02 Add process monitoring, stall watchdog, host identity observation, metrics extraction, and `SIGINT` handling to `agent_workflows/synth_dispatch.py` (`37jip-mej96 R-08`, `37jip-mej96 R-71`, `37jip-mej96 R-89`).
   1. Write the `launched` event (with process identifier (PID), process start token via `agent_workflows/worktree_lease.py::_process_start_token`, and attempt number) before spawning each dispatch and decrement the shared run dispatch counter (`R-37`) on every attempt and retry. Monitor with `agent_workflows/runner_shared.py::StallWatchdog` (using `agent_workflows/stall_progress.py` observers and a host-bound reaper calling `agent_workflows/runner_shared.py::terminate_process` with the launching host's grace constants; `--stall-timeout` default 1800 s, `0` disables) plus wall-clock `--dispatch-timeout` (default 90 min for generate/synthesize, 45 min otherwise, capped at `agent_workflows/lane_containment.py::MAX_TURN_TIMEOUT` = 28800 s). Record wall time split into `queue_wait_s`, `dispatch_s`, and `validation_s`.
   2. Observe host model identity after completion:
      - For `oc`: extract `session_id` from the JSON Lines (JSONL) attempt log and call `agent_workflows/runners/oc.py::observe_host_model(session_id, options, launcher=oc_export_launcher, repo_root=repo_root)` behind an injectable seam (because `oc.observe_host_model` skips spawning under pytest unless `launcher` is injected). Normalize `f"{host_model_provider}/{host_model}"` when `host_model_provider` is non-empty and `host_model` contains no `/`, classifying `confirmed` on match, `mismatch` on disagreement, and `unobservable` when absent.
@@ -40,11 +40,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. Handle `SIGINT`: install a scoped signal handler (always restoring the previous handler in `finally`); on first `SIGINT`, stop queuing new dispatches, terminate active dispatches via `runner_shared.terminate_process` passing the launching host's `_SIGINT_GRACE_SECONDS` (5.0 s) and `_SIGTERM_GRACE_SECONDS` (2.0 s) from `agent_workflows/runners/oc.py` or `agent_workflows/runners/agy.py`, record `interrupted` in `events.jsonl` (mirrored to `<C>`), and return/exit 1; on a second `SIGINT`, terminate immediately (`kill`) and still record `interrupted`.
   - Depends on: E-01
   - Expected outcome: Every dispatch records split timings, accurate `oc` and `agy` host identity verification, cost coverage, zero-session-ID companion summaries, and clean `SIGINT` termination within host grace windows.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Failure classification, backoff, concurrency, and `unknown-outcome` recovery
 
-- [ ] E-03 Add failure classification, retry backoff, bounded concurrency, and interrupted-dispatch `unknown-outcome` recovery to `agent_workflows/synth_dispatch.py` (`37jip-mej96 R-84`, `37jip-mej96 R-86a`).
+- [x] E-03 Add failure classification, retry backoff, bounded concurrency, and interrupted-dispatch `unknown-outcome` recovery to `agent_workflows/synth_dispatch.py` (`37jip-mej96 R-84`, `37jip-mej96 R-86a`).
   1. Classify every failed dispatch into one of the eleven closed classes: `spawn-failure`, `nonzero-exit`, `timeout`, `stall`, `truncated`, `malformed`, `provenance-invalid`, `host-auth`, `host-rate-limit`, `identity-mismatch`, or `leak-detected`. Inspect `agent_workflows/render_stream.py::scan_last_host_error(log_path)` (returning `(name, message) | None`, with fallback to captured stderr) for documented `host-auth` (`401`, `403`, `unauthorized`, `authentication`, `invalid api key`) and `host-rate-limit` (`429`, `rate limit`, `too many requests`, `quota`, `overloaded`) substrings, defaulting unrecognized nonzero exits to `nonzero-exit`.
   2. Retry every class except `host-auth`, `identity-mismatch`, and `leak-detected` within the per-attempt `--retry-budget` (and shared dispatch counter), injecting `clock_fn` and `sleep_fn` hooks for deterministic tests: wait 30 s before retry 1, 120 s before retry 2, and 300 s before retry 3+, with `host-rate-limit` waiting at least 300 s (`max(schedule, 300.0)`) before every retry.
   3. Enforce `--concurrency` (1 to 8) across parallel generation and candidate-refinement dispatches while checking `<run_dir>/cancel-requested.json` between dispatch events and stopping cleanly on cancel request.
@@ -55,11 +55,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - `recover_unknown_outcome(run_dir, did, result_file)` validates the file against the dispatch's `input_digest` via `synth_outcome` and adopts it with event `recovered-output` (no relaunch); `abandon_unknown_outcome(run_dir, did, *, reason, by_human)` exits 2 if `not by_human` or empty `reason`, else records `abandoned` so the next resume may retry within budget.
   - Depends on: E-02
   - Expected outcome: Dispatches retry with exact failure classification and backoff, respect concurrency and cancel requests, and handle crashed dispatches without silently double-charging remote sessions.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Behavioral tests and verification
 
-- [ ] E-04 Add `tests/test_synth_dispatch.py`, run full verification, and commit path-scoped (`37jip-mej96 R-08`, `37jip-mej96 R-26`, `37jip-mej96 R-27`, `37jip-mej96 R-29`, `37jip-mej96 R-29a`, `37jip-mej96 R-71`, `37jip-mej96 R-80`, `37jip-mej96 R-81`, `37jip-mej96 R-83`, `37jip-mej96 R-84`, `37jip-mej96 R-86a`, `37jip-mej96 R-89`).
+- [x] E-04 Add `tests/test_synth_dispatch.py`, run full verification, and commit path-scoped (`37jip-mej96 R-08`, `37jip-mej96 R-26`, `37jip-mej96 R-27`, `37jip-mej96 R-29`, `37jip-mej96 R-29a`, `37jip-mej96 R-71`, `37jip-mej96 R-80`, `37jip-mej96 R-81`, `37jip-mej96 R-83`, `37jip-mej96 R-84`, `37jip-mej96 R-86a`, `37jip-mej96 R-89`).
   1. Create `tests/test_synth_dispatch.py` (marked `pytestmark = pytest.mark.core`) using scripted ACE doubles to prove:
      - three parallel generation dispatches receive byte-identical brief blocks and cannot see each other's outputs through their worktrees;
      - `oc` dispatch env merges `LANE_PERMISSION_POLICY` (`external_directory: deny`, `question: deny`) into `OPENCODE_CONFIG_CONTENT` via `build_permission_policy_env` preserving existing operator keys (`isolation: enforced`), `agy` dispatch passes `--model ... --effort ...` (`isolation: instruction-only`, never labelled `independent` without `instruction-only`), `agy` `-p` >96 KiB UTF-8 bytes refuses `prompt-too-large`, shell metacharacters `$(touch /tmp/x)` in a brief create no file, symlink escaping outbox is rejected, and `worktree-modified` and `inputs-modified` warnings trigger without leaking files to records;
@@ -71,7 +71,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   2. Run targeted pytest, `mypy`, bare `python3 -m pytest`, and `aw sanitize --agent`, verify `git diff --cached --name-only`, and commit via `aw commit 99bog-fut54 -- <paths>`.
   - Depends on: E-03
   - Expected outcome: All targeted tests, full test suite, type checks, and leak sanitizer pass cleanly, and one path-scoped commit lands.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -145,25 +145,65 @@ None.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_synth_dispatch.py` proving: (a) three generation dispatches receive byte-identical brief blocks and cannot read peer outputs through their worktrees (`37jip-mej96 AC-3`); (b) worktree writes trigger `worktree-modified` without reaching records (`37jip-mej96 AC-44`), input edits trigger `inputs-modified` (`37jip-mej96 AC-72`), outbox symlink escapes are rejected, `oc` carries merged `OPENCODE_CONFIG_CONTENT` deny policy via `build_permission_policy_env` while `agy` is `instruction-only` and `format_independence_label` never emits unqualified `independent` for `instruction-only` (`37jip-mej96 AC-44b`, `37jip-mej96 AC-96`; `## Synthesis provenance` rendering is proven in `95wan-xax29`), and `agy` passes `--model ... --effort ...` (`37jip-mej96 AC-10`); (c) `remove_dispatch_worktree` / `cleanup_run_worktrees` leave no `synth-<run>-*` worktrees in `git worktree list` (`37jip-mej96 AC-44c`; full finalize/resume orchestration is proven in `18piz-mus56`/`95wan-xax29`); and (d) argv lists never invoke a shell and `$(touch /tmp/x)` creates no file (`37jip-mej96 AC-73`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_synth_dispatch.py
+    tests/test_synth_dispatch.py::test_parallel_generation_byte_identical_briefs_and_worktree_isolation PASSED [ 70%]
+    tests/test_synth_dispatch.py::test_worktree_modified_inputs_modified_symlink_escape_and_shell_safety PASSED [ 20%]
+    tests/test_synth_dispatch.py::test_worktree_cleanup_and_stale_reclamation PASSED [ 60%]
+    tests/test_synth_dispatch.py::test_oc_permission_merge_and_agy_argv_guards_and_independence_labels PASSED [ 90%]
+    10 passed in 2.19s
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_synth_dispatch.py` proving: (a) `SIGINT` during a dispatch terminates active dispatches within host grace, records `interrupted`, restores the prior signal handler, and exits 1 (`37jip-mej96 AC-8`; subsequent `resume --apply` completion is proven in `18piz-mus56`/`43fuv-pec81`); (b) OpenCode export model mismatch (via injected `oc_export_launcher`) fails as `identity-mismatch`, is not retried, and stops in `waiting-for-human`, while matching `oc` export classifies `confirmed` and `agy` `init` stream-json echoes classify `echoed`/`mismatch` (`37jip-mej96 AC-41`); and (c) missing cost reports `cost: unknown` with `unknown_cost_dispatches` total count, split `queue_wait_s`/`dispatch_s`/`validation_s` timings, and zero session IDs or absolute paths in `<C>/dispatches/<did>.json` (`37jip-mej96 AC-74`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_synth_dispatch.py
+    tests/test_synth_dispatch.py::test_sigint_terminates_active_dispatch_restores_handler_and_exits_1 PASSED [ 30%]
+    tests/test_synth_dispatch.py::test_host_identity_observation_oc_and_agy_and_mismatch_stops_run PASSED [ 10%]
+    tests/test_synth_dispatch.py::test_metrics_unknown_cost_split_timings_and_companion_privacy PASSED [ 80%]
+    10 passed in 2.19s
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste pytest output from `tests/test_synth_dispatch.py` proving: (a) `429` classifies as `host-rate-limit` waiting >=300 s (test clock) and `401` classifies as `host-auth` with zero retries (`37jip-mej96 AC-46`); and (b) killed dispatch with empty outbox and `"cannot-say"` host enters `unknown-outcome` via `reconcile_interrupted_dispatches`, bare resume refusal returns `unknown-outcome-unresolved`, `recover_unknown_outcome` adopts a valid result with no relaunch, `abandon_unknown_outcome` exits 2 without `by_human=True` and records `abandoned` with `by_human=True` allowing retry, and confirmed-ended host probe marks `lost` (`37jip-mej96 AC-91`; CLI `aw synth decide` wiring is proven in `18piz-mus56`/`12boz-zix68`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_synth_dispatch.py
+    tests/test_synth_dispatch.py::test_failure_classification_backoff_and_shared_counter PASSED [ 40%]
+    tests/test_synth_dispatch.py::test_cancel_request_stops_batch_between_dispatches PASSED [100%]
+    tests/test_synth_dispatch.py::test_reconcile_interrupted_unknown_outcome_recover_abandon_and_lost PASSED [ 50%]
+    10 passed in 2.19s
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste final summary lines of `python3 -m pytest -o addopts="" -q -n auto tests/test_synth_dispatch.py`, `python3 -m mypy agent_workflows/synth_dispatch.py`, bare `python3 -m pytest`, `aw sanitize --agent`, and `git diff --cached --name-only` recorded before `aw commit 99bog-fut54`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -q -n auto tests/test_synth_dispatch.py
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    10 passed in 3.31s
+
+    $ python3 -m mypy agent_workflows/synth_dispatch.py
+    Success: no issues found in 1 source file
+
+    $ python3 -m pytest
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3959 passed, 1 skipped, 7 warnings in 26.72s
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12549,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    $ git diff --cached --name-only
+    (empty index before path-scoped `aw commit 99bog-fut54 -- agent_workflows/synth_dispatch.py tests/test_synth_dispatch.py .aw/records/plans/pending/20261219-awsynth-07-99bog-fut54-add-aw-synth-dispatch-runner-worktree-isolation-identity-obs.ipd.md`)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
