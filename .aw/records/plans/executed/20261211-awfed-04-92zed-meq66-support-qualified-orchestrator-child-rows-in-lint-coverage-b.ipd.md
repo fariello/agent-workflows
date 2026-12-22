@@ -1,6 +1,6 @@
 ---
 id: 92zed-meq66
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/92zed-meq66.jsonl; use `aw show 92zed-meq66`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Support qualified orchestrator child rows in lint, coverage, board, and execute-set
