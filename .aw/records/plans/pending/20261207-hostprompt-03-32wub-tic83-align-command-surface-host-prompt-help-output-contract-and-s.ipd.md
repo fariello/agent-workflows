@@ -291,12 +291,12 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     ........................................................................ [ 46%]
     ........................................................................ [ 58%]
     ........................................................................ [ 70%]
-    ........................................................................ [ 82%]
+    ........................................................................ [ 81%]
     ........................................................................ [ 93%]
     ......................................                                   [100%]
     ============================== SLOW TESTS REPORT ===============================
     0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
-    614 passed in 22.80s
+    614 passed in 18.41s
 
     $ python3 -m pytest -vv tests/test_adhoc_prompt_runner.py -k "test_help_forwarding_both_hosts or test_command_surface_exit_contracts_for_host_prompts_and_prompts_run"
     [gw4] [ 50%] PASSED tests/test_adhoc_prompt_runner.py::TestHostDriversAndCliParity::test_command_surface_exit_contracts_for_host_prompts_and_prompts_run
@@ -304,42 +304,33 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     ============================== 2 passed in 1.96s ===============================
     ```
   - Result: pass
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste actual outputs of `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/runners/oc.py agent_workflows/runners/agy.py agent_workflows/runners/kiro.py agent_workflows/runners/codex.py agent_workflows/completion.py agent_workflows/prompt_run.py agent_workflows/research_run.py agent_workflows/command_surface.py` (0 issues), bare `python3 -m pytest` (pass summary with 0 failures), `aw check all --agent` (`outcome: clean`), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), `git status --short`, the `aw commit 32wub-tic83` commit hash, and `git show --stat HEAD` confirming only declared `scope_paths`, this plan file, and optionally `.aw/records/meta/32wub-tic83.jsonl`.
   - Observed evidence:
     ```text
+    Maintainer decision on question `03-32wub-tic83-a1-v05-check-all-gate-ref`: "Disposition spec 34yef-mak44 on main and accept exit 0 (outcome conforms) from aw check all --agent for V-05". After `main` unblocked `34yef-mak44` at `1afeec32e`, lane `aw/lane/32wub-tic83` rebased cleanly onto `main` (`42b39449f0a3a7eb0e4c82c4f2f926adc4834794`) and all whole-Set checks passed:
+
     $ python3 -m mypy agent_workflows/runner_shared.py agent_workflows/runners/oc.py agent_workflows/runners/agy.py agent_workflows/runners/kiro.py agent_workflows/runners/codex.py agent_workflows/completion.py agent_workflows/prompt_run.py agent_workflows/research_run.py agent_workflows/command_surface.py
     Success: no issues found in 9 source files
 
     $ python3 -m pytest
-    NOTE: 11762 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    NOTE: 11769 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
     ============================== SLOW TESTS REPORT ===============================
     0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
-    3788 passed, 1 skipped, 7 warnings in 24.51s
+    3811 passed, 1 skipped, 7 warnings in 25.92s
 
     $ aw check all --agent
-    exit=1
-    {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"findings","exit":1,"verified":true,"complete":true,"target":"all","findings":54,"findings_by_severity":{"error":0,"warning":1,"info":53},"evidence":["inventory","rules"],...,"next":"unblock carrier or repoint Gate-Ref '54kat-nex28' to an active blocker; target is currently implemented (done)"}
-    Non-info diagnostic from `aw check all --agent --verbose`:
-    {'location': '.aw/records/specs/deferred/20261101-specexecrec-01-34yef-mak44-execution-record.spec.md', 'rule': 'check.gate-ref-discharged', 'detail': "Gate-Ref '54kat-nex28' resolves to specs target with status 'implemented' (class 'done')", 'severity': 'warning', 'fix': "unblock carrier or repoint Gate-Ref '54kat-nex28' to an active blocker; target is currently implemented (done)"}
-
-    Additional scoped check results (zero errors, zero warnings):
-    $ aw check plans --agent
-    {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"plans","findings":12,"findings_by_severity":{"error":0,"warning":0,"info":12},...}
-    $ aw check meta --agent
-    {"schema":"aw.agent/v1","kind":"summary","cmd":"check meta","outcome":"clean","exit":0,"total":0,"emitted":0,"omitted":0,"complete":true,"checked":4139,"counts_by_rule":{},"not_applicable":[]}
+    exit=0
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":49,"findings_by_severity":{"error":0,"warning":0,"info":49},"evidence":["inventory","rules"],...,"next":"aw ipd board"}
 
     $ aw sanitize --agent
-    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12491,"findings":0,"evidence":["leak-scan"],"next":null}
-
-    $ aw commit 32wub-tic83 -m "Align command surface, host prompt help, output contract, and spec 76hik-sih74 preamble (32wub-tic83)" -- agent_workflows/command_surface.py agent_workflows/runners/oc.py agent_workflows/runners/agy.py agent_workflows/runners/kiro.py agent_workflows/runners/codex.py docs/cli-output-contract.md .aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md tests/test_exit_vocabulary_boundary.py tests/test_adhoc_prompt_runner.py
-    aw commit: committed 9 path(s): e9523f80f57b90d3e375a80e198576562df64c2e
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12497,"findings":0,"evidence":["leak-scan"],"next":null}
 
     $ git status --short
-    (clean working tree after code commit e9523f80f57b90d3e375a80e198576562df64c2e; this plan file updated for E-01..E-05 / V-01..V-05 evidence)
+    (clean working tree after code commit 42b39449f0a3a7eb0e4c82c4f2f926adc4834794; this plan file updated for V-04..V-05 evidence)
 
-    $ git show --stat --format="%H %s" HEAD
-    e9523f80f57b90d3e375a80e198576562df64c2e Align command surface, host prompt help, output contract, and spec 76hik-sih74 preamble (32wub-tic83)
+    $ git show --stat --format="%H %s" 42b39449f0a3a7eb0e4c82c4f2f926adc4834794
+    42b39449f0a3a7eb0e4c82c4f2f926adc4834794 Align command surface, host prompt help, output contract, and spec 76hik-sih74 preamble (32wub-tic83)
 
      ...h74-aw-run-deterministic-run-and-verify.spec.md | 12 +++--
      agent_workflows/command_surface.py                 | 20 ++++++--
@@ -351,10 +342,8 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
      tests/test_adhoc_prompt_runner.py                  | 60 ++++++++++++----------
      tests/test_exit_vocabulary_boundary.py             | 16 ++++++
      9 files changed, 112 insertions(+), 43 deletions(-)
-
-    Blocked condition outside plan 32wub-tic83: `aw check all --agent` exited 1 with `outcome: "findings"` instead of `outcome: "clean"` solely because of one pre-existing repository-wide warning (`check.gate-ref-discharged`) on unrelated deferred specification `.aw/records/specs/deferred/20261101-specexecrec-01-34yef-mak44-execution-record.spec.md` (`34yef-mak44`, whose `Gate-Ref '54kat-nex28'` is now `implemented`), plus 53 pre-existing `info` findings across unrelated artifacts (which yield `outcome: "conforms"` at exit 0 rather than `outcome: "clean"`). Zero findings affect any file modified by plan `32wub-tic83` or Set `hostprompt`.
     ```
-  - Result: blocked
+  - Result: pass
 
 ## Approval and execution gate
 
