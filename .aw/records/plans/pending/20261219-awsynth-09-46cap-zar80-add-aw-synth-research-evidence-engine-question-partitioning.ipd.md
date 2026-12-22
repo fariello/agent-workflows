@@ -123,6 +123,7 @@ flowchart TD
   - Carrier: 18piz-mus56
 - Brief `Questions` heading validation and `--as-of` date freezing (`R-110` freeze limb) are owned by transitive prerequisite `38cay-zon70` (Order 05).
   - Carrier: 38cay-zon70
+  - Carrier-Evidence: .aw/records/plans/executed/20261219-awsynth-05-38cay-zon70-add-aw-synth-state-store-event-log-freeze-obligations-packet.ipd.md
 
 ## Scope check
 
