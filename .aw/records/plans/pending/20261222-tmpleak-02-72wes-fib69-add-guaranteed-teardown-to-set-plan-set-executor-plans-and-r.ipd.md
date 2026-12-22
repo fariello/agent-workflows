@@ -82,6 +82,7 @@ flowchart TD
 
 - Uncleaned `tempfile.mkdtemp()` sites in dependency-gate, dependency-check, check-engine, IPD authoring/lint, priority, and backlog test suites: handled by sibling Order 01 (`66jop-cek67`).
   - Carrier: 66jop-cek67
+  - Carrier-Evidence: .aw/records/plans/executed/20261222-tmpleak-01-66jop-cek67-add-guaranteed-teardown-to-dependency-check-engine-and-ipd-t.ipd.md
 - Uncleaned `tempfile.mkdtemp()` and `NamedTemporaryFile(delete=False)` sites in runner, telemetry, gate, and tier-selection test suites: handled by sibling Order 03 (`70ris-cok76`).
   - Carrier: 70ris-cok76
 - Process-cached template directory teardown, `suite_cache.py` `TMPDIR` containment, and whole-Set zero-leak behavioral regression tests: handled by Order 04 (`86cub-hap72`).
