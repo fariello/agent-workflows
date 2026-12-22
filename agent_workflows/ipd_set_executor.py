@@ -178,6 +178,7 @@ class LaneNode(NamedTuple):
     lane_request: _iso.LaneRequest
     blocked: bool  # from a deferred_gate ancestor
     deferrable: bool
+    gate_reason: Optional[str] = None
 
 
 class ScheduleWave(NamedTuple):
@@ -206,9 +207,38 @@ def build_lanes(
 
     When ``routing`` is provided, each lane's binding is resolved and a missing binding FAILS CLOSED
     (BindingError). When ``routing`` is None, bindings are left unresolved (plan-only inspection).
+    Qualified peer children are read-only external gates and are never turned into local lanes.
     """
+    gate_reasons = manifest.gate_reasons or {}
+    nodes_by_id = {n.node: n for n in manifest.nodes}
+
+    def _resolve_node_gate_reason(node: _plan.ManifestNode) -> Optional[str]:
+        if node.child_id in gate_reasons:
+            return gate_reasons[node.child_id]
+        if not node.blocked or not gate_reasons:
+            return None
+        visited: set[str] = set()
+        stack = list(node.depends_on)
+        while stack:
+            dep_id = stack.pop()
+            if dep_id in visited:
+                continue
+            visited.add(dep_id)
+            dep_node = nodes_by_id.get(dep_id)
+            if dep_node is None:
+                continue
+            if dep_node.child_id in gate_reasons:
+                return (
+                    f"ancestor {dep_node.child_id}: {gate_reasons[dep_node.child_id]}"
+                )
+            stack.extend(dep_node.depends_on)
+        return None
+
     lanes: List[LaneNode] = []
     for node in manifest.nodes:
+        # Defensive guard (R4.6, R5.2): never compile or schedule a local lane for a peer child.
+        if "/" in node.child_id:
+            continue
         wc = classify_node_work(node)
         binding: Optional[ModelBinding] = None
         if routing is not None:
@@ -224,6 +254,7 @@ def build_lanes(
                 lane_request=lane_req,
                 blocked=node.blocked,
                 deferrable=node.deferrable,
+                gate_reason=_resolve_node_gate_reason(node),
             )
         )
     return tuple(lanes)
@@ -272,12 +303,15 @@ def plan_wave(frontier: Sequence[LaneNode]) -> ScheduleWave:
 def disposition_pass(
     lanes: Sequence[LaneNode],
     completed_nodes: Sequence[str],
+    *,
+    gate_reasons: Optional[Mapping[str, str]] = None,
 ) -> Tuple[Disposition, ...]:
     """Give EVERY node a recorded disposition (running/deferred/serialized/blocked); none is ignored.
 
-    A blocked node (deferred_gate descendant) -> "blocked"; a ready node in a parallel wave ->
-    "running"; a ready node forced onto the serial fallback -> "serialized"; a not-yet-ready
-    dependency-waiting node -> "deferred" (waiting on upstream, not skipped).
+    A blocked node (deferred_gate descendant) -> "blocked" (including any peer-gate or child-gate
+    reason when available); a ready node in a parallel wave -> "running"; a ready node forced onto
+    the serial fallback -> "serialized"; a not-yet-ready dependency-waiting node -> "deferred"
+    (waiting on upstream, not skipped).
     """
     done = set(completed_nodes)
     frontier = ready_lanes(lanes, completed_nodes)
@@ -289,11 +323,16 @@ def disposition_pass(
         if lane.node_id in done:
             continue
         if lane.blocked:
-            out.append(
-                Disposition(
-                    lane.node_id, "blocked", "blocked by a deferred_gate ancestor"
-                )
+            reason_detail = lane.gate_reason
+            if reason_detail is None and gate_reasons:
+                child_id = lane.node_id.split(":", 1)[0]
+                reason_detail = gate_reasons.get(child_id)
+            blocked_msg = (
+                f"blocked by a deferred_gate ancestor ({reason_detail})"
+                if reason_detail
+                else "blocked by a deferred_gate ancestor"
             )
+            out.append(Disposition(lane.node_id, "blocked", blocked_msg))
         elif lane.node_id in frontier_ids:
             if parallel:
                 out.append(

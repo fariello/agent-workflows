@@ -26685,24 +26685,37 @@ class DeclaredChildRow(NamedTuple):
 
     order_token: str
     id6: str | None = None
+    project: str | None = None
 
 
 _DECLARED_BACKTICK_TOKEN_RE = re.compile(r"`([^`]+)`")
 
 
 def _extract_declared_id6_from_cell(cell: str) -> str | None:
-    """Extract an explicit artifact ID from an orchestrator child-table `Id` cell.
+    """Extract an explicit local or project-qualified artifact ID from an orchestrator `Id` cell.
 
     Uses the same narrow rule as `ipd_lint._child_id6_index`: only a backticked token that passes
-    `artifact_core.is_valid_artifact_id`, or the stripped cell as a whole. Prose words such as
-    "before" or "pending" are never mistaken for an artifact ID.
+    `artifact_core.is_valid_artifact_id` (or `<federation-name>/<id6>` where `<federation-name>`
+    passes `project_schema.validate_federation_name` and `<id6>` passes `is_valid_artifact_id`),
+    or the stripped cell as a whole. Prose words such as "before" or "pending" are never mistaken
+    for an artifact ID.
     """
     from agent_workflows import artifact_core as _core
+    from agent_workflows import project_schema as _ps
 
     candidates = [t.strip() for t in _DECLARED_BACKTICK_TOKEN_RE.findall(cell)]
     candidates.append(cell.strip())
     for cand in candidates:
-        if _core.is_valid_artifact_id(cand):
+        if "/" in cand:
+            proj, sep, cid = cand.partition("/")
+            if (
+                sep == "/"
+                and "/" not in cid
+                and _ps.validate_federation_name(proj)
+                and _core.is_valid_artifact_id(cid)
+            ):
+                return f"{proj}/{cid.lower()}"
+        elif _core.is_valid_artifact_id(cand):
             return cand.lower()
     return None
 
@@ -26710,15 +26723,14 @@ def _extract_declared_id6_from_cell(cell: str) -> str | None:
 def parse_declared_child_rows(
     orchestrator_text: str,
 ) -> tuple[tuple[DeclaredChildRow, ...], bool]:
-    """Read `(order_token, declared_id6)` rows from an orchestrator's child table.
+    """Read `(order_token, declared_id6, declared_project)` rows from an orchestrator's child table.
 
     Uses `child_table_rows(..., backtick_aware=True)` so backticked pipes in earlier columns never
-    shift the `Id` column index. `declared_id6` is populated when the table has an `Id` header
-    column whose cell carries a valid artifact ID (or when cell 0 itself is an artifact ID);
-    otherwise `declared_id6` is `None` (an order-only row).
+    shift the `Id` column index. `declared_id6` (and optional `declared_project` for `<name>/<id6>`
+    federated rows) is populated when the table has an `Id` header column whose cell carries a
+    valid artifact ID (or when cell 0 itself is a valid local or qualified artifact ID); otherwise
+    `declared_id6` and `declared_project` are `None` (an order-only row).
     """
-    from agent_workflows import artifact_core as _core
-
     rows_out: list[DeclaredChildRow] = []
     saw_row = False
     id_col_idx: int | None = None
@@ -26736,11 +26748,22 @@ def parse_declared_child_rows(
                 id_col_idx = lowered.index("id")
             continue
         declared_id6: str | None = None
+        declared_project: str | None = None
+        raw_decl: str | None = None
         if id_col_idx is not None and id_col_idx < len(cells):
-            declared_id6 = _extract_declared_id6_from_cell(cells[id_col_idx])
-        elif _ORDER_TOKEN_RE.match(token) is None and _core.is_valid_artifact_id(token):
-            declared_id6 = token.lower()
-        rows_out.append(DeclaredChildRow(order_token=token, id6=declared_id6))
+            raw_decl = _extract_declared_id6_from_cell(cells[id_col_idx])
+        elif _ORDER_TOKEN_RE.match(token) is None:
+            raw_decl = _extract_declared_id6_from_cell(token)
+        if raw_decl is not None:
+            if "/" in raw_decl:
+                declared_project, declared_id6 = raw_decl.split("/", 1)
+            else:
+                declared_id6 = raw_decl
+        rows_out.append(
+            DeclaredChildRow(
+                order_token=token, id6=declared_id6, project=declared_project
+            )
+        )
     return tuple(rows_out), saw_row
 
 
@@ -26808,6 +26831,8 @@ def _declared_external_child_members(
     seen: set[str] = set()
     external: list[SetMember] = []
     for row in declared_rows:
+        if row.project is not None:
+            continue
         if row.id6 is None or row.id6 in same_set_ids or row.id6 == orch_id6:
             continue
         if row.id6 in seen:
@@ -26889,6 +26914,7 @@ def find_unauthored_child_rows(
     membership: SetMembership,
     *,
     repo: Path | None = None,
+    ignore_qualified: bool = False,
 ) -> tuple[tuple[str, ...], bool]:
     """Return `(unauthored_tokens, parsed)`: the declared rows that resolve to NO plan (spec R-3).
 
@@ -26904,6 +26930,12 @@ def find_unauthored_child_rows(
     `membership.children` and then across `repo` when `repo` is provided. If the declared `id6` is
     absent on disk, a non-retired same-Set child at that order still resolves the row, while a
     retired (`superseded` / `not-executed`) same-order sibling never masks a missing replacement.
+
+    When a row declares a project-qualified peer child (`row.project is not None`, R5.1), default
+    `ignore_qualified=False` reports that row as unauthored so `evaluate_set_retirement` fails safe
+    until federated retirement gating runs; `orchestrator_readiness.review_readiness` passes
+    `ignore_qualified=True` and validates every qualified row explicitly against tracked federation
+    peers and peer git refs.
 
     A non-numeric or open-ended token (`03+`, `last`) can never resolve to an Order, so it lands in
     `unauthored_tokens` and refuses. Per spec OQ-2 the maintainer accepted that explicitly: the worst
@@ -26932,6 +26964,11 @@ def find_unauthored_child_rows(
             unauthored.append(
                 row.order_token
             )  # `03+`, `last`, or anything else unresolvable
+            continue
+        if row.project is not None:
+            if ignore_qualified:
+                continue
+            unauthored.append(row.order_token)
             continue
         ord_val = int(match.group("order"))
         if row.id6 is not None:
@@ -27429,8 +27466,11 @@ PROBE_PROMPT_TEMPLATE = (
     "\n"
     "WORK ASSIGNED TO A NAMED CHILD IS COVERED. An obligation stated in the orchestrator's prose "
     "that the excerpt assigns to a child listed in the `### Child IPDs table` section of the excerpt, "
-    "naming that child by its id6 OR by an Order number that appears in the table's Order column "
-    '(for example "Order 04 carries ..." when the table has a `04` row), is COVERED and must not be '
+    "naming that child by its id6, by its project-qualified `<name>/<id6>` identifier (for a "
+    "federated sibling-repository child listed in the table), OR by an Order number that appears "
+    "in the table's Order column "
+    '(for example "Order 04 carries ..." when the table has a `04` row, or "alpha/<id6> owns ..." '
+    "when the table lists `alpha/<id6>`), is COVERED and must not be "
     'quoted. Assignment to an unnamed "later child", to a plan outside the table, or to the '
     "orchestrator itself does NOT count.\n"
     "\n"

@@ -17613,24 +17613,42 @@ def _run_plans(
     elif attended_filter == "exclude":
         records = [r for r in records if r.attended != "required"]
 
+    # Resolve qualified peer child rows for Order-00 orchestrators read-only (R5.2, R4.6).
+    # Single-project orchestrators with no qualified child rows return () with zero federation I/O.
+    _board_peer_cache: Dict[str, Any] = {}
+    _orch_peer_children: Dict[Path, Tuple[Any, ...]] = {}
+    for _r in records:
+        if _r.area != "plans":
+            continue
+        _sid, _ord = _board_set_and_order(_r)
+        if _ord != 0:
+            continue
+        _peer_kids = plans_mod.resolve_orchestrator_peer_children(
+            root, _r.path, peer_cache=_board_peer_cache
+        )
+        if _peer_kids:
+            _orch_peer_children[_r.path] = _peer_kids
+
     if ctx.is_agent or ctx.is_json:
         from agent_workflows import artifact_core as _core
 
         plan_rows = []
         for r in records:
             rel = _core.repo_relative_posix(r.path, root)
-            plan_rows.append(
-                {
-                    "path": rel,
-                    "area": r.area,
-                    "disposition": r.disposition,
-                    "status": r.status,
-                    "set_id": r.set_id,
-                    "order": r.order,
-                    "attended": r.attended,
-                    "attended_waiting_on": list(_orch_waits_attended.get(r.path, ())),
-                }
-            )
+            row_item: Dict[str, Any] = {
+                "path": rel,
+                "area": r.area,
+                "disposition": r.disposition,
+                "status": r.status,
+                "set_id": r.set_id,
+                "order": r.order,
+                "attended": r.attended,
+                "attended_waiting_on": list(_orch_waits_attended.get(r.path, ())),
+            }
+            peer_kids = _orch_peer_children.get(r.path)
+            if peer_kids:
+                row_item["peer_children"] = [pc.to_dict() for pc in peer_kids]
+            plan_rows.append(row_item)
         filters_map = {}
         if getattr(args, "pending", False):
             filters_map["disposition"] = "pending"
@@ -17657,6 +17675,28 @@ def _run_plans(
                 ),
                 *next_act,
             ]
+        board_evidence = [
+            Evidence(
+                key="plans-board",
+                value={"count": len(records)},
+                status="verified",
+            )
+        ]
+        if _orch_peer_children:
+            for _p_path in sorted(_orch_peer_children, key=lambda p: p.as_posix()):
+                for _pc in _orch_peer_children[_p_path]:
+                    _val = (
+                        f"{_pc.peer_status}:{_pc.target_status or 'unknown'}"
+                        if _pc.peer_status == "resolved"
+                        else _pc.peer_status
+                    )
+                    board_evidence.append(
+                        Evidence(
+                            key=f"peer_child:{_pc.qualified_id}",
+                            value=_val,
+                            status="verified",
+                        )
+                    )
         res = CommandResult(
             command="ipd board",
             status="partial" if scan_issues else "clean",
@@ -17667,13 +17707,7 @@ def _run_plans(
             complete=not scan_issues,
             repo_root=root,
             diagnostics=board_diagnostics,
-            evidence=[
-                Evidence(
-                    key="plans-board",
-                    value={"count": len(records)},
-                    status="verified",
-                )
-            ],
+            evidence=board_evidence,
             next_actions=next_act,
             data={"plans": plan_rows, "count": len(records), "filters": filters_map},
         )
@@ -17739,6 +17773,34 @@ def _run_plans(
                         else f"  [waits-attended: {_w_ids}]"
                     )
                 term.line(f"    {_core.repo_relative_posix(rec.path, root)}{att_badge}")
+                peer_kids = _orch_peer_children.get(rec.path)
+                if peer_kids:
+                    for pc in peer_kids:
+                        if pc.peer_status == "resolved":
+                            ref_part = pc.ref_name or "integration-ref"
+                            if pc.commit_hash:
+                                ref_part = f"{ref_part}@{pc.commit_hash[:12]}"
+                            src_part = (
+                                f", source={pc.root_source}" if pc.root_source else ""
+                            )
+                            tgt_part = pc.target_status or "unknown"
+                            term.line(
+                                f"      [peer:{pc.project}] {pc.qualified_id} "
+                                f"(peer={pc.peer_status}, status={tgt_part}, ref={ref_part}{src_part})"
+                            )
+                        else:
+                            prov_bits: List[str] = []
+                            if pc.root_source:
+                                prov_bits.append(f"source={pc.root_source}")
+                            if pc.reason:
+                                prov_bits.append(pc.reason)
+                            prov_suffix = (
+                                f", {', '.join(prov_bits)}" if prov_bits else ""
+                            )
+                            term.line(
+                                f"      [peer:{pc.project}] {pc.qualified_id} "
+                                f"(peer={pc.peer_status}{prov_suffix})"
+                            )
     for diag in board_diagnostics:
         term.line("")
         term.line(

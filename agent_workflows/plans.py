@@ -694,3 +694,252 @@ def set_warnings(set_id: str, members: List[PlanRecord]) -> List[str]:
             f"set `{set_id}`: some members have Order and some do not (partial ordering)"
         )
     return warnings
+
+
+class PeerChildStatus(NamedTuple):
+    """Read-only resolved status of one qualified peer child declared by an orchestrator (R5.2)."""
+
+    order_token: str
+    project: str
+    id6: str
+    peer_status: (
+        str  # "resolved" | "unavailable" | "undeclared-peer" | "ambiguous-peer"
+    )
+    target_status: Optional[str] = None
+    target_bucket: Optional[str] = None
+    target_rel_path: Optional[str] = None
+    ref_name: Optional[str] = None
+    commit_hash: Optional[str] = None
+    root_source: Optional[str] = None
+    reason: Optional[str] = None
+
+    @property
+    def qualified_id(self) -> str:
+        return f"{self.project}/{self.id6}"
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "order": self.order_token,
+            "project": self.project,
+            "id6": self.id6,
+            "qualified_id": self.qualified_id,
+            "peer_status": self.peer_status,
+            "target_status": self.target_status,
+            "target_bucket": self.target_bucket,
+            "target_rel_path": self.target_rel_path,
+            "ref_name": self.ref_name,
+            "commit_hash": self.commit_hash,
+            "root_source": self.root_source,
+            "reason": self.reason,
+        }
+
+
+def _sanitize_peer_reason(
+    peer_name: str,
+    peer_res: Any,
+    inv_err: Optional[str] = None,
+) -> Optional[str]:
+    """Return a concise peer-resolution reason with zero raw absolute ``peer_root`` paths."""
+    from agent_workflows import federation as _fed
+
+    if inv_err:
+        if peer_res is not None and getattr(peer_res, "peer_root", None) is not None:
+            return inv_err.replace(str(peer_res.peer_root), "<peer-root>")
+        return inv_err
+    if peer_res is None:
+        return "peer-not-found"
+    if peer_res.status == _fed.PEER_STATUS_AMBIGUOUS:
+        return (
+            f"ambiguous-peer: multiple repositories match {peer_name!r}; "
+            f"pin one in .aw/config/local.json under federation.paths.{peer_name}"
+        )
+    raw = str(getattr(peer_res, "reason", None) or "").strip()
+    if not raw:
+        return "peer-not-found"
+    if raw.startswith("peer-path-not-found"):
+        return "peer-path-not-found"
+    if raw.startswith("path-security-error"):
+        return "path-security-error"
+    if raw.startswith("peer-context-error"):
+        return "peer-context-error"
+    if getattr(peer_res, "peer_root", None) is not None:
+        raw = raw.replace(str(peer_res.peer_root), "<peer-root>")
+    for cand in getattr(peer_res, "candidates", ()) or ():
+        if cand:
+            raw = raw.replace(str(cand), "<peer-root>")
+    return raw
+
+
+def resolve_orchestrator_peer_children_from_text(
+    repo_root: Path,
+    orchestrator_text: str,
+    *,
+    peer_cache: Optional[Dict[str, Any]] = None,
+    declared_peers: Optional[Collection[str]] = None,
+    aw_home: Optional[str] = None,
+) -> Tuple[PeerChildStatus, ...]:
+    """Resolve qualified peer children declared in an orchestrator body, strictly read-only (R5.2).
+
+    Returns ``()`` immediately when the orchestrator declares no qualified ``<name>/<id6>`` child
+    rows, avoiding any federation I/O on single-project repositories. Never writes to any peer
+    repository and omits raw absolute ``peer_root`` paths from all returned fields.
+    """
+    from agent_workflows import runner_shared as _rs
+
+    declared_rows, parsed = _rs.parse_declared_child_rows(orchestrator_text)
+    if not parsed:
+        return ()
+    qualified_rows = [
+        r for r in declared_rows if r.project is not None and r.id6 is not None
+    ]
+    if not qualified_rows:
+        return ()
+
+    from agent_workflows import check_engine as _ce
+    from agent_workflows import federation as _fed
+    from agent_workflows import project_schema as _ps
+
+    cache = peer_cache if peer_cache is not None else {}
+    if declared_peers is not None:
+        declared_set = frozenset(declared_peers)
+    else:
+        policy_key = "__declared_peers__"
+        if policy_key in cache:
+            declared_set = cache[policy_key]
+        else:
+            _local_proj, declared_set = _ce._read_local_federation_policy(
+                Path(repo_root), aw_home=aw_home
+            )
+            cache[policy_key] = declared_set
+
+    results: List[PeerChildStatus] = []
+    seen_keys: set[Tuple[str, str, str]] = set()
+    for row in qualified_rows:
+        assert row.project is not None and row.id6 is not None
+        dedup_key = (row.order_token, row.project, row.id6)
+        if dedup_key in seen_keys:
+            continue
+        seen_keys.add(dedup_key)
+
+        if (
+            not _ps.validate_federation_name(row.project)
+            or row.project not in declared_set
+        ):
+            results.append(
+                PeerChildStatus(
+                    order_token=row.order_token,
+                    project=row.project,
+                    id6=row.id6,
+                    peer_status="undeclared-peer",
+                    reason=(
+                        f"peer {row.project!r} is not declared in tracked "
+                        "federation.peers"
+                    ),
+                )
+            )
+            continue
+
+        peer_cache_key = f"peer:{row.project}"
+        if peer_cache_key not in cache:
+            peer_res = _fed.resolve_peer(Path(repo_root), row.project, aw_home=aw_home)
+            peer_inv: Any = None
+            inv_err: Optional[str] = None
+            if (
+                peer_res.status == _fed.PEER_STATUS_RESOLVED
+                and peer_res.peer_root is not None
+                and peer_res.ref_name
+                and peer_res.commit_hash
+            ):
+                try:
+                    peer_inv = _fed.inventory_peer_at_ref(
+                        peer_res.peer_root,
+                        peer_res.ref_name,
+                        records_rel=peer_res.records_rel or ".aw/records",
+                    )
+                except (ValueError, OSError) as exc:
+                    inv_err = f"peer-ref-error: {exc}"
+            cache[peer_cache_key] = (peer_res, peer_inv, inv_err)
+
+        peer_res, peer_inv, inv_err = cache[peer_cache_key]
+        if peer_res.status == _fed.PEER_STATUS_AMBIGUOUS:
+            results.append(
+                PeerChildStatus(
+                    order_token=row.order_token,
+                    project=row.project,
+                    id6=row.id6,
+                    peer_status="ambiguous-peer",
+                    root_source=peer_res.root_source,
+                    reason=_sanitize_peer_reason(row.project, peer_res),
+                )
+            )
+            continue
+
+        if peer_res.status != _fed.PEER_STATUS_RESOLVED or peer_inv is None:
+            results.append(
+                PeerChildStatus(
+                    order_token=row.order_token,
+                    project=row.project,
+                    id6=row.id6,
+                    peer_status="unavailable",
+                    root_source=peer_res.root_source,
+                    reason=_sanitize_peer_reason(row.project, peer_res, inv_err),
+                )
+            )
+            continue
+
+        peer_plans = [a for a in peer_inv.get(row.id6) if a.artifact_type == "plans"]
+        if not peer_plans:
+            results.append(
+                PeerChildStatus(
+                    order_token=row.order_token,
+                    project=row.project,
+                    id6=row.id6,
+                    peer_status="resolved",
+                    target_status="missing",
+                    ref_name=peer_res.ref_name,
+                    commit_hash=peer_res.commit_hash,
+                    root_source=peer_res.root_source,
+                    reason=f"plan {row.id6} not found at {peer_res.ref_name}",
+                )
+            )
+            continue
+
+        art = peer_plans[0]
+        results.append(
+            PeerChildStatus(
+                order_token=row.order_token,
+                project=row.project,
+                id6=row.id6,
+                peer_status="resolved",
+                target_status=art.status or art.bucket or "unknown",
+                target_bucket=art.bucket,
+                target_rel_path=art.rel_path,
+                ref_name=peer_res.ref_name,
+                commit_hash=peer_res.commit_hash,
+                root_source=peer_res.root_source,
+                reason=None,
+            )
+        )
+    return tuple(results)
+
+
+def resolve_orchestrator_peer_children(
+    repo_root: Path,
+    orchestrator_path: Path,
+    *,
+    peer_cache: Optional[Dict[str, Any]] = None,
+    declared_peers: Optional[Collection[str]] = None,
+    aw_home: Optional[str] = None,
+) -> Tuple[PeerChildStatus, ...]:
+    """Read ``orchestrator_path`` and resolve any qualified peer child rows read-only (R5.2)."""
+    try:
+        text = Path(orchestrator_path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ()
+    return resolve_orchestrator_peer_children_from_text(
+        Path(repo_root),
+        text,
+        peer_cache=peer_cache,
+        declared_peers=declared_peers,
+        aw_home=aw_home,
+    )

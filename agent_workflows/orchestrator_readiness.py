@@ -29,6 +29,8 @@ CODE_CHILD_OPEN_ENDED = "child-open-ended"
 CODE_CHILD_STATUS = "child-status-not-ready"
 CODE_CHILD_TERMINAL = "child-terminal-status"
 CODE_CHILD_LINT = "child-lint-failing"
+CODE_PEER_UNDECLARED = "undeclared-peer"
+CODE_PEER_AMBIGUOUS = "ambiguous-peer"
 CODE_ROW_NONCONFORMING = "orchestrator-row-nonconforming"
 CODE_COVERAGE_ABSENT = "coverage-record-absent"
 CODE_COVERAGE_STALE = "coverage-record-stale"
@@ -45,6 +47,8 @@ _ALL_FINDING_CODES: frozenset[str] = frozenset(
         CODE_CHILD_STATUS,
         CODE_CHILD_TERMINAL,
         CODE_CHILD_LINT,
+        CODE_PEER_UNDECLARED,
+        CODE_PEER_AMBIGUOUS,
         CODE_ROW_NONCONFORMING,
         CODE_COVERAGE_ABSENT,
         CODE_COVERAGE_STALE,
@@ -91,6 +95,15 @@ REMEDY_CHILD_TERMINAL = (
     "lands in its terminal directory; do not delete the checklist"
 )
 REMEDY_CHILD_LINT = "fix the child's named lint finding"
+REMEDY_PEER_UNDECLARED = (
+    "declare the peer in tracked `.aw/config/project.json` under `federation.peers` "
+    "or correct the project qualifier in the orchestrator's `## Child IPDs` table; "
+    "do not delete the checklist"
+)
+REMEDY_PEER_AMBIGUOUS = (
+    "pin one checkout in machine-local `.aw/config/local.json` under "
+    "`federation.paths.<peer>`; do not delete the checklist"
+)
 REMEDY_ROW_NONCONFORMING = (
     "move the step to a child with dependencies that put it in the right order, "
     "or remove it because it is redundant; do not delete the checklist"
@@ -113,6 +126,8 @@ REMEDIES: dict[str, str] = {
     CODE_CHILD_STATUS: REMEDY_CHILD_STATUS,
     CODE_CHILD_TERMINAL: REMEDY_CHILD_TERMINAL,
     CODE_CHILD_LINT: REMEDY_CHILD_LINT,
+    CODE_PEER_UNDECLARED: REMEDY_PEER_UNDECLARED,
+    CODE_PEER_AMBIGUOUS: REMEDY_PEER_AMBIGUOUS,
     CODE_ROW_NONCONFORMING: REMEDY_ROW_NONCONFORMING,
     CODE_COVERAGE_ABSENT: REMEDY_COVERAGE_RECORD,
     CODE_COVERAGE_STALE: REMEDY_COVERAGE_RECORD,
@@ -545,6 +560,7 @@ def review_readiness(
         doc = _ipd_lint.parse(text, state=plan_state)
 
         findings: list[Finding] = []
+        notes: list[str] = []
 
         # Condition 1: child table rows
         active_membership = membership
@@ -552,7 +568,7 @@ def review_readiness(
             active_membership = _rs.read_set_membership(repo_path, setid)
 
         unauthored_tokens, parsed = _rs.find_unauthored_child_rows(
-            text, active_membership, repo=repo_path
+            text, active_membership, repo=repo_path, ignore_qualified=True
         )
         if not parsed:
             findings.append(
@@ -612,7 +628,165 @@ def review_readiness(
                 return bool(eff_status in _ipd_schema.TERMINAL or in_term)
 
             checked_child_ids: set[str] = set()
+            checked_peer_children: set[tuple[str, str]] = set()
+            fed_policy_loaded = False
+            declared_peers: frozenset[str] = frozenset()
+            peer_cache: dict[str, tuple[Any, Any, str | None]] = {}
+
             for row in declared_rows:
+                if row.project is not None and row.id6 is not None:
+                    peer_key = (row.project, row.id6)
+                    if peer_key in checked_peer_children:
+                        continue
+                    checked_peer_children.add(peer_key)
+                    qual_label = f"{row.project}/{row.id6}"
+
+                    from agent_workflows import check_engine as _ce
+                    from agent_workflows import federation as _fed
+                    from agent_workflows import project_schema as _ps
+
+                    if not fed_policy_loaded:
+                        _local_proj, declared_peers = _ce._read_local_federation_policy(
+                            repo_path
+                        )
+                        fed_policy_loaded = True
+
+                    # (a) Check declared membership in tracked project.json federation.peers FIRST (D1).
+                    if (
+                        not _ps.validate_federation_name(row.project)
+                        or row.project not in declared_peers
+                    ):
+                        findings.append(
+                            Finding(
+                                code=CODE_PEER_UNDECLARED,
+                                subject=qual_label,
+                                detail=(
+                                    f"qualified child {qual_label!r} references peer "
+                                    f"{row.project!r}, which is not declared in tracked "
+                                    "federation.peers in .aw/config/project.json"
+                                ),
+                                remedy=REMEDY_PEER_UNDECLARED,
+                            )
+                        )
+                        continue
+
+                    # (b) Resolve the peer read-only via federation.resolve_peer + inventory_peer_at_ref (D6, R4.6).
+                    if row.project not in peer_cache:
+                        peer_res = _fed.resolve_peer(repo_path, row.project)
+                        peer_inv: Any = None
+                        inv_err: str | None = None
+                        if (
+                            peer_res.status == _fed.PEER_STATUS_RESOLVED
+                            and peer_res.peer_root is not None
+                            and peer_res.ref_name
+                            and peer_res.commit_hash
+                        ):
+                            try:
+                                peer_inv = _fed.inventory_peer_at_ref(
+                                    peer_res.peer_root,
+                                    peer_res.ref_name,
+                                    records_rel=peer_res.records_rel or ".aw/records",
+                                )
+                            except (ValueError, OSError) as exc:
+                                inv_err = f"peer-ref-error: {exc}"
+                        peer_cache[row.project] = (peer_res, peer_inv, inv_err)
+
+                    peer_res, peer_inv, inv_err = peer_cache[row.project]
+
+                    # (c) Ambiguous peer emits CODE_PEER_AMBIGUOUS naming candidates and local.json pin remedy (D5).
+                    if peer_res.status == _fed.PEER_STATUS_AMBIGUOUS:
+                        cands = (
+                            ", ".join(peer_res.candidates)
+                            if peer_res.candidates
+                            else "multiple checkouts"
+                        )
+                        findings.append(
+                            Finding(
+                                code=CODE_PEER_AMBIGUOUS,
+                                subject=qual_label,
+                                detail=(
+                                    f"qualified child {qual_label!r}: peer {row.project!r} "
+                                    f"matches multiple repositories ({cands}); pin one "
+                                    "checkout in .aw/config/local.json under "
+                                    f"federation.paths.{row.project}"
+                                ),
+                                remedy=REMEDY_PEER_AMBIGUOUS.replace(
+                                    "<peer>", row.project
+                                ),
+                            )
+                        )
+                        continue
+
+                    # (d) Unavailable peer emits informational note only (NEVER child-unauthored, R5.1).
+                    if peer_res.status != _fed.PEER_STATUS_RESOLVED or peer_inv is None:
+                        reason = inv_err or peer_res.reason or "peer-not-found"
+                        notes.append(
+                            f"peer-unavailable: {qual_label} "
+                            f"(declared peer {row.project!r} is unavailable: {reason})"
+                        )
+                        continue
+
+                    # (e) Resolved peer: inspect ref inventory strictly read-only (never local lint_file on peer working tree).
+                    ref_desc = (
+                        f"{peer_res.ref_name} ({peer_res.commit_hash[:12]})"
+                        if peer_res.ref_name and peer_res.commit_hash
+                        else (peer_res.ref_name or "integration ref")
+                    )
+                    peer_plans = [
+                        a for a in peer_inv.get(row.id6) if a.artifact_type == "plans"
+                    ]
+                    if not peer_plans:
+                        findings.append(
+                            Finding(
+                                code=CODE_CHILD_UNAUTHORED,
+                                subject=qual_label,
+                                detail=(
+                                    f"qualified child {qual_label!r} in '## Child IPDs' "
+                                    f"resolves to no plan in peer {row.project!r} at {ref_desc}"
+                                ),
+                                remedy=REMEDY_CHILD_UNAUTHORED,
+                            )
+                        )
+                        continue
+
+                    peer_art = peer_plans[0]
+                    peer_status = (peer_art.status or "").strip().lower()
+                    peer_bucket = (peer_art.bucket or "").strip().lower()
+                    eff_peer_status = peer_status or (
+                        peer_bucket if peer_bucket == "executed" else ""
+                    )
+                    if peer_status in ("superseded", "not-executed") or peer_bucket in (
+                        "superseded",
+                        "not-executed",
+                    ):
+                        eff_st = peer_status or peer_bucket
+                        findings.append(
+                            Finding(
+                                code=CODE_CHILD_TERMINAL,
+                                subject=qual_label,
+                                detail=(
+                                    f"qualified child {qual_label!r} has status {eff_st!r} "
+                                    f"in peer {row.project!r} at {ref_desc} "
+                                    "(terminal or retired child may not remain in '## Child IPDs' table)"
+                                ),
+                                remedy=REMEDY_CHILD_TERMINAL,
+                            )
+                        )
+                    elif eff_peer_status not in _READY_CHILD_STATUSES:
+                        findings.append(
+                            Finding(
+                                code=CODE_CHILD_STATUS,
+                                subject=qual_label,
+                                detail=(
+                                    f"qualified child {qual_label!r} has status "
+                                    f"{eff_peer_status!r} in peer {row.project!r} at {ref_desc} "
+                                    "(must be to-review, reviewed, approved, auto-approved, or executed)"
+                                ),
+                                remedy=REMEDY_CHILD_STATUS,
+                            )
+                        )
+                    continue
+
                 matched_children: list[_rs.SetMember] = []
                 if row.id6 is not None:
                     # Resolve by the row's explicitly declared id6 rather than by order number,
@@ -907,6 +1081,7 @@ def review_readiness(
         written=written,
         committed=committed,
         write_detail=write_detail,
+        notes=tuple(notes),
     )
 
 
@@ -922,7 +1097,14 @@ def render_human(
             f"Plan {result.id6 or '<unknown>'} is not an orchestrator (not applicable)."
         )
     if result.ready:
-        return f"Orchestrator {result.id6} is ready for review."
+        if not result.notes:
+            return f"Orchestrator {result.id6} is ready for review."
+        use_color = bool(term is not None and getattr(term, "color", False))
+        ready_lines = [f"Orchestrator {result.id6} is ready for review."]
+        for n in result.notes:
+            note_hdr = term.colorize("Note:", "bold") if use_color else "Note:"
+            ready_lines.append(f"  - {note_hdr} {n}")
+        return "\n".join(ready_lines)
 
     use_color = bool(term is not None and getattr(term, "color", False))
     from agent_workflows import term as _term_mod
@@ -957,6 +1139,8 @@ def render_human(
                     CODE_CHILD_LINT,
                     CODE_CHILD_UNAUTHORED,
                     CODE_CHILD_OPEN_ENDED,
+                    CODE_PEER_UNDECLARED,
+                    CODE_PEER_AMBIGUOUS,
                 )
             )
         )
@@ -1301,6 +1485,7 @@ def run_coverage(
                 "written": r.written,
                 "committed": r.committed,
                 "write_detail": r.write_detail,
+                "notes": list(r.notes),
                 "finding_codes": [f.code for f in r.findings],
                 "findings": [
                     {
@@ -1324,6 +1509,7 @@ def run_coverage(
             "written": first.get("written", False),
             "committed": first.get("committed", False),
             "write_detail": first.get("write_detail", ""),
+            "notes": first.get("notes", []),
             "finding_codes": first.get("finding_codes", []),
         }
         if non_orchestrator_plans:

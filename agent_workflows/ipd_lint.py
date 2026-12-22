@@ -331,7 +331,10 @@ ORCH_ROW_GRAMMAR: Tuple[OrchestratorRowToken, ...] = (
     OrchestratorRowToken("- [ ] ", r"- \[[ x]\] "),
     OrchestratorRowToken("E-NN", r"(E-[0-9]{2,})"),
     OrchestratorRowToken(" CONFIRM ", r" CONFIRM "),
-    OrchestratorRowToken("<child-id6>", "(" + S._core.ARTIFACT_ID_PATTERN + ")"),
+    OrchestratorRowToken(
+        "<child-id6>",
+        r"((?:[a-z][a-z0-9]*(?:-[a-z0-9]+)*/)?" + S._core.ARTIFACT_ID_PATTERN + ")",
+    ),
     OrchestratorRowToken(" REACHED ", r" REACHED "),
     OrchestratorRowToken("<status>", r"([A-Za-z][A-Za-z-]*)"),
 )
@@ -3161,6 +3164,7 @@ def _child_id6_index(text: str) -> Tuple[FrozenSet[str], str]:
     Validation of this function caught it, which is why the narrow rule is stated here with the reason.
     """
     from agent_workflows import artifact_core as _core
+    from agent_workflows import project_schema as _ps
     from agent_workflows import runner_shared as _rs
 
     rows = _rs.child_table_rows(text)
@@ -3192,7 +3196,17 @@ def _child_id6_index(text: str) -> Tuple[FrozenSet[str], str]:
         candidates = [t.strip() for t in _BACKTICK_TOKEN_RE.findall(cell)]
         candidates.append(cell.strip())
         for cand in candidates:
-            if _core.is_valid_artifact_id(cand):
+            if "/" in cand:
+                proj, sep, cid = cand.partition("/")
+                if (
+                    sep == "/"
+                    and "/" not in cid
+                    and _ps.validate_federation_name(proj)
+                    and _core.is_valid_artifact_id(cid)
+                ):
+                    found.add(f"{proj}/{cid}")
+                    break
+            elif _core.is_valid_artifact_id(cand):
                 found.add(cand)
                 break
     if not found:
@@ -4261,6 +4275,10 @@ def _merge_orchestrator_readiness(
         ready_res = _orch_readiness.review_readiness(
             repo_root, path, ask=False, membership=active_membership
         )
+        note_advisories = [
+            Diagnostic(0, 0, C_ORCH_NOT_READY, note)
+            for note in getattr(ready_res, "notes", ())
+        ]
         if not ready_res.ready:
             s408_diags = []
             for f in ready_res.findings:
@@ -4278,14 +4296,20 @@ def _merge_orchestrator_readiness(
                 return LintResult(
                     S.DISPOSITION_ERROR,
                     list(result.diagnostics) + s408_diags,
-                    list(result.advisories),
+                    list(result.advisories) + note_advisories,
                 )
             elif checkpoint == "author":
                 return LintResult(
                     result.disposition,
                     list(result.diagnostics),
-                    list(result.advisories) + s408_diags,
+                    list(result.advisories) + s408_diags + note_advisories,
                 )
+        elif note_advisories:
+            return LintResult(
+                result.disposition,
+                list(result.diagnostics),
+                list(result.advisories) + note_advisories,
+            )
     except Exception:
         pass
     return result
@@ -4549,6 +4573,7 @@ _ALWAYS_VISIBLE_ADVISORY_CODES = frozenset(
         C_PROSE_DASH,
         C_FOLLOWABLE,
         C_QUICK_PIPELINE_FALLBACK,
+        C_ORCH_NOT_READY,
         S.RULE_IPD_DEP_PEER_UNAVAILABLE,
         S.RULE_IPD_DEP_SELF_QUALIFIED,
     )

@@ -88,6 +88,44 @@ class ChildInventory(NamedTuple):
     content_digest: str
 
 
+class PeerChildGate(NamedTuple):
+    """Read-only external gate for one qualified peer child declared in an orchestrator table (R5.2, R4.6)."""
+
+    order: Optional[int]
+    order_token: str
+    project: str
+    id6: str
+    peer_status: (
+        str  # "resolved" | "unavailable" | "undeclared-peer" | "ambiguous-peer"
+    )
+    target_status: Optional[str] = None
+    satisfied: bool = False
+    ref_name: Optional[str] = None
+    commit_hash: Optional[str] = None
+    root_source: Optional[str] = None
+    reason: Optional[str] = None
+
+    @property
+    def qualified_id(self) -> str:
+        return f"{self.project}/{self.id6}"
+
+    def to_dict(self) -> Dict[str, object]:
+        return {
+            "order": self.order,
+            "order_token": self.order_token,
+            "project": self.project,
+            "id6": self.id6,
+            "qualified_id": self.qualified_id,
+            "peer_status": self.peer_status,
+            "target_status": self.target_status,
+            "satisfied": self.satisfied,
+            "ref_name": self.ref_name,
+            "commit_hash": self.commit_hash,
+            "root_source": self.root_source,
+            "reason": self.reason,
+        }
+
+
 class SetInventory(NamedTuple):
     """The deterministic inventory: every child and E-leaf exactly once, plus cross-IPD edges."""
 
@@ -118,6 +156,9 @@ class SetInventory(NamedTuple):
     # READ order from a GUESSED one. Existing `cross_edges_source` values are unchanged so downstream
     # consumers keep working; this field is purely additive and defaults to None.
     cross_edges_fallback_reason: Optional[str] = None
+    # awfed Order 04 (92zed-meq66): read-only external peer child gates declared in the orchestrator
+    # child table. Never included in `children`, `manifest.nodes`, or local runnable lanes (R4.6, R5.2).
+    peer_children: Tuple[PeerChildGate, ...] = ()
 
 
 # --------------------------------------------------------------------------------------------------
@@ -318,15 +359,34 @@ def _dep_tokens(
         if _core.is_valid_artifact_id(tok) and tok in id_to_order:
             deps.append(id_to_order[tok])
             continue
+        # A BARE project-qualified peer child ID (`<name>/<id6>`) matching a peer row in this
+        # orchestrator's child table.
+        if "/" in tok:
+            from agent_workflows import project_schema as _ps
+
+            proj, sep, cid = tok.partition("/")
+            if (
+                sep == "/"
+                and "/" not in cid
+                and _ps.validate_federation_name(proj)
+                and _core.is_valid_artifact_id(cid)
+            ):
+                qual_key = f"{proj}/{cid}"
+                if qual_key in id_to_order:
+                    deps.append(id_to_order[qual_key])
+                    continue
         # Typed edge: consume the SHIPPED grammar rather than re-tokenizing it. `parse_item_dependencies`
         # is the one authority for this syntax (ipd_schema, spec 76hik-sih74 2.7); it returns
         # (edges, ready, error) and rejects malformed tokens for us.
         edges, _ready, err = _schema.parse_item_dependencies(tok)
-        target_id = None
         if err is None and len(edges) == 1:
-            target_id = edges[0].id6
-        if target_id:
-            mapped = id_to_order.get(target_id)
+            edge = edges[0]
+            # D2 collision safety: a qualified edge matches ONLY by `<project>/<id6>`, never by
+            # bare `id6`, so a peer ID cannot accidentally route to a same-ID local child.
+            lookup_key = (
+                f"{edge.project}/{edge.id6}" if edge.project is not None else edge.id6
+            )
+            mapped = id_to_order.get(lookup_key)
             if mapped is not None:
                 deps.append(mapped)
             # Target outside this Set: not a Set-ordering edge; ignore rather than reject.
@@ -518,6 +578,66 @@ def _findings_gate_reason(plans_dir: Path, plan_id6: str) -> Optional[str]:
     return "; ".join(b.describe() for b in blocks)
 
 
+def _resolve_orchestrator_peer_gates(
+    plans_dir: Path, orchestrator_text: str
+) -> Tuple[PeerChildGate, ...]:
+    """Resolve qualified peer child rows in an orchestrator table into read-only ``PeerChildGate``s."""
+    from agent_workflows import plans as _plans
+
+    repo_root = _repo_root_for_plans_dir(plans_dir)
+    peer_statuses = _plans.resolve_orchestrator_peer_children_from_text(
+        repo_root, orchestrator_text
+    )
+    if not peer_statuses:
+        return ()
+
+    gates: List[PeerChildGate] = []
+    for ps in peer_statuses:
+        tok = ps.order_token.strip()
+        ord_val: Optional[int] = None
+        if tok.isdigit():
+            ord_val = int(tok)
+        elif tok.lower().startswith("order "):
+            rest = tok[6:].strip()
+            if rest.isdigit():
+                ord_val = int(rest)
+        satisfied = (
+            ps.peer_status == "resolved"
+            and (ps.target_bucket or "").strip().lower() == "executed"
+            and (ps.target_status or "").strip().lower() == "executed"
+        )
+        gates.append(
+            PeerChildGate(
+                order=ord_val,
+                order_token=ps.order_token,
+                project=ps.project,
+                id6=ps.id6,
+                peer_status=ps.peer_status,
+                target_status=ps.target_status,
+                satisfied=satisfied,
+                ref_name=ps.ref_name,
+                commit_hash=ps.commit_hash,
+                root_source=ps.root_source,
+                reason=ps.reason,
+            )
+        )
+    return tuple(gates)
+
+
+def _format_peer_gate_reason(pg: PeerChildGate) -> str:
+    """Render a concise human reason for an unsatisfied external peer child gate."""
+    if pg.peer_status == "resolved":
+        ref_part = pg.ref_name or "integration-ref"
+        if pg.commit_hash:
+            ref_part = f"{ref_part}@{pg.commit_hash[:12]}"
+        return (
+            f"waiting on peer child {pg.qualified_id} "
+            f"(status `{pg.target_status or 'missing'}` at {ref_part}, requires `executed`)"
+        )
+    reason_part = f": {pg.reason}" if pg.reason else ""
+    return f"waiting on peer child {pg.qualified_id} ({pg.peer_status}{reason_part})"
+
+
 def resolve_set(plans_dir: Path, set_id: str) -> SetInventory:
     """E-01: resolve a Set into one deterministic inventory with every child + E-leaf exactly once.
 
@@ -604,11 +724,28 @@ def _resolve_set_inner(plans_dir: Path, set_id: str) -> SetInventory:
 
     child_ids = [c.plan_id for c in children]
 
+    # Qualified peer child rows declared in the orchestrator table (read-only external gates;
+    # never added to `children`, `manifest.nodes`, or local runnable lanes per R4.6 and R5.2).
+    peer_children: Tuple[PeerChildGate, ...] = (
+        _resolve_orchestrator_peer_gates(plans_dir, orchestrator_text)
+        if orchestrator_text
+        else ()
+    )
+    peer_order_to_gate: Dict[str, PeerChildGate] = {}
+    order_to_id_for_table: Dict[str, str] = dict(order_to_id)
+    for pg in peer_children:
+        if pg.order is not None:
+            pg_ord_key = str(pg.order)
+            peer_order_to_gate[pg_ord_key] = pg
+            if pg_ord_key not in order_to_id_for_table:
+                order_to_id_for_table[pg_ord_key] = pg.qualified_id
+
     # Cross-IPD edges: prefer the orchestrator child-table (by Order), map to child ids.
     cross_edges: Dict[str, Tuple[str, ...]] = {}
+    peer_deps_for_child: Dict[str, List[PeerChildGate]] = {}
     cross_source = "legacy-inference"
     table = (
-        parse_child_table(orchestrator_text, order_to_id)
+        parse_child_table(orchestrator_text, order_to_id_for_table)
         if orchestrator_text
         else ChildTableResult(None, "Set has no Order-00 orchestrator plan")
     )
@@ -617,6 +754,7 @@ def _resolve_set_inner(plans_dir: Path, set_id: str) -> SetInventory:
         rows_by_order = table.rows
         ok = True
         tmp: Dict[str, Tuple[str, ...]] = {}
+        tmp_peer_deps: Dict[str, List[PeerChildGate]] = {}
         for c in children:
             ord_key = str(c.order) if c.order is not None else None
             if ord_key is None or ord_key not in rows_by_order:
@@ -630,21 +768,52 @@ def _resolve_set_inner(plans_dir: Path, set_id: str) -> SetInventory:
                 )
                 break
             dep_ids: List[str] = []
+            c_peer_deps: List[PeerChildGate] = []
+            seen_peer_qids: set[str] = set()
             for dep_order in rows_by_order[ord_key]:
                 dep_id = order_to_id.get(dep_order)
-                if dep_id is None:
-                    ok = False
-                    fallback_reason = (
-                        "child {0} declares a dependency on Order {1}, which is not a child "
-                        "of this Set".format(c.plan_id, dep_order)
-                    )
-                    break
-                dep_ids.append(dep_id)
+                if dep_id is not None:
+                    dep_ids.append(dep_id)
+                    continue
+                peer_gate = peer_order_to_gate.get(dep_order)
+                if peer_gate is not None:
+                    # Collect this peer gate and any transitive upstream peer gates in the table.
+                    stack = [dep_order]
+                    visited_peer_orders: set[str] = set()
+                    while stack:
+                        cur_ord = stack.pop()
+                        if cur_ord in visited_peer_orders:
+                            continue
+                        visited_peer_orders.add(cur_ord)
+                        cur_pg = peer_order_to_gate.get(cur_ord)
+                        if (
+                            cur_pg is not None
+                            and cur_pg.qualified_id not in seen_peer_qids
+                        ):
+                            seen_peer_qids.add(cur_pg.qualified_id)
+                            c_peer_deps.append(cur_pg)
+                        for upstream_ord in rows_by_order.get(cur_ord, ()):
+                            if upstream_ord in peer_order_to_gate:
+                                stack.append(upstream_ord)
+                            elif upstream_ord in order_to_id:
+                                up_local_id = order_to_id[upstream_ord]
+                                if up_local_id not in dep_ids:
+                                    dep_ids.append(up_local_id)
+                    continue
+                ok = False
+                fallback_reason = (
+                    "child {0} declares a dependency on Order {1}, which is not a child "
+                    "of this Set".format(c.plan_id, dep_order)
+                )
+                break
             if not ok:
                 break
             tmp[c.plan_id] = tuple(dep_ids)
+            if c_peer_deps:
+                tmp_peer_deps[c.plan_id] = c_peer_deps
         if ok:
             cross_edges = tmp
+            peer_deps_for_child = tmp_peer_deps
             cross_source = "orchestrator-table"
             fallback_reason = None
     if cross_source != "orchestrator-table":
@@ -687,6 +856,17 @@ def _resolve_set_inner(plans_dir: Path, set_id: str) -> SetInventory:
         why = _findings_gate_reason(plans_dir, c.plan_id)
         if why:
             gate_reasons[c.plan_id] = why
+    for c in children:
+        unsatisfied_peers = [
+            pg for pg in peer_deps_for_child.get(c.plan_id, ()) if not pg.satisfied
+        ]
+        if not unsatisfied_peers:
+            continue
+        peer_why = "; ".join(_format_peer_gate_reason(pg) for pg in unsatisfied_peers)
+        if c.plan_id in gate_reasons:
+            gate_reasons[c.plan_id] = f"{gate_reasons[c.plan_id]}; {peer_why}"
+        else:
+            gate_reasons[c.plan_id] = peer_why
     gates = tuple(sorted(gate_reasons))
     blocked = tuple(_propagate_blocked(child_ids, cross_edges, gates))
 
@@ -713,6 +893,7 @@ def _resolve_set_inner(plans_dir: Path, set_id: str) -> SetInventory:
         gate_reasons=gate_reasons,
         requirement_digest=req_digest,
         cross_edges_fallback_reason=fallback_reason,
+        peer_children=peer_children,
     )
 
 
@@ -813,6 +994,9 @@ class ExecutionManifest(NamedTuple):
     # setgraph E-05: why the declared child table was not used (None when it WAS). Additive and
     # defaulted for the same reason.
     cross_edges_fallback_reason: Optional[str] = None
+    # awfed Order 04 (92zed-meq66): read-only external peer child gates declared in the orchestrator
+    # child table. Never present in `nodes` or local runnable lanes (R4.6, R5.2).
+    peer_children: Tuple[PeerChildGate, ...] = ()
 
     def to_dict(self) -> Dict[str, object]:
         return {
@@ -826,6 +1010,7 @@ class ExecutionManifest(NamedTuple):
             "deferred_gates": list(self.deferred_gates),
             "blocked_children": list(self.blocked_children),
             "gate_reasons": dict(self.gate_reasons),
+            "peer_children": [p.to_dict() for p in self.peer_children],
             "nodes": [n.to_dict() for n in self.nodes],
             "eligibility": self.eligibility.to_dict(),
         }
@@ -935,6 +1120,7 @@ def compile_manifest(
         cross_edges_source=inventory.cross_edges_source,
         gate_reasons=inventory.gate_reasons,
         cross_edges_fallback_reason=inventory.cross_edges_fallback_reason,
+        peer_children=inventory.peer_children,
     )
 
 
@@ -980,6 +1166,31 @@ def render_plan_only_human(manifest: ExecutionManifest) -> str:
             manifest.eligibility.is_eligible_parallel,
         )
     )
+    if manifest.peer_children:
+        lines.append("Peer children (external read-only gates):")
+        for pc in manifest.peer_children:
+            state_lbl = "SATISFIED" if pc.satisfied else "UNSATISFIED"
+            if pc.peer_status == "resolved":
+                ref_part = pc.ref_name or "integration-ref"
+                if pc.commit_hash:
+                    ref_part = f"{ref_part}@{pc.commit_hash[:12]}"
+                src_part = f", source={pc.root_source}" if pc.root_source else ""
+                lines.append(
+                    f"  Order {pc.order_token} [peer:{pc.project}] {pc.qualified_id} "
+                    f"[{state_lbl}] (peer={pc.peer_status}, "
+                    f"status={pc.target_status or 'missing'}, ref={ref_part}{src_part})"
+                )
+            else:
+                prov_bits: List[str] = []
+                if pc.root_source:
+                    prov_bits.append(f"source={pc.root_source}")
+                if pc.reason:
+                    prov_bits.append(pc.reason)
+                prov_suffix = f", {', '.join(prov_bits)}" if prov_bits else ""
+                lines.append(
+                    f"  Order {pc.order_token} [peer:{pc.project}] {pc.qualified_id} "
+                    f"[{state_lbl}] (peer={pc.peer_status}{prov_suffix})"
+                )
     if manifest.deferred_gates:
         # revgate Order 03 (98det-qay16) E-07: a gate is now either unapproved OR findings-blocked, so name
         # the reason per child instead of asserting "unapproved" for all of them.
