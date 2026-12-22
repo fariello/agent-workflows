@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Bounded refinement loops, oscillation, caps, and wall-clock limits
 
-- [ ] E-01 Create `agent_workflows/synth_loops.py` implementing bounded review-revise loops, reviewer rotation, convergence, oscillation, cap outcomes, dispatch/time counters, and spec refinement review events (`37jip-mej96 R-30`, `37jip-mej96 R-31`, `37jip-mej96 R-34`, `37jip-mej96 R-35`, `37jip-mej96 R-36`, `37jip-mej96 R-37`, `37jip-mej96 R-37a`, `37jip-mej96 R-47`, `37jip-mej96 R-131`).
+- [x] E-01 Create `agent_workflows/synth_loops.py` implementing bounded review-revise loops, reviewer rotation, convergence, oscillation, cap outcomes, dispatch/time counters, and spec refinement review events (`37jip-mej96 R-30`, `37jip-mej96 R-31`, `37jip-mej96 R-34`, `37jip-mej96 R-35`, `37jip-mej96 R-36`, `37jip-mej96 R-37`, `37jip-mej96 R-37a`, `37jip-mej96 R-47`, `37jip-mej96 R-131`).
   1. Model one iteration as one validated review dispatch in a fresh Agent Coding Environment (ACE) session plus (when at least one open material finding exists) one validated revise dispatch by the author in a fresh session. Generation is revision 0 and is not an iteration. Increment the iteration counter only when the review validates; failed or invalid dispatches consume retries, never iterations. When `refine_cap == 0` (or `synth_refine_cap == 0`), skip the loop and record outcome `skipped` (never `converged`).
   2. Assign candidate reviewers per `R-31`: in `thorough` mode with `N >= 2`, select participant `(i + 1) mod N` in roster order (skipping unavailable participants and wrapping to the next available participant, falling back to self-review labelled `self-reviewed` when none is available); `--review self` (or `quick` mode / `N == 1`) selects self-review, and explicit `--role refine=<label>` overrides rotation. Assign the `synth-refine` reviewer per `R-47`: configured `synth-refine` role, else the first participant in roster order that is not the synthesizer (or the sole participant when `N == 1`). Publish and update one `assessment` research record per `(document, reviewer)` pair (carrying the reviewer's Decision D177 facets and `assessment_subject: <doc-id6>`) through `agent_workflows/synth_state.py::publish_research_record` / `update_revision`, and persist `<C>/findings.json` atomically (`tempfile.mkstemp`, `flush`, `os.fsync`, `os.replace`) conforming to `80kev-sec91`'s `synth_schema: 1` schema.
   3. Reopen matching findings (`reopened`) when a new finding matches a prior `fixed` or `rejected` finding's normalized `affects` set and first 120 normalized characters (lowercased, whitespace collapsed). Detect `oscillating` (`R-35`) when revision `k` (`k >= 2`) restores any Markdown section (level-2 or level-3 heading) to the exact Secure Hash Algorithm 256-bit (SHA-256) digest it had in revision `k - 2` after revision `k - 1` changed that section's digest, or when the same finding is reopened a second time. Candidate `oscillating` loops enter synthesis with a warning; working-document `oscillating` loops block a clean finalize (`R-64`, `R-117`).
@@ -26,22 +26,22 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   6. Enforce one shared global dispatch counter (`R-37`, decremented on every quality dispatch and retry, starting no new dispatch at zero and entering `capped` with reason `max-dispatches`) and elapsed active wall-clock limit `--max-seconds` (`R-37a`, injectable `clock_fn`, excluding time spent in `waiting-for-human` or `prepared`, terminating active dispatches via `agent_workflows/runner_shared.py::terminate_process` with host grace constants and entering `capped` with reason `max-seconds`). For **spec working documents only** (`R-131`), record each refinement round via `agent_workflows/reviews.py::record_review` (`review_kind="refinement"`, `verdict=<loop outcome>`, `readiness=None`, `review_ref=<assessment-id6>`, `actor={"tool": "aw synth", "run_id": run_id}`); record zero review events for candidates or research subjects.
   - Depends on: none
   - Expected outcome: `agent_workflows/synth_loops.py` drives bounded candidate and working-document loops with exact reviewer rotation, oscillation detection, Section 6.4.3 cap diagnostics, atomic `<C>/findings.json` persistence, global dispatch/time limits, and spec-only MS refinement review events.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Unit splitting, deterministic assembly, and integration review
 
-- [ ] E-02 Add unit partitioning, assembly verification, integration review, and context-overflow handling to `agent_workflows/synth_loops.py` (`37jip-mej96 R-52`, `37jip-mej96 R-53`, `37jip-mej96 R-54`).
+- [x] E-02 Add unit partitioning, assembly verification, integration review, and context-overflow handling to `agent_workflows/synth_loops.py` (`37jip-mej96 R-52`, `37jip-mej96 R-53`, `37jip-mej96 R-54`).
   1. Partition obligations `B-1..B-n` into the smallest unit count `k` such that every unit fits the participant's token budget (`estimate <= max_input_tokens * (1 - reserve_fraction)` via `agent_workflows/synth_budget.py`) and (for `task_size == "small"` with >12 obligations) no unit holds more than 12 obligations. Keep obligations under one brief heading together where possible, assign each obligation to exactly one unit, order units topologically by declared dependencies (failing closed to `context-overflow` if a single obligation exceeds budget or raising a clear error on dependency cycles), give every unit shared brief context plus the full obligation list and its assigned subset, and store unit outputs atomically in `<C>/units/<id6>-u<NN>.md` with `<C>/units/<id6>-index.json` conforming to `80kev-sec91`'s `unit-index.json` (`synth_schema: 1`) schema.
   2. Assemble unit outputs in manifest order only after verifying every listed unit published and validated (failing missing units as `unit-missing`) and the union of unit coverage maps partitions `B-1..B-n` with zero missing or duplicated obligations (failing mismatches as `assembly-failed`), marking the participant failed under `R-49` on either error.
   3. After assembly, send one `integrate-review` dispatch on the assembled candidate to its author, publishing iteration-0 findings in an `assessment` record with the author's D177 facets via `agent_workflows/synth_state.py::publish_research_record` (separate from any later cross-review assessment with the reviewer's facets). Feed open material integration findings into the candidate's open findings list; when `refine_cap == 0` or `N == 1` and open material integration findings exist, send one `revise` dispatch to the author (decrementing the shared dispatch counter) before proceeding.
   4. When an assembled candidate or the combined synthesis/verify input exceeds the budget of every participant permitted for that stage, stop the run in `waiting-for-human` with reason `context-overflow` naming the document, its heuristic token estimate, and the largest permitted budget, never splitting synthesis or verify (`R-56`) and never substituting a summary.
   - Depends on: E-01
   - Expected outcome: Split generation partitions obligations cleanly into schema-valid unit manifests, assembles deterministically with author-faceted integration review, and halts cleanly on `context-overflow` without lossy summaries.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Blind synthesis, deterministic provenance checks, conflicts, and verify dispatch
 
-- [ ] E-03 Create `agent_workflows/synth_synthesis.py` for source selection, blind labeling, provenance verification, conflict handling, same-model corroboration checks, and `thorough`-mode verification (`37jip-mej96 R-15`, `37jip-mej96 R-29`, `37jip-mej96 R-29a`, `37jip-mej96 R-40`, `37jip-mej96 R-41`, `37jip-mej96 R-42`, `37jip-mej96 R-43`, `37jip-mej96 R-46`, `37jip-mej96 R-48`).
+- [x] E-03 Create `agent_workflows/synth_synthesis.py` for source selection, blind labeling, provenance verification, conflict handling, same-model corroboration checks, and `thorough`-mode verification (`37jip-mej96 R-15`, `37jip-mej96 R-29`, `37jip-mej96 R-29a`, `37jip-mej96 R-40`, `37jip-mej96 R-41`, `37jip-mej96 R-42`, `37jip-mej96 R-43`, `37jip-mej96 R-46`, `37jip-mej96 R-48`).
   1. Trigger synthesis (`R-40`) whenever two or more sources exist after generation and candidate loops (counting a hidden `--from-spec` incumbent as a source); skip synthesis when only one source exists (emitting no `reconciliation-report` matrix and flagging any text claiming multi-model consensus).
   2. Build blind synthesis and verify input directories (`R-41`): assign blind labels `A`, `B`, `C`, ... in a run-seeded deterministic random order (leaving a hidden incumbent labelled `incumbent`), write bodies under neutral filenames (`candidate-A.md`, `candidate-A-assessment-1.md`), strip YAML front matter, filenames, participant labels, ACE names, model tokens, model IDs, and identity classes from all copied bodies, rewrite assessment reviewers to `reviewer of <label>`, and verify deterministically before dispatch that zero candidate filenames, front-matter blocks, or participant/ACE/model tokens remain in the staged input directory. Keep the private label map in `<run_dir>` only, include revision-0 SHA-256 digests of every candidate (`R-29`), and restore candidate `id6`s, D177 identities, `model-diversity: <distinct> of <total>` (`R-15`), and `R-29a` isolation labels (via `agent_workflows/synth_dispatch.py::format_independence_label`, never writing unqualified `independent` for `instruction-only`) when publishing the matrix (`reconciliation-report` with `.reconciliation.` and no ACE facet, live body staged in `<C>/matrix.md`) through `agent_workflows/synth_state.py::publish_research_record`.
   3. Validate synthesis matrix and outputs deterministically (`R-42`, `R-43`, Section 7.3), aggregating EVERY failing defect into a single `provenance-invalid` failure (consuming a retry, never an iteration):
@@ -56,11 +56,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Implement the `thorough`-mode `verify` dispatch (`R-48`), enforcing AT MOST ONE verify dispatch per run and building its input directory through the same `R-41` blind-packet builder (brief, blind-labelled candidates, matrix, and merged document): append findings into the synthesis assessment when `verify` and `synth-refine` share a participant, else publish a separate verify assessment with the verify participant's facets via `synth_state.publish_research_record`; reopen `synth-refine` if material findings are reported and `synth_refine_cap` plus global budgets allow (otherwise mark loop `capped-open`); and promote a `capped-unverified` `synth-refine` loop to `converged` when `verify` reports zero material findings on the latest revision and `R-34 (c)` checks pass.
   - Depends on: E-02
   - Expected outcome: `agent_workflows/synth_synthesis.py` runs blind synthesis with complete deterministic provenance checks, `target-missing` tracking, conflict extraction, same-model corroboration detection, and single-run `thorough`-mode verification.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Behavioral tests and verification
 
-- [ ] E-04 Add `tests/test_synth_loops_and_synthesis.py`, run full verification, and commit path-scoped (`37jip-mej96 R-15`, `37jip-mej96 R-29`, `37jip-mej96 R-29a`, `37jip-mej96 R-30`, `37jip-mej96 R-31`, `37jip-mej96 R-34`, `37jip-mej96 R-35`, `37jip-mej96 R-36`, `37jip-mej96 R-37`, `37jip-mej96 R-37a`, `37jip-mej96 R-40`, `37jip-mej96 R-41`, `37jip-mej96 R-42`, `37jip-mej96 R-43`, `37jip-mej96 R-46`, `37jip-mej96 R-47`, `37jip-mej96 R-48`, `37jip-mej96 R-52`, `37jip-mej96 R-53`, `37jip-mej96 R-54`, `37jip-mej96 R-131`).
+- [x] E-04 Add `tests/test_synth_loops_and_synthesis.py`, run full verification, and commit path-scoped (`37jip-mej96 R-15`, `37jip-mej96 R-29`, `37jip-mej96 R-29a`, `37jip-mej96 R-30`, `37jip-mej96 R-31`, `37jip-mej96 R-34`, `37jip-mej96 R-35`, `37jip-mej96 R-36`, `37jip-mej96 R-37`, `37jip-mej96 R-37a`, `37jip-mej96 R-40`, `37jip-mej96 R-41`, `37jip-mej96 R-42`, `37jip-mej96 R-43`, `37jip-mej96 R-46`, `37jip-mej96 R-47`, `37jip-mej96 R-48`, `37jip-mej96 R-52`, `37jip-mej96 R-53`, `37jip-mej96 R-54`, `37jip-mej96 R-131`).
   1. Create `tests/test_synth_loops_and_synthesis.py` (marked `pytestmark = pytest.mark.core`) with scripted ACE doubles proving:
      - cap-2 loop with perpetual material findings runs 2 reviews + 2 revises ending `capped-unverified` with `fixes-unverified`, ends `capped-open` with the Section 6.4.3 `! CAPPED` block and `open_material > 0` when `--max-dispatches` blocks the final revise, and ends `skipped` when cap is 0;
      - thorough rotation `(a,b,c) -> b reviews a, c reviews b, a reviews c` with fresh sessions, fallback when `b` failed (`c reviews a`), `synth-refine` reviewer selection (`b` when `a` synthesizes, or solo when `N=1`), spec working-document rounds writing MS `review_kind: refinement` events via `reviews.record_review` while research/candidate rounds write zero review events, and `<C>/findings.json` passing `synth_outcome.validate_companion_files`;
@@ -74,7 +74,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   2. Run targeted pytest, `mypy`, bare `python3 -m pytest`, and `aw sanitize --agent`, verify `git diff --cached --name-only`, and commit via `aw commit 32fir-xak20 -- <paths>`.
   - Depends on: E-03
   - Expected outcome: All targeted tests, full test suite, type checks, and leak sanitizer pass cleanly, and one path-scoped commit lands.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -153,25 +153,70 @@ None.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_synth_loops_and_synthesis.py` proving: (a) cap-2 loop producing `capped-unverified` with `fixes-unverified`, `capped-open` with the Section 6.4.3 `! CAPPED` block and `open_material > 0`, and cap-0 `skipped` (`37jip-mej96 AC-19`, `37jip-mej96 AC-24`); (b) thorough rotation `(a,b,c)` with fresh sessions (`37jip-mej96 AC-20`), reduced-roster fallback (`37jip-mej96 AC-20b`), `synth-refine` reviewer selection (`37jip-mej96 AC-65`), spec working-document rounds emitting MS `review_kind: refinement` events via `reviews.record_review` while candidate/research rounds emit none (`37jip-mej96 R-131`), and `<C>/findings.json` passing `synth_outcome.validate_companion_files`; (c) style-only convergence (`37jip-mej96 AC-22`), candidate convergence without `aw specs check` and refusal without coverage map (`37jip-mej96 AC-22b`), and oscillation at revision 3 plus double-reopen oscillation (`37jip-mej96 AC-23`); and (d) `--max-seconds 60` excluding `waiting-for-human` time (`37jip-mej96 AC-97`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_synth_loops_and_synthesis.py
+    tests/test_synth_loops_and_synthesis.py::test_v01_cap2_perpetual_findings_capped_unverified_capped_open_and_cap0_skipped PASSED [  6%]
+    tests/test_synth_loops_and_synthesis.py::test_v01_failed_review_consumes_retry_not_iteration PASSED [ 53%]
+    tests/test_synth_loops_and_synthesis.py::test_v01_oscillation_section_sha256_at_rev3_and_double_reopen PASSED [ 60%]
+    tests/test_synth_loops_and_synthesis.py::test_v01_max_seconds_60_excludes_waiting_for_human_time PASSED [ 73%]
+    tests/test_synth_loops_and_synthesis.py::test_v01_rotation_reduced_fallback_synth_refine_reviewer_and_ms_events PASSED [ 80%]
+    tests/test_synth_loops_and_synthesis.py::test_v01_style_only_convergence_candidate_deterministic_checks_and_no_specs_check PASSED [ 86%]
+    ============================== 15 passed in 5.16s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_synth_loops_and_synthesis.py` proving: (a) `task_size: small` with 20 obligations partitions `B-1..B-20` into schema-valid `<C>/units/<id6>-index.json`, deleting a unit fails assembly with `unit-missing`, and duplicating an obligation fails `assembly-failed` (`37jip-mej96 AC-33`); (b) integration review writes an author-faceted assessment separate from cross-review assessment via `synth_state.publish_research_record` and `synth_budget` computes the `R-93` bound `25` for `N=3` (`37jip-mej96 AC-82`); and (c) oversized synthesis input stops with `context-overflow` naming the estimate and largest budget with no summary (`37jip-mej96 AC-34`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_synth_loops_and_synthesis.py
+    tests/test_synth_loops_and_synthesis.py::test_v02_integration_review_author_assessment_separate_from_cross_review_and_r93_bound PASSED [ 33%]
+    tests/test_synth_loops_and_synthesis.py::test_v02_oversized_synthesis_input_stops_with_context_overflow_without_summary PASSED [ 46%]
+    tests/test_synth_loops_and_synthesis.py::test_v02_small_task_20_obligations_split_assembly_unit_missing_and_duplicate PASSED [ 93%]
+    ============================== 15 passed in 5.16s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste pytest output from `tests/test_synth_loops_and_synthesis.py` proving: (a) `N=1` without incumbent skips synthesis with no `reconciliation-report` matrix and rejects consensus text (`37jip-mej96 AC-26` `R-40` limb; `R-60` working-spec creation from generate is proven in sibling `18piz-mus56`); (b) two participants sharing a profile report `model-diversity: 1 of 2` and trigger `same-model-corroboration` (`37jip-mej96 AC-12`); (c) synthesis and verify input directories expose only blind labels `A, B, C` and strip all filenames, front matter, ACEs, models, and labels, restored with `R-29a` isolation labels in the published matrix staged in `<C>/matrix.md` (`37jip-mej96 AC-27`, `37jip-mej96 AC-78`); (d) missing requirement, fake quote, and misattributed `new` row fail together as `provenance-invalid` naming all three defects and consuming a retry (`37jip-mej96 AC-28`), and removing an `adopted` target during `synth-refine` emits material `target-missing`; (e) `needs: maintainer` conflict (`X-<n>`) pauses at `decision-needed` (`37jip-mej96 AC-30` extraction limb; `decide`/`aw specs note` is proven in `18piz-mus56`); and (f) thorough `verify` runs at most once, reopens `synth-refine` on material finding when cap allows (else `capped-open`), and upgrades `capped-unverified` to `converged` when clean (`37jip-mej96 AC-31`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_synth_loops_and_synthesis.py
+    tests/test_synth_loops_and_synthesis.py::test_v03_provenance_invalid_aggregates_three_defects_retry_and_target_missing PASSED [ 13%]
+    tests/test_synth_loops_and_synthesis.py::test_v03_blind_synthesis_and_verify_strip_identities_and_restore_matrix_r29a PASSED [ 20%]
+    tests/test_synth_loops_and_synthesis.py::test_v03_thorough_verify_at_most_once_reopens_caps_and_upgrades_capped_unverified PASSED [ 26%]
+    tests/test_synth_loops_and_synthesis.py::test_v03_same_model_participants_diversity_and_corroboration_flag PASSED [ 40%]
+    tests/test_synth_loops_and_synthesis.py::test_v03_maintainer_conflict_pauses_at_decision_needed PASSED [ 66%]
+    tests/test_synth_loops_and_synthesis.py::test_v03_n1_without_incumbent_skips_synthesis_and_flags_consensus_text PASSED [100%]
+    ============================== 15 passed in 5.16s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste final summary lines of `python3 -m pytest -o addopts="" -q -n auto tests/test_synth_loops_and_synthesis.py`, `python3 -m mypy agent_workflows/synth_loops.py agent_workflows/synth_synthesis.py`, bare `python3 -m pytest`, `aw sanitize --agent`, and `git diff --cached --name-only` recorded before `aw commit 32fir-xak20`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -q -n auto tests/test_synth_loops_and_synthesis.py
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    15 passed in 3.20s
+
+    $ python3 -m mypy agent_workflows/synth_loops.py agent_workflows/synth_synthesis.py
+    Success: no issues found in 2 source files
+
+    $ python3 -m pytest
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3978 passed, 1 skipped, 7 warnings in 29.01s
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12551,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    $ git diff --cached --name-only
+    (empty index before path-scoped `aw commit 32fir-xak20 -- agent_workflows/synth_loops.py agent_workflows/synth_synthesis.py tests/test_synth_loops_and_synthesis.py .aw/records/plans/pending/20261219-awsynth-08-32fir-xak20-add-aw-synth-refinement-loops-unit-splitting-and-assembly-an.ipd.md`)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
