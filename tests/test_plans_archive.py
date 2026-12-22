@@ -7,6 +7,7 @@ targeted archive, the aged sweep with preview, and the INDEX refresh.
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -72,6 +73,7 @@ def _plan(
 class ShardMoveTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         _init_git(self.root)
         self.pdir = self.root / ".aw" / "records" / "plans"
         self.p = _plan(
@@ -174,6 +176,7 @@ class ShardMoveTests(unittest.TestCase):
 class ArchiveVerbTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         _init_git(self.root)
         self.pdir = self.root / ".aw" / "records" / "plans"
 

@@ -8,6 +8,7 @@ replaced them (spec 45xew-rij49 4.5).
 
 from __future__ import annotations
 
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -100,6 +101,7 @@ def _write(
 class IndexBuildTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         self.rroot = self.root / _RECORDS_RESEARCH
         _write(
             self.root,
@@ -143,6 +145,7 @@ class IndexBuildTests(unittest.TestCase):
 class FindTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         self.rroot = self.root / _RECORDS_RESEARCH
         _write(
             self.root,
@@ -203,6 +206,7 @@ class FindTests(unittest.TestCase):
 class CheckDriftTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         self.rroot = self.root / _RECORDS_RESEARCH
         _write(
             self.root,
@@ -305,6 +309,7 @@ class UnrunDerivationTests(unittest.TestCase):
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         self.rroot = self.root / _RECORDS_RESEARCH
         # UNRUN: a bare NN=00 research-prompt with no NN>=01 sibling.
         _write(
@@ -369,6 +374,7 @@ class StaleStateDriftTests(unittest.TestCase):
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         self.rroot = self.root / _RECORDS_RESEARCH
 
     def test_trigger_a_run_set_flags_intake_and_clean_after_promote(self):
@@ -512,6 +518,7 @@ class ConsumedByIndexTests(unittest.TestCase):
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         self.rroot = self.root / _RECORDS_RESEARCH
         _write(
             self.root,
@@ -535,6 +542,7 @@ class ConsumedByValidationTests(unittest.TestCase):
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         self.rroot = self.root / _RECORDS_RESEARCH
 
     def test_dangling_consumed_by_flagged(self):
@@ -636,6 +644,7 @@ class PendingQueryTests(unittest.TestCase):
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         self.rroot = self.root / _RECORDS_RESEARCH
         # UNRUN: bare NN=00 prompt.
         _write(
@@ -1153,6 +1162,7 @@ class StatusTierMismatchTests(unittest.TestCase):
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         _stamp_schema_v2(self.root)
         self.rroot = self.root / _RECORDS_RESEARCH
         self.rroot.mkdir(parents=True, exist_ok=True)

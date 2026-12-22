@@ -33,6 +33,7 @@ Restored under backlog 22xem-raq70 and findings 73zom-mat56 from revision 19313e
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -81,64 +82,67 @@ def _child_ipd(e_deps):
 
 
 def _approved_manifest(ownership=None):
-    root = Path(tempfile.mkdtemp())
-    plans = root / ".aw" / "records" / "plans"
-    pending = plans / "pending"
-    pending.mkdir(parents=True, exist_ok=True)
-    # orchestrator with child table: order 2 depends on 1
-    orch = (
-        "## Child IPDs, sequence, and dependencies\n\n"
-        "| Order | File | Purpose | Depends on |\n"
-        "| --- | --- | --- | --- |\n"
-        "| 01 | `a.ipd.md` | p | none |\n"
-        "| 02 | `b.ipd.md` | p | 01 |\n\n"
-        "## Goal\n\nx\n"
-    )
-    approval = '2026-08-24, human ("approved. go."): status set to approved'
-    rb = RecordBuilder(root)
-    rb.materialize(
-        "ipd",
-        id6="orc000",
-        destination="plans/pending/orc.ipd.md",
-        fields={
-            "status": "approved",
-            "plan_role": "orchestrator",
-            "title": "x",
-            "author": "tester",
-            "set": "s",
-            "order": 0,
-            "scope_paths": "grandfathered",
-            "item_dependencies": "none",
-            "priority": "medium",
-            "work_kind": "chore",
-            "approval": approval,
-            "highest_e_allocated": "01",
-        },
-        body="# IPD: x\n\n" + orch,
-    )
-    for fname, pid, order in (("a.ipd.md", "aaaaaa", 1), ("b.ipd.md", "bbbbbb", 2)):
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        plans = root / ".aw" / "records" / "plans"
+        pending = plans / "pending"
+        pending.mkdir(parents=True, exist_ok=True)
+        # orchestrator with child table: order 2 depends on 1
+        orch = (
+            "## Child IPDs, sequence, and dependencies\n\n"
+            "| Order | File | Purpose | Depends on |\n"
+            "| --- | --- | --- | --- |\n"
+            "| 01 | `a.ipd.md` | p | none |\n"
+            "| 02 | `b.ipd.md` | p | 01 |\n\n"
+            "## Goal\n\nx\n"
+        )
+        approval = '2026-08-24, human ("approved. go."): status set to approved'
+        rb = RecordBuilder(root)
         rb.materialize(
             "ipd",
-            id6=pid,
-            destination=f"plans/pending/{fname}",
+            id6="orc000",
+            destination="plans/pending/orc.ipd.md",
             fields={
                 "status": "approved",
-                "plan_role": "child",
+                "plan_role": "orchestrator",
                 "title": "x",
                 "author": "tester",
                 "set": "s",
-                "order": order,
+                "order": 0,
                 "scope_paths": "grandfathered",
                 "item_dependencies": "none",
                 "priority": "medium",
                 "work_kind": "chore",
                 "approval": approval,
-                "highest_e_allocated": "02",
+                "highest_e_allocated": "01",
             },
-            body="# IPD: x\n\n" + _child_ipd({"E-01": [], "E-02": []}),
+            body="# IPD: x\n\n" + orch,
         )
-    inv = SP.resolve_set(plans, "s")
-    return SP.compile_manifest(inv, plans, base_head="deadbeef", ownership=ownership)
+        for fname, pid, order in (("a.ipd.md", "aaaaaa", 1), ("b.ipd.md", "bbbbbb", 2)):
+            rb.materialize(
+                "ipd",
+                id6=pid,
+                destination=f"plans/pending/{fname}",
+                fields={
+                    "status": "approved",
+                    "plan_role": "child",
+                    "title": "x",
+                    "author": "tester",
+                    "set": "s",
+                    "order": order,
+                    "scope_paths": "grandfathered",
+                    "item_dependencies": "none",
+                    "priority": "medium",
+                    "work_kind": "chore",
+                    "approval": approval,
+                    "highest_e_allocated": "02",
+                },
+                body="# IPD: x\n\n" + _child_ipd({"E-01": [], "E-02": []}),
+            )
+        inv = SP.resolve_set(plans, "s")
+        return SP.compile_manifest(
+            inv, plans, base_head="deadbeef", ownership=ownership
+        )
 
 
 ALL_NODES = ("aaaaaa:E-01", "aaaaaa:E-02", "bbbbbb:E-01", "bbbbbb:E-02")
@@ -567,6 +571,7 @@ class WorktreeLeaseV02(unittest.TestCase):
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
         subprocess.run(
             ["git", "-C", str(self.root), "config", "user.email", "t@t"], check=True
@@ -1308,35 +1313,38 @@ class LifecycleV03(unittest.TestCase):
         # Build a minimal engine with an interrupted (running, no terminal attempt) step.
         from agent_workflows import run_engine, run_ledger_store, run_recovery
 
-        root = Path(tempfile.mkdtemp())
-        ledger_path = root / "ledger.jsonl"
-        store = run_ledger_store.RunLedgerStore(ledger_path)
-        workflow = {
-            "workflow_id": "wf",
-            "steps": [{"id": "S-01", "action": "do", "depends_on": [], "gates": []}],
-        }
-        engine = run_engine.RunEngine(
-            workflow, store, run_id="run-abcdef01", actor="runtime"
-        )
-        store.append(
-            {
-                "schema_version": 2,
-                "kind": "run",
-                "run_id": "run-abcdef01",
-                "actor": "runtime",
-                "timestamp": "2026-08-24T00:00:00Z",
-                "parent": "",
-                "workflow_digest": "a" * 64,
-                "requirement_digest": "b" * 64,
-                "repo": "r",
-                "head": "h",
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            ledger_path = root / "ledger.jsonl"
+            store = run_ledger_store.RunLedgerStore(ledger_path)
+            workflow = {
+                "workflow_id": "wf",
+                "steps": [
+                    {"id": "S-01", "action": "do", "depends_on": [], "gates": []}
+                ],
             }
-        )
-        engine.release_step("S-01")
-        engine.start_step("S-01")  # running, no attempt -> unknown outcome
-        ok, report = LC.resume_or_report(engine)
-        self.assertFalse(ok)
-        self.assertIsInstance(report, run_recovery.UnknownOutcomeError)
+            engine = run_engine.RunEngine(
+                workflow, store, run_id="run-abcdef01", actor="runtime"
+            )
+            store.append(
+                {
+                    "schema_version": 2,
+                    "kind": "run",
+                    "run_id": "run-abcdef01",
+                    "actor": "runtime",
+                    "timestamp": "2026-08-24T00:00:00Z",
+                    "parent": "",
+                    "workflow_digest": "a" * 64,
+                    "requirement_digest": "b" * 64,
+                    "repo": "r",
+                    "head": "h",
+                }
+            )
+            engine.release_step("S-01")
+            engine.start_step("S-01")  # running, no attempt -> unknown outcome
+            ok, report = LC.resume_or_report(engine)
+            self.assertFalse(ok)
+            self.assertIsInstance(report, run_recovery.UnknownOutcomeError)
 
 
 if __name__ == "__main__":

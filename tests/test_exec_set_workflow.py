@@ -67,83 +67,87 @@ class ExecSetCliSurfaceV02(unittest.TestCase):
         set_records.write_local_projections(root, "exec-set", "run-abcdef01", recs)
 
     def test_run_decisions_dispatches_and_reads_projection(self):
-        root = Path(tempfile.mkdtemp())
-        self._projection(
-            root,
-            [
-                {
-                    "kind": "autonomous_decision",
-                    "decision_id": "D1",
-                    "selected_option": "x",
-                    "confidence": "high",
-                    "consultation_preferred": True,
-                    "reversible": True,
-                    "prev": "",
-                    "timestamp": "2026-08-24T00:00:00Z",
-                    "actor": "coordinator",
-                }
-            ],
-        )
-        ns = argparse.Namespace(
-            run_command="decisions",
-            target="run-abcdef01",
-            dir=str(root),
-            workflow="exec-set",
-            agent=False,
-            json=False,
-        )
-        self.assertEqual(run_cli.run_cli(ns), 0)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            self._projection(
+                root,
+                [
+                    {
+                        "kind": "autonomous_decision",
+                        "decision_id": "D1",
+                        "selected_option": "x",
+                        "confidence": "high",
+                        "consultation_preferred": True,
+                        "reversible": True,
+                        "prev": "",
+                        "timestamp": "2026-08-24T00:00:00Z",
+                        "actor": "coordinator",
+                    }
+                ],
+            )
+            ns = argparse.Namespace(
+                run_command="decisions",
+                target="run-abcdef01",
+                dir=str(root),
+                workflow="exec-set",
+                agent=False,
+                json=False,
+            )
+            self.assertEqual(run_cli.run_cli(ns), 0)
 
     def test_run_questions_dispatches(self):
-        root = Path(tempfile.mkdtemp())
-        self._projection(
-            root,
-            [
-                {
-                    "kind": "question_raised",
-                    "question_id": "Q1",
-                    "context": "ambiguous",
-                    "affected_nodes": ["a:E-01"],
-                    "timestamp": "2026-08-24T00:00:00Z",
-                    "actor": "coordinator",
-                }
-            ],
-        )
-        ns = argparse.Namespace(
-            run_command="questions",
-            target="run-abcdef01",
-            dir=str(root),
-            workflow="exec-set",
-            agent=False,
-            json=False,
-        )
-        self.assertEqual(run_cli.run_cli(ns), 0)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            self._projection(
+                root,
+                [
+                    {
+                        "kind": "question_raised",
+                        "question_id": "Q1",
+                        "context": "ambiguous",
+                        "affected_nodes": ["a:E-01"],
+                        "timestamp": "2026-08-24T00:00:00Z",
+                        "actor": "coordinator",
+                    }
+                ],
+            )
+            ns = argparse.Namespace(
+                run_command="questions",
+                target="run-abcdef01",
+                dir=str(root),
+                workflow="exec-set",
+                agent=False,
+                json=False,
+            )
+            self.assertEqual(run_cli.run_cli(ns), 0)
 
     def test_run_decisions_missing_projection_exit2(self):
-        root = Path(tempfile.mkdtemp())
-        ns = argparse.Namespace(
-            run_command="decisions",
-            target="run-nope",
-            dir=str(root),
-            workflow="exec-set",
-            agent=False,
-            json=False,
-        )
-        self.assertEqual(run_cli.run_cli(ns), 2)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            ns = argparse.Namespace(
+                run_command="decisions",
+                target="run-nope",
+                dir=str(root),
+                workflow="exec-set",
+                agent=False,
+                json=False,
+            )
+            self.assertEqual(run_cli.run_cli(ns), 2)
 
     def test_execute_set_resume_flag_exists(self):
         # The parser must accept --resume (advertised in the help); a missing ledger is exit 2.
         from agent_workflows import ipd_set_plan
 
-        root = Path(tempfile.mkdtemp())
-        ns = argparse.Namespace(
-            set_id="execset",
-            plan_only=False,
-            resume_run_id="run-nope",
-            dir=str(root),
-            agent=False,
-        )
-        self.assertEqual(ipd_set_plan.run_execute_set(ns), 2)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            ns = argparse.Namespace(
+                set_id="execset",
+                plan_only=False,
+                resume_run_id="run-nope",
+                dir=str(root),
+                agent=False,
+            )
+            self.assertEqual(ipd_set_plan.run_execute_set(ns), 2)
 
 
 class ExecSetPackagingV03(unittest.TestCase):

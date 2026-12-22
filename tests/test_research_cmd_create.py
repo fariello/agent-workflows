@@ -9,6 +9,7 @@ rejection via the contract's suggestion API.
 from __future__ import annotations
 
 import argparse
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -24,6 +25,7 @@ from tests.record_builder import assert_field
 class NewPlanTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         self.research = self.root / ".aw" / "records" / "research"
         self.research.mkdir(parents=True)
 
@@ -120,6 +122,7 @@ class NewPlanTests(unittest.TestCase):
 class WriteSafetyTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         self.research = self.root / ".aw" / "records" / "research"
         self.research.mkdir(parents=True)
 
@@ -161,6 +164,7 @@ class WriteSafetyTests(unittest.TestCase):
 class ComparisonTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         self.research = self.root / ".aw" / "records" / "research"
         self.research.mkdir(parents=True)
 
@@ -397,6 +401,7 @@ class SetOutcomeTests(unittest.TestCase):
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         self.research = self.root / ".aw" / "records" / "research"
         self.research.mkdir(parents=True)
         files, err = C.plan_new(
@@ -526,19 +531,20 @@ class SetOutcomeTests(unittest.TestCase):
         of the short-vs-long mismatch, so this reproduces on every host that allows symlinks."""
         import os
 
-        alias = Path(tempfile.mkdtemp()) / "alias"
-        try:
-            os.symlink(self.root, alias, target_is_directory=True)
-        except (OSError, NotImplementedError):
-            self.skipTest(
-                "symlinks unavailable (unprivileged Windows); CI covers it natively"
+        with tempfile.TemporaryDirectory() as td:
+            alias = Path(td) / "alias"
+            try:
+                os.symlink(self.root, alias, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest(
+                    "symlinks unavailable (unprivileged Windows); CI covers it natively"
+                )
+            args = argparse.Namespace(
+                id=self.id6, to="adopted", consumed_by=None, dir=str(alias), apply=True
             )
-        args = argparse.Namespace(
-            id=self.id6, to="adopted", consumed_by=None, dir=str(alias), apply=True
-        )
-        rc = C.run_set_outcome(args)
-        self.assertEqual(rc, 0)
-        assert_field(self.doc, "outcome", "adopted")
+            rc = C.run_set_outcome(args)
+            self.assertEqual(rc, 0)
+            assert_field(self.doc, "outcome", "adopted")
 
 
 if __name__ == "__main__":

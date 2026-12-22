@@ -9,6 +9,7 @@ No INDEX file is written or read: the SQLite metadata cache replaced them (spec 
 
 from __future__ import annotations
 
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -67,6 +68,7 @@ def _plan(
 class ScanTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         chain.write_metadata_schema(self.root, 2)
         self.pdir = self.root / ".aw" / "records" / "plans"
         _plan(
@@ -122,6 +124,7 @@ class ScanTests(unittest.TestCase):
 class FindTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         chain.write_metadata_schema(self.root, 2)
         self.pdir = self.root / ".aw" / "records" / "plans"
         _plan(
@@ -159,6 +162,7 @@ class FindTests(unittest.TestCase):
 class CheckDriftTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         chain.write_metadata_schema(self.root, 2)
         self.pdir = self.root / ".aw" / "records" / "plans"
         _plan(

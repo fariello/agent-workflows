@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -67,6 +68,7 @@ def _write_doc(
 class TransitionTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         _init_git(self.root)
         self.rroot = self.root / ".aw" / "records" / "research"
         _write_doc(
@@ -103,6 +105,7 @@ class TransitionTests(unittest.TestCase):
 class TargetedArchiveTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         _init_git(self.root)
         self.rroot = self.root / ".aw" / "records" / "research"
         _write_doc(
@@ -182,6 +185,7 @@ class TargetedArchiveTests(unittest.TestCase):
 class SweepTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         _init_git(self.root)
         self.rroot = self.root / ".aw" / "records" / "research"
         # Aged + uncited (should be a candidate).
@@ -315,6 +319,7 @@ class SweepTests(unittest.TestCase):
 class MiscategorizedTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         _init_git(self.root)
         self.rroot = self.root / ".aw" / "records" / "research"
 
@@ -357,6 +362,7 @@ class MiscategorizedTests(unittest.TestCase):
 class IndexRefreshTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         _init_git(self.root)
         self.rroot = self.root / ".aw" / "records" / "research"
         _write_doc(
@@ -425,6 +431,7 @@ class SuggestTriageTests(unittest.TestCase):
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         _init_git(self.root)
         self.rroot = self.root / ".aw" / "records" / "research"
         # RUN prompt-set whose intake report is cited by an EXECUTED plan -> reference.
@@ -672,88 +679,93 @@ class GuardTests(unittest.TestCase):
         """E-10(a): Legacy layout .agents/docs/research is known to selectors.record_dirs and targeted archive works."""
         import json
 
-        root = Path(tempfile.mkdtemp())
-        _init_git(root)
-        cfg = root / ".aw" / "config"
-        cfg.mkdir(parents=True, exist_ok=True)
-        (cfg / "project.json").write_text('{"metadata_schema": 2}\n', encoding="utf-8")
-        rroot = root / R.RESEARCH_ROOT
-        rroot.mkdir(parents=True, exist_ok=True)
-        meta_records = root / ".aw" / "records"
-        for order, id6, slug in ((0, "leg001", "doc1"), (1, "leg002", "doc2")):
-            doc = _write_doc(
-                root,
-                set_id="legset",
-                order=order,
-                id6=id6,
-                slug=slug,
-                status="active",
-                created="20260701",
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _init_git(root)
+            cfg = root / ".aw" / "config"
+            cfg.mkdir(parents=True, exist_ok=True)
+            (cfg / "project.json").write_text(
+                '{"metadata_schema": 2}\n', encoding="utf-8"
             )
-            dest = rroot / doc.name
-            doc.rename(dest)
-            lp = meta_records / "meta" / f"{id6}.jsonl"
-            ev = json.loads(lp.read_text(encoding="utf-8").splitlines()[0])
-            ev["path"] = _meta.stored_path(dest, meta_records, root)
-            lp.write_text(json.dumps(ev) + "\n", encoding="utf-8")
-        (meta_records / "research").rmdir()
-        dirs = selectors.record_dirs(root, "research")
-        self.assertIn(rroot.resolve(), [d.resolve() for d in dirs])
+            rroot = root / R.RESEARCH_ROOT
+            rroot.mkdir(parents=True, exist_ok=True)
+            meta_records = root / ".aw" / "records"
+            for order, id6, slug in ((0, "leg001", "doc1"), (1, "leg002", "doc2")):
+                doc = _write_doc(
+                    root,
+                    set_id="legset",
+                    order=order,
+                    id6=id6,
+                    slug=slug,
+                    status="active",
+                    created="20260701",
+                )
+                dest = rroot / doc.name
+                doc.rename(dest)
+                lp = meta_records / "meta" / f"{id6}.jsonl"
+                ev = json.loads(lp.read_text(encoding="utf-8").splitlines()[0])
+                ev["path"] = _meta.stored_path(dest, meta_records, root)
+                lp.write_text(json.dumps(ev) + "\n", encoding="utf-8")
+            (meta_records / "research").rmdir()
+            dirs = selectors.record_dirs(root, "research")
+            self.assertIn(rroot.resolve(), [d.resolve() for d in dirs])
 
-        # targeted archive by id6
-        args1 = argparse.Namespace(
-            target="leg001", dir=str(root), apply=True, force=False, keep=None
-        )
-        rc1 = A.run_archive(args1)
-        self.assertEqual(rc1, 0)
-        archived1 = list((rroot / R.ARCHIVE_DIR).rglob("*leg001*.md"))
-        self.assertEqual(len(archived1), 1)
+            # targeted archive by id6
+            args1 = argparse.Namespace(
+                target="leg001", dir=str(root), apply=True, force=False, keep=None
+            )
+            rc1 = A.run_archive(args1)
+            self.assertEqual(rc1, 0)
+            archived1 = list((rroot / R.ARCHIVE_DIR).rglob("*leg001*.md"))
+            self.assertEqual(len(archived1), 1)
 
-        # targeted archive by setid
-        args2 = argparse.Namespace(
-            target="legset", dir=str(root), apply=True, force=False, keep=None
-        )
-        rc2 = A.run_archive(args2)
-        self.assertEqual(rc2, 0)
-        archived2 = list((rroot / R.ARCHIVE_DIR).rglob("*leg002*.md"))
-        self.assertEqual(len(archived2), 1)
+            # targeted archive by setid
+            args2 = argparse.Namespace(
+                target="legset", dir=str(root), apply=True, force=False, keep=None
+            )
+            rc2 = A.run_archive(args2)
+            self.assertEqual(rc2, 0)
+            archived2 = list((rroot / R.ARCHIVE_DIR).rglob("*leg002*.md"))
+            self.assertEqual(len(archived2), 1)
 
     def test_confinement_guard(self):
         """E-10(b): Non-research path (e.g. README.md) is refused and planners do not raise or rewrite."""
-        root = Path(tempfile.mkdtemp())
-        _init_git(root)
-        rroot = root / ".aw" / "records" / "research"
-        readme = root / "README.md"
-        readme.write_text("# Repo Readme\n", encoding="utf-8")
-        _write_doc(
-            root,
-            set_id="confset",
-            order=0,
-            id6="cnf001",
-            slug="doc",
-            status="active",
-            created="20260701",
-        )
-        paths, err = A._resolve_research_for_mutation(root, rroot, "README.md")
-        self.assertEqual(paths, [])
-        self.assertIsNotNone(err)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _init_git(root)
+            rroot = root / ".aw" / "records" / "research"
+            readme = root / "README.md"
+            readme.write_text("# Repo Readme\n", encoding="utf-8")
+            _write_doc(
+                root,
+                set_id="confset",
+                order=0,
+                id6="cnf001",
+                slug="doc",
+                status="active",
+                created="20260701",
+            )
+            paths, err = A._resolve_research_for_mutation(root, rroot, "README.md")
+            self.assertEqual(paths, [])
+            self.assertIsNotNone(err)
 
-        plan, err_mv = RF.plan_mv(rroot, "README.md", repo_root=root)
-        self.assertIsNone(plan)
-        self.assertIsNotNone(err_mv)
+            plan, err_mv = RF.plan_mv(rroot, "README.md", repo_root=root)
+            self.assertIsNone(plan)
+            self.assertIsNotNone(err_mv)
 
-        target, text, err_cmd = C.plan_set_outcome(
-            rroot, "README.md", "adopted", None, repo_root=root
-        )
-        self.assertIsNone(target)
-        self.assertIsNone(text)
-        self.assertIsNotNone(err_cmd)
-        self.assertEqual(readme.read_text(encoding="utf-8"), "# Repo Readme\n")
+            target, text, err_cmd = C.plan_set_outcome(
+                rroot, "README.md", "adopted", None, repo_root=root
+            )
+            self.assertIsNone(target)
+            self.assertIsNone(text)
+            self.assertIsNotNone(err_cmd)
+            self.assertEqual(readme.read_text(encoding="utf-8"), "# Repo Readme\n")
 
 
 class BehavioralParityAndRefusalTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         _init_git(self.root)
         self.rroot = self.root / ".aw" / "records" / "research"
         self.a1 = _write_doc(

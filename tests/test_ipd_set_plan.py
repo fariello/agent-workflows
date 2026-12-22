@@ -7,6 +7,7 @@ byte-stability). No worker is ever launched; the compiler is a pure function of 
 
 from __future__ import annotations
 
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -131,6 +132,7 @@ def _mk_set(root: Path, *, statuses=None, with_table=True, cross=None):
 class ResolveSetV01(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
 
     def test_inventory_every_child_and_leaf_once(self):
         plans_dir = _mk_set(self.root)
@@ -248,6 +250,7 @@ class ResolveSetV01(unittest.TestCase):
 class CompileManifestV02(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         self.plans_dir = _mk_set(self.root)
         self.inv = sp.resolve_set(self.plans_dir, "s")
 
@@ -323,37 +326,42 @@ class CompileManifestV02(unittest.TestCase):
 
     def test_high_confidence_read_only_can_be_parallel(self):
         # Build a set with all-independent read-only high-confidence nodes -> parallel_read_only.
-        root2 = Path(tempfile.mkdtemp())
-        plans_dir = root2 / ".aw" / "records" / "plans"
-        RecordBuilder(root2).plan(
-            id6="aaaaaa",
-            kind="child",
-            title="x",
-            when="2026-08-23",
-            set="t",
-            order=1,
-            slug="a",
-            status="approved",
-            scope_paths="grandfathered",
-            approval=_APPROVAL,
-            body=_child_ipd(e_deps={"E-01": [], "E-02": [], "E-03": []}),
-            disposition="pending",
-        )
-        inv = sp.resolve_set(plans_dir, "t")
-        ownership = {
-            f"aaaaaa:{e}": {"confidence": "declared"} for e in ("E-01", "E-02", "E-03")
-        }
-        # No table -> legacy inference makes a serial chain; override cross by using a single child
-        # whose leaves are independent. But legacy inference chains children, not leaves; single
-        # child so no cross edges. Intra deps are none. All read-only + high confidence.
-        m = sp.compile_manifest(inv, plans_dir, base_head="x", ownership=ownership)
-        self.assertEqual(m.eligibility.execution_mode, iso.EXEC_MODE_PARALLEL_READ_ONLY)
-        self.assertTrue(m.eligibility.is_eligible_parallel)
+        with tempfile.TemporaryDirectory() as td:
+            root2 = Path(td)
+            plans_dir = root2 / ".aw" / "records" / "plans"
+            RecordBuilder(root2).plan(
+                id6="aaaaaa",
+                kind="child",
+                title="x",
+                when="2026-08-23",
+                set="t",
+                order=1,
+                slug="a",
+                status="approved",
+                scope_paths="grandfathered",
+                approval=_APPROVAL,
+                body=_child_ipd(e_deps={"E-01": [], "E-02": [], "E-03": []}),
+                disposition="pending",
+            )
+            inv = sp.resolve_set(plans_dir, "t")
+            ownership = {
+                f"aaaaaa:{e}": {"confidence": "declared"}
+                for e in ("E-01", "E-02", "E-03")
+            }
+            # No table -> legacy inference makes a serial chain; override cross by using a single child
+            # whose leaves are independent. But legacy inference chains children, not leaves; single
+            # child so no cross edges. Intra deps are none. All read-only + high confidence.
+            m = sp.compile_manifest(inv, plans_dir, base_head="x", ownership=ownership)
+            self.assertEqual(
+                m.eligibility.execution_mode, iso.EXEC_MODE_PARALLEL_READ_ONLY
+            )
+            self.assertTrue(m.eligibility.is_eligible_parallel)
 
 
 class PlanOnlyV03(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
         self.plans_dir = _mk_set(self.root)
         self.inv = sp.resolve_set(self.plans_dir, "s")
 
