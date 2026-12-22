@@ -1,6 +1,6 @@
 ---
 id: 66jop-cek67
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/66jop-cek67.jsonl; use `aw show 66jop-cek67`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add guaranteed teardown to dependency, check-engine, and IPD tests
