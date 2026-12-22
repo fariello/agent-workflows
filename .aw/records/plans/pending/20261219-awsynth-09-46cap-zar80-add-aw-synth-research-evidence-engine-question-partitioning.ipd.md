@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Partitioning, claims/sources ledgers, and origin corroboration
 
-- [ ] E-01 Create `agent_workflows/synth_research.py` with question partitioning, claims/sources validation, `after-as-of` tagging, origin-based corroboration, and atomic `<C>/claims.json` persistence (`37jip-mej96 R-110`, `37jip-mej96 R-111`, `37jip-mej96 R-112`, `37jip-mej96 R-113`).
+- [x] E-01 Create `agent_workflows/synth_research.py` with question partitioning, claims/sources validation, `after-as-of` tagging, origin-based corroboration, and atomic `<C>/claims.json` persistence (`37jip-mej96 R-110`, `37jip-mej96 R-111`, `37jip-mej96 R-112`, `37jip-mej96 R-113`).
   1. Implement `partition_questions(obligations, participants, mode)` and single-source matrix validation (`R-111`): validate non-empty `obligations`, non-empty `participants`, and `mode in ("same", "split")` (refusing invalid inputs with a clear error). Under `--partition same`, assign every question to every participant; under `--partition split`, assign each question to one participant round-robin in roster order (`participants[i % len(participants)]`), leaving extra participants with empty assignments when `len(participants) > len(obligations)`. Mark every question answered by only one participant (including `--partition split`, 1-participant `same`, or reduced-participation single-survivor questions) `single-source` in the matrix, and provide a deterministic matrix validator that rejects any synthesis row reporting agreement or consensus for a `single-source` question.
   2. Validate each research candidate's `claims` and `sources` lists (`R-112`, `R-110`), failing invalid payloads as `malformed` with explicit field diagnostics:
      - Each claim requires a unique non-empty `id`, non-empty `text`, `type` in `("fact", "inference", "recommendation")`, non-empty `sources` list where every source ID resolves to the candidate's `sources` list, per-source `quotes` mapping covering every referenced source ID with a non-empty verbatim quote (and no unreferenced source IDs), `confidence` in `("low", "medium", "high")` with non-empty `basis`, and `impact` in `("high", "normal")`.
@@ -29,11 +29,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Count corroboration strictly as the number of distinct canonical `origin` values among `verified` supporting sources, never counting repetition across candidates, contradicting sources, or `unsupported`/`inaccessible`/`not-checked` sources.
   - Depends on: none
   - Expected outcome: `agent_workflows/synth_research.py` partitions research questions, rejects agreement on `single-source` questions, validates candidate claims, sources, and locators, tags `after-as-of` sources without dropping them, deduplicates corroboration by distinct verified primary origins, and writes `<C>/claims.json` atomically.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Citation checks and deterministic confidence caps
 
-- [ ] E-02 Add citation-check selection, verdict validation, and deterministic confidence-cap rules (`R-114` through `R-114f`) to `agent_workflows/synth_research.py` (`37jip-mej96 R-114`, `37jip-mej96 R-114a`, `37jip-mej96 R-114b`, `37jip-mej96 R-114c`, `37jip-mej96 R-114d`, `37jip-mej96 R-114e`, `37jip-mej96 R-114f`).
+- [x] E-02 Add citation-check selection, verdict validation, and deterministic confidence-cap rules (`R-114` through `R-114f`) to `agent_workflows/synth_research.py` (`37jip-mej96 R-114`, `37jip-mej96 R-114a`, `37jip-mej96 R-114b`, `37jip-mej96 R-114c`, `37jip-mej96 R-114d`, `37jip-mej96 R-114e`, `37jip-mej96 R-114f`).
   1. Select sources for `verify`-role citation checks (`citation_verdicts` in `80kev-sec91`) and validate incoming verdicts against the closed enum `{"verified", "unsupported", "inaccessible", "not-checked"}` (failing unknown verdict strings as `malformed`): in `quick` mode select claims marked `impact == "high"` by any participant; in `thorough` mode select every claim given `confidence` in `("medium", "high")` by any candidate. Default every source on unselected claims and every URL source when the `verify` Agent Coding Environment (ACE) lacks web access to `not-checked` (specification `37jip-mej96` Section 7.5). Support pre-reconciliation citation checks and (for `N >= 2`) post-reconciliation merged-ledger citation checks, capturing `last_checked_snapshot` immediately after the final citation check before `synth-refine`.
   2. Implement `enforce_confidence_caps(claims_ledger, citation_verdicts, candidate_max_confidence, last_checked_snapshot)`:
      - `R-114a`: cap any claim with zero `verified` supporting sources at `low`;
@@ -48,11 +48,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - `R-114f`: return every claim capped under `R-114e` (including claims whose confidence was raised or whose text/sources changed after the last citation check and claims tagged `introduced-by: synthesis`) for inclusion under `## Contradictions and open evidence`, adding zero extra citation dispatches.
   - Depends on: E-01
   - Expected outcome: Citation selection, closed-enum verdict validation, confidence caps, contradiction detection, and post-citation-check `synth-refine` downgrades execute deterministically and idempotently with zero extra dispatches.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Research report structure, completeness, and working `findings` record
 
-- [ ] E-03 Add research report structure checks, inconclusive-answer completeness rules, and `findings` working-document staging helpers to `agent_workflows/synth_research.py` (`37jip-mej96 R-74`, `37jip-mej96 R-97`, `37jip-mej96 R-115`, `37jip-mej96 R-117a`, `37jip-mej96 R-118`).
+- [x] E-03 Add research report structure checks, inconclusive-answer completeness rules, and `findings` working-document staging helpers to `agent_workflows/synth_research.py` (`37jip-mej96 R-74`, `37jip-mej96 R-97`, `37jip-mej96 R-115`, `37jip-mej96 R-117a`, `37jip-mej96 R-118`).
   1. Validate final research report structure (`R-115`): verify separate sections for facts, inferences, and recommendations; require a `## Contradictions and open evidence` section (allowing `"none"` strictly when there are zero `R-114b` contradictions and zero `R-114e` capped claims, and failing `"none"` or blank text when any contradiction or capped claim exists); and verify explicit listing (by source ID or locator / claim ID) of every `inaccessible`, `unsupported`, and `not-checked` source plus every `R-114e` capped claim.
   2. Implement question-completeness checking (`R-117a`): compare the full frozen brief question list (`B-1..B-n`) against the questions investigated by surviving participants, accepting an inconclusive answer stating that a question cannot be decided as complete for `R-117` only when backed by at least one `verified` cited supporting source, rejecting an unsupported inconclusive answer with zero `verified` sources, and flagging any brief question that no surviving participant investigated (including dropped `--partition split` assignments) as unanswered (signaling a `finalized-with-limitations` condition to sibling `95wan-xax29`).
   3. Implement research working-document creation (`R-118`, `R-74`, `R-97`) by delegating to `agent_workflows/synth_state.py::publish_research_record` (from transitive prerequisite `38cay-zon70`, which wraps `agent_workflows/research_cmd.py::plan_new`, `_write_planned_research_file`, cross-tree `NN`/Set-date allocation, `artifact_allocation_lock`, `leak_sanitizer.scan_text`, Section 6.10 Metadata Store fields, and `<C>/revisions/<id6>-r00.md` archival):
@@ -61,11 +61,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - keep the tracked `.findings.md` file front-matter-only at status `active` while staging its live body atomically in `<C>/working.md` until finalize or cancel so `agent_workflows/research_index.py::derive_pipeline_positions` reports `partial` while the run is live.
   - Depends on: E-02
   - Expected outcome: Research runs maintain a live `findings` record via `synth_state.publish_research_record` with `<C>/working.md` staging, exact D177 single- vs multi-author facets, separated facts/inferences/recommendations, and verified inconclusive-answer completeness.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Behavioral tests and verification
 
-- [ ] E-04 Add `tests/test_synth_research_evidence.py`, run full verification, and commit path-scoped (`37jip-mej96 R-74`, `37jip-mej96 R-97`, `37jip-mej96 R-110`, `37jip-mej96 R-111`, `37jip-mej96 R-112`, `37jip-mej96 R-113`, `37jip-mej96 R-114`, `37jip-mej96 R-114a`, `37jip-mej96 R-114b`, `37jip-mej96 R-114c`, `37jip-mej96 R-114d`, `37jip-mej96 R-114e`, `37jip-mej96 R-114f`, `37jip-mej96 R-115`, `37jip-mej96 R-117a`, `37jip-mej96 R-118`).
+- [x] E-04 Add `tests/test_synth_research_evidence.py`, run full verification, and commit path-scoped (`37jip-mej96 R-74`, `37jip-mej96 R-97`, `37jip-mej96 R-110`, `37jip-mej96 R-111`, `37jip-mej96 R-112`, `37jip-mej96 R-113`, `37jip-mej96 R-114`, `37jip-mej96 R-114a`, `37jip-mej96 R-114b`, `37jip-mej96 R-114c`, `37jip-mej96 R-114d`, `37jip-mej96 R-114e`, `37jip-mej96 R-114f`, `37jip-mej96 R-115`, `37jip-mej96 R-117a`, `37jip-mej96 R-118`).
   1. Create `tests/test_synth_research_evidence.py` (marked `pytestmark = pytest.mark.core`) proving:
      - `--partition split` with 4 questions over 2 participants assigns 2 questions each, labels every question `single-source`, and rejects any synthesis matrix row claiming agreement on a `single-source` question; `--partition same` assigns all questions to every participant, and invalid mode or empty inputs fail clearly;
      - candidate `claims`/`sources` validation rejects missing fields, dangling source IDs, missing per-source quotes, invalid dates, and unsafe locators (`file://`, `../`, absolute path) as `malformed`, while tagging sources published after `--as-of` as `after-as-of` without dropping them and leaving `"unknown"` publication dates untagged;
@@ -79,7 +79,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   2. Run targeted pytest, `mypy`, bare `python3 -m pytest`, and `aw sanitize --agent`, verify `git diff --cached --name-only`, and commit via `aw commit 46cap-zar80 -- <paths>`.
   - Depends on: E-03
   - Expected outcome: All targeted tests, full test suite, type checks, and leak sanitizer pass cleanly, and one path-scoped commit lands.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -148,25 +148,47 @@ None.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_synth_research_evidence.py` proving: (a) two candidates citing the same primary source via different secondary pages (and a direct primary URL paired with a secondary citation naming that URL as `origin`) count 1 origin while listing both candidates, and three candidates citing the same URL with no `origin` count 1 origin while repo locators canonicalize identically and non-`verified`/contradicting sources never increment corroboration (`37jip-mej96 AC-54`, `37jip-mej96 AC-94`); (b) `--partition split` with 4 questions over 2 participants assigns 2 each, labels every question `single-source`, and rejects matrix agreement on `single-source` questions (`37jip-mej96 AC-57`); and (c) candidate `claims`/`sources` validation rejects missing fields, dangling source IDs, missing quotes, invalid dates, and unsafe locators (`file://`, `../`, absolute paths) as `malformed`, tags `published > as_of` as `after-as-of` without dropping (leaving `"unknown"` untagged), and persists `<C>/claims.json` passing `synth_outcome.validate_companion_files`.
   - Observed evidence:
-  - Result: pending
+    `python3 -m pytest -o addopts="" -v tests/test_synth_research_evidence.py`:
+    `tests/test_synth_research_evidence.py::test_origin_corroboration_canonicalization_and_claims_json_companion_schema PASSED [  9%]`
+    `tests/test_synth_research_evidence.py::test_partition_questions_split_and_same_and_single_source_matrix_validation PASSED [ 27%]`
+    `tests/test_synth_research_evidence.py::test_candidate_claims_sources_validation_and_after_as_of_tagging PASSED [ 54%]`
+    `============================== 11 passed in 1.39s ==============================`
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_synth_research_evidence.py` proving: (a) citation-check selection scopes `quick` to `impact == "high"` and `thorough` to `confidence in ("medium", "high")`, defaults unselected and no-web-access URL sources to `not-checked`, and rejects unknown `citation_verdicts` as `malformed`; (b) a `high` claim with only an `unsupported` source caps at `low` (`37jip-mej96 AC-55`), a `verified` contradicting source enters contradictions, final confidence never exceeds candidate maximum (`37jip-mej96 AC-54`), and `R-114d` finalize re-application is idempotent; and (c) a post-citation-check `synth-refine` revise raising a claim to `high` and adding a new-source claim caps both at `low`, marks the new claim `introduced-by: synthesis`, lists both under `## Contradictions and open evidence`, and runs zero extra dispatches (`37jip-mej96 AC-80`), while text changes mark all sources `not-checked` and source additions preserving an existing `verified` source keep the claim uncapped.
   - Observed evidence:
-  - Result: pending
+    `python3 -m pytest -o addopts="" -v tests/test_synth_research_evidence.py`:
+    `tests/test_synth_research_evidence.py::test_confidence_caps_contradictions_candidate_max_and_idempotency PASSED [ 18%]`
+    `tests/test_synth_research_evidence.py::test_citation_check_selection_verdict_validation_and_web_access_defaults PASSED [ 72%]`
+    `tests/test_synth_research_evidence.py::test_post_citation_check_synth_refine_caps_text_and_source_diffs PASSED [100%]`
+    `============================== 11 passed in 1.39s ==============================`
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste pytest output from `tests/test_synth_research_evidence.py` proving: (a) `R-115` report structure validation accepts separated facts, inferences, and recommendations, `## Contradictions and open evidence` (`"none"` allowed only when contradictions and capped claims are empty), and explicit listing of every `inaccessible`, `unsupported`, and `not-checked` source plus `R-114e` capped claims, rejecting missing sections, false `"none"`, or omitted unverified sources (`37jip-mej96 AC-56` structure limb; finalize promotion/status is proven in `95wan-xax29`); (b) an evidence-backed "cannot be decided" answer with >=1 `verified` source satisfies completeness while an unsupported inconclusive answer or an uninvestigated question yields a limitations verdict (`37jip-mej96 AC-94` completeness limb; `finalized-clean`/`finalized-with-limitations` exit codes are proven in `95wan-xax29`/`43fuv-pec81`); (c) one-participant and single-survivor research `findings` use author D177 facets (known ACE, model-only, or unattributed) and never `.reconciliation.` (`37jip-mej96 AC-56c`); and (d) `findings` creation via `synth_state.publish_research_record` creates the front-matter-only `active` record at synthesize (`N >= 2`) or generate (`N == 1`) with live body staged in `<C>/working.md`, `r00` in `<C>/revisions/`, and `research_index.derive_pipeline_positions` returning `partial` (`37jip-mej96 AC-56d` staging limb; finalize body flush and `reference`/`informational` promotion are proven in `95wan-xax29`).
   - Observed evidence:
-  - Result: pending
+    `python3 -m pytest -o addopts="" -v tests/test_synth_research_evidence.py`:
+    `tests/test_synth_research_evidence.py::test_stage_research_findings_d177_facets_working_md_and_pipeline_positions PASSED [ 36%]`
+    `tests/test_synth_research_evidence.py::test_stage_research_findings_single_survivor_model_only_and_unattributed PASSED [ 45%]`
+    `tests/test_synth_research_evidence.py::test_question_completeness_r117a_verified_inconclusive_and_uninvestigated PASSED [ 63%]`
+    `tests/test_synth_research_evidence.py::test_stage_research_findings_solo_generate_d177_facets PASSED [ 81%]`
+    `tests/test_synth_research_evidence.py::test_research_report_structure_validation_r115 PASSED [ 90%]`
+    `============================== 11 passed in 1.39s ==============================`
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste final summary lines of `python3 -m pytest -o addopts="" -q -n auto tests/test_synth_research_evidence.py`, `python3 -m mypy agent_workflows/synth_research.py`, bare `python3 -m pytest`, `aw sanitize --agent`, and `git diff --cached --name-only` recorded before `aw commit 46cap-zar80`.
   - Observed evidence:
-  - Result: pending
+    - Targeted pytest (`python3 -m pytest -o addopts="" -q -n auto tests/test_synth_research_evidence.py`): `11 passed in 2.55s` (exit 0).
+    - Type check (`python3 -m mypy agent_workflows/synth_research.py`): `Success: no issues found in 1 source file` (exit 0).
+    - Bare core suite (`python3 -m pytest`): `3990 passed, 1 skipped, 7 warnings in 28.41s` (exit 0, within 30.00s budget).
+    - Leak sanitizer (`aw sanitize --agent`): `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12554,"findings":0,"evidence":["leak-scan"],"next":null}`.
+    - Pre-commit index check (`git diff --cached --name-only`): empty prior to path-scoped `aw commit 46cap-zar80 -- agent_workflows/synth_research.py tests/test_synth_research_evidence.py .aw/records/plans/pending/20261219-awsynth-09-46cap-zar80-add-aw-synth-research-evidence-engine-question-partitioning.ipd.md`.
+  - Result: pass
 
 ## Approval and execution gate
 
