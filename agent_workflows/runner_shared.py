@@ -9287,7 +9287,8 @@ def peer_held_prerequisites(
                     if dep not in deps_list:
                         deps_list.append(dep)
 
-        # Filter candidate edges: executed: IPD targets not in our queue, currently unsatisfied
+        # Filter candidate edges: executed: IPD targets not in our queue, currently unsatisfied.
+        # Qualified peer edges and Set targets are external to local peer runs (D2).
         candidate_edges: dict[str, Any] = {}
         for dep in deps_list:
             edge = parse_dependency_token(str(dep))
@@ -9295,6 +9296,8 @@ def peer_held_prerequisites(
                 edge is not None
                 and getattr(edge, "kind", None) == "executed"
                 and getattr(edge, "target_type", None) == "ipd"
+                and getattr(edge, "project", None) is None
+                and not getattr(edge, "is_set_target", False)
             ):
                 target_id6 = str(edge.id6)
                 if target_id6 in queue_id6s:
@@ -21508,7 +21511,12 @@ def validate_manifest(
         unknown = []
         for dep in dependencies:
             edge = parse_dependency_token(dep)
-            if edge.target_type == "ipd" and edge.id6 not in plans:
+            if (
+                edge.target_type == "ipd"
+                and getattr(edge, "project", None) is None
+                and not getattr(edge, "is_set_target", False)
+                and edge.id6 not in plans
+            ):
                 unknown.append(dep)
         if unknown:
             raise DriverError(f"Plan {id6} has unknown dependencies: {unknown}")
@@ -21912,6 +21920,22 @@ RUN_POLICY_FLAGS: tuple = (
             "checklist. It waives no other gate"
         ),
     ),
+    # Set awfed Order 06 (`71nib-dif59`) E-02, backlog `41gun-meg27` D7: run-scoped override for
+    # declared peers that resolve as `unavailable` on this machine, modeled directly on
+    # `--allow-uncovered-orchestrator-work`. Never waives `undeclared-peer` or `ambiguous-peer`.
+    RunPolicyFlag(
+        flag="--allow-unavailable-peers",
+        dest="allow_unavailable_peers",
+        kind="str",
+        implemented=True,
+        owner="runner_shared.edge_satisfied",
+        help=(
+            "Release items whose qualified peer dependencies resolve as unavailable on this "
+            "machine, and RECORD THE SUPPLIED JUSTIFICATION in run state and `aw runs` (D7). "
+            "Takes a non-empty reason string; passing an empty or whitespace-only value fails "
+            "closed before starting. Never waives undeclared-peer or ambiguous-peer errors"
+        ),
+    ),
     # runconcur-01 (`10yan-tas65`) E-04: the integration-serialization ESCAPE HATCH. Spec `76hik-sih74` 2.1 is
     # amended in the SAME change that registers it: the bidirectional test (`tests/test_run_flag_surface.py`)
     # was deleted in `19313eed` and is currently unguarded
@@ -22231,6 +22255,14 @@ def register_run_policy_flags(
             )
         return cleaned
 
+    def _non_empty_unavailable_peers_reason(value: str) -> str:
+        cleaned = str(value).strip()
+        if not cleaned:
+            raise _argparse.ArgumentTypeError(
+                'requires a non-empty justification string (for example: --allow-unavailable-peers "contractor mirror offline")'
+            )
+        return cleaned
+
     skipped = set(skip)
     unknown = skipped - set(RUN_POLICY_FLAGS_BY_DEST)
     if unknown:
@@ -22346,6 +22378,8 @@ def register_run_policy_flags(
                 str_kwargs["type"] = _non_empty_red_ci_reason
             elif row.dest == "allow_failed_checks":
                 str_kwargs["type"] = _non_empty_failed_checks_reason
+            elif row.dest == "allow_unavailable_peers":
+                str_kwargs["type"] = _non_empty_unavailable_peers_reason
             if row.dest == "post_prompt":
                 parser.add_argument(row.flag, "--prompt", **str_kwargs)
             else:
@@ -22354,6 +22388,26 @@ def register_run_policy_flags(
             raise ValueError(
                 f"unknown run policy flag kind {row.kind!r} for {row.flag}"
             )
+
+
+def resolve_allow_unavailable_peers(value: Any) -> str:
+    """Validate ``--allow-unavailable-peers`` (Set awfed Order 06, D7).
+
+    Returns ``""`` when absent (``None`` or a generic ``bool`` placeholder). When supplied
+    as a string, requires a non-empty justification after stripping; empty or whitespace-only
+    values raise ``RunFlagRefusal`` (a ``DriverError`` subclass -> exit 2) before any run
+    directory is created.
+    """
+    if value is None or isinstance(value, bool):
+        return ""
+    cleaned = str(value).strip()
+    if not cleaned:
+        raise RunFlagRefusal(
+            "--allow-unavailable-peers requires a non-empty justification string "
+            '(for example: --allow-unavailable-peers "contractor mirror offline"). '
+            "No work started, and nothing durable was created"
+        )
+    return cleaned
 
 
 def resolve_retry_budget(
@@ -23019,6 +23073,27 @@ def closure_target_admission(
             f"{tok}: already satisfied against current repository state "
             f"(edge_satisfied), so enqueuing {edge.id6} cannot help"
         )
+
+    # Qualified peer edges and Set targets cannot be enqueued as local single-plan items.
+    if getattr(edge, "project", None) is not None or getattr(
+        edge, "is_set_target", False
+    ):
+        from agent_workflows import check_engine as _ce
+        from agent_workflows import ipd_schema as _schema
+
+        eff_edge = edge
+        if getattr(edge, "project", None) is not None:
+            local_proj, _ = _ce._read_local_federation_policy(repo)
+            eff_edge = _schema.normalize_self_qualified(edge, local_proj)
+        if getattr(eff_edge, "project", None) is not None:
+            return "skip", (
+                f"{tok}: peer target in project {eff_edge.project!r} is external to this "
+                "repository and cannot be enqueued locally"
+            )
+        if getattr(eff_edge, "is_set_target", False):
+            return "skip", (
+                f"{tok}: Set target {eff_edge.id6!r} cannot be expanded as a single plan item"
+            )
 
     if edge.target_type != "ipd":
         # NON-PLAN TARGET ADMISSION (spec 76hik-sih74 Section 2.1, plan 41gof-ked97 E-02).
@@ -23803,7 +23878,10 @@ def freeze_run_policy_flags(args: Any, *, repo: Any = None) -> dict:
             # accepted, and "True" answers a question nobody asked. `_supplied` is used so a namespace
             # filled in generically (using a `{dest: False}` placeholder idiom) reads as ABSENT rather
             # than as the literal justification `False`.
-            frozen[row.dest] = str(_supplied(row.dest) or "")
+            if row.dest == "allow_unavailable_peers":
+                frozen[row.dest] = resolve_allow_unavailable_peers(_supplied(row.dest))
+            else:
+                frozen[row.dest] = str(_supplied(row.dest) or "")
         else:
             frozen[row.dest] = bool(getattr(args, row.dest, False) or False)
     if frozen.get("full_auto"):
@@ -25773,6 +25851,8 @@ def apply_run_policy_flags_on_resume(state: dict, args: Any) -> bool:
         value = getattr(args, row.dest, None)
         if value is None:
             continue
+        if row.dest == "allow_unavailable_peers":
+            value = resolve_allow_unavailable_peers(value)
         if options.get(row.dest) != value:
             options[row.dest] = value
             changed = True
@@ -26263,6 +26343,8 @@ RETIRE_REFUSED_UNFINISHED_CHILDREN = "unfinished-children"
 RETIRE_REFUSED_NO_CHILDREN = "no-children"
 RETIRE_REFUSED_UNAUTHORED_CHILD_ROWS = "unauthored-child-rows"
 RETIRE_REFUSED_NO_ORCHESTRATOR = "no-orchestrator"
+RETIRE_REFUSED_PEER_CHILDREN_UNFINISHED = "peer-children-unfinished"
+RETIRE_REFUSED_PEER_UNAVAILABLE = "peer-unavailable"
 
 #: The `## Child IPDs, sequence, and dependencies` heading, taken from the SCHEMA rather than spelled
 #: again here. The heading is schema-enforced (`ipd_schema.H_CHILD_IPDS`) and measured IDENTICAL in
@@ -26991,27 +27073,63 @@ def find_unauthored_child_rows(
     return tuple(unauthored), True
 
 
+def _confirm_required_statuses(orchestrator_text: str) -> dict[tuple[str, str], str]:
+    """Extract required target status per qualified ``(project, id6)`` from ``CONFIRM`` rows."""
+    from agent_workflows import ipd_lint as _lint
+
+    out: dict[tuple[str, str], str] = {}
+    in_fence = False
+    for raw_line in orchestrator_text.splitlines():
+        stripped = raw_line.strip()
+        if stripped.startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        m = _lint._ORCH_ROW_RE.match(stripped)
+        if m is None:
+            continue
+        target = m.group(2).strip()
+        req_status = m.group(3).strip().lower()
+        if "/" in target:
+            proj, cid = target.split("/", 1)
+            out[(proj, cid.lower())] = req_status
+    return out
+
+
+def _peer_child_satisfies_status(peer_art: Any, required_status: str) -> bool:
+    """Return True when ``peer_art`` (read at peer integration ref) satisfies ``required_status``."""
+    req = required_status.strip().lower()
+    bucket = (getattr(peer_art, "bucket", None) or "").strip().lower()
+    status = (getattr(peer_art, "status", None) or "").strip().lower()
+    if req == SET_RETIREMENT_DONE_STATUS:
+        return bucket == SET_RETIREMENT_DONE_STATUS
+    if req in ("superseded", "not-executed"):
+        return bucket == req or status == req
+    return status == req
+
+
 def evaluate_set_retirement(repo: Path, setid: str) -> RetirementDecision:
     """Decide whether `setid`'s orchestrator may be retired, with a TYPED reason for any refusal.
 
-    Eligible ONLY when ALL of the following hold (spec R-1/R-2/R-3):
+    Eligible ONLY when ALL of the following hold (spec R-1/R-2/R-3, backlog `41gun-meg27` D3/D6):
       1. the Set has an orchestrator on disk;
-      2. the Set has at least one child;
-      3. EVERY child's on-disk `Status:` is TERMINAL, i.e. one of `executed`, `superseded` or
-         `not-executed` (still an allowlist, derived from `ipd_schema.TERMINAL` by
-         :func:`set_retirement_terminal_statuses`). WIDENED 2026-09-24 from the single value `executed`
-         (backlog `69sig-vom95`): a deliberately retired child can never run, so requiring it to reach
-         `executed` wedged its Set forever while `AGENTS.md` simultaneously REQUIRED such a plan to be
-         retired as `superseded`. A retired child ENDS its participation; it does not claim the work
-         landed, and a dependency EDGE still refuses it. And
-      4. the orchestrator's child table declares no row that resolves to no plan, and its table was
-         parseable at all.
+      2. the Set has at least one local child OR at least one qualified peer child row declared
+         in its `## Child IPDs` table;
+      3. EVERY local child's on-disk `Status:` is TERMINAL (`executed`, `superseded`, or
+         `not-executed`);
+      4. the orchestrator's child table is parseable and declares no local row that resolves to
+         no plan; and
+      5. EVERY qualified peer child row (`<peer>/<id6>`) is declared in tracked `federation.peers`,
+         resolves read-only via `federation.resolve_peer`, exists in `federation.inventory_peer_at_ref`
+         at the peer's integration ref, and has reached its required status from the matching
+         `CONFIRM <peer>/<id6> REACHED <status>` row (defaulting to `executed`).
 
     Refusals are checked in that order so the reported reason is the most fundamental one, and each
     carries the specifics: unfinished children come back WITH their actual statuses, unauthored rows
-    WITH their literal tokens.
+    WITH their literal tokens, and blocking peer rows WITH their peer status or unavailability reason.
 
-    DECIDES ONLY. It writes nothing, moves nothing, and calls no transition.
+    DECIDES ONLY. It writes nothing, moves nothing, mutates no peer repository, and calls no transition.
     """
 
     membership = read_set_membership(repo, setid)
@@ -27031,7 +27149,29 @@ def evaluate_set_retirement(repo: Path, setid: str) -> RetirementDecision:
             detail=detail,
         )
 
-    if not membership.children:
+    orch_text: str | None = None
+    orch_read_err: OSError | None = None
+    try:
+        orch_text = membership.orchestrator.path.read_text(
+            encoding="utf-8", errors="replace"
+        )
+    except OSError as exc:
+        orch_read_err = exc
+
+    declared_rows: tuple[DeclaredChildRow, ...] = ()
+    declared_parsed = False
+    if orch_text is not None:
+        declared_rows, declared_parsed = parse_declared_child_rows(orch_text)
+    qualified_rows: list[DeclaredChildRow] = []
+    seen_qualified: set[tuple[str, str]] = set()
+    for row in declared_rows:
+        if row.project is not None and row.id6 is not None:
+            qkey = (row.project, row.id6.lower())
+            if qkey not in seen_qualified:
+                seen_qualified.add(qkey)
+                qualified_rows.append(row)
+
+    if not membership.children and not qualified_rows:
         return RetirementDecision(
             eligible=False,
             reason=RETIRE_REFUSED_NO_CHILDREN,
@@ -27064,22 +27204,20 @@ def evaluate_set_retirement(repo: Path, setid: str) -> RetirementDecision:
             ),
         )
 
-    try:
-        orch_text = membership.orchestrator.path.read_text(
-            encoding="utf-8", errors="replace"
-        )
-    except OSError as exc:
+    if orch_text is None:
         return RetirementDecision(
             eligible=False,
             reason=RETIRE_REFUSED_UNAUTHORED_CHILD_ROWS,
             setid=token,
             detail=(
                 f"Set {token!r}: the orchestrator's child table could not be read "
-                f"({exc}), so whether the child set is fully authored is unknown"
+                f"({orch_read_err}), so whether the child set is fully authored is unknown"
             ),
         )
 
-    unauthored, parsed = find_unauthored_child_rows(orch_text, membership, repo=repo)
+    unauthored, parsed = find_unauthored_child_rows(
+        orch_text, membership, repo=repo, ignore_qualified=True
+    )
     if not parsed:
         return RetirementDecision(
             eligible=False,
@@ -27127,6 +27265,141 @@ def evaluate_set_retirement(repo: Path, setid: str) -> RetirementDecision:
             ),
         )
 
+    # Set awfed Order 06 (`71nib-dif59`) E-03, D3/D6: verify every qualified peer child row at
+    # the peer repository's integration ref (strictly read-only, never mutating peers).
+    satisfied_peer_rows: list[tuple[str, str]] = []
+    if qualified_rows:
+        from agent_workflows import check_engine as _ce
+        from agent_workflows import federation as _fed
+        from agent_workflows import project_schema as _ps
+
+        _local_proj, declared_peers = _ce._read_local_federation_policy(repo)
+        confirm_statuses = _confirm_required_statuses(orch_text)
+        peer_cache: dict[str, tuple[Any, Any, str | None]] = {}
+        unavailable_rows: list[tuple[str, str]] = []
+        unauthored_peer_rows: list[str] = []
+        unfinished_peer_rows: list[tuple[str, str]] = []
+
+        for row in qualified_rows:
+            assert row.project is not None and row.id6 is not None
+            qual_label = f"{row.project}/{row.id6}"
+            if (
+                not _ps.validate_federation_name(row.project)
+                or row.project not in declared_peers
+            ):
+                unavailable_rows.append(
+                    (
+                        qual_label,
+                        f"undeclared-peer:{row.project}: not declared in tracked federation.peers",
+                    )
+                )
+                continue
+
+            if row.project not in peer_cache:
+                peer_res = _fed.resolve_peer(repo, row.project)
+                peer_inv: Any = None
+                inv_err: str | None = None
+                if (
+                    peer_res.status == _fed.PEER_STATUS_RESOLVED
+                    and peer_res.peer_root is not None
+                    and peer_res.ref_name
+                    and peer_res.commit_hash
+                ):
+                    try:
+                        peer_inv = _fed.inventory_peer_at_ref(
+                            peer_res.peer_root,
+                            peer_res.ref_name,
+                            records_rel=peer_res.records_rel or ".aw/records",
+                        )
+                    except (ValueError, OSError) as exc:
+                        inv_err = f"peer-ref-error: {exc}"
+                peer_cache[row.project] = (peer_res, peer_inv, inv_err)
+
+            peer_res, peer_inv, inv_err = peer_cache[row.project]
+            if peer_res.status == _fed.PEER_STATUS_AMBIGUOUS:
+                unavailable_rows.append(
+                    (qual_label, peer_res.reason or f"ambiguous-peer:{row.project}")
+                )
+                continue
+            if peer_res.status != _fed.PEER_STATUS_RESOLVED or peer_inv is None:
+                unavailable_rows.append(
+                    (
+                        qual_label,
+                        inv_err or peer_res.reason or f"peer-unavailable:{row.project}",
+                    )
+                )
+                continue
+
+            ref_desc = (
+                f"{peer_res.ref_name} ({peer_res.commit_hash[:12]})"
+                if peer_res.ref_name and peer_res.commit_hash
+                else (peer_res.ref_name or "integration ref")
+            )
+            peer_plans = [
+                a for a in peer_inv.get(row.id6) if a.artifact_type == "plans"
+            ]
+            if not peer_plans:
+                unauthored_peer_rows.append(qual_label)
+                continue
+
+            peer_art = peer_plans[0]
+            required_status = confirm_statuses.get(
+                (row.project, row.id6.lower()), SET_RETIREMENT_DONE_STATUS
+            )
+            if not _peer_child_satisfies_status(peer_art, required_status):
+                p_bucket = (peer_art.bucket or "").strip().lower()
+                p_status = (peer_art.status or "").strip().lower()
+                observed = (
+                    p_bucket
+                    if p_bucket in ("executed", "superseded", "not-executed")
+                    else (p_status or p_bucket or "unknown")
+                )
+                unfinished_peer_rows.append(
+                    (
+                        qual_label,
+                        f"{observed} at {ref_desc}, needs {required_status}",
+                    )
+                )
+                continue
+            satisfied_peer_rows.append((qual_label, required_status))
+
+        if unavailable_rows:
+            listed = ", ".join(f"{label} ({why})" for label, why in unavailable_rows)
+            return RetirementDecision(
+                eligible=False,
+                reason=RETIRE_REFUSED_PEER_UNAVAILABLE,
+                setid=token,
+                unfinished=tuple(unavailable_rows),
+                detail=(
+                    f"Set {token!r}: {len(unavailable_rows)} qualified peer child row(s) "
+                    f"cannot be verified because peer resolution failed: {listed}"
+                ),
+            )
+        if unauthored_peer_rows:
+            return RetirementDecision(
+                eligible=False,
+                reason=RETIRE_REFUSED_UNAUTHORED_CHILD_ROWS,
+                setid=token,
+                unauthored_rows=tuple(unauthored_peer_rows),
+                detail=(
+                    f"Set {token!r}: qualified peer child row(s) "
+                    f"{', '.join(repr(r) for r in unauthored_peer_rows)} resolve to no plan "
+                    "at their peer integration ref"
+                ),
+            )
+        if unfinished_peer_rows:
+            listed = ", ".join(f"{label} ({st})" for label, st in unfinished_peer_rows)
+            return RetirementDecision(
+                eligible=False,
+                reason=RETIRE_REFUSED_PEER_CHILDREN_UNFINISHED,
+                setid=token,
+                unfinished=tuple(unfinished_peer_rows),
+                detail=(
+                    f"Set {token!r}: {len(unfinished_peer_rows)} qualified peer child row(s) "
+                    f"have not reached their required status at the peer integration ref: {listed}"
+                ),
+            )
+
     # backlog `69sig-vom95`: NAME EACH CHILD'S ACTUAL DISPOSITION rather than asserting they all executed.
     # Since a Set may now retire with a `superseded`/`not-executed` child, the old wording would state
     # something FALSE about a retired one, and this string is what a human reads to decide whether a
@@ -27148,12 +27421,18 @@ def evaluate_set_retirement(repo: Path, setid: str) -> RetirementDecision:
             f"{len(retired)} deliberately retired and will never run "
             f"({', '.join(f'{i}: {s}' for i, s in retired)})"
         )
+    if satisfied_peer_rows:
+        parts.append(
+            f"{len(satisfied_peer_rows)} peer child(ren) satisfied "
+            f"({', '.join(f'{label}: {st}' for label, st in satisfied_peer_rows)})"
+        )
+    total_children = len(all_children) + len(satisfied_peer_rows)
     return RetirementDecision(
         eligible=True,
         reason=RETIRE_ELIGIBLE,
         setid=token,
         detail=(
-            f"Set {token!r} is complete on disk: all {len(all_children)} child(ren) are "
+            f"Set {token!r} is complete on disk: all {total_children} child(ren) are "
             f"terminal, {' and '.join(parts)}; and every row of the orchestrator's child table "
             "resolves to a plan"
         ),
@@ -28927,6 +29206,7 @@ def _evaluate_unmet_edge_for_freeze(
     full_auto: bool,
     review_unreviewed_deps: bool,
     allow_waitable_external_deps: bool,
+    allow_unavailable_peers: str | None = None,
 ) -> _UnmetEdgeEval | None:
     """Return an ``_UnmetEdgeEval`` if ``dep`` is not already satisfied, else ``None``."""
     edge = parse_dependency_token(dep)
@@ -28937,13 +29217,57 @@ def _evaluate_unmet_edge_for_freeze(
     state = {
         "repo": repo,
         "queue": queue,
-        "options": {"review_unreviewed_deps": review_unreviewed_deps},
+        "options": {
+            "review_unreviewed_deps": review_unreviewed_deps,
+            "allow_unavailable_peers": allow_unavailable_peers or "",
+        },
     }
     satisfied, edge_reason = edge_satisfied(
         edge, consumer_item, state, dict(queue_by_id)
     )
     if satisfied:
         return None
+
+    eff_edge = edge
+    if getattr(edge, "project", None) is not None:
+        from agent_workflows import check_engine as _ce
+        from agent_workflows import ipd_schema as _schema
+
+        local_proj, _ = _ce._read_local_federation_policy(repo)
+        eff_edge = _schema.normalize_self_qualified(edge, local_proj)
+
+    # Set awfed Order 06 (`71nib-dif59`) E-01: qualified peer edges whose peer is unavailable or
+    # whose peer target is not yet satisfied at the peer ref do NOT abort the whole run at freeze
+    # time (static errors like undeclared-peer/ambiguous-peer/dangling already failed closed in
+    # `enforce_dependency_preflight`); per-item dispatch holds only the affected dependent item
+    # while independent items run and the run-start qualified-dependency report prints (R7.1).
+    if getattr(eff_edge, "project", None) is not None:
+        return None
+
+    # Local Set targets (`executed:set/<setid>`, `exists:set:set/<setid>`): if the target Set
+    # has dispatchable members in the current queue, defer to per-item dispatch; otherwise report
+    # without calling `resolve_plan_path` on a Set ID.
+    if getattr(eff_edge, "is_set_target", False):
+        set_id = str(getattr(eff_edge, "id6", "") or "")
+        has_dispatchable_set_member = any(
+            str(q.get("setid") or "").strip() == set_id and _is_dispatchable_entry(q)
+            for q in queue
+        )
+        if has_dispatchable_set_member:
+            return None
+        return _UnmetEdgeEval(
+            edge=eff_edge,
+            edge_tok=str(getattr(eff_edge, "canonical", lambda: str(dep))()),
+            target_id6=set_id,
+            target_status="unfinished",
+            target_artifact_type="set",
+            in_queue=False,
+            intrinsic_ok=False,
+            why=edge_reason or f"Set {set_id!r} is not satisfied in this run",
+            waitable_external=False,
+        )
+
+    edge = eff_edge
 
     target_id6 = str(getattr(edge, "id6", "") or "")
     edge_tok = str(getattr(edge, "canonical", lambda: str(dep))())
@@ -29068,6 +29392,7 @@ def analyze_freeze_dependencies(
     full_auto: bool = False,
     review_unreviewed_deps: bool = False,
     allow_waitable_external_deps: bool = False,
+    allow_unavailable_peers: str | None = None,
 ) -> FreezeDependencyAnalysis:
     """Compute the fixed-point runnable frontier and root-blocker groups for ``queue``."""
     queue_order: list[str] = []
@@ -29099,6 +29424,7 @@ def analyze_freeze_dependencies(
                 full_auto=full_auto,
                 review_unreviewed_deps=review_unreviewed_deps,
                 allow_waitable_external_deps=allow_waitable_external_deps,
+                allow_unavailable_peers=allow_unavailable_peers,
             )
             if ev is not None:
                 unmet.append(ev)
@@ -29641,6 +29967,7 @@ def narrow_queue_to_runnable_frontier(
     color: bool | None = None,
     review_unreviewed_deps: bool = False,
     selectors: Sequence[str] | None = None,
+    allow_unavailable_peers: str | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
     """Narrow ``queue`` to its fixed-point runnable frontier when unsatisfiable deps exist.
 
@@ -29653,6 +29980,7 @@ def narrow_queue_to_runnable_frontier(
         full_auto=full_auto,
         review_unreviewed_deps=review_unreviewed_deps,
         allow_waitable_external_deps=False,
+        allow_unavailable_peers=allow_unavailable_peers,
     )
     if not analysis.root_blocker_groups:
         return [dict(entry) for entry in queue], None
@@ -29820,6 +30148,7 @@ def enforce_freeze_time_refusal(
     review_unreviewed_deps: bool = False,
     allow_waitable_external_deps: bool = False,
     selectors: Sequence[str] | None = None,
+    allow_unavailable_peers: str | None = None,
 ) -> None:
     """Freeze-time whole-run refusal gate (spec `52zoy-zeg35` 1.3, 1.4, 1.7; plan `43dok-caf63`).
 
@@ -30079,6 +30408,7 @@ def enforce_freeze_time_refusal(
         full_auto=full_auto,
         review_unreviewed_deps=review_unreviewed_deps,
         allow_waitable_external_deps=allow_waitable_external_deps,
+        allow_unavailable_peers=allow_unavailable_peers,
     )
     blocking_dep_findings, waitable_findings = format_unsatisfiable_dependency_findings(
         dep_analysis,
@@ -33101,6 +33431,8 @@ ORCH_REASON_NO_CHILDREN = "no-children"
 ORCH_REASON_UNAUTHORED_CHILD_ROWS = "unauthored-child-rows"
 ORCH_REASON_FINALIZE_REFUSED = "finalize-refused"
 ORCH_REASON_NO_ORCHESTRATOR = "no-orchestrator"
+ORCH_REASON_PEER_CHILDREN_UNFINISHED = "peer-children-unfinished"
+ORCH_REASON_PEER_UNAVAILABLE = "peer-unavailable"
 
 # ---- the REASON -> (human reason, REMEDY) mapping, so a refused orchestrator says what to do -------
 #
@@ -33209,6 +33541,23 @@ _ORCH_REASON_TEXT: dict[str, tuple[str, str]] = {
         "orchestrator is `Order: 00` with `- Kind: orchestrator`. `aw find plans` locates what the "
         "Set actually resolves to, and `aw index plans --check` reports a name that disagrees with "
         "its front matter",
+    ),
+    ORCH_REASON_PEER_CHILDREN_UNFINISHED: (
+        "this orchestrator can NEVER be retired by this run: one or more qualified peer child "
+        "rows in `## Child IPDs` have not reached their required status at the peer repository's "
+        "integration ref, and a local run never mutates peer repositories",
+        "complete and integrate the blocking peer child plan(s) named in the reason above in "
+        "their own repository so they reach the required status at the peer integration ref, then "
+        "re-run to retire this orchestrator. Do NOT remove the qualified child row from the "
+        "orchestrator's table",
+    ),
+    ORCH_REASON_PEER_UNAVAILABLE: (
+        "this orchestrator cannot be retired because one or more qualified peer child rows "
+        "reference a peer repository that is currently unavailable, undeclared, or ambiguous on "
+        "this machine, so their completion cannot be verified at the peer integration ref",
+        "ensure the peer is declared in tracked `federation.peers` and available locally (run "
+        "`aw project peers` to inspect resolution or pin one checkout in `.aw/config/local.json` "
+        "under `federation.paths.<peer>`), then re-run to retire this orchestrator",
     ),
 }
 
@@ -34045,6 +34394,29 @@ def decide_orchestrator_dispatch(
             eligibility=decision,
         )
 
+    if decision.reason == RETIRE_REFUSED_PEER_CHILDREN_UNFINISHED:
+        # TERMINATE (never RECONSIDER, Set awfed Order 06 E-03, D3): a local run never mutates a
+        # peer repository and therefore cannot advance a peer child. Retrying inside this run
+        # would spin forever.
+        return OrchestratorDispatch(
+            outcome=ORCH_DISPATCH_TERMINATE,
+            reason=ORCH_REASON_PEER_CHILDREN_UNFINISHED,
+            detail=decision.detail,
+            unfinished=decision.unfinished,
+            eligibility=decision,
+        )
+
+    if decision.reason == RETIRE_REFUSED_PEER_UNAVAILABLE:
+        # TERMINATE (never RECONSIDER, Set awfed Order 06 E-03, D3): peer resolution cannot become
+        # available by spinning inside the local run loop.
+        return OrchestratorDispatch(
+            outcome=ORCH_DISPATCH_TERMINATE,
+            reason=ORCH_REASON_PEER_UNAVAILABLE,
+            detail=decision.detail,
+            unfinished=decision.unfinished,
+            eligibility=decision,
+        )
+
     # RETIRE_REFUSED_UNFINISHED_CHILDREN: the ONE refusal that can still clear inside this run, and
     # the one whose premature terminal write is the defect this plan exists to fix. Split it THREE
     # ways, on whether THIS RUN can still change the answer.
@@ -34326,14 +34698,23 @@ def dispatch_orchestrator_item(
                     cur_membership = read_set_membership(repo, setid)
                     rollup_children = [m.id6 for m in cur_membership.children]
                     with contextlib.suppress(OSError):
+                        orch_body_text = plan_path.read_text(
+                            encoding="utf-8", errors="replace"
+                        )
                         ext_children = _declared_external_child_members(
                             repo,
-                            plan_path.read_text(encoding="utf-8", errors="replace"),
+                            orch_body_text,
                             cur_membership,
                         )
                         for ext in ext_children:
                             if ext.id6 not in rollup_children:
                                 rollup_children.append(ext.id6)
+                        q_rows, _ = parse_declared_child_rows(orch_body_text)
+                        for qrow in q_rows:
+                            if qrow.project is not None and qrow.id6 is not None:
+                                qtok = f"{qrow.project}/{qrow.id6}"
+                                if qtok not in rollup_children:
+                                    rollup_children.append(qtok)
                     result = _lifecycle.retire_orchestrator(
                         repo,
                         plan_path,
@@ -34651,13 +35032,22 @@ def classify_drain_block(
     for token in unsatisfied:
         tok = str(token)
         edge = parse_token(tok)
-        if edge is None or getattr(edge, "target_type", None) != "ipd":
-            # An unparseable token, or a `spec`/`backlog` leaf. Neither is a queue node this run can
-            # advance, so neither can become satisfied here.
+        if (
+            edge is None
+            or getattr(edge, "target_type", None) != "ipd"
+            or getattr(edge, "project", None) is not None
+            or getattr(edge, "is_set_target", False)
+        ):
+            # An unparseable token, a `spec`/`backlog` leaf, a qualified peer edge, or a Set
+            # target: none is an in-queue local IPD node this run can advance, so preserve the
+            # recorded reason (e.g. `peer-unavailable:<name>`) without colliding against `by_id`.
             permanent_causes.append(
-                f"{tok}: not an in-queue IPD prerequisite this run can advance"
-                if edge is not None
-                else f"{tok}: not a legal dependency edge"
+                reasons.get(tok)
+                or (
+                    f"{tok}: not an in-queue IPD prerequisite this run can advance"
+                    if edge is not None
+                    else f"{tok}: not a legal dependency edge"
+                )
             )
             continue
         entry = by_id.get(str(getattr(edge, "id6", "")))
@@ -52084,6 +52474,9 @@ def _initialize_run_core_once(
     resolve_integration_retry_limit(getattr(args, "integration_retry_limit", None))
     resolve_on_integration_blocked(getattr(args, "on_integration_blocked", None))
     resolve_question_timeout(getattr(args, "question_timeout", None))
+    allow_unavailable_peers = resolve_allow_unavailable_peers(
+        getattr(args, "allow_unavailable_peers", None)
+    )
     # specsweep-01 (`88yeq-jaq70`) E-01/E-02: `--type`'s two refusals, BOTH ahead of the run directory so
     # each leaves nothing durable behind, exactly as `refuse_unimplemented_run_flags` above does.
     # Resolved ONCE here and threaded, rather than re-derived per consumer, because a second
@@ -52791,6 +53184,7 @@ def _initialize_run_core_once(
                     getattr(args, "review_unreviewed_deps", False)
                 ),
                 selectors=args.selectors,
+                allow_unavailable_peers=allow_unavailable_peers,
             )
             if frontier_narrow_record is not None:
                 queue_ids = [
@@ -52816,6 +53210,7 @@ def _initialize_run_core_once(
             review_unreviewed_deps=bool(getattr(args, "review_unreviewed_deps", False)),
             allow_waitable_external_deps=allow_waitable_external_deps,
             selectors=args.selectors,
+            allow_unavailable_peers=allow_unavailable_peers,
         )
 
         if normalized_action != "validate":
@@ -53654,7 +54049,24 @@ def _initialize_run_core_once(
                 **frontier_narrow_record,
             },
         )
+    if allow_unavailable_peers:
+        append_jsonl(
+            run_dir / "events.jsonl",
+            {
+                "at": utc_now(),
+                "event": "allow-unavailable-peers-configured",
+                "justification": allow_unavailable_peers,
+            },
+        )
     write_report_fn(run_dir, state)
+    if report_start_notices:
+        emit_run_start_qualified_dependencies(
+            repo,
+            queue,
+            allow_unavailable_peers=allow_unavailable_peers,
+            run_dir=run_dir,
+            stream=sys.stdout,
+        )
 
     # cihealth Order 02 (24coq-bop80) E-04: Periodic checkup at run start
     try:
@@ -70125,6 +70537,12 @@ def run_queue_core(
             if satisfied:
                 runnable = item
                 break
+        _flush_unavailable_peer_override_events(
+            run_dir,
+            state,
+            append_jsonl=_append_jsonl,
+            save_state=_save_state,
+        )
         if (
             wind_down is not None
             and runnable is not None
@@ -74203,8 +74621,14 @@ def integration_is_earned(
 # Dependency findings that ABORT the whole run rather than failing one component. Spec 76hik-sih74 2.10
 # maps `check.ipd-dependency-ambiguous` to the `fatal` identity/type-ambiguity class, and 5.4 rule 1
 # says "identity/type ambiguity aborts the run"; every other dependency finding fails only the
-# affected graph component.
-DEPENDENCY_FATAL_RULES = frozenset(("check.ipd-dependency-ambiguous",))
+# affected graph component. Set awfed Order 06 (`71nib-dif59`) adds `check.ipd-dependency-ambiguous-peer`
+# (D5) to the fatal ambiguity class.
+DEPENDENCY_FATAL_RULES = frozenset(
+    (
+        "check.ipd-dependency-ambiguous",
+        "check.ipd-dependency-ambiguous-peer",
+    )
+)
 
 
 def _consuming_actions_for(
@@ -74267,26 +74691,23 @@ def preflight_dependency_findings(
     """Run the SHARED dependency evaluator over the selected plans. Returns [(location, rule, msg)].
 
     E-02 DELEGATES ENTIRELY: this calls `check_engine.evaluate_ipd_dependencies` with a BLOCKING
-    phase and surfaces whatever it returns, naming the shared `check.ipd-*dependency*` rules. There
-    is deliberately NO runner-local dependency policy here, and in particular NO runner-local branch
-    for the MISSING-statement case.
+    phase and surfaces whatever blocking findings it returns, naming the shared
+    `check.ipd-*dependency*` rules. There is deliberately NO runner-local dependency policy here,
+    and in particular NO runner-local branch for the MISSING-statement case.
+
+    Set awfed Order 06 (`71nib-dif59`) E-01: fails closed before any host session starts on
+    `RULE_IPD_DEP_UNDECLARED_PEER` (D1) and `RULE_IPD_DEP_AMBIGUOUS_PEER` (D5) alongside all
+    existing static errors, while filtering out non-blocking `RULE_IPD_DEP_PEER_UNAVAILABLE` and
+    `RULE_IPD_DEP_SELF_QUALIFIED` warnings so per-item dispatch holds only the affected dependent
+    item with `peer-unavailable:<name>`.
 
     IT DOES pass the per-plan CONSUMING ACTION (`_consuming_actions_for`), which is an INPUT to the
     shared rules rather than a local policy: spec 76hik-sih74 2.9 makes `executed:` satisfaction
     action-dependent, and the runner is the only caller that knows which turn it is about to take.
     The judgement still belongs entirely to the evaluator.
-
-    WHY NO MISSING-STATEMENT BRANCH (65buj-xek44 OQ-02, resolved from repository evidence; see orchestrator
-    81toc-jar90 OQ-03): the decision is the evaluator's plus the cutover marker's, not the runner's. The
-    marker gates it (`config.dependency_cutover_date`), an ABSENT marker grandfathers every existing
-    plan, and spec 2.10's severity column for `check.ipd-missing-dependency-statement` is itself
-    phase-and-provenance conditional, so severity belongs to the evaluator. `ipd_lint` already encodes
-    exactly this deferral. A runner that refused a fieldless plan on its own authority would be
-    STRICTER than `aw check` and `aw ipd lint`, recreating the very divergence 65buj-xek44 exists to
-    remove and violating 2.10's "none reimplement the rules". If a maintainer later SETS the cutover
-    marker, fieldless plans begin failing preflight automatically, with no change here.
     """
     from agent_workflows import check_engine as _ce
+    from agent_workflows import ipd_schema as _schema
 
     plans: list[tuple[Path, str]] = []
     for path in plan_paths:
@@ -74302,7 +74723,17 @@ def preflight_dependency_findings(
         plans=plans,
         actions=_consuming_actions_for(plans, repo=repo),
     )
-    return [(d.location, d.rule, d.detail) for d in drift]
+    non_blocking_rules = frozenset(
+        (
+            _schema.RULE_IPD_DEP_PEER_UNAVAILABLE,
+            _schema.RULE_IPD_DEP_SELF_QUALIFIED,
+        )
+    )
+    return [
+        (d.location, d.rule, d.detail)
+        for d in drift
+        if d.rule not in non_blocking_rules
+    ]
 
 
 # `_findings_block_reason` is now defined ONCE in `runner_shared` and imported above (rununify 03 `83seh-wew76`).
@@ -74334,6 +74765,459 @@ def review_accepts_unreviewed_deps(state: Mapping[str, Any]) -> bool:
     return bool(isinstance(opts, Mapping) and opts.get("review_unreviewed_deps"))
 
 
+def _record_unavailable_peer_override(
+    state: dict[str, Any],
+    *,
+    item: Mapping[str, Any],
+    edge_token: str,
+    peer_name: str,
+    reason: str,
+    justification: str,
+) -> None:
+    """Record a deduplicated unavailable-peer override entry on ``state`` (D7)."""
+    if not isinstance(state, dict):
+        return
+    item_id6 = str(item.get("id6") or "")
+    entries = state.setdefault("unavailable_peer_overrides", [])
+    if not isinstance(entries, list):
+        return
+    for existing in entries:
+        if (
+            isinstance(existing, Mapping)
+            and existing.get("id6") == item_id6
+            and existing.get("edge") == edge_token
+            and existing.get("peer") == peer_name
+        ):
+            return
+    entries.append(
+        {
+            "at": utc_now(),
+            "id6": item_id6,
+            "edge": edge_token,
+            "peer": peer_name,
+            "reason": reason,
+            "justification": justification,
+            "event_emitted": False,
+        }
+    )
+
+
+def _flush_unavailable_peer_override_events(
+    run_dir: Path,
+    state: dict[str, Any],
+    *,
+    append_jsonl: Callable[[Path, dict[str, Any]], None],
+    save_state: Callable[[Path, dict[str, Any]], None] | None = None,
+) -> None:
+    """Emit durable ``unavailable-peer-overridden`` events for any new override waivers (D7)."""
+    entries = state.get("unavailable_peer_overrides")
+    if not isinstance(entries, list) or not entries:
+        return
+    emitted_any = False
+    for rec in entries:
+        if not isinstance(rec, dict) or rec.get("event_emitted"):
+            continue
+        append_jsonl(
+            run_dir / "events.jsonl",
+            {
+                "at": rec.get("at") or utc_now(),
+                "event": "unavailable-peer-overridden",
+                "id6": rec.get("id6", ""),
+                "edge": rec.get("edge", ""),
+                "peer": rec.get("peer", ""),
+                "reason": rec.get("reason", ""),
+                "justification": rec.get("justification", ""),
+            },
+        )
+        rec["event_emitted"] = True
+        emitted_any = True
+    if emitted_any and save_state is not None:
+        save_state(run_dir, state)
+
+
+def _allowed_executed_statuses(
+    is_exec: bool, state: Mapping[str, Any]
+) -> tuple[str, ...]:
+    """Allowed effective statuses for an ``executed:`` edge (action-dependent, spec 2.9)."""
+    allowed: tuple[str, ...] = (
+        ("executed",)
+        if is_exec
+        else ("executed", "reviewed", "approved", "auto-approved")
+    )
+    if not is_exec and review_accepts_unreviewed_deps(state):
+        from agent_workflows import review_basis as _basis
+
+        allowed = allowed + tuple(_basis.PROVISIONAL_STATUSES)
+    return allowed
+
+
+def _local_plan_effective_status(
+    repo: Path, dep_path: Path, id6: str
+) -> tuple[str | None, str | None]:
+    """Return ``(effective_status, bucket)`` using 2026-09-19 terminal-directory precedence."""
+    from agent_workflows import run_selection_policy as _policy
+
+    bucket = plan_bucket(dep_path)
+    effective = bucket
+    if bucket is not None and not _policy.is_in_terminal_directory(str(dep_path)):
+        try:
+            field = _read_plan_status(repo, dep_path, id6=id6)
+        except Exception:
+            field = None
+        effective = field
+    return effective, bucket
+
+
+def _peer_plan_effective_status(art: Any) -> tuple[str | None, str | None]:
+    """Return ``(effective_status, bucket)`` for a ``PeerArtifact`` read at a peer ref."""
+    raw_bucket = (getattr(art, "bucket", None) or "").strip().lower() or None
+    if raw_bucket in ("executed", "superseded", "not-executed"):
+        return raw_bucket, raw_bucket
+    raw_status = (getattr(art, "status", None) or "").strip().lower() or None
+    return raw_status, raw_bucket
+
+
+def _evaluate_local_set_edge(
+    edge: Any,
+    tok: str,
+    repo: Path,
+    *,
+    is_exec: bool,
+    state: Mapping[str, Any],
+) -> tuple[bool, str]:
+    """Evaluate a local Set target edge (``executed:set/<setid>`` or ``exists:set:set/<setid>``, OQ-02)."""
+    set_id = str(edge.id6)
+    membership = read_set_membership(repo, set_id)
+    has_any = membership.orchestrator is not None or bool(membership.children)
+    if not has_any:
+        return False, f"{tok}: no plan Set has set_id {set_id}"
+    if edge.kind == "exists":
+        return True, ""
+
+    allowed = _allowed_executed_statuses(is_exec, state)
+    if membership.orchestrator is not None:
+        orch = membership.orchestrator
+        effective, bucket = _local_plan_effective_status(repo, orch.path, orch.id6)
+        if effective not in allowed:
+            return False, (
+                f"{tok}: Set {set_id!r} orchestrator {orch.id6} is {effective!r} "
+                f"(directory {bucket!r}), needs one of {list(allowed)}"
+            )
+        return True, ""
+
+    unmet: list[str] = []
+    for child in membership.children:
+        effective, bucket = _local_plan_effective_status(repo, child.path, child.id6)
+        if effective not in allowed:
+            unmet.append(f"{child.id6} ({effective!r}, directory {bucket!r})")
+    if unmet:
+        return False, (
+            f"{tok}: Set {set_id!r} has unfinished child plan(s): "
+            f"{', '.join(unmet)}; needs one of {list(allowed)}"
+        )
+    return True, ""
+
+
+def _evaluate_peer_edge(
+    edge: Any,
+    tok: str,
+    repo: Path,
+    *,
+    item: Mapping[str, Any],
+    state: dict[str, Any],
+    is_exec: bool,
+    declared_peers: frozenset[str],
+) -> tuple[bool, str]:
+    """Evaluate a project-qualified peer artifact or Set edge exclusively at peer integration ref (D6, OQ-01, OQ-02)."""
+    from agent_workflows import federation as _fed
+    from agent_workflows import ipd_schema as _schema
+    from agent_workflows import project_schema as _ps
+
+    peer_name = str(edge.project)
+    # D1: declared-peer check runs first against tracked project.json federation.peers.
+    # D7: --allow-unavailable-peers NEVER waives undeclared-peer or ambiguous-peer.
+    if not _ps.validate_federation_name(peer_name) or peer_name not in declared_peers:
+        return False, (
+            f"{tok}: undeclared-peer:{peer_name}: project qualifier {peer_name!r} "
+            "is not declared in tracked federation.peers in .aw/config/project.json"
+        )
+
+    peer_res = _fed.resolve_peer(repo, peer_name)
+    if peer_res.status == _fed.PEER_STATUS_AMBIGUOUS:
+        cands = (
+            ", ".join(peer_res.candidates)
+            if peer_res.candidates
+            else "multiple checkouts"
+        )
+        return False, (
+            f"{tok}: ambiguous-peer:{peer_name}: multiple repositories match ({cands}); "
+            f"pin one in .aw/config/local.json under federation.paths.{peer_name}"
+        )
+
+    opts = state.get("options") if isinstance(state, Mapping) else None
+    override_why = (
+        str(opts.get("allow_unavailable_peers") or "").strip()
+        if isinstance(opts, Mapping)
+        else ""
+    )
+
+    if (
+        peer_res.status != _fed.PEER_STATUS_RESOLVED
+        or peer_res.peer_root is None
+        or not peer_res.ref_name
+        or not peer_res.commit_hash
+    ):
+        reason_detail = peer_res.reason or "peer-not-found"
+        if override_why:
+            _record_unavailable_peer_override(
+                state,
+                item=item,
+                edge_token=tok,
+                peer_name=peer_name,
+                reason=reason_detail,
+                justification=override_why,
+            )
+            return True, ""
+        return False, f"peer-unavailable:{peer_name}: {tok} ({reason_detail})"
+
+    try:
+        peer_inv = _fed.inventory_peer_at_ref(
+            peer_res.peer_root,
+            peer_res.ref_name,
+            records_rel=peer_res.records_rel or ".aw/records",
+        )
+    except (ValueError, OSError) as exc:
+        reason_detail = f"peer-ref-error: {exc}"
+        if override_why:
+            _record_unavailable_peer_override(
+                state,
+                item=item,
+                edge_token=tok,
+                peer_name=peer_name,
+                reason=reason_detail,
+                justification=override_why,
+            )
+            return True, ""
+        return False, f"peer-unavailable:{peer_name}: {tok} ({reason_detail})"
+
+    ref_desc = f"{peer_res.ref_name} ({peer_res.commit_hash})"
+    hint_suffix = (
+        f"; hint: {peer_res.local_ahead_hint}" if peer_res.local_ahead_hint else ""
+    )
+
+    if getattr(edge, "is_set_target", False):
+        set_id = str(edge.id6)
+        set_plans = [a for a in peer_inv.plans() if a.set_id == set_id]
+        if not set_plans:
+            return False, (
+                f"{tok}: peer {peer_name!r} has no plan Set with set_id {set_id} "
+                f"at {ref_desc}{hint_suffix}"
+            )
+        if edge.kind == "exists":
+            return True, ""
+
+        allowed = _allowed_executed_statuses(is_exec, state)
+        orchs = [
+            a
+            for a in set_plans
+            if a.order == 0 or (a.plan_role or "").strip().lower() == "orchestrator"
+        ]
+        if orchs:
+            unmet_orchs: list[str] = []
+            for orch in orchs:
+                effective, bucket = _peer_plan_effective_status(orch)
+                if effective not in allowed:
+                    unmet_orchs.append(f"{orch.id6} ({effective!r}, bucket {bucket!r})")
+            if unmet_orchs:
+                return False, (
+                    f"{tok}: peer {peer_name!r} Set {set_id!r} orchestrator "
+                    f"{', '.join(unmet_orchs)} at {ref_desc}{hint_suffix}, "
+                    f"needs one of {list(allowed)}"
+                )
+            return True, ""
+
+        unmet_children: list[str] = []
+        for child in set_plans:
+            effective, bucket = _peer_plan_effective_status(child)
+            if effective not in allowed:
+                unmet_children.append(f"{child.id6} ({effective!r}, bucket {bucket!r})")
+        if unmet_children:
+            return False, (
+                f"{tok}: peer {peer_name!r} Set {set_id!r} has unfinished plan(s) "
+                f"{', '.join(unmet_children)} at {ref_desc}{hint_suffix}, "
+                f"needs one of {list(allowed)}"
+            )
+        return True, ""
+
+    want_rt = _schema.ITEM_DEP_TYPE_TO_RECORD_TYPE.get(edge.target_type)
+    peer_hits = [
+        a
+        for a in peer_inv.get(edge.id6)
+        if want_rt is None or a.artifact_type == want_rt
+    ]
+    if not peer_hits:
+        return False, (
+            f"{tok}: peer {peer_name!r} has no {edge.target_type} artifact with "
+            f"id6 {edge.id6} at {ref_desc}{hint_suffix}"
+        )
+    if len(peer_hits) > 1:
+        paths_str = ", ".join(a.rel_path for a in peer_hits)
+        return False, (
+            f"{tok}: peer {peer_name!r} id6 {edge.id6} matches multiple "
+            f"{edge.target_type} artifacts ({paths_str}) at {ref_desc}{hint_suffix}"
+        )
+
+    art = peer_hits[0]
+    if edge.kind == "executed":
+        allowed = _allowed_executed_statuses(is_exec, state)
+        effective, bucket = _peer_plan_effective_status(art)
+        if effective not in allowed:
+            return False, (
+                f"{tok}: peer {peer_name!r} target {edge.id6} is {effective!r} "
+                f"(bucket {bucket!r}) at {ref_desc}{hint_suffix}, "
+                f"needs one of {list(allowed)}"
+            )
+        return True, ""
+
+    if edge.kind == "exists":
+        return True, ""
+
+    status = (art.status or "").strip().lower()
+    if status != edge.status:
+        if not is_exec:
+            if edge.target_type == "spec" and edge.status in ("approved", "reviewed"):
+                if status in (
+                    "to-review",
+                    "reviewed",
+                    "approved",
+                    "implementing",
+                    "implemented",
+                ):
+                    return True, ""
+            elif edge.target_type == "backlog" and edge.status in ("graduated", "done"):
+                if status in ("open", "graduated", "done"):
+                    return True, ""
+            elif edge.target_type == "ipd" and edge.status in (
+                "approved",
+                "auto-approved",
+                "reviewed",
+                "executed",
+            ):
+                if status in (
+                    "to-review",
+                    "reviewed",
+                    "approved",
+                    "auto-approved",
+                    "executed",
+                ):
+                    return True, ""
+        return False, (
+            f"{tok}: peer {peer_name!r} {edge.target_type} {edge.id6} is {status!r} "
+            f"at {ref_desc}{hint_suffix}, needs exactly {edge.status!r}"
+        )
+    return True, ""
+
+
+def format_qualified_dependency_report(
+    repo: Path,
+    queue: Sequence[Mapping[str, Any]],
+    *,
+    allow_unavailable_peers: str = "",
+) -> str:
+    """Format the run-start qualified-dependency provenance report (Set awfed Order 06 E-04, R7.1).
+
+    Inspects every queued item's declared dependencies, normalizes self-qualified edges (D9),
+    resolves each distinct peer read-only via ``federation.resolve_peer`` (D6, OQ-01), and
+    renders each qualified dependency with peer name, resolution status, integration ref name,
+    commit hash, and ``local_ahead_hint`` when present. Returns ``""`` when no queued item
+    declares any qualified peer dependency (silent otherwise).
+    """
+    from agent_workflows import check_engine as _ce
+    from agent_workflows import federation as _fed
+    from agent_workflows import ipd_schema as _schema
+
+    raw_qualified: list[tuple[str, Any, str]] = []
+    for item in queue:
+        if not isinstance(item, Mapping):
+            continue
+        item_id6 = str(item.get("id6") or "")
+        for dep in item.get("dependencies") or []:
+            edge = parse_dependency_token(str(dep))
+            if edge is not None and getattr(edge, "project", None) is not None:
+                raw_qualified.append((item_id6, edge, str(dep)))
+
+    if not raw_qualified:
+        return ""
+
+    local_project, _declared_peers = _ce._read_local_federation_policy(repo)
+    peer_entries: list[tuple[str, Any, str]] = []
+    for item_id6, edge, raw_dep in raw_qualified:
+        eff = _schema.normalize_self_qualified(edge, local_project)
+        if eff.project is not None:
+            peer_entries.append((item_id6, eff, raw_dep))
+
+    if not peer_entries:
+        return ""
+
+    res_cache: dict[str, Any] = {}
+    for _item_id6, eff, _raw_dep in peer_entries:
+        pname = str(eff.project)
+        if pname not in res_cache:
+            res_cache[pname] = _fed.resolve_peer(repo, pname)
+
+    lines: list[str] = [
+        f"Qualified peer dependencies ({len(peer_entries)} edge(s) across {len(res_cache)} peer(s)):"
+    ]
+    override_str = str(allow_unavailable_peers or "").strip()
+    for item_id6, eff, _raw_dep in peer_entries:
+        pname = str(eff.project)
+        pres = res_cache[pname]
+        ref_txt = pres.ref_name or "-"
+        commit_txt = pres.commit_hash or "-"
+        line = (
+            f"  - {item_id6} -> {eff.canonical()}: "
+            f"peer={pname} status={pres.status} ref={ref_txt} commit={commit_txt}"
+        )
+        if pres.local_ahead_hint:
+            line += f" hint={pres.local_ahead_hint}"
+        if pres.status != _fed.PEER_STATUS_RESOLVED and pres.reason:
+            line += f" ({pres.reason})"
+        if pres.status == _fed.PEER_STATUS_UNAVAILABLE and override_str:
+            line += f" [override --allow-unavailable-peers: {override_str}]"
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def emit_run_start_qualified_dependencies(
+    repo: Path,
+    queue: Sequence[Mapping[str, Any]],
+    *,
+    allow_unavailable_peers: str = "",
+    run_dir: Path | None = None,
+    stream: Any = None,
+) -> str:
+    """Print the run-start qualified-dependency report once if any queued item declares peer deps (R7.1)."""
+    report = format_qualified_dependency_report(
+        repo,
+        queue,
+        allow_unavailable_peers=allow_unavailable_peers,
+    )
+    if not report:
+        return ""
+    out = stream if stream is not None else sys.stdout
+    print(report, file=out, flush=True)
+    if run_dir is not None:
+        append_jsonl(
+            run_dir / "events.jsonl",
+            {
+                "at": utc_now(),
+                "event": "qualified-dependencies-report",
+                "report": report,
+            },
+        )
+    return report
+
+
 def edge_satisfied(
     edge: Any,
     item: dict[str, Any],
@@ -74342,30 +75226,35 @@ def edge_satisfied(
 ) -> tuple[bool, str]:
     """Is ONE typed edge satisfied? Returns ``(satisfied, reason)``; ``reason`` is "" when satisfied.
 
-    ``by_id`` IS DELIBERATELY UNREAD and is kept only so the two call sites and their tests need no
-    edit. It used to carry the IN-RUN status shortcut for an `executed:` edge, which the maintainer
-    removed on 2026-09-19 in favour of ONE authority: the plan's directory on disk. See the
-    `edge.kind == "executed"` branch for the measured incident that shortcut caused. Do not
-    reintroduce a read of it without that ruling being revisited.
-
-    WHY THIS LIVES IN THE RUNNER AND NOT IN THE SHARED EVALUATOR (65buj-xek44 F7; spec 76hik-sih74 2.9 vs
-    2.10). Spec 2.10's "All surfaces call this evaluator; none reimplement the rules" governs the
-    STATIC rules: malformed, dangling, ambiguous, cyclic, missing-at-phase. Those are delegated
-    wholesale to `check_engine.evaluate_ipd_dependencies` in `preflight_dependency_findings`, and
-    NOTHING of them is re-implemented here. What follows is spec 2.9's RUNTIME wait/release
-    semantics, which that evaluator structurally CANNOT answer: its signature is
-    `evaluate_ipd_dependencies(repo_root, *, phase, plans, overlay) -> List[Drift]` and it has no
-    notion of a run, a queue, an item's outcome, or `verified` (verified by inspection: those words
-    do not appear in its body). "Is this prerequisite verified IN THIS RUN yet?" is a question about
-    run state, and run state lives here. So this is NOT a second implementation of the shared rules,
-    and it must not be "consolidated" into the static evaluator: doing so would break both, because
-    the static evaluator is called from `aw check`/lint/hook contexts that have no run at all. The
-    IDENTITY index is still shared (`_artifact_owners` -> `check_engine.build_dependency_index`), so
-    only the run-state judgement is local.
+    Supports unqualified local artifact edges (governed by the 2026-09-19 on-disk directory
+    authority), local Set targets (``executed:set/<setid>``, ``exists:set:set/<setid>`` per
+    resolved OQ-02), self-qualified edges normalized to local (D9), and project-qualified peer
+    artifact and Set edges evaluated strictly read-only at the peer integration ref (D6, OQ-01,
+    R4.6) with ``peer-unavailable:<name>`` gating and D7 ``--allow-unavailable-peers`` override.
     """
     repo = Path(state["repo"])
     is_exec = item.get("action") != "review"
     tok = edge.canonical()
+
+    if getattr(edge, "project", None) is not None:
+        from agent_workflows import check_engine as _ce
+        from agent_workflows import ipd_schema as _schema
+
+        local_project, declared_peers = _ce._read_local_federation_policy(repo)
+        edge = _schema.normalize_self_qualified(edge, local_project)
+        if getattr(edge, "project", None) is not None:
+            return _evaluate_peer_edge(
+                edge,
+                tok,
+                repo,
+                item=item,
+                state=state,
+                is_exec=is_exec,
+                declared_peers=declared_peers,
+            )
+
+    if getattr(edge, "is_set_target", False):
+        return _evaluate_local_set_edge(edge, tok, repo, is_exec=is_exec, state=state)
 
     if edge.kind == "executed":
         # spec 2.9: the target must be terminally executed with valid finalization evidence.
@@ -74655,15 +75544,24 @@ def dependency_status_detailed(
             _block(dep, reason or f"{dep}: dependency not satisfied")
             continue
         # revgate: the edge is satisfied structurally; for an execute-action dependency ALSO refuse
-        # on unresolved gating findings. Pass the parsed edge's target id6 (edge.id6) directly to
-        # _findings_block_reason. The raw token (such as "executed:<id6>") must never reach
-        # _findings_block_reason because review records are keyed by bare subject id6; passing the
-        # raw token causes subject_gating_blocks to miss the review record and wrongly admit the item.
+        # on unresolved gating findings. Guard `_findings_block_reason(repo, target)` strictly to
+        # local artifact edges (`eff_edge.project is None and not eff_edge.is_set_target`),
+        # preventing colliding peer IDs from triggering false local review-finding blocks (D2).
         if is_exec:
-            target = edge.id6
-            why = _findings_block_reason(repo, target)
-            if why:
-                _block(dep, why)
+            eff_edge = edge
+            if getattr(edge, "project", None) is not None:
+                from agent_workflows import check_engine as _ce
+                from agent_workflows import ipd_schema as _schema
+
+                local_proj, _ = _ce._read_local_federation_policy(repo)
+                eff_edge = _schema.normalize_self_qualified(edge, local_proj)
+            if getattr(eff_edge, "project", None) is None and not getattr(
+                eff_edge, "is_set_target", False
+            ):
+                target = eff_edge.id6
+                why = _findings_block_reason(repo, target)
+                if why:
+                    _block(dep, why)
     return not unsatisfied, unsatisfied, reasons
 
 
@@ -74717,7 +75615,12 @@ def cascade_dependency_blocked(
             reasons: dict[str, str] = {}
             for dep in item.get("dependencies", []):
                 edge = parse_dependency_token(dep)
-                if edge is None or edge.target_type != "ipd":
+                if (
+                    edge is None
+                    or edge.target_type != "ipd"
+                    or getattr(edge, "project", None) is not None
+                    or getattr(edge, "is_set_target", False)
+                ):
                     continue
                 entry = by_id.get(edge.id6)
                 if entry is None:
@@ -75893,7 +76796,12 @@ def dependency_depth(id6: str, by_id: dict[str, dict[str, Any]]) -> int:
         best = 0
         for dep in entry.get("dependencies", []):
             edge = parse_dependency_token(dep)
-            if edge is None or edge.id6 not in by_id:
+            if (
+                edge is None
+                or getattr(edge, "project", None) is not None
+                or getattr(edge, "is_set_target", False)
+                or edge.id6 not in by_id
+            ):
                 continue
             best = max(best, 1 + _depth(edge.id6, seen | {node}))
         if entry.get("action") == "orchestrate":

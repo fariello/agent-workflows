@@ -259,6 +259,7 @@ class RunSummary:
     discarded_user_config_count: int = 0
     discarded_user_config_keys: list[str] = field(default_factory=list)
     discarded_user_config: list[dict[str, Any]] = field(default_factory=list)
+    allow_unavailable_peers: str | None = None
     ledger: dict[str, Any] | None = None
 
     @property
@@ -1139,6 +1140,7 @@ def load_run_summary(run_dir: Path, repo_root: Path = Path(".")) -> RunSummary |
     setids: list[str] = []
     steps: list[StepSummary] = []
     counts: dict[str, int] = {}
+    allow_unavailable_peers: str | None = None
 
     discarded_events = read_discarded_user_config_events(run_dir)
     # Indexing rule: events are keyed by id6, and a step receives every event
@@ -1156,6 +1158,11 @@ def load_run_summary(run_dir: Path, repo_root: Path = Path(".")) -> RunSummary |
             run_id = state.get("run_id") or run_dir.name
             created_at = state.get("created_at")
             updated_at = state.get("updated_at")
+            raw_opts = state.get("options")
+            if isinstance(raw_opts, dict):
+                raw_aup = raw_opts.get("allow_unavailable_peers")
+                if isinstance(raw_aup, str) and raw_aup.strip():
+                    allow_unavailable_peers = raw_aup.strip()
 
             driver_info = state.get("driver") or {}
             driver_path = (
@@ -1611,6 +1618,7 @@ def load_run_summary(run_dir: Path, repo_root: Path = Path(".")) -> RunSummary |
         discarded_user_config_count=len(discarded_events),
         discarded_user_config_keys=discarded_user_config_keys(discarded_events),
         discarded_user_config=discarded_events,
+        allow_unavailable_peers=allow_unavailable_peers,
     )
 
 
@@ -3032,6 +3040,14 @@ def format_run_human(
                 if getattr(term, "color", False)
                 else disc_line
             )
+
+    if run.allow_unavailable_peers:
+        aup_line = (
+            f"  override (--allow-unavailable-peers): {run.allow_unavailable_peers}"
+        )
+        lines.append(
+            term.color256(aup_line, 214) if getattr(term, "color", False) else aup_line
+        )
 
     if run.steps:
         tbl = render_steps_table(
