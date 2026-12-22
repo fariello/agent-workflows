@@ -2411,6 +2411,7 @@ def _run_transaction(
         existing_consent: Dict[str, bool] = {}
         existing_cutovers = None
         existing_setids = None
+        existing_federation: Optional[Dict[str, Any]] = None
         existing_unknown: Dict[str, Any] = {}
 
         if isinstance(raw_proj, dict):
@@ -2420,6 +2421,7 @@ def _run_transaction(
                 existing_enabled_hosts = parsed_proj.enabled_hosts
                 existing_cutovers = parsed_proj.cutovers
                 existing_setids = parsed_proj.setids
+                existing_federation = parsed_proj.federation
                 existing_unknown = dict(parsed_proj.unknown_fields or {})
                 existing_consent = dict(parsed_proj.non_secret_consent or {})
             except ValueError:
@@ -2435,6 +2437,7 @@ def _run_transaction(
                     "records_backend",
                     "cutovers",
                     "setids",
+                    "federation",
                 }
                 existing_role = raw_proj.get("role")
                 existing_enabled_hosts = raw_proj.get("enabled_hosts")
@@ -2442,6 +2445,8 @@ def _run_transaction(
                     existing_cutovers = dict(raw_proj["cutovers"])
                 if isinstance(raw_proj.get("setids"), dict):
                     existing_setids = dict(raw_proj["setids"])
+                if isinstance(raw_proj.get("federation"), dict):
+                    existing_federation = dict(raw_proj["federation"])
                 if isinstance(raw_proj.get("non_secret_consent"), dict):
                     existing_consent = dict(raw_proj["non_secret_consent"])
                 existing_unknown = {
@@ -2476,6 +2481,7 @@ def _run_transaction(
             records_backend=new_records_backend,
             cutovers=existing_cutovers,
             setids=existing_setids,
+            federation=existing_federation,
             unknown_fields=existing_unknown if existing_unknown else None,
         )
         _write_atomic_json(new_proj_file, new_proj_schema.to_dict())
@@ -2495,6 +2501,7 @@ def _run_transaction(
         existing_companion = None
         existing_overrides: Dict[str, Any] = {}
         existing_aliases: Dict[str, str] = {}
+        existing_local_federation: Optional[Dict[str, Any]] = None
         existing_local_unknown: Dict[str, Any] = {}
 
         if isinstance(raw_local, dict):
@@ -2506,6 +2513,7 @@ def _run_transaction(
                 existing_companion = parsed_local.companion_dir
                 existing_overrides = dict(parsed_local.runtime_overrides or {})
                 existing_aliases = dict(parsed_local.local_aliases or {})
+                existing_local_federation = parsed_local.federation
                 existing_local_unknown = dict(parsed_local.unknown_fields or {})
             except ValueError:
                 known_local_keys = {
@@ -2517,6 +2525,7 @@ def _run_transaction(
                     "companion_dir",
                     "runtime_overrides",
                     "local_aliases",
+                    "federation",
                 }
                 existing_slug = str(raw_local.get("human_slug") or "")
                 existing_common = raw_local.get("common_dir")
@@ -2526,6 +2535,8 @@ def _run_transaction(
                     existing_overrides = dict(raw_local["runtime_overrides"])
                 if isinstance(raw_local.get("local_aliases"), dict):
                     existing_aliases = dict(raw_local["local_aliases"])
+                if isinstance(raw_local.get("federation"), dict):
+                    existing_local_federation = dict(raw_local["federation"])
                 existing_local_unknown = {
                     k: v for k, v in raw_local.items() if k not in known_local_keys
                 }
@@ -2548,6 +2559,7 @@ def _run_transaction(
             companion_dir=comp_dir_val,
             runtime_overrides=existing_overrides if existing_overrides else None,
             local_aliases=existing_aliases if existing_aliases else None,
+            federation=existing_local_federation,
             unknown_fields=existing_local_unknown if existing_local_unknown else None,
         )
         _write_atomic_json(new_local_file, new_local_schema.to_dict())

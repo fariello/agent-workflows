@@ -16,6 +16,7 @@ Stdlib-only (Python 3.9+).
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Dict, List, Optional, Tuple
@@ -418,6 +419,72 @@ def validate_physical_matrix(
 DELIVERY_MODES: Tuple[str, ...] = tuple(m.value for m in DeliveryMode)
 RECORDS_BACKENDS: Tuple[str, ...] = tuple(b.value for b in RecordsBackend)
 DURABILITY_STATES: Tuple[str, ...] = tuple(d.value for d in DurabilityState)
+
+# Canonical federation name grammar (backlog 41gun-meg27 D4, D11): lowercase ASCII kebab-case,
+# exact whole-string match (\A...\Z rejects trailing newlines).
+FEDERATION_NAME_RE = re.compile(r"\A[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z", re.ASCII)
+_UNSAFE_FEDERATION_REF_CHARS = frozenset(("~", "^", ":", "?", "*", "["))
+
+
+def validate_federation_name(name: Any) -> bool:
+    """Return True iff ``name`` is a valid lowercase ASCII kebab federation name (D4, D11)."""
+    if not isinstance(name, str):
+        return False
+    return bool(FEDERATION_NAME_RE.match(name))
+
+
+def validate_federation_ref(ref: Any) -> bool:
+    """Return True iff ``ref`` is a safe git ref string for ``federation.ref``.
+
+    Rejects non-strings, empty or whitespace-containing values, leading ``-``
+    (preventing git option injection), ``..``, ``@{``, backslashes, control
+    characters, and git revision metacharacters.
+    """
+    if not isinstance(ref, str) or not ref:
+        return False
+    if ref.startswith("-"):
+        return False
+    if ".." in ref or "@{" in ref or "\\" in ref or "//" in ref:
+        return False
+    if ref.startswith("/") or ref.endswith("/") or ref.endswith("."):
+        return False
+    for ch in ref:
+        code = ord(ch)
+        if code < 0x20 or code == 0x7F or ch.isspace():
+            return False
+        if ch in _UNSAFE_FEDERATION_REF_CHARS:
+            return False
+    return True
+
+
+def check_federation_backend_supported(
+    records_backend: Optional[str],
+) -> Optional[str]:
+    """Return None only for ``repository`` backend, else ``federation-unsupported-backend:<backend>`` (D8(b))."""
+    if records_backend == RecordsBackend.REPOSITORY.value:
+        return None
+    label = (
+        records_backend.strip()
+        if isinstance(records_backend, str) and records_backend.strip()
+        else "unknown"
+    )
+    return f"federation-unsupported-backend:{label}"
+
+
+def _copy_federation_policy(fed: Dict[str, Any]) -> Dict[str, Any]:
+    out = dict(fed)
+    if isinstance(out.get("peers"), list):
+        out["peers"] = list(out["peers"])
+    return out
+
+
+def _copy_federation_local(fed: Dict[str, Any]) -> Dict[str, Any]:
+    out = dict(fed)
+    if isinstance(out.get("paths"), dict):
+        out["paths"] = dict(out["paths"])
+    return out
+
+
 LEGACY_DURABILITY_STATE_ALIASES = {
     "durable-private": DurabilityState.ACKNOWLEDGED_DURABLE.value,
 }
@@ -528,6 +595,7 @@ class ProjectPolicySchema:
     # `unknown_fields`) so `config.get_setid_policy` reads a documented schema member.
     setids: Optional[Dict[str, Any]] = None
     metadata_schema: Optional[int] = None
+    federation: Optional[Dict[str, Any]] = None
     unknown_fields: Dict[str, Any] = None  # type: ignore
 
     def to_dict(self) -> Dict[str, Any]:
@@ -550,6 +618,8 @@ class ProjectPolicySchema:
             res["setids"] = dict(self.setids)
         if self.metadata_schema is not None:
             res["metadata_schema"] = self.metadata_schema
+        if self.federation is not None:
+            res["federation"] = _copy_federation_policy(self.federation)
         if self.unknown_fields:
             for k, v in self.unknown_fields.items():
                 if k not in res:
@@ -569,6 +639,7 @@ class LocalBindingSchema:
     companion_dir: Optional[str] = None
     runtime_overrides: Dict[str, Any] = None  # type: ignore
     local_aliases: Dict[str, str] = None  # type: ignore
+    federation: Optional[Dict[str, Any]] = None
     unknown_fields: Dict[str, Any] = None  # type: ignore
 
     def to_dict(self) -> Dict[str, Any]:
@@ -582,6 +653,8 @@ class LocalBindingSchema:
             "runtime_overrides": dict(self.runtime_overrides or {}),
             "local_aliases": dict(self.local_aliases or {}),
         }
+        if self.federation is not None:
+            res["federation"] = _copy_federation_local(self.federation)
         if self.unknown_fields:
             for k, v in self.unknown_fields.items():
                 if k not in res:
@@ -618,6 +691,7 @@ def parse_portable_policy(data: Dict[str, Any]) -> ProjectPolicySchema:
         "cutovers",
         "setids",
         "metadata_schema",
+        "federation",
     }
     unknown_fields = {k: v for k, v in data.items() if k not in known_keys}
 
@@ -638,6 +712,47 @@ def parse_portable_policy(data: Dict[str, Any]) -> ProjectPolicySchema:
                 f"Invalid metadata_schema {metadata_schema_val!r}: expected integer >= 1"
             )
 
+    federation: Optional[Dict[str, Any]] = None
+    if "federation" in data and data["federation"] is not None:
+        raw_fed = data["federation"]
+        if not isinstance(raw_fed, dict):
+            raise ValueError(
+                f"Invalid federation block: expected dict, got {type(raw_fed).__name__}"
+            )
+        fed_name = raw_fed.get("name")
+        if not validate_federation_name(fed_name):
+            raise ValueError(
+                f"Invalid or missing federation.name {fed_name!r}: must be lowercase ASCII kebab-case"
+            )
+        peers_list: List[str] = []
+        if "peers" in raw_fed:
+            raw_peers = raw_fed["peers"]
+            if not isinstance(raw_peers, list):
+                raise ValueError(
+                    f"Invalid federation.peers: expected list, got {type(raw_peers).__name__}"
+                )
+            for peer_entry in raw_peers:
+                if not validate_federation_name(peer_entry):
+                    raise ValueError(
+                        f"Invalid federation.peers entry {peer_entry!r}: must be lowercase ASCII kebab-case"
+                    )
+                peers_list.append(peer_entry)
+        parsed_fed: Dict[str, Any] = {
+            "name": fed_name,
+            "peers": peers_list,
+        }
+        if "ref" in raw_fed and raw_fed["ref"] is not None:
+            fed_ref = raw_fed["ref"]
+            if not validate_federation_ref(fed_ref):
+                raise ValueError(
+                    f"Invalid federation.ref {fed_ref!r}: unsafe or malformed git ref"
+                )
+            parsed_fed["ref"] = fed_ref
+        for extra_k, extra_v in raw_fed.items():
+            if extra_k not in ("name", "peers", "ref"):
+                parsed_fed[extra_k] = extra_v
+        federation = parsed_fed
+
     return ProjectPolicySchema(
         schema_version=ver,
         preset=preset_str,
@@ -653,6 +768,7 @@ def parse_portable_policy(data: Dict[str, Any]) -> ProjectPolicySchema:
         cutovers=cutovers,
         setids=setids,
         metadata_schema=metadata_schema_val,
+        federation=federation,
         unknown_fields=unknown_fields,
     )
 
@@ -674,8 +790,48 @@ def parse_local_binding(data: Dict[str, Any]) -> LocalBindingSchema:
         "companion_dir",
         "runtime_overrides",
         "local_aliases",
+        "federation",
     }
     unknown_fields = {k: v for k, v in data.items() if k not in known_keys}
+
+    federation: Optional[Dict[str, Any]] = None
+    if "federation" in data and data["federation"] is not None:
+        raw_fed = data["federation"]
+        if not isinstance(raw_fed, dict):
+            raise ValueError(
+                f"Invalid local federation block: expected dict, got {type(raw_fed).__name__}"
+            )
+        parsed_paths: Dict[str, str] = {}
+        if "paths" in raw_fed:
+            raw_paths = raw_fed["paths"]
+            if not isinstance(raw_paths, dict):
+                raise ValueError(
+                    f"Invalid local federation.paths: expected dict, got {type(raw_paths).__name__}"
+                )
+            for peer_key, path_val in raw_paths.items():
+                if not validate_federation_name(peer_key):
+                    raise ValueError(
+                        f"Invalid local federation.paths key {peer_key!r}: must be lowercase ASCII kebab-case"
+                    )
+                if not isinstance(path_val, str) or not path_val.strip():
+                    raise ValueError(
+                        f"Invalid local federation.paths value for {peer_key!r}: expected non-empty path string"
+                    )
+                if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in path_val):
+                    raise ValueError(
+                        f"Invalid local federation.paths value for {peer_key!r}: control characters are not allowed"
+                    )
+                norm_parts = path_val.replace("\\", "/").split("/")
+                if ".." in norm_parts:
+                    raise ValueError(
+                        f"Invalid local federation.paths value for {peer_key!r}: traversal '..' is not allowed"
+                    )
+                parsed_paths[peer_key] = path_val
+        parsed_local_fed: Dict[str, Any] = {"paths": parsed_paths}
+        for extra_k, extra_v in raw_fed.items():
+            if extra_k != "paths":
+                parsed_local_fed[extra_k] = extra_v
+        federation = parsed_local_fed
 
     return LocalBindingSchema(
         schema_version=ver,
@@ -686,6 +842,7 @@ def parse_local_binding(data: Dict[str, Any]) -> LocalBindingSchema:
         companion_dir=data.get("companion_dir"),
         runtime_overrides=dict(data.get("runtime_overrides", {})),
         local_aliases=dict(data.get("local_aliases", {})),
+        federation=federation,
         unknown_fields=unknown_fields,
     )
 

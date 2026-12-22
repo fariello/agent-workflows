@@ -1362,6 +1362,7 @@ def persist_project_policy(
     existing_cutovers: Optional[Dict[str, str]] = None
     existing_setids: Optional[Dict[str, Any]] = None
     existing_metadata_schema: Optional[int] = None
+    existing_federation: Optional[Dict[str, Any]] = None
     existing_unknown: Dict[str, Any] = {}
     existing_consent: Dict[str, bool] = {}
 
@@ -1375,6 +1376,7 @@ def persist_project_policy(
                     existing_cutovers = parsed_proj.cutovers
                     existing_setids = parsed_proj.setids
                     existing_metadata_schema = parsed_proj.metadata_schema
+                    existing_federation = parsed_proj.federation
                     existing_unknown = dict(parsed_proj.unknown_fields or {})
                     existing_consent = dict(parsed_proj.non_secret_consent or {})
                 except ValueError:
@@ -1391,6 +1393,7 @@ def persist_project_policy(
                         "cutovers",
                         "setids",
                         "metadata_schema",
+                        "federation",
                     }
                     if isinstance(raw_proj.get("cutovers"), dict):
                         existing_cutovers = dict(raw_proj["cutovers"])
@@ -1403,6 +1406,8 @@ def persist_project_policy(
                         and raw_meta_schema >= 1
                     ):
                         existing_metadata_schema = raw_meta_schema
+                    if isinstance(raw_proj.get("federation"), dict):
+                        existing_federation = dict(raw_proj["federation"])
                     if isinstance(raw_proj.get("non_secret_consent"), dict):
                         existing_consent = dict(raw_proj["non_secret_consent"])
                     existing_unknown = {
@@ -1426,6 +1431,7 @@ def persist_project_policy(
         cutovers=existing_cutovers,
         setids=existing_setids,
         metadata_schema=existing_metadata_schema,
+        federation=existing_federation,
         unknown_fields=existing_unknown if existing_unknown else None,
     )
     tmp_proj = config_dir / ".tmp_project.json"
@@ -1441,6 +1447,7 @@ def persist_project_policy(
     existing_companion = None
     existing_overrides: Dict[str, Any] = {}
     existing_aliases: Dict[str, str] = {}
+    existing_local_federation: Optional[Dict[str, Any]] = None
     existing_local_unknown: Dict[str, Any] = {}
 
     if not replace_config and local_json.exists():
@@ -1456,6 +1463,7 @@ def persist_project_policy(
                     existing_companion = parsed_local.companion_dir
                     existing_overrides = dict(parsed_local.runtime_overrides or {})
                     existing_aliases = dict(parsed_local.local_aliases or {})
+                    existing_local_federation = parsed_local.federation
                     existing_local_unknown = dict(parsed_local.unknown_fields or {})
                 except ValueError:
                     known_local_keys = {
@@ -1467,6 +1475,7 @@ def persist_project_policy(
                         "companion_dir",
                         "runtime_overrides",
                         "local_aliases",
+                        "federation",
                     }
                     existing_slug = str(raw_local.get("human_slug") or "")
                     existing_common = raw_local.get("common_dir")
@@ -1476,6 +1485,8 @@ def persist_project_policy(
                         existing_overrides = dict(raw_local["runtime_overrides"])
                     if isinstance(raw_local.get("local_aliases"), dict):
                         existing_aliases = dict(raw_local["local_aliases"])
+                    if isinstance(raw_local.get("federation"), dict):
+                        existing_local_federation = dict(raw_local["federation"])
                     existing_local_unknown = {
                         k: v for k, v in raw_local.items() if k not in known_local_keys
                     }
@@ -1526,6 +1537,7 @@ def persist_project_policy(
             companion_dir=companion_dir_to_write,
             runtime_overrides=existing_overrides if existing_overrides else None,
             local_aliases=existing_aliases if existing_aliases else None,
+            federation=existing_local_federation,
             unknown_fields=existing_local_unknown if existing_local_unknown else None,
         )
     tmp_local = local_json.parent / ".tmp_local.json"

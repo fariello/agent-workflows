@@ -20,8 +20,10 @@ from agent_workflows.project_registry import (
     find_project,
     generate_project_id,
     get_git_common_dir,
+    list_registered_projects,
     load_registry,
     normalize_origin_hint,
+    prune_registry,
     register_or_update_project,
     save_registry,
 )
@@ -241,6 +243,72 @@ class TestProjectRegistry(unittest.TestCase):
             cwd=Path(__file__).parent.parent,
         )
         self.assertEqual(res3.returncode, 0, f"Move CLI error: {res3.stderr}")
+
+    def test_registry_federation_name_list_and_prune(self):
+        """Test federation_name persistence/clearing, legacy loading, list, and prune."""
+        entry = register_or_update_project(
+            self.target_repo,
+            self.aw_home,
+            project_id="myrepo-fed001",
+            federation_name="my-repo",
+        )
+        self.assertEqual(entry.federation_name, "my-repo")
+
+        # Preserve federation_name when None is passed
+        entry2 = register_or_update_project(
+            self.target_repo,
+            self.aw_home,
+            project_id="myrepo-fed001",
+            federation_name=None,
+        )
+        self.assertEqual(entry2.federation_name, "my-repo")
+
+        # Clear federation_name when "" is passed
+        entry3 = register_or_update_project(
+            self.target_repo,
+            self.aw_home,
+            project_id="myrepo-fed001",
+            federation_name="",
+        )
+        self.assertIsNone(entry3.federation_name)
+
+        # Reject invalid federation_name
+        with self.assertRaises(ValueError):
+            register_or_update_project(
+                self.target_repo,
+                self.aw_home,
+                project_id="myrepo-fed001",
+                federation_name="Invalid_Name",
+            )
+
+        # Add a dead-only entry and a mixed live+dead entry, then prune
+        dead_repo = os.path.join(self.tmp_dir, "dead_repo")
+        self._git_init(dead_repo)
+        register_or_update_project(
+            dead_repo, self.aw_home, project_id="dead-000001", federation_name="dead"
+        )
+        mixed_dead = os.path.join(self.tmp_dir, "mixed_dead")
+        self._git_init(mixed_dead)
+        register_or_update_project(
+            mixed_dead, self.aw_home, project_id="myrepo-fed001", federation_name="live"
+        )
+        shutil.rmtree(dead_repo)
+        shutil.rmtree(mixed_dead)
+
+        listed = {
+            info.entry.project_id: info
+            for info in list_registered_projects(aw_home=self.aw_home)
+        }
+        self.assertFalse(listed["dead-000001"].any_exists)
+        self.assertTrue(listed["myrepo-fed001"].any_exists)
+
+        pruned = prune_registry(aw_home=self.aw_home)
+        self.assertEqual([e.project_id for e in pruned], ["dead-000001"])
+        remaining_ids = {
+            info.entry.project_id
+            for info in list_registered_projects(aw_home=self.aw_home)
+        }
+        self.assertEqual(remaining_ids, {"myrepo-fed001"})
 
 
 if __name__ == "__main__":

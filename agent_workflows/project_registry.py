@@ -23,14 +23,17 @@ import subprocess
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple, TypeVar
 
 from agent_workflows.project_schema import (
     DeliveryMode,
     DurabilityState,
     RecordsBackend,
+    validate_federation_name,
 )
 from agent_workflows import platform_lock
+
+_T = TypeVar("_T")
 
 
 class ProjectRegistryError(Exception):
@@ -69,6 +72,7 @@ class ProjectRegistryEntry:
     durability_state: str
     enabled_hosts: List[str]
     framework_version: str
+    federation_name: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -82,7 +86,60 @@ class ProjectRegistryEntry:
             "durability_state": self.durability_state,
             "enabled_hosts": list(self.enabled_hosts),
             "framework_version": self.framework_version,
+            "federation_name": self.federation_name,
         }
+
+
+@dataclass(frozen=True)
+class RegisteredProjectInfo:
+    """Structured registry entry with per-target-path existence flags (D5, R2.3)."""
+
+    entry: ProjectRegistryEntry
+    target_path_exists: Dict[str, bool]
+
+    @property
+    def any_exists(self) -> bool:
+        return any(self.target_path_exists.values())
+
+    def to_dict(self) -> Dict[str, Any]:
+        data = self.entry.to_dict()
+        data["target_paths_status"] = [
+            {"path": tp, "exists": bool(self.target_path_exists.get(tp, False))}
+            for tp in self.entry.target_paths
+        ]
+        data["any_exists"] = self.any_exists
+        return data
+
+
+def _entry_from_raw(pid: str, raw: Dict[str, Any]) -> ProjectRegistryEntry:
+    """Deserialize a raw registry.json project dict into ProjectRegistryEntry."""
+    fed_name_raw = raw.get("federation_name")
+    fed_name = fed_name_raw if isinstance(fed_name_raw, str) and fed_name_raw else None
+    raw_paths = raw.get("target_paths", [])
+    target_paths = (
+        [str(tp) for tp in raw_paths if isinstance(tp, str)]
+        if isinstance(raw_paths, list)
+        else []
+    )
+    raw_hosts = raw.get("enabled_hosts", ["opencode", "claude", "antigravity"])
+    enabled_hosts = (
+        [str(h) for h in raw_hosts if isinstance(h, str)]
+        if isinstance(raw_hosts, list)
+        else ["opencode", "claude", "antigravity"]
+    )
+    return ProjectRegistryEntry(
+        project_id=raw.get("project_id", pid),
+        human_slug=raw.get("human_slug", pid.split("-")[0]),
+        common_dir=raw.get("common_dir"),
+        target_paths=target_paths,
+        origin_hint=raw.get("origin_hint"),
+        delivery_mode=raw.get("delivery_mode", DeliveryMode.TRACKED.value),
+        records_backend=raw.get("records_backend", RecordsBackend.HOME.value),
+        durability_state=raw.get("durability_state", DurabilityState.UNVERSIONED.value),
+        enabled_hosts=enabled_hosts,
+        framework_version=raw.get("framework_version", "1.2.1"),
+        federation_name=fed_name,
+    )
 
 
 @dataclass(frozen=True)
@@ -114,7 +171,9 @@ def _canonical_path(path: str | Path) -> str:
 
 def _check_registry_path_security(aw_home: str, target_repo: str) -> None:
     """Validate path security boundaries between AW_HOME and target_repo."""
-    if ".." in aw_home.split("/") or ".." in target_repo.split("/"):
+    if ".." in aw_home.replace("\\", "/").split("/") or ".." in target_repo.replace(
+        "\\", "/"
+    ).split("/"):
         raise RegistrySecurityError(
             "Path traversal '..' detected in registry path resolution"
         )
@@ -266,35 +325,130 @@ def load_registry(registry_path: str) -> Dict[str, Any]:
     return default_reg
 
 
-def save_registry(registry_data: Dict[str, Any], registry_path: str) -> None:
-    """Atomic write with same-directory file lock, fsync, and os.replace (E-02)."""
+def _write_registry_unlocked(registry_data: Dict[str, Any], target_p: Path) -> None:
+    """Atomically write registry JSON via temp file, fsync, and os.replace (caller holds lock)."""
+    payload = json.dumps(registry_data, indent=2, sort_keys=True) + "\n"
+    fd, tmp_name = tempfile.mkstemp(
+        dir=str(target_p.parent), prefix=".registry.", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(payload)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, str(target_p))
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
+def _update_registry_locked(
+    registry_path: str,
+    mutator: Callable[[Dict[str, Any]], Tuple[bool, _T]],
+) -> _T:
+    """Execute a locked read-modify-write cycle on registry.json.
+
+    Acquires the same-directory lock file (``registry.json.lock``) with ``blocking=True``.
+    This is the ONE blocking lock acquisition in the package (IPD ``22pik-raj19`` E-07,
+    option (a); IPD ``43rup-tad23`` E-02): a registry writer must wait for a concurrent
+    writer and then take its turn without risking non-re-entrant ``LockBusy`` self-deadlock.
+    """
     target_p = Path(registry_path)
     target_p.parent.mkdir(parents=True, exist_ok=True)
-
     lock_path = target_p.parent / "registry.json.lock"
-    payload = json.dumps(registry_data, indent=2, sort_keys=True) + "\n"
 
-    # Acquire the same-directory lock file, BLOCKING. This is the ONE blocking acquisition in the
-    # package and the only caller permitted to pass `blocking=True` (IPD `22pik-raj19` E-07, option
-    # (a)): a registry writer must WAIT for a concurrent writer and then take its turn, exactly as
-    # the bare `fcntl.LOCK_EX` here did. Converting it to the non-blocking default would change
-    # "wait for the registry lock" into "fail if contended", a behavior change, not a refactor.
     try:
         lock = platform_lock.acquire(lock_path, blocking=True)
     except OSError as exc:
         raise RegistryLockError(f"Failed to acquire lock on {lock_path}: {exc}")
     try:
-        fd, tmp_name = tempfile.mkstemp(
-            dir=str(target_p.parent), prefix=".registry.", suffix=".tmp"
-        )
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(payload)
-            fh.flush()
-            os.fsync(fh.fileno())
-
-        os.replace(tmp_name, str(target_p))
+        registry_data = load_registry(str(target_p))
+        should_write, result = mutator(registry_data)
+        if should_write:
+            _write_registry_unlocked(registry_data, target_p)
+        return result
     finally:
         lock.release()
+
+
+def save_registry(registry_data: Dict[str, Any], registry_path: str) -> None:
+    """Atomic write with same-directory file lock, fsync, and os.replace (E-02)."""
+
+    def _replace(current: Dict[str, Any]) -> Tuple[bool, None]:
+        current.clear()
+        current.update(registry_data)
+        return True, None
+
+    _update_registry_locked(registry_path, _replace)
+
+
+def _resolve_registry_aw_home(aw_home: Optional[str] = None) -> str:
+    from agent_workflows.project_context import _resolve_effective_aw_home
+
+    eff_aw_home, _, _ = _resolve_effective_aw_home(aw_home=aw_home)
+    return eff_aw_home
+
+
+def list_registered_projects(
+    aw_home: Optional[str] = None,
+) -> List[RegisteredProjectInfo]:
+    """Return every registered project with per-target-path existence flags (R2.3, D5)."""
+    eff_aw_home = _resolve_registry_aw_home(aw_home)
+    reg_path = get_registry_path(eff_aw_home)
+    registry_data = load_registry(reg_path)
+    projects_dict = registry_data.get("projects", {})
+    if not isinstance(projects_dict, dict):
+        return []
+
+    infos: List[RegisteredProjectInfo] = []
+    for pid, raw in projects_dict.items():
+        if not isinstance(raw, dict):
+            continue
+        entry = _entry_from_raw(pid, raw)
+        exists_map = {tp: Path(tp).exists() for tp in entry.target_paths}
+        infos.append(RegisteredProjectInfo(entry=entry, target_path_exists=exists_map))
+
+    infos.sort(
+        key=lambda info: (info.entry.federation_name or "", info.entry.project_id)
+    )
+    return infos
+
+
+def prune_registry(aw_home: Optional[str] = None) -> List[ProjectRegistryEntry]:
+    """Atomically remove entries whose target paths all fail to exist on disk (D5).
+
+    Entries with at least one existing target path are left intact.
+    Returns the pruned entries sorted deterministically.
+    """
+    eff_aw_home = _resolve_registry_aw_home(aw_home)
+    reg_path = get_registry_path(eff_aw_home)
+    if not Path(reg_path).is_file():
+        return []
+
+    def _prune(
+        registry_data: Dict[str, Any],
+    ) -> Tuple[bool, List[ProjectRegistryEntry]]:
+        projects = registry_data.get("projects")
+        if not isinstance(projects, dict):
+            return False, []
+        pruned: List[ProjectRegistryEntry] = []
+        to_delete: List[str] = []
+        for pid, raw in projects.items():
+            if not isinstance(raw, dict):
+                continue
+            entry = _entry_from_raw(pid, raw)
+            if not any(Path(tp).exists() for tp in entry.target_paths):
+                to_delete.append(pid)
+                pruned.append(entry)
+        for pid in to_delete:
+            projects.pop(pid, None)
+        pruned.sort(key=lambda e: (e.federation_name or "", e.project_id))
+        return bool(to_delete), pruned
+
+    return _update_registry_locked(reg_path, _prune)
 
 
 def find_project(
@@ -312,9 +466,7 @@ def find_project(
       4. Origin match -> candidate hint ONLY (never auto-attach!)
     """
     if registry_data is None:
-        from agent_workflows.project_context import _resolve_effective_aw_home
-
-        eff_aw_home, _, _ = _resolve_effective_aw_home(aw_home=aw_home)
+        eff_aw_home = _resolve_registry_aw_home(aw_home)
         reg_path = get_registry_path(eff_aw_home)
         registry_data = load_registry(reg_path)
 
@@ -322,26 +474,7 @@ def find_project(
     entries: List[ProjectRegistryEntry] = []
     for pid, raw in projects_dict.items():
         if isinstance(raw, dict):
-            entries.append(
-                ProjectRegistryEntry(
-                    project_id=raw.get("project_id", pid),
-                    human_slug=raw.get("human_slug", pid.split("-")[0]),
-                    common_dir=raw.get("common_dir"),
-                    target_paths=raw.get("target_paths", []),
-                    origin_hint=raw.get("origin_hint"),
-                    delivery_mode=raw.get("delivery_mode", DeliveryMode.TRACKED.value),
-                    records_backend=raw.get(
-                        "records_backend", RecordsBackend.HOME.value
-                    ),
-                    durability_state=raw.get(
-                        "durability_state", DurabilityState.UNVERSIONED.value
-                    ),
-                    enabled_hosts=raw.get(
-                        "enabled_hosts", ["opencode", "claude", "antigravity"]
-                    ),
-                    framework_version=raw.get("framework_version", "1.2.1"),
-                )
-            )
+            entries.append(_entry_from_raw(pid, raw))
 
     canon_repo = _canonical_path(repo_path)
 
@@ -403,13 +536,25 @@ def register_or_update_project(
     delivery_mode: str = DeliveryMode.TRACKED.value,
     records_backend: str = RecordsBackend.HOME.value,
     enabled_hosts: Optional[List[str]] = None,
+    federation_name: Optional[str] = None,
 ) -> ProjectRegistryEntry:
-    """Register or update a project entry in registry.json."""
+    """Atomically register or update a project entry in registry.json.
+
+    ``federation_name`` semantics:
+      - ``None`` preserves any existing ``federation_name`` on the entry;
+      - ``""`` clears ``federation_name`` to ``None``;
+      - any other value must pass ``project_schema.validate_federation_name``.
+    """
     _check_registry_path_security(aw_home, repo_path)
+
+    if federation_name is not None and federation_name != "":
+        if not validate_federation_name(federation_name):
+            raise ValueError(
+                f"Invalid federation_name {federation_name!r}: must be lowercase ASCII kebab-case"
+            )
 
     canon_repo = _canonical_path(repo_path)
     reg_path = get_registry_path(aw_home)
-    registry_data = load_registry(reg_path)
 
     pid, slug = (
         (project_id, project_id.split("-")[0])
@@ -420,29 +565,49 @@ def register_or_update_project(
     common_dir = get_git_common_dir(canon_repo)
     origin_hint = get_git_origin_url(canon_repo)
 
-    projects = registry_data.get("projects", {})
-    existing = projects.get(pid, {})
+    def _mutate(registry_data: Dict[str, Any]) -> Tuple[bool, ProjectRegistryEntry]:
+        projects = registry_data.get("projects")
+        if not isinstance(projects, dict):
+            projects = {}
+            registry_data["projects"] = projects
 
-    target_paths = set(existing.get("target_paths", []))
-    target_paths.add(canon_repo)
+        existing = projects.get(pid, {})
+        if not isinstance(existing, dict):
+            existing = {}
 
-    entry = ProjectRegistryEntry(
-        project_id=pid,
-        human_slug=slug,
-        common_dir=common_dir or existing.get("common_dir"),
-        target_paths=sorted(list(target_paths)),
-        origin_hint=origin_hint or existing.get("origin_hint"),
-        delivery_mode=delivery_mode,
-        records_backend=records_backend,
-        durability_state=existing.get(
-            "durability_state", DurabilityState.UNVERSIONED.value
-        ),
-        enabled_hosts=enabled_hosts
-        or existing.get("enabled_hosts", ["opencode", "claude", "antigravity"]),
-        framework_version=existing.get("framework_version", "1.2.1"),
-    )
+        target_paths = set(existing.get("target_paths", []))
+        target_paths.add(canon_repo)
 
-    projects[pid] = entry.to_dict()
-    registry_data["projects"] = projects
-    save_registry(registry_data, reg_path)
-    return entry
+        if federation_name is None:
+            raw_existing_fed = existing.get("federation_name")
+            resolved_fed_name: Optional[str] = (
+                raw_existing_fed
+                if isinstance(raw_existing_fed, str) and raw_existing_fed
+                else None
+            )
+        elif federation_name == "":
+            resolved_fed_name = None
+        else:
+            resolved_fed_name = federation_name
+
+        entry = ProjectRegistryEntry(
+            project_id=pid,
+            human_slug=slug,
+            common_dir=common_dir or existing.get("common_dir"),
+            target_paths=sorted(list(target_paths)),
+            origin_hint=origin_hint or existing.get("origin_hint"),
+            delivery_mode=delivery_mode,
+            records_backend=records_backend,
+            durability_state=existing.get(
+                "durability_state", DurabilityState.UNVERSIONED.value
+            ),
+            enabled_hosts=enabled_hosts
+            or existing.get("enabled_hosts", ["opencode", "claude", "antigravity"]),
+            framework_version=existing.get("framework_version", "1.2.1"),
+            federation_name=resolved_fed_name,
+        )
+
+        projects[pid] = entry.to_dict()
+        return True, entry
+
+    return _update_registry_locked(reg_path, _mutate)
