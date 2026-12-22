@@ -1,6 +1,6 @@
 ---
 id: 46mam-kog69
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/46mam-kog69.jsonl; use `aw show 46mam-kog69`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set awsynth to implement spec 37jip-mej96 (aw synth)
@@ -25,6 +25,9 @@ Child `12boz-zix68` wires every `aw synth` Command-Line Interface (CLI) leaf, th
 Child `43fuv-pec81` authors `docs/synth.md`, updates `docs/runner-profiles.md`, `.aw/records/research/README.md`, and `CHANGELOG.md`, and executes whole-Set end-to-end (E2E) validation across all acceptance criteria of specification `37jip-mej96`.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
