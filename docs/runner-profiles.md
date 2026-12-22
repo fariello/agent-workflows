@@ -181,10 +181,19 @@ Manage Antigravity launch profiles with `aw agy profile add ... --set-default` a
 
 Profile names share one flat namespace across all runners. A profile name is unique across runners, and runner-scoped profile verbs refuse to read, retarget, or delete a profile owned by a different runner.
 
-Antigravity accepts no `--profile` flag and has no `as <profile>` clause, and it ignores `execution_profile`. Today the driver launches its own built-in default model, so a profile's `model` field does not select the launched model; a profile reaches an antigravity run only as that host's default profile, where its `validate` field sets the verification posture:
+Antigravity accepts no `--profile` flag and has no `as <profile>` clause on `aw agy run`, and `aw agy run` ignores `execution_profile`. Today `aw agy run` launches its own built-in default model, so a profile's `model` field does not change the model launched by `aw agy run`; a profile reaches `aw agy run` only as that host's default profile, where its `validate` field sets the verification posture:
 
 ```bash
 aw agy profile add agy-quiet --model google/gemini-3-pro --no-validate --set-default
+```
+
+Antigravity profiles also support two additive fields used by `aw synth` (specification `37jip-mej96` `R-11`) without changing `schema_version` (`3`, preserving schema versions `1` and `2` unchanged):
+
+- **Closed `variant` vocabulary**: `aw agy profile add` accepts `--variant` with one of `low`, `medium`, `high`, `xhigh`, or `max` (enforced by both profile loading and resolution; unlisted values are refused with `ProfileSchemaError`). `aw synth` forwards a profile's `variant` to Antigravity as `--effort <variant>`, while `aw agy run` behavior remains unchanged.
+- **Single-segment model IDs**: Antigravity profiles accept flat native model identifiers matching `^[a-z0-9][a-z0-9.-]*$` (such as `gemini-3.8-flash-high`) alongside `/`-separated identifiers, while OpenCode (`oc`) keeps its strict `provider/model` requirement.
+
+```bash
+aw agy profile add agy-gem --model gemini-3.8-flash-high --variant high
 ```
 
 The equivalent stored JSON form:
@@ -316,8 +325,10 @@ Four things are worth knowing:
   honors `verify_with` and `roles["verify"]` on audit turns (`_audit_launch_options`), falling back
   cleanly to the `agy` default profile when `defaults.verify_with` or `roles["verify"]` points to a
   profile owned by another runner; execution-turn `verify_with` remains OpenCode-only, and
-  Antigravity's registry row supports neither `variant` nor `agent`. Verifying under a DIFFERENT
-  RUNNER than the one that executed is also not available: this routes the model, not the host.
+  Antigravity's registry row supports `variant` (`low`, `medium`, `high`, `xhigh`, `max`, forwarded
+  as `--effort` by `aw synth`) while supporting neither `effort` nor `agent`. Verifying under a
+  DIFFERENT RUNNER than the one that executed is also not available: this routes the model, not the
+  host.
 
 A reference that names a profile which does not exist is refused when the store is read, before a
 run has any durable side effect. That refusal is deliberate: falling back to the executor's model
@@ -336,6 +347,11 @@ reporting `states` or `roles` as unknown fields.
 
 A model preference can also attach to a work role (a kind of work, chosen for fitness for task) in
 the top-level `roles` map of `runner-profiles.json`.
+
+Multi-participant synthesis stage roles (`synthesize`, `verify`, `refine`, `synth-refine`) do NOT
+live in `runner-profiles.json`'s `roles` map (`37jip-mej96` `R-14`). Those stage roles live in
+`<config_dir>/synth-preferences.json` and are managed by `aw synth config` (see
+[synth.md](synth.md)), leaving the six work-role names below unchanged.
 
 The role vocabulary is closed and contains exactly six names:
 

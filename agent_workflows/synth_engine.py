@@ -3061,6 +3061,11 @@ def _execute_stage_machine(
                                 )
                             run_doc["working_doc_id6"] = pub_rec.id6
                             run_doc["working_doc_type"] = pub_rec.record_type
+                            run_doc["working_doc_coverage"] = (
+                                dict(dres.outcome.coverage)
+                                if dres.outcome.coverage
+                                else None
+                            )
                         else:
                             pub_rec = _synth_state.publish_research_record(
                                 repo,
@@ -3167,11 +3172,11 @@ def _execute_stage_machine(
                 if early is not None:
                     return early
                 h = handles_by_label[label]
-                unit_records: List[Dict[str, Any]] = []
+                unit_records: Dict[str, Dict[str, Any]] = {}
                 unit_coverages: Dict[str, Mapping[str, Any]] = {}
                 unit_failed = False
                 hard_waiting_split: Optional[Tuple[str, str]] = None
-                temp_doc_key = f"split-{label}"
+                temp_doc_key = uplan.doc_id6
 
                 for unit in uplan.units:
                     did = dispatch_id_seq.next_id()
@@ -3229,7 +3234,7 @@ def _execute_stage_machine(
                     req = _synth_dispatch.DispatchRequest(
                         run_id=run_id,
                         dispatch_id=did,
-                        stage="generate",
+                        stage=gen_stage_template,
                         participant=label,
                         runner=h.runner,
                         model=h.model_id,
@@ -3282,16 +3287,14 @@ def _execute_stage_machine(
                         }
                         break
                     ubody = dres.outcome.documents[0].publishable_text
-                    upath = _synth_loops.write_unit_output(
+                    _upath, urel, usha = _synth_loops.write_unit_output(
                         comp, doc_id6=temp_doc_key, unit_id=unit.unit_id, body=ubody
                     )
-                    unit_records.append(
-                        unit.to_manifest_entry(
-                            path=f"units/{upath.name}",
-                            sha256=_synth_state.sha256_text(ubody),
-                            dispatch_id=did,
-                            status="published",
-                        )
+                    unit_records[unit.unit_id] = unit.to_manifest_entry(
+                        path=urel,
+                        sha256=usha,
+                        dispatch_id=did,
+                        status="published",
                     )
                     if dres.outcome.coverage:
                         unit_coverages[unit.unit_id] = dict(dres.outcome.coverage)
@@ -3353,6 +3356,7 @@ def _execute_stage_machine(
                     )
                     run_doc["working_doc_id6"] = pub_rec.id6
                     run_doc["working_doc_type"] = pub_rec.record_type
+                    run_doc["working_doc_coverage"] = dict(assembled.coverage)
                 elif total_n == 1 and not has_hidden_incumbent and kind == "research":
                     pub_rec = _synth_research.stage_research_findings(
                         repo,
@@ -3378,6 +3382,7 @@ def _execute_stage_machine(
                     )
                     run_doc["working_doc_id6"] = pub_rec.id6
                     run_doc["working_doc_type"] = pub_rec.record_type
+                    run_doc["working_doc_coverage"] = dict(assembled.coverage)
                 else:
                     pub_rec = _synth_state.publish_research_record(
                         repo,
