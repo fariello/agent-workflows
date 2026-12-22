@@ -150,11 +150,14 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
     ```text
     $ python3 -m pytest -o addopts="" -v tests/test_synth_dispatch.py
-    tests/test_synth_dispatch.py::test_parallel_generation_byte_identical_briefs_and_worktree_isolation PASSED [ 70%]
-    tests/test_synth_dispatch.py::test_worktree_modified_inputs_modified_symlink_escape_and_shell_safety PASSED [ 20%]
-    tests/test_synth_dispatch.py::test_worktree_cleanup_and_stale_reclamation PASSED [ 60%]
-    tests/test_synth_dispatch.py::test_oc_permission_merge_and_agy_argv_guards_and_independence_labels PASSED [ 90%]
-    10 passed in 2.19s
+    tests/test_synth_dispatch.py::test_parallel_generation_byte_identical_briefs_and_worktree_isolation PASSED [ 50%]
+    tests/test_synth_dispatch.py::test_worktree_modified_inputs_modified_symlink_escape_and_shell_safety PASSED [ 14%]
+    tests/test_synth_dispatch.py::test_worktree_cleanup_and_stale_reclamation PASSED [ 35%]
+    tests/test_synth_dispatch.py::test_cleanup_run_worktrees_preserves_keep_stages_with_hyphenated_labels PASSED [ 21%]
+    tests/test_synth_dispatch.py::test_copy_outbox_safely_leaves_no_partial_files_on_late_symlink PASSED [ 42%]
+    tests/test_synth_dispatch.py::test_oc_permission_merge_and_agy_argv_guards_and_independence_labels PASSED [100%]
+    tests/test_synth_dispatch.py::test_agy_launch_rejects_inline_doc_from_synth_templates_and_accepts_staged PASSED [  7%]
+    14 passed in 3.69s
     ```
   - Result: pass
 
@@ -163,10 +166,11 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
     ```text
     $ python3 -m pytest -o addopts="" -v tests/test_synth_dispatch.py
-    tests/test_synth_dispatch.py::test_sigint_terminates_active_dispatch_restores_handler_and_exits_1 PASSED [ 30%]
-    tests/test_synth_dispatch.py::test_host_identity_observation_oc_and_agy_and_mismatch_stops_run PASSED [ 10%]
-    tests/test_synth_dispatch.py::test_metrics_unknown_cost_split_timings_and_companion_privacy PASSED [ 80%]
-    10 passed in 2.19s
+    tests/test_synth_dispatch.py::test_sigint_terminates_active_dispatch_restores_handler_and_exits_1 PASSED [ 64%]
+    tests/test_synth_dispatch.py::test_sigint_interrupts_real_retry_backoff_immediately PASSED [ 71%]
+    tests/test_synth_dispatch.py::test_host_identity_observation_oc_and_agy_and_mismatch_stops_run PASSED [ 57%]
+    tests/test_synth_dispatch.py::test_metrics_unknown_cost_split_timings_and_companion_privacy PASSED [ 85%]
+    14 passed in 3.69s
     ```
   - Result: pass
 
@@ -175,10 +179,10 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
     ```text
     $ python3 -m pytest -o addopts="" -v tests/test_synth_dispatch.py
-    tests/test_synth_dispatch.py::test_failure_classification_backoff_and_shared_counter PASSED [ 40%]
-    tests/test_synth_dispatch.py::test_cancel_request_stops_batch_between_dispatches PASSED [100%]
-    tests/test_synth_dispatch.py::test_reconcile_interrupted_unknown_outcome_recover_abandon_and_lost PASSED [ 50%]
-    10 passed in 2.19s
+    tests/test_synth_dispatch.py::test_failure_classification_backoff_and_shared_counter PASSED [ 28%]
+    tests/test_synth_dispatch.py::test_cancel_request_stops_batch_between_dispatches PASSED [ 92%]
+    tests/test_synth_dispatch.py::test_reconcile_interrupted_unknown_outcome_recover_abandon_and_lost PASSED [ 78%]
+    14 passed in 3.69s
     ```
   - Result: pass
 
@@ -188,17 +192,17 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     ```text
     $ python3 -m pytest -o addopts="" -q -n auto tests/test_synth_dispatch.py
     0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
-    10 passed in 3.31s
+    14 passed in 2.60s
 
     $ python3 -m mypy agent_workflows/synth_dispatch.py
     Success: no issues found in 1 source file
 
     $ python3 -m pytest
     0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
-    3959 passed, 1 skipped, 7 warnings in 26.72s
+    3963 passed, 1 skipped, 7 warnings in 28.89s
 
     $ aw sanitize --agent
-    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12549,"findings":0,"evidence":["leak-scan"],"next":null}
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12551,"findings":0,"evidence":["leak-scan"],"next":null}
 
     $ git diff --cached --name-only
     (empty index before path-scoped `aw commit 99bog-fut54 -- agent_workflows/synth_dispatch.py tests/test_synth_dispatch.py .aw/records/plans/pending/20261219-awsynth-07-99bog-fut54-add-aw-synth-dispatch-runner-worktree-isolation-identity-obs.ipd.md`)

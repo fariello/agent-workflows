@@ -150,7 +150,7 @@ DEFAULT_OC_FIXED_MESSAGE = (
 _SAFE_TOKEN_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
 _SAFE_COMMIT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/@~^-]{0,127}$")
 _SYNTH_DATA_BLOCK_RE = re.compile(
-    r"<<<SYNTH-DATA-([0-9a-f]{16})\r?\n(.*?)\r?\nSYNTH-DATA-\1>>>>",
+    r"<<<SYNTH-DATA-([0-9a-f]{16})\r?\n(.*?)\r?\nSYNTH-DATA-\1>>>(?:>)?",
     re.DOTALL,
 )
 _FRONTMATTER_DOC_RE = re.compile(
@@ -817,14 +817,29 @@ def cleanup_run_worktrees(
             candidates[wt.resolve()] = wt
 
     keep_set = {str(s).strip() for s in (keep_stages or ()) if str(s).strip()}
+    known_stages = (
+        sorted(
+            set(_synth_templates.ALLOWED_STAGES) | keep_set,
+            key=len,
+            reverse=True,
+        )
+        if keep_set
+        else []
+    )
     removed: List[Path] = []
     for resolved_wt, wt in sorted(candidates.items(), key=lambda kv: kv[0].name):
         name = wt.name
         if keep_set:
-            # Format: synth-<run_id>-<label>-<stage> (stage may itself contain hyphens)
+            # Format: synth-<run_id>-<label>-<stage> (both label and stage may contain hyphens)
             remainder = name[len(prefix) :]
-            dash_idx = remainder.find("-")
-            stage_part = remainder[dash_idx + 1 :] if dash_idx > 0 else ""
+            stage_part = ""
+            for cand_stage in known_stages:
+                if remainder.endswith(f"-{cand_stage}"):
+                    stage_part = cand_stage
+                    break
+            if not stage_part:
+                dash_idx = remainder.find("-")
+                stage_part = remainder[dash_idx + 1 :] if dash_idx > 0 else ""
             if stage_part in keep_set:
                 continue
         remove_dispatch_worktree(repo, wt, prune=False)
@@ -1067,7 +1082,11 @@ def copy_outbox_safely(
                     detail={"reason": "outbox-special-file", "entry": rel},
                 )
 
-    _copy_tree(src, "")
+    try:
+        _copy_tree(src, "")
+    except Exception:
+        shutil.rmtree(dst, ignore_errors=True)
+        raise
     return dst, sorted(copied_files)
 
 
@@ -2851,7 +2870,57 @@ def run_dispatch(
                         break
                     delay = backoff_seconds_for_retry(attempt_num, failure_class)
                     backoff_sleeps.append(delay)
-                    sleeper(delay)
+                    if sleep_fn is not None:
+                        sleeper(delay)
+                    else:
+                        deadline = time.monotonic() + delay
+                        while not ctrl.interrupted:
+                            if _synth_state.read_cancel_request(rdir) is not None:
+                                break
+                            rem = deadline - time.monotonic()
+                            if rem <= 0:
+                                break
+                            ctrl._interrupted.wait(timeout=min(0.25, rem))
+                        if ctrl.interrupted:
+                            last_status = "interrupted"
+                            run_state_after = "interrupted"
+                            _update_state_queue_safe(
+                                rdir,
+                                request=request,
+                                status="interrupted",
+                                attempt=attempt_num,
+                                run_state="interrupted",
+                                state_lock=state_lock,
+                            )
+                            if own_ctrl:
+                                _record_run_waiting_or_state(
+                                    rdir,
+                                    "interrupted",
+                                    reason="sigint",
+                                    extra_event={"dispatch_id": request.dispatch_id},
+                                    run_id=request.run_id,
+                                    companion_dir=companion_dir,
+                                    repo_root=repo,
+                                    state_lock=state_lock,
+                                )
+                                _append_event_safe(
+                                    rdir,
+                                    "interrupted",
+                                    {
+                                        "reason": "sigint",
+                                        "dispatch_id": request.dispatch_id,
+                                        "sigint_count": ctrl.sigint_count,
+                                    },
+                                    run_id=request.run_id,
+                                    companion_dir=companion_dir,
+                                    repo_root=repo,
+                                    state_lock=state_lock,
+                                )
+                            break
+                        if _synth_state.read_cancel_request(rdir) is not None:
+                            last_status = "cancelled"
+                            run_state_after = "cancelled"
+                            break
                 else:
                     _update_state_queue_safe(
                         rdir,

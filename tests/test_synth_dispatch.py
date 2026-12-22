@@ -1931,3 +1931,186 @@ def test_reconcile_interrupted_unknown_outcome_recover_abandon_and_lost(
     assert rec4.unknown_outcome_dispatches == ()
     rep4 = synth_state.replay_run_state(run4_dir)
     assert rep4.dispatches["d004"]["status"] == "lost"
+
+
+# ==================================================================================================
+# Regression tests: synth_templates agy delimiter guard, hyphenated labels, partial outbox cleanup,
+# and interruptible retry backoff
+# ==================================================================================================
+
+
+def test_agy_launch_rejects_inline_doc_from_synth_templates_and_accepts_staged() -> (
+    None
+):
+    staged_prompt = synth_templates.render_prompt(
+        "generate-spec",
+        run_id="run-20261222T000000Z-1",
+        dispatch_id="d001",
+        input_digest="sha256:" + "a" * 64,
+        source_commit="abc1234",
+        staged_input_paths={
+            "brief": ".aw/state/synth-inputs/d001/brief.md",
+            "obligations": ".aw/state/synth-inputs/d001/obligations.json",
+            "packet": ".aw/state/synth-inputs/d001/packet.json",
+            "sources": ".aw/state/synth-inputs/d001/sources.json",
+        },
+        variables={
+            "as_of": "2026-12-22",
+            "budget_summary": "max_input_tokens=100000",
+            "unit_assignment": "all obligations",
+        },
+        runner="agy",
+    )
+    launch = synth_dispatch.build_agy_launch(
+        model="gemini-3.8-flash-high",
+        prompt_text=staged_prompt.text,
+        prompt_rel_path=".aw/state/synth-inputs/d001/prompt.md",
+        prompt_sha256=staged_prompt.sha256,
+    )
+    assert launch.isolation == "instruction-only"
+
+    inline_prompt = synth_templates.render_prompt(
+        "generate-spec",
+        run_id="run-20261222T000000Z-1",
+        dispatch_id="d001",
+        input_digest="sha256:" + "a" * 64,
+        source_commit="abc1234",
+        data_blocks={
+            "brief": "# Inline Brief\nR-1: Should not be inlined for agy.\n",
+            "obligations": "- B-1: Test",
+            "packet": "{}",
+            "sources": "None",
+        },
+        variables={
+            "as_of": "2026-12-22",
+            "budget_summary": "max_input_tokens=100000",
+            "unit_assignment": "all obligations",
+        },
+        runner="agy",
+    )
+    with pytest.raises(synth_dispatch.SynthDispatchError) as exc_inline:
+        synth_dispatch.build_agy_launch(
+            model="gemini-3.8-flash-high",
+            prompt_text=inline_prompt.text,
+            prompt_rel_path=".aw/state/synth-inputs/d001/prompt.md",
+            prompt_sha256=inline_prompt.sha256,
+        )
+    assert exc_inline.value.code == "template-unsafe"
+
+
+def test_cleanup_run_worktrees_preserves_keep_stages_with_hyphenated_labels(
+    tmp_path: Path,
+) -> None:
+    repo, commit, run_id, _run_dir, _comp = _setup_run(tmp_path)
+    wt_gen = synth_dispatch.ensure_dispatch_worktree(
+        repo,
+        run_id=run_id,
+        label="opus-high",
+        stage="generate-spec",
+        source_commit=commit,
+    )
+    wt_rev = synth_dispatch.ensure_dispatch_worktree(
+        repo,
+        run_id=run_id,
+        label="opus-high",
+        stage="review",
+        source_commit=commit,
+    )
+    wt_int = synth_dispatch.ensure_dispatch_worktree(
+        repo,
+        run_id=run_id,
+        label="opus-high",
+        stage="integrate-review",
+        source_commit=commit,
+    )
+    try:
+        removed = synth_dispatch.cleanup_run_worktrees(
+            repo, run_id, keep_stages={"review"}
+        )
+        assert set(removed) == {wt_gen, wt_int}
+        assert wt_rev.exists()
+        assert not wt_gen.exists()
+        assert not wt_int.exists()
+    finally:
+        synth_dispatch.cleanup_run_worktrees(repo, run_id)
+
+
+def test_copy_outbox_safely_leaves_no_partial_files_on_late_symlink(
+    tmp_path: Path,
+) -> None:
+    src_outbox = tmp_path / "wt_outbox"
+    dst_outbox = tmp_path / "run_outbox"
+    _make_valid_outbox(
+        src_outbox,
+        run_id="run-20261222T000000Z-1",
+        dispatch_id="d001",
+    )
+    outside = tmp_path / "outside.txt"
+    outside.write_text("secret\n", encoding="utf-8")
+    os.symlink(str(outside), src_outbox / "zz_escape.txt")
+
+    with pytest.raises(synth_dispatch.SynthDispatchError) as exc_sym:
+        synth_dispatch.copy_outbox_safely(src_outbox, dst_outbox)
+    assert exc_sym.value.code == "malformed"
+    assert not dst_outbox.exists()
+
+
+def test_sigint_interrupts_real_retry_backoff_immediately(tmp_path: Path) -> None:
+    repo, commit, run_id, run_dir, comp = _setup_run(tmp_path)
+    digest = "sha256:" + "7" * 64
+    attempt_flag = tmp_path / "attempt1_ran"
+
+    fail_fast_double = _write_ace_double(
+        tmp_path,
+        "fake_oc_fail_once.py",
+        f"""
+import sys
+from pathlib import Path
+Path({str(attempt_flag)!r}).write_text("ran", encoding="utf-8")
+sys.exit(1)
+""",
+    )
+    prior_handler = signal.getsignal(signal.SIGINT)
+
+    def _send_sigint_during_backoff() -> None:
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline:
+            if attempt_flag.exists():
+                time.sleep(0.15)
+                os.kill(os.getpid(), signal.SIGINT)
+                return
+            time.sleep(0.02)
+
+    sender = threading.Thread(target=_send_sigint_during_backoff, daemon=True)
+    sender.start()
+    t0 = time.monotonic()
+    res = synth_dispatch.run_dispatch(
+        repo,
+        run_dir,
+        synth_dispatch.DispatchRequest(
+            run_id=run_id,
+            dispatch_id="d001",
+            stage="review",
+            participant="p1",
+            runner="oc",
+            model="anthropic/claude-opus-5-5",
+            source_commit=commit,
+            input_digest=digest,
+            prompt_text="prompt",
+            retry_budget=2,
+        ),
+        companion_dir=comp,
+        oc_bin=str(fail_fast_double),
+    )
+    elapsed = time.monotonic() - t0
+    sender.join(timeout=2.0)
+
+    assert signal.getsignal(signal.SIGINT) is prior_handler
+    assert res.status == "interrupted"
+    assert res.attempts == 1
+    assert res.backoff_sleeps == (30.0,)
+    assert elapsed < 3.0
+    replayed = synth_state.replay_run_state(run_dir)
+    assert replayed.state == "interrupted"
+    _, evs, _ = synth_state.verify_event_log(comp / "events.jsonl")
+    assert any(ev["event"] == "interrupted" for ev in evs)
