@@ -17,25 +17,25 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Generator, AGENTS.md, and records README updates
 
-- [ ] E-01 Add a concise "Read a records tree's README before editing" instruction to `agent_workflows/engine.py::agents_pointer_prose` (parameterized for both `aw` (`.aw/records/README.md`) and `legacy` (`.agents/README.md`) target layouts), directing agents to read the records-root README and the target tree's own `README.md` before creating or editing any tracked record and citing the durable code-citation forms and `aw check citations` resolver (`34var-nim29 G5`, delivered by `79rov-coh11`). Run `python3 tools/regen_agents_block.py` to regenerate `AGENTS.md` and update `.aw/system/managed-sections.json` in lockstep.
+- [x] E-01 Add a concise "Read a records tree's README before editing" instruction to `agent_workflows/engine.py::agents_pointer_prose` (parameterized for both `aw` (`.aw/records/README.md`) and `legacy` (`.agents/README.md`) target layouts), directing agents to read the records-root README and the target tree's own `README.md` before creating or editing any tracked record and citing the durable code-citation forms and `aw check citations` resolver (`34var-nim29 G5`, delivered by `79rov-coh11`). Run `python3 tools/regen_agents_block.py` to regenerate `AGENTS.md` and update `.aw/system/managed-sections.json` in lockstep.
   - Depends on: none
   - Expected outcome: `agent_workflows/engine.py::agents_pointer_prose`, `AGENTS.md`, and `.aw/system/managed-sections.json` carry the read-tree-README rule and durable citation pointer for both layouts, and `python3 tools/regen_agents_block.py --check` exits `0`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Update `.aw/records/README.md` and all eleven tracked typed-artifact tree READMEs under `.aw/records/*/README.md` (`backlog`, `comms`, `plans`, `prompt-library`, `prompts`, `releases`, `research`, `reviews`, `roadmaps`, `specs`, `walkthroughs`; `.aw/records/meta/` is the append-only metadata-log store, not a typed artifact tree). In `.aw/records/README.md`, state explicitly at the top of `## The typed trees` that an agent must read a tree's `README.md` before creating or editing an artifact in that tree, note `.aw/records/meta/` as the tracked metadata-log store, and replace the outdated `records/plans/INDEX.*`, `records/research/INDEX.*`, and `records/history.jsonl` phrasing with the shipped `45xew-rij49` metadata-log and `aw index rebuild` cache architecture. In each of the eleven tree READMEs, ensure the opening section clearly states the tree's authoring/editing rule (use the owning `aw` verb rather than hand-editing metadata logs) and points technical-artifact trees (`plans`, `specs`, `backlog`, `research`, `reviews`, `walkthroughs`, `prompts`, `roadmaps`) to durable code-citation anchors (`path::Symbol`, `path#Heading`, `` `path` "text" ``) and `aw check citations`.
+- [x] E-02 Update `.aw/records/README.md` and all eleven tracked typed-artifact tree READMEs under `.aw/records/*/README.md` (`backlog`, `comms`, `plans`, `prompt-library`, `prompts`, `releases`, `research`, `reviews`, `roadmaps`, `specs`, `walkthroughs`; `.aw/records/meta/` is the append-only metadata-log store, not a typed artifact tree). In `.aw/records/README.md`, state explicitly at the top of `## The typed trees` that an agent must read a tree's `README.md` before creating or editing an artifact in that tree, note `.aw/records/meta/` as the tracked metadata-log store, and replace the outdated `records/plans/INDEX.*`, `records/research/INDEX.*`, and `records/history.jsonl` phrasing with the shipped `45xew-rij49` metadata-log and `aw index rebuild` cache architecture. In each of the eleven tree READMEs, ensure the opening section clearly states the tree's authoring/editing rule (use the owning `aw` verb rather than hand-editing metadata logs) and points technical-artifact trees (`plans`, `specs`, `backlog`, `research`, `reviews`, `walkthroughs`, `prompts`, `roadmaps`) to durable code-citation anchors (`path::Symbol`, `path#Heading`, `` `path` "text" ``) and `aw check citations`.
   - Depends on: E-01
   - Expected outcome: `.aw/records/README.md` and every tree README consistently state the read-before-editing rule, current `45xew-rij49` metadata ownership, and durable citation conventions.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Sync all nine corresponding installer README templates under `.aw/system/workflows/templates/` (`agents-README.md` for `aw` `.aw/records/README.md`, `agents-legacy-README.md` for `legacy` `.agents/README.md`, `plans-README.md`, `agents-docs-README.md`, `agents-docs-specs-README.md`, `agents-docs-research-README.md`, `agents-docs-walkthroughs-README.md`, `agents-docs-prompts-README.md` for `prompt-library`, and `prompts-README.md`) so newly installed target repositories in both `aw` and `legacy` layouts receive the same read-before-editing pointer and durable citation guidance.
+- [x] E-03 Sync all nine corresponding installer README templates under `.aw/system/workflows/templates/` (`agents-README.md` for `aw` `.aw/records/README.md`, `agents-legacy-README.md` for `legacy` `.agents/README.md`, `plans-README.md`, `agents-docs-README.md`, `agents-docs-specs-README.md`, `agents-docs-research-README.md`, `agents-docs-walkthroughs-README.md`, `agents-docs-prompts-README.md` for `prompt-library`, and `prompts-README.md`) so newly installed target repositories in both `aw` and `legacy` layouts receive the same read-before-editing pointer and durable citation guidance.
   - Depends on: E-02
   - Expected outcome: All nine updated templates match the read-before-editing and durable citation guidance of `.aw/records/` without introducing em or en dashes or legacy `/plan-review-long` references.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add behavioral tests in `tests/test_records_readme_pointers.py` verifying that: (a) `python3 tools/regen_agents_block.py --check` exits `0`; (b) `AGENTS.md` and `.aw/records/README.md` state the read-tree-README rule and reference `aw check citations`; (c) every tracked typed-artifact tree under `.aw/records/` (excluding `.aw/records/meta/` and any untracked/local runtime directories such as `runs/`) has a `README.md` linked from `.aw/records/README.md` with no em/en dashes; and (d) installing into a scratch repository via `agent_workflows/engine.py::install_into_repo` emits the read-tree-README pointer in the generated `AGENTS.md` and templated READMEs (including `.aw/records/README.md` from `agents-README.md` and `.aw/records/prompt-library/README.md` from `agents-docs-prompts-README.md`).
+- [x] E-04 Add behavioral tests in `tests/test_records_readme_pointers.py` verifying that: (a) `python3 tools/regen_agents_block.py --check` exits `0`; (b) `AGENTS.md` and `.aw/records/README.md` state the read-tree-README rule and reference `aw check citations`; (c) every tracked typed-artifact tree under `.aw/records/` (excluding `.aw/records/meta/` and any untracked/local runtime directories such as `runs/`) has a `README.md` linked from `.aw/records/README.md` with no em/en dashes; and (d) installing into a scratch repository via `agent_workflows/engine.py::install_into_repo` emits the read-tree-README pointer in the generated `AGENTS.md` and templated READMEs (including `.aw/records/README.md` from `agents-README.md` and `.aw/records/prompt-library/README.md` from `agents-docs-prompts-README.md`).
   - Depends on: E-01, E-02, E-03
   - Expected outcome: `tests/test_records_readme_pointers.py`, `tests/test_agents_section_records.py`, `tests/test_installer.py`, and the full repository test suite pass with zero regressions.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -115,25 +115,137 @@ erDiagram
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `python3 tools/regen_agents_block.py --check` output (exit `0`) and `git diff agent_workflows/engine.py AGENTS.md` showing the layout-parameterized read-tree-README rule and `aw check citations` pointer (`34var-nim29 G5`) in `agent_workflows/engine.py::agents_pointer_prose` and the regenerated `AGENTS.md` managed block.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ PYTHONPATH=. python3 tools/regen_agents_block.py --check
+    Up to date: AGENTS.md managed block and section records.
+    (exit 0; also verified via `python3 -m tools.regen_agents_block --check` exit 0; PYTHONPATH=. was needed inside the isolated lane worktree because direct script invocation puts `tools/` on sys.path[0] and resolves the editable main checkout, filed as backlog 61gav-bum81)
 
-- [ ] V-02 validates E-02
+    $ git diff agent_workflows/engine.py AGENTS.md
+    diff --git a/AGENTS.md b/AGENTS.md
+    --- a/AGENTS.md
+    +++ b/AGENTS.md
+    +### Read a records tree's README before editing
+    +Before creating or editing any tracked record under `.aw/records/<tree>/`, read `.aw/records/README.md` and the target tree's README (`.aw/records/<tree>/README.md`). Each tree README defines the owning `aw` commands, naming grammar, status lifecycle, and metadata-log ownership so you do not hand-name files or hand-edit metadata logs. When technical records cite code or documentation, use durable anchors (`path::Symbol`, `path#Heading`, or `path` "text"; line numbers are hints only) and run `aw check citations` (advisory) to verify that cited targets resolve.
+
+    diff --git a/agent_workflows/engine.py b/agent_workflows/engine.py
+    +        records_root_readme = ".aw/records/README.md"
+    +        records_tree_scope = "`.aw/records/<tree>/`"
+    +        records_tree_readme = "`.aw/records/<tree>/README.md`"
+    ...
+    +        records_root_readme = ".agents/README.md"
+    +        records_tree_scope = "`.agents/<tree>/` or `.agents/docs/<tree>/`"
+    +        records_tree_readme = "`.agents/<tree>/README.md` or `.agents/docs/<tree>/README.md`"
+    ...
+    +        "### Read a records tree's README before editing\n"
+    +        f"Before creating or editing any tracked record under {records_tree_scope}, read "
+    +        f"`{records_root_readme}` and the target tree's README ({records_tree_readme}). Each tree README "
+    +        "defines the owning `aw` commands, naming grammar, status lifecycle, and metadata-log "
+    +        "ownership so you do not hand-name files or hand-edit metadata logs. When technical "
+    +        "records cite code or documentation, use durable anchors (`path::Symbol`, "
+    +        '`path#Heading`, or `path` "text"; line numbers are hints only) and run '
+    +        "`aw check citations` (advisory) to verify that cited targets resolve.\n\n"
+    (plus updated retired template hashes in RETIRED_AW_RECORDS_ROOT_README_HASHES, RETIRED_RESEARCH_README_HASHES, RETIRED_SPECS_README_HASHES, and RETIRED_SCAFFOLD_README_HASHES for E-03 template updates)
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff --stat .aw/records/` plus a check listing all 11 `.aw/records/*/README.md` files confirming each carries a clear opening editing rule and technical-artifact trees reference durable citation anchors and `aw check citations`, `.aw/records/README.md` removes stale `INDEX.*`/`history.jsonl` claims, and zero em or en dashes were introduced.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ git diff --stat .aw/records/
+     .aw/records/README.md                | 54 ++++++++++++++++++++++--------------
+     .aw/records/backlog/README.md        |  6 ++++
+     .aw/records/comms/README.md          |  5 ++++
+     .aw/records/plans/README.md          |  6 ++++
+     .aw/records/prompt-library/README.md |  5 ++++
+     .aw/records/prompts/README.md        | 11 ++++++--
+     .aw/records/releases/README.md       |  4 +++
+     .aw/records/research/README.md       |  7 +++++
+     .aw/records/reviews/README.md        |  9 +++++-
+     .aw/records/roadmaps/README.md       |  6 ++++
+     .aw/records/specs/README.md          | 15 ++++++----
+     .aw/records/walkthroughs/README.md   |  4 ++-
+     12 files changed, 101 insertions(+), 31 deletions(-)
 
-- [ ] V-03 validates E-03
+    Tree verification across all 11 `.aw/records/*/README.md` files and `.aw/records/README.md`:
+    backlog          rule=True citations=True (required=True) dashes=0
+    comms            rule=True citations=False (required=False) dashes=0
+    plans            rule=True citations=True (required=True) dashes=0
+    prompt-library   rule=True citations=False (required=False) dashes=0
+    prompts          rule=True citations=True (required=True) dashes=0
+    releases         rule=True citations=False (required=False) dashes=0
+    research         rule=True citations=True (required=True) dashes=0
+    reviews          rule=True citations=True (required=True) dashes=0
+    roadmaps         rule=True citations=True (required=True) dashes=0
+    specs            rule=True citations=True (required=True) dashes=0
+    walkthroughs     rule=True citations=True (required=True) dashes=0
+    root stale INDEX/history: False dashes: 0
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste `git diff --stat .aw/system/workflows/templates/` confirming all 9 synced templates (`agents-README.md`, `agents-legacy-README.md`, `plans-README.md`, `agents-docs-README.md`, `agents-docs-specs-README.md`, `agents-docs-research-README.md`, `agents-docs-walkthroughs-README.md`, `agents-docs-prompts-README.md`, `prompts-README.md`) contain the read-before-editing pointer and durable citation guidance with zero em/en dashes and zero `/plan-review-long` references.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ git diff --stat .aw/system/workflows/templates/
+     .aw/system/workflows/templates/agents-README.md              |  2 ++
+     .aw/system/workflows/templates/agents-docs-README.md         |  2 ++
+     .aw/system/workflows/templates/agents-docs-prompts-README.md |  7 +++++++
+     .../workflows/templates/agents-docs-research-README.md       |  7 +++++++
+     .aw/system/workflows/templates/agents-docs-specs-README.md   |  8 +++++++-
+     .../workflows/templates/agents-docs-walkthroughs-README.md   |  2 ++
+     .aw/system/workflows/templates/agents-legacy-README.md       |  2 ++
+     .aw/system/workflows/templates/plans-README.md               | 12 ++++++++++--
+     .aw/system/workflows/templates/prompts-README.md             | 11 ++++++++---
+     9 files changed, 47 insertions(+), 6 deletions(-)
 
-- [ ] V-04 validates E-04
+    Template verification across all 9 files:
+    agents-README.md                     rule=True citations=True dashes=0 prl=0
+    agents-legacy-README.md              rule=True citations=True dashes=0 prl=0
+    plans-README.md                      rule=True citations=True dashes=0 prl=0
+    agents-docs-README.md                rule=True citations=True dashes=0 prl=0
+    agents-docs-specs-README.md          rule=True citations=True dashes=0 prl=0
+    agents-docs-research-README.md       rule=True citations=True dashes=0 prl=0
+    agents-docs-walkthroughs-README.md   rule=True citations=True dashes=0 prl=0
+    agents-docs-prompts-README.md        rule=True citations=True dashes=0 prl=0
+    prompts-README.md                    rule=True citations=True dashes=0 prl=0
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: paste `python3 -m pytest tests/test_records_readme_pointers.py tests/test_agents_section_records.py tests/test_installer.py` output AND the pass summary of bare `python3 -m pytest` plus `aw check all`, confirming scratch-repo installation emits the read-tree-README pointer in `AGENTS.md` and templated READMEs (`.aw/records/README.md`, `.aw/records/prompt-library/README.md`) and zero regressions occur. Code path: `agent_workflows/engine.py::install_into_repo` invoked by `tests/test_records_readme_pointers.py` (added by E-04).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_records_readme_pointers.py tests/test_agents_section_records.py tests/test_installer.py
+    .............                                                            [100%]
+    NOTE: 162 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    13 passed in 2.95s
+
+    Additional full-marker verification (including slow installer, target-neutral, retired-hash, and --to-aw tests):
+    $ python3 -m pytest -m "" tests/test_records_readme_pointers.py tests/test_agents_section_records.py tests/test_agents_block_target_neutral.py tests/test_retired_scaffold_readme_hashes.py tests/test_install_to_aw_clean_repo.py tests/test_installer.py
+    187 passed in 19.98s (exit 0, 0 unlisted slow tests)
+
+    $ python3 -m pytest
+    NOTE: 11775 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3826 passed, 1 skipped, 7 warnings in 26.80s
+    (exit 0)
+
+    $ aw check all
+    AW check  all                                                           19475 ms
+    ✓ CONFORMS  4419 all checked
+    Evidence
+      plans  48   specs  4   prompts  6   research  147   backlog  14   walkthroughs  38   roadmaps  1   comms  1   releases  1   reviews  1946   other  2213
+      errors  0   warnings  0   info  48
+    (exit 0)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

@@ -1,7 +1,15 @@
 # .aw/records/plans/
 
-Your Implementation Plan Documents (IPDs), organized by lifecycle state. Create plans with
-`aw ipd scaffold`, which mints a unique `<id6>`, writes the uniform artifact filename
+Your Implementation Plan Documents (IPDs), organized by lifecycle state.
+
+**Before creating or editing a plan, read this README.** Create plans with
+`aw ipd scaffold` (or `aw ipd quick`), update status and metadata through `aw ipd set`,
+`aw group plans`, `aw rename plans`, `aw meta log-review`, and `aw ipd finalize`, and never
+hand-name files or hand-edit `.aw/records/meta/<id6>.jsonl` or YAML front matter. When a plan
+cites repository code or documentation, use durable anchors (`path::Symbol`, `path#Heading`, or
+`path` "text"; line numbers are hints only) and verify citations with `aw check citations`.
+
+`aw ipd scaffold` mints a unique `<id6>`, writes the uniform artifact filename
 `YYYYMMDD-<setid>-NN-<id6>-<slug>.ipd.md` (`NN` is a two-digit order, with `00` reserved for an
 orchestrator plan and `01+` for child plans; `<slug>` is lowercase kebab-case), writes the two-key
 `id`/`status` YAML front-matter mirror and `aw-managed` banner, and initializes the plan's metadata

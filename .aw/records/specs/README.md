@@ -3,12 +3,17 @@
 Design specifications and RFC-style documents. This is the `spec` workflow's home for detailed
 proposals that are larger than an IPD and describe a design or contract before implementation.
 
-Create new specs with `aw specs new --title "..." --slug <slug> [--summary "<one-line summary>"] --apply`,
-which mints a unique `id6`, writes `YYYYMMDD-<id6>-01-<id6>-<slug>.spec.md` with its two-key YAML
-front-matter mirror (`id` and `status`) and `<!-- aw-managed: ... -->` banner, and initializes its
-append-only metadata log at `.aw/records/meta/<id6>.jsonl`. Any pre-cutover legacy
+**Before creating or editing a spec, read this README.** Create new specs with
+`aw specs new --title "..." --slug <slug> [--summary "<one-line summary>"] --apply`, which mints a
+unique `id6`, writes `YYYYMMDD-<id6>-01-<id6>-<slug>.spec.md` with its two-key YAML front-matter
+mirror (`id` and `status`) and `<!-- aw-managed: ... -->` banner, and initializes its append-only
+metadata log at `.aw/records/meta/<id6>.jsonl`. Change status or metadata only through
+`aw specs set`, `aw specs note`, and `aw describe` (never hand-name files or hand-edit
+`.aw/records/meta/<id6>.jsonl` or YAML front matter). Any pre-cutover legacy
 `YYYYMMDD-HHMM-NN-<slug>.spec.md` names are migrated to the clustered grammar by `aw migrate metadata`
-(or converted individually with `aw rename specs <legacy> --to-id6`).
+(or converted individually with `aw rename specs <legacy> --to-id6`). When a spec cites repository
+code or documentation, use durable anchors (`path::Symbol`, `path#Heading`, or `path` "text";
+line numbers are hints only) and verify citations with `aw check citations`.
 
 Specs describe intended design and rationale. When a spec is implemented, the implementation plan
 (IPD) and its walkthrough carry the execution record; the spec remains as the design reference.

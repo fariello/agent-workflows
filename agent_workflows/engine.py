@@ -1457,6 +1457,9 @@ def agents_pointer_prose(
         specs_dir = ".aw/records/specs"
         comms_dir = ".aw/records/comms"
         attention_root = ".aw/"
+        records_root_readme = ".aw/records/README.md"
+        records_tree_scope = "`.aw/records/<tree>/`"
+        records_tree_readme = "`.aw/records/<tree>/README.md`"
     else:
         workflows_dir = WORKFLOWS_DIR
         index_file = f"{WORKFLOWS_DIR}/index.md"
@@ -1466,6 +1469,11 @@ def agents_pointer_prose(
         specs_dir = ".agents/docs/specs"
         comms_dir = ".agents/comms"
         attention_root = ".agents/"
+        records_root_readme = ".agents/README.md"
+        records_tree_scope = "`.agents/<tree>/` or `.agents/docs/<tree>/`"
+        records_tree_readme = (
+            "`.agents/<tree>/README.md` or `.agents/docs/<tree>/README.md`"
+        )
 
     inbox_section = (
         (
@@ -1540,6 +1548,14 @@ def agents_pointer_prose(
         "3. It instructs the target AI to return its answer as a DOWNLOADABLE markdown (`.md`) file, "
         "so the result can be handed back for consumption.\n\n"
         f"{companion_section}"
+        "### Read a records tree's README before editing\n"
+        f"Before creating or editing any tracked record under {records_tree_scope}, read "
+        f"`{records_root_readme}` and the target tree's README ({records_tree_readme}). Each tree README "
+        "defines the owning `aw` commands, naming grammar, status lifecycle, and metadata-log "
+        "ownership so you do not hand-name files or hand-edit metadata logs. When technical "
+        "records cite code or documentation, use durable anchors (`path::Symbol`, "
+        '`path#Heading`, or `path` "text"; line numbers are hints only) and run '
+        "`aw check citations` (advisory) to verify that cited targets resolve.\n\n"
         "### Durable reference and walkthroughs documentation\n"
         f"1. Immortalize research/analysis you rely on for a decision to `{research_dir}/`. Do "
         "NOT hand-name research files or hand-edit metadata logs: use the `aw research` and `aw "
@@ -4793,15 +4809,21 @@ RETIRED_RECORDS_ROOT_README_HASHES: frozenset[str] = frozenset(
 # `RETIRED_RECORDS_ROOT_README_HASHES` so `layout == "legacy"` still treats it as current.
 RETIRED_AW_RECORDS_ROOT_README_HASHES: frozenset[str] = frozenset(
     {
-        # .aw/system/workflows/templates/agents-legacy-README.md
+        # .aw/system/workflows/templates/agents-legacy-README.md (current, retired in aw layout)
+        "633836503a5e5ee14729db7cd073e8eed43c045781a4ac6e15e1f2598700196e",
+        # .aw/system/workflows/templates/agents-legacy-README.md (prior, pre-26yaj-mek30)
         "cec5b6766b17ee049872cb401bb05699e1199810bc8240afa27806acbfa91047",
+        # .aw/system/workflows/templates/agents-README.md (prior, pre-26yaj-mek30)
+        "604b435ea4a0d65ae477dd5a12769f83741536aa43b96f3d512b0f0f6d7f6355",
     }
 )
 
-# Pinned historical research README template hashes (closed census of 9 commits, 8 distinct hashes; 76bor-sid24 E-06, 33juw-zon88 E-07, 41zox-yub52).
+# Pinned historical research README template hashes (closed census of 10 commits, 9 distinct hashes; 76bor-sid24 E-06, 33juw-zon88 E-07, 41zox-yub52, 26yaj-mek30).
 # Hashed via manifest.normalize_for_hash (manifest.hash_content) under the M13 invariant.
 RETIRED_RESEARCH_README_HASHES: frozenset[str] = frozenset(
     {
+        # pre-26yaj-mek30: before read-before-editing rule and aw check citations pointer
+        "846c6f18581ea58229135c26379043c9eda92363b2d79f067f04900cef3bb078",
         # 416f4e2d (2026-10-13): companion directories; still described generated INDEX files (41zox-yub52)
         "76a49e6008ac0c4e93facbb9c0b63cc25a825195073f5f6cb0555e11598479e3",
         # 1039ce1e (2026-10-12): removed retired paths, statuses and naming rules; pre-rescomp
@@ -4821,10 +4843,12 @@ RETIRED_RESEARCH_README_HASHES: frozenset[str] = frozenset(
     }
 )
 
-# Pinned historical specs README template hashes (closed census of 4 commits, 3 distinct hashes; 76bor-sid24 E-06).
+# Pinned historical specs README template hashes (closed census of 5 commits, 4 distinct hashes; 76bor-sid24 E-06, 26yaj-mek30).
 # Hashed via manifest.normalize_for_hash (manifest.hash_content) under the M13 invariant.
 RETIRED_SPECS_README_HASHES: frozenset[str] = frozenset(
     {
+        # pre-26yaj-mek30: before read-before-editing rule and aw check citations pointer
+        "44fe02968cae7e9ddeac600018a85a571f76ae4f16c8c35312effdc257458cc6",
         # 324ef2eb (2026-08-17): flatten remaining shipped-doc .aw/records/docs/ refs to flat paths
         "b15c3f096387acba7a9db151e889789d932d99daa31541b5c9226f657688188f",
         # e2a362bf (2026-08-17): sweep shipped bodies + index.md + templates + AGENTS.md to .aw/
@@ -4864,6 +4888,7 @@ RETIRED_SCAFFOLD_README_HASHES: dict[str, frozenset[str]] = {
             "33a2da74a4312465c70507d443ad480d60eba7dffdf334feb781018e60d2a5b9",
             "389368717db52832f8769a4c1760acf781f18d3eea08fd195c0ca4da6283fe38",
             "45060fb4aae7845291f41af82a4f1895e23f1b977bc1ec946589656849ed2e74",
+            "486d357ba85d676b93685f3302576aaa7f461581732a2a48ae54246054d57d36",
             "51daeda12cd68a85e36d4e59cd2057e0d44b4616e73982675ec887e10268ef5b",
             "619f2d34ca657f99815bbfc592b93a529b086704f7952758788d2b7f68f38453",
             "621f6178c59b0860a2d6d884a3ce3a03873a14faeb82c872256606eae5f60861",
@@ -4920,12 +4945,14 @@ RETIRED_SCAFFOLD_README_HASHES: dict[str, frozenset[str]] = {
     "prompt_library": frozenset(
         {
             "43f6ad035d1f4f66b275abb5c739bc3972839297a767d72978fd7b8a087d5a3b",
+            "b54df710a403e1c4a882d63c08053dee59c5e1eda6468cfb248e35f3f04287c3",
             "fd42398aa72538674ae93f9561c9843e44a21996b8a85391cc8269f85ce015c7",
         }
     ),
     "walkthroughs": frozenset(
         {
             "0083bd3037d4e67933f823cd5d050df5d556e73c5a14c784eb7386c448f21337",
+            "19badd151056e38e973d38a32b783e685311c58c1d3a61943b931e768a4a33c8",
             "6d8974735c40caddd740d07aae198f7e87bb48968009e785f4d8af6c0cfe066c",
             "89f46473b8d10ac2c61ab918e5c37393ca9df59dbb18e18fb0cec74c0985c591",
             "a63b15f46169c81fdbf25c2d9cdfa77d610a6930bfadc9bea0907ebeff7b422d",
@@ -4943,6 +4970,7 @@ RETIRED_SCAFFOLD_README_HASHES: dict[str, frozenset[str]] = {
             "8179dcf16ff92e9e35b7e7a11257d791c783e4e794af8160138ec73c2f036236",
             "84eff6046c4a1e5947ac57de0479bc9e8e56a7b26f6ed6e84494c8e081d11bf2",
             "888125ad359ec437b6344070ecd87a8f6328e353520e870acdacfeb54c76b3bb",
+            "c047dba1fb35bac3aac7229b22fa395be1504adb1b442e48ef56dd133159ab80",
             "d6b0623ad483e581d6b56c684bdcc654530afbf7d02949f90cc2d18854a7aef2",
             "f138648f1973fa216da0385d12238bbc3700cfa148544aa3a00a3559ed4b32b5",
         }

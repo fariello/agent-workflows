@@ -7,6 +7,10 @@ through their owner commands (`--blocks-release <release-id6|next>` on `aw backl
 `aw backlog set`, `aw ipd set`, or `aw specs set`; see `AGENTS.md`). This is a COMMITTED ship gate,
 distinct from roadmaps (possibilities).
 
+**Before creating or editing a release record, read this README.** Create, update, and transition
+release records with `aw releases new`, `aw set`, and `aw describe` rather than hand-naming files or
+hand-editing `.aw/records/meta/<id6>.jsonl` or YAML front matter.
+
 Named by the uniform artifact-naming grammar with the release facet:
 `YYYYMMDD-<setid>-NN-<id6>-<slug>.release.md` (a standalone release uses its `id6` as the setid,
 `NN=01`).

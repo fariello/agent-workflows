@@ -2,7 +2,9 @@
 
 Narrative execution walkthroughs documenting the implementation, verification, and testing results of executed plans.
 
-Named with the uniform artifact grammar `YYYYMMDD-<setid>-NN-<id6>-<slug>.walkthrough.md` (the legacy `YYYYMMDD-HHMM-NN-<slug>-walkthrough.md` form is still read). Create new walkthroughs with `aw walkthrough new` (see "Creating a walkthrough" below), which mints a unique `id6`, derives the clustered filename, writes the one-key `id` front-matter mirror and `aw-managed` banner, and initializes `.aw/records/meta/<id6>.jsonl` with `target_id` pointing at the documented record. The `<id6>` in the filename identity slot is the walkthrough's OWN unique identity (DECISIONS.md D140): a walkthrough MUST mint its own `id6` there and MUST NOT reuse the `id6` of the plan it documents. `aw check`/`aw doctor` enforce this via the `check.id6-identity-slot` rule.
+**Before creating or editing a walkthrough, read this README.** Create new walkthroughs with `aw walkthrough new` (see "Creating a walkthrough" below) and update descriptions with `aw describe` rather than hand-naming files or hand-editing `.aw/records/meta/<id6>.jsonl` or YAML front matter. When a walkthrough cites repository code or documentation, use durable anchors (`path::Symbol`, `path#Heading`, or `path` "text"; line numbers are hints only) and verify citations with `aw check citations`.
+
+Named with the uniform artifact grammar `YYYYMMDD-<setid>-NN-<id6>-<slug>.walkthrough.md` (the legacy `YYYYMMDD-HHMM-NN-<slug>-walkthrough.md` form is still read). `aw walkthrough new` mints a unique `id6`, derives the clustered filename, writes the one-key `id` front-matter mirror and `aw-managed` banner, and initializes `.aw/records/meta/<id6>.jsonl` with `target_id` pointing at the documented record. The `<id6>` in the filename identity slot is the walkthrough's OWN unique identity (DECISIONS.md D140): a walkthrough MUST mint its own `id6` there and MUST NOT reuse the `id6` of the plan it documents. `aw check`/`aw doctor` enforce this via the `check.id6-identity-slot` rule.
 
 ## Creating a walkthrough
 

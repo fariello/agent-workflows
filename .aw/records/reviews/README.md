@@ -12,6 +12,13 @@ describe a review of a plan (`ipd`) or of a spec (`spec`). Both `/aw-plan-review
 produce review records here and record each review round as an `op: review` event in the subject's
 metadata log via `aw meta log-review`.
 
+**Before creating or editing a review record, read this README.** Author review records through
+`/aw-plan-review` or `/aw-spec-review` and record each round in the subject's metadata log with
+`aw meta log-review` rather than hand-editing `.aw/records/meta/<subject>.jsonl`. When review
+findings or decisions cite repository code or documentation, use durable anchors (`path::Symbol`,
+`path#Heading`, or `path` "text"; line numbers are hints only) and verify citations with
+`aw check citations`.
+
 ## Why this tree exists
 
 Before it, a review's severity classifications survived only as prose. The words `BLOCKER`, `HIGH`,
@@ -99,7 +106,7 @@ columns:
 | `Question` | What the reviewer would have asked the human. |
 | `Chosen` | What it decided. |
 | `Alternatives considered` | What it rejected. "None" is a claim, not a default. |
-| `Basis` | The `path:line` or artifact that authorized it. |
+| `Basis` | The durable code anchor (`path::Symbol`, `path#Heading`, or `path` "text") or artifact that authorized it. |
 | `Reversible` | `yes` or `no`, judged on the cost of being wrong. |
 
 Read them back with one command:

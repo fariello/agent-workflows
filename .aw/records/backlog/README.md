@@ -4,6 +4,12 @@ The attention-visible BACKLOG TIER (spec `20260813-85bef-zey38-01`). A lightweig
 COMMITTED and candidate work, so `aw attention` (which feeds `/aw-whatnext`) is not silently blind to
 work that used to live only in the free-prose `TODO.md`.
 
+**Before creating or editing a backlog item, read this README.** Create, update, and transition items
+only through `aw backlog new`, `aw backlog set`, `aw backlog note`, and `aw describe`; never
+hand-name files or hand-edit `.aw/records/meta/<id6>.jsonl` or YAML front matter. When a backlog item
+cites repository code or documentation, use durable anchors (`path::Symbol`, `path#Heading`, or
+`path` "text"; line numbers are hints only) and verify citations with `aw check citations`.
+
 SETID LENGTH IS BOUNDED (catalog invariant I-17, spec `53kus-woy60` N8). A setid of 14 characters or
 fewer is strongly preferred, a setid over 14 characters is a WARNING, and a setid over 24 characters
 is REFUSED: the `--set`-taking verbs (`aw ipd scaffold`, `aw backlog new`, `aw research new`,

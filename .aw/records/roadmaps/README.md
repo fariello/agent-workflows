@@ -4,6 +4,12 @@ Forward-looking roadmaps and "for consideration" direction documents: longer-hor
 option surveys, and sequencing sketches that are broader than a single IPD and are not yet
 committed work.
 
+**Before creating or editing a roadmap document, read this README.** Roadmaps have no `aw roadmaps`
+owner verb and no `.aw/records/meta/` metadata logs; follow the filename convention below and turn
+committed work into plans with `aw ipd scaffold` or backlog items with `aw backlog new`. When a
+roadmap cites repository code or documentation, use durable anchors (`path::Symbol`, `path#Heading`,
+or `path` "text"; line numbers are hints only) and verify citations with `aw check citations`.
+
 Named `YYYYMMDD-HHMM-NN-<slug>.md` (local time).
 
 A roadmap records intent and possibilities, not a commitment to execute. When a roadmap item is

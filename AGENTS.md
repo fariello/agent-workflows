@@ -22,6 +22,9 @@ When asked to write a prompt to give to another AI (e.g. a research prompt for a
 2. It is self-contained, so the user can select-all-and-copy it, or upload it and say "read and execute the attached prompt", with nothing to edit.
 3. It instructs the target AI to return its answer as a DOWNLOADABLE markdown (`.md`) file, so the result can be handed back for consumption.
 
+### Read a records tree's README before editing
+Before creating or editing any tracked record under `.aw/records/<tree>/`, read `.aw/records/README.md` and the target tree's README (`.aw/records/<tree>/README.md`). Each tree README defines the owning `aw` commands, naming grammar, status lifecycle, and metadata-log ownership so you do not hand-name files or hand-edit metadata logs. When technical records cite code or documentation, use durable anchors (`path::Symbol`, `path#Heading`, or `path` "text"; line numbers are hints only) and run `aw check citations` (advisory) to verify that cited targets resolve.
+
 ### Durable reference and walkthroughs documentation
 1. Immortalize research/analysis you rely on for a decision to `.aw/records/research/`. Do NOT hand-name research files or hand-edit metadata logs: use the `aw research` and `aw archive` verbs (`aw research new`/`new-comparison` to create, `aw index rebuild` to rebuild the local metadata cache, `aw research find` to query, `set-assign`/`mv` to regroup, `aw archive` to deep-shelve). See `aw research --help` and `.aw/records/research/README.md`.
 2. Save narrative walkthroughs to `.aw/records/walkthroughs/` with `...-walkthrough.md`.

@@ -6,6 +6,12 @@ clustering grammar `YYYYMMDD-<set-id>-<NN>-<id6>-<slug>.ipd.md` (the creating ma
 an orchestrator plan and `01+` for child plans; `<id6>` is the stable 6-character base36 identifier;
 `<slug>` is lowercase kebab-case).
 
+**Before creating or editing a plan, read this README.** Use `aw ipd scaffold`, `aw ipd quick`,
+`aw ipd set`, `aw group plans`, `aw rename plans`, `aw meta log-review`, and `aw ipd finalize` rather
+than hand-naming files or hand-editing `.aw/records/meta/<id6>.jsonl` or YAML front matter. When a
+plan cites repository code or documentation, use durable anchors (`path::Symbol`, `path#Heading`, or
+`path` "text"; line numbers are hints only) and verify citations with `aw check citations`.
+
 The lifecycle directories:
 
 - **`pending/`** - new, under review, or approved for execution.

@@ -4,6 +4,11 @@ Filesystem inter-agent communication (IAC). A portable, agent-agnostic conventio
 messages between agents (and between an agent and a human). It works WITH OR WITHOUT any broker or
 daemon: without one, messages simply wait on disk and are picked up when an agent checks its inbox.
 
+**Before creating or editing a message in this tree, read this README.** Pick the correct lane
+(`untracked/` for box-local messages, `shared/` for committed messages), follow the filename and
+header contract below, and write acknowledgements with `python3 -m agent_workflows.comms_acks`
+rather than hand-editing ack files. Comms messages do not use `.aw/records/meta/` metadata logs.
+
 ## Layout
 
 - `untracked/` (gitignored): this box only, ephemeral. `inbox/` incoming, `sent/` your outgoing copies,

@@ -6,6 +6,11 @@ canonical, maintained versions of these ideas. When a prompt here has a maintain
 successor, prefer the workflow; the prompt is retained to show where the workflow came
 from and for direct copy-paste use in a tool that has no workflow installed.
 
+**Before creating or editing a prompt in this directory, read this README.** Files here are
+historical reference material and carry no `.aw/records/meta/` metadata logs. Do not queue active
+prompts here: stage operational prompts with `aw prompts new` under `.aw/records/prompts/`, or edit
+maintained workflows under `.aw/system/workflows/`.
+
 These files are historical reference: they are not stamped with the framework version and
 are not updated in lockstep with the workflows. Do not treat them as the current spec.
 
