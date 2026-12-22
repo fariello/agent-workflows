@@ -1,6 +1,6 @@
 ---
 id: 40puz-wod72
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/40puz-wod72.jsonl; use `aw show 40puz-wod72`; agents read .aw/AGENT_QUICKSTART.md -->
 
