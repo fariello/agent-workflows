@@ -1,6 +1,6 @@
 ---
 id: 69vah-qum94
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/69vah-qum94.jsonl; use `aw show 69vah-qum94`; agents read .aw/AGENT_QUICKSTART.md -->
 
