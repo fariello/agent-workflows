@@ -1,6 +1,6 @@
 ---
 id: 24xig-mij58
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/24xig-mij58.jsonl; use `aw show 24xig-mij58`; agents read .aw/AGENT_QUICKSTART.md -->
 
