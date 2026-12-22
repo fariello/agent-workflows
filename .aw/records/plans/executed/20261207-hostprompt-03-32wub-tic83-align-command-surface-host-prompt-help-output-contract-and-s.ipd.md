@@ -1,6 +1,6 @@
 ---
 id: 32wub-tic83
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/32wub-tic83.jsonl; use `aw show 32wub-tic83`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Align command surface, host prompt help, output contract, and spec 76hik-sih74 L96
