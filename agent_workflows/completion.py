@@ -1533,6 +1533,71 @@ def run_id_candidates(repo_root: Optional[Path] = None) -> List[str]:
     return out
 
 
+_SYNTH_TERMINAL_RUN_STATES: frozenset[str] = frozenset(
+    {
+        "finalized-clean",
+        "finalized-with-limitations",
+        "superseded",
+        "cancelled",
+    }
+)
+
+_SYNTH_RUN_SELECTOR_LEAVES: frozenset[str] = frozenset(
+    {
+        "status",
+        "findings",
+        "resume",
+        "accept",
+        "reject",
+        "decide",
+        "cancel",
+        "finalize",
+        "import",
+    }
+)
+
+
+def synth_active_run_candidates(repo_root: Optional[Path] = None) -> List[str]:
+    """Active synth run ids: ``run-*`` directories under ``state_root`` with ``driver.id == 'synth'``
+    and non-terminal state (37jip-mej96 Section 3.6, IPD 12boz-zix68 E-02).
+
+    Reads only each candidate's ``state.json`` directly without constructing the CLI parser so
+    dynamic completion stays comfortably within the 50 ms budget.
+    """
+    from agent_workflows.runner_shared import path_is_within_analytics, state_root
+
+    root = _repo_root(repo_root)
+    runs_dir = state_root(root)
+    out: List[str] = []
+    try:
+        if not runs_dir.is_dir():
+            return out
+        for child in sorted(runs_dir.iterdir()):
+            if (
+                not child.is_dir()
+                or not child.name.startswith("run-")
+                or path_is_within_analytics(child, root)
+            ):
+                continue
+            state_file = child / "state.json"
+            try:
+                raw = json.loads(state_file.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(raw, dict):
+                continue
+            driver = raw.get("driver")
+            if not isinstance(driver, dict) or driver.get("id") != "synth":
+                continue
+            state = str(raw.get("state") or "")
+            if state in _SYNTH_TERMINAL_RUN_STATES:
+                continue
+            out.append(child.name)
+    except OSError:
+        pass
+    return out
+
+
 def release_selector_candidates(repo_root: Optional[Path] = None) -> List[str]:
     """Selectors accepted by ``aw releases show``: every release ``id6``, every ``Version`` string,
     and the ``next`` sentinel (IPD 31sem-gud71 E-04).
@@ -1941,6 +2006,18 @@ def complete_query(
     ):
         try:
             return _prefix_filter(lane_candidates(repo_root), prefix)
+        except Exception:
+            return []
+
+    # 2d. `aw synth <verb> <run>` -> active synth run ids only (<50 ms budget, no parser build).
+    if (
+        cword == 3
+        and len(words) > 2
+        and words[1] == "synth"
+        and words[2] in _SYNTH_RUN_SELECTOR_LEAVES
+    ):
+        try:
+            return _prefix_filter(synth_active_run_candidates(repo_root), prefix)
         except Exception:
             return []
 

@@ -1016,12 +1016,101 @@ def _normalize_config_payload(
     return copy.deepcopy(dict(resolved_config))
 
 
+def _canonicalize_config_for_digest(
+    resolved_config: Union[_synth_config.ResolvedSynthConfig, Mapping[str, Any]],
+    *,
+    budgets: Optional[Mapping[str, Mapping[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Extract canonical semantic execution config for config/request digests (R-09, R-19a, AC-59).
+
+    Excludes syntax/provenance-only fields (``roster_name``, ``from_frozen_config``,
+    ``value_sources``, ``warnings``, ``roles.sources``, ``budget_source``,
+    ``launch_provenance``, ``capability.warnings``) and embeds each participant's
+    resolved budget values so concise, ``--explicit``, and ``--export-config`` ->
+    ``--config`` invocations of the same run yield identical frozen digests.
+    """
+    raw = _normalize_config_payload(resolved_config)
+    budget_keys = _synth_config.ALLOWED_BUDGET_KEYS
+    eff_budgets = budgets if isinstance(budgets, Mapping) else {}
+
+    canon_participants: List[Dict[str, Any]] = []
+    for p in raw.get("participants") or []:
+        if not isinstance(p, Mapping):
+            continue
+        lbl = str(p.get("label") or "")
+        raw_b = eff_budgets.get(lbl)
+        if not isinstance(raw_b, Mapping):
+            p_budget = p.get("budget")
+            raw_b = p_budget if isinstance(p_budget, Mapping) else {}
+        b_src: Mapping[str, Any] = raw_b
+        norm_budget: Dict[str, Any] = {}
+        for k in sorted(budget_keys):
+            if k in b_src and b_src[k] is not None:
+                val = b_src[k]
+                if k in ("max_input_tokens", "max_output_tokens"):
+                    norm_budget[k] = int(val)
+                elif k == "reserve_fraction":
+                    norm_budget[k] = round(float(val), 6)
+                else:
+                    norm_budget[k] = str(val)
+        cap = p.get("capability") if isinstance(p.get("capability"), Mapping) else {}
+        canon_participants.append(
+            {
+                "label": lbl,
+                "profile": str(p.get("profile") or ""),
+                "model": str(p.get("model") or p.get("model_token") or ""),
+                "runner": str(p.get("runner") or cap.get("runner") or ""),
+                "ace": str(p.get("ace") or cap.get("ace") or ""),
+                "model_id": str(p.get("model_id") or cap.get("model_id") or ""),
+                "variant": p.get("variant"),
+                "agent": p.get("agent"),
+                "isolation": str(cap.get("isolation") or p.get("isolation") or ""),
+                "budget": norm_budget,
+            }
+        )
+
+    roles_raw = raw.get("roles") if isinstance(raw.get("roles"), Mapping) else {}
+    canon_roles: Dict[str, Any] = {
+        "synthesize": roles_raw.get("synthesize"),
+        "synth-refine": roles_raw.get("synth-refine") or roles_raw.get("synth_refine"),
+        "verify": roles_raw.get("verify"),
+        "refine_reviewers": dict(roles_raw.get("refine_reviewers") or {}),
+        "explicit_refine_role": roles_raw.get("explicit_refine_role"),
+    }
+
+    return {
+        "kind": raw.get("kind"),
+        "mode": raw.get("mode"),
+        "gates": raw.get("gates"),
+        "commit": bool(raw.get("commit", False)),
+        "concurrency": int(raw.get("concurrency", 1)),
+        "allow_reduced": bool(raw.get("allow_reduced", False)),
+        "refine_cap": int(raw.get("refine_cap", 0)),
+        "synth_refine_cap": int(raw.get("synth_refine_cap", 0)),
+        "max_dispatches": int(raw.get("max_dispatches", 0)),
+        "retry_budget": int(raw.get("retry_budget", 0)),
+        "review": raw.get("review"),
+        "verify": bool(raw.get("verify", False)),
+        "has_hidden_incumbent": bool(raw.get("has_hidden_incumbent", False)),
+        "distinct_model_count": int(raw.get("distinct_model_count", 0)),
+        "model_diversity": raw.get("model_diversity"),
+        "providers": sorted(str(x) for x in (raw.get("providers") or ())),
+        "allow_uncataloged": sorted(
+            str(x) for x in (raw.get("allow_uncataloged") or ())
+        ),
+        "participants": canon_participants,
+        "roles": canon_roles,
+    }
+
+
 def compute_config_digest(
     resolved_config: Union[_synth_config.ResolvedSynthConfig, Mapping[str, Any]],
+    *,
+    budgets: Optional[Mapping[str, Mapping[str, Any]]] = None,
 ) -> str:
     """Compute canonical SHA-256 digest of the resolved synth configuration."""
     return _run_ledger_store.compute_record_hash(
-        _normalize_config_payload(resolved_config)
+        _canonicalize_config_for_digest(resolved_config, budgets=budgets)
     )
 
 
@@ -1030,6 +1119,7 @@ def compute_request_digest(
     brief: IngestedBrief,
     packet: PreparedPacket,
     resolved_config: Union[_synth_config.ResolvedSynthConfig, Mapping[str, Any]],
+    budgets: Optional[Mapping[str, Mapping[str, Any]]] = None,
     templates: Sequence[Mapping[str, Any]] = (),
     engine_version: str = SYNTH_ENGINE_VERSION,
     from_run_id: Optional[str] = None,
@@ -1064,7 +1154,9 @@ def compute_request_digest(
                 for e in packet.external_sources
             ],
         },
-        "resolved_config": _normalize_config_payload(resolved_config),
+        "resolved_config": _canonicalize_config_for_digest(
+            resolved_config, budgets=budgets
+        ),
         "templates": norm_templates,
         "engine_version": str(engine_version),
         "from_run": from_run_id,
@@ -1161,6 +1253,7 @@ def verify_resume_digests(
     resolved_config: Optional[
         Union[_synth_config.ResolvedSynthConfig, Mapping[str, Any]]
     ] = None,
+    budgets: Optional[Mapping[str, Mapping[str, Any]]] = None,
 ) -> Dict[str, str]:
     """Verify brief and config digests have not changed since freeze; exit 2 on mismatch (R-25)."""
     rdir = Path(run_dir)
@@ -1203,7 +1296,8 @@ def verify_resume_digests(
 
     eff_cfg_digest = config_digest
     if eff_cfg_digest is None and resolved_config is not None:
-        eff_cfg_digest = compute_config_digest(resolved_config)
+        eff_budgets = budgets if budgets is not None else run_doc.get("budgets")
+        eff_cfg_digest = compute_config_digest(resolved_config, budgets=eff_budgets)
     if eff_cfg_digest is not None and eff_cfg_digest != frozen_cfg_digest:
         raise SynthFreezeError(
             "config-changed",
@@ -1600,6 +1694,7 @@ def freeze_run(
     engine_version: str = SYNTH_ENGINE_VERSION,
     now_utc: Optional[datetime.datetime] = None,
     repo_lock_timeout: float = DEFAULT_REPO_LOCK_TIMEOUT,
+    budgets: Optional[Mapping[str, Mapping[str, Any]]] = None,
 ) -> FreezeResult:
     """Validate, lock, idempotently freeze, and optionally supersede/reuse a synth run.
 
@@ -1694,11 +1789,12 @@ def freeze_run(
 
     # 4. Compute canonical config & request digests
     cfg_payload = _normalize_config_payload(resolved_config)
-    cfg_digest = compute_config_digest(cfg_payload)
+    cfg_digest = compute_config_digest(cfg_payload, budgets=budgets)
     req_digest = compute_request_digest(
         brief=brief,
         packet=packet,
         resolved_config=cfg_payload,
+        budgets=budgets,
         templates=templates,
         engine_version=engine_version,
         from_run_id=old_entry.run_id if old_entry is not None else None,

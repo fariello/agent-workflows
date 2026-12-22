@@ -1049,6 +1049,91 @@ _DESCRIPTIONS = {
         "Validate structured v2 open questions across the repository or a single artifact, "
         "failing closed (exit 1) on invalid logs or schema violations and exiting 0 when clean."
     ),
+    "synth": (
+        "Multi-participant specification and research synthesis (spec 37jip-mej96). "
+        "Preview or execute isolated multi-model generation, bounded refinement loops, "
+        "blind synthesis, evidence checks, human decision gates, and journaled finalization."
+    ),
+    "synth spec": (
+        "Preview or execute a multi-participant specification synthesis run from a brief file, "
+        "stdin ('-'), or --brief-text. Previews the resolved plan without writing by default; "
+        "pass --apply to freeze and execute."
+    ),
+    "synth research": (
+        "Preview or execute a multi-participant research synthesis run with question partitioning, "
+        "claims/sources ledgers, origin-based corroboration, and deterministic confidence caps. "
+        "Previews by default; pass --apply to freeze and execute."
+    ),
+    "synth import": (
+        "Import pre-authored candidate files (--kind, --brief, --candidate) to start at refine "
+        "or synthesize, or adopt externally executed dispatch outputs (<run> --returns <manifest.json>). "
+        "Previews by default; pass --apply to write."
+    ),
+    "synth status": (
+        "Inspect a synth run's stage state, loop outcomes, open material findings, participation, "
+        "isolation labels, dispatch usage, warnings, and exact next actions (read-only). "
+        "Supports --plan, --explicit, and --export-config."
+    ),
+    "synth list": (
+        "List synth runs in this repository with state, kind, setid, and lock status (read-only). "
+        "Filter with --active or --set <setid>."
+    ),
+    "synth findings": (
+        "Inspect structured refinement and verification findings from a synth run (read-only). "
+        "Filter with --open, --doc <id6>, or --severity <min>."
+    ),
+    "synth resume": (
+        "Resume a stopped or prepared synth run from its last durable event after verifying "
+        "frozen brief and configuration digests. Previews by default; pass --apply to execute."
+    ),
+    "synth accept": (
+        "Accept an open/capped/oscillating refinement loop, pass a --gates each stage-gate, "
+        "or adopt a hand edit (--edit --by-human) at artifact-modified."
+    ),
+    "synth reject": (
+        "Reject a published candidate, matrix, or pre-refine working document with --reason, "
+        "archiving the rejected artifact and requeuing the stage when the limit allows."
+    ),
+    "synth decide": (
+        "Resolve a synthesis conflict (--choose <option> --message <text> --by-human) or an "
+        "unknown-outcome dispatch (--recover-result <file> or --abandon-attempt --reason <text> --by-human)."
+    ),
+    "synth cancel": (
+        "Cancel a non-terminal synth run, stopping active dispatches, archiving intermediates "
+        "as rejected, parking any working spec, and removing dispatch worktrees."
+    ),
+    "synth finalize": (
+        "Run crash-safe journaled finalization for a synth run, executing R-63 checks, "
+        "writing ## Synthesis provenance and ## Known limitations, promoting records, and "
+        "advancing multi-model clean specs to to-review unless --keep-draft is set."
+    ),
+    "synth config": (
+        "Inspect and manage user-local synth preferences and named rosters under "
+        "<config_dir>/synth-preferences.json without mutating runner-profiles.json."
+    ),
+    "synth config show": (
+        "Inspect user synth preferences, project policy, and resolved roster capabilities (read-only)."
+    ),
+    "synth config init": (
+        "Preview or write a starter synth-preferences.json built from configured runner profiles."
+    ),
+    "synth config set": (
+        "Preview or set a key in synth-preferences.json (dotted path or shorthand under defaults.)."
+    ),
+    "synth config unset": ("Preview or unset a key in synth-preferences.json."),
+    "synth config roster": (
+        "Define or remove named participant rosters in synth-preferences.json."
+    ),
+    "synth config roster set": (
+        "Preview or save a validated named participant roster in synth-preferences.json."
+    ),
+    "synth config roster rm": (
+        "Preview or remove a named participant roster from synth-preferences.json."
+    ),
+    "synth prune": (
+        "Preview or remove disposable terminal synth run directories and surviving worktrees "
+        "older than --older-than days (never touches records or brief companions)."
+    ),
 }
 
 
@@ -4070,6 +4155,8 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "  aw runs show <target>                  # run state and completion predicates\n"
             "  aw runs status <target>                # reconstructed run + step state\n"
             "  aw runs verify-ledger <target>         # hash chain + evidence validity\n"
+            "\n"
+            "Multi-model drafting: aw synth spec|research --help\n"
         ),
     )
     run_sub = p_run.add_subparsers(dest="run_command")
@@ -5216,6 +5303,8 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "OUTPUT & EXITS\n"
             "  Exit codes: 0 clean, 1 drift/dangling citations, 2 cannot-run/usage error.\n"
             "  Agent mode: --agent emits aw.agent/v1 JSONL.\n"
+            "\n"
+            "Multi-model drafting: aw synth spec|research --help\n"
         ),
     )
     research_sub = p_research.add_subparsers(dest="research_command")
@@ -10425,6 +10514,8 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "OUTPUT & EXITS\n"
             "  Exit codes: 0 clean, 1 contract violations, 2 cannot-run/usage error.\n"
             "  Agent mode: --agent emits aw.agent/v1 JSONL.\n"
+            "\n"
+            "Multi-model drafting: aw synth spec|research --help\n"
         ),
         description=(
             "Owner verbs for the design specifications and RFC documents in .aw/records/specs/: "
@@ -12193,6 +12284,1208 @@ EXAMPLES
     p_dunder_complete.add_argument(
         "words", nargs=argparse.REMAINDER, metavar="-- <tokens>"
     )
+
+    # Multi-participant spec and research synthesis family (37jip-mej96, IPD 12boz-zix68)
+    p_synth = sub.add_parser(
+        "synth",
+        parents=[common],
+        formatter_class=_AlphaHelpFormatter,
+        help="Multi-participant specification and research synthesis (spec 37jip-mej96).",
+        epilog=(
+            "EXAMPLES\n"
+            "  aw synth spec brief.md --apply\n"
+            "  aw synth research question.md --partition same --apply\n"
+            "  aw synth status last --explicit\n"
+            "  aw synth finalize last --apply\n"
+            "  aw synth config init --apply\n\n"
+            "SAFETY & DEFAULTS\n"
+            "  Start and mutation leaves preview without --apply; accept and decide --choose\n"
+            "  record single attested events and require --by-human where human judgment applies.\n\n"
+            "OUTPUT & EXITS\n"
+            "  Exit codes: 0 clean/preview, 1 partial/findings/warnings, 2 refusal/error.\n"
+            "  Under --agent: stdout emits one aw.agent/v1 result or error JSONL line;\n"
+            "  stage progress goes to stderr (use --progress jsonl for aw.agent/v1 item lines).\n"
+        ),
+    )
+    if p_synth is not _NOOP_PARSER:
+
+        def _synth_epilog(examples: str, safety: str, exits: str) -> str:
+            return (
+                f"EXAMPLES\n{examples}\n\n"
+                f"SAFETY & DEFAULTS\n{safety}\n\n"
+                f"OUTPUT & EXITS\n{exits}\n"
+            )
+
+        def _add_synth_run_options(
+            target_parser: Any,
+            *,
+            include_from_run: bool = True,
+            include_prepare_only: bool = True,
+            include_spec_only: bool = False,
+            include_research_only: bool = False,
+        ) -> None:
+            target_parser.add_argument(
+                "--mode",
+                choices=("quick", "thorough"),
+                default=None,
+                help="Stage profile (default: defaults.mode or thorough).",
+            )
+            target_parser.add_argument(
+                "--roster",
+                default=None,
+                help="Named roster from synth-preferences.json (mutually exclusive with --with).",
+            )
+            target_parser.add_argument(
+                "--with",
+                dest="with_participants",
+                action="append",
+                default=None,
+                metavar="LABEL=PROFILE[:TOKEN]",
+                help="Explicit roster participant (repeatable; replaces --roster).",
+            )
+            target_parser.add_argument(
+                "--only",
+                action="append",
+                default=None,
+                metavar="LABEL[,LABEL...]",
+                help="Subset of the resolved roster to run.",
+            )
+            target_parser.add_argument(
+                "--role",
+                dest="roles",
+                action="append",
+                default=None,
+                metavar="STAGE=LABEL",
+                help="Assign synthesize, verify, refine, or synth-refine stage role (repeatable).",
+            )
+            target_parser.add_argument(
+                "--budget",
+                dest="budget_flags",
+                action="append",
+                default=None,
+                metavar="LABEL:KEY=VALUE",
+                help="Override participant budget key (task_size, max_input_tokens, max_output_tokens, reserve_fraction).",
+            )
+            target_parser.add_argument(
+                "--set",
+                dest="set_id",
+                default=None,
+                help="Setid for every record of the run (refuses 'last').",
+            )
+            target_parser.add_argument(
+                "--slug",
+                default=None,
+                help="Base slug (derived from brief heading when omitted; max 48 chars).",
+            )
+            if include_spec_only:
+                target_parser.add_argument(
+                    "--from-spec",
+                    dest="from_spec",
+                    default=None,
+                    metavar="SELECTOR",
+                    help="Reconsider an existing spec without editing it (spec runs only).",
+                )
+                target_parser.add_argument(
+                    "--incumbent",
+                    choices=("hidden", "visible"),
+                    default="hidden",
+                    help="Whether generators may read the --from-spec spec (default: hidden).",
+                )
+                target_parser.add_argument(
+                    "--research-from",
+                    dest="research_from",
+                    default=None,
+                    metavar="RUN|ID6",
+                    help="Provide a finished research report as a generator source.",
+                )
+            if include_research_only:
+                target_parser.add_argument(
+                    "--as-of",
+                    dest="as_of",
+                    default=None,
+                    metavar="YYYY-MM-DD",
+                    help="As-of date for research evidence (default: UTC run start date).",
+                )
+                target_parser.add_argument(
+                    "--partition",
+                    choices=("same", "split"),
+                    default="same",
+                    help="Research question partitioning across participants (default: same).",
+                )
+            target_parser.add_argument(
+                "--refine-cap",
+                dest="refine_cap",
+                type=int,
+                default=None,
+                metavar="N",
+                help="Per-candidate refinement iteration cap (0..10).",
+            )
+            target_parser.add_argument(
+                "--synth-refine-cap",
+                dest="synth_refine_cap",
+                type=int,
+                default=None,
+                metavar="N",
+                help="Working-document refinement iteration cap (0..10).",
+            )
+            target_parser.add_argument(
+                "--max-dispatches",
+                dest="max_dispatches",
+                type=int,
+                default=None,
+                metavar="N",
+                help="Aggregate dispatch cap including retries (1..200).",
+            )
+            target_parser.add_argument(
+                "--max-seconds",
+                dest="max_seconds",
+                type=int,
+                default=None,
+                metavar="N",
+                help="Active run wall-clock limit in seconds (excludes waiting-for-human).",
+            )
+            target_parser.add_argument(
+                "--retry-budget",
+                dest="retry_budget",
+                type=int,
+                default=None,
+                metavar="N",
+                help="Retries per stage attempt (0..10; default: 2).",
+            )
+            target_parser.add_argument(
+                "--concurrency",
+                type=int,
+                default=None,
+                metavar="N",
+                help="Parallel dispatches (1..8).",
+            )
+            target_parser.add_argument(
+                "--dispatch-timeout",
+                dest="dispatch_timeout",
+                default=None,
+                metavar="DUR",
+                help="Wall-clock timeout per dispatch (e.g. 90m, 45m; max 8h).",
+            )
+            target_parser.add_argument(
+                "--stall-timeout",
+                dest="stall_timeout",
+                type=int,
+                default=None,
+                metavar="SECONDS",
+                help="Stall watchdog timeout in seconds (0 disables; default: 1800).",
+            )
+            target_parser.add_argument(
+                "--gates",
+                choices=("exceptions", "each"),
+                default=None,
+                help="When the run pauses for a human (default: exceptions).",
+            )
+            if include_prepare_only:
+                target_parser.add_argument(
+                    "--prepare-only",
+                    dest="prepare_only",
+                    action="store_true",
+                    default=False,
+                    help="Freeze and render prompts without launching dispatches.",
+                )
+            target_parser.add_argument(
+                "--request-id",
+                dest="request_id",
+                default=None,
+                metavar="TOKEN",
+                help="Idempotency token (1..64 chars from [A-Za-z0-9-]).",
+            )
+            target_parser.add_argument(
+                "--config",
+                dest="config_file",
+                default=None,
+                metavar="FILE",
+                help="Start from a frozen-config JSON export (R-19a).",
+            )
+            target_parser.add_argument(
+                "--review",
+                choices=("self", "cross"),
+                default=None,
+                help="Candidate review assignment mode (self or cross).",
+            )
+            _ar_group = target_parser.add_mutually_exclusive_group()
+            _ar_group.add_argument(
+                "--allow-reduced",
+                dest="allow_reduced",
+                action="store_true",
+                default=None,
+                help="Continue past a failed participant without pausing.",
+            )
+            _ar_group.add_argument(
+                "--no-allow-reduced",
+                dest="allow_reduced",
+                action="store_false",
+                default=None,
+                help="Pause in reduced-participation if any participant fails.",
+            )
+            target_parser.add_argument(
+                "--allow-uncataloged",
+                dest="allow_uncataloged",
+                action="append",
+                default=None,
+                metavar="LABEL",
+                help="Permit an uncataloged model id for that participant (repeatable).",
+            )
+            target_parser.add_argument(
+                "--synthesizers",
+                dest="synthesizers",
+                action="append",
+                default=None,
+                metavar="LABELS",
+                help="Deferred outside release 1 (R-45; always refused with deferred-feature).",
+            )
+            if include_from_run:
+                target_parser.add_argument(
+                    "--from-run",
+                    dest="from_run",
+                    default=None,
+                    metavar="RUN",
+                    help="Start a new run reusing outputs of an earlier run by digest.",
+                )
+                target_parser.add_argument(
+                    "--reuse",
+                    choices=("generate", "refine", "none"),
+                    default="none",
+                    help="Stage outputs to reuse from --from-run (default: none).",
+                )
+            target_parser.add_argument(
+                "--source-commit",
+                dest="source_commit",
+                default=None,
+                metavar="REV",
+                help="Git commit to freeze instead of HEAD.",
+            )
+            target_parser.add_argument(
+                "--source-scope",
+                dest="source_scopes",
+                action="append",
+                default=None,
+                metavar="PATH",
+                help="Restrict repository paths the source packet may include (repeatable).",
+            )
+            target_parser.add_argument(
+                "--finalize",
+                action="store_true",
+                default=False,
+                help="Run finalize automatically on reaching ready-to-finalize.",
+            )
+            target_parser.add_argument(
+                "--freeze-worktree",
+                dest="freeze_worktree",
+                action="store_true",
+                default=False,
+                help="Refuse to start when the working tree has uncommitted changes.",
+            )
+            target_parser.add_argument(
+                "--progress",
+                choices=("human", "jsonl"),
+                default="human",
+                help="Progress format written to stderr (default: human).",
+            )
+            target_parser.add_argument(
+                "--yes",
+                action="store_true",
+                default=False,
+                help="Skip the interactive TTY high-dispatch confirmation (never implies --by-human).",
+            )
+            _cm_group = target_parser.add_mutually_exclusive_group()
+            _cm_group.add_argument(
+                "--commit",
+                dest="commit",
+                action="store_true",
+                default=None,
+                help="Commit published records after each stage through aw commit --no-plan.",
+            )
+            _cm_group.add_argument(
+                "--no-commit",
+                dest="commit",
+                action="store_false",
+                default=None,
+                help="Do not auto-commit published records (default unless configured).",
+            )
+            target_parser.add_argument(
+                "--apply",
+                action="store_true",
+                default=False,
+                help="Execute the run. Without --apply, prints the resolved plan preview and exits 0.",
+            )
+            target_parser.add_argument(
+                "--dir",
+                default=None,
+                help="Repository root (default: current directory).",
+            )
+
+        synth_sub = p_synth.add_subparsers(dest="synth_command", metavar="<verb>")
+
+        p_synth_spec = synth_sub.add_parser(
+            "spec",
+            parents=[common],
+            formatter_class=_AlphaHelpFormatter,
+            help="Preview or execute a multi-participant specification synthesis run.",
+            epilog=_synth_epilog(
+                "  aw synth spec brief.md\n"
+                "  aw synth spec brief.md --set cachelyr --mode thorough --apply\n"
+                "  aw synth spec --brief-text 'Design retry policy' --only opus --mode quick --apply",
+                "  Previews by default without writing; pass --apply to freeze and execute.\n"
+                "  On an interactive TTY with --apply and W > 40, prompts for confirmation unless --yes.",
+                "  Exit codes: 0 preview or clean ready-to-finalize/finalized-clean, "
+                "1 stopped/warnings/limitations, 2 refusal/error.\n"
+                "  Agent mode: --agent emits one aw.agent/v1 JSONL record on stdout.",
+            ),
+        )
+        p_synth_spec.add_argument(
+            "brief",
+            nargs="?",
+            default=None,
+            help="Brief file path or '-' for stdin (mutually exclusive with --brief-text).",
+        )
+        p_synth_spec.add_argument(
+            "--brief-text",
+            dest="brief_text",
+            default=None,
+            metavar="TEXT",
+            help="Inline brief text in place of a positional brief file.",
+        )
+        _add_synth_run_options(p_synth_spec, include_spec_only=True)
+
+        p_synth_research = synth_sub.add_parser(
+            "research",
+            parents=[common],
+            formatter_class=_AlphaHelpFormatter,
+            help="Preview or execute a multi-participant research synthesis run.",
+            epilog=_synth_epilog(
+                "  aw synth research question.md\n"
+                "  aw synth research question.md --as-of 2026-11-02 --partition split --apply\n"
+                "  aw synth research --brief-text 'Compare sandboxes' --apply",
+                "  Previews by default without writing; pass --apply to freeze and execute.\n"
+                "  Requires a Questions heading list in file briefs (or --brief-text).",
+                "  Exit codes: 0 preview or clean ready-to-finalize/finalized-clean, "
+                "1 stopped/warnings/limitations, 2 refusal/error.\n"
+                "  Agent mode: --agent emits one aw.agent/v1 JSONL record on stdout.",
+            ),
+        )
+        p_synth_research.add_argument(
+            "brief",
+            nargs="?",
+            default=None,
+            help="Research brief file path or '-' for stdin (mutually exclusive with --brief-text).",
+        )
+        p_synth_research.add_argument(
+            "--brief-text",
+            dest="brief_text",
+            default=None,
+            metavar="TEXT",
+            help="Inline research question text (becomes obligation B-1).",
+        )
+        _add_synth_run_options(p_synth_research, include_research_only=True)
+
+        p_synth_import = synth_sub.add_parser(
+            "import",
+            parents=[common],
+            formatter_class=_AlphaHelpFormatter,
+            help="Import pre-authored candidates or externally executed dispatch returns.",
+            epilog=_synth_epilog(
+                "  aw synth import --kind spec --brief brief.md --candidate a=a.md@opencode/opus55high --apply\n"
+                "  aw synth import <run> --returns returns.json --apply",
+                "  Dual mode: pass either (<run> --returns <manifest.json>) or "
+                "(--kind, --brief/--brief-text, --candidate ...). Previews without --apply.\n"
+                "  Leak scan runs on every imported file unless --allow-leaks --by-human.",
+                "  Exit codes: 0 preview/all imported, 1 partial/stopped/some returns refused, 2 refusal/error.\n"
+                "  Agent mode: --agent emits one aw.agent/v1 JSONL record on stdout.",
+            ),
+        )
+        p_synth_import.add_argument(
+            "run",
+            nargs="?",
+            default=None,
+            help="Run selector for --returns mode (omit for candidate import mode).",
+        )
+        p_synth_import.add_argument(
+            "--returns",
+            default=None,
+            metavar="MANIFEST",
+            help="JSON manifest of externally executed {dispatch, outbox} entries (R-06a).",
+        )
+        p_synth_import.add_argument(
+            "--kind",
+            choices=("spec", "research"),
+            default=None,
+            help="Run kind for candidate import mode (spec or research).",
+        )
+        p_synth_import.add_argument(
+            "--brief",
+            default=None,
+            metavar="BRIEF",
+            help="Brief file path or '-' for candidate import mode.",
+        )
+        p_synth_import.add_argument(
+            "--brief-text",
+            dest="brief_text",
+            default=None,
+            metavar="TEXT",
+            help="Inline brief text for candidate import mode.",
+        )
+        p_synth_import.add_argument(
+            "--candidate",
+            action="append",
+            default=None,
+            metavar="LABEL=FILE[@ACE/TOKEN]",
+            help="Candidate file to import (repeatable).",
+        )
+        p_synth_import.add_argument(
+            "--from-stage",
+            dest="from_stage",
+            choices=("refine", "synthesize"),
+            default=None,
+            help="Stage at which to start candidate import (default: synthesize).",
+        )
+        p_synth_import.add_argument(
+            "--allow-leaks",
+            dest="allow_leaks",
+            action="store_true",
+            default=False,
+            help="Override leak scan refusal on candidate import (requires --by-human).",
+        )
+        p_synth_import.add_argument(
+            "--by-human",
+            dest="by_human",
+            action="store_true",
+            default=False,
+            help="Human attestation (required with --allow-leaks).",
+        )
+        p_synth_import.add_argument(
+            "--as-of",
+            dest="as_of",
+            default=None,
+            metavar="YYYY-MM-DD",
+            help="As-of date for research candidate import.",
+        )
+        _add_synth_run_options(
+            p_synth_import, include_from_run=False, include_prepare_only=False
+        )
+
+        p_synth_status = synth_sub.add_parser(
+            "status",
+            parents=[common],
+            formatter_class=_AlphaHelpFormatter,
+            help="Inspect run status, plan, explicit command, or frozen config export.",
+            epilog=_synth_epilog(
+                "  aw synth status\n"
+                "  aw synth status last --plan\n"
+                "  aw synth status last --explicit\n"
+                "  aw synth status last --export-config > frozen.json",
+                "  Strictly read-only and lock-free over the event log and manifest.\n"
+                "  Defaults <run> to 'last'.",
+                "  Exit codes: 0 clean running/ready-to-finalize/finalized-clean, "
+                "1 other state or warnings/open material findings, 2 unresolved selector.\n"
+                "  Agent mode: --agent emits one aw.agent/v1 JSONL record on stdout.",
+            ),
+        )
+        p_synth_status.add_argument(
+            "run",
+            nargs="?",
+            default="last",
+            help="Run id, prefix (>=12 chars), setid, or 'last' (default: last).",
+        )
+        p_synth_status.add_argument(
+            "--plan",
+            action="store_true",
+            default=False,
+            help="Include the frozen execution plan.",
+        )
+        p_synth_status.add_argument(
+            "--explicit",
+            action="store_true",
+            default=False,
+            help="Print the explicit reproducible start command equivalent to the frozen run.",
+        )
+        p_synth_status.add_argument(
+            "--export-config",
+            dest="export_config",
+            action="store_true",
+            default=False,
+            help="Print the frozen configuration JSON accepted by --config (R-19a).",
+        )
+        p_synth_status.add_argument(
+            "--dir",
+            default=None,
+            help="Repository root (default: current directory).",
+        )
+
+        p_synth_list = synth_sub.add_parser(
+            "list",
+            parents=[common],
+            formatter_class=_AlphaHelpFormatter,
+            help="List synth runs in this repository.",
+            epilog=_synth_epilog(
+                "  aw synth list\n"
+                "  aw synth list --active\n"
+                "  aw synth list --set cachelyr --agent",
+                "  Strictly read-only and lock-free; lists driver.id == 'synth' runs only.",
+                "  Exit codes: 0 read succeeded, 1 read succeeded with warnings, 2 invalid --set.\n"
+                "  Agent mode: --agent emits one aw.agent/v1 JSONL record on stdout.",
+            ),
+        )
+        p_synth_list.add_argument(
+            "--active",
+            action="store_true",
+            default=False,
+            help="Show non-terminal synth runs only.",
+        )
+        p_synth_list.add_argument(
+            "--set",
+            dest="set_id",
+            default=None,
+            help="Filter runs by Setid.",
+        )
+        p_synth_list.add_argument(
+            "--dir",
+            default=None,
+            help="Repository root (default: current directory).",
+        )
+
+        p_synth_findings = synth_sub.add_parser(
+            "findings",
+            parents=[common],
+            formatter_class=_AlphaHelpFormatter,
+            help="Inspect findings recorded during a synth run.",
+            epilog=_synth_epilog(
+                "  aw synth findings last --open\n"
+                "  aw synth findings last --doc m8kd4s --severity high --agent",
+                "  Strictly read-only and lock-free over <C>/findings.json.",
+                "  Exit codes: 0 clean with no open material findings, 1 open material findings or non-clean state, 2 refusal.\n"
+                "  Agent mode: --agent emits one aw.agent/v1 JSONL record on stdout.",
+            ),
+        )
+        p_synth_findings.add_argument(
+            "run",
+            help="Run selector (run id, prefix, setid, or 'last').",
+        )
+        p_synth_findings.add_argument(
+            "--open",
+            dest="open_only",
+            action="store_true",
+            default=False,
+            help="Show open findings only.",
+        )
+        p_synth_findings.add_argument(
+            "--doc",
+            default=None,
+            metavar="ID6",
+            help="Filter findings by record id6 in the run.",
+        )
+        p_synth_findings.add_argument(
+            "--severity",
+            choices=("low", "medium", "high", "critical"),
+            default=None,
+            help="Minimum severity to include.",
+        )
+        p_synth_findings.add_argument(
+            "--dir",
+            default=None,
+            help="Repository root (default: current directory).",
+        )
+
+        p_synth_resume = synth_sub.add_parser(
+            "resume",
+            parents=[common],
+            formatter_class=_AlphaHelpFormatter,
+            help="Resume a stopped or prepared synth run from its last durable event.",
+            epilog=_synth_epilog(
+                "  aw synth resume last --apply\n"
+                "  aw synth resume last --continue-reduced --apply\n"
+                "  aw synth resume last --retry-stage --progress jsonl --agent --apply",
+                "  Previews without --apply. Verifies brief and config digests and run lock before launching.",
+                "  Exit codes: 0 preview or clean ready-to-finalize/finalized-clean, 1 stopped/limitations, 2 refusal/error.\n"
+                "  Agent mode: --agent emits one aw.agent/v1 JSONL record on stdout.",
+            ),
+        )
+        p_synth_resume.add_argument(
+            "run",
+            help="Non-terminal run selector (run id, prefix, setid, or 'last').",
+        )
+        p_synth_resume.add_argument(
+            "--continue-reduced",
+            dest="continue_reduced",
+            action="store_true",
+            default=False,
+            help="Confirm continuing past reduced-participation.",
+        )
+        p_synth_resume.add_argument(
+            "--defer-decisions",
+            dest="defer_decisions",
+            action="store_true",
+            default=False,
+            help="Defer open needs: maintainer conflicts and continue.",
+        )
+        p_synth_resume.add_argument(
+            "--retry-stage",
+            dest="retry_stage",
+            action="store_true",
+            default=False,
+            help="Retry a failed/quarantined stage after fixing the cause.",
+        )
+        p_synth_resume.add_argument(
+            "--finalize",
+            action="store_true",
+            default=False,
+            help="Run finalize automatically on reaching ready-to-finalize.",
+        )
+        p_synth_resume.add_argument(
+            "--progress",
+            choices=("human", "jsonl"),
+            default="human",
+            help="Progress format written to stderr (default: human).",
+        )
+        p_synth_resume.add_argument(
+            "--apply",
+            action="store_true",
+            default=False,
+            help="Execute the resume (without --apply, previews eligibility and exits 0).",
+        )
+        p_synth_resume.add_argument(
+            "--dir",
+            default=None,
+            help="Repository root (default: current directory).",
+        )
+
+        p_synth_accept = synth_sub.add_parser(
+            "accept",
+            parents=[common],
+            formatter_class=_AlphaHelpFormatter,
+            help="Accept a loop, pass a stage-gate, or adopt a hand edit (--edit).",
+            epilog=_synth_epilog(
+                '  aw synth accept last m8kd4s --by-human --message "reviewed fixes"\n'
+                "  aw synth accept last m8kd4s --edit --by-human",
+                "  Records one attested event immediately (no --apply required).\n"
+                "  Requires --by-human (and --message where R-96/R-120 mandate it).",
+                "  Exit codes: 0 recorded, 2 refusal/error.\n"
+                "  Agent mode: --agent emits one aw.agent/v1 JSONL record on stdout.",
+            ),
+        )
+        p_synth_accept.add_argument(
+            "run",
+            help="Non-terminal run selector.",
+        )
+        p_synth_accept.add_argument(
+            "doc_id6",
+            metavar="DOC-ID6",
+            help="Record id6 published by the run.",
+        )
+        p_synth_accept.add_argument(
+            "--edit",
+            action="store_true",
+            default=False,
+            help="Adopt a hand edit at artifact-modified (requires --by-human).",
+        )
+        p_synth_accept.add_argument(
+            "--message",
+            default=None,
+            metavar="TEXT",
+            help="Human rationale recorded in the event log and working spec note.",
+        )
+        p_synth_accept.add_argument(
+            "--by-human",
+            dest="by_human",
+            action="store_true",
+            default=False,
+            help="Human attestation flag.",
+        )
+        p_synth_accept.add_argument(
+            "--dir",
+            default=None,
+            help="Repository root (default: current directory).",
+        )
+
+        p_synth_reject = synth_sub.add_parser(
+            "reject",
+            parents=[common],
+            formatter_class=_AlphaHelpFormatter,
+            help="Reject a published stage output and requeue when within limits.",
+            epilog=_synth_epilog(
+                '  aw synth reject last b3xq8n --reason "missed obligation B-4" --apply',
+                "  Previews without --apply. Requires --reason.\n"
+                "  Refuses candidates after synthesize started and working docs after synth-refine started.",
+                "  Exit codes: 0 preview/recorded, 1 stage-rejected-cap waiting-for-human, 2 refusal/error.\n"
+                "  Agent mode: --agent emits one aw.agent/v1 JSONL record on stdout.",
+            ),
+        )
+        p_synth_reject.add_argument(
+            "run",
+            help="Non-terminal run selector.",
+        )
+        p_synth_reject.add_argument(
+            "doc_id6",
+            metavar="DOC-ID6",
+            help="Record id6 published by the run.",
+        )
+        p_synth_reject.add_argument(
+            "--reason",
+            required=True,
+            metavar="TEXT",
+            help="Non-empty reason for rejecting the output.",
+        )
+        p_synth_reject.add_argument(
+            "--apply",
+            action="store_true",
+            default=False,
+            help="Apply the rejection (without --apply, previews only).",
+        )
+        p_synth_reject.add_argument(
+            "--dir",
+            default=None,
+            help="Repository root (default: current directory).",
+        )
+
+        p_synth_decide = synth_sub.add_parser(
+            "decide",
+            parents=[common],
+            formatter_class=_AlphaHelpFormatter,
+            help="Decide a synthesis conflict or resolve an unknown-outcome dispatch.",
+            epilog=_synth_epilog(
+                '  aw synth decide last X-2 --choose recommendation --message "use parallel" --by-human\n'
+                "  aw synth decide last d003 --recover-result out.json --apply\n"
+                '  aw synth decide last d003 --abandon-attempt --reason "ended in console" --by-human --apply',
+                "  Triple mode: pass exactly one of --choose, --recover-result, or --abandon-attempt.\n"
+                "  --choose requires --message and --by-human; --abandon-attempt requires --reason and --by-human.",
+                "  Exit codes: 0 recorded/preview, 2 refusal/error.\n"
+                "  Agent mode: --agent emits one aw.agent/v1 JSONL record on stdout.",
+            ),
+        )
+        p_synth_decide.add_argument(
+            "run",
+            help="Non-terminal run selector.",
+        )
+        p_synth_decide.add_argument(
+            "target",
+            metavar="CONFLICT-ID|DID",
+            help="Conflict id (X-<n>) for --choose, or dispatch id (d<nnn>) for recovery/abandon.",
+        )
+        p_synth_decide.add_argument(
+            "--choose",
+            default=None,
+            metavar="OPTION",
+            help="Chosen option (or 'recommendation') for a synthesis conflict.",
+        )
+        p_synth_decide.add_argument(
+            "--message",
+            default=None,
+            metavar="TEXT",
+            help="Human decision rationale (required with --choose).",
+        )
+        p_synth_decide.add_argument(
+            "--recover-result",
+            dest="recover_result",
+            default=None,
+            metavar="FILE",
+            help="Outcome file or outbox path to adopt for an unknown-outcome dispatch.",
+        )
+        p_synth_decide.add_argument(
+            "--abandon-attempt",
+            dest="abandon_attempt",
+            action="store_true",
+            default=False,
+            help="Abandon an unknown-outcome dispatch attempt so the stage may retry.",
+        )
+        p_synth_decide.add_argument(
+            "--reason",
+            default=None,
+            metavar="TEXT",
+            help="Reason for abandoning the dispatch attempt (required with --abandon-attempt).",
+        )
+        p_synth_decide.add_argument(
+            "--by-human",
+            dest="by_human",
+            action="store_true",
+            default=False,
+            help="Human attestation flag (required with --choose and --abandon-attempt).",
+        )
+        p_synth_decide.add_argument(
+            "--apply",
+            action="store_true",
+            default=False,
+            help="Apply --recover-result or --abandon-attempt (previews without --apply).",
+        )
+        p_synth_decide.add_argument(
+            "--dir",
+            default=None,
+            help="Repository root (default: current directory).",
+        )
+
+        p_synth_cancel = synth_sub.add_parser(
+            "cancel",
+            parents=[common],
+            formatter_class=_AlphaHelpFormatter,
+            help="Cancel a non-terminal synth run and clean up worktrees.",
+            epilog=_synth_epilog(
+                '  aw synth cancel last --reason "superseded by new brief" --apply',
+                "  Previews without --apply. Never deletes records, revisions, or brief companions.\n"
+                "  Refuses with already-published once the finalize receipt exists.",
+                "  Exit codes: 0 preview/cancelled, 2 refusal/error.\n"
+                "  Agent mode: --agent emits one aw.agent/v1 JSONL record on stdout.",
+            ),
+        )
+        p_synth_cancel.add_argument(
+            "run",
+            help="Non-terminal run selector.",
+        )
+        p_synth_cancel.add_argument(
+            "--reason",
+            default=None,
+            metavar="TEXT",
+            help="Optional cancellation reason.",
+        )
+        p_synth_cancel.add_argument(
+            "--apply",
+            action="store_true",
+            default=False,
+            help="Execute cancellation (previews without --apply).",
+        )
+        p_synth_cancel.add_argument(
+            "--dir",
+            default=None,
+            help="Repository root (default: current directory).",
+        )
+
+        p_synth_finalize = synth_sub.add_parser(
+            "finalize",
+            parents=[common],
+            formatter_class=_AlphaHelpFormatter,
+            help="Run crash-safe journaled finalization for a synth run.",
+            epilog=_synth_epilog(
+                "  aw synth finalize last\n"
+                "  aw synth finalize last --apply\n"
+                '  aw synth finalize last --accept-limitations "cap reached on F07" --by-human --apply',
+                "  Previews without --apply. Idempotent after receipt.json is written.\n"
+                "  --accept-limitations requires --by-human and is refused on research runs.",
+                "  Exit codes: 0 preview/finalized-clean, 1 finalized-with-limitations, 2 refusal/error.\n"
+                "  Agent mode: --agent emits one aw.agent/v1 JSONL record on stdout.",
+            ),
+        )
+        p_synth_finalize.add_argument(
+            "run",
+            help="Run selector to finalize.",
+        )
+        p_synth_finalize.add_argument(
+            "--accept-limitations",
+            dest="accept_limitations",
+            default=None,
+            metavar="TEXT",
+            help="Human justification accepting soft limitations on a spec run (requires --by-human).",
+        )
+        p_synth_finalize.add_argument(
+            "--by-human",
+            dest="by_human",
+            action="store_true",
+            default=False,
+            help="Human attestation flag (required with --accept-limitations).",
+        )
+        p_synth_finalize.add_argument(
+            "--keep-draft",
+            dest="keep_draft",
+            action="store_true",
+            default=False,
+            help="Keep the final spec in draft even when multi-model auto-advance conditions pass.",
+        )
+        p_synth_finalize.add_argument(
+            "--commit",
+            action="store_true",
+            default=False,
+            help="Commit finalized records via aw commit --no-plan after receipt creation.",
+        )
+        p_synth_finalize.add_argument(
+            "--progress",
+            choices=("human", "jsonl"),
+            default="human",
+            help="Progress format written to stderr (default: human).",
+        )
+        p_synth_finalize.add_argument(
+            "--apply",
+            action="store_true",
+            default=False,
+            help="Execute journaled finalization (previews without --apply).",
+        )
+        p_synth_finalize.add_argument(
+            "--dir",
+            default=None,
+            help="Repository root (default: current directory).",
+        )
+
+        p_synth_config = synth_sub.add_parser(
+            "config",
+            parents=[common],
+            formatter_class=_AlphaHelpFormatter,
+            help="Inspect and manage user-local synth preferences and rosters.",
+            epilog=_synth_epilog(
+                "  aw synth config show\n"
+                "  aw synth config init --apply\n"
+                "  aw synth config set mode quick --apply\n"
+                "  aw synth config roster set trio --participant opus=opus-high:opus55high --default --apply",
+                "  Writes only <config_dir>/synth-preferences.json (never runner-profiles.json or repo files).\n"
+                "  Mutating subcommands preview by default; pass --apply to write.",
+                "  Exit codes: 0 valid/preview/applied, 1 valid with warnings, 2 refusal/error.\n"
+                "  Agent mode: --agent emits one aw.agent/v1 JSONL record on stdout.",
+            ),
+        )
+        synth_cfg_sub = p_synth_config.add_subparsers(
+            dest="synth_config_command", metavar="<subverb>"
+        )
+
+        p_synth_cfg_show = synth_cfg_sub.add_parser(
+            "show",
+            parents=[common],
+            formatter_class=_AlphaHelpFormatter,
+            help="Show synth preferences, project policy, and resolved roster capabilities.",
+            epilog=_synth_epilog(
+                "  aw synth config show\n"
+                "  aw synth config show --roster trio --agent",
+                "  Strictly read-only; succeeds even when no synth-preferences.json exists yet.",
+                "  Exit codes: 0 clean, 1 capability warnings, 2 invalid config/roster.\n"
+                "  Agent mode: --agent emits one aw.agent/v1 JSONL record on stdout.",
+            ),
+        )
+        p_synth_cfg_show.add_argument(
+            "--roster",
+            default=None,
+            help="Named roster to resolve and inspect.",
+        )
+        p_synth_cfg_show.add_argument(
+            "--dir",
+            default=None,
+            help="Repository root (default: current directory).",
+        )
+
+        p_synth_cfg_init = synth_cfg_sub.add_parser(
+            "init",
+            parents=[common],
+            formatter_class=_AlphaHelpFormatter,
+            help="Preview or write a starter synth-preferences.json.",
+            epilog=_synth_epilog(
+                "  aw synth config init\n" "  aw synth config init --apply",
+                "  Previews by default without writing; pass --apply to write atomically.\n"
+                "  Never modifies runner-profiles.json.",
+                "  Exit codes: 0 preview/written, 1 written with warnings, 2 refusal/error.\n"
+                "  Agent mode: --agent emits one aw.agent/v1 JSONL record on stdout.",
+            ),
+        )
+        p_synth_cfg_init.add_argument(
+            "--apply",
+            action="store_true",
+            default=False,
+            help="Write starter synth-preferences.json (previews without --apply).",
+        )
+        p_synth_cfg_init.add_argument(
+            "--dir",
+            default=None,
+            help="Repository root (default: current directory).",
+        )
+
+        p_synth_cfg_set = synth_cfg_sub.add_parser(
+            "set",
+            parents=[common],
+            formatter_class=_AlphaHelpFormatter,
+            help="Preview or set a key in synth-preferences.json.",
+            epilog=_synth_epilog(
+                "  aw synth config set mode quick --apply\n"
+                "  aw synth config set modes.thorough.max_dispatches 30 --apply",
+                "  Previews by default without writing; pass --apply to write atomically.",
+                "  Exit codes: 0 preview/written, 1 warnings, 2 invalid key/value.\n"
+                "  Agent mode: --agent emits one aw.agent/v1 JSONL record on stdout.",
+            ),
+        )
+        p_synth_cfg_set.add_argument(
+            "key",
+            help="Dotted key path (e.g. defaults.mode, modes.quick.max_dispatches) or shorthand under defaults.",
+        )
+        p_synth_cfg_set.add_argument(
+            "value",
+            help="Value to assign (coerced and validated by schema).",
+        )
+        p_synth_cfg_set.add_argument(
+            "--apply",
+            action="store_true",
+            default=False,
+            help="Write change to synth-preferences.json (previews without --apply).",
+        )
+        p_synth_cfg_set.add_argument(
+            "--dir",
+            default=None,
+            help="Repository root (default: current directory).",
+        )
+
+        p_synth_cfg_unset = synth_cfg_sub.add_parser(
+            "unset",
+            parents=[common],
+            formatter_class=_AlphaHelpFormatter,
+            help="Preview or remove a key from synth-preferences.json.",
+            epilog=_synth_epilog(
+                "  aw synth config unset mode --apply\n"
+                "  aw synth config unset modes.quick.max_dispatches --apply",
+                "  Previews by default without writing; pass --apply to write atomically.",
+                "  Exit codes: 0 preview/written, 1 warnings, 2 invalid key.\n"
+                "  Agent mode: --agent emits one aw.agent/v1 JSONL record on stdout.",
+            ),
+        )
+        p_synth_cfg_unset.add_argument(
+            "key",
+            help="Dotted key path or shorthand under defaults to unset.",
+        )
+        p_synth_cfg_unset.add_argument(
+            "--apply",
+            action="store_true",
+            default=False,
+            help="Write change to synth-preferences.json (previews without --apply).",
+        )
+        p_synth_cfg_unset.add_argument(
+            "--dir",
+            default=None,
+            help="Repository root (default: current directory).",
+        )
+
+        p_synth_cfg_roster = synth_cfg_sub.add_parser(
+            "roster",
+            parents=[common],
+            formatter_class=_AlphaHelpFormatter,
+            help="Define or remove named participant rosters.",
+            epilog=_synth_epilog(
+                "  aw synth config roster set trio --participant opus=opus-high:opus55high --default --apply\n"
+                "  aw synth config roster rm trio --apply",
+                "  Previews by default without writing; pass --apply to write atomically.",
+                "  Exit codes: 0 preview/written, 1 warnings, 2 refusal/error.\n"
+                "  Agent mode: --agent emits one aw.agent/v1 JSONL record on stdout.",
+            ),
+        )
+        synth_roster_sub = p_synth_cfg_roster.add_subparsers(
+            dest="synth_roster_command", metavar="<action>"
+        )
+
+        p_synth_roster_set = synth_roster_sub.add_parser(
+            "set",
+            parents=[common],
+            formatter_class=_AlphaHelpFormatter,
+            help="Define or update a named participant roster.",
+            epilog=_synth_epilog(
+                "  aw synth config roster set trio --participant opus=opus-high:opus55high "
+                "--participant gem=agy-gem:gemini38flashhigh --role synthesize=opus --default --apply",
+                "  Validates profile resolution, supported runners, and model tokens before writing.\n"
+                "  Previews without --apply.",
+                "  Exit codes: 0 preview/written, 1 capability warnings, 2 refusal/error.\n"
+                "  Agent mode: --agent emits one aw.agent/v1 JSONL record on stdout.",
+            ),
+        )
+        p_synth_roster_set.add_argument(
+            "roster_name",
+            metavar="NAME",
+            help="Roster name.",
+        )
+        p_synth_roster_set.add_argument(
+            "--participant",
+            action="append",
+            required=True,
+            metavar="LABEL=PROFILE:TOKEN",
+            help="Participant specification (repeatable).",
+        )
+        p_synth_roster_set.add_argument(
+            "--role",
+            dest="roles",
+            action="append",
+            default=None,
+            metavar="STAGE=LABEL",
+            help="Stage role assignment (repeatable).",
+        )
+        p_synth_roster_set.add_argument(
+            "--budget",
+            dest="budget_flags",
+            action="append",
+            default=None,
+            metavar="LABEL:KEY=VALUE",
+            help="Participant budget entry (repeatable).",
+        )
+        p_synth_roster_set.add_argument(
+            "--default",
+            dest="set_default",
+            action="store_true",
+            default=False,
+            help="Set this roster as defaults.roster.",
+        )
+        p_synth_roster_set.add_argument(
+            "--apply",
+            action="store_true",
+            default=False,
+            help="Save roster to synth-preferences.json (previews without --apply).",
+        )
+        p_synth_roster_set.add_argument(
+            "--dir",
+            default=None,
+            help="Repository root (default: current directory).",
+        )
+
+        p_synth_roster_rm = synth_roster_sub.add_parser(
+            "rm",
+            parents=[common],
+            formatter_class=_AlphaHelpFormatter,
+            help="Remove a named participant roster.",
+            epilog=_synth_epilog(
+                "  aw synth config roster rm trio --apply",
+                "  Previews by default without writing; clears defaults.roster if removing the default.",
+                "  Exit codes: 0 preview/removed, 1 warnings, 2 roster not found/error.\n"
+                "  Agent mode: --agent emits one aw.agent/v1 JSONL record on stdout.",
+            ),
+        )
+        p_synth_roster_rm.add_argument(
+            "roster_name",
+            metavar="NAME",
+            help="Roster name to remove.",
+        )
+        p_synth_roster_rm.add_argument(
+            "--apply",
+            action="store_true",
+            default=False,
+            help="Remove roster from synth-preferences.json (previews without --apply).",
+        )
+        p_synth_roster_rm.add_argument(
+            "--dir",
+            default=None,
+            help="Repository root (default: current directory).",
+        )
+
+        p_synth_prune = synth_sub.add_parser(
+            "prune",
+            parents=[common],
+            formatter_class=_AlphaHelpFormatter,
+            help="Preview or delete disposable terminal synth run directories and stale worktrees.",
+            epilog=_synth_epilog(
+                "  aw synth prune\n" "  aw synth prune --older-than 14 --apply",
+                "  Previews without --apply. Only targets unlocked terminal runs older than --older-than days.\n"
+                "  Never touches tracked records or brief companions.",
+                "  Exit codes: 0 preview/pruned, 1 no eligible runs, 2 invalid argument.\n"
+                "  Agent mode: --agent emits one aw.agent/v1 JSONL record on stdout.",
+            ),
+        )
+        p_synth_prune.add_argument(
+            "--older-than",
+            dest="older_than",
+            type=float,
+            default=30.0,
+            metavar="DAYS",
+            help="Minimum age in days for terminal runs to prune (default: 30).",
+        )
+        p_synth_prune.add_argument(
+            "--apply",
+            action="store_true",
+            default=False,
+            help="Delete eligible disposable run directories and surviving worktrees.",
+        )
+        p_synth_prune.add_argument(
+            "--dir",
+            default=None,
+            help="Repository root (default: current directory).",
+        )
 
     if _only_cmd is not None:
         sub.add_parser = _orig_add_parser  # type: ignore[method-assign]
@@ -31915,6 +33208,10 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
 
             return oq_cli.run_check(args, term=term, context=context)
         return _show_family_help(parser, "oq", "aw oq list", term, context)
+    if args.command == "synth":
+        from agent_workflows import synth_cli
+
+        return synth_cli.dispatch_synth(args, term=term, context=context)
     if args.command == "archive":
         return _run_archive(args, term)
     if args.command in ("check-local-leaks", "sanitize"):

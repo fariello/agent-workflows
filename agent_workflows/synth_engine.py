@@ -5479,6 +5479,8 @@ def run_start(
         else None
     )
 
+    budgets_plain = {lbl: b.to_dict() for lbl, b in plan.budgets.items()}
+
     freeze_res = _synth_freeze.freeze_run(
         repo_root=repo,
         resolved_config=resolved_cfg,
@@ -5502,6 +5504,7 @@ def run_start(
         reuse=reuse,
         allow_leaks=allow_leaks,
         now_utc=now_utc,
+        budgets=budgets_plain,
     )
 
     # R-04a: Idempotent --request-id reuse returns existing run immediately without launching
@@ -7228,6 +7231,7 @@ def run_import_candidates(
         )
 
     delimiter_token = _synth_templates.generate_delimiter_token()
+    budgets_plain = {lbl: b.to_dict() for lbl, b in plan.budgets.items()}
     freeze_res = _synth_freeze.freeze_run(
         repo_root=repo,
         resolved_config=resolved_cfg,
@@ -7248,6 +7252,7 @@ def run_import_candidates(
         templates=ctx["template_manifest"],
         allow_leaks=allow_leaks,
         now_utc=now_utc,
+        budgets=budgets_plain,
     )
 
     run_dir = freeze_res.run_dir
