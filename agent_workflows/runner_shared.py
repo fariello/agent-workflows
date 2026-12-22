@@ -29924,7 +29924,11 @@ def _compute_advertised_frontier_ids(
             removed = False
             for dep in entry.get("dependencies", []) or []:
                 edge = parse_dependency_token(dep)
-                if edge is None:
+                if (
+                    edge is None
+                    or getattr(edge, "project", None) is not None
+                    or getattr(edge, "is_set_target", False)
+                ):
                     continue
                 target_id6 = str(getattr(edge, "id6", "") or "")
                 if not target_id6 or target_id6 not in queue_by_id:
@@ -35237,7 +35241,12 @@ def waits_on_awaiting_human(item: Mapping[str, Any], state: Any) -> bool:
         pids: list[str] = []
         for dep in entry.get("dependencies", []) or []:
             edge = parse_dependency_token(str(dep))
-            if edge is not None and getattr(edge, "target_type", None) == "ipd":
+            if (
+                edge is not None
+                and getattr(edge, "target_type", None) == "ipd"
+                and getattr(edge, "project", None) is None
+                and not getattr(edge, "is_set_target", False)
+            ):
                 t_id = str(getattr(edge, "id6", "") or "")
                 if t_id:
                     pids.append(t_id)
@@ -35284,7 +35293,12 @@ def find_awaiting_human_upstream(item: Mapping[str, Any], state: Any) -> list[st
         pids: list[str] = []
         for dep in entry.get("dependencies", []) or []:
             edge = parse_dependency_token(str(dep))
-            if edge is not None and getattr(edge, "target_type", None) == "ipd":
+            if (
+                edge is not None
+                and getattr(edge, "target_type", None) == "ipd"
+                and getattr(edge, "project", None) is None
+                and not getattr(edge, "is_set_target", False)
+            ):
                 t_id = str(getattr(edge, "id6", "") or "")
                 if t_id:
                     pids.append(t_id)
@@ -76917,7 +76931,11 @@ def simulate_dispatch_order(
         deps: set[str] = set()
         for dep in item.get("dependencies", []) or []:
             edge = parse_dependency_token(str(dep))
-            if edge is not None:
+            if (
+                edge is not None
+                and getattr(edge, "project", None) is None
+                and not getattr(edge, "is_set_target", False)
+            ):
                 target = dependency_target_id6(str(dep))
                 if target and target in by_id and target != id6:
                     deps.add(target)
@@ -77054,7 +77072,12 @@ def run_order_rationale(
         out: list[tuple[str, str]] = []
         for dep in by_id.get(id6, {}).get("dependencies", []) or []:
             edge = parse_dependency_token(str(dep))
-            if edge is None or getattr(edge, "target_type", None) != "ipd":
+            if (
+                edge is None
+                or getattr(edge, "target_type", None) != "ipd"
+                or getattr(edge, "project", None) is not None
+                or getattr(edge, "is_set_target", False)
+            ):
                 continue
             # NOTE: `dependency_target_id6` takes the raw TOKEN, not the parsed edge (verified by
             # signature); passing the edge silently returns None and would erase every cause.

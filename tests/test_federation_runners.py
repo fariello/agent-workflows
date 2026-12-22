@@ -766,6 +766,35 @@ def test_collision_d2_isolates_findings_depth_and_cascade_and_normalizes_self_qu
     assert blocked == []
     assert queue[1]["status"] == "queued"
 
+    # 3b. D2: simulate_dispatch_order, run_order_rationale, and awaiting-human upstream checks
+    # must NOT treat a colliding peer id6 as an in-queue local prerequisite.
+    rev_queue = [
+        {
+            "id6": "con501",
+            "setid": "bset",
+            "order": 1,
+            "position": 1,
+            "action": "execute",
+            "status": "queued",
+            "dependencies": [f"executed:alpha/{shared_id}"],
+        },
+        {
+            "id6": shared_id,
+            "setid": "bset",
+            "order": 2,
+            "position": 2,
+            "action": "execute",
+            "status": rs.AWAITING_HUMAN_STATUS,
+            "dependencies": [],
+        },
+    ]
+    assert rs.simulate_dispatch_order(rev_queue) == ["con501", shared_id]
+    rationale = rs.run_order_rationale(rev_queue)
+    assert rationale["reordered"] is False
+    assert rationale["causes"] == {}
+    assert rs.waits_on_awaiting_human(rev_queue[0], {"queue": rev_queue}) is False
+    assert rs.find_awaiting_human_upstream(rev_queue[0], {"queue": rev_queue}) == []
+
     # 4. D9: self-qualified edge (beta/<id6> inside beta) normalizes to local authority & findings check.
     b_local_done = _create_plan(
         beta, id6="slf501", set_id="bset", order=3, slug="self-target"
