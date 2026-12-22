@@ -1,6 +1,6 @@
 ---
 id: 89bij-gow97
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/89bij-gow97.jsonl; use `aw show 89bij-gow97`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stub live catalog probes in isolated conformance fixtures
