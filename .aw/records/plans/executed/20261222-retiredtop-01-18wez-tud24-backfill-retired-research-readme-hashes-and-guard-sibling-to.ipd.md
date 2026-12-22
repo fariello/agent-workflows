@@ -1,6 +1,6 @@
 ---
 id: 18wez-tud24
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/18wez-tud24.jsonl; use `aw show 18wez-tud24`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Backfill RETIRED_RESEARCH_README_HASHES and guard sibling top-level retired README hashes
