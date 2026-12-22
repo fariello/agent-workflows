@@ -1,6 +1,6 @@
 ---
 id: 43fuv-pec81
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/43fuv-pec81.jsonl; use `aw show 43fuv-pec81`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Author aw synth documentation, update runner-profiles and research README, and run whole-Set validation
