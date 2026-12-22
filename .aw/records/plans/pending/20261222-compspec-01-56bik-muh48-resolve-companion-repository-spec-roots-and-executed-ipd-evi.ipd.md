@@ -1,6 +1,6 @@
 ---
 id: 56bik-muh48
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/56bik-muh48.jsonl; use `aw show 56bik-muh48`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Resolve companion-repository spec roots and executed-IPD evidence
@@ -24,13 +24,13 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Retain the ancestor walk over `resolved.parents` for `.git`, `.aw`, or `.agents` (and `Path(".")` fallback) when `record_owner_root` returns `None`.
   2. In `agent_workflows/specs.py::_review_attestation_refusal(spec_path: Path, text: str, *, repo_root: Optional[Path] = None) -> Optional[str]`:
      - Accept optional keyword-only `repo_root: Optional[Path] = None` and pass `repo_root=repo_root` to `_spec_repo_root(spec_path, repo_root=repo_root)`.
-  3. In `agent_workflows/specs.py::_evidence_resolvable(spec_path: Path, evidence: str, *, repo_root: Optional[Path] = None) -> bool`:
+  3. In `agent_workflows/specs.py::_evidence_resolvable(spec_path: Path, evidence: str, *, repo_root: Optional[Path] = None) -> bool` (adding `PurePosixPath` to `from pathlib import Path, PurePosixPath` at the top of `agent_workflows/specs.py`):
      - Accept optional keyword-only `repo_root: Optional[Path] = None`.
      - Return `False` if `not evidence` or `not A.is_safe_descriptive(evidence)`.
      - Normalize separators via `norm = evidence.replace("\\", "/").strip()`. Return `False` if `not norm`, `norm.startswith("/")`, `len(norm) >= 2 and norm[1] == ":"` (Windows drive prefix), or `".." in PurePosixPath(norm).parts`.
      - Resolve `eff_repo_root = _spec_repo_root(spec_path, repo_root=repo_root)`.
-     - Call `agent_workflows/check_engine.py::resolve_evidence_artifact(eff_repo_root, evidence)` and return `False` if it returns `False`.
-     - Call `agent_workflows/check_engine.py::_resolve_evidence_candidate(eff_repo_root, evidence)` to obtain `(candidate, logical_parts)` resolved through `agent_workflows/project_context.py::project_records_dir(eff_repo_root)` for external backends (companion or home) or inside `eff_repo_root` for in-repo layouts. Return `False` if the call returns `None` or if `not candidate.is_file()`.
+     - Call `agent_workflows/check_engine.py::resolve_evidence_artifact(eff_repo_root, norm)` and return `False` if it returns `False`.
+     - Call `agent_workflows/check_engine.py::_resolve_evidence_candidate(eff_repo_root, norm)` to obtain `(candidate, logical_parts)` resolved through `agent_workflows/project_context.py::project_records_dir(eff_repo_root)` for external backends (companion or home) or inside `eff_repo_root` for in-repo layouts. Return `False` if the call returns `None` or if `not candidate.is_file()`.
      - Return `True` only when `logical_parts` places the file strictly inside an executed plans tree:
        - `len(logical_parts) >= 5 and logical_parts[:4] == (".aw", "records", "plans", "executed")` (covers flat and sharded `YYYYMM/` executed IPDs in in-repo, companion, and home backends), or
        - `len(logical_parts) >= 4 and logical_parts[:3] == (".agents", "plans", "executed")` (bounded legacy compatibility).
@@ -69,7 +69,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - path-traversing citations (`.aw/records/plans/executed/../pending/...`, `.aw/records/plans/executed/../executed/...`, `../../outside.ipd.md`);
      - physical absolute path to the companion file (`str(companion_plan_path)`);
      - symlink inside `<companion>/records/plans/executed/` pointing to `<companion>/records/plans/pending/...` and symlink pointing outside `<companion>/records/`.
-  4. Keep every test behavioral (assert on outputs, exit codes, git state, and filesystem state; no source inspection, Abstract Syntax Tree (AST), or regular-expression pinning) and fast (under 2.0 seconds per test with zero network calls).
+  4. Keep every test behavioral (assert on outputs, exit codes, git state, and filesystem state; no source inspection, Abstract Syntax Tree (AST), or regular-expression pinning) and fast (under 2.0 seconds per test with zero network calls): invoke `aw specs set` in-process via `agent_workflows.cli.main` (matching `tests/test_specs_evidence_gate_parity.py`) instead of spawning repeated Python subprocesses, and follow `AGENTS.md` "CORE-TIER MARKER AUTHORING" by omitting blanket module-level `pytestmark = pytest.mark.core` on git-fixture tests (applying per-test `@pytest.mark.core` at most to 1 fast invariant, or keeping the file in the thorough tier).
   - Depends on: E-01, E-02
   - Expected outcome: `tests/test_companion_spec_evidence.py` proves companion-repository CLI transitions, path-scoped companion commits with untouched target `HEAD`, and fail-closed rejection across every invalid evidence class.
   - Execution state: pending
@@ -172,7 +172,7 @@ N/A: this bug fix aligns runtime behavior with the existing companion-records st
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste `git diff agent_workflows/specs.py` showing (a) `_spec_repo_root(spec_path: Path, *, repo_root: Optional[Path] = None) -> Path` returning `Path(repo_root).resolve()` when `repo_root` is provided and otherwise resolving via `project_context.record_owner_root`, (b) `_review_attestation_refusal` forwarding `repo_root=repo_root`, and (c) `_evidence_resolvable` accepting `repo_root: Optional[Path] = None`, rejecting absolute and `..`-containing paths, delegating to `check_engine.resolve_evidence_artifact` and `check_engine._resolve_evidence_candidate`, verifying `candidate.is_file()`, and checking exact logical `plans/executed` segments with no direct `(repo_root / evidence).resolve()` substring check.
+  - Required evidence: paste `git diff agent_workflows/specs.py` showing (a) `PurePosixPath` imported from `pathlib` and `_spec_repo_root(spec_path: Path, *, repo_root: Optional[Path] = None) -> Path` returning `Path(repo_root).resolve()` when `repo_root` is provided and otherwise resolving via `project_context.record_owner_root`, (b) `_review_attestation_refusal` forwarding `repo_root=repo_root`, and (c) `_evidence_resolvable` accepting `repo_root: Optional[Path] = None`, rejecting absolute and `..`-containing paths, delegating `norm` to `check_engine.resolve_evidence_artifact` and `check_engine._resolve_evidence_candidate`, verifying `candidate.is_file()`, and checking exact logical `plans/executed` segments with no direct `(repo_root / evidence).resolve()` substring check.
   - Observed evidence:
   - Result: pending
 - [ ] V-02 validates E-02
