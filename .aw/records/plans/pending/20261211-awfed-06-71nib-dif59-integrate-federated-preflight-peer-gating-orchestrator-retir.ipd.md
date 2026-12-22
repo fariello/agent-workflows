@@ -1,6 +1,6 @@
 ---
 id: 71nib-dif59
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/71nib-dif59.jsonl; use `aw show 71nib-dif59`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Integrate federated preflight, peer gating, orchestrator retirement, and run-start report across runners
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Integrate project-qualified dependencies, peer-ref satisfaction gating, the justified `--allow-unavailable-peers` run-scoped override, federated orchestrator retirement refusals, and run-start qualified-dependency reporting into `agent_workflows/runner_shared.py` and all host runners (`oc`, `agy`, `codex`, `kiro`) with identical outcomes across hosts (open backlog item `41gun-meg27`, requirements R4.4, R4.6, R7.1, and decisions D3, D6, D7, and D12). This Implementation Plan Document (IPD) is Order 06 of plan Set `awfed` (orchestrated by `18pup-fuc99`) and depends on Orders 04 (`92zed-meq66`) and 05 (`46gay-suz87`).
+Integrate project-qualified dependencies, peer-ref satisfaction gating, the justified `--allow-unavailable-peers` run-scoped override, federated orchestrator retirement refusals, and run-start qualified-dependency reporting into `agent_workflows/runner_shared.py`, `agent_workflows/run_viewer.py`, and all host runners (`oc`, `agy`, `codex`, `kiro`) with identical outcomes across hosts (backlog item `41gun-meg27`, requirements R4.4, R4.6, R7.1, and decisions D1, D2, D3, D5, D6, D7, D9, and D12). This Implementation Plan Document (IPD) is Order 06 of plan Set `awfed` (orchestrated by `18pup-fuc99`) and depends on Orders 04 (`92zed-meq66`) and 05 (`46gay-suz87`).
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -17,75 +17,92 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Federated dependency preflight, peer-ref satisfaction, and D7 override
 
-- [ ] E-01 Update `agent_workflows/runner_shared.py` (`_read_item_dependencies`, `parse_dependency_token`, `preflight_dependency_findings`, `enforce_dependency_preflight`, `edge_satisfied`, and `dependency_status_detailed`) to accept project-qualified edges (`executed:<name>/<id6>`, `exists:<type>:<name>/<id6>`, `state:<type>:<status>:<name>/<id6>`, and Set targets per `OQ-02`). At preflight, fail closed before any host session starts on `undeclared-peer` and `ambiguous-peer` (D1, D5), while allowing `unavailable` peers through preflight so per-item dispatch holds only the affected dependent item. At dispatch (`edge_satisfied` / `dependency_status_detailed`), evaluate qualified edges exclusively at the peer's integration ref via `federation.resolve_peer` + `federation.inventory_peer_at_ref` (D6 / `OQ-01`, never the peer's working tree, never mutating the peer per R4.6), leaving unqualified local edges governed by the existing 2026-09-19 on-disk authority ruling. When a peer resolves `unavailable`, block the dependent item with reason `peer-unavailable:<name>` unless the run carries a non-empty `allow_unavailable_peers` justification (D7).
+- [ ] E-01 Update `agent_workflows/runner_shared.py` (`_read_item_dependencies`, `parse_dependency_token`, `preflight_dependency_findings`, `enforce_dependency_preflight`, `edge_satisfied`, `dependency_status_detailed`, `dependency_depth`, and `cascade_dependency_blocked`, keeping every new first-party import function-local per `runner_shared`'s module-level import convention) to accept project-qualified edges (`executed:<name>/<id6>`, `exists:<type>:<name>/<id6>`, `state:<type>:<status>:<name>/<id6>`, and resolved `OQ-02` Set targets `executed:[<name>/]set/<setid>` and `exists:set:[<name>/]set/<setid>`). At preflight (`preflight_dependency_findings` / `enforce_dependency_preflight`), fail closed before any host session starts on `RULE_IPD_DEP_UNDECLARED_PEER` and `RULE_IPD_DEP_AMBIGUOUS_PEER` (alongside existing static errors, D1, D5), while filtering non-blocking `RULE_IPD_DEP_PEER_UNAVAILABLE` and `RULE_IPD_DEP_SELF_QUALIFIED` warnings out of preflight aborts so per-item dispatch holds only the affected dependent item. At dispatch (`edge_satisfied` / `dependency_status_detailed`): (a) normalize self-qualified edges via `ipd_schema.normalize_self_qualified` to the existing local 2026-09-19 on-disk authority branch (D9); (b) evaluate local and peer Set targets per resolved `OQ-02` Option 1 (`executed:` satisfied when the Order-00 orchestrator is in `plans/executed/`, or every child plan when no orchestrator exists; `exists:set:` when at least one plan in `<setid>` exists); (c) evaluate qualified peer edges exclusively at the peer's integration ref via `federation.resolve_peer` + `federation.inventory_peer_at_ref` (D6 / `OQ-01`, never the peer's working tree, never mutating the peer per R4.6, with `executed:` requiring `bucket == "executed"` for execute turns and existing review relaxation for review turns); (d) when a declared peer resolves `unavailable`, block the dependent item with reason prefix `peer-unavailable:<name>` unless `state["options"].get("allow_unavailable_peers")` carries a non-empty justification (D7, never waiving `undeclared-peer` or `ambiguous-peer`); (e) guard local `_findings_block_reason(repo, target)` in `dependency_status_detailed` to local artifact edges only (`edge.project is None and not edge.is_set_target`), preventing colliding peer IDs from triggering false local review-finding blocks (D2); and (f) treat qualified peer edges and Set targets as external to the local queue `by_id` in `dependency_depth` and `cascade_dependency_blocked` so colliding IDs never create phantom local queue dependencies or cascades (D2).
   - Depends on: none
-  - Expected outcome: Unqualified local edges behave identically to today; a qualified edge to an absent peer holds only the dependent item with reason `peer-unavailable:<name>`; a qualified edge is satisfied only when the peer target reaches the required bucket/status at the peer integration ref; and zero files change in any peer repository.
+  - Expected outcome: Unqualified local edges behave identically to today; `undeclared-peer` and `ambiguous-peer` fail preflight while `unavailable` passes preflight and holds only the affected dependent item with `peer-unavailable:<name>`; qualified artifact and Set targets evaluate exclusively at the peer integration ref without D2 local-ID bleed; and zero files change in any peer repository.
   - Execution state: pending
 
-- [ ] E-02 Add the run-scoped `--allow-unavailable-peers '<why>'` flag to the shared runner CLI option registry in `agent_workflows/runner_shared.py` (modeled directly on `--allow-uncovered-orchestrator-work`), requiring a non-empty justification string (refusing empty or whitespace-only values with a clear error before starting any run, D7), persisting the justification in run state (`state["options"]["allow_unavailable_peers"]`) and run records, and updating `agent_workflows/run_viewer.py` so `aw runs` displays the recorded `allow_unavailable_peers` justification visibly (D7).
+- [ ] E-02 Register the run-scoped `--allow-unavailable-peers` option as a `RunPolicyFlag(flag="--allow-unavailable-peers", dest="allow_unavailable_peers", kind="str", implemented=True, owner="runner_shared.edge_satisfied", ...)` in `agent_workflows/runner_shared.py` (modeled directly on `--allow-uncovered-orchestrator-work`), validate that any supplied value is non-empty after stripping (failing closed with `DriverError` / exit 2 before starting any run when omitted, empty, or whitespace-only, D7), persist it in `state["options"]["allow_unavailable_peers"]` and record override events when it waives a `peer-unavailable:<name>` hold, and update `agent_workflows/run_viewer.py` (`RunSummary`, `load_run_summary`, `format_run_human`, and JSON/`--agent` serialization) so `aw runs` visibly displays the recorded `allow_unavailable_peers` justification across human, JSON, and `--agent` outputs (D7).
   - Depends on: E-01
-  - Expected outcome: Passing `--allow-unavailable-peers 'contractor mirror offline'` releases items blocked only on `peer-unavailable:<name>` and records the justification in `aw runs`; passing `--allow-unavailable-peers` without a justification or with an empty string fails closed before starting.
+  - Expected outcome: Passing `--allow-unavailable-peers 'contractor mirror offline'` releases items blocked only on `peer-unavailable:<name>` and surfaces the justification visibly in `aw runs` (human, JSON, and `--agent`); passing `--allow-unavailable-peers` with an empty or whitespace-only string fails closed before starting.
   - Execution state: pending
 
 ### Task group 2: Federated orchestrator retirement and run-start report
 
-- [ ] E-03 Update `agent_workflows/runner_shared.py` (`evaluate_set_retirement`, `decide_orchestrator_dispatch`, `RETIRE_REFUSED_*`, `ORCH_REASON_*`, and `_ORCH_REASON_TEXT`) so orchestrator retirement checks BOTH every local child (terminal on disk, preserving existing local retirement rules) AND every qualified child row (`CONFIRM <name>/<id6> REACHED <status>` or qualified Id cell in `## Child IPDs`) at the peer's integration ref (D3, D6). Add typed refusal reasons `RETIRE_REFUSED_PEER_CHILDREN_UNFINISHED = "peer-children-unfinished"` and `RETIRE_REFUSED_PEER_UNAVAILABLE = "peer-unavailable"` alongside matching `ORCH_REASON_PEER_CHILDREN_UNFINISHED` and `ORCH_REASON_PEER_UNAVAILABLE` entries in `_ORCH_REASON_TEXT`, naming the specific blocking peer row(s). Retire the orchestrator only when every local child is terminal AND every qualified row's target has reached its required status at the peer integration ref.
+- [ ] E-03 Update `agent_workflows/runner_shared.py` (`evaluate_set_retirement`, `decide_orchestrator_dispatch`, `RETIRE_REFUSED_*`, `ORCH_REASON_*`, and `_ORCH_REASON_TEXT`) so orchestrator retirement checks BOTH every local child (terminal on disk, preserving existing local retirement rules) AND every qualified child row (`DeclaredChildRow` with `row.project is not None` from Order 04 `92zed-meq66`, passing `ignore_qualified=True` to `find_unauthored_child_rows` and allowing orchestrators whose children include qualified peer rows without falsely failing `no-children`) at the peer's integration ref (D3, D6). Add typed refusal constants `RETIRE_REFUSED_PEER_CHILDREN_UNFINISHED = "peer-children-unfinished"` and `RETIRE_REFUSED_PEER_UNAVAILABLE = "peer-unavailable"` alongside `ORCH_REASON_PEER_CHILDREN_UNFINISHED = "peer-children-unfinished"` and `ORCH_REASON_PEER_UNAVAILABLE = "peer-unavailable"` in `_ORCH_REASON_TEXT`, naming the specific blocking peer row(s) and current status/reason. For each qualified row: verify tracked `federation.peers` first; resolve via `federation.resolve_peer` (returning `RETIRE_REFUSED_PEER_UNAVAILABLE` if `unavailable` or `ambiguous-peer`); inspect `federation.inventory_peer_at_ref` (returning `RETIRE_REFUSED_UNAUTHORED_CHILD_ROWS` if the ID is absent at the peer ref, or `RETIRE_REFUSED_PEER_CHILDREN_UNFINISHED` if not at the required status from the matching `CONFIRM` row, defaulting to `executed`). In `decide_orchestrator_dispatch`, map BOTH `RETIRE_REFUSED_PEER_CHILDREN_UNFINISHED` and `RETIRE_REFUSED_PEER_UNAVAILABLE` to `ORCH_DISPATCH_TERMINATE` (never `RECONSIDER`, because a local run never mutates peer repos and cannot advance a peer child, preventing spin loops). Retire the orchestrator only when every local child is terminal AND every qualified row's target has reached its required status at the peer integration ref.
   - Depends on: E-01
-  - Expected outcome: An orchestrator in `beta` with a qualified child row referencing `alpha/<id6>` is refused retirement with `peer-children-unfinished` while the `alpha` child is pending at `alpha`'s integration ref, refused with `peer-unavailable` when `alpha` is absent, and retired once the `alpha` child is `executed` at `alpha`'s integration ref.
+  - Expected outcome: An orchestrator in `beta` with a qualified child row referencing `alpha/<id6>` terminates retirement cleanly with `peer-children-unfinished` while the `alpha` child is pending at `alpha`'s integration ref, terminates with `peer-unavailable` when `alpha` is absent, and retires once the `alpha` child is `executed` at `alpha`'s integration ref.
   - Execution state: pending
 
-- [ ] E-04 Add the run-start qualified-dependency report in `agent_workflows/runner_shared.py` (R7.1) and verify all host drivers (`agent_workflows/runners/oc.py`, `agent_workflows/runners/agy.py`, `agent_workflows/runners/codex.py`, `agent_workflows/runners/kiro.py`) invoke the single shared preflight, satisfaction, retirement, override, and run-start report paths with zero duplicated logic (D12). At run start, when queued items declare one or more qualified dependencies, print each qualified dependency with its peer federation name, resolution status (`resolved` | `unavailable` | `ambiguous-peer`), integration ref name, and commit hash (D6, R7.1).
+- [ ] E-04 Add `format_qualified_dependency_report` (proposed) / `emit_run_start_qualified_dependencies` (proposed) in `agent_workflows/runner_shared.py` (invoked once inside `initialize_run_core` after preflight passes whenever queued items declare one or more qualified dependencies, silent otherwise, R7.1) and wire/verify all four host drivers (`agent_workflows/runners/oc.py`, `agent_workflows/runners/agy.py`, `agent_workflows/runners/codex.py`, `agent_workflows/runners/kiro.py`) so every host forwards `--allow-unavailable-peers` and invokes the single shared preflight, satisfaction, retirement, override, and run-start report paths with zero duplicated logic (D12). At run start, print each qualified dependency with its peer federation name, resolution status (`resolved` | `unavailable` | `ambiguous-peer`), integration ref name, commit hash, and `local_ahead_hint` when present (D6, resolved `OQ-01`, R7.1).
   - Depends on: E-01, E-02, E-03
-  - Expected outcome: Both `aw oc run` and `aw agy run` (as well as `codex` and `kiro`) print the run-start qualified-dependency report showing peer status, ref name, and commit hash, and execute identical preflight, hold, release, and retirement logic through `runner_shared`.
+  - Expected outcome: Both `aw oc run` and `aw agy run` (as well as `codex` and `kiro`) print the run-start qualified-dependency report showing peer status, ref name, commit hash, and any `local_ahead_hint`, and execute identical preflight, hold, release, override, and retirement logic through `runner_shared`.
   - Execution state: pending
 
 ### Task group 3: Cross-host behavioral tests and type check
 
-- [ ] E-05 Author `tests/test_federation_runners.py` driving real runner preflight, dispatch, retirement, override, and run-start report paths across BOTH `aw oc run` and `aw agy run` (D12) covering: holding a dependent item with `peer-unavailable:alpha` when `alpha` is absent and releasing it when `alpha`'s plan is executed at the peer integration ref with zero changes to `alpha` (`git -C alpha status --porcelain` empty and `git -C alpha log` unchanged, acceptance steps 6 and 15); identical outcomes across `oc` and `agy` hosts (D12, acceptance step 15); working-tree move in `alpha` leaving the edge unsatisfied until committed at `alpha`'s integration ref with provenance naming ref and commit hash (acceptance step 12); orchestrator retirement refusing with `peer-children-unfinished` and `peer-unavailable`, then retiring once executed at `alpha`'s integration ref (D3, acceptance step 11); `--allow-unavailable-peers '<why>'` releasing a held item and surfacing the justification in `aw runs`, while empty justification is refused (D7, acceptance step 14); and run-start report output (R7.1). Run `python3 -m pytest tests/test_federation_runners.py` and `python3 -m mypy agent_workflows`.
+- [ ] E-05 Author `tests/test_federation_runners.py` driving real runner preflight, dispatch, retirement, override, and run-start report paths across BOTH `aw oc run` and `aw agy run` (D12) covering: preflight failing on `undeclared-peer` and `ambiguous-peer` while letting `unavailable` reach dispatch; holding a dependent item with `peer-unavailable:alpha` when `alpha` is absent and releasing it when `alpha`'s plan is executed at the peer integration ref with zero changes to `alpha` (`git -C alpha status --porcelain` empty and `git -C alpha log` unchanged, acceptance steps 6 and 15); identical outcomes across `oc` and `agy` hosts (D12, acceptance step 15); working-tree move in `alpha` leaving the edge unsatisfied until committed at `alpha`'s integration ref with provenance naming ref, commit hash, and `local_ahead_hint` (acceptance step 12); resolved `OQ-02` Set targets (`executed:<name>/set/<setid>`, `exists:set:<name>/set/<setid>`); D2 `id6` collision between local and peer confirming zero false local review-finding blocks or phantom queue depth/cascades; orchestrator retirement terminating cleanly with `peer-children-unfinished` and `peer-unavailable`, then retiring once executed at `alpha`'s integration ref (D3, acceptance step 11); `--allow-unavailable-peers '<why>'` releasing a held item and surfacing the justification in `aw runs` (human, JSON, `--agent`), while empty/whitespace justification is refused (D7, acceptance step 14); and run-start report output (R7.1). Run `python3 -m pytest tests/test_federation_runners.py tests/test_orchestrator_retirement.py tests/test_orchestrator_refusal_reason_translation.py tests/test_runner_shared.py tests/test_runner_peer_dependency.py` and `python3 -m mypy agent_workflows`.
   - Depends on: E-01, E-02, E-03, E-04
-  - Expected outcome: All tests in `tests/test_federation_runners.py` pass with 0 failures across both `oc` and `agy` host entry points, and `python3 -m mypy agent_workflows` reports 0 issues.
+  - Expected outcome: All tests in `tests/test_federation_runners.py` and the four runner/retirement regression suites pass with 0 failures across both `oc` and `agy` host entry points, and `python3 -m mypy agent_workflows` reports 0 issues.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
 
-- `agent_workflows/runners/oc.py`, `agent_workflows/runners/agy.py`, `agent_workflows/runners/codex.py`, and `agent_workflows/runners/kiro.py` already delegate `enforce_dependency_preflight` and `dependency_status_detailed` to `agent_workflows/runner_shared.py`, satisfying D12's single-implementation goal while still requiring dual-host parity tests (`aw oc run` and `aw agy run`).
-- `agent_workflows/runner_shared.py` maintains two distinct orchestrator refusal vocabularies: `RETIRE_REFUSED_*` (from `evaluate_set_retirement`) and `ORCH_REASON_*` + `_ORCH_REASON_TEXT` (translated by `decide_orchestrator_dispatch`). Adding `peer-children-unfinished` and `peer-unavailable` requires updating both vocabularies and `_ORCH_REASON_TEXT` together.
-- `agent_workflows/runner_shared.py` registers `--allow-uncovered-orchestrator-work` as a non-empty string override option persisted in `state["options"]`; `--allow-unavailable-peers` follows the exact same precedent (D7).
+- `agent_workflows/runners/oc.py`, `agent_workflows/runners/agy.py`, `agent_workflows/runners/codex.py`, and `agent_workflows/runners/kiro.py` already delegate `enforce_dependency_preflight`, `edge_satisfied`, `dependency_status_detailed`, and `decide_orchestrator_dispatch` to `agent_workflows/runner_shared.py`, satisfying D12's single-implementation goal while still requiring dual-host parity tests (`aw oc run` and `aw agy run`).
+- `agent_workflows/runner_shared.py` restricts module-level first-party imports to `{render_stream, runner_profiles}` by reviewed convention; all new imports (`federation`, `ipd_schema`, `project_schema`) must remain function-local.
+- `agent_workflows/runner_shared.py` maintains two distinct orchestrator refusal vocabularies: `RETIRE_REFUSED_*` (from `evaluate_set_retirement`) and `ORCH_REASON_*` + `_ORCH_REASON_TEXT` (translated by `decide_orchestrator_dispatch`); peer refusals must map to `ORCH_DISPATCH_TERMINATE` (never `RECONSIDER`) because a local run never modifies peer repositories.
+- `agent_workflows/runner_shared.py` registers `--allow-uncovered-orchestrator-work` as a `RunPolicyFlag(kind="str")` persisted in `state["options"]`; `--allow-unavailable-peers` follows the exact same precedent (D7), and `agent_workflows/run_viewer.py` (`RunSummary`, `load_run_summary`, `format_run_human`) surfaces it in `aw runs`.
 - Local unqualified `executed:` edges remain governed strictly by the 2026-09-19 on-disk directory authority ruling inside `runner_shared.edge_satisfied`.
 
 ## Findings
 
 | ID | Severity | Remediation Risk | Persona | Finding |
 |---|---|---|---|---|
-| F-01 | High | Medium | Architecture | `agent_workflows/runner_shared.py::edge_satisfied` and `dependency_status_detailed` look up every dependency target locally on disk, rejecting or mis-blocking qualified cross-repository edges and lacking `peer-unavailable:<name>` gating. |
-| F-02 | High | Medium | Correctness | `agent_workflows/runner_shared.py::evaluate_set_retirement` and `decide_orchestrator_dispatch` ignore qualified remote child rows, risking premature orchestrator retirement while a sibling-repository child is still pending or absent (D3). |
-| F-03 | Medium | Low | Operations | Neither `--allow-unavailable-peers '<why>'` (D7) nor the run-start qualified-dependency provenance report (R7.1) exists in `runner_shared.py` or `run_viewer.py`. |
+| F-01 | High | Medium | Architecture | `agent_workflows/runner_shared.py::enforce_dependency_preflight`, `edge_satisfied`, `dependency_status_detailed`, `dependency_depth`, and `cascade_dependency_blocked` assume local-only bare `id6` targets, causing preflight to abort on `unavailable` warnings, colliding peer IDs to trigger local review-finding or queue-cascade bugs, and qualified edges to lack `peer-unavailable:<name>` gating. |
+| F-02 | High | Medium | Correctness | `agent_workflows/runner_shared.py::evaluate_set_retirement` and `decide_orchestrator_dispatch` have no `peer-children-unfinished` or `peer-unavailable` federated child-row retirement checks (D3). |
+| F-03 | Medium | Low | Operations | Neither `--allow-unavailable-peers '<why>'` (D7) nor the run-start qualified-dependency provenance report (R7.1) exists in `agent_workflows/runner_shared.py` or `agent_workflows/run_viewer.py`. |
 
 ## Proposed changes (ordered, validatable)
 
+### Federated runner entities and dispatch flow
+
+```mermaid
+erDiagram
+    HOST_DRIVERS ||--|| RUNNER_SHARED : delegates_to
+    RUNNER_SHARED ||--|| RUN_POLICY_FLAG : registers_allow_unavailable_peers
+    RUNNER_SHARED ||--|| CHECK_ENGINE : runs_static_preflight
+    RUNNER_SHARED ||--|| FEDERATION_RESOLVER : evaluates_peer_edges_and_rows
+    FEDERATION_RESOLVER ||--o{ PEER_INVENTORY : reads_at_ref
+    RUNNER_SHARED ||--|| ORCHESTRATOR_DISPATCH : translates_peer_refusals
+    RUNNER_SHARED ||--|| RUN_STATE : persists_override_and_report
+    RUN_VIEWER ||--|| RUN_STATE : displays_override_in_aw_runs
+```
+
 ```mermaid
 flowchart TD
-    Start["aw oc|agy|codex|kiro run"] --> Preflight["runner_shared.enforce_dependency_preflight"]
-    Preflight --> Bad{"undeclared-peer or ambiguous-peer?"}
+    Start["aw oc|agy|codex|kiro run"] --> FlagCheck{"--allow-unavailable-peers empty?"}
+    FlagCheck -->|Yes| AbortFlag["Fail closed exit 2 before run starts (D7)"]
+    FlagCheck -->|No| Preflight["runner_shared.enforce_dependency_preflight (filter unavailable/self-qualified warnings)"]
+    Preflight --> Bad{"undeclared-peer, ambiguous-peer, or static error?"}
     Bad -->|Yes| Abort["Fail closed before any host session starts"]
-    Bad -->|No| Report["Print run-start report: qualified deps, peer status, ref, commit (R7.1)"]
+    Bad -->|No| Report["initialize_run_core: print run-start report (peer status, ref, commit, local_ahead_hint, R7.1)"]
     Report --> Dispatch["Per-item dependency_status_detailed / edge_satisfied"]
     Dispatch --> Peer{"Qualified edge?"}
-    Peer -->|No| Local["Local 2026-09-19 on-disk check (unchanged)"]
-    Peer -->|Yes| RefCheck["Read peer integration ref (D6, read-only)"]
+    Peer -->|No| Local["Local 2026-09-19 on-disk check + local findings gate (unchanged)"]
+    Peer -->|Yes| RefCheck["Read peer integration ref (D6 / OQ-01, read-only; no local findings bleed)"]
     RefCheck --> PState{"Peer status"}
     PState -->|unavailable| Override{"--allow-unavailable-peers '<why>' set?"}
-    Override -->|Yes| Allow["Release item; justification recorded in aw runs (D7)"]
+    Override -->|Yes| Allow["Release item; justification recorded in state & aw runs (D7)"]
     Override -->|No| Hold["Block item with reason peer-unavailable:<name>"]
-    PState -->|resolved| Sat{"Target meets condition at ref?"}
+    PState -->|resolved| Sat{"Artifact or OQ-02 Set target meets condition at ref?"}
     Sat -->|Yes| Allow
     Sat -->|No| Wait["Block item as unsatisfied"]
 ```
 
-1. **`agent_workflows/runner_shared.py` (dependency preflight & satisfaction) (Remediation Risk: Medium):** Support qualified edges in preflight, `edge_satisfied`, and `dependency_status_detailed`, reading peers at their integration ref and blocking unavailable peers with `peer-unavailable:<name>`.
-2. **`agent_workflows/runner_shared.py` and `agent_workflows/run_viewer.py` (D7 override) (Remediation Risk: Low):** Add `--allow-unavailable-peers '<why>'` with mandatory justification validation, state persistence, and `aw runs` visibility.
-3. **`agent_workflows/runner_shared.py` (D3 orchestrator retirement & R7.1 report) (Remediation Risk: Medium):** Add `RETIRE_REFUSED_PEER_CHILDREN_UNFINISHED` / `RETIRE_REFUSED_PEER_UNAVAILABLE` + `ORCH_REASON_*` translations and print the run-start qualified-dependency report.
-4. **`agent_workflows/runners/{oc,agy,codex,kiro}.py` (Remediation Risk: Low):** Ensure all host drivers forward shared runner options and route through the single shared `runner_shared` implementation.
+1. **`agent_workflows/runner_shared.py` (dependency preflight, satisfaction, and D2 isolation) (Remediation Risk: Medium):** Filter non-blocking `unavailable`/`self-qualified` warnings from preflight aborts while keeping `undeclared-peer`/`ambiguous-peer` fatal, evaluate qualified artifact and resolved `OQ-02` Set edges at the peer integration ref with `peer-unavailable:<name>` holds, and isolate peer/Set edges from local `_findings_block_reason`, `dependency_depth`, and `cascade_dependency_blocked`.
+2. **`agent_workflows/runner_shared.py` and `agent_workflows/run_viewer.py` (D7 override) (Remediation Risk: Low):** Register `RunPolicyFlag("--allow-unavailable-peers")` with non-empty justification validation, persist in `state["options"]`, and surface visibly in `aw runs` (`RunSummary`, `load_run_summary`, `format_run_human`, JSON/`--agent`).
+3. **`agent_workflows/runner_shared.py` (D3 orchestrator retirement & R7.1 report) (Remediation Risk: Medium):** Check qualified `DeclaredChildRow` entries in `evaluate_set_retirement`, add `RETIRE_REFUSED_PEER_CHILDREN_UNFINISHED` / `RETIRE_REFUSED_PEER_UNAVAILABLE` + `ORCH_REASON_*` (`_ORCH_REASON_TEXT`, mapped to `ORCH_DISPATCH_TERMINATE`), and emit the run-start report (including `local_ahead_hint`) from `initialize_run_core`.
+4. **`agent_workflows/runners/{oc,agy,codex,kiro}.py` (Remediation Risk: Low):** Verify and wire shared runner option forwarding and single `runner_shared` invocation across all four host drivers.
 5. **`tests/test_federation_runners.py` (Remediation Risk: Low):** Add dual-host (`aw oc run` and `aw agy run`) behavioral tests covering acceptance steps 6, 11, 12, 14, and 15.
 
 ## Deferred / out of scope (with reason)
@@ -99,13 +116,13 @@ flowchart TD
 
 ## Scope check
 
-- Over-scope: none. Declared `scope_paths` contain 7 concrete files (within the 8-path `IPD-Z603` bound) dedicated to runner integration and dual-host tests.
-- Under-scope: none. Every runtime runner requirement of R4.4, R4.6, R7.1, D3 (retirement), D6 (provenance), D7 (`--allow-unavailable-peers`), and D12 (single shared implementation + both-host parity) is covered.
+- Over-scope: none. Declared `scope_paths` contain 7 concrete files (within the 8-path `IPD-Z603` bound) dedicated to runner integration, `aw runs` override display, and dual-host tests.
+- Under-scope: none. Every runtime runner requirement of R4.4, R4.6, R7.1, D2 (queue/findings isolation), D3 (retirement), D6 (provenance), D7 (`--allow-unavailable-peers`), resolved `OQ-01`/`OQ-02`, and D12 (single shared implementation + both-host parity) is covered.
 
 ## Required tests / validation
 
 - `python3 -m pytest tests/test_federation_runners.py` with 0 failures (verifying both `aw oc run` and `aw agy run`).
-- `python3 -m pytest tests/test_orchestrator_retirement.py tests/test_runner_shared.py` confirming zero regression in existing local runner and retirement behavior.
+- `python3 -m pytest tests/test_orchestrator_retirement.py tests/test_orchestrator_refusal_reason_translation.py tests/test_runner_shared.py tests/test_runner_peer_dependency.py` confirming zero regression in existing local runner and retirement behavior.
 - `python3 -m mypy agent_workflows` with 0 issues.
 
 ## Spec / documentation sync
@@ -114,34 +131,34 @@ Runner flag documentation (`--allow-unavailable-peers`), shell completions (`age
 
 ## Open questions
 
-No independent open questions. Per the 2026-12-19 maintainer resolution of `OQ-01` in Order 01 (`43rup-tad23`): use the refined remote-first ref rule (`federation.ref` > `origin/HEAD` -> `origin/main` with no silent local fallback when a remote exists > zero-remote local `refs/heads/main`/`master` fallback), keep all runner federation paths strictly read-only with no `--fetch-peers` flag in v1, and include a read-only local-ahead hint when a remote-tracking ref is behind local `main`/`master`. No reason was given.
+No independent open questions. Per the 2026-12-19 maintainer resolution of `OQ-01` in Order 01 (`43rup-tad23`): use the refined remote-first ref rule (`federation.ref` > `origin/HEAD` -> `origin/main` with no silent local fallback when a remote exists > zero-remote local `refs/heads/main`/`master` fallback), keep all runner federation paths strictly read-only with no `--fetch-peers` flag in v1, and include a read-only local-ahead hint when a remote-tracking ref is behind local `main`/`master`. Per the 2026-12-21 maintainer resolution of `OQ-02` in Order 03 (`88nir-mam44`): evaluate `executed:[<name>/]set/<setid>` via the Set's Order-00 orchestrator (or every child plan when no orchestrator exists) and `exists:set:[<name>/]set/<setid>` via presence of at least one plan in `<setid>`.
 
 ## Validation and cross-check (verify before reporting done)
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Paste pytest output from `python3 -m pytest tests/test_federation_runners.py -k "preflight or peer_unavailable or ref_authority"` confirming `undeclared-peer` and `ambiguous-peer` fail preflight before any host session starts, absent peer blocks with `peer-unavailable:alpha`, working-tree moves in `alpha` do not satisfy the edge, committing at `alpha`'s integration ref releases the item, and `git -C alpha status --porcelain` plus `git -C alpha log` stay unchanged. Code path: `agent_workflows/runner_shared.py::enforce_dependency_preflight`, `edge_satisfied`, and `dependency_status_detailed` (updated by E-01).
+  - Required evidence: Paste pytest output from `python3 -m pytest tests/test_federation_runners.py -k "preflight or peer_unavailable or ref_authority or set_target or collision"` confirming `undeclared-peer` and `ambiguous-peer` fail preflight while `unavailable` passes preflight and blocks only the affected item with `peer-unavailable:alpha`, working-tree moves in `alpha` do not satisfy the edge, committing at `alpha`'s integration ref releases the item, resolved `OQ-02` Set targets evaluate accurately, D2 `id6` collisions cause zero false local review-finding blocks or phantom queue depth/cascades, and `git -C alpha status --porcelain` plus `git -C alpha log` stay unchanged. Code path: `agent_workflows/runner_shared.py::enforce_dependency_preflight`, `preflight_dependency_findings`, `edge_satisfied`, `dependency_status_detailed`, `dependency_depth`, and `cascade_dependency_blocked` (updated by E-01).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: Paste pytest output from `python3 -m pytest tests/test_federation_runners.py -k "allow_unavailable_peers"` confirming `--allow-unavailable-peers '<why>'` releases a held item and displays the justification in `aw runs`, while omitting or emptying the justification fails closed. Code path: `agent_workflows/runner_shared.py` option registration and `agent_workflows/run_viewer.py` (updated by E-02).
+  - Required evidence: Paste pytest output from `python3 -m pytest tests/test_federation_runners.py -k "allow_unavailable_peers"` confirming `--allow-unavailable-peers '<why>'` releases a held item and displays the justification in `aw runs` across human, JSON, and `--agent` formats, while omitting or passing an empty/whitespace justification fails closed before starting. Code path: `agent_workflows/runner_shared.py` `RunPolicyFlag` registration and `agent_workflows/run_viewer.py::load_run_summary`, `format_run_human` (updated by E-02).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: Paste pytest output from `python3 -m pytest tests/test_federation_runners.py -k "retirement"` confirming orchestrator retirement refuses with `peer-children-unfinished` when the peer child is pending, refuses with `peer-unavailable` when the peer is absent, and retires once the peer child is `executed` at the peer integration ref. Code path: `agent_workflows/runner_shared.py::evaluate_set_retirement` and `decide_orchestrator_dispatch` (updated by E-03).
+  - Required evidence: Paste pytest output from `python3 -m pytest tests/test_federation_runners.py -k "retirement"` confirming orchestrator retirement terminates cleanly (`ORCH_DISPATCH_TERMINATE`, no spin) with `peer-children-unfinished` when the peer child is pending, terminates with `peer-unavailable` when the peer is absent, and retires once the peer child is `executed` at the peer integration ref (including an orchestrator with only qualified peer children). Code path: `agent_workflows/runner_shared.py::evaluate_set_retirement`, `decide_orchestrator_dispatch`, and `_ORCH_REASON_TEXT` (updated by E-03).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: Paste pytest output from `python3 -m pytest tests/test_federation_runners.py -k "run_start_report or both_hosts"` confirming run-start output prints each qualified dependency with peer status, ref name, and commit hash, and both `aw oc run` and `aw agy run` produce identical hold/release outcomes. Code path: `agent_workflows/runner_shared.py` and `agent_workflows/runners/{oc,agy,codex,kiro}.py` (updated by E-04).
+  - Required evidence: Paste pytest output from `python3 -m pytest tests/test_federation_runners.py -k "run_start_report or both_hosts"` confirming run-start output prints each qualified dependency with peer status, ref name, commit hash, and `local_ahead_hint` when present, and both `aw oc run` and `aw agy run` produce identical hold/release/override outcomes. Code path: `agent_workflows/runner_shared.py::initialize_run_core`, `format_qualified_dependency_report` (proposed), and `agent_workflows/runners/oc.py`, `agent_workflows/runners/agy.py`, `agent_workflows/runners/codex.py`, `agent_workflows/runners/kiro.py` (updated by E-04).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-05 validates E-05
-  - Required evidence: Paste actual outputs of `python3 -m pytest tests/test_federation_runners.py tests/test_orchestrator_retirement.py` (0 failures) and `python3 -m mypy agent_workflows` (0 issues). Code path: `tests/test_federation_runners.py` (created by E-05).
+  - Required evidence: Paste actual outputs of `python3 -m pytest tests/test_federation_runners.py tests/test_orchestrator_retirement.py tests/test_orchestrator_refusal_reason_translation.py tests/test_runner_shared.py tests/test_runner_peer_dependency.py` (0 failures) and `python3 -m mypy agent_workflows` (0 issues). Code path: `tests/test_federation_runners.py` (created by E-05).
   - Observed evidence:
   - Result: pending
 
@@ -153,7 +170,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 Human review and explicit approval (`aw ipd set approved 71nib-dif59 --by-human --message ...`) are required before execution.
 
 Execution contract:
-1. Open questions: none (follows `OQ-01` resolution from Order 01 `43rup-tad23`).
+1. Open questions: none (follows `OQ-01` resolution from Order 01 `43rup-tad23` and `OQ-02` resolution from Order 03 `88nir-mam44`).
 2. Scope fence: declared `scope_paths` are `agent_workflows/runner_shared.py`, `agent_workflows/runners/oc.py`, `agent_workflows/runners/agy.py`, `agent_workflows/runners/codex.py`, `agent_workflows/runners/kiro.py`, `agent_workflows/run_viewer.py`, and `tests/test_federation_runners.py`. Do not expand scope casually; justify any outside edit with `--scope-reason` at finalize; acknowledge any unmodified declared path with `--scope-ack`.
 3. Honesty rule: you must paste actual command output for every `V-*` item; never claim un-run checks passed.
 4. Commit and push: work in an isolated git worktree under `.aw/worktrees/`, commit only your modified paths through `aw commit 71nib-dif59 -- <paths>`, and never push without explicit human instruction.
