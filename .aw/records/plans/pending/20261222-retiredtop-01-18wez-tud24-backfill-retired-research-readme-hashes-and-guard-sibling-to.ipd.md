@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Backfill omitted research hashes and align legacy records-root retirement
 
-- [ ] E-01 Backfill the two omitted historical hashes in `agent_workflows/engine.py::RETIRED_RESEARCH_README_HASHES` and move the superseded legacy records-root hash into `agent_workflows/engine.py::RETIRED_RECORDS_ROOT_README_HASHES`.
+- [x] E-01 Backfill the two omitted historical hashes in `agent_workflows/engine.py::RETIRED_RESEARCH_README_HASHES` and move the superseded legacy records-root hash into `agent_workflows/engine.py::RETIRED_RECORDS_ROOT_README_HASHES`.
   1. In `agent_workflows/engine.py::RETIRED_RESEARCH_README_HASHES`, add the two normalized template hashes produced by `agent_workflows/manifest.py::hash_content` for `.aw/system/workflows/templates/agents-docs-research-README.md` in reverse-chronological comment order matching the existing entries:
      - `"f3dc0c407c8852af4e0abc6f4f936c66d82b802e762e80131d9cffa13cb8c377"` (commit `5079765c0`, `2026-12-03`: `chore(migrate): apply m0001 metadata-v2 migration`), placed directly below `"846c6f18581ea58229135c26379043c9eda92363b2d79f067f04900cef3bb078"` (pre-`26yaj-mek30`).
      - `"8fe74769b9d4e48aafc8736039111fd64619c7c9eb5ac3d6167da30288e0a0cb"` (commit `1ddfb7f91`, `2026-11-23`: `docs(kkftwj): describe the metadata cache instead of generated INDEX files in the plans and research READMEs`), placed directly below `"f3dc0c407c8852af4e0abc6f4f936c66d82b802e762e80131d9cffa13cb8c377"`.
@@ -26,18 +26,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. Leave all other constants and functions in `agent_workflows/engine.py` unchanged.
   - Depends on: none
   - Expected outcome: Every distinct prior committed revision of `agents-docs-research-README.md` (11 hashes), `agents-docs-specs-README.md` (4 hashes), `agents-README.md` (3 hashes under `RETIRED_RECORDS_ROOT_README_HASHES | RETIRED_AW_RECORDS_ROOT_README_HASHES`), and `agents-legacy-README.md` (1 prior hash under `RETIRED_RECORDS_ROOT_README_HASHES`, plus both current and prior hashes under `RETIRED_RECORDS_ROOT_README_HASHES | RETIRED_AW_RECORDS_ROOT_README_HASHES`) classifies as `known-stale`, while current `agents-legacy-README.md` stays absent from `RETIRED_RECORDS_ROOT_README_HASHES`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Relax `tests/test_installer.py::ClassifyRecordsRootReadmeUnitTests` historical self-check from exact-set equality to subset containment so `RETIRED_RECORDS_ROOT_README_HASHES` can carry superseded legacy records-root hashes.
+- [x] E-02 Relax `tests/test_installer.py::ClassifyRecordsRootReadmeUnitTests` historical self-check from exact-set equality to subset containment so `RETIRED_RECORDS_ROOT_README_HASHES` can carry superseded legacy records-root hashes.
   1. In `tests/test_installer.py::ClassifyRecordsRootReadmeUnitTests` (`test_retired_hash_literals_match_historical_texts`), replace `self.assertEqual(INS.RETIRED_RECORDS_ROOT_README_HASHES, frozenset({v1_hash, v2_hash}), ...)` with `self.assertTrue(frozenset({v1_hash, v2_hash}).issubset(INS.RETIRED_RECORDS_ROOT_README_HASHES), "RETIRED_RECORDS_ROOT_README_HASHES in engine.py is missing computed hashes of historical v1/v2 texts")`.
   2. Leave all other unit and behavioral tests in `tests/test_installer.py` unchanged.
   - Depends on: E-01
   - Expected outcome: `ClassifyRecordsRootReadmeUnitTests` verifies that both historical v1 and v2 fixture hashes remain in `RETIRED_RECORDS_ROOT_README_HASHES` while allowing superseded `agents-legacy-README.md` hashes (`cec5b676...`) in the same constant.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Extend the fast core-tier retired README hash guard to sibling top-level constants
 
-- [ ] E-03 Extend `tests/test_retired_scaffold_readme_hashes.py` (`pytestmark = pytest.mark.core`) to guard `RETIRED_RECORDS_ROOT_README_HASHES`, `RETIRED_AW_RECORDS_ROOT_README_HASHES`, `RETIRED_RESEARCH_README_HASHES`, `RETIRED_SPECS_README_HASHES`, and `RETIRED_COMMS_README_HASHES` within the shared batched git history pass.
+- [x] E-03 Extend `tests/test_retired_scaffold_readme_hashes.py` (`pytestmark = pytest.mark.core`) to guard `RETIRED_RECORDS_ROOT_README_HASHES`, `RETIRED_AW_RECORDS_ROOT_README_HASHES`, `RETIRED_RESEARCH_README_HASHES`, `RETIRED_SPECS_README_HASHES`, and `RETIRED_COMMS_README_HASHES` within the shared batched git history pass.
   1. Keep `SCAFFOLD_README_SPECS` (all 13 `RETIRED_SCAFFOLD_README_HASHES` keys) intact, and add `TOP_LEVEL_TEMPLATE_README_SPECS` for the four template-backed sibling top-level entries, where each row carries `(key, template_name, rel_path, layout, remediation_target, why)`:
      - `("records_root_aw", "agents-README.md", ".aw/records/README.md", "aw", "agent_workflows/engine.py::RETIRED_AW_RECORDS_ROOT_README_HASHES", ...)`
      - `("records_root_legacy", "agents-legacy-README.md", ".agents/README.md", "legacy", "agent_workflows/engine.py::RETIRED_RECORDS_ROOT_README_HASHES", ...)`
@@ -52,11 +52,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - **Mutation sensitivity for sibling top-level remediation**: extend the throwaway git repository mutation test (or add a focused assertion in it) to confirm that an unretired edit to `agents-docs-research-README.md` emits a finding naming `agent_workflows/engine.py::RETIRED_RESEARCH_README_HASHES`, and that a simulated comms current-output change without retiring the pinned hash fails the comms sentinel helper naming `agent_workflows/engine.py::RETIRED_COMMS_README_HASHES`.
   - Depends on: E-01, E-02
   - Expected outcome: All 13 `RETIRED_SCAFFOLD_README_HASHES` keys and all 5 sibling top-level `RETIRED_*_README_HASHES` constants are guarded in the bare core tier in under 1.0 second per test with zero `pinscan` findings.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Validate core tier, installer tests, pinscan, repository checks, and commit
 
-- [ ] E-04 Run targeted pytest, core-tier collection verification, bare `python3 -m pytest`, `tests.tools.pinscan`, `aw check --agent`, and `aw sanitize --agent`, then commit all three scope files path-scoped via `aw commit 18wez-tud24`.
+- [x] E-04 Run targeted pytest, core-tier collection verification, bare `python3 -m pytest`, `tests.tools.pinscan`, `aw check --agent`, and `aw sanitize --agent`, then commit all three scope files path-scoped via `aw commit 18wez-tud24`.
   1. Run `python3 -m pytest -v --durations=0 tests/test_retired_scaffold_readme_hashes.py` and confirm every collected test passes with zero skips and every call duration is well below 2.0 seconds.
   2. Run `python3 -m pytest -m "" -v tests/test_installer.py -k "ClassifyRecordsRootReadmeUnitTests or test_install_to_aw_refreshes_shipped_legacy_readmes_and_preserves_custom_readme"` and confirm every matching installer test passes.
   3. Run `python3 -m pytest --collect-only -q` and confirm every test in `tests/test_retired_scaffold_readme_hashes.py` is collected under bare core-tier invocation.
@@ -66,7 +66,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   7. Inspect `git diff --cached --name-only` and commit only `agent_workflows/engine.py`, `tests/test_installer.py`, and `tests/test_retired_scaffold_readme_hashes.py` via `aw commit 18wez-tud24 -- agent_workflows/engine.py tests/test_installer.py tests/test_retired_scaffold_readme_hashes.py`.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: Targeted tests, installer legacy/records-root tests, bare core-tier pytest, `pinscan`, `aw check --agent`, and `aw sanitize --agent` all exit 0, and all three scope files land in a path-scoped commit.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -179,22 +179,167 @@ flowchart TD
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/engine.py` showing `"f3dc0c407c8852af4e0abc6f4f936c66d82b802e762e80131d9cffa13cb8c377"` (`5079765c0`) and `"8fe74769b9d4e48aafc8736039111fd64619c7c9eb5ac3d6167da30288e0a0cb"` (`1ddfb7f91`) added to `RETIRED_RESEARCH_README_HASHES`, `"cec5b6766b17ee049872cb401bb05699e1199810bc8240afa27806acbfa91047"` (`8c73db5dc`) moved from `RETIRED_AW_RECORDS_ROOT_README_HASHES` into `RETIRED_RECORDS_ROOT_README_HASHES`, `"633836503a5e5ee14729db7cd073e8eed43c045781a4ac6e15e1f2598700196e"` retained exclusively in `RETIRED_AW_RECORDS_ROOT_README_HASHES`, updated census comments, and zero unrelated edits to `agent_workflows/engine.py`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    ```diff
+    diff --git a/agent_workflows/engine.py b/agent_workflows/engine.py
+    index 53bc25911..69790fa87 100755
+    --- a/agent_workflows/engine.py
+    +++ b/agent_workflows/engine.py
+    @@ -4793,7 +4793,7 @@ def is_shim_customized_vs_expected(content: str, expected: str) -> bool:
+         return norm_actual != norm_expected
+
+
+    -# Pinned historical records-root README hashes (closed census of 5 commits, 3 distinct hashes; F-02).
+    +# Pinned historical records-root README hashes (3 retired hashes; F-02, 69vah-qum94).
+     # Hashed via manifest.normalize_for_hash (manifest.hash_content) under the M13 invariant.
+     RETIRED_RECORDS_ROOT_README_HASHES: frozenset[str] = frozenset(
+         {
+    @@ -4801,6 +4801,8 @@ RETIRED_RECORDS_ROOT_README_HASHES: frozenset[str] = frozenset(
+             "7bc1cdde5ef768f1d05ca8979db8cca78c42cff25815537521b08cce8a41ab7f",
+             # e2a362bf: heading '# .aw/records/'
+             "d31ab028bcc84f3172a3db9dfd04fd8e3dbb1148765c817d9072cf2ec3d350e5",
+    +        # 8c73db5dc (pre-26yaj-mek30): prior .aw/system/workflows/templates/agents-legacy-README.md
+    +        "cec5b6766b17ee049872cb401bb05699e1199810bc8240afa27806acbfa91047",
+         }
+     )
+
+    @@ -4811,19 +4813,21 @@ RETIRED_AW_RECORDS_ROOT_README_HASHES: frozenset[str] = frozenset(
+         {
+             # .aw/system/workflows/templates/agents-legacy-README.md (current, retired in aw layout)
+             "633836503a5e5ee14729db7cd073e8eed43c045781a4ac6e15e1f2598700196e",
+    -        # .aw/system/workflows/templates/agents-legacy-README.md (prior, pre-26yaj-mek30)
+    -        "cec5b6766b17ee049872cb401bb05699e1199810bc8240afa27806acbfa91047",
+             # .aw/system/workflows/templates/agents-README.md (prior, pre-26yaj-mek30)
+             "604b435ea4a0d65ae477dd5a12769f83741536aa43b96f3d512b0f0f6d7f6355",
+         }
+     )
+
+    -# Pinned historical research README template hashes (closed census of 10 commits, 9 distinct hashes; 76bor-sid24 E-06, 33juw-zon88 E-07, 41zox-yub52, 26yaj-mek30).
+    +# Pinned historical research README template hashes (closed census of 12 prior commits, 11 distinct hashes; 76bor-sid24 E-06, 33juw-zon88 E-07, 41zox-yub52, 26yaj-mek30, 69vah-qum94).
+     # Hashed via manifest.normalize_for_hash (manifest.hash_content) under the M13 invariant.
+     RETIRED_RESEARCH_README_HASHES: frozenset[str] = frozenset(
+         {
+             # pre-26yaj-mek30: before read-before-editing rule and aw check citations pointer
+             "846c6f18581ea58229135c26379043c9eda92363b2d79f067f04900cef3bb078",
+    +        # 5079765c0 (2026-12-03): chore(migrate): apply m0001 metadata-v2 migration
+    +        "f3dc0c407c8852af4e0abc6f4f936c66d82b802e762e80131d9cffa13cb8c377",
+    +        # 1ddfb7f91 (2026-11-23): docs(kkftwj): describe the metadata cache instead of generated INDEX files in the plans and research READMEs
+    +        "8fe74769b9d4e48aafc8736039111fd64619c7c9eb5ac3d6167da30288e0a0cb",
+             # 416f4e2d (2026-10-13): companion directories; still described generated INDEX files (41zox-yub52)
+             "76a49e6008ac0c4e93facbb9c0b63cc25a825195073f5f6cb0555e11598479e3",
+             # 1039ce1e (2026-10-12): removed retired paths, statuses and naming rules; pre-rescomp
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste (a) `git diff tests/test_installer.py` showing `ClassifyRecordsRootReadmeUnitTests` (`test_retired_hash_literals_match_historical_texts`) updated from exact equality (`assertEqual`) to subset containment (`issubset`) for `{v1_hash, v2_hash}` in `RETIRED_RECORDS_ROOT_README_HASHES` with no unrelated edits, and (b) output of `python3 -m pytest -m "" -v tests/test_installer.py -k "ClassifyRecordsRootReadmeUnitTests or test_install_to_aw_refreshes_shipped_legacy_readmes_and_preserves_custom_readme"` confirming every selected test passes.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    (a) `git diff tests/test_installer.py`:
+    ```diff
+    diff --git a/tests/test_installer.py b/tests/test_installer.py
+    index 2fa4d493f..c8c5c0206 100644
+    --- a/tests/test_installer.py
+    +++ b/tests/test_installer.py
+    @@ -5883,13 +5883,14 @@ class ClassifyRecordsRootReadmeUnitTests(unittest.TestCase):
+             ).read_text(encoding="utf-8")
+
+         def test_retired_hash_literals_match_historical_texts(self):
+    -        """Self-check: pinned hash literals in engine.py match normalized fixture texts."""
+    +        """Self-check: pinned hash literals in engine.py include normalized fixture texts."""
+             v1_hash = INS.manifest_mod.hash_content(_RETIRED_V1_TEXT)
+             v2_hash = INS.manifest_mod.hash_content(_RETIRED_V2_TEXT)
+    -        self.assertEqual(
+    -            INS.RETIRED_RECORDS_ROOT_README_HASHES,
+    -            frozenset({v1_hash, v2_hash}),
+    -            "RETIRED_RECORDS_ROOT_README_HASHES in engine.py does not match computed hashes of historical texts",
+    +        self.assertTrue(
+    +            frozenset({v1_hash, v2_hash}).issubset(
+    +                INS.RETIRED_RECORDS_ROOT_README_HASHES
+    +            ),
+    +            "RETIRED_RECORDS_ROOT_README_HASHES in engine.py is missing computed hashes of historical v1/v2 texts",
+             )
+
+         def test_current_template_classifies_current(self):
+    ```
+    (b) `python3 -m pytest -m "" -v tests/test_installer.py -k "ClassifyRecordsRootReadmeUnitTests or test_install_to_aw_refreshes_shipped_legacy_readmes_and_preserves_custom_readme"` (exit 0):
+    ```text
+    6 workers [18 items]
+    ..................                                                       [100%]
+    NOTE: 144 tests were deselected by -m/-k and did not run (no marker filter was active; deselected by -k/--deselect)
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 18 passed in 4.03s ==============================
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste (a) verbose pytest output from `python3 -m pytest -v --durations=0 tests/test_retired_scaffold_readme_hashes.py` confirming every collected test passes with zero skips and every call duration is well below 2.0 seconds, covering all 13 `RETIRED_SCAFFOLD_README_HASHES` keys plus all 5 sibling top-level constants (`RETIRED_RECORDS_ROOT_README_HASHES`, `RETIRED_AW_RECORDS_ROOT_README_HASHES`, `RETIRED_RESEARCH_README_HASHES`, `RETIRED_SPECS_README_HASHES`, `RETIRED_COMMS_README_HASHES`), layout separation (`agents-legacy-README.md` current hash in `RETIRED_AW_RECORDS_ROOT_README_HASHES` and absent from `RETIRED_RECORDS_ROOT_README_HASHES`), in-process `ensure_plans_readmes` (`aw` and `legacy`), `ensure_docs_readmes`, and `create_setup_artifacts` repair plus custom-text preservation, comms current-output hash sentinel, and mutation sensitivity for both template-backed and comms top-level constants, and (b) `git diff --stat -- tests/test_retired_scaffold_readme_hashes.py`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    (a) `python3 -m pytest -v --durations=0 tests/test_retired_scaffold_readme_hashes.py` (exit 0):
+    ```text
+    6 workers [9 items]
+    .........                                                                [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== slowest durations ===============================
+    0.15s call     tests/test_retired_scaffold_readme_hashes.py::RetiredScaffoldReadmeHashesTests::test_in_process_ensurers_repair_and_preserve_sibling_top_level_readmes
+    0.13s call     tests/test_retired_scaffold_readme_hashes.py::RetiredScaffoldReadmeHashesTests::test_sibling_top_level_templates_classify_prior_committed_revisions_as_known_stale
+    0.13s call     tests/test_retired_scaffold_readme_hashes.py::RetiredScaffoldReadmeHashesTests::test_all_scaffold_readme_keys_classify_prior_committed_revisions_as_known_stale
+    0.05s call     tests/test_retired_scaffold_readme_hashes.py::RetiredScaffoldReadmeHashesTests::test_guard_detects_missing_retired_hash_on_uncommitted_and_committed_template_edits
+    0.04s call     tests/test_retired_scaffold_readme_hashes.py::RetiredScaffoldReadmeHashesTests::test_comms_readme_current_sentinel_historical_classification_and_repair
+    0.04s call     tests/test_retired_scaffold_readme_hashes.py::RetiredScaffoldReadmeHashesTests::test_guard_reports_top_level_constant_remediation_on_template_and_comms_mutations
+    0.02s call     tests/test_retired_scaffold_readme_hashes.py::RetiredScaffoldReadmeHashesTests::test_in_process_ensurers_repair_previous_revision_and_preserve_custom_text_for_every_key
+    0.01s setup    tests/test_retired_scaffold_readme_hashes.py::RetiredScaffoldReadmeHashesTests::test_all_scaffold_readme_keys_classify_prior_committed_revisions_as_known_stale
+    0.01s setup    tests/test_retired_scaffold_readme_hashes.py::RetiredScaffoldReadmeHashesTests::test_key_and_scaffold_member_parity
+    0.01s setup    tests/test_retired_scaffold_readme_hashes.py::RetiredScaffoldReadmeHashesTests::test_in_process_ensurers_repair_and_preserve_sibling_top_level_readmes
+    0.01s setup    tests/test_retired_scaffold_readme_hashes.py::RetiredScaffoldReadmeHashesTests::test_sibling_top_level_templates_classify_prior_committed_revisions_as_known_stale
+    0.01s setup    tests/test_retired_scaffold_readme_hashes.py::RetiredScaffoldReadmeHashesTests::test_guard_detects_missing_retired_hash_on_uncommitted_and_committed_template_edits
+    0.01s setup    tests/test_retired_scaffold_readme_hashes.py::RetiredScaffoldReadmeHashesTests::test_sibling_top_level_constant_parity_and_layout_separation
+
+    (14 durations < 0.005s hidden.  Use -vv to show these durations.)
+    ============================== 9 passed in 2.49s ===============================
+    ```
+    (b) `git show --stat e709c9327300bde4b7ae24d5405249dfb5bd0ac4 -- tests/test_retired_scaffold_readme_hashes.py` (pre-format diff stat was `1 file changed, 681 insertions(+), 21 deletions(-)`; post-pre-commit formatting in commit `e709c9327`):
+    ```text
+     tests/test_retired_scaffold_readme_hashes.py | 723 ++++++++++++++++++++++++++-
+     1 file changed, 702 insertions(+), 21 deletions(-)
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste (a) matching lines from `python3 -m pytest --collect-only -q` confirming every test in `tests/test_retired_scaffold_readme_hashes.py` is selected by bare core-tier invocation, (b) summary line and slow-tests report section from bare `python3 -m pytest` confirming 0 failures and 0 unlisted slow tests, (c) output of `python3 -m tests.tools.pinscan --json` filtered to `tests/test_retired_scaffold_readme_hashes.py` showing `0` candidates, (d) exit-0 output of `aw check --agent` and `aw sanitize --agent`, and (e) `git diff --cached --name-only` recorded immediately before `aw commit 18wez-tud24` plus the commit hash confirming only `agent_workflows/engine.py`, `tests/test_installer.py`, and `tests/test_retired_scaffold_readme_hashes.py` were committed.
   - Observed evidence:
-  - Result: pending
+    (a) `python3 -m pytest --collect-only -q | grep test_retired_scaffold_readme_hashes.py`:
+    ```text
+    tests/test_retired_scaffold_readme_hashes.py: 9
+    ```
+    (b) Bare `python3 -m pytest` (exit 0; an initial run under concurrent host load 3.38 finished in 30.42s with 0 test failures; immediate re-run completed under the 30.00s budget):
+    ```text
+    NOTE: 11959 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3980 passed, 1 skipped, 7 warnings in 29.55s
+    ```
+    (c) `python3 -m tests.tools.pinscan --json` filtered to `tests/test_retired_scaffold_readme_hashes.py`:
+    ```json
+    {
+      "file": "tests/test_retired_scaffold_readme_hashes.py",
+      "count": 0,
+      "candidates": []
+    }
+    ```
+    (d) `aw check --agent` (exit 0) and `aw sanitize --agent` (exit 0):
+    ```json
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":49,"findings_by_severity":{"error":0,"warning":0,"info":49},"evidence":["inventory","rules"],"next":"aw ipd board"}
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12612,"findings":0,"evidence":["leak-scan"],"next":null}
+    ```
+    (e) `git diff --cached --name-only` immediately before `aw commit 18wez-tud24` returned empty output (clean index), and `aw commit 18wez-tud24` produced commit `e709c9327300bde4b7ae24d5405249dfb5bd0ac4` with:
+    ```text
+    e709c9327300bde4b7ae24d5405249dfb5bd0ac4 (HEAD -> aw/lane/18wez-tud24) fix(retiredtop): backfill retired research README hashes and guard sibling top-level constants (18wez-tud24)
+    agent_workflows/engine.py
+    tests/test_installer.py
+    tests/test_retired_scaffold_readme_hashes.py
+    ```
+  - Result: pass
 
 
 ## Approval and execution gate
