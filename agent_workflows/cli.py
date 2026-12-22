@@ -5247,6 +5247,11 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_research_new.add_argument(
         "--model", default=None, help="Optional authorship-facet model."
     )
+    p_research_new.add_argument(
+        "--ace",
+        default=None,
+        help="Optional D177 ACE attribution facet (opencode|agy|codex|claude; requires --model).",
+    )
     p_research_new.add_argument("--topic", default=None, help="Comma-separated topics.")
     p_research_new.add_argument(
         "--priority",
@@ -5354,6 +5359,11 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="New research kind (research_kind; --kind is an alias).",
     )
     p_research_mv.add_argument("--model", default=None, help="New model facet.")
+    p_research_mv.add_argument(
+        "--ace",
+        default=None,
+        help="New D177 ACE attribution facet (opencode|agy|codex|claude, or '-' to clear).",
+    )
     p_research_mv.add_argument(
         "--dir", default=None, help="Repo root (default: current directory)."
     )

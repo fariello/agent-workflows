@@ -159,12 +159,19 @@ def _render_toml(models: List[str], normalizations: Dict[str, str]) -> str:
 def run_add_model(args: argparse.Namespace) -> int:
     """Implement `aw research add-model <token> [--normalize-from <spelling>] [--apply]`."""
     from agent_workflows import artifact_core as _core
+    from agent_workflows.artifact_naming import ACES
     from agent_workflows.project_context import resolve_verb_repo_root
 
     raw_token = getattr(args, "token", "") or ""
     token = raw_token.strip().lower()
     if not token or not _SYNTAX_RE.match(token):
         print(f"error: malformed model token '{raw_token}'; must match [a-z0-9-]+")
+        return 2
+    if token in ACES:
+        print(
+            f"error: model token '{token}' collides with reserved ACE facet "
+            f"{list(ACES)}; choose a model token outside ACES"
+        )
         return 2
 
     raw_norm = getattr(args, "normalize_from", None)
@@ -174,6 +181,12 @@ def run_add_model(args: argparse.Namespace) -> int:
         if not norm_from or not _SYNTAX_RE.match(norm_from):
             print(
                 f"error: malformed normalize-from token '{raw_norm}'; must match [a-z0-9-]+"
+            )
+            return 2
+        if norm_from in ACES:
+            print(
+                f"error: normalize-from token '{norm_from}' collides with reserved ACE facet "
+                f"{list(ACES)}; choose a spelling outside ACES"
             )
             return 2
 

@@ -248,6 +248,7 @@ def plan_set_assign(
                 slug=parsed.slug,
                 model=parsed.model,
                 kind=parsed.kind,
+                ace=parsed.ace,
             )
         )
         plans.append(RenamePlan(src, src.parent / new_name))
@@ -264,6 +265,7 @@ def plan_mv(
     order: Optional[int] = None,
     date: Optional[str] = None,
     *,
+    ace: Optional[str] = None,
     repo_root: Optional[Path] = None,
 ) -> Tuple[Optional[RenamePlan], Optional[str]]:
     """Plan renaming/re-slugging one doc within the grammar, keeping id6."""
@@ -299,6 +301,23 @@ def plan_mv(
         if not mr.ok:
             return None, mr.message
         new_model = mr.value
+    new_ace = parsed.ace
+    if ace is not None:
+        if ace == "-":
+            new_ace = None
+        elif ace not in R.ACES:
+            return (
+                None,
+                f"ace must be one of {list(R.ACES)} or '-' to clear (got {ace!r})",
+            )
+        else:
+            new_ace = ace
+    if new_ace is not None and not new_model:
+        return (
+            None,
+            "aw research mv: --ace requires a model facet on the record "
+            "(pass --model or target a doc that already has a model)",
+        )
     new_slug = R.kebab(slug) if slug else parsed.slug
     new_set = R.kebab(set_id) if set_id else parsed.set_id
     new_order = f"{order:02d}" if order is not None else parsed.order
@@ -312,6 +331,7 @@ def plan_mv(
             slug=new_slug,
             model=new_model,
             kind=new_kind,
+            ace=new_ace,
         )
     )
     return RenamePlan(src, src.parent / new_name), None
@@ -349,13 +369,15 @@ def _planned_frontmatter_updates(parsed: R.ResearchName) -> Dict[str, str]:
     """Derive frontmatter updates from a destination filename (E-03 / PR-001).
 
     Derives set, order, and kind unconditionally from the parsed destination name.
-    Writes model ONLY when the destination name carries a model facet (PR-001 / F-17),
-    preserving existing model provenance when the name omits the optional facet.
+    Writes ace/model ONLY when the destination name carries those optional facets,
+    preserving existing provenance when the name omits them.
     """
     updates: Dict[str, str] = {
         "set": parsed.set_id,
         "order": parsed.order,
     }
+    if parsed.ace:
+        updates["ace"] = parsed.ace
     if parsed.model:
         updates["model"] = parsed.model
     updates["kind"] = parsed.kind
@@ -412,6 +434,7 @@ def _apply_renames(
     yes: bool = False,
     notes: Tuple[str, ...] = (),
     emit_human: bool = True,
+    clear_ace: bool = False,
 ) -> Optional[MutationResult]:
     """Apply the file renames as tracked git moves plus the reference rewrites.
 
@@ -504,9 +527,12 @@ def _apply_renames(
                 notes_list.append(msg)
             else:
                 updates = _planned_frontmatter_updates(parsed)
+                meta_desc = f"set metadata {'/'.join(updates.keys())}"
+                if clear_ace and "ace" not in updates:
+                    meta_desc += ", unset ace"
                 if emit_human:
                     print(
-                        f"--- would set metadata {'/'.join(updates.keys())} in {_preview_display(p.old_path)} ---"
+                        f"--- would {meta_desc} in {_preview_display(p.old_path)} ---"
                     )
                 targets.append(
                     MutationTarget(
@@ -514,7 +540,7 @@ def _apply_renames(
                         new_path=dst_rel,
                         id6=target_id6,
                         kind="update",
-                        detail=f"set metadata {'/'.join(updates.keys())}",
+                        detail=meta_desc,
                     )
                 )
         for e in ref_edits:
@@ -589,6 +615,7 @@ def _apply_renames(
             for u_key, f_key in (
                 ("set", "set"),
                 ("order", "order"),
+                ("ace", "ace"),
                 ("model", "model"),
                 ("kind", "research_kind"),
             ):
@@ -601,6 +628,8 @@ def _apply_renames(
                     event_fields[f_key] = val
             if event_fields:
                 events.append({"op": "set", "fields": event_fields})
+        if clear_ace and (parsed is None or not parsed.ace):
+            events.append({"op": "unset", "fields": ["ace"]})
         if events:
             artifact_meta.append(
                 meta_id6,
@@ -682,15 +711,18 @@ def _apply_renames(
             notes_list.append(msg)
         else:
             updates = _planned_frontmatter_updates(parsed)
+            meta_desc = f"set metadata {'/'.join(updates.keys())}"
+            if clear_ace and "ace" not in updates:
+                meta_desc += ", unset ace"
             if emit_human:
-                print(f"set metadata {'/'.join(updates.keys())} in {dst_rel}")
+                print(f"{meta_desc} in {dst_rel}")
             targets_applied.append(
                 MutationTarget(
                     old_path=dst_rel,
                     new_path=dst_rel,
                     id6=target_id6,
                     kind="update" if events else "noop",
-                    detail=f"set metadata {'/'.join(updates.keys())}",
+                    detail=meta_desc,
                 )
             )
     for w in warnings:
@@ -913,12 +945,14 @@ def run_mv(
     kind_arg = getattr(args, "research_kind", None)
     if kind_arg is None:
         kind_arg = getattr(args, "kind", None)
+    ace_arg = getattr(args, "ace", None)
     plan, err = plan_mv(
         research_root,
         getattr(args, "id", "") or "",
         slug=getattr(args, "slug", None),
         kind=kind_arg,
         model=getattr(args, "model", None),
+        ace=ace_arg,
         set_id=set_arg,
         order=getattr(args, "order", None),
         date=getattr(args, "date", None),
@@ -948,6 +982,7 @@ def run_mv(
             yes=bool(getattr(args, "yes", False)),
             notes=tuple(notes_from_run),
             emit_human=emit_human,
+            clear_ace=(ace_arg == "-"),
         )
     except (RuntimeError, ValueError) as exc:
         msg = f"error: {exc}"

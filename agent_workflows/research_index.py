@@ -56,6 +56,7 @@ class DocEntry(NamedTuple):
     priority: str = ""
     has_body: bool = False
     companion: str = ""
+    ace: str = ""
 
 
 # The generic drift record is the shared core's (plans-adopter Order 01); re-export it.
@@ -256,6 +257,8 @@ def _log_state_to_frontmatter(
     fm["consumed-by"] = _parse_cached_list(raw_cb) if raw_cb is not None else []
     if f.get("priority"):
         fm["priority"] = str(f["priority"])
+    if f.get("ace"):
+        fm["ace"] = str(f["ace"])
     return fm
 
 
@@ -347,6 +350,12 @@ def _state_to_frontmatter(
             else rt.fields["priority"]
         )
         fm["priority"] = str(val)
+    if "ace" in rt.fields:
+        if rt.fields["ace"] == "":
+            fm["ace"] = ""
+        else:
+            val = f.get("ace") if f.get("ace") is not None else rt.fields["ace"]
+            fm["ace"] = str(val)
     return fm
 
 
@@ -466,6 +475,33 @@ def _doc_entry(
                         f"model {raw_model} != name {parsed.model}",
                     )
                 )
+    raw_ace = fm.get("ace")
+    fm_ace = str(raw_ace).strip().lower() if raw_ace is not None else ""
+    if parsed.ace is not None or fm_ace:
+        if parsed.ace is not None and not fm_ace:
+            drift.append(
+                Drift(
+                    rel,
+                    "name-frontmatter-mismatch",
+                    f"ace (empty) != name {parsed.ace}",
+                )
+            )
+        elif parsed.ace is None and fm_ace:
+            drift.append(
+                Drift(
+                    rel,
+                    "name-frontmatter-mismatch",
+                    f"ace {raw_ace} != name (none)",
+                )
+            )
+        elif fm_ace != parsed.ace:
+            drift.append(
+                Drift(
+                    rel,
+                    "name-frontmatter-mismatch",
+                    f"ace {raw_ace} != name {parsed.ace}",
+                )
+            )
     topic_val = fm.get("topic")
     topic_list = [str(t) for t in topic_val] if isinstance(topic_val, list) else []
     consumed_val = fm.get("consumed-by")
@@ -494,6 +530,7 @@ def _doc_entry(
         priority=str(fm.get("priority", "") or ""),
         has_body=has_body,
         companion=comp_rel,
+        ace=str(fm.get("ace", "") or ""),
     )
     return entry, drift
 
@@ -597,11 +634,13 @@ def query(
 
 
 def derive_pipeline_positions(entries: List[DocEntry]) -> Dict[str, str]:
-    """Derive set-level pipeline positions: unrun / partial / synthesized.
+    """Derive set-level pipeline positions: unrun / partial / synthesized (spec 37jip-mej96 R-97).
 
     A set has a position only if some member is `kind: research-prompt`.
     LANDED = non-prompt members with has_body.
-    - 'synthesized' if any LANDED member's kind is in SYNTHESIS_KINDS ('reconciliation-report', 'findings');
+    - 'synthesized' if at least one LANDED member's kind is in SYNTHESIS_KINDS
+      ('reconciliation-report', 'findings') with normalized status 'reference' AND
+      no LANDED member has a hot status ('todo', 'active', or legacy 'intake');
     - 'partial' if LANDED is non-empty otherwise;
     - 'unrun' if LANDED is empty AND every prompt in the set has outcome == 'none-yet' AND
       no cold shelf status ('reference'/'archive');
@@ -617,7 +656,15 @@ def derive_pipeline_positions(entries: List[DocEntry]) -> Dict[str, str]:
         if not prompts:
             continue
         landed = [m for m in members if m.kind != "research-prompt" and m.has_body]
-        if any(m.kind in R.SYNTHESIS_KINDS for m in landed):
+        has_ref_synthesis = any(
+            m.kind in R.SYNTHESIS_KINDS
+            and R.normalize_status(m.status).value == "reference"
+            for m in landed
+        )
+        has_hot_landed = any(
+            R.normalize_status(m.status).value in R.HOT_STATUSES for m in landed
+        )
+        if has_ref_synthesis and not has_hot_landed:
             positions[set_id] = "synthesized"
         elif landed:
             positions[set_id] = "partial"
@@ -791,6 +838,7 @@ def scoped_pipeline_state(
                 priority=str(fm.get("priority", "") or ""),
                 has_body=has_body,
                 companion=comp_rel,
+                ace=str(fm.get("ace", "") or ""),
             )
         )
 
@@ -1353,16 +1401,31 @@ def check_drift(repo_root: Path, research_root: Path) -> List[Drift]:
                 Drift(f"{d.file}:{d.line}", "dangling-citation", f"id6 {d.id6}")
             )
         )
-    # Stale-state-to-promote (IPD 50nec-bun25 E-02 / IPD 62pin-xan53 E-04): a todo/active doc whose SET is SYNTHESIZED
-    # OR that is cited by an EXECUTED artifact is stale hot state and must be promoted.
-    # A landed todo report in a partial set is legitimately awaiting ingestion.
+    # Stale-state-to-promote (IPD 50nec-bun25 E-02 / IPD 62pin-xan53 E-04 / 37jip-mej96 R-97):
+    # Trigger A flags todo (including legacy intake) docs in a prompt-set with a landed
+    # reference synthesis, while leaving live active candidates unflagged (AC-70 reused-setid runs).
+    # Trigger B flags any hot doc (todo/active/intake) cited by an executed artifact.
     hot = [e for e in entries if R.normalize_status(e.status).value in R.HOT_STATUSES]
     if hot:
-        positions = derive_pipeline_positions(entries)
-        synthesized_sets = {s for s, pos in positions.items() if pos == "synthesized"}
+        by_set: Dict[str, List[DocEntry]] = {}
+        for e in entries:
+            by_set.setdefault(e.set_id, []).append(e)
+        ref_synthesized_sets = {
+            sid
+            for sid, members in by_set.items()
+            if any(m.kind == "research-prompt" for m in members)
+            and any(
+                m.kind != "research-prompt"
+                and m.has_body
+                and m.kind in R.SYNTHESIS_KINDS
+                and R.normalize_status(m.status).value == "reference"
+                for m in members
+            )
+        }
         cited_exec = cited_by_executed_ids(repo_root, research_root)
         for e in hot:
-            if e.set_id in synthesized_sets:
+            norm_st = R.normalize_status(e.status).value
+            if norm_st == "todo" and e.set_id in ref_synthesized_sets:
                 drift.append(
                     _ce.enrich_drift(
                         Drift(
@@ -1779,6 +1842,7 @@ def _query_research_db_first(
                 priority=str(fm.get("priority", "") or ""),
                 has_body=False,
                 companion=comp_rel,
+                ace=str(fm.get("ace", "") or ""),
             )
         )
     return query(

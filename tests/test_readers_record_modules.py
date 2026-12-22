@@ -1358,12 +1358,13 @@ def test_research_banner_pipeline_position(
     recon_body = (
         "\n# Reconciliation Heading\n" if expected_position == "synthesized" else ""
     )
+    doc_status = "reference" if expected_position == "synthesized" else "todo"
     _add_doc(
         order=2,
         id6="brc001",
         slug="reconcile",
         kind="reconciliation-report",
-        status="todo",
+        status=doc_status,
         body=recon_body,
     )
     # Tree 2 (partial) & Tree 3 (synthesized): add a research-report with a heading
@@ -1373,7 +1374,7 @@ def test_research_banner_pipeline_position(
             id6="brp001",
             slug="report",
             kind="research-report",
-            status="todo",
+            status=doc_status,
             body="\n# Report Heading\n",
         )
 

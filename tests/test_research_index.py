@@ -803,7 +803,7 @@ class PipelinePositionDerivationTests(unittest.TestCase):
             order=1,
             id6="rpt005",
             slug="recon",
-            status="todo",
+            status="reference",
             created="20260801",
             kind="reconciliation-report",
             body="## Summary\nReconciled findings.",

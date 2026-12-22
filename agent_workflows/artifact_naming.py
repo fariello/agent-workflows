@@ -78,7 +78,7 @@ from agent_workflows import artifact_core as _core
 
 # The uniform artifact-type facets (spec 20260817-39zak-xis24-01): the TYPE signal in the filename as
 # `<...>.<type>.md`. A CLOSED enum so a dotted slug is never mis-parsed as a facet. Research keeps
-# its own richer `.<model>.<kind>.md` naming and is NOT in this set.
+# its own richer `[.<ace>][.<model>].<kind>.md` naming and is NOT in this set.
 ARTIFACT_TYPE_FACETS = (
     "ipd",
     "prompt",
@@ -92,6 +92,10 @@ ARTIFACT_TYPE_FACETS = (
     "other",
 )
 _FACET_ALT = "|".join(ARTIFACT_TYPE_FACETS)
+
+# Decision D177 closed Agent Coding Environment (ACE) attribution facet tuple (spec 37jip-mej96 R-94).
+# Single source of truth imported by research_contract, model_vocab, and parse_attributed.
+ACES: Tuple[str, ...] = ("opencode", "agy", "codex", "claude")
 
 # Map a record type (plural, as used by check/status) to its canonical facet token.
 #
@@ -493,6 +497,8 @@ def parse_attributed(name: str) -> Optional[AttributedName]:
     elif len(facets) == 2:
         return AttributedName(date, set_id, nn, id6, slug, None, facets[0], facets[1])
     elif len(facets) == 3:
+        if facets[0] not in ACES:
+            return None
         return AttributedName(
             date, set_id, nn, id6, slug, facets[0], facets[1], facets[2]
         )

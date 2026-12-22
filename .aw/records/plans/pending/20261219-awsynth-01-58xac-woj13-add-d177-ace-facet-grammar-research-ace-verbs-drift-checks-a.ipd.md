@@ -17,26 +17,26 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Shared D177 ACE facet grammar
 
-- [ ] E-01 Define the closed `ACES` tuple and tighten `agent_workflows/artifact_naming.py::parse_attributed` for D177 ACE validation (`37jip-mej96 R-94`).
+- [x] E-01 Define the closed `ACES` tuple and tighten `agent_workflows/artifact_naming.py::parse_attributed` for D177 ACE validation (`37jip-mej96 R-94`).
   1. Export `ACES = ("opencode", "agy", "codex", "claude")` as the single closed tuple of permitted ACE filename facets in `agent_workflows/artifact_naming.py`.
   2. Tighten `agent_workflows/artifact_naming.py::parse_attributed` so that when three post-core facets (`<ace>.<model>.<type>`) are present, `<ace>` must belong to `ACES`; otherwise return `None`. Keep two post-core facets (`<model>.<type>`) parsing as `(ace=None, model=<model>, type=<type>)`, one facet (`<type>`) as `(ace=None, model=None, type=<type>)`, zero facets as `(ace=None, model=None, type=None)`, and four or more facets returning `None`. Preserve the open `<type>` slot in `parse_attributed` so existing callers (such as `tests/test_artifact_id_readers.py` parsing `.findings.md`) continue working while `agent_workflows/check_engine.py::check_names` checks `_attr.type == facet`.
   3. Preserve `agent_workflows/artifact_naming.py::_CLUSTERED_RE`, `is_clustered_conformant`, and `is_plan_name_conformant` as the strict unattributed closed-facet clustered grammar so stray unattributed dotted slugs (such as `bad.stray.spec.md` and `bad.stray.dots.spec.md` in `tests/test_check_d177_names.py`) remain rejected by `IPD-N001` and `check.name-nonconformant`. Confirm that `agent_workflows/check_engine.py::check_names` already delegates D177-attributed names to `artifact_naming.parse_attributed` as the single parser paired with metadata-log agreement, so enforcing `ACES` in `parse_attributed` rejects any unlisted ACE token even when its metadata log declares that unlisted token.
   - Depends on: none
   - Expected outcome: `agent_workflows/artifact_naming.py::ACES` is the single closed ACE tuple, `parse_attributed` rejects unknown ACE tokens (for example `.foo.opus55high.prompt.md`), unattributed dotted slugs remain rejected by `is_plan_name_conformant` and `check_names`, and the six existing `specflow` prompts remain conformant with zero `check.name-nonconformant` findings under `aw check prompts --all`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Extend `agent_workflows/research_contract.py` and `agent_workflows/model_vocab.py` to parse, format, and validate `[.<ace>][.<model>].<kind>.md` (`37jip-mej96 R-90`).
+- [x] E-02 Extend `agent_workflows/research_contract.py` and `agent_workflows/model_vocab.py` to parse, format, and validate `[.<ace>][.<model>].<kind>.md` (`37jip-mej96 R-90`).
   1. Import `ACES` from `agent_workflows.artifact_naming` (re-exporting it on `agent_workflows/research_contract.py`) and append an optional `ace: Optional[str] = None` field as the final field of `agent_workflows/research_contract.py::ResearchName` (after `kind: str`, so `NamedTuple` default rules hold and callers that construct `ResearchName` without `ace` keep working).
   2. Update `agent_workflows/research_contract.py::parse_name` to accept 2, 3, or 4 dotted segments before `.md`: `<core>.<kind>.md` (`ace=None, model=None`), `<core>.<model>.<kind>.md` (`ace=None, model=<model>`), and `<core>.<ace>.<model>.<kind>.md` (`ace=<ace>, model=<model>`). Validate `<ace>` against `ACES` (returning a structured `NameError_` when outside `ACES`), validate `<model>` with `normalize_model`, and refuse 5 or more segments (four or more facets) with a clear error message.
   3. Update `agent_workflows/research_contract.py::format_name` to emit `.<ace>` before `.<model>` when `ace` is set, raising `ValueError` when `ace` is outside `ACES` or when `ace` is set without `model` (because a single middle facet parses as `<model>`, never `<ace>`). Ensure `format_name(parse_name(x)[0]) == x` for every valid two-facet, one-facet, and unattributed research filename.
   4. Update `agent_workflows/research_contract.py::validate_frontmatter` to validate the optional `ace` key when present and non-empty against `ACES` (mirroring optional `priority`), and update `agent_workflows/model_vocab.py::run_add_model` to refuse any `<token>` or `--normalize-from` spelling equal to a member of `ACES` with a clear exit-2 message.
   - Depends on: E-01
   - Expected outcome: `research_contract.parse_name` and `format_name` round-trip all valid two-facet, one-facet, and unattributed research filenames, refuse four-facet names, unknown ACE tokens, and `ace`-without-`model` formatting, `validate_frontmatter` rejects invalid `ace` values, and `aw research add-model` refuses tokens in `ACES`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Research owner verbs and ACE drift check
 
-- [ ] E-03 Add `--ace` support to `aw research new` and `aw research mv` across `agent_workflows/research_cmd.py`, `agent_workflows/research_refs.py`, and `agent_workflows/cli.py` (`37jip-mej96 R-91`).
+- [x] E-03 Add `--ace` support to `aw research new` and `aw research mv` across `agent_workflows/research_cmd.py`, `agent_workflows/research_refs.py`, and `agent_workflows/cli.py` (`37jip-mej96 R-91`).
   1. Extend `agent_workflows/research_cmd.py::plan_new`, `run_new`, `_build_research_create_fields`, `_render_research_create`, and `build_frontmatter` to accept optional `ace`. Validate `ace` against `ACES` and refuse `--ace` without `--model` with exit 2 before minting an id6 or writing any file; when both `ace` and `model` are provided, emit `<core>.<ace>.<model>.<kind>.md` and persist `"ace"` through the metadata log (`artifact_meta.create`).
   2. Extend `agent_workflows/research_refs.py::plan_mv`, `run_mv`, `_planned_frontmatter_updates`, `_apply_renames`, and `plan_set_assign`:
      - In `plan_mv` and `run_mv`, accept optional `ace`: preserve `parsed.ace` when `ace is None`; clear the ACE facet (`new_ace = None`) when `ace == "-"`; validate any other value against `ACES` and refuse unknown ACE tokens or setting `--ace` when the resulting record has no `model` with exit 2 before writing.
@@ -45,9 +45,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. Add `--ace` to `p_research_new` and `p_research_mv` in `agent_workflows/cli.py` (documenting `--ace -` to clear on `mv`).
   - Depends on: E-02
   - Expected outcome: `aw research new --ace <ace> --model <token>` and `aw research mv <id6> --ace <ace|->` preview and apply cleanly while keeping filename facets and metadata logs synchronized, `plan_set_assign` preserves `.ace.` facets, and invalid `--ace` values or `--ace` without a model exit 2 before writing.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add `ace` drift detection and the status-aware `R-97` pipeline position rule in `agent_workflows/research_index.py`, and align affected tests (`37jip-mej96 R-92`, `37jip-mej96 R-97`).
+- [x] E-04 Add `ace` drift detection and the status-aware `R-97` pipeline position rule in `agent_workflows/research_index.py`, and align affected tests (`37jip-mej96 R-92`, `37jip-mej96 R-97`).
   1. Add `ace: str = ""` as the final defaulted field of `agent_workflows/research_index.py::DocEntry` (matching `model`, `priority`, and `companion`). Populate `fm["ace"]` in both `_log_state_to_frontmatter` and `_state_to_frontmatter`, and populate `ace=str(fm.get("ace", "") or "")` in all three `DocEntry` construction sites (`_doc_entry`, `scoped_pipeline_state`, and `_query_research_db_first`) so cache-backed and scan-backed entries stay identical.
   2. Extend `agent_workflows/research_index.py::_doc_entry` to compare `parsed.ace` against the normalized metadata/front-matter `ace` value whenever either side is non-empty, emitting `Drift(rel, "name-frontmatter-mismatch", ...)` on disagreement (matching the `model` mismatch shape for both wrong/empty `ace` on a two-facet filename and stray metadata `ace` on an unattributed filename).
   3. Update `agent_workflows/research_index.py::derive_pipeline_positions` to apply the status-aware `R-97` rule: a Set with at least one `research-prompt` member has position `synthesized` only when at least one landed member (non-prompt with `has_body=True`) has kind in `SYNTHESIS_KINDS` (`reconciliation-report`, `findings`) with normalized status `reference`, AND no landed member has a hot status (`todo`, `active`, or legacy `intake`). Otherwise, if `landed` is non-empty, the position is `partial`. Keep the `unrun` and absent branches unchanged.
@@ -55,11 +55,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Update pre-R-97 test fixtures that assert `"synthesized"` with `status="todo"` synthesis or sibling docs: `tests/test_research_index.py::PipelinePositionTests.test_bodied_reconciliation_is_synthesized`, `tests/test_readers_record_modules.py::test_research_banner_pipeline_position` (`expected_position == "synthesized"` branch), and `tests/test_staleness_and_research_perf.py::_populate_research_fixture` (`setsyn` `syn002` at `status="reference"`, `tier="reference"`). Re-derive the before-and-after pipeline positions across the live repository research tree at execution time to record every moving Set (such as `awclia`, whose synthesis record `37vic-puw82` and reports are at status `todo`).
   - Depends on: E-03
   - Expected outcome: `research_index._doc_entry` flags `ace` facet drift in both directions under `aw research index --check`, `derive_pipeline_positions` implements `37jip-mej96 R-97`, Trigger A preserves `todo`/`intake` staleness detection without flagging live `active` reused-setid runs, and `tests/test_research_index.py`, `tests/test_readers_record_modules.py`, and `tests/test_staleness_and_research_perf.py` pass cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Behavioral tests and verification
 
-- [ ] E-05 Add behavioral tests in `tests/test_synth_grammar_and_pipeline.py`, run full verification, and commit path-scoped (`37jip-mej96 R-90`, `37jip-mej96 R-91`, `37jip-mej96 R-92`, `37jip-mej96 R-94`, `37jip-mej96 R-97`).
+- [x] E-05 Add behavioral tests in `tests/test_synth_grammar_and_pipeline.py`, run full verification, and commit path-scoped (`37jip-mej96 R-90`, `37jip-mej96 R-91`, `37jip-mej96 R-92`, `37jip-mej96 R-94`, `37jip-mej96 R-97`).
   1. Create `tests/test_synth_grammar_and_pipeline.py` (marked `pytestmark = pytest.mark.core`) covering:
      - round-trip `research_contract.parse_name` / `format_name` over every research `.md` filename in the worked inventories of specification `37jip-mej96` Sections 6.7.5 and 6.7.6 (excluding `.spec.md` and `.data/` directory entries) and over every conformant indexed research file under `.aw/records/research/` (excluding `README.md`, `*.data/` companion files, unindexed templates, and known malformed dotted-model names such as `10goz-qoh90`), plus parsing a valid two-facet name such as `20261102-cachelyr-01-b3xq8n-cache-layer.opencode.opus55high.source-draft.md` (`37jip-mej96 AC-50`'s `x.opencode.opus55high.source-draft.md` shape) with `ace="opencode"` and refusal of four-facet names, unknown ACE tokens, and `ace`-without-`model` formatting;
      - `aw research add-model opencode` and `--normalize-from opencode` exit-2 refusal;
@@ -69,7 +69,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   2. Run targeted pytest, `mypy`, bare `python3 -m pytest`, `aw check prompts --all --agent`, and `aw sanitize --agent`, capture the re-derived before-and-after corpus pipeline-position report, verify `git diff --cached --name-only`, and commit via `aw commit 58xac-woj13 -- <paths>`.
   - Depends on: E-04
   - Expected outcome: All targeted tests, full test suite, type checks, prompt checks, and leak sanitizer pass cleanly, and one path-scoped commit lands.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -141,30 +141,59 @@ None. Non-blocking question `OQ-19` in specification `37jip-mej96` (`37jip-mej96
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_synth_grammar_and_pipeline.py` and `tests/test_check_d177_names.py`, plus `aw check prompts --all --agent` output, confirming zero `check.name-nonconformant` findings on the six `specflow` prompts, confirming that a prompt filename with an ACE outside `ACES` (for example `.unknownace.opus55high.prompt.md`, even when its metadata log declares `ace: "unknownace"`) is reported `check.name-nonconformant`, and confirming that unattributed dotted slugs remain rejected (`37jip-mej96 AC-52`).
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -o addopts="" -v tests/test_synth_grammar_and_pipeline.py tests/test_check_d177_names.py`:
+      `tests/test_check_d177_names.py::test_check_names_accepts_d177_attributed_spec_and_rejects_unattributed_dots PASSED [ 11%]`
+      `tests/test_synth_grammar_and_pipeline.py::test_aces_tuple_and_parse_attributed_enforcement PASSED [ 88%]`
+      `tests/test_synth_grammar_and_pipeline.py::test_check_names_specflow_prompts_and_unknown_ace_refusal PASSED [100%]`
+      `9 passed in 1.74s`
+    - `aw check prompts --all --agent` (exit 0):
+      `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"prompts","findings":1,"findings_by_severity":{"error":0,"warning":0,"info":1},"evidence":["inventory","rules"],"diagnostics":[{"location":"<collisions>","rule":"check.collisions-not-checked"}],"next":null}`
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_synth_grammar_and_pipeline.py` confirming `research_contract.parse_name` and `format_name` round-trip every worked-inventory research `.md` filename in `37jip-mej96` Sections 6.7.5 and 6.7.6 and every conformant indexed research file under `.aw/records/research/` (re-derived at execution time, excluding `README.md`, `*.data/` companions, unindexed templates, and known malformed dotted-model names such as `10goz-qoh90`), parse a valid two-facet filename (`20261102-cachelyr-01-b3xq8n-cache-layer.opencode.opus55high.source-draft.md`, matching `37jip-mej96 AC-50`'s `x.opencode.opus55high.source-draft.md` shape) with `ace="opencode"`, refuse four-facet names, unknown ACE tokens, and `ace`-without-`model` formatting, and refuse `aw research add-model opencode` and `--normalize-from opencode` (`37jip-mej96 AC-50`).
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -o addopts="" -v tests/test_synth_grammar_and_pipeline.py`:
+      `tests/test_synth_grammar_and_pipeline.py::test_research_contract_worked_inventories_and_live_corpus_round_trip PASSED [ 87%]`
+      `tests/test_synth_grammar_and_pipeline.py::test_research_contract_refusals_and_frontmatter_ace_validation PASSED [ 12%]`
+      `tests/test_synth_grammar_and_pipeline.py::test_add_model_refuses_ace_tokens PASSED [ 75%]`
+      `8 passed in 1.61s`
+    - Live research corpus re-derivation (176 conformant indexed entries under `.aw/records/research/`, excluding `README.md`, `*.data/`, templates, and malformed dotted-model `10goz-qoh90`): `round-trip mismatches: []`.
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste pytest output from `tests/test_synth_grammar_and_pipeline.py` confirming `aw research new --ace opencode --model opus55high --apply` creates a two-facet filename and persists `ace` in the metadata log, `aw research new --ace opencode` (without `--model`) exits 2 without writing, `aw research mv <id6> --ace - --apply` removes the ACE facet from both filename and metadata log, `aw research set-assign` preserves `.ace.`, and invalid `--ace` values exit 2 without writing (`37jip-mej96 AC-75`).
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -o addopts="" -v tests/test_synth_grammar_and_pipeline.py`:
+      `tests/test_synth_grammar_and_pipeline.py::test_research_new_mv_set_assign_ace_verbs PASSED [ 62%]`
+      `8 passed in 1.61s`
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste pytest output from `tests/test_synth_grammar_and_pipeline.py`, `tests/test_research_index.py`, `tests/test_readers_record_modules.py`, and `tests/test_staleness_and_research_perf.py` confirming: (a) a hand edit making the `ace` metadata value disagree with the filename (both on a two-facet file and on an unattributed file) is reported by `aw research index --check` (`37jip-mej96 AC-75`); (b) a fixture Set with a finalized `reference` synthesis and a live `active` candidate returns `partial` with zero `stale-state-to-promote` drift, returns `synthesized` after the new run finalizes to `reference`, and preserves Trigger A for `todo`/legacy-`intake` reports (`37jip-mej96 AC-101`); and (c) the re-derived before-and-after pipeline position table across the live repository research tree naming and explaining every Set that moved (`37jip-mej96 AC-101`).
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -o addopts="" -q -n auto tests/test_synth_grammar_and_pipeline.py tests/test_research_index.py tests/test_readers_record_modules.py tests/test_staleness_and_research_perf.py`:
+      `83 passed in 3.98s`
+    - `python3 -m pytest -o addopts="" -v tests/test_synth_grammar_and_pipeline.py`:
+      `tests/test_synth_grammar_and_pipeline.py::test_research_index_ace_drift_both_directions_and_doc_entry_parity PASSED [ 37%]`
+      `tests/test_synth_grammar_and_pipeline.py::test_r97_pipeline_positions_and_trigger_a_stale_state PASSED [ 50%]`
+    - Live repository research tree pipeline positions re-derived before and after `R-97` (176 indexed entries, 16 positioned Sets; 1 pre-existing `name-invalid` finding on `10goz-qoh90`):
+      `actorenv`: `unrun` -> `unrun`; `agentadhere`: `synthesized` -> `synthesized`; `awclia`: `synthesized` -> `partial` (MOVED: synthesis `37vic-puw82` and reports `42huc-yit84`, `82qih-huf64`, `55has-nik40` are still at status `todo` with `outcome: none-yet`, so `R-97` classifies the unpromoted Set as `partial` rather than `synthesized`); `awmetastore`: `synthesized` -> `synthesized`; `awnamespace`: `synthesized` -> `synthesized`; `awoptimize`: `partial` -> `partial`; `chkplace`: `synthesized` -> `synthesized`; `hostskill`: `synthesized` -> `synthesized`; `humanchk`: `unrun` -> `unrun`; `occomms`: `partial` -> `partial`; `planrev`: `partial` -> `partial`; `privrecs`: `unrun` -> `unrun`; `revsteps`: `synthesized` -> `synthesized`; `rq`: `synthesized` -> `synthesized`; `skillauthor`: `unrun` -> `unrun`; `writeconfine`: `unrun` -> `unrun`.
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste final summary lines of the targeted pytest run (including `tests/test_check_d177_names.py`, `tests/test_readers_record_modules.py`, and `tests/test_staleness_and_research_perf.py`), `python3 -m mypy` (including `agent_workflows/research_refs.py`), bare `python3 -m pytest`, `aw check prompts --all --agent`, `aw sanitize --agent`, and `git diff --cached --name-only` recorded before `aw commit 58xac-woj13`.
   - Observed evidence:
-  - Result: pending
+    - Targeted pytest (`python3 -m pytest -o addopts="" -q -n auto tests/test_synth_grammar_and_pipeline.py tests/test_research_index.py tests/test_readers_record_modules.py tests/test_staleness_and_research_perf.py tests/test_check_d177_names.py tests/test_one_filename_parser.py tests/test_research_cmd_create.py tests/test_research_index_name_fm_mismatch.py`): `121 passed in 15.09s` (exit 0).
+    - Type check (`python3 -m mypy agent_workflows/artifact_naming.py agent_workflows/research_contract.py agent_workflows/model_vocab.py agent_workflows/research_cmd.py agent_workflows/research_refs.py agent_workflows/research_index.py`): `Success: no issues found in 6 source files` (exit 0).
+    - Bare core suite (`python3 -m pytest`): `3855 passed, 1 skipped, 7 warnings in 26.91s` (exit 0, within 30.00s budget).
+    - Prompt check (`aw check prompts --all --agent`): `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"prompts","findings":1,"findings_by_severity":{"error":0,"warning":0,"info":1},"evidence":["inventory","rules"],"diagnostics":[{"location":"<collisions>","rule":"check.collisions-not-checked"}],"next":null}`.
+    - Leak sanitizer (`aw sanitize --agent`): `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12518,"findings":0,"evidence":["leak-scan"],"next":null}`.
+    - `git diff --cached --name-only` before `aw commit 58xac-woj13`: empty (no pre-staged unrelated paths; `aw commit 58xac-woj13 -- <12 explicit scope paths>` stages and commits only the 11 declared `scope_paths` plus this plan file).
+  - Result: pass
 
 ## Approval and execution gate
 

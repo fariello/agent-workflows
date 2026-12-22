@@ -113,6 +113,9 @@ _DEFAULT_MODELS, _DEFAULT_MODEL_NORMALIZATIONS = _mv.load(None)
 MODELS: FrozenSet[str] = _DEFAULT_MODELS
 MODEL_NORMALIZATIONS: Dict[str, str] = _DEFAULT_MODEL_NORMALIZATIONS
 
+# Decision D177 closed Agent Coding Environment (ACE) facet list, re-exported from artifact_naming.
+ACES: Tuple[str, ...] = _naming.ACES
+
 # ``<kind>`` is MANDATORY and drawn from this corpus-derived closed-ish set. New kinds are added
 # HERE (the extension mechanism): append to KINDS with a one-line justification in review.
 KINDS: FrozenSet[str] = frozenset(
@@ -290,13 +293,14 @@ kebab = _core.kebab
 
 
 # --------------------------------------------------------------------------------------
-# Filename grammar (spec 4.2): YYYYMMDD-<set-id>-<NN>-<id6>-<slug>[.<model>].<kind>.md
+# Filename grammar (spec 4.2, D177 / 37jip-mej96 R-90):
+# YYYYMMDD-<set-id>-<NN>-<id6>-<slug>[.<ace>][.<model>].<kind>.md
 # --------------------------------------------------------------------------------------
 
-# The stem is split on ``.`` into: <core>[.<model>].<kind>. The core is
+# The stem is split on ``.`` into: <core>[.<ace>][.<model>].<kind>. The core is
 # ``YYYYMMDD-<set-id>-<NN>-<id6>-<slug>``. The clustered CORE regex is defined ONCE in the naming
-# authority (IPD 48foh-kop83) and re-exported here; research's `.<model>.<kind>` facet assembly stays in
-# this module (research is a type WITH extra facets, not the plans grammar).
+# authority (IPD 48foh-kop83) and re-exported here; research's `[.<ace>][.<model>].<kind>` facet
+# assembly stays in this module (research is a type WITH extra facets, not the plans grammar).
 _CORE_RE = _naming._CORE_RE
 
 # Weekly shard directory grammar (spec 4.9): YYYYMM-Www (e.g. 202607-W30). Re-exported from core.
@@ -313,6 +317,7 @@ class ResearchName(NamedTuple):
     slug: str
     model: Optional[str]  # optional authorship facet
     kind: str
+    ace: Optional[str] = None  # optional D177 ACE facet (only valid when model is set)
 
 
 class NameError_(NamedTuple):
@@ -324,10 +329,20 @@ class NameError_(NamedTuple):
 def format_name(name: ResearchName) -> str:
     """Assemble a filename string from a ResearchName (inverse of ``parse_name``)."""
 
+    ace_part = ""
+    if name.ace:
+        if name.ace not in ACES:
+            raise ValueError(f"unknown ace {name.ace!r}; must be one of {list(ACES)}")
+        if not name.model:
+            raise ValueError(
+                "cannot format research name with ace set and no model "
+                "(a single middle facet parses as <model>, never <ace>)"
+            )
+        ace_part = f".{name.ace}"
     model_part = f".{name.model}" if name.model else ""
     return (
         f"{name.date}-{name.set_id}-{name.order}-{name.id6}-{name.slug}"
-        f"{model_part}.{name.kind}.md"
+        f"{ace_part}{model_part}.{name.kind}.md"
     )
 
 
@@ -338,7 +353,7 @@ def parse_name(
 ) -> Tuple[Optional[ResearchName], Optional[NameError_]]:
     """Parse a research filename into a ResearchName, or return a structured error.
 
-    Grammar: ``YYYYMMDD-<set-id>-<NN>-<id6>-<slug>[.<model>].<kind>.md``. Returns
+    Grammar: ``YYYYMMDD-<set-id>-<NN>-<id6>-<slug>[.<ace>][.<model>].<kind>.md``. Returns
     ``(ResearchName, None)`` on success or ``(None, NameError_)`` on failure.
     """
 
@@ -346,19 +361,25 @@ def parse_name(
         return None, NameError_("filename must end in '.md'")
     stem = filename[: -len(".md")]
     parts = stem.split(".")
-    # parts[0] is the core; the last dotted segment is the kind; an optional middle is the model.
+    # parts[0] is the core; the last dotted segment is the kind; optional middle segments are
+    # [.<model>] (3 segments) or [.<ace>.<model>] (4 segments).
     if len(parts) < 2:
         return None, NameError_("name must include a '.<kind>' suffix before '.md'")
     core = parts[0]
+    ace: Optional[str] = None
+    model: Optional[str] = None
     if len(parts) == 2:
-        model: Optional[str] = None
         kind = parts[1]
     elif len(parts) == 3:
         model = parts[1]
         kind = parts[2]
+    elif len(parts) == 4:
+        ace = parts[1]
+        model = parts[2]
+        kind = parts[3]
     else:
         return None, NameError_(
-            "name has too many dotted segments; expected [.<model>].<kind>"
+            "name has too many dotted segments; expected [.<ace>][.<model>].<kind>"
         )
 
     m = _CORE_RE.match(core)
@@ -370,6 +391,8 @@ def parse_name(
     kind_res = normalize_kind(kind)
     if not kind_res.ok:
         return None, NameError_(kind_res.message)
+    if ace is not None and ace not in ACES:
+        return None, NameError_(f"unknown ace '{ace}'; must be one of {list(ACES)}")
     if model is not None:
         model_res = normalize_model(model, repo_root=repo_root)
         if not model_res.ok:
@@ -385,6 +408,7 @@ def parse_name(
             slug=m.group("slug"),
             model=model,
             kind=kind_res.value or kind,
+            ace=ace,
         ),
         None,
     )
@@ -637,5 +661,16 @@ def validate_frontmatter(
                     f"priority must be one of {sorted(_backlog.PRIORITIES)}",
                 )
             )
+    # ace (D177 / 37jip-mej96 R-90): optional frontmatter key; when present and non-empty, must be in ACES.
+    if "ace" in data:
+        val = data["ace"]
+        if val not in (None, ""):
+            if not isinstance(val, str) or val not in ACES:
+                errors.append(
+                    FrontmatterError(
+                        "ace",
+                        f"ace must be one of {list(ACES)}",
+                    )
+                )
 
     return errors

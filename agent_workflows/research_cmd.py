@@ -88,12 +88,13 @@ def build_frontmatter(
     summary: str,
     consumed_by: Optional[List[str]] = None,
     priority: Optional[str] = None,
+    ace: Optional[str] = None,
 ) -> str:
     """Render a full spec-5.8 frontmatter block (the 11 required fields, canonical order).
 
     xprio Order 60yij-guw98: an OPTIONAL `priority:` line is appended ONLY when a non-empty `priority`
-    is given (the shared low/medium/high vocab). Omitted priority emits NO line, so a doc created
-    without it stays contract-clean (priority is recognized-but-optional, not a required field)."""
+    is given (the shared low/medium/high vocab). D177 / 37jip-mej96 R-91: an OPTIONAL `ace:` line is
+    appended ONLY when a non-empty `ace` is given. Omitted optional fields emit NO line."""
 
     topic_str = "[" + ", ".join(topic) + "]" if topic else "[]"
     consumed = consumed_by or []
@@ -120,6 +121,8 @@ def build_frontmatter(
     )
     if priority:
         lines.append(f"priority: {priority}")
+    if ace:
+        lines.append(f"ace: {ace}")
     lines += ["---", ""]
     return "\n".join(lines)
 
@@ -212,6 +215,7 @@ def plan_new(
     short_description: Optional[str] = None,
     set_id: Optional[str] = None,
     model: Optional[str] = None,
+    ace: Optional[str] = None,
     topic: Optional[List[str]] = None,
     date_str: Optional[str] = None,
     existing_ids: Optional[set] = None,
@@ -237,6 +241,16 @@ def plan_new(
         if not model_res.ok:
             return None, model_res.message
         model = model_res.value
+
+    if ace is not None:
+        if ace not in R.ACES:
+            return None, f"ace must be one of {list(R.ACES)} (got {ace!r})"
+        if not model:
+            return (
+                None,
+                "aw research new: --ace requires --model "
+                "(a single middle filename facet parses as <model>, never <ace>)",
+            )
 
     # E-02: Refuse unsafe descriptive value for --summary before minting an id6.
     sum_err = _refuse_unsafe_descriptive("aw research new", "--summary", summary)
@@ -324,6 +338,7 @@ def plan_new(
         slug=slug_k,
         model=model,
         kind=kind,
+        ace=ace,
     )
     filename = R.format_name(name)
     dest_path = research_root / filename
@@ -337,6 +352,7 @@ def plan_new(
         summary=summary,
         short_description=short_description,
         priority=priority,
+        ace=ace,
     )
     try:
         content = _render_research_create(
@@ -352,6 +368,7 @@ def plan_new(
             summary=summary,
             short_description=short_description,
             priority=priority,
+            ace=ace,
             fields=fields,
         )
     except ValueError as exc:
@@ -577,6 +594,7 @@ def _build_research_create_fields(
     summary: str,
     short_description: Optional[str] = None,
     priority: Optional[str] = None,
+    ace: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Build the validated log field dictionary for a new research record."""
     fields: Dict[str, Any] = {
@@ -594,6 +612,8 @@ def _build_research_create_fields(
         fields["status"] = "todo"
     if priority:
         fields["priority"] = priority
+    if ace:
+        fields["ace"] = ace
     if short_description and short_description.strip():
         fields["short_description"] = short_description
     return fields
@@ -613,6 +633,7 @@ def _render_research_create(
     summary: str,
     short_description: Optional[str] = None,
     priority: Optional[str] = None,
+    ace: Optional[str] = None,
     fields: Optional[Dict[str, Any]] = None,
 ) -> str:
     """Render a new research document via ``artifact_meta.create(..., dry_run=True)``."""
@@ -634,6 +655,7 @@ def _render_research_create(
             summary=summary,
             short_description=short_description,
             priority=priority,
+            ace=ace,
         )
     )
     if "status" in create_fields and create_fields["status"] is None:
@@ -1228,6 +1250,7 @@ def run_new(args: argparse.Namespace) -> int:
             short_description=summary_val,
             set_id=getattr(args, "set", None),
             model=getattr(args, "model", None),
+            ace=getattr(args, "ace", None),
             topic=topic,
             date_str=getattr(args, "date", None),
             priority=getattr(args, "priority", None),
