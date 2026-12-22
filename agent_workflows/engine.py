@@ -5282,6 +5282,7 @@ def plan_project_json_update(repo_root: Path) -> dict[str, bytes]:
             _mig_chain.CURRENT_METADATA_SCHEMA,
             existing_data=existing_data,
         )
+        data, _ = _config.plan_artifact_ids_install_default(data)
         initialized = True
     elif file_exists:
         data = dict(existing_data) if isinstance(existing_data, dict) else {}
@@ -9879,6 +9880,7 @@ def _install_into_repo_impl(
             _mig_chain.write_metadata_schema(
                 plan.repo_root, _mig_chain.CURRENT_METADATA_SCHEMA
             )
+            _config.stamp_artifact_ids_mode_on_install(plan.repo_root)
         _config.sync_cutovers_on_install(plan.repo_root)
         if federation_name is not None:
             _persist_direct_federation_name(plan.repo_root, federation_name)

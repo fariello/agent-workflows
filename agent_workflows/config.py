@@ -3689,6 +3689,74 @@ def validate_setid_for_authoring(
 ARTIFACT_IDS_POLICY_KEY = "artifact_ids"
 ARTIFACT_ID_ISSUANCE_MODES: Tuple[str, ...] = ("id6", "id10")
 ARTIFACT_ID_ISSUANCE_MODE_DEFAULT = "id6"
+#: Default artifact ID issuance mode stamped by the installer for newly initialized repositories.
+ARTIFACT_ID_ISSUANCE_MODE_INSTALL_DEFAULT = "id10"
+
+
+def plan_artifact_ids_install_default(
+    data: Dict[str, Any],
+) -> Tuple[Dict[str, Any], bool]:
+    """Return ``(updated_data, modified)`` stamping ``artifact_ids.issuance_mode = "id10"`` if unset.
+
+    Used by the installer for fresh/v2-clean repositories so newly installed repositories issue
+    ``id10`` identifiers exclusively without altering an already-configured ``issuance_mode``
+    (or a malformed non-object ``artifact_ids`` section).
+    """
+    updated = dict(data)
+    raw_section = updated.get(ARTIFACT_IDS_POLICY_KEY)
+    if raw_section is None:
+        updated[ARTIFACT_IDS_POLICY_KEY] = {
+            "issuance_mode": ARTIFACT_ID_ISSUANCE_MODE_INSTALL_DEFAULT
+        }
+        return updated, True
+    if not isinstance(raw_section, dict):
+        return updated, False
+    if raw_section.get("issuance_mode") is not None:
+        return updated, False
+    new_section = dict(raw_section)
+    new_section["issuance_mode"] = ARTIFACT_ID_ISSUANCE_MODE_INSTALL_DEFAULT
+    updated[ARTIFACT_IDS_POLICY_KEY] = new_section
+    return updated, True
+
+
+def stamp_artifact_ids_mode_on_install(
+    repo_root: "os.PathLike[str] | str",
+    aw_home: Optional["os.PathLike[str] | str"] = None,
+) -> str:
+    """Stamp ``artifact_ids.issuance_mode = "id10"`` into `.aw/config/project.json` when unset.
+
+    Preserves any already-configured ``issuance_mode`` and all sibling keys. Returns the effective
+    issuance mode after any write.
+    """
+    from agent_workflows.project_context import project_config_dir
+
+    root = Path(repo_root)
+    project_file = project_config_dir(root, aw_home=aw_home) / "project.json"
+    data: Dict[str, Any] = {}
+    if project_file.is_file():
+        try:
+            parsed = json.loads(project_file.read_text(encoding="utf-8"))
+            if isinstance(parsed, dict):
+                data = parsed
+        except (OSError, ValueError):
+            data = {}
+
+    if not data and not project_file.exists():
+        return ARTIFACT_ID_ISSUANCE_MODE_DEFAULT
+
+    updated, modified = plan_artifact_ids_install_default(data)
+    if modified:
+        project_file.parent.mkdir(parents=True, exist_ok=True)
+        tmp_project = project_file.with_name(".tmp_project.json")
+        with open(tmp_project, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(updated, f, indent=2)
+            f.write("\n")
+        os.replace(tmp_project, project_file)
+
+    section = updated.get(ARTIFACT_IDS_POLICY_KEY)
+    if isinstance(section, dict) and isinstance(section.get("issuance_mode"), str):
+        return str(section["issuance_mode"])
+    return ARTIFACT_ID_ISSUANCE_MODE_DEFAULT
 
 
 def get_artifact_id_issuance_mode(
