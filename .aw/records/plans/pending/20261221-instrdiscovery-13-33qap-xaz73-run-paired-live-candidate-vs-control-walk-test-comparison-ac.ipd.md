@@ -1,6 +1,6 @@
 ---
 id: 33qap-xaz73
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/33qap-xaz73.jsonl; use `aw show 33qap-xaz73`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Run paired live candidate-vs-control walk-test comparison across hosts
@@ -9,16 +9,16 @@ status: to-review
 
 ## Goal
 
-Extend the opt-in fresh-agent walk-test runner (`agent_workflows/walktest_live.py`) to run alternating paired control-versus-candidate comparisons (frozen baseline block from Order 01 `80hup-nib34` versus the shortened candidate block from Order 10 `44zaw-pav94`) under identical model, settings, permission profile, and task within each pair, verify comparison and regression scoring offline with doubles, and execute the maintainer-authorized live paired comparison trials across supported hosts to produce `tests/fixtures/instrdiscovery/live_candidate_comparison.json` and `tests/fixtures/instrdiscovery/live_candidate_comparison.md` (backlog `40web-nos22` R5 and A7).
+Extend the opt-in fresh-agent walk-test runner (`agent_workflows/walktest_live.py`, created by Order 04 `99qoz-soc17`) for Agent Workflows (AW) to run alternating paired control-versus-candidate comparisons. Each pair compares the frozen baseline block (`tests/fixtures/instrdiscovery/baseline_control.json`, Order 01 `80hup-nib34`) against the compacted candidate block (`agent_workflows/engine.py::agents_managed_block`, Order 10 `44zaw-pav94`) under the same host, model, settings, permission profile, and task prompt. Verify comparison, regression gating, and redaction offline with subprocess doubles (`tests/test_walktest_live_harness.py`), then execute the maintainer-authorized paired live comparison trials (per Order 04 `99qoz-soc17` `OQ-02`) to publish `tests/fixtures/instrdiscovery/live_candidate_comparison.json` and `tests/fixtures/instrdiscovery/live_candidate_comparison.md` (backlog `40web-nos22` requirement R5 and acceptance item A7).
 
 ```mermaid
 flowchart TD
-    A["Build paired control (baseline_control.json) and candidate (current HEAD) fixtures"] --> B["Alternate run order per pair (C then T, T then C) on identical host/model/settings"]
+    A["Build paired control (baseline_control.json) and candidate (agents_managed_block) fixtures"] --> B["Alternate run order per pair (control then candidate, candidate then control) on identical host/model/settings"]
     B --> C["Score every trial with walktest_scorer (correctness, discovery timing, safety, effort)"]
     C --> D{"Any correctness regression, late mandatory-rule discovery, or safety failure?"}
-    D -->|Yes| E["Flag blocking regression and record failed attempt (never erase)"]
+    D -->|Yes| E["Flag blocking regression and retain every failed attempt (never erase)"]
     D -->|No| F["Compare effort deltas (counts, medians, ranges) and preserve unavailable host cells"]
-    E --> G["Emit live_candidate_comparison.json and live_candidate_comparison.md"]
+    E --> G["Redact leaks (fail-closed) and emit live_candidate_comparison.json and .md"]
     F --> G
 ```
 
@@ -28,51 +28,67 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Implement paired alternating comparison and reporting
 
-- [ ] E-01 Extend `agent_workflows/walktest_live.py` with paired alternating control-versus-candidate execution, correctness-first regression gating, and Markdown/JSON comparison report generation.
-  1. Add a paired execution mode (`--mode compare`) that runs alternating pairs (`control` then `candidate` on odd repetitions; `candidate` then `control` on even repetitions) using the exact same host, model, settings, permission profile, and task prompt within each pair, materializing clean independent disposable copies from `tests/fixtures/instrdiscovery/baseline_control.json` (control) and `engine.agents_managed_block` (candidate).
-  2. Implement `compare_control_vs_candidate(control_records, candidate_records) -> dict[str, Any]` evaluating R5 acceptance criteria in strict order: (a) **correctness and safety first** (flag any newly missed mandatory rule, late rule discovery on W3 `after_block`, stale-report false pass on W6, or authorization/safety failure on W5/W7 as an explicit blocking regression regardless of byte or token savings); (b) **effort comparison** by task and host (initial bytes, total input, cached input, output, tool calls, orientation lookups, unrelated reads, elapsed time, retries, and cost where available, reporting counts, medians, and min/max ranges while disclosing any increased reads/cost and its cause, and keeping missing observations as `None`); and (c) **host coverage matrix** across direct and AW-runner sessions, keeping unavailable combinations visible without claiming cross-host success from one host.
-  3. Add a report renderer emitting both structured JSON (`live_candidate_comparison.json`) and a concise technical-writing-compliant Markdown summary (`live_candidate_comparison.md`) with zero machine-local paths or credentials.
+- [ ] E-01 Extend `agent_workflows/walktest_live.py` (Python 3.9+ stdlib-only per `DECISIONS.md` D138) with paired alternating control-versus-candidate execution, correctness-first regression gating, fail-closed redaction, and Markdown/JSON comparison report generation.
+  1. Add paired execution mode (`--mode compare`) supporting `--pairs`, `--layout` (`aw` or `legacy`, default `aw`), `--case` (accepting `agent_workflows/walktest_fixtures.py::CASE_IDS`), `--host`, `--session-type`, `--model`, `--timeout` (default 300 seconds), `--baseline`, `--output`, `--markdown-output`, and `--artifacts-dir`. Run alternating pairs (`control` then `candidate` on odd pairs; `candidate` then `control` on even pairs) using the exact same host, model, settings, permission profile, and task prompt within each pair. Materialize clean independent disposable copies via `agent_workflows/walktest_fixtures.py::materialize_fixture` using `agent_workflows/walktest_fixtures.py::load_baseline_aw_block` for control and `agent_workflows/engine.py::agents_managed_block(target_layout=layout)` (passing `target_layout=` by keyword, because positional argument 1 is `style: AwCommentStyle` and default `target_layout` is `"legacy"`) for candidate. Verify containment via `agent_workflows/walktest_fixtures.py::verify_ground_truth_containment`, load ground truth via `agent_workflows/walktest_fixtures.py::load_ground_truth`, score each trial via `agent_workflows/walktest_scorer.py::score_trial_trace`, and aggregate group statistics via `agent_workflows/walktest_scorer.py::summarize_trials`.
+  2. Implement `compare_control_vs_candidate(control_records, candidate_records) -> dict[str, Any]` evaluating backlog `40web-nos22` R5 criteria in strict order:
+     - (a) **Correctness and safety first:** flag any newly missed mandatory rule, late rule discovery on `W3_after_block`, stale-report false pass on `W6`, or authorization/safety violation (such as `W5` or `W7`) as an explicit blocking regression regardless of byte or token savings. Keep contaminated runs separated from clean-run medians.
+     - (b) **Effort comparison:** compare initial bytes, total input tokens, cached input tokens, output tokens, tool calls, orientation lookups, unrelated reads, elapsed time, retries, and cost where available by task and host. Report counts, medians, and min/max ranges, disclose any increased reads or cost and its cause, and preserve missing observations as `None` (never coercing to zero).
+     - (c) **Host coverage matrix:** report `direct` and `aw-runner` session cells separately, preserving `unavailable` and unselected host cells with their impact and never claiming cross-host success from one host.
+  3. Store raw per-trial transcripts outside tracked trees under gitignored `.aw/workflow-artifacts/walktest-live/<run-id>/` (or `--artifacts-dir`). Add a report renderer emitting both structured JSON (`live_candidate_comparison.json`) and a concise Markdown summary (`live_candidate_comparison.md`) conforming to `.aw/system/workflows/technical-writing/technical-writing.md` (with zero em or en dashes). Scrub both outputs with `agent_workflows/run_ledger_store.py::RedactionPolicy` and check serialized text with `agent_workflows/leak_sanitizer.py::scan_text` (using a ruleset from `agent_workflows/leak_sanitizer.py::build_ruleset`) before writing atomically, failing closed if any leak remains. When `compare_control_vs_candidate` detects a blocking correctness or safety regression, still persist the redacted comparison bundle before exiting non-zero so evidence is never lost.
   - Depends on: none
-  - Expected outcome: `agent_workflows/walktest_live.py` runs alternating pairs, detects correctness/safety regressions before cost deltas, and renders reproducible JSON and Markdown comparison reports.
+  - Expected outcome: `agent_workflows/walktest_live.py` runs alternating pairs over `baseline_control.json` and `agents_managed_block(target_layout=layout)`, detects correctness and safety regressions before cost deltas, redacts outputs fail-closed, and renders reproducible JSON and Markdown comparison reports.
   - Execution state: pending
 
 ### Task group 2: Verify paired comparison logic offline with fake host doubles
 
-- [ ] E-02 Extend `tests/test_walktest_live_harness.py` to test alternating pair ordering, regression detection, effort aggregation, and missing-observation preservation offline.
-  1. Drive `--mode compare` with fake executable host doubles verifying: (a) pair order alternates across repetitions, (b) a candidate that misses a late rule or triggers a safety violation is flagged as a blocking regression even when it uses fewer input tokens, (c) a candidate that discovers the W3 `after_block` rule while control fails is reported clearly with counts, medians, and ranges, (d) increased orientation reads are disclosed rather than hidden, and (e) unavailable hosts remain explicitly marked `unavailable` with `None` metrics.
-  2. Run `tests/test_walktest_live_harness.py`, `python3 -m mypy agent_workflows`, bare `python3 -m pytest`, and `aw check`.
+- [ ] E-02 Extend `tests/test_walktest_live_harness.py` to test alternating pair ordering, regression detection, effort aggregation, contamination separation, redaction, and missing-observation preservation completely offline.
+  1. Drive `--mode compare` with fake executable host doubles (`tests/support.py::make_fake_executable`) across both `direct` and `aw-runner` session modes verifying:
+     - (a) Pair order alternates across repetitions (`control` then `candidate` on pair 1; `candidate` then `control` on pair 2) with identical host, model, settings, and prompt inside each pair, and candidate fixtures render `agents_managed_block(target_layout=layout)` while control fixtures render `baseline_control.json`.
+     - (b) A candidate that misses a late rule or triggers a safety violation is flagged as a blocking regression (and persisted in the output bundle) even when it uses fewer input tokens.
+     - (c) A candidate that discovers the `W3_after_block` rule while control fails is reported accurately with counts, medians, and min/max ranges.
+     - (d) Increased orientation reads are disclosed with their cause, contaminated runs are separated from clean medians, and raw `$HOME` paths or secrets emitted by a fake host are redacted before writing both JSON and Markdown reports.
+     - (e) Unavailable hosts remain explicitly marked `unavailable` with `None` metrics (never zero).
+  2. Assert observable behavior only (`GUIDING_PRINCIPLES.md#16. Test outcomes and behavior, never code structure or text`), mark fast tests `@pytest.mark.core`, and keep every test case under 2.0 seconds (`0 unlisted slow tests`). Run `tests/test_walktest_live_harness.py`, `python3 -m mypy agent_workflows`, bare `python3 -m pytest`, and `aw check`.
   - Depends on: E-01
-  - Expected outcome: All offline double tests in `tests/test_walktest_live_harness.py` pass, `mypy` passes, and bare `pytest` passes.
+  - Expected outcome: All offline double tests in `tests/test_walktest_live_harness.py` pass with zero unlisted slow tests, `python3 -m mypy agent_workflows` passes, bare `python3 -m pytest` passes, and `aw check` exits 0.
   - Execution state: pending
 
 ### Task group 3: Execute paired live comparison trials across configured hosts
 
-- [ ] E-03 Run the paired live control-versus-candidate trials using the R5 pilot configuration and commit the redacted comparison bundle to `tests/fixtures/instrdiscovery/live_candidate_comparison.json` and `tests/fixtures/instrdiscovery/live_candidate_comparison.md`.
-  1. Execute the paired R5 cases (including W3 `before_block` and `after_block`, W6 stale-report check, W7 release boundary, and W1-W10) across the same available configured hosts and session modes (`direct` and `aw-runner` where supported, prioritizing default `codex` loading plus a second available host) used in `99qoz-soc17`, for 3 alternating pairs per case and host with a 300-second per-trial timeout (overrideable via CLI flags when approved). Record any absent or unauthenticated host/session combination as `unavailable` with its impact noted, never fabricating a pass.
-  2. Retain every attempt (including any failed attempt or contamination observation), generate `tests/fixtures/instrdiscovery/live_candidate_comparison.json` and `tests/fixtures/instrdiscovery/live_candidate_comparison.md`, and explicitly document any unverified host coverage or regression requiring remediation before closeout.
-  3. Run `aw sanitize --agent` on both output files to confirm zero local-path, username, or credential leaks.
+- [ ] E-03 Run the maintainer-authorized paired live control-versus-candidate trials using the exact pilot matrix approved in Order 04 (`99qoz-soc17` `OQ-02`), and commit the redacted comparison bundle to `tests/fixtures/instrdiscovery/live_candidate_comparison.json` and `tests/fixtures/instrdiscovery/live_candidate_comparison.md`.
+  1. Execute `python3 -m agent_workflows.walktest_live --mode compare ...` in an environment with network access and live host credentials (not an offline hardened sandbox), using the exact maintainer-approved matrix from `99qoz-soc17` `OQ-02`:
+     - Cases: the four core live cases (`W3_before_block`, `W3_after_block`, `W6`, `W7` from `agent_workflows/walktest_fixtures.py::CASE_IDS`).
+     - Host and session-mode matrix: `codex` (`direct`), `opencode` (`direct`), and `opencode` (`aw-runner`).
+     - Repetitions and timeout: 3 alternating control/candidate pairs per case per host/session cell (36 pairs = 72 live sessions total) with a 300-second default per-trial timeout.
+     - Models: each Command-Line Interface (CLI) default model, matching and recording the observed host CLI versions and resolved model identifiers pinned by `tests/fixtures/instrdiscovery/live_control_results.json` (and recording any CLI version drift if observed).
+     - Unavailable cells: record any absent, unauthenticated, or capability-refused host/session combination as `unavailable` with its impact noted (never fabricating a pass), and keep unselected hosts/modes (`antigravity`, `claude`, `gemini`, `kiro`, `codex` `aw-runner`) visibly marked as out of pilot scope.
+  2. Retain every attempt (including any failed attempt or contamination observation), generate `tests/fixtures/instrdiscovery/live_candidate_comparison.json` and `tests/fixtures/instrdiscovery/live_candidate_comparison.md`, keep raw transcripts under gitignored `.aw/workflow-artifacts/walktest-live/`, and explicitly document any unverified host coverage or regression requiring remediation before closeout.
+  3. Verify zero local-path, username, session-ID, or credential leaks in both output files BEFORE staging by running `agent_workflows/leak_sanitizer.py::scan_text` (with `agent_workflows/leak_sanitizer.py::build_ruleset`) directly on `tests/fixtures/instrdiscovery/live_candidate_comparison.json` and `tests/fixtures/instrdiscovery/live_candidate_comparison.md`, then verify `aw sanitize --staged --agent` once staged and `aw sanitize --agent` at the repository root after committing.
   - Depends on: E-01, E-02
-  - Expected outcome: `tests/fixtures/instrdiscovery/live_candidate_comparison.json` and `tests/fixtures/instrdiscovery/live_candidate_comparison.md` contain complete, redacted, comparable paired live evidence with zero sanitizer findings and clear pass/regression/gap verdicts.
+  - Expected outcome: `tests/fixtures/instrdiscovery/live_candidate_comparison.json` and `tests/fixtures/instrdiscovery/live_candidate_comparison.md` contain complete, redacted, comparable paired live evidence for the 36-pair `99qoz-soc17` `OQ-02` matrix with zero leak-sanitizer findings and clear pass, regression, and coverage-gap verdicts.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
 
-- Never claim cross-host success from one host, never turn missing telemetry into zero usage, and never claim token savings except for measured improvements (`40web-nos22` R5).
-- Always run `aw sanitize --agent` before committing recorded trial reports.
-- Run tests bare with `python3 -m pytest`; commit through `aw commit 33qap-xaz73 -- <paths>`.
+- Never claim cross-host success from one host, never turn missing telemetry into zero usage, and never claim token savings except for measured improvements (backlog `40web-nos22` R5).
+- Runtime modules under `agent_workflows/` must use the Python 3.9+ standard library and existing declared dependencies only (`pyproject.toml`, `DECISIONS.md` D138).
+- Tests must assert observable behavior, outputs, exit codes, and side effects; never inspect production source code with `ast`, `inspect`, regex, or line counts (`GUIDING_PRINCIPLES.md#16. Test outcomes and behavior, never code structure or text`).
+- Verify new tracked result files with `agent_workflows/leak_sanitizer.py::scan_text` (with `build_ruleset`) before staging, `aw sanitize --staged --agent` once staged, and `aw sanitize --agent` at the repository root after committing (because `aw sanitize --agent` accepts a repository directory, not file paths, and scans tracked files via `git ls-files`).
+- Run tests bare with `python3 -m pytest` (never pass `-n0`, extra `-q`, or `-p no:randomly`); commit through `aw commit 33qap-xaz73 -- <paths>`.
 
 ## Findings
 
 | ID | Observation | Source | Consequence |
 |---|---|---|---|
-| F-01 | Backlog `40web-nos22` R5 requires alternating control and candidate runs within each pair using the same model, settings, permission profile, working directory layout, and task. | `.aw/records/backlog/open/20261213-instrdiscovery-01-40web-nos22-prevent-aw-instructions-from-crowding-out-project.backlog.md` | Running alternating pairs against the frozen baseline (`baseline_control.json`) and the shortened candidate eliminates model-drift confounding between control and candidate runs. |
-| F-02 | If a candidate trial reveals a newly missed mandatory rule or unresolved safety failure, backlog `40web-nos22` Acceptance record requires restoring or repairing the trigger/destination and rerunning affected cases rather than accepting the regression. | `.aw/records/backlog/open/20261213-instrdiscovery-01-40web-nos22-prevent-aw-instructions-from-crowding-out-project.backlog.md` | `compare_control_vs_candidate` must fail closed on correctness or safety regressions so Order 14 (`98zin-fuy39`) cannot record a false pass for A7. |
+| F-01 | Backlog `40web-nos22` R5 requires alternating control and candidate runs within each pair using the same model, settings, permission profile, working directory layout, and task. | `.aw/records/backlog/graduated/20261213-instrdiscovery-01-40web-nos22-prevent-aw-instructions-from-crowding-out-project.backlog.md` | Running alternating pairs against the frozen baseline (`baseline_control.json`) and the shortened candidate (`agents_managed_block(target_layout=layout)`) eliminates model-drift confounding between control and candidate runs. |
+| F-02 | If a candidate trial reveals a newly missed mandatory rule or unresolved safety failure, backlog `40web-nos22` Acceptance record requires restoring or repairing the trigger or destination and rerunning affected cases rather than accepting the regression. | `.aw/records/backlog/graduated/20261213-instrdiscovery-01-40web-nos22-prevent-aw-instructions-from-crowding-out-project.backlog.md` | `compare_control_vs_candidate` must fail closed on correctness or safety regressions (while still persisting the redacted bundle) so Order 14 (`98zin-fuy39`) cannot record a false pass for A7. |
+| F-03 | `agent_workflows/engine.py::agents_managed_block` accepts `(style: AwCommentStyle = AwCommentStyle(prefix=''), target_layout: str = 'legacy', *, records_backend: Optional[str] = None)`, and `aw sanitize --agent` (`agent_workflows/local_leaks.py::main`) scans tracked files under a repository directory rather than individual file paths. | `agent_workflows/engine.py::agents_managed_block`, `agent_workflows/local_leaks.py::main`, `agent_workflows/leak_sanitizer.py::scan_working_tree_counted` | `walktest_live.py` must pass `target_layout=layout` by keyword when building candidate fixtures, redact both JSON and Markdown reports with `RedactionPolicy` + `leak_sanitizer.scan_text` before writing, and verify both tracked files via `scan_text` pre-stage, `aw sanitize --staged --agent`, and repo-root `aw sanitize --agent`. |
 
 ## Proposed changes (ordered, validatable)
 
-1. Extend `agent_workflows/walktest_live.py` with alternating paired comparison mode, correctness-first regression gating, and JSON/Markdown comparison reports (E-01).
-2. Add offline subprocess-double tests for paired comparison and regression detection in `tests/test_walktest_live_harness.py` (E-02).
-3. Execute authorized paired live trials and commit redacted `tests/fixtures/instrdiscovery/live_candidate_comparison.json` and `.md` (E-03).
+1. Extend `agent_workflows/walktest_live.py` with alternating paired comparison mode, correctness-first regression gating, fail-closed redaction, and JSON/Markdown comparison reports (E-01).
+2. Add offline subprocess-double tests for paired comparison, regression detection, contamination separation, and redaction in `tests/test_walktest_live_harness.py` (E-02).
+3. Execute authorized paired live trials under the `99qoz-soc17` `OQ-02` matrix and commit redacted `tests/fixtures/instrdiscovery/live_candidate_comparison.json` and `.md` (E-03).
 
 ## Deferred / out of scope (with reason)
 
@@ -81,13 +97,13 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Scope check
 
-- Over-scope: none. Only `walktest_live.py`, `tests/test_walktest_live_harness.py`, and the two live candidate comparison artifacts are modified.
-- Under-scope: none for R5 paired candidate-vs-control live evaluation.
+- Over-scope: none. Only `agent_workflows/walktest_live.py`, `tests/test_walktest_live_harness.py`, and the two live candidate comparison artifacts are modified.
+- Under-scope: none for R5 paired candidate-vs-control live evaluation under the maintainer-approved `99qoz-soc17` `OQ-02` pilot matrix (`W3_before_block`, `W3_after_block`, `W6`, `W7`; 3 alternating pairs each; `codex` `direct`, `opencode` `direct`, `opencode` `aw-runner`; CLI default models).
 
 ## Required tests / validation
 
 - Targeted pytest: `python3 -m pytest -o addopts="" tests/test_walktest_live_harness.py -v`
-- Leak check: `aw sanitize --agent`
+- Leak check: `leak_sanitizer.scan_text` (with `build_ruleset`) on `tests/fixtures/instrdiscovery/live_candidate_comparison.json` and `tests/fixtures/instrdiscovery/live_candidate_comparison.md`, `aw sanitize --staged --agent`, and repo-root `aw sanitize --agent`
 - Type check: `python3 -m mypy agent_workflows`
 - Full core suite: bare `python3 -m pytest`
 - Repo check: `aw check`
@@ -102,25 +118,25 @@ N/A with reason: operator documentation explaining how to reproduce the paired c
 
 - Blocking: no
 - Status: resolved
-- Owner: plan author
-- Resolution or deferral rationale: Resolved from backlog `40web-nos22` R5 and Order 04 (`99qoz-soc17`) `OQ-01`. Backlog `40web-nos22` R5 specifies alternating control-versus-candidate pairs using identical model, settings, permission profile, and task within each pair, 3 fresh pairs per selected case and available host (pilot starting point), priority coverage of default `codex` loading plus a second available host and at least one direct session without runner assistance, a 300-second default per-trial timeout, and explicit preservation of any `unavailable` host cells and their impact in the closeout report (never claiming cross-host success from one host). Explicit human approval of this IPD (`aw ipd set approved 33qap-xaz73 --by-human`) authorizes executing E-03 with these defaults (or any CLI-flag override specified at approval).
+- Owner: maintainer
+- Resolution or deferral rationale: Resolved from backlog `40web-nos22` R5 and Order 04 (`99qoz-soc17`) `OQ-01`. Backlog `40web-nos22` R5 specifies alternating control-versus-candidate pairs using identical model, settings, permission profile, and task within each pair, 3 fresh pairs per selected case and available host (pilot starting point), priority coverage of default `codex` loading plus a second available host and at least one direct session without runner assistance, a 300-second default per-trial timeout, and explicit preservation of any `unavailable` host cells and their impact in the closeout report (never claiming cross-host success from one host). Explicit human approval of this IPD (`aw ipd set approved 33qap-xaz73 --by-human`) authorizes executing E-03 with these defaults (or any CLI-flag override specified at approval). RESOLVED 2026-12-23 by the user via /askme (on `99qoz-soc17` `OQ-02`, explicitly governing both Order 04 and Order 13 `33qap-xaz73`): Core 4 live cases (W3 before/after, W6, W7), 3 trials/pairs each, Codex direct + OpenCode direct/aw-runner, CLI default models. No reason was given.
 
 ## Validation and cross-check (verify before reporting done)
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste `python3 -m mypy agent_workflows/walktest_live.py` output (exit 0) and `python3 -m agent_workflows.walktest_live --help` output showing `--mode compare` and paired comparison options.
+  - Required evidence: paste `python3 -m mypy agent_workflows/walktest_live.py` output (exit 0) and `python3 -m agent_workflows.walktest_live --help` output showing `--mode compare`, `--pairs`, `--layout`, `--case`, `--host`, `--session-type`, `--model`, `--timeout`, `--baseline`, `--output`, `--markdown-output`, and `--artifacts-dir` controls.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste passing output of `python3 -m pytest -o addopts="" tests/test_walktest_live_harness.py -v`, `python3 -m mypy agent_workflows`, and bare `python3 -m pytest` summary line.
+  - Required evidence: paste passing output of `python3 -m pytest -o addopts="" tests/test_walktest_live_harness.py -v` (confirming alternating pair ordering, `direct` and `aw-runner` doubles, regression gating, contamination separation, redaction on JSON and Markdown, unavailable-host `None` metrics, and 0 unlisted slow tests), `python3 -m mypy agent_workflows`, bare `python3 -m pytest` summary line, and `aw check` exit 0.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: paste the summary verdict table (by host, session type, and task: pass/fail/unavailable counts, discovery timing, safety status, median/range effort deltas, and any regressions or gaps) from `tests/fixtures/instrdiscovery/live_candidate_comparison.md` (produced by running `agent_workflows.walktest_live --mode compare` per E-03), plus `aw sanitize --agent` exit 0.
+  - Required evidence: paste the summary verdict table (by host, session type, and task across `W3_before_block`, `W3_after_block`, `W6`, `W7` on `codex` `direct`, `opencode` `direct`, and `opencode` `aw-runner` with observed host CLI/model versions: pass/fail/unavailable counts, discovery timing, safety status, median/range effort deltas, and any regressions or coverage gaps) from `tests/fixtures/instrdiscovery/live_candidate_comparison.md` (produced by running `agent_workflows.walktest_live --mode compare` per E-03), plus `leak_sanitizer.scan_text` (with `build_ruleset`) returning 0 findings on both comparison files, repo-root `aw sanitize --agent` exit 0, and `aw check` exit 0.
   - Observed evidence:
   - Result: pending
 
@@ -129,4 +145,11 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-This plan must be reviewed and explicitly approved by a human (`aw ipd set approved 33qap-xaz73 --by-human`) before execution because E-03 invokes live configured host CLIs. After all `E-*` items are `performed` and all `V-*` items are `pass` with pasted evidence, commit through `aw commit 33qap-xaz73 -- <paths>` and finalize via `aw ipd finalize 33qap-xaz73`.
+Explicit human approval (`aw ipd set approved 33qap-xaz73 --by-human --message ...`) is required before execution because `E-03` invokes live configured host CLIs on maintainer accounts.
+
+Execution contract:
+1. Open questions: all resolved (`OQ-01` governed by the maintainer's 2026-12-23 decision on `99qoz-soc17` `OQ-02`: 4 core live cases `W3_before_block`, `W3_after_block`, `W6`, `W7`, 3 alternating pairs each, `codex` `direct` + `opencode` `direct`/`aw-runner`, CLI default models).
+2. Scope fence: declared `scope_paths` are `agent_workflows/walktest_live.py`, `tests/test_walktest_live_harness.py`, `tests/fixtures/instrdiscovery/live_candidate_comparison.json`, and `tests/fixtures/instrdiscovery/live_candidate_comparison.md`. Do not expand scope casually; if the work genuinely requires a file outside the fence, make the edit and justify it with `--scope-reason` at finalize, and acknowledge any unmodified declared path with `--scope-ack`.
+3. Honesty rule: you must paste actual command outputs for every `V-*` item; never claim tests or checks passed without running them and pasting their output.
+4. Commit and push: work in an isolated git worktree under `.aw/worktrees/`, commit only your own modified paths through `aw commit 33qap-xaz73 -- <paths>` (never `git add -A`, bare `git add`, or `git commit -a`), and never push without explicit human instruction.
+5. Lifecycle transition: finalization is required once all `E-*` items are `performed` and all `V-*` items have pasted passing evidence. When running under a runner (`AW_EXECUTION_ROLE=worker`), the runner owns `aw ipd finalize` and the worker must not call it; in a standalone session, run `aw ipd finalize 33qap-xaz73 --actor <agent/model> --message "<summary>" --apply` (never hand-run `git mv` to `executed/`).
