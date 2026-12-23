@@ -1,6 +1,6 @@
 ---
 id: 25ceq-cav71
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/25ceq-cav71.jsonl; use `aw show 25ceq-cav71`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Surface read-only instruction truncation diagnostics in aw doctor
