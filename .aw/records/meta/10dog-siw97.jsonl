@@ -2,3 +2,4 @@
 {"actor":{"tool":"aw ipd sync"},"append":2,"at":"2026-12-23T11:21:31.822541+00:00","fields":{"highest_e_allocated":"05"},"op":"set","seq":2,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-23T11:21:57.263331+00:00","fields":{"item_dependencies":"none"},"op":"set","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-23T11:21:57.263331+00:00","message":"No cross-IPD dependencies","op":"note","seq":4,"v":1}
+{"actor":{"tool":"aw set"},"append":5,"at":"2026-12-23T11:22:07.275681+00:00","from":"draft","message":"Review-ready plan graduating backlog 54hih-zom95","op":"transition","seq":5,"to":"to-review","v":1}
