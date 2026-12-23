@@ -97,6 +97,7 @@ flowchart TD
 
 - `tests/support.py::inproc_pinned_cli` (proposed) implementation: owned by prerequisite Set `testeff3` Order 02 (`48nes-neh55`).
   - Carrier: 48nes-neh55
+  - Carrier-Evidence: .aw/records/plans/executed/20261221-testeff3-02-48nes-neh55-add-opt-in-inproc-pinned-cli-seam-and-optimize-fix-it-merge.ipd.md
 - `tests/slow_allowlist.txt` pruning and whole-Set `make test-all` verification: owned by Set `testeff3` Order 06 (`17fej-puq13`).
   - Carrier: 17fej-puq13
 
