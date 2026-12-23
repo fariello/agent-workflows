@@ -1294,5 +1294,267 @@ class DoctorCompletionLoaderTests(unittest.TestCase):
                 )
 
 
+class InlineCodeSpanExtractionAndDocReferenceTests(unittest.TestCase):
+    """Behavioral regression tests for CommonMark 0.31.2 inline code spans in doctor."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _make_installed_aw_repo(self) -> Path:
+        repo = self.root / "repo"
+        (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+        (repo / ".aw" / "config" / "project.json").write_text(
+            '{"schema_version": 2, "preset": "private-target",'
+            ' "records_backend": "repository"}\n',
+            encoding="utf-8",
+        )
+        (repo / ".aw" / "system" / "workflows").mkdir(parents=True, exist_ok=True)
+        (repo / ".aw" / "system" / "workflows" / "index.md").write_text(
+            "# Index\n", encoding="utf-8"
+        )
+        (repo / ".aw" / "records" / "plans").mkdir(parents=True, exist_ok=True)
+        (repo / ".aw" / "records" / "plans" / "README.md").write_text(
+            "# Plans\n", encoding="utf-8"
+        )
+        (repo / ".aw" / "records" / "specs").mkdir(parents=True, exist_ok=True)
+        (repo / ".aw" / "records" / "specs" / "README.md").write_text(
+            "# Specs\n", encoding="utf-8"
+        )
+        return repo
+
+    def test_single_double_and_triple_backtick_spans_including_line_start_triple(
+        self,
+    ) -> None:
+        """Case 1: single-, double-, and triple-backtick spans including quoted citation and line-start triple."""
+        md = (
+            'Cite as `` `path` "text" `` or `plans/README.md`.\n'
+            "``` ``inner`` `more` ``` followed by `specs/README.md`.\n"
+        )
+        spans = doctor.extract_inline_code_spans(md)
+        self.assertEqual(
+            spans,
+            [
+                '`path` "text"',
+                "plans/README.md",
+                "``inner`` `more`",
+                "specs/README.md",
+            ],
+        )
+
+    def test_double_backtick_with_inner_backticks_preserves_following_doc_references(
+        self,
+    ) -> None:
+        """Case 2: valid and dangling paths on same and later lines after double-backtick span."""
+        repo = self._make_installed_aw_repo()
+        readme = repo / ".aw" / "records" / "README.md"
+        readme_text = (
+            'Use `` `path` "text" `` then see `plans/README.md` and `missing/same-line.md`.\n'
+            "Also see `specs/README.md` and `missing/later-line.md`.\n"
+        )
+        readme.write_text(readme_text, encoding="utf-8")
+
+        direct_findings = doctor._extract_dangling_references(
+            repo,
+            readme,
+            readme_text,
+            layout="aw",
+            records_root=repo / ".aw" / "records",
+        )
+        self.assertEqual(
+            [d.detail for d in direct_findings],
+            ["missing/same-line.md", "missing/later-line.md"],
+        )
+
+        # End-to-end probe_installed_doc_references across AGENTS.md managed block and records README
+        agents = repo / "AGENTS.md"
+        agents.write_text(
+            "<!-- aw:block -->\n"
+            'Citation form: `` `path` "text" ``; see `.aw/system/workflows/index.md` and `.aw/records/missing-agents.md`.\n'
+            "Next line: `.aw/records/plans/README.md`.\n"
+            "<!-- /aw:block -->\n",
+            encoding="utf-8",
+        )
+        probe_findings = doctor.probe_installed_doc_references(repo)
+        self.assertEqual(
+            [(d.location, d.rule, d.detail) for d in probe_findings],
+            [
+                (
+                    ".aw/records/README.md",
+                    "doctor.dangling-doc-reference",
+                    "missing/later-line.md",
+                ),
+                (
+                    ".aw/records/README.md",
+                    "doctor.dangling-doc-reference",
+                    "missing/same-line.md",
+                ),
+                (
+                    "AGENTS.md",
+                    "doctor.dangling-doc-reference",
+                    ".aw/records/missing-agents.md",
+                ),
+            ],
+        )
+
+        # Removing the dangling tokens leaves zero findings despite double-backtick inner backticks
+        readme.write_text(
+            'Use `` `path` "text" `` then see `plans/README.md`.\n'
+            "Also see `specs/README.md`.\n",
+            encoding="utf-8",
+        )
+        agents.write_text(
+            "<!-- aw:block -->\n"
+            'Citation form: `` `path` "text" ``; see `.aw/system/workflows/index.md`.\n'
+            "Next line: `.aw/records/plans/README.md`.\n"
+            "<!-- /aw:block -->\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(doctor.probe_installed_doc_references(repo), [])
+
+    def test_commonmark_section_6_1_space_stripping(self) -> None:
+        """Case 3: single padding stripped, double reduced by one per side, all-spaces and single-sided preserved."""
+        md = (
+            "`` foo `` "
+            "``  foo  `` "
+            "` ` "
+            "`  ` "
+            "``   `` "
+            "` foo` "
+            "`foo ` "
+            "`` foo`` "
+            "``foo ``"
+        )
+        self.assertEqual(
+            doctor.extract_inline_code_spans(md),
+            [
+                "foo",
+                " foo ",
+                " ",
+                "  ",
+                "   ",
+                " foo",
+                "foo ",
+                " foo",
+                "foo ",
+            ],
+        )
+
+    def test_multiline_soft_wrapped_span_and_blank_line_paragraph_isolation(
+        self,
+    ) -> None:
+        """Case 4: soft-wrapped multi-line double-backtick span in one paragraph and blank-line isolation."""
+        md = (
+            "Wrapped `` `path`\r\n"
+            '"text" `` and ``\n'
+            "plans/README.md\n"
+            "`` end.\n"
+            "\n"
+            "Unmatched `backtick in paragraph two.\n"
+            "\n"
+            "Paragraph three has `specs/README.md` cleanly.\n"
+        )
+        self.assertEqual(
+            doctor.extract_inline_code_spans(md),
+            [
+                '`path` "text"',
+                "plans/README.md",
+                "specs/README.md",
+            ],
+        )
+
+    def test_unmatched_multi_backtick_openers_leave_single_backtick_spans_intact(
+        self,
+    ) -> None:
+        """Case 5: unmatched multi-backtick openers remain literal and do not break later single-backtick spans."""
+        md = (
+            "An unmatched `` opener before `plans/README.md` "
+            "and an unmatched ``` opener before `specs/README.md`.\n"
+        )
+        self.assertEqual(
+            doctor.extract_inline_code_spans(md),
+            ["plans/README.md", "specs/README.md"],
+        )
+
+        # Repeated unmatched backtick runs in one paragraph stay linear and preserve later single spans
+        repeated_md = (
+            "Matched ``first`` then trailing unmatched `` before `plans/README.md` "
+            "and stray ```` before `specs/README.md`.\n"
+        )
+        self.assertEqual(
+            doctor.extract_inline_code_spans(repeated_md),
+            ["first", "plans/README.md", "specs/README.md"],
+        )
+
+        repo = self._make_installed_aw_repo()
+        readme = repo / ".aw" / "records" / "README.md"
+        findings = doctor._extract_dangling_references(
+            repo,
+            readme,
+            "Stray `` before `plans/README.md` and `missing/after-stray.md`.\n",
+            layout="aw",
+            records_root=repo / ".aw" / "records",
+        )
+        self.assertEqual([d.detail for d in findings], ["missing/after-stray.md"])
+
+    def test_fenced_code_blocks_skipped_including_tilde_and_list_indented(
+        self,
+    ) -> None:
+        """Case 6: backtick and tilde fenced code blocks (including list-indented fences) are skipped."""
+        md = (
+            "Before `plans/README.md`.\n"
+            "```markdown\n"
+            "Inside backtick fence `missing/in-backtick-fence.md`\n"
+            "~~~\n"
+            "Still inside backtick fence `missing/still-in-backtick.md`\n"
+            "````\n"
+            "- List item:\n"
+            "  ~~~text\n"
+            "  Inside indented tilde fence `missing/in-tilde-fence.md`\n"
+            "  ```\n"
+            "  Still inside tilde fence `missing/still-in-tilde.md`\n"
+            "  ~~~\n"
+            "After `missing/outside-fence.md` and `specs/README.md`.\n"
+        )
+        self.assertEqual(
+            doctor.extract_inline_code_spans(md),
+            [
+                "plans/README.md",
+                "missing/outside-fence.md",
+                "specs/README.md",
+            ],
+        )
+
+        repo = self._make_installed_aw_repo()
+        readme = repo / ".aw" / "records" / "README.md"
+        readme.write_text(md, encoding="utf-8")
+        probe_findings = doctor.probe_installed_doc_references(repo)
+        self.assertEqual(
+            [(d.location, d.detail) for d in probe_findings],
+            [(".aw/records/README.md", "missing/outside-fence.md")],
+        )
+
+    def test_backslash_escapes_outside_vs_literal_backslashes_inside_spans(
+        self,
+    ) -> None:
+        """Case 7: backslash-escaped backticks outside spans vs literal backslashes inside spans."""
+        md = (
+            r"Escaped \`not/a/span.md\` and escaped backslash \\`plans/README.md` "
+            r"and triple \\\`still/not.md\` "
+            r"and literal inside `foo\` plus ``bar\`baz``."
+        )
+        self.assertEqual(
+            doctor.extract_inline_code_spans(md),
+            [
+                "plans/README.md",
+                "foo\\",
+                "bar\\`baz",
+            ],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

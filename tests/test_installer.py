@@ -5751,8 +5751,10 @@ class RecordsRootReadmeResolvableReferenceTests(unittest.TestCase):
         layout: str,
         required_pointer: str,
     ) -> list[dict[str, object]]:
+        from agent_workflows import doctor as DOC
+
         content = readme_path.read_text(encoding="utf-8")
-        raw_tokens = re.findall(r"`([^`]+)`", content)
+        raw_tokens = DOC.extract_inline_code_spans(content)
         path_tokens = [
             tok.strip() for tok in raw_tokens if "/" in tok and " " not in tok
         ]
@@ -5840,6 +5842,121 @@ class RecordsRootReadmeResolvableReferenceTests(unittest.TestCase):
             layout="legacy",
             required_pointer="workflows/index.md",
         )
+
+    def _make_synthetic_aw_readme_repo(
+        self, name: str, readme_text: str
+    ) -> tuple[Path, Path]:
+        repo = self.base / name
+        (repo / ".aw" / "system" / "workflows").mkdir(parents=True, exist_ok=True)
+        (repo / ".aw" / "system" / "workflows" / "index.md").write_text(
+            "# Index\n", encoding="utf-8"
+        )
+        (repo / ".aw" / "records" / "plans").mkdir(parents=True, exist_ok=True)
+        (repo / ".aw" / "records" / "plans" / "README.md").write_text(
+            "# Plans\n", encoding="utf-8"
+        )
+        (repo / ".aw" / "records" / "specs").mkdir(parents=True, exist_ok=True)
+        (repo / ".aw" / "records" / "specs" / "README.md").write_text(
+            "# Specs\n", encoding="utf-8"
+        )
+        readme_path = repo / ".aw" / "records" / "README.md"
+        readme_path.write_text(readme_text, encoding="utf-8")
+        return repo, readme_path
+
+    def test_double_backtick_span_with_inner_backticks_resolves_following_paths(self):
+        """Double-backtick span with inner backticks does not invert same-line or later-line paths."""
+        readme_text = (
+            "# Records\n\n"
+            'Use `` `path` "text" `` when citing prose, then see `plans/README.md`.\n'
+            "See `specs/README.md` and `.aw/system/workflows/index.md`.\n"
+        )
+        repo, readme_path = self._make_synthetic_aw_readme_repo(
+            "double-bt-valid", readme_text
+        )
+        records = self._extract_and_resolve_references(
+            repo,
+            readme_path,
+            layout="aw",
+            required_pointer=".aw/system/workflows/index.md",
+        )
+        self.assertEqual(
+            [rec["token"] for rec in records],
+            ["plans/README.md", "specs/README.md", ".aw/system/workflows/index.md"],
+        )
+        self.assertTrue(all(rec["exists"] for rec in records))
+
+    def test_double_backtick_span_with_inner_backticks_flags_missing_paths(self):
+        """Missing paths on the same line or later lines after a double-backtick span are flagged."""
+        same_line_text = (
+            "# Records\n\n"
+            'Use `` `path` "text" `` then see `plans/README.md` and `missing/same-line.md`.\n'
+            "See `.aw/system/workflows/index.md`.\n"
+        )
+        repo_same, readme_same = self._make_synthetic_aw_readme_repo(
+            "double-bt-missing-same", same_line_text
+        )
+        with self.assertRaises(AssertionError) as ctx_same:
+            self._extract_and_resolve_references(
+                repo_same,
+                readme_same,
+                layout="aw",
+                required_pointer=".aw/system/workflows/index.md",
+            )
+        self.assertIn("missing/same-line.md", str(ctx_same.exception))
+
+        later_line_text = (
+            "# Records\n\n"
+            'Use `` `path` "text" `` then see `plans/README.md`.\n'
+            "See `missing/later-line.md` and `.aw/system/workflows/index.md`.\n"
+        )
+        repo_later, readme_later = self._make_synthetic_aw_readme_repo(
+            "double-bt-missing-later", later_line_text
+        )
+        with self.assertRaises(AssertionError) as ctx_later:
+            self._extract_and_resolve_references(
+                repo_later,
+                readme_later,
+                layout="aw",
+                required_pointer=".aw/system/workflows/index.md",
+            )
+        self.assertIn("missing/later-line.md", str(ctx_later.exception))
+
+    def test_double_backtick_single_space_padding_resolves_valid_and_flags_missing(
+        self,
+    ):
+        """CommonMark single-space padding on double-backtick paths resolves valid and flags missing."""
+        valid_padded = (
+            "# Records\n\n"
+            "See `` plans/README.md `` and `specs/README.md`.\n"
+            "Catalog: `.aw/system/workflows/index.md`.\n"
+        )
+        repo_ok, readme_ok = self._make_synthetic_aw_readme_repo(
+            "double-bt-padded-valid", valid_padded
+        )
+        records = self._extract_and_resolve_references(
+            repo_ok,
+            readme_ok,
+            layout="aw",
+            required_pointer=".aw/system/workflows/index.md",
+        )
+        self.assertIn("plans/README.md", [rec["token"] for rec in records])
+
+        missing_padded = (
+            "# Records\n\n"
+            "See `` missing/README.md `` and `plans/README.md`.\n"
+            "Catalog: `.aw/system/workflows/index.md`.\n"
+        )
+        repo_bad, readme_bad = self._make_synthetic_aw_readme_repo(
+            "double-bt-padded-missing", missing_padded
+        )
+        with self.assertRaises(AssertionError) as ctx_bad:
+            self._extract_and_resolve_references(
+                repo_bad,
+                readme_bad,
+                layout="aw",
+                required_pointer=".aw/system/workflows/index.md",
+            )
+        self.assertIn("missing/README.md", str(ctx_bad.exception))
 
 
 # Historical records-root README templates (closed census of 5 commits, 3 distinct hashes; F-02).

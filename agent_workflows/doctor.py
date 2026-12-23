@@ -824,6 +824,130 @@ def probe_sanitizer(repo_root: Path) -> SanitizerProbeResult:
 # Installed doc reference probe (25buy-sen69 E-04)
 # --------------------------------------------------------------------------------------
 
+_FENCE_RE = re.compile(r"^([ \t]*)(`{3,}|~{3,})(.*)$")
+
+
+def _fence_step(raw: str, fence_char: str, fence_len: int) -> Tuple[str, int, bool]:
+    """Advance fenced code block state by one line, supporting list-indented fences.
+
+    Matches ``agent_workflows/citation_resolver.py::_fence_step``: recognizes fenced
+    code blocks at any leading indentation, refuses to open a backtick fence when
+    the info string contains another backtick (CommonMark 0.31.2 Section 4.5), and
+    closes only on a matching fence of at least ``fence_len`` characters followed
+    solely by whitespace.
+    """
+    m = _FENCE_RE.match(raw)
+    if not m:
+        return fence_char, fence_len, False
+    run = m.group(2)
+    rest = m.group(3)
+    if not fence_char:
+        if run[0] == "`" and "`" in rest:
+            return "", 0, False
+        return run[0], len(run), True
+    if run[0] == fence_char and len(run) >= fence_len and rest.strip() == "":
+        return "", 0, True
+    return fence_char, fence_len, False
+
+
+def extract_inline_code_spans(content: str) -> List[str]:
+    """Extract CommonMark 0.31.2 inline code spans from Markdown text.
+
+    Skips fenced code blocks (Section 4.5, including list-indented fences) and
+    splits prose into paragraphs on blank lines. Inside each paragraph, honors
+    ``\\\\`` and ``\\``` backslash escapes outside code spans (Section 2.4),
+    matches opening and closing backtick runs of exact equal length with no
+    backslash escaping inside candidate spans (Section 6.1), and records
+    unmatched run lengths per paragraph so unmatched openers stay literal text
+    in linear time without inverting subsequent spans. For each matched span,
+    converts embedded line endings to single spaces and strips one leading and
+    one trailing ASCII space when the span has length at least 2, begins and
+    ends with ``" "``, and is not all spaces.
+    """
+    paragraphs: List[str] = []
+    para_lines: List[str] = []
+    fence_char = ""
+    fence_len = 0
+
+    for line in content.splitlines():
+        if "`" in line or "~" in line:
+            fence_char, fence_len, is_delim = _fence_step(line, fence_char, fence_len)
+            if is_delim:
+                if para_lines:
+                    paragraphs.append("\n".join(para_lines))
+                    para_lines = []
+                continue
+        if fence_char:
+            continue
+        if line.strip() == "":
+            if para_lines:
+                paragraphs.append("\n".join(para_lines))
+                para_lines = []
+            continue
+        para_lines.append(line)
+
+    if para_lines:
+        paragraphs.append("\n".join(para_lines))
+
+    spans: List[str] = []
+    for para in paragraphs:
+        i = 0
+        n = len(para)
+        unmatched_lengths: Set[int] = set()
+        while i < n:
+            ch = para[i]
+            if ch == "\\" and i + 1 < n and para[i + 1] in ("\\", "`"):
+                i += 2
+                continue
+            if ch != "`":
+                i += 1
+                continue
+
+            j = i + 1
+            while j < n and para[j] == "`":
+                j += 1
+            run_len = j - i
+
+            if run_len in unmatched_lengths:
+                i = j
+                continue
+
+            k = j
+            close_start = -1
+            close_end = -1
+            while k < n:
+                idx = para.find("`", k)
+                if idx == -1:
+                    break
+                m = idx + 1
+                while m < n and para[m] == "`":
+                    m += 1
+                if m - idx == run_len:
+                    close_start = idx
+                    close_end = m
+                    break
+                k = m
+
+            if close_start == -1:
+                unmatched_lengths.add(run_len)
+                i = j
+                continue
+
+            raw = para[j:close_start]
+            raw = raw.replace("\r\n", " ").replace("\n", " ").replace("\r", " ")
+            if (
+                len(raw) >= 2
+                and raw[0] == " "
+                and raw[-1] == " "
+                and raw.strip(" ") != ""
+            ):
+                raw = raw[1:-1]
+            spans.append(raw)
+            i = close_end
+
+    return spans
+
+
 _KNOWN_ROOTS = (".aw/", ".agents/", ".opencode/", ".claude/")
 _KNOWN_EXTENSIONS = (".md", ".py", ".toml", ".json", ".yaml", ".yml")
 _DANGLING_REF_ALLOWLIST = {
@@ -932,7 +1056,7 @@ def _extract_dangling_references(
         if not rel_loc:
             rel_loc = core.repo_relative_posix(file_path, repo_root)
 
-    for tok in re.findall(r"`([^`\n]+)`", content):
+    for tok in extract_inline_code_spans(content):
         if tok in seen_tokens:
             continue
         seen_tokens.add(tok)
