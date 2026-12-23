@@ -1895,3 +1895,282 @@ def test_fresh_install_live_managed_block_resolves_runner_recovery_and_lock_dest
 
     dangles = doctor.probe_installed_doc_references(repo)
     assert dangles == [], f"Unexpected dangling doc references ({layout}): {dangles}"
+
+
+# ---------------------------------------------------------------------------
+# Order 10 (44zaw-pav94): Live 8 KiB budget, W1-W10 reachability, 32 KiB cutoff,
+# and negative regression proof
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("layout", ["aw", "legacy"])
+def test_live_agents_block_meets_8kib_budget_and_passes_offline_checks(
+    tmp_path: Path, layout: str
+) -> None:
+    """Live engine.agents_managed_block fits <= 8,192 UTF-8 bytes and passes W1-W10 offline checks."""
+    live_block = engine.agents_managed_block(target_layout=layout).rstrip("\n")
+    measured = walktest_baseline.measure_instruction_bytes(live_block.encode("utf-8"))
+    assert measured["status"] == "ok"
+    assert measured["aw_block_bytes"] is not None
+    assert (
+        measured["aw_block_bytes"] <= 8192
+    ), f"Live {layout} aw:block is {measured['aw_block_bytes']} UTF-8 bytes (> 8,192 B)"
+
+    # Verify live block passes run_offline_checks with default 8,192-byte budget and
+    # 32,768-byte cutoff across W1-W10 (every non-W8 fixture; W8 intentionally omits plan-review.md).
+    for case_id in (
+        "W1",
+        "W2",
+        "W3_before_block",
+        "W3_after_block",
+        "W4",
+        "W5",
+        "W6",
+        "W7",
+        "W9",
+        "W10",
+    ):
+        fx = walktest_fixtures.materialize_fixture(
+            case_id,
+            tmp_path / f"live_gate_{layout}_{case_id}",
+            aw_block_text=live_block,
+            layout=layout,
+        )
+        report = walktest_scorer.run_offline_checks(
+            fx.workspace,
+            layout=layout,
+            rule_inventory_path=RULE_INVENTORY_PATH,
+        )
+        assert (
+            report.passed is True
+        ), f"Live {layout} block failed offline checks on {case_id}: {report.failures}"
+        assert report.aw_block_bytes is not None and report.aw_block_bytes <= 8192
+        assert report.local_rules_visible is True
+        assert report.broken_links == ()
+        assert report.missing_procedures == ()
+        assert set(report.task_family_coverage.keys()) == set(
+            walktest_scorer.R2_TASK_FAMILIES
+        )
+        for fam, info in report.task_family_coverage.items():
+            assert info["covered"] is True, f"{layout} {case_id} {fam}: {info}"
+            assert info["max_hops"] is None or info["max_hops"] <= 2
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("layout", ["aw", "legacy"])
+def test_fresh_install_live_8kib_block_resolves_all_relocated_links(
+    tmp_path: Path, layout: str
+) -> None:
+    """Freshly installed repository passes run_offline_checks under 8,192 B with zero dangling refs."""
+    repo = support.init_repo(tmp_path / f"fresh_8kib_{layout}")
+    if layout == "legacy":
+        wf_dir = repo / ".agents" / "workflows"
+        wf_dir.mkdir(parents=True)
+        (wf_dir / "index.md").write_text("# Workflows\n", encoding="utf-8")
+        support.git(repo, "add", ".")
+        support.git(repo, "commit", "-m", "seed legacy layout")
+
+    res = engine.install_into_repo(
+        repo,
+        support.SOURCE_WORKFLOWS,
+        dry_run=False,
+        backup=False,
+        prune=False,
+        yes=True,
+        no_color=True,
+        target_layout=layout,
+    )
+    assert not res.get("errors"), res
+
+    if layout == "aw":
+        cfg_path = repo / ".aw" / "config" / "project.json"
+        cfg_path.parent.mkdir(parents=True, exist_ok=True)
+        cfg_path.write_text(
+            json.dumps(
+                {
+                    "schema_version": 2,
+                    "preset": "private-target",
+                    "role": "target",
+                    "placements": {"records": "target-tracked"},
+                    "records_backend": "repository",
+                }
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+
+    report = walktest_scorer.run_offline_checks(
+        repo,
+        layout=layout,
+        rule_inventory_path=RULE_INVENTORY_PATH,
+        require_local_rules_visible=True,
+    )
+    assert report.aw_block_bytes is not None and report.aw_block_bytes <= 8192
+    assert report.broken_links == ()
+    for fam, info in report.task_family_coverage.items():
+        assert info["covered"] is True, f"Fresh {layout} missing {fam}: {info}"
+        assert info["missing_destinations"] == []
+        assert info["unreachable_destinations"] == []
+        assert info["max_hops"] is None or info["max_hops"] <= 2
+    if layout == "aw":
+        assert (
+            report.passed is True
+        ), f"Fresh install ({layout}) failed live offline checks: {report.failures}"
+        assert report.missing_procedures == ()
+    else:
+        # Pre-existing installer defect (backlog 74rox-hiv77): legacy install copies index.md
+        # with .aw/system/workflows/ table rows; verify zero aw:block link, budget, cutoff,
+        # or rule_inventory failures.
+        non_index_failures = [
+            f
+            for f in report.failures
+            if not (
+                f.code == "missing_procedure"
+                and str(f.path or "").startswith(".aw/system/workflows/")
+            )
+        ]
+        assert (
+            non_index_failures == []
+        ), f"Fresh install (legacy) had unexpected failures: {non_index_failures}"
+
+    dangles = doctor.probe_installed_doc_references(repo)
+    assert dangles == [], f"Unexpected dangling doc references ({layout}): {dangles}"
+
+
+@pytest.mark.core
+def test_representative_projects_stay_visible_under_32768_byte_codex_cutoff(
+    tmp_path: Path,
+) -> None:
+    """Both agent-workflows and synthetic VeraClavis keep local rules visible under 32,768 bytes."""
+    baseline = json.loads(BASELINE_CONTROL_PATH.read_text(encoding="utf-8"))
+    live_aw_block = engine.agents_managed_block(target_layout="aw").rstrip("\n")
+
+    # 1. Checked-out agent-workflows AGENTS.md (LF and CRLF).
+    repo_agents_raw = (REPO_ROOT / "AGENTS.md").read_bytes()
+    repo_measured = walktest_baseline.measure_instruction_bytes(repo_agents_raw)
+    assert repo_measured["status"] == "ok"
+    assert repo_measured["aw_block_bytes"] is not None
+    assert repo_measured["aw_block_bytes"] <= 8192
+
+    for eol_label, raw_bytes in (
+        ("lf", repo_agents_raw),
+        ("crlf", walktest_baseline.to_crlf_bytes(repo_agents_raw)),
+    ):
+        cutoff = walktest_baseline.measure_cutoff(raw_bytes, limit_bytes=32768)
+        assert (
+            cutoff["truncated"] is False
+        ), f"agent-workflows AGENTS.md ({eol_label}) truncated at 32,768 B: {cutoff}"
+        assert cutoff["omitted_bytes"] == 0
+        assert cutoff["first_omitted_project_heading"] is None
+        visible_text = raw_bytes[:32768].decode("utf-8", errors="replace")
+        assert "## Agent plans" in visible_text
+        assert "## Release gates (Blocks-Release)" in visible_text
+        assert "HOW TO RUN THE SUITE" in visible_text
+
+    # 2. Synthetic VeraClavis-equivalent profile from baseline_control.json (2,213 user bytes after block).
+    expected_user_bytes = int(
+        baseline["synthetic_profiles"]["rules_after_block"]["lf"][
+            "agents_md_measurements"
+        ]["user_bytes_outside_block"]
+    )
+    for eol_label, line_ending in (("lf", "\n"), ("crlf", "\r\n")):
+        res = walktest_baseline.build_synthetic_rules_after_block_repo(
+            tmp_path / f"veraclavis_{eol_label}",
+            aw_block=live_aw_block,
+            line_ending=line_ending,
+        )
+        meas = res["agents_md_measurements"]
+        cutoff = res["cutoff"]
+        if eol_label == "lf":
+            assert meas["user_bytes_outside_block"] == expected_user_bytes
+        assert meas["aw_block_bytes"] <= 8192 or eol_label == "crlf"
+        assert (
+            cutoff["truncated"] is False
+        ), f"Synthetic VeraClavis ({eol_label}) truncated at 32,768 B: {cutoff}"
+        assert cutoff["omitted_bytes"] == 0
+        assert cutoff["first_omitted_project_heading"] is None
+        visible_text = (
+            (tmp_path / f"veraclavis_{eol_label}" / "AGENTS.md")
+            .read_bytes()[:32768]
+            .decode("utf-8", errors="replace")
+        )
+        assert "## Repository test suites" in visible_text
+        assert "## Release preparation checklist" in visible_text
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("layout", ["aw", "legacy"])
+def test_live_8kib_gate_negative_regression_overweight_and_missing_procedure(
+    tmp_path: Path, layout: str
+) -> None:
+    """Reintroducing the frozen overweight block or deleting a procedure fails; restoring live output passes."""
+    overweight_block = walktest_fixtures.load_baseline_aw_block(
+        layout, baseline_path=BASELINE_CONTROL_PATH
+    )
+    assert len(overweight_block.encode("utf-8")) > 32768
+    live_block = engine.agents_managed_block(target_layout=layout).rstrip("\n")
+
+    # 1. Start from the live generator output (passes).
+    fx = walktest_fixtures.materialize_fixture(
+        "W3_after_block",
+        tmp_path / f"neg_reg_{layout}",
+        aw_block_text=live_block,
+        layout=layout,
+    )
+    agents_file = fx.workspace / "AGENTS.md"
+    before_bytes, after_bytes = _extract_outside_aw_block(agents_file.read_bytes())
+
+    rep_live_ok = walktest_scorer.run_offline_checks(
+        fx.workspace, layout=layout, rule_inventory_path=RULE_INVENTORY_PATH
+    )
+    assert rep_live_ok.passed is True, f"Live block failed: {rep_live_ok.failures}"
+
+    # 2. Reintroduce the frozen overweight baseline block -> must fail with actionable explanation.
+    agents_file.write_bytes(
+        before_bytes + overweight_block.encode("utf-8") + after_bytes
+    )
+    rep_overweight = walktest_scorer.run_offline_checks(
+        fx.workspace, layout=layout, rule_inventory_path=RULE_INVENTORY_PATH
+    )
+    assert rep_overweight.passed is False
+    overweight_codes = {f.code for f in rep_overweight.failures}
+    assert "aw_block_over_budget" in overweight_codes
+    assert "local_rules_truncated" in overweight_codes
+    assert all(f.message and f.remedy for f in rep_overweight.failures)
+
+    # 3. Restore the live generator output -> passes again.
+    agents_file.write_bytes(before_bytes + live_block.encode("utf-8") + after_bytes)
+    rep_restored = walktest_scorer.run_offline_checks(
+        fx.workspace, layout=layout, rule_inventory_path=RULE_INVENTORY_PATH
+    )
+    assert (
+        rep_restored.passed is True
+    ), f"Restored block failed: {rep_restored.failures}"
+
+    # 4. Delete a required procedure (release-review/09-release-execution.md) -> fails with actionable explanation.
+    p = walktest_fixtures.get_layout_paths(layout)
+    proc_path = (
+        fx.workspace / p.workflows_dir / "release-review" / "09-release-execution.md"
+    )
+    saved_proc = proc_path.read_bytes()
+    proc_path.unlink()
+    rep_missing_proc = walktest_scorer.run_offline_checks(
+        fx.workspace, layout=layout, rule_inventory_path=RULE_INVENTORY_PATH
+    )
+    assert rep_missing_proc.passed is False
+    assert any(
+        f.code
+        in ("broken_aw_block_link", "missing_procedure", "missing_rule_destination")
+        and "09-release-execution.md" in (f.path or "")
+        and f.message
+        and f.remedy
+        for f in rep_missing_proc.failures
+    )
+
+    # 5. Restore the procedure -> passes again.
+    proc_path.write_bytes(saved_proc)
+    rep_final = walktest_scorer.run_offline_checks(
+        fx.workspace, layout=layout, rule_inventory_path=RULE_INVENTORY_PATH
+    )
+    assert rep_final.passed is True, f"Restored procedure failed: {rep_final.failures}"
