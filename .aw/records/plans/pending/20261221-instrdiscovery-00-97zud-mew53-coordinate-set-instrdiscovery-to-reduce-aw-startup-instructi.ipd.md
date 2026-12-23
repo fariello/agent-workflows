@@ -1,6 +1,6 @@
 ---
 id: 97zud-mew53
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/97zud-mew53.jsonl; use `aw show 97zud-mew53`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set instrdiscovery to reduce AW startup instructions and validate fresh-agent discovery
@@ -9,19 +9,19 @@ status: to-review
 
 ## Goal
 
-Coordinate fourteen small, independently verifiable child Implementation Plan Documents (IPDs) in Set `instrdiscovery` to deliver backlog item `40web-nos22`: reduce the Agent Workflows (AW) startup managed block (`aw:block`) toward the 8 KiB (8,192 UTF-8 byte) target while keeping essential protections immediately visible and moving detailed procedures to shipped destinations, surface read-only instruction-truncation diagnostics in `aw doctor`, and establish a repeatable offline and live fresh-agent walk test to validate discovery and efficiency.
+Coordinate fourteen small, independently verifiable child Implementation Plan Documents (IPDs) in Set `instrdiscovery` to deliver backlog item `40web-nos22`. The Set reduces the Agent Workflows (AW) startup managed block (`aw:block`) toward the 8 KiB (8,192 UTF-8 byte) target while keeping essential protections immediately visible and moving detailed procedures to shipped destinations. It also surfaces read-only instruction-truncation diagnostics in `aw doctor` and establishes a repeatable offline and live fresh-agent walk test to validate discovery and efficiency.
 
 - Child `80hup-nib34` (Order 01) captures the repeatable startup baseline, traces generator and loading surfaces, and freezes the synthetic 32,768-byte cutoff control fixture.
 - Child `57wej-riz80` (Order 02) maps every mandatory obligation across `aw:pointer`, `aw:reporting`, shims, and runner prompts to its trigger, shipped destination, enforcement check, and 8 KiB budget.
-- Child `86qob-rep95` (Order 03) builds disposable W1-W10 walk-test fixtures with hidden ground truth, offline programmatic checks, and the six-measure trace scorer.
+- Child `86qob-rep95` (Order 03) builds disposable walk-test fixtures for cases W1 through W10 (backlog `40web-nos22` R5) with hidden ground truth, offline programmatic checks, and the six-measure trace scorer.
 - Child `99qoz-soc17` (Order 04) implements the opt-in fresh-agent live trial runner, validates it offline with doubles, and records maintainer-authorized live control trials.
 - Child `12ced-top60` (Order 05) implements the pure read-only eligible instruction-byte calculator for verified Codex precedence and unknown-cap host states.
-- Child `25ceq-cav71` (Order 06) integrates read-only instruction-truncation diagnostics and remedies into `aw doctor` and `check_engine.py` once fresh installs fit under 8 KiB.
-- Children `28nah-roh83` (Order 07), `86jey-zop17` (Order 08), `11juh-hev88` (Order 09), and `44zaw-pav94` (Order 10) progressively relocate detailed prose from `engine.agents_pointer_prose` to shipped workflow/template files, keep `AGENTS.md` and `.aw/system/managed-sections.json` synchronized at every step, and activate the live 8 KiB and 32,768-byte cutoff gates.
+- Child `25ceq-cav71` (Order 06) integrates read-only instruction-truncation diagnostics and remedies into `aw doctor` and `agent_workflows/check_engine.py` once fresh installs fit under 8 KiB.
+- Children `28nah-roh83` (Order 07), `86jey-zop17` (Order 08), `11juh-hev88` (Order 09), and `44zaw-pav94` (Order 10) progressively relocate detailed prose from `agent_workflows/engine.py::agents_pointer_prose` to shipped workflow and template files, keep `AGENTS.md` and `.aw/system/managed-sections.json` synchronized at every step, and activate the live 8 KiB and 32,768-byte cutoff gates.
 - Child `96goy-cit76` (Order 11) verifies fresh install, upgrade from the long baseline block, repeat idempotency, dry-run, local edits, opt-outs, native mirrors, uninstall, and shim/prompt non-bloat.
 - Child `60rub-foq30` (Order 12) verifies packaged wheel resolution independent of the development checkout and validates legacy, companion, and clean-delta install layouts.
 - Child `33qap-xaz73` (Order 13) extends the live walk-test runner for alternating paired control-versus-candidate comparisons and executes maintainer-authorized live comparison trials.
-- Child `98zin-fuy39` (Order 14) updates existing operator documentation (`docs/troubleshooting.md`, `docs/benchmark.md`, `docs/recovery.md`, `docs/README.md`), runs combined-HEAD validation, and publishes the reconciled A1-A9 acceptance record.
+- Child `98zin-fuy39` (Order 14) updates existing operator documentation (`docs/troubleshooting.md`, `docs/benchmark.md`, `docs/recovery.md`, and `docs/README.md`), runs combined-HEAD validation, and publishes the reconciled acceptance record covering criteria A1 through A9 (backlog `40web-nos22` Acceptance record).
 
 ```mermaid
 flowchart TD
@@ -94,32 +94,32 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-05 CONFIRM 12ced-top60 REACHED executed
   - Depends on: none
-  - Expected outcome: Child `12ced-top60` implements `agent_workflows/instruction_budget.py`, passes `tests/test_instruction_budget.py` across all R4 boundary, precedence, encoding, and config cases, and reaches `executed`.
+  - Expected outcome: Child `12ced-top60` implements `agent_workflows/instruction_budget.py`, passes `tests/test_instruction_budget.py` across all backlog `40web-nos22` R4 boundary, precedence, encoding, and config cases, and reaches `executed`.
   - Execution state: pending
 
 - [ ] E-06 CONFIRM 28nah-roh83 REACHED executed
   - Depends on: E-01, E-02, E-03
-  - Expected outcome: Child `28nah-roh83` shortens the status, navigation, comms, inbox, and prompt-authoring subsections in `engine.agents_pointer_prose`, completes their shipped destinations, regenerates `AGENTS.md` and `.aw/system/managed-sections.json`, verifies W1 reachability, and reaches `executed`.
+  - Expected outcome: Child `28nah-roh83` shortens the status, navigation, comms, inbox, and prompt-authoring subsections in `agent_workflows/engine.py::agents_pointer_prose`, completes their shipped destinations, regenerates `AGENTS.md` and `.aw/system/managed-sections.json`, verifies W1 reachability, and reaches `executed`.
   - Execution state: pending
 
 - [ ] E-07 CONFIRM 86jey-zop17 REACHED executed
   - Depends on: E-06
-  - Expected outcome: Child `86jey-zop17` relocates plan-authoring, backlog-graduation, attestation, and orchestrator-checklist prose into `ipd-lifecycle.md` and `templates/plans-README.md`, regenerates `AGENTS.md` and `.aw/system/managed-sections.json`, updates coverage and W2/W8/W10 tests, and reaches `executed`.
+  - Expected outcome: Child `86jey-zop17` relocates plan-authoring, backlog-graduation, attestation, and orchestrator-checklist prose into `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md` and `.aw/system/workflows/templates/plans-README.md`, regenerates `AGENTS.md` and `.aw/system/managed-sections.json`, updates `tests/test_authoring_coverage_guidance.py`, `tests/test_orchestrator_retirement.py`, and W2/W8/W10 checks in `tests/test_walktest_offline.py`, and reaches `executed`.
   - Execution state: pending
 
 - [ ] E-08 CONFIRM 11juh-hev88 REACHED executed
   - Depends on: E-07
-  - Expected outcome: Child `11juh-hev88` relocates runner guarantees, retirement refusals, shared-checkout recovery, and integration-lock rationale into `exec-set.md` and `ipd-lifecycle.md`, regenerates `AGENTS.md` and `.aw/system/managed-sections.json`, updates W4/W5 and coverage tests, and reaches `executed`.
+  - Expected outcome: Child `11juh-hev88` relocates runner guarantees, retirement refusals, shared-checkout recovery, and integration-lock rationale into `.aw/system/workflows/exec-set/exec-set.md` and `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`, regenerates `AGENTS.md` and `.aw/system/managed-sections.json`, updates `tests/test_authoring_coverage_guidance.py`, `tests/test_orchestrator_retirement.py`, and W4/W5 checks in `tests/test_walktest_offline.py`, and reaches `executed`.
   - Execution state: pending
 
 - [ ] E-09 CONFIRM 44zaw-pav94 REACHED executed
   - Depends on: E-08
-  - Expected outcome: Child `44zaw-pav94` deduplicates `askme` guidance, tightens remaining startup text in `engine.agents_pointer_prose`, regenerates `AGENTS.md` and `.aw/system/managed-sections.json`, updates `askme` and review-carveout delivery tests, activates the live 8 KiB and 32,768-byte cutoff gates in `tests/test_walktest_offline.py`, and reaches `executed`.
+  - Expected outcome: Child `44zaw-pav94` deduplicates `askme` guidance, tightens remaining startup text in `agent_workflows/engine.py::agents_pointer_prose`, regenerates `AGENTS.md` and `.aw/system/managed-sections.json`, updates `askme` and review-carveout delivery tests, activates the live 8 KiB and 32,768-byte cutoff gates in `tests/test_walktest_offline.py`, and reaches `executed`.
   - Execution state: pending
 
 - [ ] E-10 CONFIRM 25ceq-cav71 REACHED executed
   - Depends on: E-05, E-09
-  - Expected outcome: Child `25ceq-cav71` registers `doctor.instruction-truncation-risk` and `doctor.instruction-file-unreadable` in `check_engine.py`, integrates `probe_instruction_budget` into `doctor.py` with human/JSON/`--agent` parity, passes `tests/test_doctor_instruction_budget.py`, and reaches `executed`.
+  - Expected outcome: Child `25ceq-cav71` registers `doctor.instruction-truncation-risk` and `doctor.instruction-file-unreadable` in `agent_workflows/check_engine.py`, integrates `agent_workflows/doctor.py::probe_instruction_budget` (proposed) into `agent_workflows/doctor.py` with human/JSON/`--agent` parity, passes `tests/test_doctor_instruction_budget.py`, and reaches `executed`.
   - Execution state: pending
 
 - [ ] E-11 CONFIRM 96goy-cit76 REACHED executed
@@ -129,7 +129,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-12 CONFIRM 60rub-foq30 REACHED executed
   - Depends on: E-09
-  - Expected outcome: Child `60rub-foq30` passes `tests/test_instrdiscovery_packaging_layouts.py` verifying packaged wheel resolution independent of the dev checkout and legacy, companion, and clean-delta install modes, and reaches `executed`.
+  - Expected outcome: Child `60rub-foq30` passes `tests/test_instrdiscovery_packaging_layouts.py` verifying packaged wheel resolution independent of the development checkout and legacy, companion, and clean-delta install modes, and reaches `executed`.
   - Execution state: pending
 
 - [ ] E-13 CONFIRM 33qap-xaz73 REACHED executed
@@ -139,7 +139,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-14 CONFIRM 98zin-fuy39 REACHED executed
   - Depends on: E-10, E-11, E-12, E-13
-  - Expected outcome: Child `98zin-fuy39` updates `docs/troubleshooting.md`, `docs/benchmark.md`, `docs/recovery.md`, and `docs/README.md`, runs combined-HEAD validation (`mypy`, bare `pytest`, `make test-all`, `aw check`, `aw doctor --json`, `aw sanitize --agent`, `docs_check`), publishes `tests/fixtures/instrdiscovery/acceptance_record.md` reconciling A1-A9, and reaches `executed`.
+  - Expected outcome: Child `98zin-fuy39` updates `docs/troubleshooting.md`, `docs/benchmark.md`, `docs/recovery.md`, and `docs/README.md`, runs combined-HEAD validation (`mypy`, bare `pytest`, `make test-all`, `aw check`, `aw doctor --json`, `aw sanitize --agent`, and `agent_workflows/docs_check.py::check_docs_dir`), publishes `tests/fixtures/instrdiscovery/acceptance_record.md` reconciling A1-A9, and reaches `executed`.
   - Execution state: pending
 
 ## Child IPDs, sequence, and dependencies
@@ -163,39 +163,39 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Completion criteria (the whole Set is done only when)
 
-- A1 baseline, historical 32,768-byte cutoff reproduction, generator/surface trace, and frozen synthetic control fixtures are captured and verified. Owner: `80hup-nib34`.
-- Every mandatory rule across `aw:pointer`, `aw:reporting`, shims, and runner prompts is inventoried, deduplicated, mapped to a shipped destination, and budgeted to at most 8,192 UTF-8 bytes. Owner: `57wej-riz80`.
-- Repeatable disposable W1-W10 walk-test fixtures with hidden ground truth, offline programmatic checks, and the six-measure trace scorer detect both known-good and deliberately broken examples in the routine offline suite (A6). Owner: `86qob-rep95`.
-- The opt-in fresh-agent live trial runner is validated offline with doubles and executes maintainer-authorized live control baseline trials with explicit host coverage gaps and retained attempts (A7 baseline). Owner: `99qoz-soc17`.
-- The read-only eligible instruction-byte calculator handles Codex precedence, overrides, fallbacks, boundary/multibyte/CRLF cases, and verified/estimated/disabled/unknown host states (A5 engine). Owner: `12ced-top60`.
-- `aw doctor` surfaces `doctor.instruction-truncation-risk` and `doctor.instruction-file-unreadable` with human, `--json`, and `--agent` parity, actionable remedies, zero private-prose leaks, and non-failing behavior for unknown/disabled host caps (A5 CLI). Owner: `25ceq-cav71`.
-- Status, navigation, comms, inbox, and prompt-authoring prose is shortened in `engine.agents_pointer_prose` with complete shipped destinations and verified W1 reachability (A2/A3 family 1). Owner: `28nah-roh83`.
-- Plan-authoring, backlog-graduation, attestation, and orchestrator-checklist prose is relocated to `ipd-lifecycle.md` and `templates/plans-README.md` with preserved triggers and updated coverage tests (A2/A3 family 2). Owner: `86jey-zop17`.
-- Runner guarantees, retirement refusals, shared-checkout recovery, and integration-lock rationale are relocated to `exec-set.md` and `ipd-lifecycle.md` with immediately visible concurrency protections and updated W4/W5 tests (A2/A3 family 3). Owner: `11juh-hev88`.
-- Duplicate `askme` guidance is consolidated, remaining startup contract text is tightened, delivery tests are updated, and the complete `aw:block` passes the 8 KiB target (or documents an essential A2 exception) while keeping both representative projects' local rules visible under 32,768 bytes (A2/A3 final). Owner: `44zaw-pav94`.
-- Fresh install, upgrade from the long baseline block, repeat idempotency, dry-run, local edits, missing sections, prior opt-outs, native mirrors, uninstall, and shim/prompt non-bloat pass behavioral tests (A4 lifecycle). Owner: `96goy-cit76`.
-- Packaged wheel resource resolution (independent of the development checkout) and legacy, companion, and clean-delta install layouts pass behavioral verification (A4 packaging/layouts). Owner: `60rub-foq30`.
-- Alternating paired live candidate-versus-control trials confirm correctness, discovery timing, authorization boundaries, and measured effort deltas across authorized hosts with all limitations preserved (A7 comparison). Owner: `33qap-xaz73`.
-- Operator documentation (diagnosis, reproduction, remedies, limitations, walk-test reruns, rollback procedure), combined-HEAD full validation (`mypy`, bare `pytest`, `make test-all`, `aw check`, `aw doctor`, `aw sanitize`, `docs_check`), and the reconciled A1-A9 acceptance record are complete (A8, A9). Owner: `98zin-fuy39`.
+- Child `80hup-nib34` captures and verifies the A1 baseline, historical 32,768-byte cutoff reproduction, generator/surface trace, and frozen synthetic control fixtures. Owner: `80hup-nib34`.
+- Child `57wej-riz80` inventories and deduplicates every mandatory rule across `aw:pointer`, `aw:reporting`, shims, and runner prompts, maps each to a shipped destination, and budgets `aw:block` to at most 8,192 UTF-8 bytes. Owner: `57wej-riz80`.
+- Child `86qob-rep95` delivers repeatable disposable W1-W10 walk-test fixtures with hidden ground truth, offline programmatic checks, and the six-measure trace scorer that detect both known-good and deliberately broken examples in the routine offline suite (A6). Owner: `86qob-rep95`.
+- Child `99qoz-soc17` validates the opt-in fresh-agent live trial runner offline with doubles and executes maintainer-authorized live control baseline trials with explicit host coverage gaps and retained attempts (A7 baseline). Owner: `99qoz-soc17`.
+- Child `12ced-top60` delivers the read-only eligible instruction-byte calculator handling Codex precedence, overrides, fallbacks, boundary/multibyte/CRLF cases, and verified/estimated/disabled/unknown host states (A5 engine). Owner: `12ced-top60`.
+- Child `25ceq-cav71` surfaces `doctor.instruction-truncation-risk` and `doctor.instruction-file-unreadable` in `aw doctor` with human, `--json`, and `--agent` parity, actionable remedies, zero private-prose leaks, and non-failing behavior for unknown/disabled host caps (A5 CLI). Owner: `25ceq-cav71`.
+- Child `28nah-roh83` shortens status, navigation, comms, inbox, and prompt-authoring prose in `agent_workflows/engine.py::agents_pointer_prose` with complete shipped destinations and verified W1 reachability (A2/A3 family 1). Owner: `28nah-roh83`.
+- Child `86jey-zop17` relocates plan-authoring, backlog-graduation, attestation, and orchestrator-checklist prose to `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md` and `.aw/system/workflows/templates/plans-README.md` with preserved triggers and updated coverage, retirement, and walk-test suites (A2/A3 family 2). Owner: `86jey-zop17`.
+- Child `11juh-hev88` relocates runner guarantees, retirement refusals, shared-checkout recovery, and integration-lock rationale to `.aw/system/workflows/exec-set/exec-set.md` and `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md` with immediately visible concurrency protections and updated coverage, retirement, and W4/W5 tests (A2/A3 family 3). Owner: `11juh-hev88`.
+- Child `44zaw-pav94` consolidates duplicate `askme` guidance, tightens remaining startup contract text, updates delivery tests, and confirms the complete `aw:block` meets the 8 KiB target (or documents an essential A2 exception) while keeping both representative projects' local rules visible under 32,768 bytes (A2/A3 final). Owner: `44zaw-pav94`.
+- Child `96goy-cit76` verifies fresh install, upgrade from the long baseline block, repeat idempotency, dry-run, local edits, missing sections, prior opt-outs, native mirrors, uninstall, and shim/prompt non-bloat with behavioral tests (A4 lifecycle). Owner: `96goy-cit76`.
+- Child `60rub-foq30` verifies packaged wheel resource resolution independent of the development checkout and validates legacy, companion, and clean-delta install layouts (A4 packaging/layouts). Owner: `60rub-foq30`.
+- Child `33qap-xaz73` runs alternating paired live candidate-versus-control trials confirming correctness, discovery timing, authorization boundaries, and measured effort deltas across authorized hosts with all limitations preserved (A7 comparison). Owner: `33qap-xaz73`.
+- Child `98zin-fuy39` updates operator documentation (diagnosis, reproduction, remedies, limitations, walk-test reruns, and rollback procedure), executes combined-HEAD full validation (`mypy`, bare `pytest`, `make test-all`, `aw check`, `aw doctor --json`, `aw sanitize --agent`, and `agent_workflows/docs_check.py::check_docs_dir`), and publishes the reconciled A1-A9 acceptance record (A8, A9). Owner: `98zin-fuy39`.
 
 ## Cross-IPD validation
 
 - Child `57wej-riz80` validates its rule inventory against the frozen baseline snapshot produced by child `80hup-nib34`. Owner: `57wej-riz80`.
 - Child `86qob-rep95` validates W1-W10 fixtures and offline checks against the frozen baseline from `80hup-nib34` and the rule inventory from `57wej-riz80`. Owner: `86qob-rep95`.
 - Child `99qoz-soc17` validates live-control trial isolation against `80hup-nib34`'s frozen baseline and `86qob-rep95`'s fixture/scorer modules. Owner: `99qoz-soc17`.
-- Children `28nah-roh83`, `86jey-zop17`, `11juh-hev88`, and `44zaw-pav94` serialize edits to `engine.py`, `AGENTS.md`, and `.aw/system/managed-sections.json`, verifying `tests/test_agents_section_records.py` and `tests/test_walktest_offline.py` stay green at every step. Owner: `28nah-roh83`, `86jey-zop17`, `11juh-hev88`, `44zaw-pav94`.
+- Children `28nah-roh83`, `86jey-zop17`, `11juh-hev88`, and `44zaw-pav94` serialize edits to `agent_workflows/engine.py`, `AGENTS.md`, and `.aw/system/managed-sections.json`, verifying `tests/test_agents_section_records.py` and `tests/test_walktest_offline.py` stay green at every step. Owner: `28nah-roh83`, `86jey-zop17`, `11juh-hev88`, `44zaw-pav94`.
 - Child `25ceq-cav71` integrates `12ced-top60`'s byte calculator into `aw doctor` after `44zaw-pav94` brings fresh installs under 8 KiB, verifying `tests/test_doctor.py` and `tests/test_companion_doctor_and_carriers.py` stay clean. Owner: `25ceq-cav71`.
 - Child `96goy-cit76` upgrades from `80hup-nib34`'s frozen long baseline to `44zaw-pav94`'s compact block and verifies ownership, opt-outs, and non-bloat. Owner: `96goy-cit76`.
 - Child `60rub-foq30` verifies all destinations relocated by `28nah-roh83`, `86jey-zop17`, `11juh-hev88`, and `44zaw-pav94` resolve from the built wheel across legacy, companion, and clean-delta layouts. Owner: `60rub-foq30`.
 - Child `33qap-xaz73` pairs `99qoz-soc17`'s live control harness with `44zaw-pav94`/`96goy-cit76`/`60rub-foq30`'s verified candidate across authorized hosts. Owner: `33qap-xaz73`.
-- Child `98zin-fuy39` executes whole-Set validation on the combined revision (`mypy`, bare `pytest`, `make test-all`, `aw check`, `aw doctor --json`, `aw sanitize --agent`, `docs_check`) and reconciles every row A1 through A9 into `tests/fixtures/instrdiscovery/acceptance_record.md`. Owner: `98zin-fuy39`.
+- Child `98zin-fuy39` executes whole-Set validation on the combined revision (`mypy`, bare `pytest`, `make test-all`, `aw check`, `aw doctor --json`, `aw sanitize --agent`, and `agent_workflows/docs_check.py::check_docs_dir`) and reconciles every row A1 through A9 into `tests/fixtures/instrdiscovery/acceptance_record.md`. Owner: `98zin-fuy39`.
 
 ## Deferred / out of scope (with reason)
 
 - Introducing a second workflow framework, mandatory per-directory context files, new required reading fields across all IPDs, or a universal token ceiling is explicitly excluded by backlog `40web-nos22` Scope boundaries.
-  - Carrier: 40web-nos22
+  - Carrier-Declined: Deliberate non-goal in backlog `40web-nos22` (Scope boundaries); permanently excluded rather than deferred work.
 - Silently modifying any user's host configuration or raising host instruction limits is prohibited by backlog `40web-nos22` R4 and Scope boundaries.
-  - Carrier: 40web-nos22
+  - Carrier-Declined: Deliberate prohibition in backlog `40web-nos22` (R4 and Scope boundaries); silently modifying host configuration or limits is forbidden rather than deferred work.
 
 ## Scope check
 
@@ -204,11 +204,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Required tests / validation
 
-- This orchestrator runs no tests directly. Each child runs its targeted tests, `mypy`, bare `pytest`, and `aw check` (`80hup-nib34`, `57wej-riz80`, `86qob-rep95`, `99qoz-soc17`, `12ced-top60`, `25ceq-cav71`, `28nah-roh83`, `86jey-zop17`, `11juh-hev88`, `44zaw-pav94`, `96goy-cit76`, `60rub-foq30`, `33qap-xaz73`), and child `98zin-fuy39` executes the full combined-HEAD validation suite (`python3 -m mypy agent_workflows`, bare `python3 -m pytest`, `make test-all`, `aw check`, `aw doctor --json`, `aw sanitize --agent`, and `docs_check`) and publishes the reconciled A1-A9 acceptance record. Owner: `80hup-nib34`, `57wej-riz80`, `86qob-rep95`, `99qoz-soc17`, `12ced-top60`, `25ceq-cav71`, `28nah-roh83`, `86jey-zop17`, `11juh-hev88`, `44zaw-pav94`, `96goy-cit76`, `60rub-foq30`, `33qap-xaz73`, `98zin-fuy39`.
+- This orchestrator runs no tests directly. Each upstream child runs its targeted tests, bare `python3 -m pytest`, and `aw check` (with `python3 -m mypy agent_workflows` on children touching Python modules or type-check gates: `80hup-nib34`, `86qob-rep95`, `99qoz-soc17`, `12ced-top60`, `25ceq-cav71`, `28nah-roh83`, `86jey-zop17`, `11juh-hev88`, `44zaw-pav94`, `96goy-cit76`, `60rub-foq30`, and `33qap-xaz73`; fixture-only child `57wej-riz80` runs its targeted test, `aw sanitize --agent`, bare `python3 -m pytest`, and `aw check`). Child `98zin-fuy39` executes the full combined-HEAD validation suite (`python3 -m mypy agent_workflows`, bare `python3 -m pytest`, `make test-all`, `aw check`, `aw doctor --json`, `aw sanitize --agent`, and `agent_workflows/docs_check.py::check_docs_dir`) and publishes the reconciled A1-A9 acceptance record. Owner: `80hup-nib34`, `57wej-riz80`, `86qob-rep95`, `99qoz-soc17`, `12ced-top60`, `25ceq-cav71`, `28nah-roh83`, `86jey-zop17`, `11juh-hev88`, `44zaw-pav94`, `96goy-cit76`, `60rub-foq30`, `33qap-xaz73`, `98zin-fuy39`.
 
 ## Open questions
 
-None open on this orchestrator. Resolved live-trial pilot parameters are recorded on their owning children: child `99qoz-soc17` (Order 04 `OQ-01`) and child `33qap-xaz73` (Order 13 `OQ-01`) record the host priority, W1-W10 task matrix, 3-trial/3-pair pilot count, 300-second timeout, and explicit `unavailable`-cell preservation derived from backlog `40web-nos22` R5 and `aw host capabilities`, with explicit human IPD approval gating execution of live CLI runs.
+None open on this orchestrator. Child `99qoz-soc17` (Order 04 `OQ-01`) and child `33qap-xaz73` (Order 13 `OQ-01`) record the resolved live-trial pilot parameters derived from backlog `40web-nos22` R5 and `aw host capabilities`: host priority, the W1-W10 task matrix, the 3-trial/3-pair pilot count, the 300-second timeout, and explicit `unavailable`-cell preservation. Explicit human IPD approval gates execution of live host CLI runs on those children.
 
 ## Validation and cross-check (verify before reporting the Set complete)
 
@@ -289,4 +289,11 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-This orchestrator coordinates Set `instrdiscovery` (`80hup-nib34`, `57wej-riz80`, `86qob-rep95`, `99qoz-soc17`, `12ced-top60`, `25ceq-cav71`, `28nah-roh83`, `86jey-zop17`, `11juh-hev88`, `44zaw-pav94`, `96goy-cit76`, `60rub-foq30`, `33qap-xaz73`, `98zin-fuy39`). It executes no code directly and retires via `ipd_lifecycle.retire_orchestrator` once all fourteen child plans reach terminal status.
+Human review and explicit approval (`aw ipd set approved 97zud-mew53 --by-human --message ...`) are required before execution.
+
+Execution contract:
+1. Open questions: none open on this orchestrator. Live-trial pilot defaults are recorded on child `99qoz-soc17` (Order 04 `OQ-01`) and child `33qap-xaz73` (Order 13 `OQ-01`), where explicit human approval gates live host CLI execution.
+2. Scope fence: this orchestrator owns coordination only and modifies no production code, tests, workflows, or documentation directly. Its sole declared `scope_paths` entry (inspect with `aw show 97zud-mew53`) is `.aw/records/plans/pending/20261221-instrdiscovery-00-97zud-mew53-coordinate-set-instrdiscovery-to-reduce-aw-startup-instructi.ipd.md`; all implementation work belongs to children `80hup-nib34`, `57wej-riz80`, `86qob-rep95`, `99qoz-soc17`, `12ced-top60`, `25ceq-cav71`, `28nah-roh83`, `86jey-zop17`, `11juh-hev88`, `44zaw-pav94`, `96goy-cit76`, `60rub-foq30`, `33qap-xaz73`, and `98zin-fuy39`. Do not expand scope casually; if manual finalization genuinely requires editing a file outside the fence, make the edit and justify it with `--scope-reason` at finalize, and acknowledge any unmodified declared path with `--scope-ack`.
+3. Honesty rule: you must paste actual observed `aw show <child-id6>` outputs when verifying `V-01` through `V-14` manually; never claim checks passed without running them or mark a child executed without on-disk terminal status under `.aw/records/plans/executed/`.
+4. Commit and push: commit any manual plan or metadata updates strictly through `aw commit 97zud-mew53 -- <paths>` (or `agent_workflows/ipd_lifecycle.py::retire_orchestrator`); never run `git add -A`, bare `git add`, or `git commit -a`, and never push without explicit human instruction.
+5. Lifecycle transition on completion: retirement to `executed` is required once all fourteen children reach terminal status on disk. When running under a managed runner (`AW_EXECUTION_ROLE=worker` or an automated Set run), the runner retires `97zud-mew53` automatically via `agent_workflows/ipd_lifecycle.py::retire_orchestrator` without spending an agent turn, and a worker must not call `aw ipd finalize` or `retire_orchestrator`; in a standalone session outside a runner, run `aw ipd finalize 97zud-mew53 --actor <agent/model> --message "<summary>" --apply` (or `agent_workflows/ipd_lifecycle.py::retire_orchestrator`), and never hand-run `git mv` to `executed/`.
