@@ -25,7 +25,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Relocate detailed plan and graduation rules into shipped destinations
 
-- [ ] E-01 Move detailed plan-authoring, backlog-graduation, attestation, orchestrator-ownership, and specification-amendment obligations into `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md` and `.aw/system/workflows/templates/plans-README.md`.
+- [x] E-01 Move detailed plan-authoring, backlog-graduation, attestation, orchestrator-ownership, and specification-amendment obligations into `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md` and `.aw/system/workflows/templates/plans-README.md`.
   1. Consult `tests/fixtures/instrdiscovery/rule_inventory.json` (Order 02 `57wej-riz80`) for every obligation owned by `86jey-zop17` from `Acting on a backlog item (graduate / implement / execute)` (1,642 bytes) and `Authoring and executing IPDs` (5,765 bytes in `aw` layout, 5,754 bytes in `legacy` layout).
   2. In `.aw/system/workflows/templates/plans-README.md` (installed verbatim to `.aw/records/plans/README.md` in `aw` targets and `.agents/plans/README.md` in `legacy` targets; keep target-neutral with zero AW-only tokens and zero em/en dashes), add complete, authoritative coverage of:
      - (a) The five-step backlog graduation contract: spec approval attestation (`aw specs set <path> --status approved --by-human --message ...`), review-ready `to-review` plans with `E-*`/`V-*` bijection and concrete `V-*` evidence, `--from-backlog` / `--blocks-release` provenance inheritance, resolving blocking open questions from repository evidence, and setting `graduated` (never `done`) only once every plan is `to-review` or later, lints, and, for an orchestrator, passes `aw ipd coverage <id6>` (`aw backlog set graduated` refuses otherwise).
@@ -37,11 +37,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - (c) The completion gate requiring `aw ipd lint --phase pre-transition` conformance and pasted validation evidence before claiming done or moving a plan to `executed/`.
   - Depends on: none
   - Expected outcome: Both `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md` and `.aw/system/workflows/templates/plans-README.md` carry every relocated obligation cleanly in both `aw` and `legacy` installs with zero em/en dashes, zero AW-only tokens, and zero loss of obligation strength.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Shorten plan/backlog subsections in engine.py and regenerate AGENTS.md
 
-- [ ] E-02 Replace the verbose `Acting on a backlog item` and `Authoring and executing IPDs` prose in `agent_workflows/engine.py::agents_pointer_prose` with concise triggers and hard prohibitions, then run `python3 -m tools.regen_agents_block`.
+- [x] E-02 Replace the verbose `Acting on a backlog item` and `Authoring and executing IPDs` prose in `agent_workflows/engine.py::agents_pointer_prose` with concise triggers and hard prohibitions, then run `python3 -m tools.regen_agents_block`.
   1. Retain immediately visible prohibitions and positive commands in `agents_pointer_prose` (replacing 7,407 baseline bytes in `aw` layout and 7,396 baseline bytes in `legacy` layout; re-derived from `baseline_control.json`):
      - (a) Backlog graduation and plan authoring: when graduating a backlog item or authoring plans and specs, use `aw ipd scaffold --from-backlog <id6>`, write review-ready `to-review` plans with `aw ipd sync` and `aw ipd lint`, run `aw ipd coverage <id6>` on orchestrators, set `graduated` (not `done`) only once every plan is `to-review` or later and passes lint and coverage, and read `{plans_dir}/README.md` before drafting.
      - (b) Plan execution, attestation, and spec edits: before executing or transitioning a plan, follow `{workflows_dir}/ipd-lifecycle/ipd-lifecycle.md`; never forge `readiness`, human `approval`, `Observed evidence`, or `Execution state: performed`; put all Set work in child plans; declare any `.spec.md` edits in `Scope-Paths`.
@@ -49,18 +49,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. Run `python3 -m tools.regen_agents_block` to update `AGENTS.md` and `.aw/system/managed-sections.json` in the same change so `tests/test_agents_section_records.py::test_live_agents_md_section_records_are_current` passes.
   - Depends on: E-01
   - Expected outcome: `engine.agents_pointer_prose("aw")` shrinks by at least 6,000 UTF-8 bytes across these two subsections (with equivalent >= 6,000-byte reduction in `legacy` layout) while keeping every approval, attestation, graduation, and orchestrator trigger visible in `AGENTS.md`, and `AGENTS.md` and `.aw/system/managed-sections.json` are synchronized.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Update delivery tests and verify W2, W8, and W10 offline reachability
 
-- [ ] E-03 Update `tests/test_authoring_coverage_guidance.py`, `tests/test_orchestrator_retirement.py`, and `tests/test_walktest_offline.py` to verify both the compact entry triggers and the relocated authoritative rules across both layouts.
+- [x] E-03 Update `tests/test_authoring_coverage_guidance.py`, `tests/test_orchestrator_retirement.py`, and `tests/test_walktest_offline.py` to verify both the compact entry triggers and the relocated authoritative rules across both layouts.
   1. In `tests/test_authoring_coverage_guidance.py`, update `AgentsPointerProseGuidanceTests.test_agents_pointer_prose_contains_coverage_guidance` and `FreshInstallManagedBlockTests.test_fresh_install_writes_agents_md_with_precondition` so they assert: (a) the concise `aw ipd coverage <id6>` and `graduated` trigger remains in `engine.agents_pointer_prose` and installed `AGENTS.md` for both `aw` and `legacy` layouts (and `"The verdict is CACHED"` remains absent), and (b) the full graduation precondition is present in installed `plans/README.md` (keeping the runner-subsection `"may RETIRE"` and `"The refusal QUOTES each uncovered passage."` assertions intact until Order 09 `11juh-hev88` relocates them).
   2. In `tests/test_orchestrator_retirement.py`, update `RetirementDocumentationMatchesCodeTests.test_agents_pointer_prose_documents_terminal_child_retirement_for_both_layouts` and `RetirementDocumentationMatchesCodeTests.test_fresh_install_writes_terminal_child_retirement_guidance` so the relocated `"AN ORCHESTRATOR HOLDS ORCHESTRATION, NOT WORK OF ITS OWN"` paragraph and its `"the runner RETIRES an orchestrator once every child has reached a terminal status (\`executed\`, \`superseded\`, or \`not-executed\`)"` clause are asserted against installed `plans/README.md` (with zero em/en dashes and zero stale `executed`-only wording), while preserving the two runner-subsection assertions (`WHAT THE RUNNER DOES FOR YOU` and `WHAT RETIREMENT DELIBERATELY REFUSES`) on `agents_pointer_prose` until Order 09 (`11juh-hev88`) relocates them.
   3. In `tests/test_walktest_offline.py`, add behavioral live-generator assertions (`GUIDING_PRINCIPLES.md#16. Test outcomes and behavior, never code structure or text`) confirming W2 (plan review trigger and role boundary), W8 (broken procedure detection), and W10 (backlog-to-plan trigger and link to `plans/README.md` and `ipd-lifecycle.md`) resolve cleanly in both `aw` and `legacy` layouts. Mark fast tests `@pytest.mark.core` and keep every new test case under 2.0 seconds (`0 unlisted slow tests`).
   4. Run `tests/test_authoring_coverage_guidance.py`, `tests/test_orchestrator_retirement.py`, `tests/test_walktest_offline.py`, `tests/test_agents_section_records.py`, `tests/test_agents_block_target_neutral.py` (marked `@pytest.mark.slow`, run explicitly with `-o addopts=""`), `tests/test_records_readme_pointers.py`, `python3 -m mypy agent_workflows`, bare `python3 -m pytest`, `aw check`, and `aw doctor --json`.
   - Depends on: E-02
   - Expected outcome: Every updated test suite (with 0 unlisted slow tests in `tests/test_walktest_offline.py`), `mypy`, bare `pytest`, `aw check`, and `aw doctor --json` (zero `doctor.dangling-doc-reference` findings) pass with zero regressions and measured byte savings recorded.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -115,20 +115,100 @@ None open. Relocated obligations and destinations are specified in `tests/fixtur
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff --stat` and key relocated sections in `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md` and `.aw/system/workflows/templates/plans-README.md` confirming every `86jey-zop17` rule from `rule_inventory.json` (including terminal-child retirement wording) is preserved with zero em/en dashes and zero AW-only tokens.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ git diff --stat
+     .aw/system/managed-sections.json                   |   2 +-
+     .../workflows/ipd-lifecycle/ipd-lifecycle.md       |  31 +++
+     .aw/system/workflows/templates/plans-README.md     |  69 ++++-
+     AGENTS.md                                          |  12 +-
+     agent_workflows/engine.py                          |  96 +------
+     tests/test_authoring_coverage_guidance.py          |  72 ++++-
+     tests/test_orchestrator_retirement.py              |  85 +++++-
+     tests/test_walktest_offline.py                     | 304 +++++++++++++++++++++
+     8 files changed, 550 insertions(+), 121 deletions(-)
 
-- [ ] V-02 validates E-02
+    Dash and AW-only token audit:
+      .aw/system/workflows/templates/plans-README.md: em=0 en=0 aw_only=[]
+      .aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md: em=0 en=0 aw_only=[]
+    ```
+    - `.aw/system/workflows/templates/plans-README.md` (and registered prior revision hash `276b653078a81421d94f066d5d625684f7662ba74aa74026660777f1421badfd` in `agent_workflows/engine.py::RETIRED_SCAFFOLD_README_HASHES["plans"]` so upgrades overwrite prior shipped copies cleanly):
+      - `## Acting on a backlog item (graduate, implement, or execute)` (RULE-17, RULE-18): five-step one-pass graduation contract covering spec approval attestation (`aw specs set <path> --status approved --by-human --message ...`), review-ready `to-review` plans with `E-*`/`V-*` bijection and concrete `V-*` evidence, `--from-backlog` / `--blocks-release` provenance inheritance, evidence-first open-question resolution, and setting `graduated` (NOT `done`) `"only once every plan you wrote is \`to-review\` or later, lints, and, for an orchestrator, passes \`aw ipd coverage <id6>\`: \`aw backlog set graduated\` refuses otherwise."`
+      - `## Orchestrator plans (orchestration checklist and retirement)` (RULE-41): `"AN ORCHESTRATOR HOLDS ORCHESTRATION, NOT WORK OF ITS OWN."`, `CONFIRM <child-id6> REACHED <status>` rows, no childless work on parent, `"the runner RETIRES an orchestrator once every child has reached a terminal status (\`executed\`, \`superseded\`, or \`not-executed\`)"` (skipping pre-transition E/V checkpoint; `executed:` edges still require `executed`), add a child plan rather than deleting parent checklist rows, and `aw ipd coverage <id6>` gate.
+      - `## Amending specifications in a plan` (RULE-42): `"A PLAN MAY AMEND A SPEC, AND MUST DECLARE IT."`, declare every `.spec.md` file in `Scope-Paths` (announced pre-run, reconciled at finalize, and reported at run end by both `aw oc run` and `aw agy run`), and explain why in `## Spec / documentation sync`.
+    - `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`:
+      - `## Authoring tools and anti-forgery attestation contract` (RULE-39, RULE-40): tool-owned authoring (`aw ipd scaffold`, `aw ipd sync`, `aw ipd lint`), `"NEVER WRITE ANOTHER ROLE'S ATTESTATION."`, never write `readiness` by hand (only `/aw-plan-review` via `aw meta log-review`), never hand-edit `.aw/records/meta/<id6>.jsonl` (repair drift only via `aw meta repair <id6>`), and never forge human approval (`aw ipd set approved <id6> --by-human`), `V-*` `Observed evidence`, or `Execution state: performed`.
+      - `## Checkpoint 2: pre-transition gate` (RULE-39): explicit completion gate requiring `aw ipd lint --phase pre-transition` conformance and pasted concrete validation evidence before claiming done or moving a plan to `executed/`.
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste before/after UTF-8 byte counts of `engine.agents_managed_block("aw")`, `engine.agents_pointer_prose("aw")`, `engine.agents_managed_block("legacy")`, and `engine.agents_pointer_prose("legacy")` confirming >= 6,000 bytes removed in both layouts, plus `python3 -m tools.regen_agents_block --check` exit 0.
   - Observed evidence:
-  - Result: pending
+    ```text
+    === BEFORE (HEAD 8bc733c06) ===
+    aw:
+      engine.agents_pointer_prose("aw"): 28616 bytes
+      engine.agents_managed_block("aw") (no trailing NL): 31177 bytes
+      Acting on a backlog item (1642 B) + Authoring and executing IPDs (5765 B): 7407 bytes
+    legacy:
+      engine.agents_pointer_prose("legacy"): 28421 bytes
+      engine.agents_managed_block("legacy") (no trailing NL): 30982 bytes
+      Acting on a backlog item (1642 B) + Authoring and executing IPDs (5754 B): 7396 bytes
 
-- [ ] V-03 validates E-03
+    === AFTER ===
+    aw:
+      engine.agents_pointer_prose("aw"): 21876 bytes (removed 6740 B; >= 6000 required)
+      engine.agents_managed_block("aw") (no trailing NL): 24437 bytes (removed 6740 B)
+      Acting on a backlog item (355 B) + Authoring and executing IPDs (312 B): 667 bytes
+    legacy:
+      engine.agents_pointer_prose("legacy"): 21685 bytes (removed 6736 B; >= 6000 required)
+      engine.agents_managed_block("legacy") (no trailing NL): 24246 bytes (removed 6736 B)
+      Acting on a backlog item (351 B) + Authoring and executing IPDs (309 B): 660 bytes
+
+    $ python3 -m tools.regen_agents_block --check
+    Up to date: AGENTS.md managed block and section records.
+    (exit 0)
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste passing output of `python3 -m pytest -o addopts="" tests/test_authoring_coverage_guidance.py tests/test_orchestrator_retirement.py tests/test_walktest_offline.py tests/test_agents_section_records.py tests/test_agents_block_target_neutral.py tests/test_records_readme_pointers.py -v` (confirming 0 unlisted slow tests in `tests/test_walktest_offline.py`), `python3 -m mypy agent_workflows`, bare `python3 -m pytest` summary line, `aw check` exit code 0, and `aw doctor --json` confirming zero `doctor.dangling-doc-reference` findings.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_authoring_coverage_guidance.py tests/test_orchestrator_retirement.py tests/test_walktest_offline.py tests/test_agents_section_records.py tests/test_agents_block_target_neutral.py tests/test_records_readme_pointers.py -v
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 100 passed in 34.74s =============================
+    (exit 0)
+
+    $ python3 -m pytest -o addopts="" tests/test_retired_scaffold_readme_hashes.py -v
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 9 passed in 0.56s ===============================
+    (exit 0)
+
+    $ python3 -m mypy agent_workflows
+    Success: no issues found in 266 source files
+    (exit 0)
+
+    $ python3 -m pytest
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3865 passed, 1 skipped, 7 warnings in 24.16s
+    (exit 0)
+
+    $ aw check
+    ✓ CONFORMS  4435 all checked
+      errors  0   warnings  0   info  49
+    (exit 0)
+
+    $ aw doctor --json
+    dangling_count: 0 dangles: []
+    (0 doctor.dangling-doc-reference findings on this checkout and on fresh aw/legacy target installs verified by test_agents_block_target_neutral.py and test_walktest_offline.py)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

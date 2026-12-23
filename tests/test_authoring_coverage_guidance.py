@@ -230,10 +230,6 @@ class AuthoringPlaceholdersStubPredicateTests(unittest.TestCase):
 
 class AgentsPointerProseGuidanceTests(unittest.TestCase):
     def test_agents_pointer_prose_contains_coverage_guidance(self):
-        expected_precondition = (
-            "only once every plan you wrote is `to-review` or later, lints, and, for an "
-            "orchestrator, passes `aw ipd coverage <id6>`: `aw backlog set graduated` refuses otherwise."
-        )
         expected_scope = (
             "a run that may RETIRE an orchestrator asks a MODEL once per orchestrator "
             "it could retire, and asks again immediately before retiring it"
@@ -241,12 +237,25 @@ class AgentsPointerProseGuidanceTests(unittest.TestCase):
         expected_quote = "The refusal QUOTES each uncovered passage."
         cached_sentence = "The verdict is CACHED"
 
-        for layout in ("aw", "legacy"):
+        for layout, expected_readme in (
+            ("aw", ".aw/records/plans/README.md"),
+            ("legacy", ".agents/plans/README.md"),
+        ):
             prose = engine.agents_pointer_prose(target_layout=layout)
             self.assertIn(
-                expected_precondition,
+                "aw ipd coverage <id6>",
                 prose,
-                f"Layout {layout} missing step (5) precondition",
+                f"Layout {layout} missing concise coverage trigger",
+            )
+            self.assertIn(
+                "`graduated` (not `done`)",
+                prose,
+                f"Layout {layout} missing concise graduated trigger",
+            )
+            self.assertIn(
+                expected_readme,
+                prose,
+                f"Layout {layout} missing plans README pointer",
             )
             self.assertIn(
                 expected_scope,
@@ -271,16 +280,57 @@ class FreshInstallManagedBlockTests(unittest.TestCase):
             "only once every plan you wrote is `to-review` or later, lints, and, for an "
             "orchestrator, passes `aw ipd coverage <id6>`: `aw backlog set graduated` refuses otherwise."
         )
+        cached_sentence = "The verdict is CACHED"
+        from tests import support
+
         with tempfile.TemporaryDirectory() as tmp_dir:
-            repo = init_repo(Path(tmp_dir))
-            proc = run_installer(repo)
+            repo_aw = init_repo(Path(tmp_dir) / "aw")
+            proc = run_installer(repo_aw)
             self.assertEqual(
                 proc.returncode,
                 0,
                 f"Installer failed: {proc.stderr}\n{proc.stdout}",
             )
-            agents_md = (repo / "AGENTS.md").read_text(encoding="utf-8")
-            self.assertIn(expected_precondition, agents_md)
+            agents_aw = (repo_aw / "AGENTS.md").read_text(encoding="utf-8")
+            self.assertIn("aw ipd coverage <id6>", agents_aw)
+            self.assertIn("`graduated` (not `done`)", agents_aw)
+            self.assertIn(".aw/records/plans/README.md", agents_aw)
+            self.assertNotIn(cached_sentence, agents_aw)
+            plans_readme_aw = " ".join(
+                (repo_aw / ".aw" / "records" / "plans" / "README.md")
+                .read_text(encoding="utf-8")
+                .split()
+            )
+            self.assertIn(expected_precondition, plans_readme_aw)
+
+            repo_legacy = init_repo(Path(tmp_dir) / "legacy")
+            wf_dir = repo_legacy / ".agents" / "workflows"
+            wf_dir.mkdir(parents=True)
+            (wf_dir / "index.md").write_text("# Workflows\n", encoding="utf-8")
+            support.git(repo_legacy, "add", ".")
+            support.git(repo_legacy, "commit", "-m", "seed legacy layout")
+            res_legacy = engine.install_into_repo(
+                repo_legacy,
+                support.SOURCE_WORKFLOWS,
+                dry_run=False,
+                backup=False,
+                prune=False,
+                yes=True,
+                no_color=True,
+                target_layout="legacy",
+            )
+            self.assertFalse(res_legacy.get("errors"), res_legacy)
+            agents_legacy = (repo_legacy / "AGENTS.md").read_text(encoding="utf-8")
+            self.assertIn("aw ipd coverage <id6>", agents_legacy)
+            self.assertIn("`graduated` (not `done`)", agents_legacy)
+            self.assertIn(".agents/plans/README.md", agents_legacy)
+            self.assertNotIn(cached_sentence, agents_legacy)
+            plans_readme_legacy = " ".join(
+                (repo_legacy / ".agents" / "plans" / "README.md")
+                .read_text(encoding="utf-8")
+                .split()
+            )
+            self.assertIn(expected_precondition, plans_readme_legacy)
 
 
 if __name__ == "__main__":

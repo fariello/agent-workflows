@@ -5553,28 +5553,53 @@ class RetirementDocumentationMatchesCodeTests(unittest.TestCase):
         "EVERY child being `executed` and on nothing else qualifying",
         "once every child is `executed`",
     )
-    _EXPECTED_PHRASES = (
+    _POINTER_EXPECTED_PHRASES = (
         "once every child of its Set has reached a TERMINAL status ON DISK (`executed`, `superseded`, or `not-executed`)",
         "Retirement is gated on EVERY child having reached a TERMINAL status (`executed`, `superseded`, or `not-executed`)",
         "while an `executed:` dependency edge still requires `executed`",
-        "the runner RETIRES an orchestrator once every child has reached a terminal status (`executed`, `superseded`, or `not-executed`)",
     )
-    _RETIREMENT_PREFIXES = (
+    _POINTER_RETIREMENT_PREFIXES = (
         "WHAT THE RUNNER DOES FOR YOU",
         "WHAT RETIREMENT DELIBERATELY REFUSES",
-        "AN ORCHESTRATOR HOLDS ORCHESTRATION, NOT WORK OF ITS OWN",
     )
+    _PLANS_README_EXPECTED_PHRASES = (
+        "AN ORCHESTRATOR HOLDS ORCHESTRATION, NOT WORK OF ITS OWN",
+        "the runner RETIRES an orchestrator once every child has reached a terminal status (`executed`, `superseded`, or `not-executed`)",
+        "while an `executed:` dependency edge still requires `executed`",
+    )
+
+    def _assert_plans_readme_retirement_guidance(
+        self, plans_readme_text: str, label: str
+    ) -> None:
+        normalized = " ".join(plans_readme_text.split())
+        for phrase in self._PLANS_README_EXPECTED_PHRASES:
+            self.assertIn(
+                phrase,
+                normalized,
+                f"{label} missing relocated terminal-child retirement phrase: {phrase!r}",
+            )
+        for stale in self._STALE_CLAIMS:
+            self.assertNotIn(
+                stale,
+                normalized,
+                f"{label} still contains stale executed-only claim: {stale!r}",
+            )
+        self.assertNotIn("\u2014", plans_readme_text, f"em dash forbidden in {label}")
+        self.assertNotIn("\u2013", plans_readme_text, f"en dash forbidden in {label}")
 
     def test_agents_pointer_prose_documents_terminal_child_retirement_for_both_layouts(
         self,
     ):
-        """Generated pointer prose matches terminal-child retirement for aw and legacy layouts."""
+        """Generated pointer prose and installed plans/README.md match terminal-child retirement for aw and legacy layouts."""
         from agent_workflows import engine
 
-        for layout in ("aw", "legacy"):
+        for layout, plans_rel in (
+            ("aw", ".aw/records/plans/README.md"),
+            ("legacy", ".agents/plans/README.md"),
+        ):
             with self.subTest(layout=layout):
                 prose = engine.agents_pointer_prose(target_layout=layout)
-                for phrase in self._EXPECTED_PHRASES:
+                for phrase in self._POINTER_EXPECTED_PHRASES:
                     self.assertIn(
                         phrase,
                         prose,
@@ -5589,12 +5614,14 @@ class RetirementDocumentationMatchesCodeTests(unittest.TestCase):
                 retirement_lines = [
                     line
                     for line in prose.splitlines()
-                    if any(line.startswith(p) for p in self._RETIREMENT_PREFIXES)
+                    if any(
+                        line.startswith(p) for p in self._POINTER_RETIREMENT_PREFIXES
+                    )
                 ]
                 self.assertEqual(
                     len(retirement_lines),
-                    len(self._RETIREMENT_PREFIXES),
-                    f"layout={layout!r} did not emit all three retirement paragraphs",
+                    len(self._POINTER_RETIREMENT_PREFIXES),
+                    f"layout={layout!r} did not emit both runner retirement paragraphs",
                 )
                 for line in retirement_lines:
                     self.assertNotIn(
@@ -5602,6 +5629,32 @@ class RetirementDocumentationMatchesCodeTests(unittest.TestCase):
                     )
                     self.assertNotIn(
                         "\u2013", line, "en dash forbidden in pointer prose"
+                    )
+
+                with tempfile.TemporaryDirectory() as tmp_dir:
+                    repo = support.init_repo(Path(tmp_dir))
+                    if layout == "legacy":
+                        wf_dir = repo / ".agents" / "workflows"
+                        wf_dir.mkdir(parents=True)
+                        (wf_dir / "index.md").write_text(
+                            "# Workflows\n", encoding="utf-8"
+                        )
+                        support.git(repo, "add", ".")
+                        support.git(repo, "commit", "-m", "seed legacy layout")
+                    res = engine.install_into_repo(
+                        repo,
+                        support.SOURCE_WORKFLOWS,
+                        dry_run=False,
+                        backup=False,
+                        prune=False,
+                        yes=True,
+                        no_color=True,
+                        target_layout=layout,
+                    )
+                    self.assertFalse(res.get("errors"), res)
+                    plans_readme = (repo / plans_rel).read_text(encoding="utf-8")
+                    self._assert_plans_readme_retirement_guidance(
+                        plans_readme, f"installed {plans_rel} ({layout})"
                     )
 
     def test_repo_agents_md_matches_generated_managed_block(self):
@@ -5617,7 +5670,7 @@ class RetirementDocumentationMatchesCodeTests(unittest.TestCase):
         )
 
     def test_fresh_install_writes_terminal_child_retirement_guidance(self):
-        """A fresh aw install writes terminal-child retirement guidance and no stale claims."""
+        """A fresh install writes terminal-child retirement guidance across AGENTS.md and plans/README.md with no stale claims."""
         from agent_workflows import engine
 
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -5640,7 +5693,7 @@ class RetirementDocumentationMatchesCodeTests(unittest.TestCase):
                 "fresh install must write one aw:pointer section",
             )
             pointer_body = pointer_sections[0]
-            for phrase in self._EXPECTED_PHRASES:
+            for phrase in self._POINTER_EXPECTED_PHRASES:
                 self.assertIn(
                     phrase,
                     pointer_body,
@@ -5652,6 +5705,12 @@ class RetirementDocumentationMatchesCodeTests(unittest.TestCase):
                     pointer_body,
                     f"fresh install AGENTS.md contains stale claim: {stale!r}",
                 )
+            plans_readme = (repo / ".aw" / "records" / "plans" / "README.md").read_text(
+                encoding="utf-8"
+            )
+            self._assert_plans_readme_retirement_guidance(
+                plans_readme, "fresh install .aw/records/plans/README.md"
+            )
 
 
 if __name__ == "__main__":  # pragma: no cover

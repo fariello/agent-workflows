@@ -11,6 +11,33 @@ STRUCTURE and STATE only; it never establishes semantic correctness, coverage, e
 sufficiency, or truthful classification. Semantic judgment (did the work actually happen, is the
 pasted evidence real) remains the executor's and reviewer's responsibility.
 
+## Authoring tools and anti-forgery attestation contract
+
+When authoring or executing an Implementation Plan Document (IPD), use the AW tools rather than
+hand-numbering IDs or hand-placing checklists:
+
+- Run `aw ipd scaffold` to create a conformant skeleton and metadata log with no review event.
+- Run `aw ipd sync` to assign `E-*` and `V-*` IDs and generate matching validation skeletons.
+- Run `aw ipd lint` to verify plan structure and lifecycle state deterministically.
+- Consult this workflow, the plans tree README (`plans/README.md`), and `aw ipd --help` for the
+  full structural contract (section order, execution and validation checklists, E/V bijection,
+  states, metadata, and the lifecycle transaction).
+
+NEVER WRITE ANOTHER ROLE'S ATTESTATION. Some metadata and checklist fields are outputs of a role
+you are not performing, and hand-editing a metadata log or front-matter mirror forges the evidence
+that gates read:
+
+- **Review readiness:** `readiness` (`go`, `go-pending-approval`, `no-go`) is an output of
+  `/aw-plan-review` recorded as a `review` event in the plan's metadata log by
+  `aw meta log-review`. Never write `readiness` by hand while authoring; absence of a review event
+  is the expected state and keeps gates fail-closed.
+- **Metadata logs:** Never hand-edit `.aw/records/meta/<id6>.jsonl` (or the metadata log in a
+  legacy layout) or its front-matter mirror. `aw check meta` and `aw ipd lint` fail closed on
+  unattested or tampered metadata; repair metadata drift only via `aw meta repair <id6>`.
+- **Approval, evidence, and execution state:** Never forge human approval (recorded only via
+  `aw ipd set approved <id6> --by-human`), a `V-*` `Observed evidence` block you did not observe,
+  or `Execution state: performed` for work you did not perform.
+
 ## Preconditions (before execution may start)
 
 1. The controlling SPEC (if the plan implements one) is formally approved by the human maintainer.
@@ -84,6 +111,10 @@ question), it follows `../technical-writing/technical-writing.md`; it never rewr
 results, or recorded metadata log history (`aw show <id6> --history`) to improve their wording.
 
 ## Checkpoint 2: pre-transition gate
+
+Completion gate: do not claim done or move a plan to `executed/` until
+`aw ipd lint --phase pre-transition` reports `conforming` and every validation item (`V-*`) is
+verified with concrete pasted evidence (real commands run and actual output pasted).
 
 When every `E-*` is `performed`+checked and every `V-*` is `pass`+checked with nonempty observed
 evidence, run:
