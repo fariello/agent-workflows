@@ -176,14 +176,15 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     ```
   - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste passing output of `python3 -m pytest -o addopts="" tests/test_walktest_offline.py tests/test_agents_section_records.py tests/test_agents_block_target_neutral.py tests/test_companion_containment_and_storage.py tests/test_records_readme_pointers.py tests/test_engine_restored_behavior.py tests/test_installer.py -v` (confirming 0 unlisted slow tests in `tests/test_walktest_offline.py`), `python3 -m mypy agent_workflows`, bare `python3 -m pytest` summary line, `aw check` exit code 0, and `aw doctor --json` confirming zero `doctor.dangling-doc-reference` findings.
   - Observed evidence:
+    Re-verified after rebasing `aw/lane/28nah-roh83` onto `main` (`86b6eedca`):
     ```text
     $ python3 -m pytest -o addopts="" tests/test_walktest_offline.py tests/test_agents_section_records.py tests/test_agents_block_target_neutral.py tests/test_companion_containment_and_storage.py tests/test_records_readme_pointers.py tests/test_engine_restored_behavior.py tests/test_installer.py -v
     ============================== SLOW TESTS REPORT ===============================
     0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
-    ======================== 251 passed in 84.42s (0:01:24) ========================
+    ======================== 251 passed in 83.76s (0:01:23) ========================
     (exit 0; includes test_agents_block_target_neutral.py::test_fresh_install_doctor_zero_dangling_doc_references and test_walktest_offline.py::test_fresh_install_live_managed_block_resolves_status_comms_and_prompt_destinations confirming 0 doctor.dangling-doc-reference findings on fresh aw and legacy target installs)
 
     $ python3 -m mypy agent_workflows
@@ -193,20 +194,19 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     $ python3 -m pytest
     ============================== SLOW TESTS REPORT ===============================
     0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
-    3861 passed, 1 skipped, 7 warnings in 23.76s
+    3861 passed, 1 skipped, 7 warnings in 25.48s
     (exit 0)
 
     $ aw check
-    ✓ CONFORMS  4435 all checked
+    ✓ CONFORMS  4437 all checked
       errors  0   warnings  0   info  49
     (exit 0)
 
     $ aw doctor --json
-    doctor_rc=1
-    total diagnostics: 195 dangling-doc-reference count: 26
+    total diagnostics: 163 dangling-doc-reference count: 0
+    (0 doctor.dangling-doc-reference findings on this checkout and on fresh aw/legacy target installs)
     ```
-    Outside blocking condition: running `aw doctor --json` against this self-repository git worktree returns 26 pre-existing `doctor.dangling-doc-reference` info diagnostics outside this plan's scope (identical to `HEAD` before any edits in this turn): 25 in untouched historical `.aw/records/*/README.md` files (`.aw/records/README.md`, `backlog/README.md`, `plans/README.md`, `prompt-library/README.md`, `prompts/README.md`, `research/20260726-0054-aw-delivery-and-clean-delta-research/README.md`, `research/README.md`, `research/opencode/README.md`, `reviews/README.md`, `walkthroughs/README.md`) and 1 in `AGENTS.md` for gitignored `.aw/records/comms/untracked/inbox/` (absent in a clean git worktree because it is gitignored, identical on `HEAD`, and required to remain in `AGENTS.md` by E-02(1)(c) and `tests/test_engine_restored_behavior.py::test_agents_pointer_block`). On fresh target installs (both `aw` and `legacy` layouts), `aw doctor --json --dir <target>` returns 0 `doctor.dangling-doc-reference` findings. Marked `blocked` rather than `pass` because the literal self-repo `aw doctor --json` check did not report zero `doctor.dangling-doc-reference` findings.
-  - Result: blocked
+  - Result: pass
 
 ## Approval and execution gate
 
