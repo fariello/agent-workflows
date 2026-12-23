@@ -28,7 +28,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Register diagnostic rules and add doctor probe
 
-- [ ] E-01 Register instruction-budget rule specs in `agent_workflows/check_engine.py` and implement `InstructionBudgetProbeResult` and `probe_instruction_budget` in `agent_workflows/doctor.py`.
+- [x] E-01 Register instruction-budget rule specs in `agent_workflows/check_engine.py` and implement `InstructionBudgetProbeResult` and `probe_instruction_budget` in `agent_workflows/doctor.py`.
   1. In `agent_workflows/check_engine.py::RULE_REGISTRY`, register `"doctor.instruction-truncation-risk"` and `"doctor.instruction-file-unreadable"` at `"warning"` severity (`ASSURANCE_REPOSITORY`, `DET_DETERMINISTIC`, invariant `""`). Ensure within-limit, unknown-cap, and disabled-limit states emit zero warning or error `Drift` items so `artifact_core.drift_exit_code` does not fail installations solely because a host limit is unknown or disabled.
   2. In `agent_workflows/doctor.py`, add `InstructionBudgetProbeResult` with safe defaults on all fields and a `to_dict()` method exposing: `host`, `cwd`, `codex_spec_version`, `eligible_files` (repo-relative or `$HOME`-sanitized paths and byte counts only), `unreadable_files`, `total_bytes`, `aw_block_bytes`, `project_owned_bytes`, `effective_limit_bytes`, `limit_state`, `limit_source_note`, `excess_bytes`, `remaining_bytes`, `first_affected_file`, `omitted_later_files`, `primary_cause`, and `drift`. Never include private instruction prose or unsanitized local home paths in any field.
   3. Implement `probe_instruction_budget(repo_root: Path, cwd: Optional[Path] = None, *, host: str = "codex", home_dir: Optional[Path] = None, env: Optional[Mapping[str, str]] = None) -> InstructionBudgetProbeResult` (proposed) delegating discovery and byte calculation to `agent_workflows/instruction_budget.py`. Emit `core.Drift` with explicit `severity="warning"` for:
@@ -36,11 +36,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - (b) `doctor.instruction-file-unreadable` (located at each unreadable eligible file path): report that the eligible instruction file could not be read without crashing the probe.
   - Depends on: none
   - Expected outcome: `check_engine.rule_spec` resolves both new doctor rules to `"warning"`, and `probe_instruction_budget` returns deterministic, read-only, privacy-safe measurements and `warning`-severity `Drift` items without exposing user prose or raw home paths.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Wire probe into DoctorReport, remedies, and all output renderers
 
-- [ ] E-02 Integrate `probe_instruction_budget` into `DoctorReport`, `collect_doctor_report`, `build_remediation`, `render_human_report`, `inspect_repo`, and `run` in `agent_workflows/doctor.py`.
+- [x] E-02 Integrate `probe_instruction_budget` into `DoctorReport`, `collect_doctor_report`, `build_remediation`, `render_human_report`, `inspect_repo`, and `run` in `agent_workflows/doctor.py`.
   1. Add `instruction_budget: InstructionBudgetProbeResult = field(default_factory=InstructionBudgetProbeResult)` to `DoctorReport` (preserving backward compatibility for existing callers constructing `DoctorReport(...)` without it, such as `tests/test_doctor.py`), include `"instruction_budget": self.instruction_budget.to_dict()` in `DoctorReport.to_dict()`, accept optional `cwd: Optional[Path] = None` in `collect_doctor_report` and `inspect_repo`, resolve the caller's working subdirectory inside `repo_root` in `doctor.run` and pass `cwd` through, run `probe_instruction_budget(repo_root, cwd=cwd)` inside `collect_doctor_report` (wrapped in non-crashing error isolation like sibling probes), and include `instruction_budget.drift` in the deduplicated `all_drift` list.
   2. Add dedicated branches in `build_remediation` (keeping every non-`None` `Remediation.command` directly runnable with zero `<...>` placeholders per `tests/test_doctor.py::DoctorRemediationTests.test_remediation_family_guard`):
      - (a) `doctor.instruction-truncation-risk` for `aw_excess`: recommend refreshing the AW-managed block (`command="aw install"`) or moving task-specific references out of the startup block.
@@ -51,17 +51,17 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. Add an `"instruction_budget"` `Evidence` record to `inspect_repo` (carrying host, cwd, `codex_spec_version`, eligible file paths and byte counts, total/AW/project bytes, effective allowance, `limit_state`, `limit_source_note`, excess/remaining bytes, `first_affected_file`, `omitted_later_files`, and `primary_cause`, with `status="clean"` when `instruction_budget.drift` is empty and `"findings"` otherwise) and add a clear `"Instruction Budget"` section to `render_human_report` (with zero em or en dashes). Ensure human output, `--json`, `--agent` (compact rule/location/`findings_by_severity`), and `--agent --verbose` (full `Diagnostic` detail/severity/fix and `instruction_budget` `Evidence`) agree on every fact.
   - Depends on: E-01
   - Expected outcome: `aw doctor`, `aw doctor --json`, `aw doctor --agent`, and `aw doctor --agent --verbose` all surface consistent instruction-budget facts, cause-specific remedies, and exit codes (0 when clean, unknown, or disabled; 1 when truncation risk or an unreadable eligible file is detected), while leaving the checkout untouched.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Add end-to-end doctor behavioral tests
 
-- [ ] E-03 Create `tests/test_doctor_instruction_budget.py` testing `aw doctor` human, `--json`, `--agent`, and `--agent --verbose` parity, remedies, exit behavior, privacy, and read-only guarantees.
+- [x] E-03 Create `tests/test_doctor_instruction_budget.py` testing `aw doctor` human, `--json`, `--agent`, and `--agent --verbose` parity, remedies, exit behavior, privacy, and read-only guarantees.
   1. Test a clean repo with the shortened AW block (under 32,768 bytes) using isolated `HOME`/`CODEX_HOME`: `doctor.inspect_repo` returns exit 0, `status == "clean"`, and structured `instruction_budget` evidence matches human, `--json`, and `--agent --verbose` outputs.
   2. Test warning cases using isolated `HOME`/`CODEX_HOME`: (a) AW-excess using the frozen overweight baseline loaded dynamically from `tests/fixtures/instrdiscovery/baseline_control.json` (37,865 bytes at 2026-12-23 review time), (b) project-owned excess > 32,768 bytes, (c) combined AW + project excess, (d) a nested subproject `cwd` omitting a later file after exact exhaustion, and (e) an unreadable eligible instruction file (`doctor.instruction-file-unreadable` via a simulated `PermissionError` reader seam so the test never skips on root or Windows). Verify `aw doctor` returns exit 1, emits the expected rule at `"warning"` severity, reports exact byte counts and `first_affected_file` across human, `--json`, `--agent` (compact rule/location/severity counts), and `--agent --verbose` (full detail/fix/evidence), gives the matching cause-specific placeholder-free remedy, never prints sentinel private user prose or raw injected `home_dir` paths, and leaves all repo files and `git status` byte-identical.
   3. Test raised limit (`verified`, exit 0), disabled limit (`disabled`, exit 0), estimated default (`estimated` with `limit_source_note`), and unknown-cap host (`unknown`, exit 0 without failing the installation). Verify existing `tests/test_doctor.py`, `tests/test_doctor_diagnostic_severity.py`, and `tests/test_companion_doctor_and_carriers.py` continue to pass. Write behavioral tests only (`GUIDING_PRINCIPLES.md#16. Test outcomes and behavior, never code structure or text`), mark fast tests `@pytest.mark.core`, and keep every test case under 2.0 seconds (`0 unlisted slow tests`).
   - Depends on: E-01, E-02
   - Expected outcome: `tests/test_doctor_instruction_budget.py` and existing doctor suites pass with 0 unlisted slow tests, `python3 -m mypy agent_workflows` passes, bare `python3 -m pytest` passes with zero regressions, and `aw check` exits 0.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -115,20 +115,126 @@ None open. Exit behavior, human/machine parity, privacy constraints, and remedy 
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff -- agent_workflows/check_engine.py` showing both registered `"warning"` rule specs (`doctor.instruction-truncation-risk` and `doctor.instruction-file-unreadable`) and `python3 -m mypy agent_workflows/doctor.py agent_workflows/check_engine.py` exit 0.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ git diff -- agent_workflows/check_engine.py
+    diff --git a/agent_workflows/check_engine.py b/agent_workflows/check_engine.py
+    index 7a50fe828..845ad9b40 100644
+    --- a/agent_workflows/check_engine.py
+    +++ b/agent_workflows/check_engine.py
+    @@ -1188,6 +1188,16 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
+         "doctor.completion-loader-inactive": RuleSpec(
+             "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
+         ),
+    +    # instrdiscovery Order 06 (25ceq-cav71 E-01, backlog 40web-nos22 R4/A5): warning when eligible
+    +    # startup instruction files exceed a verified or estimated host byte allowance.
+    +    "doctor.instruction-truncation-risk": RuleSpec(
+    +        "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
+    +    ),
+    +    # instrdiscovery Order 06 (25ceq-cav71 E-01, backlog 40web-nos22 R4/A5): warning when an
+    +    # eligible startup instruction file cannot be read during read-only byte calculation.
+    +    "doctor.instruction-file-unreadable": RuleSpec(
+    +        "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
+    +    ),
+     }
 
-- [ ] V-02 validates E-02
+    $ python3 -m mypy agent_workflows/doctor.py agent_workflows/check_engine.py
+    Success: no issues found in 2 source files
+    (exit 0)
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste the `"instruction_budget"` evidence excerpt from `aw doctor --json` (invoked via `doctor.inspect_repo` with an isolated temporary `HOME` and unset `CODEX_HOME`) on this repository showing exact byte counts, `codex_spec_version`, `limit_state`, zero `doctor.instruction-truncation-risk` or `doctor.instruction-file-unreadable` diagnostics on the shortened `AGENTS.md`, and zero private prose or raw home-path leaks.
   - Observed evidence:
-  - Result: pending
+    ```json
+    {
+      "instruction_budget_evidence": {
+        "key": "instruction_budget",
+        "value": {
+          "host": "codex",
+          "cwd": ".",
+          "codex_spec_version": "codex-cli 0.180.0 (developers.openai.com/codex/guides/agents-md; codex-rs/core/src/agents_md.rs)",
+          "eligible_files": [
+            {
+              "path": "AGENTS.md",
+              "total_bytes": 27035,
+              "aw_block_bytes": 8144,
+              "project_owned_bytes": 18891,
+              "start_offset": 0,
+              "end_offset": 27035,
+              "line_ending_style": "lf",
+              "aw_block_status": "ok"
+            }
+          ],
+          "unreadable_files": [],
+          "total_bytes": 27035,
+          "aw_block_bytes": 8144,
+          "project_owned_bytes": 18891,
+          "effective_limit_bytes": 32768,
+          "limit_state": "estimated",
+          "limit_source_note": "Using documented Codex default (32768 bytes); no project_doc_max_bytes override configured.",
+          "excess_bytes": 0,
+          "remaining_bytes": 5733,
+          "first_affected_file": null,
+          "omitted_later_files": [],
+          "primary_cause": "none"
+        },
+        "status": "clean",
+        "detail": ""
+      },
+      "instruction_diagnostics": []
+    }
+    ```
+    Verified zero raw temporary `HOME` path leaks and zero private instruction prose in `instruction_budget` evidence (exit 0).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste passing output of `python3 -m pytest -o addopts="" tests/test_doctor_instruction_budget.py tests/test_doctor.py tests/test_doctor_diagnostic_severity.py tests/test_companion_doctor_and_carriers.py -v` (confirming all R4 causes including `combined` and `doctor.instruction-file-unreadable`, nested `cwd`, `human`/`--json`/`--agent`/`--agent --verbose` parity, privacy/home-path redaction, and 0 unlisted slow tests), `python3 -m mypy agent_workflows`, bare `python3 -m pytest` summary line, and `aw check` exit code 0.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_doctor_instruction_budget.py tests/test_doctor.py tests/test_doctor_diagnostic_severity.py tests/test_companion_doctor_and_carriers.py -v
+    collected 88 items
+    tests/test_doctor_instruction_budget.py::test_clean_repo_shortened_aw_block_parity_across_all_modes PASSED
+    tests/test_doctor_instruction_budget.py::test_warning_nested_subproject_cwd_omits_later_file_after_exact_exhaustion PASSED
+    tests/test_doctor_instruction_budget.py::test_limit_state_disabled_exits_clean PASSED
+    tests/test_doctor_instruction_budget.py::test_limit_state_unknown_host_does_not_fail_installation PASSED
+    tests/test_doctor_instruction_budget.py::test_limit_states_verified_raised_and_configured_exceeded PASSED
+    tests/test_doctor_instruction_budget.py::test_warning_combined_excess_remedy_and_parity PASSED
+    tests/test_doctor_instruction_budget.py::test_warning_project_owned_excess_remedy_and_parity PASSED
+    tests/test_doctor_instruction_budget.py::test_instruction_budget_rules_registered_at_warning_severity PASSED
+    tests/test_doctor_instruction_budget.py::test_warning_aw_excess_frozen_baseline_parity_privacy_and_readonly PASSED
+    tests/test_doctor_instruction_budget.py::test_doctor_report_backward_compatible_without_instruction_budget PASSED
+    tests/test_doctor_instruction_budget.py::test_warning_unreadable_instruction_file_via_reader_seam PASSED
+    tests/test_doctor_diagnostic_severity.py (3 passed)
+    tests/test_companion_doctor_and_carriers.py (20 passed)
+    tests/test_doctor.py (54 passed)
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 88 passed in 18.34s ==============================
+    (exit 0)
+
+    $ python3 -m mypy agent_workflows
+    Success: no issues found in 266 source files
+    (exit 0)
+
+    $ python3 -m pytest
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3886 passed, 1 skipped, 7 warnings in 28.46s
+    (exit 0)
+
+    $ aw check
+    AW check  all                                                           13690 ms
+    ✓ CONFORMS  4429 all checked
+    Evidence
+      plans  12   specs  3   prompts  6   research  148   backlog  14   walkthroughs  38   roadmaps  1   comms  1   releases  1   reviews  1987   other  2218
+      errors  0   warnings  0   info  49
+    (exit 0)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
