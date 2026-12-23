@@ -73,6 +73,7 @@ from agent_workflows.term import Term
 pytestmark = pytest.mark.slow
 
 _INSTALLED_ENGINE_TEMPLATES: dict[bool, Path] = {}
+_INSTALLED_GITIGNORE_TEMPLATES: dict[str, Path] = {}
 _GIT_TRANSIENT_IGNORE = shutil.ignore_patterns(
     "maintenance.lock", "gc.pid", "auto-gc.pid"
 )
@@ -122,6 +123,41 @@ def _get_installed_engine_template(*, committed: bool) -> Path:
 def _copy_installed_engine_repo(dest: Path, *, committed: bool = False) -> Path:
     """Clone the worker-cached ``install_into_repo`` template into ``dest``."""
     tpl = _get_installed_engine_template(committed=committed)
+    dest_path = Path(dest)
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        tpl,
+        dest_path,
+        symlinks=True,
+        dirs_exist_ok=True,
+        ignore=_GIT_TRANSIENT_IGNORE,
+    )
+    return dest_path
+
+
+def _get_installed_gitignore_template(initial: str) -> Path:
+    """Return a worker-cached repo pre-seeded with ``initial`` ``.gitignore`` and installed."""
+    cached = _INSTALLED_GITIGNORE_TEMPLATES.get(initial)
+    if cached is not None and cached.is_dir():
+        return cached
+
+    import atexit
+
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw-engine-gi-tpl-"))
+    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    tpl = clone_template_git_repo(tmp_root / "repo", with_commit=False)
+    (tpl / ".gitignore").write_text(initial, encoding="utf-8")
+    with redirect_stdout(io.StringIO()):
+        INS.install_into_repo(tpl, SOURCE_WORKFLOWS, yes=True, no_color=True)
+    _INSTALLED_GITIGNORE_TEMPLATES[initial] = tpl
+    return tpl
+
+
+def _copy_installed_gitignore_repo(dest: Path, initial: str | None) -> Path:
+    """Clone a worker-cached installed repo for the given initial ``.gitignore`` content."""
+    if initial is None:
+        return _copy_installed_engine_repo(dest, committed=False)
+    tpl = _get_installed_gitignore_template(initial)
     dest_path = Path(dest)
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(
@@ -1314,10 +1350,8 @@ class InstallPreservationTests(unittest.TestCase):
     def test_every_existing_file_state_is_handled_without_clobbering(self):
         wrong = []
         exception_row_broken = 0
-        template_repo = init_repo(self.base / "preserve-template")
-        first = run_installer_inproc(template_repo)
-        self.assertEqual(
-            first.returncode, 0, f"the SETUP install failed: {first.stderr}"
+        template_repo = _copy_installed_engine_repo(
+            self.base / "preserve-template", committed=False
         )
         digest_before = directory_content_digest(template_repo)
 
@@ -2596,10 +2630,9 @@ class UntrackedGitignoreInstallTests(unittest.TestCase):
             why,
         ) in enumerate(self.STATES):
             if initial not in installed_templates:
-                t_repo = init_repo(self.base / f"gi-template-{index}")
-                if initial is not None:
-                    (t_repo / ".gitignore").write_text(initial, encoding="utf-8")
-                INS.install_into_repo(t_repo, self.source, yes=True, no_color=True)
+                t_repo = _copy_installed_gitignore_repo(
+                    self.base / f"gi-template-{index}", initial
+                )
                 installed_templates[initial] = (
                     t_repo,
                     directory_content_digest(t_repo),
@@ -2690,8 +2723,7 @@ class UntrackedGitignoreInstallTests(unittest.TestCase):
         claim and the only one that would catch a correctly-written pattern that git does not apply
         (for instance one emitted `#`-commented).
         """
-        repo = init_repo(self.base / "eff")
-        INS.install_into_repo(repo, self.source, yes=True, no_color=True)
+        repo = _copy_installed_engine_repo(self.base / "eff", committed=False)
         (repo / "secret.untracked.md").write_text("nope", encoding="utf-8")
         (repo / "scratch.untracked").write_text("nope", encoding="utf-8")
         (repo / "notes-untracked").mkdir()
@@ -2705,8 +2737,7 @@ class UntrackedGitignoreInstallTests(unittest.TestCase):
         """Kept separate: the subject is the MANIFEST json, not the .gitignore."""
         import json
 
-        repo = init_repo(self.base / "man")
-        INS.install_into_repo(repo, self.source, yes=True, no_color=True)
+        repo = _copy_installed_engine_repo(self.base / "man", committed=False)
         raw = json.loads(
             (repo / ".aw/system/managed-sections.json").read_text(encoding="utf-8")
         )

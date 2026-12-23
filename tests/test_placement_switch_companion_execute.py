@@ -277,7 +277,7 @@ class _Scratch:
     def setup_seeded_comp(
         self, companion: Optional[Path] = None, *, with_runs: bool = True
     ) -> None:
-        """Clone a worker-cached customized companion world, rebind ids/paths, and commit companion once."""
+        """Clone a worker-cached customized companion world, rebind ids/paths, and commit identity."""
         from tests.repo_template import _GIT_TRANSIENT_IGNORE, _rebind_text_file
 
         tpl_repo, tpl_comp, tpl_pid = _get_seeded_comp_template()
@@ -314,9 +314,46 @@ class _Scratch:
         ):
             _rebind_text_file(dest_repo / rel, repls)
         _rebind_text_file(dest_comp / ".aw" / "companion_identity.json", repls)
-        self.commit_companion("seed companion")
+        self.git(dest_comp, "add", "--", ".aw/companion_identity.json")
+        self.git(dest_comp, "commit", "-q", "--amend", "--no-edit")
         if with_runs:
             self.add_runs_file(COMP)
+
+    def setup_seeded_local(self, *, with_runs: bool = True) -> None:
+        """Clone a worker-cached customized local-only world and rebind paths/project_id."""
+        from tests.repo_template import _GIT_TRANSIENT_IGNORE, _rebind_text_file
+
+        tpl_repo, tpl_aw_home, tpl_pid = _get_seeded_local_template()
+        dest_repo = self.repo.resolve()
+        aw_home_path = self.aw_home.resolve()
+        dest_repo.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(
+            tpl_repo,
+            dest_repo,
+            symlinks=True,
+            ignore=_GIT_TRANSIENT_IGNORE,
+        )
+        new_pid = _derive_project_id(_canonical_path(dest_repo))
+        tpl_proj_dir = tpl_aw_home / "projects" / tpl_pid
+        new_proj_dir = aw_home_path / "projects" / new_pid
+        new_proj_dir.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(tpl_proj_dir, new_proj_dir, symlinks=True, dirs_exist_ok=True)
+
+        repls = [
+            (str(tpl_repo.resolve()), str(dest_repo)),
+            (_canonical_path(tpl_repo), _canonical_path(dest_repo)),
+            (str(tpl_aw_home.resolve()), str(aw_home_path)),
+            (_canonical_path(tpl_aw_home), _canonical_path(aw_home_path)),
+            (tpl_pid, new_pid),
+        ]
+        for rel in (
+            Path("config/local.json"),
+            Path("state/durable/install.json"),
+            Path("state/durable/history/installs.jsonl"),
+        ):
+            _rebind_text_file(new_proj_dir / rel, repls)
+        if with_runs:
+            self.add_runs_file(LOCAL)
 
     def add_runs_file(self, preset: str) -> Path:
         runs_f = self.records_root(preset) / RUNS_REL
@@ -341,6 +378,7 @@ class _Scratch:
 
 _SEEDED_PRIV_TEMPLATE: Optional[tuple[Path, str]] = None
 _SEEDED_COMP_TEMPLATE: Optional[tuple[Path, Path, str]] = None
+_SEEDED_LOCAL_TEMPLATE: Optional[tuple[Path, Path, str]] = None
 
 
 def _get_seeded_priv_template() -> tuple[Path, str]:
@@ -365,7 +403,7 @@ def _get_seeded_priv_template() -> tuple[Path, str]:
 
 
 def _get_seeded_comp_template() -> tuple[Path, Path, str]:
-    """Build one per-worker customized companion world (target committed, companion uncommitted)."""
+    """Build one per-worker customized companion world (target and companion records pre-committed)."""
     global _SEEDED_COMP_TEMPLATE
     if (
         _SEEDED_COMP_TEMPLATE is not None
@@ -385,9 +423,31 @@ def _get_seeded_comp_template() -> tuple[Path, Path, str]:
     gi_content = comp_gi.read_text(encoding="utf-8") if comp_gi.exists() else ""
     if "records/runs/" not in gi_content:
         comp_gi.write_text(gi_content + "\nrecords/runs/\n", encoding="utf-8")
+    seed.commit_companion("seed companion")
     tpl_pid = _derive_project_id(_canonical_path(seed.repo))
     _SEEDED_COMP_TEMPLATE = (seed.repo, seed.companion, tpl_pid)
     return _SEEDED_COMP_TEMPLATE
+
+
+def _get_seeded_local_template() -> tuple[Path, Path, str]:
+    """Build one per-worker customized local-only world ``(repo, aw_home, tpl_pid)``."""
+    global _SEEDED_LOCAL_TEMPLATE
+    if (
+        _SEEDED_LOCAL_TEMPLATE is not None
+        and _SEEDED_LOCAL_TEMPLATE[0].is_dir()
+        and _SEEDED_LOCAL_TEMPLATE[1].is_dir()
+    ):
+        return _SEEDED_LOCAL_TEMPLATE
+
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw-placement-local-seed-"))
+    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    seed = _Scratch(tmp_root)
+    seed.install(LOCAL)
+    seed.customize_project_json(LOCAL)
+    seed.add_user_record(LOCAL)
+    tpl_pid = _derive_project_id(_canonical_path(seed.repo))
+    _SEEDED_LOCAL_TEMPLATE = (seed.repo, seed.aw_home, tpl_pid)
+    return _SEEDED_LOCAL_TEMPLATE
 
 
 class TestPlacementSwitchCompanionExecute(unittest.TestCase):
@@ -666,10 +726,7 @@ class TestPlacementSwitchCompanionExecute(unittest.TestCase):
         """Case (1)(d): local-only -> companion with existing empty committed companion."""
         with tempfile.TemporaryDirectory() as td:
             s = _Scratch(Path(td))
-            s.install(LOCAL)
-            s.customize_project_json(LOCAL)
-            s.add_user_record(LOCAL)
-            s.add_runs_file(LOCAL)
+            s.setup_seeded_local(with_runs=True)
 
             comp = s.root / "comp"
             s.init_repo(comp)
@@ -914,10 +971,7 @@ class TestPlacementSwitchCompanionExecute(unittest.TestCase):
         for fp in fault_points:
             with tempfile.TemporaryDirectory() as td:
                 s = _Scratch(Path(td))
-                s.install(LOCAL)
-                s.customize_project_json(LOCAL)
-                s.add_user_record(LOCAL)
-                s.add_runs_file(LOCAL)
+                s.setup_seeded_local(with_runs=True)
                 comp = s.root / "comp"
                 s.init_repo(comp)
 
@@ -981,9 +1035,7 @@ class TestPlacementSwitchCompanionExecute(unittest.TestCase):
         """Case (5): conflicting companion_identity.json refuses naming companion-preflight."""
         with tempfile.TemporaryDirectory() as td:
             s = _Scratch(Path(td))
-            s.install(LOCAL)
-            s.customize_project_json(LOCAL)
-            s.add_user_record(LOCAL)
+            s.setup_seeded_local(with_runs=False)
 
             comp = s.root / "comp"
             s.init_repo(comp)

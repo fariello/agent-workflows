@@ -2421,6 +2421,46 @@ def git_available(repo_root: Path) -> bool:
     return result.returncode == 0 and result.stdout.strip() == "true"
 
 
+def _git_tracked_paths(repo_root: Path) -> set[str]:
+    """Return repo-relative POSIX paths tracked in git's index (empty set on error)."""
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(repo_root), "ls-files", "-z"],
+            capture_output=True,
+            text=True,
+        )
+    except (OSError, FileNotFoundError):
+        return set()
+    if result.returncode != 0:
+        return set()
+    return {_normalize_commit_rel_path(p) for p in result.stdout.split("\0") if p}
+
+
+def _git_dirty_paths(repo_root: Path) -> Optional[set[str]]:
+    """Return repo-relative POSIX paths with git status entries, or None on git error."""
+    try:
+        result = subprocess.run(
+            [
+                "git",
+                "--no-optional-locks",
+                "-C",
+                str(repo_root),
+                "status",
+                "--porcelain",
+                "-z",
+            ],
+            capture_output=True,
+            text=True,
+            shell=False,
+        )
+    except (OSError, FileNotFoundError):
+        return None
+    if result.returncode != 0:
+        return None
+    changed, _labels, _untracked = _parse_porcelain_z_statuses(result.stdout)
+    return changed
+
+
 def git_is_tracked(repo_root: Path, relative_posix: str) -> bool:
     try:
         result = subprocess.run(
@@ -2975,14 +3015,12 @@ def _stage_installed_files_batch(repo_root: Path, relative_paths: list[str]) -> 
             continue
         if "ignored by" in res.stderr:
             chk = subprocess.run(
-                ["git", "-C", str(repo_root), "check-ignore", "--stdin"],
-                input="\n".join(chunk) + "\n",
+                ["git", "-C", str(repo_root), "check-ignore", "--stdin", "-z"],
+                input="\0".join(chunk) + "\0",
                 capture_output=True,
                 text=True,
             )
-            ignored_set = {
-                line.strip() for line in chk.stdout.splitlines() if line.strip()
-            }
+            ignored_set = {p for p in chk.stdout.split("\0") if p}
             non_ignored: list[str] = []
             for rel in chunk:
                 if rel in ignored_set:
@@ -5717,8 +5755,11 @@ def prompt_and_run_commit(
     # unrelated untracked files, and drop any path git refuses because it is gitignored.
     if use_git and _untracked_to_stage:
         _stage_root = Path(plan.repo_root)
+        _staged_untracked = _git_add_optional_batch(
+            _stage_root, sorted(_untracked_to_stage)
+        )
         for _rel in sorted(_untracked_to_stage):
-            if not git_add_optional(_stage_root, _rel):
+            if _rel not in _staged_untracked:
                 files_to_commit.pop(_rel, None)
 
     if not files_to_commit:
@@ -6267,13 +6308,19 @@ def _strip_managed_block(
     return None
 
 
-def remove_agents_pointer(repo_root: Path, use_git: bool) -> list[str]:
+def remove_agents_pointer(
+    repo_root: Path,
+    use_git: bool,
+    *,
+    tracked: Optional[set[str]] = None,
+) -> list[str]:
     """Remove the managed block (sectioned or legacy) from AGENTS and native files; leave all
     other content (including any foreign sibling block) intact."""
 
     results: list[str] = []
+    to_stage: list[str] = []
 
-    for idx, rel in enumerate([resolve_agents_file(repo_root), *NATIVE_AGENT_FILES]):
+    for rel in [resolve_agents_file(repo_root), *NATIVE_AGENT_FILES]:
         path = repo_root / rel
         if not path.is_file():
             results.append(f"{rel} absent (no pointer to remove)")
@@ -6284,9 +6331,18 @@ def remove_agents_pointer(repo_root: Path, use_git: bool) -> list[str]:
             results.append(f"{rel} pointer not found (nothing removed)")
             continue
         path.write_text(new_text, encoding="utf-8")
-        if use_git and git_is_tracked(repo_root, rel):
-            git_add_optional(repo_root, rel)
+        if use_git:
+            is_tracked = (
+                (_normalize_commit_rel_path(rel) in tracked)
+                if tracked is not None
+                else git_is_tracked(repo_root, rel)
+            )
+            if is_tracked:
+                to_stage.append(rel)
         results.append(f"removed pointer block from {rel}")
+
+    if to_stage:
+        _git_add_optional_batch(repo_root, to_stage)
 
     return results
 
@@ -6315,6 +6371,78 @@ def _uninstall_remove(repo_root: Path, rel: str, use_git: bool) -> None:
         shutil.rmtree(target)
     else:
         target.unlink()
+
+
+def _uninstall_remove_many(
+    repo_root: Path,
+    rels: Sequence[str],
+    use_git: bool,
+    tracked: Optional[set[str]] = None,
+) -> None:
+    """Batch-remove framework paths for uninstall (`git rm -rf` when tracked, else FS).
+
+    Partitions existing paths using ``tracked`` (treating a directory path as tracked when any
+    path in ``tracked`` lives beneath it), removes tracked paths in chunks of at most 200 via
+    ``git rm -rf --quiet --`` with per-path fallback to ``_uninstall_remove`` on nonzero exit,
+    and removes untracked paths directly on the filesystem.
+    """
+    existing: list[str] = []
+    seen: set[str] = set()
+    for rel in rels:
+        if rel in seen:
+            continue
+        seen.add(rel)
+        target = repo_root / rel
+        if target.exists() or target.is_symlink():
+            existing.append(rel)
+    if not existing:
+        return
+
+    tracked_rels: list[str] = []
+    untracked_rels: list[str] = []
+
+    if use_git:
+        if tracked is None:
+            tracked = _git_tracked_paths(repo_root)
+        tracked_dirs: set[str] = set()
+        for t in tracked:
+            pos = t.find("/")
+            while pos != -1:
+                tracked_dirs.add(t[:pos])
+                pos = t.find("/", pos + 1)
+        for rel in existing:
+            rel_norm = _normalize_commit_rel_path(rel).rstrip("/")
+            if rel_norm in tracked or rel_norm in tracked_dirs:
+                tracked_rels.append(rel)
+            else:
+                untracked_rels.append(rel)
+    else:
+        untracked_rels = existing
+
+    chunk_size = 200
+    for i in range(0, len(tracked_rels), chunk_size):
+        chunk = tracked_rels[i : i + chunk_size]
+        try:
+            result = subprocess.run(
+                ["git", "-C", str(repo_root), "rm", "-rf", "--quiet", "--", *chunk],
+                capture_output=True,
+                text=True,
+            )
+            ok = result.returncode == 0
+        except (OSError, FileNotFoundError):
+            ok = False
+        if not ok:
+            for rel in chunk:
+                _uninstall_remove(repo_root, rel, use_git)
+
+    for rel in untracked_rels:
+        target = repo_root / rel
+        if not target.exists() and not target.is_symlink():
+            continue
+        if target.is_dir() and not target.is_symlink():
+            shutil.rmtree(target)
+        else:
+            target.unlink()
 
 
 def _git_file_state(repo_root: Path, rel: str) -> str:
@@ -6465,6 +6593,8 @@ def plan_deep_cleanup(
     classification (IPD 04). Pure: reads the tree + git state, mutates nothing."""
 
     plan = DeepCleanupPlan()
+    tracked = _git_tracked_paths(repo_root)
+    dirty = _git_dirty_paths(repo_root)
     for root in _DEEP_CLEANUP_ROOTS:
         base = repo_root / root
         if base.is_file():
@@ -6484,13 +6614,13 @@ def plan_deep_cleanup(
                 plan.records_files.append(rel)
             else:
                 plan.other_files.append(rel)
-            if (
-                not (
-                    rel in _DEEP_CLEANUP_REGENERABLE
-                    and not git_is_tracked(repo_root, rel)
-                )
-                and _git_file_state(repo_root, rel) == "at_risk"
-            ):
+            if dirty is None:
+                is_at_risk = True
+            elif rel in _DEEP_CLEANUP_REGENERABLE and rel not in tracked:
+                is_at_risk = False
+            else:
+                is_at_risk = (rel not in tracked) or (rel in dirty)
+            if is_at_risk:
                 plan.at_risk.append(rel)
             n += 1
         if n:
@@ -6546,16 +6676,20 @@ def run_deep_cleanup(
         for rel in plan.files
         if remove_records or rel not in set(plan.records_files)
     ]
+    repo_rels_to_remove: list[str] = []
     for rel in files_to_remove:
-        target = Path(rel) if Path(rel).is_absolute() else repo_root / rel
-        if not target.is_file():
-            continue
-        if target.is_absolute():
-            target.unlink()
+        rel_path = Path(rel)
+        if rel_path.is_absolute():
+            if rel_path.is_file():
+                rel_path.unlink()
         else:
-            _uninstall_remove(repo_root, rel, use_git)
-            if changed_out is not None:
-                changed_out.append(rel)
+            target = repo_root / rel
+            if target.is_file():
+                repo_rels_to_remove.append(rel)
+    if repo_rels_to_remove:
+        _uninstall_remove_many(repo_root, repo_rels_to_remove, use_git)
+        if changed_out is not None:
+            changed_out.extend(repo_rels_to_remove)
     # Prune now-empty dirs under the scaffolding roots (deepest first); never remove the repo
     # root or a host dir that still has content.
     for root in _DEEP_CLEANUP_ROOTS:
@@ -6846,9 +6980,11 @@ def uninstall_repo(
     plan = plan_uninstall(
         repo_root, home_trees=home_trees, side=side, preserve=preserve_set
     )
+    tracked = _git_tracked_paths(repo_root) if use_git else None
 
     if plan.has_manifest:
         # 1. Owned files/shims, classified by the manifest.
+        remove_in_tree: list[str] = []
         for rel in plan.remove:
             if _is_preserved(rel, preserve_set):
                 continue
@@ -6856,15 +6992,18 @@ def uninstall_repo(
                 repo_root, rel, home_trees=home_trees, side=side
             )
             if in_tree:
-                _uninstall_remove(repo_root, rel, use_git)
+                remove_in_tree.append(rel)
                 _record_changed(rel)
                 actions.append(f"removed {rel}")
             else:
                 if dest.is_file():
                     dest.unlink()
                     actions.append(f"removed {dest}")
+        if remove_in_tree:
+            _uninstall_remove_many(repo_root, remove_in_tree, use_git, tracked=tracked)
         for rel in plan.missing:
             actions.append(f"{rel} already absent (manifest entry stale)")
+        drifted_in_tree: list[str] = []
         for rel in plan.drifted:
             if _is_preserved(rel, preserve_set):
                 continue
@@ -6876,7 +7015,7 @@ def uninstall_repo(
             )
             if decision == "remove":
                 if in_tree:
-                    _uninstall_remove(repo_root, rel, use_git)
+                    drifted_in_tree.append(rel)
                     _record_changed(rel)
                     actions.append(
                         f"removed {rel} (you chose to remove your edited copy)"
@@ -6890,13 +7029,16 @@ def uninstall_repo(
             else:
                 target_str = rel if in_tree else str(dest)
                 actions.append(f"PRESERVED {target_str} (you edited it; left in place)")
+        if drifted_in_tree:
+            _uninstall_remove_many(repo_root, drifted_in_tree, use_git, tracked=tracked)
     else:
         # Pre-manifest fallback: the legacy namespace sweep (all owned files removed).
+        pre_manifest_rels: list[str] = []
         for w_dir in (AW_SYSTEM_WORKFLOWS_DIR, WORKFLOWS_DIR):
             if _is_preserved(w_dir, preserve_set):
                 continue
             if (repo_root / w_dir).is_dir():
-                _uninstall_remove(repo_root, w_dir, use_git)
+                pre_manifest_rels.append(w_dir)
                 _record_changed(w_dir + "/")
                 actions.append(f"removed {w_dir}/")
         for v_cand in (
@@ -6906,7 +7048,7 @@ def uninstall_repo(
             if _is_preserved(v_cand, preserve_set):
                 continue
             if (repo_root / v_cand).is_file():
-                _uninstall_remove(repo_root, v_cand, use_git)
+                pre_manifest_rels.append(v_cand)
                 _record_changed(v_cand)
                 actions.append(f"removed {v_cand}")
         for shim_dir in COMMAND_SHIM_DIRS:
@@ -6917,13 +7059,17 @@ def uninstall_repo(
                 rel = path.relative_to(repo_root).as_posix()
                 if _is_preserved(rel, preserve_set):
                     continue
-                _uninstall_remove(repo_root, rel, use_git)
+                pre_manifest_rels.append(rel)
                 _record_changed(rel)
                 actions.append(f"removed {rel}")
+        if pre_manifest_rels:
+            _uninstall_remove_many(
+                repo_root, pre_manifest_rels, use_git, tracked=tracked
+            )
 
     # 2. The managed AGENTS pointer block (leaves the user's own AGENTS prose intact).
     if not _is_preserved("AGENTS.md", preserve_set):
-        for line in remove_agents_pointer(repo_root, use_git):
+        for line in remove_agents_pointer(repo_root, use_git, tracked=tracked):
             actions.append(line)
             if line.startswith("removed pointer block from "):
                 _record_changed(line[len("removed pointer block from ") :])
@@ -6940,13 +7086,18 @@ def uninstall_repo(
             )
         else:
             gitignore_path.write_text(stripped, encoding="utf-8")
-            if use_git and git_is_tracked(repo_root, ".gitignore"):
+            if use_git and (
+                (".gitignore" in tracked)
+                if tracked is not None
+                else git_is_tracked(repo_root, ".gitignore")
+            ):
                 git_add_optional(repo_root, ".gitignore")
             _record_changed(".gitignore")
             actions.append("removed untracked-safety block from .gitignore")
 
     # 4. Deterministic framework-created lifecycle files (config, state, .aw/.gitignore)
     # not in the manifest (E-01).
+    lifecycle_rels: list[str] = []
     if home_trees is not None:
         home_sys = home_trees.get("system")
         if home_sys and home_sys.is_dir():
@@ -6966,7 +7117,7 @@ def uninstall_repo(
                     rel = p.relative_to(repo_root).as_posix()
                     if _is_preserved(rel, preserve_set):
                         continue
-                    _uninstall_remove(repo_root, rel, use_git)
+                    lifecycle_rels.append(rel)
                     _record_changed(rel)
                     actions.append(f"removed {rel}")
         elif side != "target":
@@ -7020,7 +7171,7 @@ def uninstall_repo(
                     rel = p.relative_to(repo_root).as_posix()
                     if _is_preserved(rel, preserve_set):
                         continue
-                    _uninstall_remove(repo_root, rel, use_git)
+                    lifecycle_rels.append(rel)
                     _record_changed(rel)
                     actions.append(f"removed {rel}")
 
@@ -7028,15 +7179,18 @@ def uninstall_repo(
             if _is_preserved(rel, preserve_set):
                 continue
             if (repo_root / rel).is_file():
-                _uninstall_remove(repo_root, rel, use_git)
+                lifecycle_rels.append(rel)
                 _record_changed(rel)
                 actions.append(f"removed {rel}")
 
     aw_gi = ".aw/.gitignore"
     if not _is_preserved(aw_gi, preserve_set) and (repo_root / aw_gi).is_file():
-        _uninstall_remove(repo_root, aw_gi, use_git)
+        lifecycle_rels.append(aw_gi)
         _record_changed(aw_gi)
         actions.append(f"removed {aw_gi}")
+
+    if lifecycle_rels:
+        _uninstall_remove_many(repo_root, lifecycle_rels, use_git, tracked=tracked)
 
     # 5. Setup marker (.aw/setup-repo-needed.md) (E-02).
     # (e) Under side="target", use repo_root / SETUP_MARKER_PATH directly
@@ -7082,7 +7236,9 @@ def uninstall_repo(
         try:
             manifest_rel = manifest_path.relative_to(repo_root).as_posix()
             if not _is_preserved(manifest_rel, preserve_set):
-                _uninstall_remove(repo_root, manifest_rel, use_git)
+                _uninstall_remove_many(
+                    repo_root, [manifest_rel], use_git, tracked=tracked
+                )
                 _record_changed(manifest_rel)
                 actions.append(f"removed {manifest_rel}")
         except ValueError:
@@ -8266,37 +8422,52 @@ def _create_if_absent(
     created.append(rel)
 
 
-def _git_add_optional_batch(repo_root: Path, paths: list[str]) -> None:
-    """Batch version of ``git_add_optional``: stages non-ignored paths in one git call."""
+def _git_add_optional_batch(repo_root: Path, paths: Sequence[str]) -> set[str]:
+    """Batch version of ``git_add_optional``: stages non-ignored paths in chunked git calls.
+
+    Chunks at most 500 paths per ``git add --`` call, uses NUL-delimited
+    ``git check-ignore --stdin -z`` when ignored paths are present, and returns the set of
+    paths that were staged. Raises ``SystemExit`` on any non-ignore git add error.
+    """
     if not paths:
-        return
-    res = subprocess.run(
-        ["git", "-C", str(repo_root), "add", "--", *paths],
-        capture_output=True,
-        text=True,
-    )
-    if res.returncode == 0:
-        return
-    if "ignored by" in res.stderr:
-        chk = subprocess.run(
-            ["git", "-C", str(repo_root), "check-ignore", "--stdin"],
-            input="\n".join(paths) + "\n",
+        return set()
+    staged: set[str] = set()
+    path_list = list(paths)
+    chunk_size = 500
+    for i in range(0, len(path_list), chunk_size):
+        chunk = path_list[i : i + chunk_size]
+        res = subprocess.run(
+            ["git", "-C", str(repo_root), "add", "--", *chunk],
             capture_output=True,
             text=True,
         )
-        ignored_set = {line.strip() for line in chk.stdout.splitlines() if line.strip()}
-        non_ignored = [p for p in paths if p not in ignored_set]
-        if non_ignored:
-            res2 = subprocess.run(
-                ["git", "-C", str(repo_root), "add", "--", *non_ignored],
+        if res.returncode == 0:
+            staged.update(chunk)
+            continue
+        if "ignored by" in res.stderr:
+            chk = subprocess.run(
+                ["git", "-C", str(repo_root), "check-ignore", "--stdin", "-z"],
+                input="\0".join(chunk) + "\0",
                 capture_output=True,
                 text=True,
             )
-            if res2.returncode != 0:
-                for p in non_ignored:
-                    git_add_optional(repo_root, p)
-        return
-    raise SystemExit(f"git add failed:\n{res.stderr.strip()}")
+            ignored_set = {p for p in chk.stdout.split("\0") if p}
+            non_ignored = [p for p in chunk if p not in ignored_set]
+            if non_ignored:
+                res2 = subprocess.run(
+                    ["git", "-C", str(repo_root), "add", "--", *non_ignored],
+                    capture_output=True,
+                    text=True,
+                )
+                if res2.returncode == 0:
+                    staged.update(non_ignored)
+                else:
+                    for p in non_ignored:
+                        if git_add_optional(repo_root, p):
+                            staged.add(p)
+            continue
+        raise SystemExit(f"git add failed:\n{res.stderr.strip()}")
+    return staged
 
 
 def collect_scaffold_members(

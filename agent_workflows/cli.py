@@ -1120,7 +1120,9 @@ _DESCRIPTIONS = {
     "synth config set": (
         "Preview or set a key in synth-preferences.json (dotted path or shorthand under defaults.)."
     ),
-    "synth config unset": ("Preview or unset a key in synth-preferences.json."),
+    "synth config unset": (
+        "Preview or unset a key in synth-preferences.json (dotted path or shorthand under defaults.)."
+    ),
     "synth config roster": (
         "Define or remove named participant rosters in synth-preferences.json."
     ),

@@ -32,11 +32,14 @@ pytestmark = pytest.mark.slow
 _ANSI = re.compile(r"\033\[[0-9;]*m")
 
 
-def _run(argv):
+def _run(argv, *, cwd=None):
     """Run the CLI in-process via support.run_cli_inproc; return (exit_code, stdout)."""
 
     res = run_cli_inproc(
-        argv, cwd=os.getcwd(), env=dict(os.environ), preserve_stdin=True
+        argv,
+        cwd=os.getcwd() if cwd is None else os.fspath(cwd),
+        env=dict(os.environ),
+        preserve_stdin=True,
     )
     return res.returncode, res.stdout
 
@@ -47,6 +50,8 @@ class CliTestBase(unittest.TestCase):
         self.base = Path(self._tmp.name)
         self._old_xdg = os.environ.get("XDG_CONFIG_HOME")
         os.environ["XDG_CONFIG_HOME"] = str(self.base / "cfg")
+        self._old_aw_config_dir = os.environ.get("AW_CONFIG_DIR")
+        os.environ.pop("AW_CONFIG_DIR", None)
         # Force plain output for deterministic assertions unless a test overrides.
         self._old_nocolor = os.environ.get("NO_COLOR")
         os.environ["NO_COLOR"] = "1"
@@ -56,6 +61,10 @@ class CliTestBase(unittest.TestCase):
             os.environ.pop("XDG_CONFIG_HOME", None)
         else:
             os.environ["XDG_CONFIG_HOME"] = self._old_xdg
+        if self._old_aw_config_dir is None:
+            os.environ.pop("AW_CONFIG_DIR", None)
+        else:
+            os.environ["AW_CONFIG_DIR"] = self._old_aw_config_dir
         if self._old_nocolor is None:
             os.environ.pop("NO_COLOR", None)
         else:
@@ -241,7 +250,7 @@ class InstallDiagnosticsTests(CliTestBase):
 
 class ListStatusTests(CliTestBase):
     def test_status_shows_environment_readout(self):
-        code, out = _run(["status"])
+        code, out = _run(["status"], cwd=self.base)
         self.assertEqual(code, 0, out)
         self.assertIn("Packaged version", out)
         self.assertIn("Python", out)
@@ -821,8 +830,8 @@ class InstallAtomicWizardTests(CliTestBase):
         repo = self._repo("decline_repo")
         from unittest.mock import patch
 
-        # Preset 1, private visibility, decline final confirmation ("n")
-        with patch("sys.stdin", io.StringIO("1\nprivate\nn\n")):
+        # Preset 1, private visibility, blank federation name, decline final confirmation ("n")
+        with patch("sys.stdin", io.StringIO("1\nprivate\n\nn\n")):
             code, out = _run(["install", str(repo)])
         self.assertIn("aborted; nothing changed.", out)
         self.assertFalse(
@@ -1024,6 +1033,8 @@ class SetupRunnerProfileStepTests(unittest.TestCase):
         self.base = Path(self._tmp.name)
         self._old_xdg = os.environ.get("XDG_CONFIG_HOME")
         os.environ["XDG_CONFIG_HOME"] = str(self.base / "cfg")
+        self._old_aw_config_dir = os.environ.get("AW_CONFIG_DIR")
+        os.environ.pop("AW_CONFIG_DIR", None)
         self._old_nocolor = os.environ.get("NO_COLOR")
         os.environ["NO_COLOR"] = "1"
 
@@ -1032,6 +1043,10 @@ class SetupRunnerProfileStepTests(unittest.TestCase):
             os.environ.pop("XDG_CONFIG_HOME", None)
         else:
             os.environ["XDG_CONFIG_HOME"] = self._old_xdg
+        if self._old_aw_config_dir is None:
+            os.environ.pop("AW_CONFIG_DIR", None)
+        else:
+            os.environ["AW_CONFIG_DIR"] = self._old_aw_config_dir
         if self._old_nocolor is None:
             os.environ.pop("NO_COLOR", None)
         else:

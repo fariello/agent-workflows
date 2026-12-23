@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import atexit
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Optional
 
 import pytest
 
@@ -33,6 +36,103 @@ from agent_workflows.project_context import (
 from agent_workflows.project_schema import Preset
 
 pytestmark = pytest.mark.slow
+
+_CUSTOM_PRIV_TEMPLATE: Optional[tuple[Path, str]] = None
+_CUSTOM_LOCAL_TEMPLATE: Optional[tuple[Path, Path, str]] = None
+
+
+def _get_custom_priv_template() -> tuple[Path, str]:
+    """Return a worker-cached customized ``private-target`` repo with one setup commit."""
+    global _CUSTOM_PRIV_TEMPLATE
+    if _CUSTOM_PRIV_TEMPLATE is not None and _CUSTOM_PRIV_TEMPLATE[0].is_dir():
+        return _CUSTOM_PRIV_TEMPLATE
+
+    from tests.repo_template import copy_installed_template_repo
+
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw-ps-exec-priv-"))
+    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    repo = tmp_root / "repo"
+    copy_installed_template_repo(repo, preset=Preset.PRIVATE_TARGET.value)
+
+    proj_path = repo / ".aw" / "config" / "project.json"
+    d = json.loads(proj_path.read_text(encoding="utf-8"))
+    d.setdefault("cutovers", {})["spec_id6"] = "2020-01-01"
+    d["run"] = {"retry_budget": 3}
+    d["setids"] = {"warn_length": 10}
+    d["enabled_hosts"] = ["opencode"]
+    d["non_secret_consent"] = {"telemetry_prompted": True}
+    proj_path.write_text(json.dumps(d, indent=2), encoding="utf-8")
+
+    backlog_file = repo / ".aw" / "records" / "backlog" / "open" / "x.backlog.md"
+    backlog_file.parent.mkdir(parents=True, exist_ok=True)
+    backlog_file.write_text("# Backlog x\n", encoding="utf-8")
+
+    env = dict(
+        os.environ,
+        GIT_AUTHOR_NAME="Test User",
+        GIT_AUTHOR_EMAIL="test@example.com",
+        GIT_COMMITTER_NAME="Test User",
+        GIT_COMMITTER_EMAIL="test@example.com",
+    )
+    subprocess.run(
+        ["git", "add", str(proj_path), str(backlog_file)],
+        cwd=str(repo),
+        env=env,
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "commit", "-q", "-m", "customized private target"],
+        cwd=str(repo),
+        env=env,
+        check=True,
+        capture_output=True,
+    )
+    tpl_pid = _derive_project_id(_canonical_path(repo))
+    _CUSTOM_PRIV_TEMPLATE = (repo, tpl_pid)
+    return _CUSTOM_PRIV_TEMPLATE
+
+
+def _get_custom_local_template() -> tuple[Path, Path, str]:
+    """Return a worker-cached customized ``local-only`` world ``(repo, aw_home, tpl_pid)``."""
+    global _CUSTOM_LOCAL_TEMPLATE
+    if (
+        _CUSTOM_LOCAL_TEMPLATE is not None
+        and _CUSTOM_LOCAL_TEMPLATE[0].is_dir()
+        and _CUSTOM_LOCAL_TEMPLATE[1].is_dir()
+    ):
+        return _CUSTOM_LOCAL_TEMPLATE
+
+    from tests.repo_template import copy_installed_local_only_world
+
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw-ps-exec-local-"))
+    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    repo = tmp_root / "repo"
+    aw_home = tmp_root / "aw_home"
+    aw_home.mkdir(parents=True, exist_ok=True)
+    copy_installed_local_only_world(repo, aw_home, preset=Preset.LOCAL_ONLY.value)
+
+    tpl_pid = _derive_project_id(_canonical_path(repo))
+    home_proj_dir = aw_home / "projects" / tpl_pid
+    proj_path = home_proj_dir / "config" / "project.json"
+    d = json.loads(proj_path.read_text(encoding="utf-8"))
+    d.setdefault("cutovers", {})["spec_id6"] = "2020-01-01"
+    d["run"] = {"retry_budget": 3}
+    d["setids"] = {"warn_length": 10}
+    d["enabled_hosts"] = ["opencode"]
+    d["non_secret_consent"] = {"telemetry_prompted": True}
+    proj_path.write_text(json.dumps(d, indent=2), encoding="utf-8")
+
+    backlog_file = home_proj_dir / "records" / "backlog" / "open" / "x.backlog.md"
+    backlog_file.parent.mkdir(parents=True, exist_ok=True)
+    backlog_file.write_text("# Backlog x\n", encoding="utf-8")
+
+    runs_file = home_proj_dir / "records" / "runs" / "r1" / "state.json"
+    runs_file.parent.mkdir(parents=True, exist_ok=True)
+    runs_file.write_text('{"state": "ok"}\n', encoding="utf-8")
+
+    _CUSTOM_LOCAL_TEMPLATE = (repo, aw_home, tpl_pid)
+    return _CUSTOM_LOCAL_TEMPLATE
 
 
 def _take_working_tree_snapshot(
@@ -144,62 +244,70 @@ class TestPlacementSwitchExecute(unittest.TestCase):
     def _setup_private_target_customized(
         self, tpath: Path, aw_home: Path, xdg_home: Path
     ) -> tuple[Path, dict[str, str], str]:
-        repo, env = self._init_and_install_repo(
-            tpath, aw_home, xdg_home, preset=Preset.PRIVATE_TARGET.value
-        )
-        proj_path = repo / ".aw" / "config" / "project.json"
-        d = json.loads(proj_path.read_text(encoding="utf-8"))
-        d.setdefault("cutovers", {})["spec_id6"] = "2020-01-01"
-        d["run"] = {"retry_budget": 3}
-        d["setids"] = {"warn_length": 10}
-        d["enabled_hosts"] = ["opencode"]
-        d["non_secret_consent"] = {"telemetry_prompted": True}
-        proj_path.write_text(json.dumps(d, indent=2), encoding="utf-8")
+        from tests.repo_template import _GIT_TRANSIENT_IGNORE, _rebind_text_file
 
-        backlog_file = repo / ".aw" / "records" / "backlog" / "open" / "x.backlog.md"
-        backlog_file.parent.mkdir(parents=True, exist_ok=True)
-        backlog_file.write_text("# Backlog x\n", encoding="utf-8")
-
-        subprocess.run(
-            ["git", "add", str(proj_path), str(backlog_file)],
-            cwd=str(repo),
-            check=True,
+        tpl_repo, tpl_pid = _get_custom_priv_template()
+        repo = tpath / "repo"
+        dest_repo = repo.resolve()
+        dest_repo.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(
+            tpl_repo,
+            dest_repo,
+            symlinks=True,
+            ignore=_GIT_TRANSIENT_IGNORE,
         )
-        subprocess.run(
-            ["git", "commit", "-m", "customized private target"],
-            cwd=str(repo),
-            env=env,
-            check=True,
-        )
-        pid = self._derive_pid(repo)
-        return repo, env, pid
+        new_pid = _derive_project_id(_canonical_path(dest_repo))
+        repls = [
+            (str(tpl_repo.resolve()), str(dest_repo)),
+            (_canonical_path(tpl_repo), _canonical_path(dest_repo)),
+            (tpl_pid, new_pid),
+        ]
+        for rel in (
+            Path(".aw/config/local.json"),
+            Path(".aw/state/durable/install.json"),
+            Path(".aw/state/durable/history/installs.jsonl"),
+        ):
+            _rebind_text_file(dest_repo / rel, repls)
+        env = self._make_env(tpath, aw_home, xdg_home)
+        return repo, env, new_pid
 
     def _setup_local_only_customized(
         self, tpath: Path, aw_home: Path, xdg_home: Path
     ) -> tuple[Path, dict[str, str], str]:
-        repo, env = self._init_and_install_repo(
-            tpath, aw_home, xdg_home, preset=Preset.LOCAL_ONLY.value
+        from tests.repo_template import _GIT_TRANSIENT_IGNORE, _rebind_text_file
+
+        tpl_repo, tpl_aw_home, tpl_pid = _get_custom_local_template()
+        repo = tpath / "repo"
+        dest_repo = repo.resolve()
+        aw_home_path = aw_home.resolve()
+        dest_repo.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(
+            tpl_repo,
+            dest_repo,
+            symlinks=True,
+            ignore=_GIT_TRANSIENT_IGNORE,
         )
-        pid = self._derive_pid(repo)
-        home_proj_dir = aw_home / "projects" / pid
-        proj_path = home_proj_dir / "config" / "project.json"
-        d = json.loads(proj_path.read_text(encoding="utf-8"))
-        d.setdefault("cutovers", {})["spec_id6"] = "2020-01-01"
-        d["run"] = {"retry_budget": 3}
-        d["setids"] = {"warn_length": 10}
-        d["enabled_hosts"] = ["opencode"]
-        d["non_secret_consent"] = {"telemetry_prompted": True}
-        proj_path.write_text(json.dumps(d, indent=2), encoding="utf-8")
+        new_pid = _derive_project_id(_canonical_path(dest_repo))
+        tpl_proj_dir = tpl_aw_home / "projects" / tpl_pid
+        new_proj_dir = aw_home_path / "projects" / new_pid
+        new_proj_dir.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(tpl_proj_dir, new_proj_dir, symlinks=True, dirs_exist_ok=True)
 
-        backlog_file = home_proj_dir / "records" / "backlog" / "open" / "x.backlog.md"
-        backlog_file.parent.mkdir(parents=True, exist_ok=True)
-        backlog_file.write_text("# Backlog x\n", encoding="utf-8")
-
-        runs_file = home_proj_dir / "records" / "runs" / "r1" / "state.json"
-        runs_file.parent.mkdir(parents=True, exist_ok=True)
-        runs_file.write_text('{"state": "ok"}\n', encoding="utf-8")
-
-        return repo, env, pid
+        repls = [
+            (str(tpl_repo.resolve()), str(dest_repo)),
+            (_canonical_path(tpl_repo), _canonical_path(dest_repo)),
+            (str(tpl_aw_home.resolve()), str(aw_home_path)),
+            (_canonical_path(tpl_aw_home), _canonical_path(aw_home_path)),
+            (tpl_pid, new_pid),
+        ]
+        for rel in (
+            Path("config/local.json"),
+            Path("state/durable/install.json"),
+            Path("state/durable/history/installs.jsonl"),
+        ):
+            _rebind_text_file(new_proj_dir / rel, repls)
+        env = self._make_env(tpath, aw_home, xdg_home)
+        return repo, env, new_pid
 
     def test_01_to_home_happy_path_from_private_target(self) -> None:
         """Case (1): to-home happy path from private-target."""
