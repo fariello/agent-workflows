@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Isolate live-repo warm-cache assertions with a worker-private `index.db` snapshot
 
-- [ ] E-01 Add a worker-private SQLite snapshot helper in `tests/test_staleness_and_research_perf.py` and isolate `tests/test_staleness_and_research_perf.py::test_live_repo_warm_zero_subprocess_zero_walk_and_zero_reads` from concurrent mutations to the shared `.aw/state/index.db`.
+- [x] E-01 Add a worker-private SQLite snapshot helper in `tests/test_staleness_and_research_perf.py` and isolate `tests/test_staleness_and_research_perf.py::test_live_repo_warm_zero_subprocess_zero_walk_and_zero_reads` from concurrent mutations to the shared `.aw/state/index.db`.
   1. Add helper `_snapshot_index_db_to_private_state(repo_root: Path, private_state: Path) -> Path` in `tests/test_staleness_and_research_perf.py`:
      - Capture `base_ctx = _meta.legacy_context(repo_root)`, build `private_ctx` with `logical_roots["records"] = base_ctx.logical_roots["records"]`, `logical_roots["state"] = str(private_state)`, `repo_root = base_ctx.repo_root`, and `_resolved_records_dir = getattr(base_ctx, "_resolved_records_dir", None)`.
      - Create `private_state` and set `src_db = Path(base_ctx.logical_roots["state"]) / "index.db"` and `dst_db = private_state / "index.db"`.
@@ -33,9 +33,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Call `agent_workflows/research_index.py::scoped_pipeline_state` and `agent_workflows/research_index.py::cited_by_executed_ids` and assert `len(by_id) > 0`, `isinstance(cited, set)`, `rglob_calls == []`, `iter_scan_calls == []`, and `md_reads == []`.
   - Depends on: none
   - Expected outcome: `test_live_repo_warm_zero_subprocess_zero_walk_and_zero_reads` exercises the real live repository records, git history, and production query paths against an isolated worker-private `index.db`, with all zero-subprocess, zero-walk, and zero-read assertions intact.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Add deterministic behavioral regression tests in `tests/test_staleness_and_research_perf.py` covering worker-private snapshot isolation under source `index.db` clears and rebuilds, and cross-repository isolation of repo-scoped `clear_review_staleness_cache(repo_root=...)`.
+- [x] E-02 Add deterministic behavioral regression tests in `tests/test_staleness_and_research_perf.py` covering worker-private snapshot isolation under source `index.db` clears and rebuilds, and cross-repository isolation of repo-scoped `clear_review_staleness_cache(repo_root=...)`.
   1. Add `test_private_index_snapshot_isolates_warm_staleness_from_source_clear_and_rebuild(tmp_path: Path)` (non-`livecorpus`, no `@pytest.mark.core` marker):
      - Create a synthetic metadata-v2 git repository with `_init_git_v2_repo`, add a reviewed plan with `_write_v2_plan`, create a `plan-review:` commit, and build the source `.aw/state/index.db` with `_build_index_db`.
      - Capture `source_ctx = _meta.legacy_context(repo)`, snapshot `repo / ".aw" / "state" / "index.db"` into `tmp_path / "private_state"` via `_snapshot_index_db_to_private_state`, and enter `_isolated_state_context(repo, tmp_path / "private_state")` alongside `with _meta.scan_once():` (mirroring the live-corpus test's active connection-reuse path in `_open_existing_staleness_db`).
@@ -49,21 +49,21 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. Assert observable outputs and side effects only; do not inspect source files with `inspect`, `ast`, regular expressions, or line counting.
   - Depends on: E-01
   - Expected outcome: Both regression tests pass deterministically and fail immediately if private-snapshot isolation or repo-scoped cache clearing breaks.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Scope remaining zero-argument `clear_review_staleness_cache()` test callers
 
-- [ ] E-03 Pass explicit `repo_root` arguments in the two remaining unisolated zero-argument `clear_review_staleness_cache()` calls in `tests/test_attention_review_context.py` and `tests/test_companion_doctor_and_carriers.py`.
+- [x] E-03 Pass explicit `repo_root` arguments in the two remaining unisolated zero-argument `clear_review_staleness_cache()` calls in `tests/test_attention_review_context.py` and `tests/test_companion_doctor_and_carriers.py`.
   1. In `tests/test_attention_review_context.py::test_release_blocking_nogo_plan_in_markdown_board_and_stale_review`, change `pr.clear_review_staleness_cache()` to `pr.clear_review_staleness_cache(repo_root=repo)`.
   2. In `tests/test_companion_doctor_and_carriers.py::TestExternalRecordsCliAttentionAndCheckEngine.test_plan_readiness_staleness_recheck_and_check_ipd_review_stale`, change `plan_readiness.clear_review_staleness_cache()` to `plan_readiness.clear_review_staleness_cache(repo_root=target)`.
   3. Keep `tests/test_staleness_and_research_perf.py::test_zero_arg_clear_review_staleness_cache_cross_process_invalidation` unchanged because it specifically tests zero-argument invalidation inside a `try`/`finally` block that saves and restores `_SEEN_STALENESS_REPOS`, `_CLEARED_REPOS_AT_GEN`, and `_STALENESS_CLEAR_GEN`.
   - Depends on: none
   - Expected outcome: Neither test clears `review_staleness_cache` rows on other repositories (including the live checkout) or increments `_STALENESS_CLEAR_GEN`, and both tests continue to pass.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Validate under parallel xdist and commit
 
-- [ ] E-04 Run targeted suites, parallel live-corpus concurrency validation, core-tier pytest correctness gate, static and repository checks, and commit all modified scope paths through `aw commit 80pom-fuv26`.
+- [x] E-04 Run targeted suites, parallel live-corpus concurrency validation, core-tier pytest correctness gate, static and repository checks, and commit all modified scope paths through `aw commit 80pom-fuv26`.
   1. Ensure `.aw/state/index.db` exists in the worktree (run `aw index rebuild` first if absent so the live-corpus test executes rather than skips), then run targeted suites including `livecorpus` tests:
      `python3 -m pytest tests/test_staleness_and_research_perf.py tests/test_attention_review_context.py tests/test_companion_doctor_and_carriers.py -m ""`
   2. Run a parallel xdist concurrency check combining `tests/test_staleness_and_research_perf.py` with other `livecorpus` and staleness test files:
@@ -73,7 +73,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Inspect `git diff --cached --name-only` to verify zero unrelated files are staged, then commit only the modified scope paths via `aw commit 80pom-fuv26 -- tests/test_staleness_and_research_perf.py tests/test_attention_review_context.py tests/test_companion_doctor_and_carriers.py`.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: Every test, type check, and scoped repository check passes with exit code 0 (and 0 errors/warnings in `aw check plans --agent`), and only the three declared scope paths are committed cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -164,22 +164,269 @@ No open questions. Backlog item `40sij-tus70` and repository evidence completely
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste (a) `git diff -- tests/test_staleness_and_research_perf.py` showing `_snapshot_index_db_to_private_state` (including `-wal`/`-shm` cleanup, `private_ctx` fallback, and connection close in `finally`), `_isolated_state_context` (saving, resetting on entry, and restoring `_STALENESS_CACHE`, `_SEEN_STALENESS_REPOS`, `_CLEARED_REPOS_AT_GEN`, and `_STALENESS_CLEAR_GEN`), and `test_live_repo_warm_zero_subprocess_zero_walk_and_zero_reads` retaining all zero-subprocess (`subproc_calls == []`), zero-walk (`rglob_calls == []`, `iter_scan_calls == []`), and zero-read (`md_reads == []`) assertions, and (b) actual pytest output from `python3 -m pytest tests/test_staleness_and_research_perf.py -k test_live_repo_warm_zero_subprocess_zero_walk_and_zero_reads -m ""` (after running `aw index rebuild` if `.aw/state/index.db` was absent in the worktree) confirming the test passed (not skipped) with exit code 0.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    - (a) Committed diff (`git diff 8eb784a5f..b59404df8 -- tests/test_staleness_and_research_perf.py`, relevant hunks for `_snapshot_index_db_to_private_state`, `_isolated_state_context`, and `test_live_repo_warm_zero_subprocess_zero_walk_and_zero_reads`):
+      ```diff
+      +def _snapshot_index_db_to_private_state(repo_root: Path, private_state: Path) -> Path:
+      +    """Create a worker-private SQLite snapshot of ``repo_root``'s ``index.db``."""
+      +    base_ctx = _meta.legacy_context(repo_root)
+      +    records_root = Path(base_ctx.logical_roots["records"])
+      +    private_ctx = type(
+      +        "LegacyContext",
+      +        (),
+      +        {
+      +            "logical_roots": {
+      +                "records": base_ctx.logical_roots["records"],
+      +                "state": str(private_state),
+      +            },
+      +            "repo_root": base_ctx.repo_root,
+      +            "_resolved_records_dir": getattr(base_ctx, "_resolved_records_dir", None),
+      +        },
+      +    )()
+      +    private_state.mkdir(parents=True, exist_ok=True)
+      +    src_db = Path(base_ctx.logical_roots["state"]) / "index.db"
+      +    dst_db = private_state / "index.db"
+      +
+      +    copied = False
+      +    try:
+      +        with _meta._cache_refresh_lock(src_db):
+      +            src_conn: Optional[sqlite3.Connection] = None
+      +            dst_conn: Optional[sqlite3.Connection] = None
+      +            try:
+      +                src_conn = sqlite3.connect(
+      +                    f"{src_db.resolve().as_uri()}?mode=ro",
+      +                    uri=True,
+      +                    timeout=30.0,
+      +                )
+      +                src_conn.execute("PRAGMA busy_timeout=30000;")
+      +                dst_conn = sqlite3.connect(str(dst_db), timeout=30.0)
+      +                src_conn.backup(dst_conn)
+      +                copied = True
+      +            finally:
+      +                if dst_conn is not None:
+      +                    with contextlib.suppress(sqlite3.Error):
+      +                        dst_conn.close()
+      +                if src_conn is not None:
+      +                    with contextlib.suppress(sqlite3.Error):
+      +                        src_conn.close()
+      +    except (sqlite3.Error, OSError):
+      +        copied = False
+      +
+      +    if not copied:
+      +        for candidate in (
+      +            dst_db,
+      +            dst_db.with_name(dst_db.name + "-wal"),
+      +            dst_db.with_name(dst_db.name + "-shm"),
+      +        ):
+      +            with contextlib.suppress(OSError):
+      +                candidate.unlink()
+      +        conn = _meta.open_cache(records_root, private_state, in_memory=False)
+      +        try:
+      +            _meta.check_freshness(
+      +                conn,
+      +                records_root,
+      +                project_context=private_ctx,
+      +                repo_root=repo_root,
+      +            )
+      +        finally:
+      +            conn.close()
+      +
+      +    return dst_db
+      +
+      +
+      +@contextlib.contextmanager
+      +def _isolated_state_context(repo_root: Path, private_state: Path) -> Iterator[Any]:
+      +    """Redirect ``artifact_meta.legacy_context(repo_root)`` to ``private_state`` and isolate staleness globals."""
+      +    target_root = repo_root.resolve()
+      +    real_legacy_context = _meta.legacy_context
+      +    base_ctx = real_legacy_context(repo_root)
+      +    private_ctx = type(
+      +        "LegacyContext",
+      +        (),
+      +        {
+      +            "logical_roots": {
+      +                "records": base_ctx.logical_roots["records"],
+      +                "state": str(private_state),
+      +            },
+      +            "repo_root": base_ctx.repo_root,
+      +            "_resolved_records_dir": getattr(base_ctx, "_resolved_records_dir", None),
+      +        },
+      +    )()
+      +
+      +    def _patched_legacy_context(path: Union[str, Path]) -> Any:
+      +        if Path(path).resolve() == target_root:
+      +            return private_ctx
+      +        return real_legacy_context(path)
+      +
+      +    saved_cache = dict(_pr._STALENESS_CACHE)
+      +    saved_seen = set(_pr._SEEN_STALENESS_REPOS)
+      +    saved_cleared = dict(_pr._CLEARED_REPOS_AT_GEN)
+      +    saved_gen = _pr._STALENESS_CLEAR_GEN
+      +    _pr._STALENESS_CACHE.clear()
+      +    _pr._SEEN_STALENESS_REPOS.clear()
+      +    _pr._CLEARED_REPOS_AT_GEN.clear()
+      +    _pr._STALENESS_CLEAR_GEN = 0
+      +    try:
+      +        with patch.object(
+      +            _meta, "legacy_context", side_effect=_patched_legacy_context
+      +        ):
+      +            yield private_ctx
+      +    finally:
+      +        _pr._STALENESS_CACHE.clear()
+      +        _pr._STALENESS_CACHE.update(saved_cache)
+      +        _pr._SEEN_STALENESS_REPOS.clear()
+      +        _pr._SEEN_STALENESS_REPOS.update(saved_seen)
+      +        _pr._CLEARED_REPOS_AT_GEN.clear()
+      +        _pr._CLEARED_REPOS_AT_GEN.update(saved_cleared)
+      +        _pr._STALENESS_CLEAR_GEN = saved_gen
+      ...
+      +@pytest.mark.livecorpus
+      +def test_live_repo_warm_zero_subprocess_zero_walk_and_zero_reads(
+      +    tmp_path: Path,
+      +) -> None:
+      ...
+      +    private_state = tmp_path / "state"
+      +    _snapshot_index_db_to_private_state(repo_root, private_state)
+      +
+      +    with _isolated_state_context(repo_root, private_state):
+      +        ctx = _meta.legacy_context(repo_root)
+      +        with _meta.scan_once():
+      ...
+      +                assert warm_stale == expected_stale
+      +                assert subproc_calls == []
+      +                assert md_reads == []
+      ...
+      +                assert len(by_id) > 0
+      +                assert isinstance(cited, set)
+      +                assert rglob_calls == []
+      +                assert iter_scan_calls == []
+      +                assert md_reads == []
+      ```
+    - (b) `python3 -m pytest tests/test_staleness_and_research_perf.py -k test_live_repo_warm_zero_subprocess_zero_walk_and_zero_reads -m ""` (`.aw/state/index.db` present in worktree; exit code 0):
+      ```text
+      .                                                                        [100%]
+      NOTE: 12 tests were deselected by -m/-k and did not run (no marker filter was active; deselected by -k/--deselect)
+      ============================== SLOW TESTS REPORT ===============================
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      1 passed in 1.99s
+      ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Paste actual pytest output from `python3 -m pytest tests/test_staleness_and_research_perf.py -k "test_private_index_snapshot_isolates_warm_staleness_from_source_clear_and_rebuild or test_scoped_clear_review_staleness_cache_does_not_clear_other_repo_sqlite_rows" -m ""` confirming both new regression tests execute and pass with 0 failures and 0 skips.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    - `python3 -m pytest tests/test_staleness_and_research_perf.py -k "test_private_index_snapshot_isolates_warm_staleness_from_source_clear_and_rebuild or test_scoped_clear_review_staleness_cache_does_not_clear_other_repo_sqlite_rows" -m ""` (exit code 0):
+      ```text
+      ..                                                                       [100%]
+      NOTE: 11 tests were deselected by -m/-k and did not run (no marker filter was active; deselected by -k/--deselect)
+      ============================== SLOW TESTS REPORT ===============================
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      2 passed in 1.79s
+      ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Paste (a) `git diff -- tests/test_attention_review_context.py tests/test_companion_doctor_and_carriers.py` showing `repo_root=repo` and `repo_root=target` passed to `clear_review_staleness_cache`, (b) `rg -n "clear_review_staleness_cache\(\s*\)" tests/` output confirming the only remaining executable zero-argument call in `tests/` is inside `tests/test_staleness_and_research_perf.py::test_zero_arg_clear_review_staleness_cache_cross_process_invalidation`, and (c) actual pytest output from `python3 -m pytest tests/test_attention_review_context.py tests/test_companion_doctor_and_carriers.py -k "test_release_blocking_nogo_plan_in_markdown_board_and_stale_review or test_plan_readiness_staleness_recheck_and_check_ipd_review_stale" -m ""` confirming both tests pass with exit code 0.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    - (a) `git diff 8eb784a5f..b59404df8 -- tests/test_attention_review_context.py tests/test_companion_doctor_and_carriers.py`:
+      ```diff
+      diff --git a/tests/test_attention_review_context.py b/tests/test_attention_review_context.py
+      index 9addbee01..12ebe32aa 100644
+      --- a/tests/test_attention_review_context.py
+      +++ b/tests/test_attention_review_context.py
+      @@ -661,7 +661,7 @@ def test_release_blocking_nogo_plan_in_markdown_board_and_stale_review(
+               ),
+               encoding="utf-8",
+           )
+      -    pr.clear_review_staleness_cache()
+      +    pr.clear_review_staleness_cache(repo_root=repo)
+
+           rc_md, out_md, err_md = _run_cli(
+               ["attention", "--dir", str(repo), "--format", "markdown", "--details"]
+      diff --git a/tests/test_companion_doctor_and_carriers.py b/tests/test_companion_doctor_and_carriers.py
+      index 58ff6f215..a9eec76d8 100644
+      --- a/tests/test_companion_doctor_and_carriers.py
+      +++ b/tests/test_companion_doctor_and_carriers.py
+      @@ -1678,7 +1678,7 @@ class TestExternalRecordsCliAttentionAndCheckEngine(unittest.TestCase):
+                   )
+                   assert companion is not None
+                   with _patched_env(env):
+      -                plan_readiness.clear_review_staleness_cache()
+      +                plan_readiness.clear_review_staleness_cache(repo_root=target)
+                       p_rev = _write_plan(
+                           target,
+                           "pending",
+      ```
+    - (b) `rg -n "clear_review_staleness_cache\(\s*\)" tests/`:
+      ```text
+      tests/test_staleness_and_research_perf.py
+      383:    """Zero-arg clear_review_staleness_cache() invalidates pre-existing SQLite rows even when _SEEN_STALENESS_REPOS is empty."""
+      384:    # Isolate global staleness-clear bookkeeping so zero-arg clear_review_staleness_cache()
+      408:        _pr.clear_review_staleness_cache()
+      ```
+    - (c) `python3 -m pytest tests/test_attention_review_context.py tests/test_companion_doctor_and_carriers.py -k "test_release_blocking_nogo_plan_in_markdown_board_and_stale_review or test_plan_readiness_staleness_recheck_and_check_ipd_review_stale" -m ""` (exit code 0):
+      ```text
+      ..                                                                       [100%]
+      NOTE: 28 tests were deselected by -m/-k and did not run (no marker filter was active; deselected by -k/--deselect)
+      ============================== SLOW TESTS REPORT ===============================
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      2 passed in 2.48s
+      ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Paste actual command outputs from: (a) `python3 -m pytest tests/test_staleness_and_research_perf.py tests/test_attention_review_context.py tests/test_companion_doctor_and_carriers.py -m ""` (exit 0, 0 failures); (b) `python3 -m pytest tests/test_staleness_and_research_perf.py tests/test_artifact_meta_body_cache.py tests/test_attention_review_context.py tests/test_companion_doctor_and_carriers.py tests/test_verbose_flag_reach.py tests/test_fields_flag_reach.py -m ""` (exit 0, 0 failures); (c) `AW_CORE_BUDGET_ENFORCE=0 python3 -m pytest` (exit 0, 0 failures, with wall time recorded); (d) `python3 -m mypy agent_workflows` (0 issues), `aw check plans --agent` (`outcome: conforms`, 0 errors, 0 warnings), `aw check citations .aw/records/plans/pending/20261223-xdistrace-01-80pom-fuv26-isolate-live-repo-warm-staleness-test-from-concurrent-xdist.ipd.md` (exit 0, 0 unresolved), and `aw sanitize --agent` (`outcome: clean`, `findings: 0`); and (e) `git show --stat HEAD` and `git status --short` confirming only the three declared scope paths were committed through `aw commit 80pom-fuv26` with a clean working tree.
   - Observed evidence:
-  - Result: pending
+    - (a) `python3 -m pytest tests/test_staleness_and_research_perf.py tests/test_attention_review_context.py tests/test_companion_doctor_and_carriers.py -m ""` (exit code 0):
+      ```text
+      ...........................................                              [100%]
+      ============================== SLOW TESTS REPORT ===============================
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      43 passed in 5.03s
+      ```
+    - (b) `python3 -m pytest tests/test_staleness_and_research_perf.py tests/test_artifact_meta_body_cache.py tests/test_attention_review_context.py tests/test_companion_doctor_and_carriers.py tests/test_verbose_flag_reach.py tests/test_fields_flag_reach.py -m ""` (exit code 0):
+      ```text
+      ...............................................................          [100%]
+      ============================== SLOW TESTS REPORT ===============================
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      63 passed in 15.90s
+      ```
+    - (c) `AW_CORE_BUDGET_ENFORCE=0 python3 -m pytest` (exit code 0):
+      ```text
+      NOTE: 12023 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+      ============================== SLOW TESTS REPORT ===============================
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      3983 passed, 1 skipped, 7 warnings in 28.51s
+      ```
+    - (d) Static and repository checks (all exit code 0):
+      - `python3 -m mypy agent_workflows`:
+        ```text
+        Success: no issues found in 264 source files
+        ```
+      - `aw check plans --agent`:
+        ```json
+        {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"plans","findings":8,"findings_by_severity":{"error":0,"warning":0,"info":8},"evidence":["inventory","rules"]}
+        ```
+      - `aw check citations .aw/records/plans/pending/20261223-xdistrace-01-80pom-fuv26-isolate-live-repo-warm-staleness-test-from-concurrent-xdist.ipd.md`:
+        ```text
+        0 unresolved citation(s) across 1 file(s) (75 checked)
+        ```
+      - `aw sanitize --agent`:
+        ```json
+        {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12689,"findings":0,"evidence":["leak-scan"],"next":null}
+        ```
+    - (e) `aw commit 80pom-fuv26` (`b59404df8cd8f85e0faaee67f73580ca53d9b534`), `git show --stat HEAD`, and `git status --short`:
+      ```text
+      aw commit: committed 3 path(s): b59404df8cd8f85e0faaee67f73580ca53d9b534
+      commit b59404df8cd8f85e0faaee67f73580ca53d9b534 (HEAD -> aw/lane/80pom-fuv26)
+      test(80pom-fuv26): isolate live-repo warm staleness test and scope cache clears
+
+       tests/test_attention_review_context.py      |   2 +-
+       tests/test_companion_doctor_and_carriers.py |   2 +-
+       tests/test_staleness_and_research_perf.py   | 467 +++++++++++++++++++++-------
+       3 files changed, 363 insertions(+), 108 deletions(-)
+      ```
+      `git status --short` returned empty output (clean working tree).
+  - Result: pass
 
 
 ## Approval and execution gate
