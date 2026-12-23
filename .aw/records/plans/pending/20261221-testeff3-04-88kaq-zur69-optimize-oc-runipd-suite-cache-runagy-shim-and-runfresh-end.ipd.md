@@ -17,48 +17,48 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Optimize `tests/test_oc_runipd.py` and `tests/test_suite_cache.py`
 
-- [ ] E-01 Optimize `tests/test_oc_runipd.py` across non-pinning, non-watchdog test classes (`AllSelectorAndFullAutoTests`, `ReviewPlanRoutingTests`, `TestDeferredReattemptBacklogCloseCoordinatorWorktree`, `SelfFinalizeWiringTests`, and `DriverTests`):
+- [x] E-01 Optimize `tests/test_oc_runipd.py` across non-pinning, non-watchdog test classes (`AllSelectorAndFullAutoTests`, `ReviewPlanRoutingTests`, `TestDeferredReattemptBacklogCloseCoordinatorWorktree`, `SelfFinalizeWiringTests`, and `DriverTests`):
   1. Add `setUp` to each class (calling `super().setUp()` in `TestDeferredReattemptBacklogCloseCoordinatorWorktree` so `tests/test_oc_runipd.py::FailClosedIntegrationGuardTests.setUp`'s `tests/support.py::declare_execution_role` call is preserved, and calling `tests/support.py::declare_execution_role` in any of the other classes that drives coordinator lifecycle verbs under `inproc_pinned_cli`).
   2. In each class's `setUp`, enter `tests/support.py::inproc_pinned_cli` (proposed) and patch `agent_workflows/runner_shared.py::start_suite_baseline` to return `(None, runner_shared.suite_baseline_absent("disabled in unit fixture", base_commit=""))` where baseline execution is not under test, unwinding all context managers and patches via `addCleanup` (for Python 3.9 compatibility; `TestCase.enterContext` requires Python 3.11+).
   3. Cache the repeated base repository in `tests/test_oc_runipd.py::TestDeferredReattemptBacklogCloseCoordinatorWorktree._setup_backlog_and_two_carriers` once per worker on `tests/support.py::clone_template_git_repo`, registering its temporary directory via `tests/support.py::register_process_tempdir` and ignoring transient git lock files (`maintenance.lock`, `gc.pid`, `auto-gc.pid`) on copy (`DriverTests`, `ReviewPlanRoutingTests`, `AllSelectorAndFullAutoTests`, and `SelfFinalizeWiringTests` already reuse `_clone_base_driver_repo` and `_init_repo_with_conforming_plan`).
   4. Do not enable `tests/support.py::inproc_pinned_cli` (proposed) on `StallWatchdogTests`, `WorktreeIsolationTests`, or any test asserting real subprocess `PYTHONPATH` / tool-identity pinning or real OS process reaping.
   - Depends on: none
   - Expected outcome: All tests in `tests/test_oc_runipd.py` pass with 0 failures, zero existing tests removed, all watchdog and worktree-isolation boundaries intact, and measurable wall-clock reduction relative to the pre-edit baseline (55.23s at authoring, re-derived at execution time).
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Optimize `tests/test_suite_cache.py`:
+- [x] E-02 Optimize `tests/test_suite_cache.py`:
   1. Add `-p no:randomly -p no:cacheprovider` to `_SUITE_FIXTURE_BASE_TEMPLATE`'s `pytest.ini` so dummy 1-test fixture runs skip unnecessary plugin setup.
   2. In `tests/test_suite_cache.py::test_runner_seams_cache_hit_miss_and_failure_rerun`, pass `list(fast_suite_argv)` (`-n 0`) to `agent_workflows/runner_shared.py::start_suite_baseline` (matching Seam 1 and Seam 3) instead of `orig_suite_argv`.
   3. On the four pure cache-lifecycle tests that do not assert xdist worker count (`test_pass_stored_and_served`, `test_flaky_failure_not_stored`, `test_reproducible_failure_stored_and_not_served_to_seam`, and `test_collection_error_and_corrupt_or_expired_records`), patch `agent_workflows/suite_cache.py::SUITE_CHECK_ARGV` to `(sys.executable, "-m", "pytest", "-n", "0")` (using `monkeypatch.setattr` or a scoped helper; do not pass `"-n", "0"` as CLI arguments to `_run_aw_suite`, because `aw suite` has no `-n` option and `agent_workflows/suite_cache.py::check_narrowed_selection` refuses bare positional tokens). This keeps real `aw suite` command-line interface (CLI) parsing, real `pytest` subprocess execution, real `build_suite_child_env`, and identical `suite_key` digests while overriding xdist worker spawning.
   4. Leave `test_worker_bound_from_aw_suite_slots`, `test_suite_cli_slots_flag_respects_existing_env`, `test_suite_key_stability_sensitivity_and_zero_side_effects`, and `test_narrowed_selection_refused` completely unchanged.
   - Depends on: none
   - Expected outcome: All tests in `tests/test_suite_cache.py` pass with 0 failures, zero existing tests removed, real `pytest` cache execution and worker-bound tests preserved, and measurable wall-clock reduction relative to the pre-edit baseline (34.73s at authoring, re-derived at execution time).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Optimize `tests/test_ipdrunner_runagy_shim.py` and `tests/test_runfresh_end_to_end.py`
 
-- [ ] E-03 Optimize `tests/test_ipdrunner_runagy_shim.py::AgyExecutionLifecycleTests`:
+- [x] E-03 Optimize `tests/test_ipdrunner_runagy_shim.py::AgyExecutionLifecycleTests`:
   1. Replace per-test `git init`, `git config`, `RecordBuilder`, and `git commit` in `tests/test_ipdrunner_runagy_shim.py::AgyExecutionLifecycleTests._create_mock_repo` with a per-worker cached committed base template built on `tests/support.py::clone_template_git_repo`, registered with `tests/support.py::register_process_tempdir` and filtering transient git lock files (`maintenance.lock`, `gc.pid`, `auto-gc.pid`) on copy.
   2. Drive the six non-subprocess-boundary lifecycle tests (`test_prepare_only_mode`, `test_explicit_run_id`, `test_runagy_no_verify_skips_turn2`, `test_verification_blocked_sets_status_fail_verify`, `test_runagy_status_and_report_commands`, and `test_runagy_two_turn_execution_with_clean_verification`) in-process through `driver.main(argv)` (still exercising the `tools/ipdrunner/runagy.py` re-export shim directly) via a helper that captures `stdout` and `stderr`, normalizes `SystemExit` to an integer return code, pins `AW_NO_DRIVER_RESTART="1"` and `PYTHONPATH=str(REPO_ROOT)` in `os.environ` (restored on exit), declares coordinator role via `tests/support.py::declare_execution_role`, enters `tests/support.py::inproc_pinned_cli` (proposed), patches `agent_workflows/runner_shared.py::start_suite_baseline` to return `(None, runner_shared.suite_baseline_absent("disabled in unit fixture", base_commit=""))`, and patches `agent_workflows/runners/agy.py::run_suite_check` (the module attribute resolved by `execute_item_core` and `run_queue_core`) to return a passing `agent_workflows/runner_shared.py::SuiteCheckResult`.
   3. Preserve real subprocess execution of `tools/ipdrunner/runagy.py` for `test_default_start_subcommand_inference` and `test_stall_timeout_and_resume_recovery`, passing an isolated per-test `AW_SUITE_LOCK_DIR`, `PYTHONPATH=str(REPO_ROOT)`, and coordinator environment (`AW_EXECUTION_ROLE` popped) so they never contend with ambient suite slots or ambient worker-role markers.
   - Depends on: none
   - Expected outcome: All tests in `tests/test_ipdrunner_runagy_shim.py` pass with 0 failures, zero existing tests removed, shim CLI boundary and stall-timeout recovery still proved via real subprocesses, and measurable wall-clock reduction relative to the pre-edit baseline (27.09s at authoring, re-derived at execution time).
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Optimize fixture staging in `tests/test_runfresh_end_to_end.py` without weakening any subprocess, `os.execv` restart, or import-pinning assertion (do not enable `tests/support.py::inproc_pinned_cli` (proposed) in this file):
+- [x] E-04 Optimize fixture staging in `tests/test_runfresh_end_to_end.py` without weakening any subprocess, `os.execv` restart, or import-pinning assertion (do not enable `tests/support.py::inproc_pinned_cli` (proposed) in this file):
   1. In `tests/test_runfresh_end_to_end.py::make_runfresh_fixture`, replace `git add -A` (which rescans all roughly 245 `agent_workflows/` files copied from `_RUNFRESH_BASE_TEMPLATE`) with explicit staging of only the newly created paths (`.aw/`, `fake_agent`, and `agent_workflows/runner_shared.py` when `mutate_restart_decision` is active).
   2. In `tests/test_runfresh_end_to_end.py::_FAKE_HOST_SCRIPT`, narrow `git add -A` to the mutated paths (`agent_workflows/ipd_schema.py` and `.aw/records/`) so the child turn does not rescan all ~245 Python files either.
   3. Keep `tests/test_runfresh_end_to_end.py::RunfreshEndToEndTests._drive_host_run`'s existing `--no-validate` flag unchanged (both `oc` and `agy` already skip turn-2 verification under `--no-validate`, matching `_get_prepare_only_options`; `oc` does not accept `--no-verify`). Keep all `RunfreshEndToEndTests` running as real subprocesses with real `os.execv` restart and real `AW_NO_DRIVER_RESTART=1` control verification.
   - Depends on: none
   - Expected outcome: All tests in `tests/test_runfresh_end_to_end.py` pass with 0 failures, zero existing tests removed, 100% real-subprocess `os.execv` restart and import-pinning coverage preserved, and before-and-after timings recorded honestly.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Commit, verify timings, and run post-commit mutation probes
 
-- [ ] E-05 Commit the `E-01` through `E-04` edits across the four declared test files via `aw commit 88kaq-zur69 -- tests/test_oc_runipd.py tests/test_suite_cache.py tests/test_ipdrunner_runagy_shim.py tests/test_runfresh_end_to_end.py` (required because `tools/mutation_probe.py::probe` creates its isolated worktree from committed `HEAD`), run `python3 -m mypy agent_workflows` and before-and-after `python3 -m pytest -m ""` timings, and run the four post-commit `tools/mutation_probe.py` JavaScript Object Notation (JSON) checks specified in `V-05`.
+- [x] E-05 Commit the `E-01` through `E-04` edits across the four declared test files via `aw commit 88kaq-zur69 -- tests/test_oc_runipd.py tests/test_suite_cache.py tests/test_ipdrunner_runagy_shim.py tests/test_runfresh_end_to_end.py` (required because `tools/mutation_probe.py::probe` creates its isolated worktree from committed `HEAD`), run `python3 -m mypy agent_workflows` and before-and-after `python3 -m pytest -m ""` timings, and run the four post-commit `tools/mutation_probe.py` JavaScript Object Notation (JSON) checks specified in `V-05`.
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: `python3 -m mypy agent_workflows` reports 0 issues, all four suites pass with 0 failures and recorded before-and-after timing deltas, and all four post-commit `tools/mutation_probe.py` runs report `"head"` matching `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -124,30 +124,117 @@ No open questions. Backlog `38fax-dub38`, Order 02 (`48nes-neh55`), and executed
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste actual before and after `python3 -m pytest -m "" tests/test_oc_runipd.py` pass counts and wall-clock timings (re-derived at execution time) confirming 0 failures, zero existing tests removed (collected count after >= before), preserved `StallWatchdogTests` and `WorktreeIsolationTests` real subprocess/suite boundaries and `TestDeferredReattemptBacklogCloseCoordinatorWorktree` coordinator-role and hook-rejection behaviors, and measurable speedup relative to the pre-edit run.
   - Observed evidence:
-  - Result: pending
+    BEFORE (`03f12d3c0`):
+    ```text
+    $ python3 -m pytest -m "" tests/test_oc_runipd.py
+    ........................................................................ [ 40%]
+    ........................................................................ [ 80%]
+    ....................................                                     [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    180 passed in 16.79s
+    ```
+    AFTER (`a2569522d`):
+    ```text
+    $ python3 -m pytest -m "" tests/test_oc_runipd.py
+    ........................................................................ [ 40%]
+    ........................................................................ [ 80%]
+    ....................................                                     [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    180 passed in 13.11s
+    ```
+    Wall time reduced from 16.79s to 13.11s (-21.9%); 180 passed before and after (0 failures, 0 removed tests, 0 unlisted slow tests); `StallWatchdogTests` and `WorktreeIsolationTests` remain untouched without `inproc_pinned_cli`, and `TestDeferredReattemptBacklogCloseCoordinatorWorktree` preserves `super().setUp()` coordinator-role setup and hook-rejection tests.
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Paste actual before and after `python3 -m pytest -m "" tests/test_suite_cache.py` pass counts and wall-clock timings (re-derived at execution time) confirming 0 failures, zero existing tests removed (collected count after >= before), preserved real `pytest` cache-lifecycle, Seam 1-3, worker-bound, slots-flag, key-stability, and narrowed-selection-refusal behaviors, and measurable speedup relative to the pre-edit run.
   - Observed evidence:
-  - Result: pending
+    BEFORE (`03f12d3c0`):
+    ```text
+    $ python3 -m pytest -m "" tests/test_suite_cache.py
+    ....................                                                     [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    20 passed in 13.82s
+    ```
+    AFTER (`a2569522d`):
+    ```text
+    $ python3 -m pytest -m "" tests/test_suite_cache.py
+    ....................                                                     [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    20 passed in 9.54s
+    ```
+    Wall time reduced from 13.82s to 9.54s (-31.0%); 20 passed before and after (0 failures, 0 removed tests, 0 unlisted slow tests). Note (Decision `D-01`): `test_runner_seams_cache_hit_miss_and_failure_rerun` retains 3-token `orig_suite_argv` on `runner_shared.start_suite_baseline` because `agent_workflows/runner_shared.py::start_suite_baseline` only rewrites the exact 3-token `[executable, "-m", "pytest"]` form to `aw suite --agent --no-serve-failures` (passing 5-token `list(fast_suite_argv)` bypasses `suite_cache` and fails `assert baseline.cached is True`); `_SUITE_FIXTURE_BASE_TEMPLATE`'s `-p no:randomly -p no:cacheprovider` and the four `-n 0` `SUITE_CHECK_ARGV` cache-lifecycle patches still deliver the -31.0% speedup while preserving all Seam 1-3, worker-bound, slots-flag, key-stability, and narrowed-selection-refusal behaviors.
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Paste actual before and after `python3 -m pytest -m "" tests/test_ipdrunner_runagy_shim.py` pass counts and wall-clock timings (re-derived at execution time) confirming 0 failures, zero existing tests removed (collected count after >= before), preserved real subprocess execution for `test_default_start_subcommand_inference` and `test_stall_timeout_and_resume_recovery` plus all in-process `driver.main` lifecycle behaviors, and measurable speedup relative to the pre-edit run.
   - Observed evidence:
-  - Result: pending
+    BEFORE (`03f12d3c0`):
+    ```text
+    $ python3 -m pytest -m "" tests/test_ipdrunner_runagy_shim.py
+    ..........................                                               [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    26 passed in 11.34s
+    ```
+    AFTER (`a2569522d`):
+    ```text
+    $ python3 -m pytest -m "" tests/test_ipdrunner_runagy_shim.py
+    ..........................                                               [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    26 passed in 8.89s
+    ```
+    Wall time reduced from 11.34s to 8.89s (-21.6%; 7.75s in pre-commit check); 26 passed before and after (0 failures, 0 removed tests, 0 unlisted slow tests); `test_default_start_subcommand_inference` and `test_stall_timeout_and_resume_recovery` retain real subprocess execution with isolated `AW_SUITE_LOCK_DIR`, `PYTHONPATH`, and coordinator env while the six other lifecycle tests drive `driver.main(argv)` in-process through `tools/ipdrunner/runagy.py`.
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Paste actual before and after `python3 -m pytest -m "" tests/test_runfresh_end_to_end.py` pass counts and wall-clock timings (re-derived at execution time) confirming 0 failures, zero existing tests removed (collected count after >= before), preserved real-subprocess `os.execv` restart, `AW_NO_DRIVER_RESTART=1` control, and nested-call pinning behaviors across both hosts, and honest recording of the before-and-after timing delta.
   - Observed evidence:
-  - Result: pending
+    BEFORE (`03f12d3c0`):
+    ```text
+    $ python3 -m pytest -m "" tests/test_runfresh_end_to_end.py
+    ......                                                                   [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    6 passed in 20.79s
+    ```
+    AFTER (`a2569522d`):
+    ```text
+    $ python3 -m pytest -m "" tests/test_runfresh_end_to_end.py
+    ......                                                                   [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    6 passed in 21.08s
+    ```
+    Honest delta: 20.79s before vs. 21.08s post-commit (+0.29s / +1.4%, within run-to-run noise; 19.97s in pre-commit run), reflecting that this suite is dominated by irreducible real-subprocess `os.execv` restart and import-pinning checks across both hosts; 6 passed before and after (0 failures, 0 removed tests, 0 unlisted slow tests), with explicit path staging replacing `git add -A` in both `make_runfresh_fixture` and `_FAKE_HOST_SCRIPT` and 100% real-subprocess execution preserved.
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Paste `git rev-parse HEAD` for the post-`E-04` commit, `python3 -m mypy agent_workflows` (0 issues), and actual JSON outputs from all four post-commit `python3 tools/mutation_probe.py <target> --op <op> --format json -- -n auto -m "" <test_file>` runs (`agent_workflows/runners/oc.py::initialize_run` `--op return-none` against `tests/test_oc_runipd.py`, `agent_workflows/suite_cache.py::suite_key` `--op return-none` against `tests/test_suite_cache.py`, `agent_workflows/runners/agy.py::initialize_run` `--op return-none` against `tests/test_ipdrunner_runagy_shim.py`, and `agent_workflows/runner_shared.py::restart_decision` `--op raise` against `tests/test_runfresh_end_to_end.py`) showing `"head"` equal to `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
   - Observed evidence:
-  - Result: pending
+    Post-`E-04` commit and type check:
+    ```text
+    $ git rev-parse HEAD
+    a2569522d545a13d8572ad8e5d9407e6da8c8b64
+
+    $ python3 -m mypy agent_workflows
+    Success: no issues found in 262 source files
+    ```
+    Post-commit mutation probes (`tools/mutation_probe.py`):
+    ```json
+    {"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "a2569522d545a13d8572ad8e5d9407e6da8c8b64", "mutant_failing": 24, "newly_failing": ["tests.test_oc_runipd.ActionLegalityTests::test_alias_refusal_and_acceptance", "tests.test_oc_runipd.AllSelectorAndFullAutoTests::test_full_auto_reviews_approves_and_executes_plan", "tests.test_oc_runipd.AllSelectorAndFullAutoTests::test_without_full_auto_stops_at_reviewed", "tests.test_oc_runipd.DriverTests::test_atomic_state_and_set_session_continuity", "tests.test_oc_runipd.EmptyReviewSweepExitsZeroTests::test_end_to_end_empty_sweep_cli", "tests.test_oc_runipd.GitPreconditionTests::test_non_git_dir_reports_clear_message", "tests.test_oc_runipd.HostReviewAliasExpansionTests::test_alias_freezes_the_same_run_state_as_the_canonical_invocation", "tests.test_oc_runipd.LaunchProfileDurableStateTests::test_report_and_status_render_the_launch_identity", "tests.test_oc_runipd.LaunchProfileDurableStateTests::test_state_records_resolved_fields_and_per_field_provenance", "tests.test_oc_runipd.LaunchProfileFrozenTurnArgvTests::test_absent_store_is_a_no_op_not_a_failure", "tests.test_oc_runipd.LaunchProfileFrozenTurnArgvTests::test_direct_start_without_a_profile_is_behavior_equivalent", "tests.test_oc_runipd.LaunchProfileFrozenTurnArgvTests::test_resume_does_not_reload_profiles_after_the_store_changes", "tests.test_oc_runipd.LaunchProfileResolutionTests::test_unknown_wrong_runner_and_malformed_all_fail", "tests.test_oc_runipd.ReviewPlanRoutingTests::test_to_review_plans_invoke_plan_review_and_share_session", "tests.test_oc_runipd.SelectorFlagRegistrationTests::test_cli_forwarders_oc_and_agy_run_and_oc_review_freeze_filtered_queue", "tests.test_oc_runipd.SelectorResolutionTests::test_default_start_command_invocation", "tests.test_oc_runipd.StallWatchdogTests::test_stall_watchdog_does_not_trip_on_active_child", "tests.test_oc_runipd.StallWatchdogTests::test_stall_watchdog_terminates_silent_child_and_marks_interrupted", "tests.test_oc_runipd.StartupAttentionIntegrityReportTests::test_startup_attention_integrity_report", "tests.test_oc_runipd.TurnBudgetPromptTests::test_resolved_ceiling_reaches_run_state_on_both_hosts"], "newly_failing_total": 24, "operator": "return-none", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_oc_runipd.py"], "target": "agent_workflows/runners/oc.py::initialize_run", "verdict": "killed", "wall_s": 327.57}
+    {"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "a2569522d545a13d8572ad8e5d9407e6da8c8b64", "mutant_failing": 10, "newly_failing": ["tests.test_suite_cache::test_collection_error_and_corrupt_or_expired_records", "tests.test_suite_cache::test_flaky_failure_not_stored", "tests.test_suite_cache::test_module_suite_runs_ignore_a_contended_ambient_slot_dir", "tests.test_suite_cache::test_pass_stored_and_served", "tests.test_suite_cache::test_reproducible_failure_stored_and_not_served_to_seam", "tests.test_suite_cache::test_run_full_suite_budget_control_with_failing_test", "tests.test_suite_cache::test_run_full_suite_budget_only_failure_names_budget_in_reason", "tests.test_suite_cache::test_runner_seams_cache_hit_miss_and_failure_rerun", "tests.test_suite_cache::test_suite_key_stability_sensitivity_and_zero_side_effects", "tests.test_suite_cache::test_suite_thorough_explain_differs_and_narrowed_selection_refused"], "newly_failing_total": 10, "operator": "return-none", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_suite_cache.py"], "target": "agent_workflows/suite_cache.py::suite_key", "verdict": "killed", "wall_s": 56.82}
+    {"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "a2569522d545a13d8572ad8e5d9407e6da8c8b64", "mutant_failing": 8, "newly_failing": ["tests.test_ipdrunner_runagy_shim.AgyExecutionLifecycleTests::test_default_start_subcommand_inference", "tests.test_ipdrunner_runagy_shim.AgyExecutionLifecycleTests::test_explicit_run_id", "tests.test_ipdrunner_runagy_shim.AgyExecutionLifecycleTests::test_prepare_only_mode", "tests.test_ipdrunner_runagy_shim.AgyExecutionLifecycleTests::test_runagy_no_verify_skips_turn2", "tests.test_ipdrunner_runagy_shim.AgyExecutionLifecycleTests::test_runagy_status_and_report_commands", "tests.test_ipdrunner_runagy_shim.AgyExecutionLifecycleTests::test_runagy_two_turn_execution_with_clean_verification", "tests.test_ipdrunner_runagy_shim.AgyExecutionLifecycleTests::test_stall_timeout_and_resume_recovery", "tests.test_ipdrunner_runagy_shim.AgyExecutionLifecycleTests::test_verification_blocked_sets_status_fail_verify"], "newly_failing_total": 8, "operator": "return-none", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_ipdrunner_runagy_shim.py"], "target": "agent_workflows/runners/agy.py::initialize_run", "verdict": "killed", "wall_s": 94.11}
+    {"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "a2569522d545a13d8572ad8e5d9407e6da8c8b64", "mutant_failing": 4, "newly_failing": ["tests.test_runfresh_end_to_end.RunfreshEndToEndTests::test_e02_agy_restart_disabled", "tests.test_runfresh_end_to_end.RunfreshEndToEndTests::test_e02_agy_restart_enabled", "tests.test_runfresh_end_to_end.RunfreshEndToEndTests::test_e02_oc_restart_disabled", "tests.test_runfresh_end_to_end.RunfreshEndToEndTests::test_e02_oc_restart_enabled"], "newly_failing_total": 4, "operator": "raise", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_runfresh_end_to_end.py"], "target": "agent_workflows/runner_shared.py::restart_decision", "verdict": "killed", "wall_s": 120.17}
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
