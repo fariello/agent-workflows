@@ -1,6 +1,6 @@
 ---
 id: 28nah-roh83
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/28nah-roh83.jsonl; use `aw show 28nah-roh83`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Shorten status, navigation, comms, inbox, and prompt rules in managed pointer
