@@ -13,14 +13,16 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
+from agent_workflows import agent_schema
 from agent_workflows import artifact_core as core
 from agent_workflows import attention as attention_mod
 from agent_workflows import (
     check_engine,
     completion,
     engine,
+    instruction_budget,
     leak_sanitizer,
     project_context,
     versioning,
@@ -214,6 +216,51 @@ class SanitizerProbeResult:
 
 
 @dataclass
+class InstructionBudgetProbeResult:
+    host: str = "codex"
+    cwd: str = "."
+    codex_spec_version: str = instruction_budget.CODEX_SPEC_VERSION
+    eligible_files: List[Dict[str, Any]] = field(default_factory=list)
+    unreadable_files: List[Dict[str, Any]] = field(default_factory=list)
+    total_bytes: int = 0
+    aw_block_bytes: int = 0
+    project_owned_bytes: int = 0
+    effective_limit_bytes: Optional[int] = None
+    limit_state: str = instruction_budget.LIMIT_STATE_UNKNOWN
+    limit_source_note: str = ""
+    excess_bytes: int = 0
+    remaining_bytes: Optional[int] = None
+    first_affected_file: Optional[str] = None
+    omitted_later_files: List[str] = field(default_factory=list)
+    primary_cause: str = instruction_budget.PRIMARY_CAUSE_NONE
+    drift: List[core.Drift] = field(default_factory=list)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "host": self.host,
+            "cwd": self.cwd,
+            "codex_spec_version": self.codex_spec_version,
+            "eligible_files": list(self.eligible_files),
+            "unreadable_files": list(self.unreadable_files),
+            "total_bytes": self.total_bytes,
+            "aw_block_bytes": self.aw_block_bytes,
+            "project_owned_bytes": self.project_owned_bytes,
+            "effective_limit_bytes": self.effective_limit_bytes,
+            "limit_state": self.limit_state,
+            "limit_source_note": self.limit_source_note,
+            "excess_bytes": self.excess_bytes,
+            "remaining_bytes": self.remaining_bytes,
+            "first_affected_file": self.first_affected_file,
+            "omitted_later_files": list(self.omitted_later_files),
+            "primary_cause": self.primary_cause,
+            "drift": [
+                {"location": d.location, "rule": d.rule, "detail": d.detail}
+                for d in self.drift
+            ],
+        }
+
+
+@dataclass
 class DoctorReport:
     repo_root: Path
     git: GitProbeResult
@@ -223,6 +270,9 @@ class DoctorReport:
     sanitizer: SanitizerProbeResult
     doc_references: List[core.Drift] = field(default_factory=list)
     all_drift: List[core.Drift] = field(default_factory=list)
+    instruction_budget: InstructionBudgetProbeResult = field(
+        default_factory=InstructionBudgetProbeResult
+    )
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -236,6 +286,7 @@ class DoctorReport:
                 {"location": d.location, "rule": d.rule, "detail": d.detail}
                 for d in self.doc_references
             ],
+            "instruction_budget": self.instruction_budget.to_dict(),
             "all_drift": [
                 {"location": d.location, "rule": d.rule, "detail": d.detail}
                 for d in self.all_drift
@@ -1179,6 +1230,117 @@ def probe_installed_doc_references(repo_root: Path) -> List[core.Drift]:
     return findings
 
 
+def probe_instruction_budget(
+    repo_root: Path,
+    cwd: Optional[Path] = None,
+    *,
+    host: str = "codex",
+    home_dir: Optional[Path] = None,
+    env: Optional[Mapping[str, str]] = None,
+    read_bytes_fn: Optional[Callable[[Path], bytes]] = None,
+) -> InstructionBudgetProbeResult:
+    """Inspect eligible startup instruction files and truncation exposure (read-only).
+
+    Delegates discovery, byte counting, and host-cap resolution to
+    :func:`agent_workflows.instruction_budget.evaluate_instruction_budget`. Emits
+    ``warning``-severity drift only when eligible bytes exceed a ``verified`` or
+    ``estimated`` host limit (``doctor.instruction-truncation-risk``) or when an
+    eligible instruction file cannot be read (``doctor.instruction-file-unreadable``).
+    Within-limit, ``disabled``, and ``unknown`` host-cap states emit zero drift.
+    Never exposes private instruction prose or unsanitized local home paths.
+    """
+    effective_home = Path.home() if home_dir is None else Path(home_dir)
+    try:
+        evaluated = instruction_budget.evaluate_instruction_budget(
+            repo_root,
+            cwd=cwd,
+            host=host,
+            home_dir=home_dir,
+            env=env,
+            read_bytes_fn=read_bytes_fn,
+        )
+    except Exception as exc:
+        sanitized = instruction_budget._sanitize_text(
+            str(exc), home_dir=effective_home, repo_root=repo_root
+        )
+        sanitized = str(agent_schema.redact_home_paths(sanitized))[:120]
+        return InstructionBudgetProbeResult(
+            host=host.strip().lower() or "unknown",
+            drift=[core.Drift("<instructions>", "doctor.probe-failed", sanitized)],
+        )
+
+    drifts: List[core.Drift] = []
+
+    for unreadable in evaluated.unreadable_files:
+        drifts.append(
+            core.Drift(
+                location=unreadable.path,
+                rule="doctor.instruction-file-unreadable",
+                detail=(
+                    f"Eligible instruction file {unreadable.path} could not be read "
+                    f"({unreadable.error})."
+                ),
+                severity="warning",
+            )
+        )
+
+    if evaluated.has_truncation_risk:
+        affected = evaluated.first_affected_file or "<instructions>"
+        host_label = "Codex" if evaluated.host == "codex" else evaluated.host
+        allowance_kind = (
+            "configured"
+            if evaluated.limit_state == instruction_budget.LIMIT_STATE_VERIFIED
+            else "default"
+        )
+        if len(evaluated.eligible_files) == 1:
+            detail = (
+                f"{host_label} may omit {evaluated.excess_bytes} bytes from {affected}. "
+                f"The file contains {evaluated.total_bytes} bytes. "
+                f"AW supplies {evaluated.aw_block_bytes}. "
+                f"The {allowance_kind} allowance is {evaluated.effective_limit_bytes}."
+            )
+        else:
+            detail = (
+                f"{host_label} may omit {evaluated.excess_bytes} bytes starting at {affected}. "
+                f"Eligible instruction files contain {evaluated.total_bytes} bytes "
+                f"across {len(evaluated.eligible_files)} files. "
+                f"AW supplies {evaluated.aw_block_bytes}. "
+                f"The {allowance_kind} allowance is {evaluated.effective_limit_bytes}."
+            )
+        if evaluated.omitted_later_files:
+            omitted_str = ", ".join(evaluated.omitted_later_files)
+            detail += f" Omitted later files: {omitted_str}."
+        detail += f" (cause: {evaluated.primary_cause})"
+        drifts.append(
+            core.Drift(
+                location=affected,
+                rule="doctor.instruction-truncation-risk",
+                detail=detail,
+                severity="warning",
+            )
+        )
+
+    return InstructionBudgetProbeResult(
+        host=evaluated.host,
+        cwd=evaluated.cwd,
+        codex_spec_version=evaluated.codex_spec_version,
+        eligible_files=[item.to_dict() for item in evaluated.eligible_files],
+        unreadable_files=[item.to_dict() for item in evaluated.unreadable_files],
+        total_bytes=evaluated.total_bytes,
+        aw_block_bytes=evaluated.aw_block_bytes,
+        project_owned_bytes=evaluated.project_owned_bytes,
+        effective_limit_bytes=evaluated.effective_limit_bytes,
+        limit_state=evaluated.limit_state,
+        limit_source_note=evaluated.limit_source_note,
+        excess_bytes=evaluated.excess_bytes,
+        remaining_bytes=evaluated.remaining_bytes,
+        first_affected_file=evaluated.first_affected_file,
+        omitted_later_files=list(evaluated.omitted_later_files),
+        primary_cause=evaluated.primary_cause,
+        drift=drifts,
+    )
+
+
 def collect_doctor_report(
     repo_root: Path,
     include_untracked: bool = False,
@@ -1186,6 +1348,7 @@ def collect_doctor_report(
     term: Optional[T.Term] = None,
     verbose_progress: bool = False,
     check_pypi: bool = False,
+    cwd: Optional[Path] = None,
 ) -> DoctorReport:
     """Run all doctor probes with periodic status updates and assemble the DoctorReport.
 
@@ -1239,6 +1402,23 @@ def collect_doctor_report(
     doc_res = probe_installed_doc_references(repo_root)
 
     if verbose_progress and term is not None:
+        term.line(
+            f"{term.severity_label('info')} Measuring startup instruction byte budget..."
+        )
+        term.stream.flush()
+
+    try:
+        instr_res = probe_instruction_budget(repo_root, cwd=cwd)
+    except Exception as exc:
+        sanitized = instruction_budget._sanitize_text(
+            str(exc), home_dir=Path.home(), repo_root=repo_root
+        )
+        sanitized = str(agent_schema.redact_home_paths(sanitized))[:120]
+        instr_res = InstructionBudgetProbeResult(
+            drift=[core.Drift("<instructions>", "doctor.probe-failed", sanitized)]
+        )
+
+    if verbose_progress and term is not None:
         term.line("")
 
     # De-duplicate drift by (location, rule, detail)
@@ -1251,6 +1431,7 @@ def collect_doctor_report(
         + art_res.all_drift
         + san_res.drift
         + doc_res
+        + instr_res.drift
     ):
         key = (d.location, d.rule, d.detail)
         if key not in seen:
@@ -1267,6 +1448,7 @@ def collect_doctor_report(
         sanitizer=san_res,
         doc_references=doc_res,
         all_drift=combined,
+        instruction_budget=instr_res,
     )
 
 
@@ -1969,6 +2151,74 @@ def build_remediation(d: core.Drift, repo_root: Path) -> Remediation:
             file_path=loc,
         )
 
+    if rule == "doctor.instruction-truncation-risk":
+        m_cause = re.search(r"\bcause:\s*(aw_excess|project_owned|combined)\b", detail)
+        cause = m_cause.group(1) if m_cause else ""
+        target_file = None if (loc.startswith("<") and loc.endswith(">")) else loc
+        if cause == instruction_budget.PRIMARY_CAUSE_AW_EXCESS:
+            cmd = "aw install"
+            return Remediation(
+                title="Startup instructions exceed host byte allowance (AW managed block)",
+                summary_fix=(
+                    "refresh the AW-managed block with 'aw install' or move task-specific "
+                    "references out of the startup block."
+                ),
+                detailed_fix=(
+                    "refresh the AW-managed startup block with 'aw install' to install the "
+                    "compact block, or move task-specific references out of the startup "
+                    "block so project rules fit within the host allowance."
+                ),
+                command=cmd,
+                file_path=target_file,
+            )
+        if cause == instruction_budget.PRIMARY_CAUSE_COMBINED:
+            cmd = "aw install"
+            return Remediation(
+                title="Startup instructions exceed host byte allowance (AW block and project text)",
+                summary_fix=(
+                    "refresh the AW-managed block with 'aw install', shorten project-owned "
+                    "startup prose or move details to linked docs, or raise project_doc_max_bytes."
+                ),
+                detailed_fix=(
+                    "refresh the AW-managed block with 'aw install', and shorten project-owned "
+                    "startup prose or move task-specific guidance into linked documentation. "
+                    "If appropriate for your workflow, an operator can also raise the known "
+                    "host setting project_doc_max_bytes in Codex config.toml."
+                ),
+                command=cmd,
+                file_path=target_file,
+            )
+        return Remediation(
+            title="Startup instructions exceed host byte allowance (project-owned text)",
+            summary_fix=(
+                "shorten project-owned startup prose or move task-specific guidance to "
+                "linked docs (or raise project_doc_max_bytes if appropriate)."
+            ),
+            detailed_fix=(
+                "shorten project-owned startup prose or move task-specific guidance to "
+                "linked documentation so eligible instruction files fit within the host "
+                "allowance. If appropriate for your workflow, an operator can also raise "
+                "the known host setting project_doc_max_bytes in Codex config.toml."
+            ),
+            command=None,
+            file_path=target_file,
+        )
+
+    if rule == "doctor.instruction-file-unreadable":
+        target_file = None if (loc.startswith("<") and loc.endswith(">")) else loc
+        return Remediation(
+            title="Eligible startup instruction file could not be read",
+            summary_fix=(
+                "check file permissions or UTF-8 readability on the unreadable instruction file."
+            ),
+            detailed_fix=(
+                f"check file permissions, filesystem access, or encoding on {loc} so "
+                "startup instruction bytes can be measured accurately."
+            ),
+            command=None,
+            file_path=target_file,
+        )
+
     if "dangling-doc-reference" in rule:
         title = f"Installed documentation references missing path '{detail}'"
         return Remediation(
@@ -2436,6 +2686,65 @@ def render_human_report(report: DoctorReport, term: T.Term) -> str:
     else:
         lines.append("")
 
+    # 6. Instruction Budget
+    ib = report.instruction_budget
+    ib_count_info = f" ({len(ib.drift)} finding(s))" if ib.drift else ""
+    hdr_ib = term.colorize("Instruction Budget", "bold") + (
+        term.color256(ib_count_info, 214, bold=True) if ib.drift else ""
+    )
+    lines.append(hdr_ib)
+    lines.append(f"  Host:        {ib.host} (cwd: {ib.cwd})")
+    if ib.host == "codex" and ib.codex_spec_version:
+        lines.append(f"  Spec:        {ib.codex_spec_version}")
+    if (
+        ib.limit_state
+        in (
+            instruction_budget.LIMIT_STATE_VERIFIED,
+            instruction_budget.LIMIT_STATE_ESTIMATED,
+        )
+        and ib.effective_limit_bytes is not None
+    ):
+        lines.append(
+            f"  Allowance:   {ib.effective_limit_bytes} bytes ({ib.limit_state})"
+        )
+    elif ib.limit_state == instruction_budget.LIMIT_STATE_DISABLED:
+        lines.append("  Allowance:   disabled (0 bytes)")
+    else:
+        lines.append("  Allowance:   unknown (no verified host cap)")
+    if ib.limit_source_note:
+        lines.append(f"  Limit note:  {ib.limit_source_note}")
+    if ib.excess_bytes > 0:
+        budget_tail = f", excess: {ib.excess_bytes} bytes"
+    elif ib.remaining_bytes is not None:
+        budget_tail = f", remaining: {ib.remaining_bytes} bytes"
+    else:
+        budget_tail = ""
+    lines.append(
+        f"  Measured:    {ib.total_bytes} bytes "
+        f"(AW block: {ib.aw_block_bytes}, project-owned: {ib.project_owned_bytes}{budget_tail})"
+    )
+    if ib.eligible_files:
+        files_summary = ", ".join(
+            f"{entry['path']} ({entry['total_bytes']} bytes)"
+            for entry in ib.eligible_files
+        )
+        lines.append(f"  Files ({len(ib.eligible_files)}):   {files_summary}")
+    else:
+        lines.append("  Files (0):   none")
+    if ib.first_affected_file:
+        lines.append(
+            f"  Affected:    first affected {ib.first_affected_file} (cause: {ib.primary_cause})"
+        )
+    if ib.omitted_later_files:
+        lines.append(f"  Omitted:     {', '.join(ib.omitted_later_files)}")
+    if ib.unreadable_files:
+        for entry in ib.unreadable_files:
+            lines.append(f"  Unreadable:  {entry['path']} ({entry['error']})")
+    if ib.drift:
+        for d in ib.drift:
+            lines.append(f"  Warning:     {term.color256(d.detail, 214, bold=True)}")
+    lines.append("")
+
     # Summary Line & Table
     lines.append("-" * 78)
     g, m, v, other = classify_summary_buckets(report.all_drift)
@@ -2482,6 +2791,7 @@ def inspect_repo(
     term: Optional[T.Term] = None,
     verbose_progress: bool = False,
     check_pypi: bool = False,
+    cwd: Optional[Path] = None,
 ) -> CommandResult:
     """Run all doctor probes and assemble a typed CommandResult with fact parity across renderers."""
     report = collect_doctor_report(
@@ -2491,6 +2801,7 @@ def inspect_repo(
         term=term,
         verbose_progress=verbose_progress,
         check_pypi=check_pypi,
+        cwd=cwd,
     )
 
     # Honor monkeypatched run_doctor in unit test suites
@@ -2591,6 +2902,30 @@ def inspect_repo(
             },
             status="clean" if not report.artifacts.all_drift else "findings",
         ),
+        Evidence(
+            key="instruction_budget",
+            value={
+                "host": report.instruction_budget.host,
+                "cwd": report.instruction_budget.cwd,
+                "codex_spec_version": report.instruction_budget.codex_spec_version,
+                "eligible_files": list(report.instruction_budget.eligible_files),
+                "unreadable_files": list(report.instruction_budget.unreadable_files),
+                "total_bytes": report.instruction_budget.total_bytes,
+                "aw_block_bytes": report.instruction_budget.aw_block_bytes,
+                "project_owned_bytes": report.instruction_budget.project_owned_bytes,
+                "effective_limit_bytes": report.instruction_budget.effective_limit_bytes,
+                "limit_state": report.instruction_budget.limit_state,
+                "limit_source_note": report.instruction_budget.limit_source_note,
+                "excess_bytes": report.instruction_budget.excess_bytes,
+                "remaining_bytes": report.instruction_budget.remaining_bytes,
+                "first_affected_file": report.instruction_budget.first_affected_file,
+                "omitted_later_files": list(
+                    report.instruction_budget.omitted_later_files
+                ),
+                "primary_cause": report.instruction_budget.primary_cause,
+            },
+            status="clean" if not report.instruction_budget.drift else "findings",
+        ),
     ]
 
     try:
@@ -2640,16 +2975,25 @@ def run(
     """`aw doctor` entrypoint: run every probe, emit structured output via the renderer boundary,
     and return the standard 0/1 exit code."""
     explicit_dir = getattr(args, "dir", None)
+    caller_cwd = Path.cwd().resolve()
     if explicit_dir:
         repo_root = project_context.resolve_verb_repo_root(explicit_dir)
     else:
         climbed = project_context.resolve_verb_repo_root(None)
-        cwd = Path.cwd().resolve()
-        git_root = project_context._find_git_root(str(cwd))
+        git_root = project_context._find_git_root(str(caller_cwd))
         if git_root is not None and climbed in Path(git_root).resolve().parents:
-            repo_root = cwd
+            repo_root = caller_cwd
         else:
             repo_root = climbed
+    resolved_root = repo_root.resolve()
+    if explicit_dir:
+        probe_cwd = resolved_root
+    else:
+        try:
+            caller_cwd.relative_to(resolved_root)
+            probe_cwd = caller_cwd
+        except ValueError:
+            probe_cwd = resolved_root
     if context is None:
         if term is not None and not (
             getattr(args, "agent", False) or getattr(args, "as_agent", False)
@@ -2685,6 +3029,7 @@ def run(
         term=term,
         verbose_progress=context.is_human,
         check_pypi=check_pypi,
+        cwd=probe_cwd,
     )
 
     renderer = get_renderer(context)

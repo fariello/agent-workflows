@@ -1188,6 +1188,16 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "doctor.completion-loader-inactive": RuleSpec(
         "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
+    # instrdiscovery Order 06 (25ceq-cav71 E-01, backlog 40web-nos22 R4/A5): warning when eligible
+    # startup instruction files exceed a verified or estimated host byte allowance.
+    "doctor.instruction-truncation-risk": RuleSpec(
+        "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
+    ),
+    # instrdiscovery Order 06 (25ceq-cav71 E-01, backlog 40web-nos22 R4/A5): warning when an
+    # eligible startup instruction file cannot be read during read-only byte calculation.
+    "doctor.instruction-file-unreadable": RuleSpec(
+        "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
+    ),
 }
 
 # Compatibility alias so callers inspecting `check_engine.RULE_SPECS` see `RULE_REGISTRY`.
