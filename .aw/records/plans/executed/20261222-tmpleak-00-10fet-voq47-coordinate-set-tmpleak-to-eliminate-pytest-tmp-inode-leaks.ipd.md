@@ -1,6 +1,6 @@
 ---
 id: 10fet-voq47
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/10fet-voq47.jsonl; use `aw show 10fet-voq47`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set tmpleak to eliminate pytest /tmp inode leaks
@@ -16,6 +16,9 @@ Child `70ris-cok76` (Order 03) adds guaranteed temporary-directory and temporary
 Child `86cub-hap72` (Order 04) hardens process-cached template directory cleanup at pytest shutdown (`conftest.py`, `tests/support.py`, `tests/repo_template.py`, `tests/conformance_matrix.py`, and `tests/record_builder.py`), wraps `agent_workflows/suite_cache.py::run_full_suite` in a per-invocation `TMPDIR`, adds behavioral zero-leak regression tests in `tests/test_tmp_inode_cleanup.py`, and executes whole-Set zero-leak and repository conformance verification on combined HEAD.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
