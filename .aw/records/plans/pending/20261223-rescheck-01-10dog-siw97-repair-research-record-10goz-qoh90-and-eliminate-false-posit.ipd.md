@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Enable owner-verb repair of log-backed `name-invalid` research records
 
-- [ ] E-01 Update `agent_workflows/research_archive.py` and `agent_workflows/research_refs.py` so `aw research mv` can repair a log-backed `name-invalid` research record inside `research_root` without rewriting historical diagnostic quotes of its malformed filename.
+- [x] E-01 Update `agent_workflows/research_archive.py` and `agent_workflows/research_refs.py` so `aw research mv` can repair a log-backed `name-invalid` research record inside `research_root` without rewriting historical diagnostic quotes of its malformed filename.
   1. In `agent_workflows/research_archive.py::_resolve_research_for_mutation` and `agent_workflows/research_archive.py::_resolve_one_research`, add a keyword-only parameter `allow_name_invalid: bool = False`.
      - Keep `allow_name_invalid=False` for all callers except `research_refs.plan_mv` (`archive`, `promote`, and `set-assign` keep strict `parse_name` confinement).
      - When `allow_name_invalid=True` and `R.parse_name(p.name)` returns `None`, retain `p` only if `p` lies inside `research_root`, `artifact_meta` returns a log-backed state for `p` with `type == "research"` and valid non-empty `id6`, `set`, `research_kind`, and integer `order` (`order is not None`, not a boolean, `0 <= int(order) <= 999`), AND the log-backed state's stored `path` resolves to `p.resolve()` via `artifact_meta.source_path` (so a stray or forged duplicate copy carrying another record's front-matter `id:` is refused). Continue dropping non-research files such as `README.md`, unindexed templates, and files outside `research_root`.
@@ -30,11 +30,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. In `agent_workflows/research_refs.py::_apply_renames`, exclude any `RenamePlan` whose `old_path.name` fails `R.parse_name` from the `renames` map passed to `plan_reference_rewrites_with_warnings`. Append an informational note to `warnings` stating that reference rewrites were skipped for the malformed source filename because it is not a valid research citation and occurrences in historical records are diagnostic quotes.
   - Depends on: none
   - Expected outcome: `aw research mv <id6> ...` can preview and repair a log-backed `name-invalid` research record inside `.aw/records/research/` via `artifact_meta.append` (`rename` + `set` events and tracked `git mv`) without rewriting historical quotes in executed plans or reviews, while continuing to refuse `README.md`, unindexed files, and non-`mv` verbs on malformed names.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Eliminate false-positive `dangling-citation` findings
 
-- [ ] E-02 Update `agent_workflows/artifact_core.py::find_dangling_citations_counted` to skip `example-ids` fenced code blocks (`37jip-mej96` `OQ-17`), and update `agent_workflows/research_contract.py::iter_id6_citations` to exclude non-research record paths such as `roadmaps/...roadmap.md`.
+- [x] E-02 Update `agent_workflows/artifact_core.py::find_dangling_citations_counted` to skip `example-ids` fenced code blocks (`37jip-mej96` `OQ-17`), and update `agent_workflows/research_contract.py::iter_id6_citations` to exclude non-research record paths such as `roadmaps/...roadmap.md`.
   1. In `agent_workflows/artifact_core.py::find_dangling_citations_counted`, track all Markdown fenced code blocks per CommonMark Section 4.5 (0 to 3 leading spaces followed by at least 3 backticks `` ``` `` or tildes `~~~`; for a backtick opening fence, reject any line whose info string contains another backtick `` ` `` so inline code spans like ```` ```example-ids` ```` never open an unclosed fence; track the active fence character, opening length, and skip flag so inner fences inside another fence do not toggle state; close only on a line with 0 to 3 leading spaces followed by at least the opening length of the same fence character and optional trailing whitespace) while iterating `text.splitlines()` with 1-based line numbers:
      - When an opening fence's info string has first whitespace-delimited token `example-ids` (case-insensitive), skip calling `cite_matcher(line)` for lines inside that block while still incrementing line numbers so every subsequent finding reports its exact 1-based line number.
      - Keep scanning ordinary fenced blocks (for example ```` ```text ```` or bare ```` ``` ````) unchanged so existing tests such as `tests/test_research_index.py::CheckDriftTests.test_example_id6_dang01_is_not_flagged_as_dangling_citation` remain intact.
@@ -44,11 +44,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Continue matching bare research filenames (no `/` prefix), `research/...` paths, and research shard paths (`reference/YYYYMM/...`, `archive/YYYYMM/...`).
   - Depends on: none
   - Expected outcome: `find_dangling_citations_counted` reports zero dangling citations from `example-ids` fenced blocks (removing all 12 findings in live specification `37jip-mej96` with accurate line numbers outside fences), and `iter_id6_citations` stops misclassifying `.aw/records/roadmaps/...roadmap.md` paths (removing the `12fun-yit98` and roadmap fixture false positives).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Repair research record `10goz-qoh90`
 
-- [ ] E-03 Repair research record `10goz-qoh90` using `aw research mv` so it adopts its valid Decision D177 two-facet filename and records `ace: agy` in `.aw/records/meta/10goz-qoh90.jsonl`.
+- [x] E-03 Repair research record `10goz-qoh90` using `aw research mv` so it adopts its valid Decision D177 two-facet filename and records `ace: agy` in `.aw/records/meta/10goz-qoh90.jsonl`.
   1. Run dry-run preview:
      `aw research mv 10goz-qoh90 --ace agy --model gemini38flashhigh`
      Confirm the preview plans renaming `.aw/records/research/20261024-specflow-17-10goz-qoh90-spec-synthesis-section-comparison.agy.gemini-3.8-flash-high.assessment.md` to `20261024-specflow-17-10goz-qoh90-spec-synthesis-section-comparison.agy.gemini38flashhigh.assessment.md`, plans setting metadata `ace`, and plans zero reference rewrites in `.aw/records/plans/executed/` or `.aw/records/reviews/`.
@@ -57,11 +57,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. Rebuild the local cache with `aw index rebuild` and confirm via `aw show 10goz-qoh90 --history`, `aw check meta`, `aw check research --all`, and `aw research index --check` that `10goz-qoh90` parses cleanly, carries `ace=agy` and `model=gemini38flashhigh`, and that `aw research index --check` and `aw check research --all` both exit `0` with `0` errors and `0` warnings.
   - Depends on: E-01, E-02
   - Expected outcome: `10goz-qoh90` lives at `.aw/records/research/20261024-specflow-17-10goz-qoh90-spec-synthesis-section-comparison.agy.gemini38flashhigh.assessment.md`, `.aw/records/meta/10goz-qoh90.jsonl` records the `rename` and `set` (`ace=agy`) events, zero historical executed plans or reviews are modified, and both `aw research index --check` and `aw check research --all` exit `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Add behavioral tests, validate, and commit
 
-- [ ] E-04 Add behavioral tests in `tests/test_research_archive.py` and `tests/test_research_index.py` covering every behavior added in `E-01` and `E-02` (assert observable outputs, exit codes, and side effects only; do not inspect source code with `inspect`, `ast`, regex, or line counting).
+- [x] E-04 Add behavioral tests in `tests/test_research_archive.py` and `tests/test_research_index.py` covering every behavior added in `E-01` and `E-02` (assert observable outputs, exit codes, and side effects only; do not inspect source code with `inspect`, `ast`, regex, or line counting).
   1. In `tests/test_research_archive.py`, add tests covering:
      - Previewing and applying `aw research mv <id6> --ace agy --model gemini38flashhigh --apply --no-commit` on a temporary repository containing a log-backed `name-invalid` research record (for example `.agy.gemini-3.8-flash-high.assessment.md` whose metadata log has `id`, `set`, `order`, `model`, and `research_kind`) plus an executed plan quoting the old malformed name: assert exit code `0`, tracked rename to `.agy.gemini38flashhigh.assessment.md`, appended `rename` and `set` (`ace=agy`) events in `.aw/records/meta/<id6>.jsonl`, zero edits to the executed plan quote, and clean `research_index.check_drift` exit code `0`.
      - Refusal when `aw research mv` targets a non-research file (`README.md`), an unindexed malformed file under `.aw/records/research/` lacking valid research metadata, or a duplicate file whose front matter borrows an existing record's `id:` while the log's stored `path` points elsewhere; plus refusal when `aw research archive` or `aw research promote` targets a `name-invalid` record (`allow_name_invalid=False`).
@@ -70,9 +70,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - `research_contract.iter_id6_citations` skips `.aw/records/roadmaps/20260712-demo-01-<id6>-plan.roadmap.md` and sharded `.aw/records/roadmaps/202607/20260712-demo-01-<id6>-plan.roadmap.md` (and other non-research record tree paths, using a valid synthetic 6-character or 10-character ID in the test fixture) while continuing to extract bare `20260712-demo-01-<id6>-plan.roadmap.md` and `.aw/records/research/20260712-demo-01-<id6>-plan.roadmap.md` citations.
   - Depends on: E-01, E-02
   - Expected outcome: All new and existing tests in `tests/test_research_archive.py` and `tests/test_research_index.py` pass with zero failures or skips.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run targeted tests, core-tier pytest correctness gate, static typing, and repository health checks, then commit modified declared scope paths through `aw commit 10dog-siw97`.
+- [x] E-05 Run targeted tests, core-tier pytest correctness gate, static typing, and repository health checks, then commit modified declared scope paths through `aw commit 10dog-siw97`.
   1. Run targeted suites:
      `python3 -m pytest tests/test_research_index.py tests/test_research_archive.py tests/test_drift_rule_registration.py tests/test_index_aliases.py tests/test_artifact_id_checks_and_lint.py tests/test_research_date_containment.py`
   2. Run the core test suite correctness gate `AW_CORE_BUDGET_ENFORCE=0 python3 -m pytest` (without `-n0`, extra `-q`, or `-p no:randomly`; per `CONTRIBUTING.md` "load-immune cached correctness gate", budget enforcement is disabled here because this plan does not depend on Set `core-tier` / backlog `15gez-jaw54`).
@@ -80,7 +80,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. Verify `git diff --cached --name-only` contains zero unrelated staged paths, then commit only this plan's modified declared scope paths through `aw commit 10dog-siw97 -- <modified scope paths>`.
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: All targeted suites, `AW_CORE_BUDGET_ENFORCE=0 python3 -m pytest`, `mypy`, `aw check meta`, `aw check all`, `aw check research`, `aw check research --all`, `aw research index --check`, `aw check citations` on this plan, and `aw sanitize --agent` exit `0`, and only declared scope paths are committed cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -182,26 +182,169 @@ No open questions. Live diagnostics and prior shipped repository rulings settle 
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste (a) `git diff -- agent_workflows/research_archive.py agent_workflows/research_refs.py` showing `allow_name_invalid` confinement gated on log-backed research metadata and matching stored `path`, `plan_mv` reconstruction from metadata state (accepting Order `00` and validating derived dates), and `_apply_renames` skipping reference rewrites for malformed source filenames, and (b) dry-run preview output of `aw research mv 10goz-qoh90 --ace agy --model gemini38flashhigh` confirming exit `0`, destination `20261024-specflow-17-10goz-qoh90-spec-synthesis-section-comparison.agy.gemini38flashhigh.assessment.md`, metadata update `ace`, and zero reference rewrites in `plans/executed/` or `reviews/`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    (a) Commit `83e529de5964df81b0eb1fd37786c09e5d1bac6f` diff summary and key changes in `agent_workflows/research_archive.py` (+100/-2) and `agent_workflows/research_refs.py` (+147/-18):
+    ```diff
+    diff --git a/agent_workflows/research_archive.py b/agent_workflows/research_archive.py
+    +def _parse_valid_order(order_val: object) -> Optional[int]:
+    +def _log_backed_research_state(repo_root: Path, research_root: Path, path: Path) -> Tuple[Optional[artifact_meta.State], Optional[str]]:
+         # Confines to regular non-README non-companion files inside research_root, verifies <records_root>/meta/<id6>.jsonl,
+         # validates type == "research", valid id6/set/research_kind/order (0..999, non-bool), and checks
+         # artifact_meta.source_path(st.path, records_root, scan_repo or repo_root).resolve() == p_resolved.
+     def _resolve_research_for_mutation(..., allow_name_invalid: bool = False):
+         # Drops non-parseable paths unless allow_name_invalid=True and _log_backed_research_state succeeds.
+     def _resolve_one_research(..., allow_name_invalid: bool = False):
+         # Forwards allow_name_invalid to _resolve_research_for_mutation.
+
+    diff --git a/agent_workflows/research_refs.py b/agent_workflows/research_refs.py
+     def _find_by_id6(..., allow_name_invalid: bool = False):
+    +def _reconstruct_name_from_meta(repo_root: Path, research_root: Path, src: Path, *, explicit_date: Optional[str] = None):
+         # Reconstructs ResearchName from log-backed metadata (accepts Order 00, derives date from leading YYYYMMDD-
+         # or created_day validated via _rcmd._refuse_unsafe_date unless explicit_date is given, derives slug from
+         # filename prefix or title fallback).
+     def plan_mv(...):
+         # Resolves with allow_name_invalid=True, reconstructs when parse_name returns None, validates via format_name/parse_name.
+     def _apply_renames(...):
+         # Excludes malformed source filenames failing R.parse_name from renames map and appends informational note to warnings.
+    ```
+    (b) Dry-run preview output of `aw research mv 10goz-qoh90 --ace agy --model gemini38flashhigh` (local worktree prefix elided to `<worktree>`):
+    ```text
+    note: skipped reference rewrites for malformed source filename '20261024-specflow-17-10goz-qoh90-spec-synthesis-section-comparison.agy.gemini-3.8-flash-high.assessment.md' because it is not a valid research citation and occurrences in historical records are diagnostic quotes
+    --- would rename <worktree>/.aw/records/research/20261024-specflow-17-10goz-qoh90-spec-synthesis-section-comparison.agy.gemini-3.8-flash-high.assessment.md -> 20261024-specflow-17-10goz-qoh90-spec-synthesis-section-comparison.agy.gemini38flashhigh.assessment.md ---
+    --- would set metadata set/order/ace/model/kind in <worktree>/.aw/records/research/20261024-specflow-17-10goz-qoh90-spec-synthesis-section-comparison.agy.gemini-3.8-flash-high.assessment.md ---
+    MV_DRY_RUN_EXIT=0
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Paste (a) `git diff -- agent_workflows/artifact_core.py agent_workflows/research_contract.py` showing CommonMark `example-ids` fence skipping (rejecting backtick info strings containing `` ` ``, tracking all open fences, and preserving line numbers) in `find_dangling_citations_counted` and contiguous path-prefix filtering in `iter_id6_citations`, and (b) output of `aw research index --check --json` summarized by rule/path confirming zero `dangling-citation` findings in `.aw/records/specs/implementing/20261024-specflow-30-37jip-mej96-synth-merged.spec.md` and zero `roadmaps/...roadmap.md` (`12fun-yit98`) false positives (note: if observed before `E-03`, `aw research index --check --json` still exits `1` solely on `10goz-qoh90` `name-invalid`).
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    (a) Commit `83e529de5964df81b0eb1fd37786c09e5d1bac6f` changes in `agent_workflows/artifact_core.py` (+39/-2) and `agent_workflows/research_contract.py` (+46/-4):
+    ```diff
+    diff --git a/agent_workflows/artifact_core.py b/agent_workflows/artifact_core.py
+    +_FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+    +_FENCE_CLOSE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
+     def find_dangling_citations_counted(...):
+         # Tracks active fence_char, fence_len, skip_block per CommonMark Section 4.5:
+         # rejects backtick opening fences whose info string contains another backtick,
+         # skips cite_matcher(line) inside example-ids blocks (case-insensitive) while incrementing i,
+         # and keeps ordinary fenced blocks scanned normally.
+
+    diff --git a/agent_workflows/research_contract.py b/agent_workflows/research_contract.py
+    +_NON_RESEARCH_RECORD_DIRS: FrozenSet[str] = frozenset((
+    +    "roadmaps", "plans", "specs", "backlog", "prompts", "reviews", "releases", "walkthroughs",
+    +    "pending", "executed", "superseded", "not-executed", "reusable", "open", "done", "graduated",
+    +    "draft", "to-review", "reviewed", "approved", "implementing", "implemented",
+    +))
+    +_PATH_PREFIX_DELIMS: FrozenSet[str] = frozenset(" \t\r\n`()\"'[]<>,;:=")
+     def iter_id6_citations(text: str) -> List[str]:
+         # Uses _CITE_FILENAME_TOKEN_RE.finditer(text), scans backward to delimiter, normalizes '\' to '/',
+         # and skips path-prefixed tokens whose directory segments intersect _NON_RESEARCH_RECORD_DIRS.
+    ```
+    (b) Summary of `aw research index --check --json` after `E-02` (before `E-03`):
+    ```text
+    exit_code: 1 status: findings total: 485
+    by (severity, rule): {('info', 'index-alias'): 1, ('error', 'name-invalid'): 1, ('info', 'dangling-citation'): 409, ('info', 'stale-state-to-promote'): 37, ('info', 'adopted-without-consumer'): 34, ('info', 'unrecognized-model'): 3}
+    37jip-mej96 dangling-citation count: 0
+    non-info diagnostics: [{'location': '20261024-specflow-17-10goz-qoh90-spec-synthesis-section-comparison.agy.gemini-3.8-flash-high.assessment.md', 'rule': 'name-invalid', 'detail': 'name has too many dotted segments; expected [.<ace>][.<model>].<kind>', 'severity': 'error'}]
+    ```
+    All 12 `dangling-citation` findings in `.aw/records/specs/implementing/20261024-specflow-30-37jip-mej96-synth-merged.spec.md` and all 14 path-prefixed `roadmaps/...roadmap.md` (`12fun-yit98`) false positives were eliminated (the 3 remaining `12fun-yit98` hits in executed plans `65nud-kon22:196` and `43zex-wef46:305,306` are bare filenames with no `/` prefix, which remain matched by design).
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Paste actual command outputs from: (a) `aw research mv 10goz-qoh90 --ace agy --model gemini38flashhigh --apply --no-commit` (exit `0`), (b) `aw show 10goz-qoh90 --history` showing the new `rename` and `set` (`ace=agy`) events, (c) `git status --short` confirming `.aw/records/plans/executed/20261219-awsynth-01-58xac-woj13-*` and `.aw/records/reviews/20261219-awsynth-01-58xac-woj13-*` are unmodified, and (d) `aw check meta` (exit `0`), `aw check research --all --json` (`exit_code: 0`, `status: "conforms"`, and 0 diagnostics with `severity` in `{"error", "warning"}`), and `aw research index --check --json` (`exit_code: 0`, `status: "conforms"`, zero `name-invalid` findings).
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    (a) `aw research mv 10goz-qoh90 --ace agy --model gemini38flashhigh --apply --no-commit` (exit `0`):
+    ```text
+    renamed .aw/records/research/20261024-specflow-17-10goz-qoh90-spec-synthesis-section-comparison.agy.gemini-3.8-flash-high.assessment.md -> .aw/records/research/20261024-specflow-17-10goz-qoh90-spec-synthesis-section-comparison.agy.gemini38flashhigh.assessment.md
+    set metadata set/order/ace/model/kind in .aw/records/research/20261024-specflow-17-10goz-qoh90-spec-synthesis-section-comparison.agy.gemini38flashhigh.assessment.md
+    note: skipped reference rewrites for malformed source filename '20261024-specflow-17-10goz-qoh90-spec-synthesis-section-comparison.agy.gemini-3.8-flash-high.assessment.md' because it is not a valid research citation and occurrences in historical records are diagnostic quotes
+    ```
+    (b) `aw show 10goz-qoh90 --history`:
+    ```text
+    == research/20261024-specflow-17-10goz-qoh90-spec-synthesis-section-comparison.agy.gemini38flashhigh.assessment.md (10goz-qoh90, status active)
+     seq  at                         op          detail
+       0  2026-12-03T23:51:24Z       checkpoint  ... id=10goz-qoh90, model=gemini38flashhigh, order=17, research_kind=assessment, set=specflow, status=active ...  aw migrate metadata
+       1  2026-12-23T12:33:02.548930+00:00  rename      aw rename
+       2  2026-12-23T12:33:02.548930+00:00  set         ace=agy  aw rename
+    ```
+    (c) `git status --short` immediately after apply (neither `58xac-woj13` executed plan nor review modified):
+    ```text
+     M .aw/records/meta/10goz-qoh90.jsonl
+     D .aw/records/research/20261024-specflow-17-10goz-qoh90-spec-synthesis-section-comparison.agy.gemini-3.8-flash-high.assessment.md
+     M agent_workflows/artifact_core.py
+     M agent_workflows/research_archive.py
+     M agent_workflows/research_contract.py
+     M agent_workflows/research_refs.py
+    ?? .aw/records/research/20261024-specflow-17-10goz-qoh90-spec-synthesis-section-comparison.agy.gemini38flashhigh.assessment.md
+    ```
+    (d) Post-repair verification (`aw index rebuild`, `aw check meta`, `aw check research --all --json`, `aw research index --check --json`):
+    ```text
+    AW index rebuild
+    ✓ CONFORMS  rebuilt .aw/state/index.db: 4145 artifacts, 38 walkthroughs, 1987 review files, 27382 events; valid: 4183, invalid: 0; runs: 0 (unknown, runs_root: .aw/records/runs)
+    0 metadata drift findings across 4183 record(s)
+    check research --all: {'exit_code': 0, 'status': 'conforms', 'total_diags': 480, 'error_or_warning': 0}
+    research index --check: {'exit_code': 0, 'status': 'conforms', 'total_diags': 480, 'name_invalid': 0, 'by_rule': {('info', 'index-alias'): 1, ('info', 'dangling-citation'): 405, ('info', 'stale-state-to-promote'): 37, ('info', 'adopted-without-consumer'): 34, ('info', 'unrecognized-model'): 3}}
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Paste actual pytest output from `python3 -m pytest tests/test_research_archive.py tests/test_research_index.py` confirming all newly added and existing tests pass with zero failures or skips (covering log-backed `name-invalid` repair via `aw research mv`, refusal of `README.md`, unindexed files, path-mismatched duplicate copies, and non-`mv` verbs, `example-ids` backtick and tilde fence skipping with preserved line numbers, inline ```` ```example-ids` ```` non-suppression, ordinary fence retention, and `roadmaps/` direct and sharded prefix exclusion).
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    `python3 -m pytest tests/test_research_archive.py tests/test_research_index.py` (run against committed `83e529de5964df81b0eb1fd37786c09e5d1bac6f`):
+    ```text
+    ........................................................................ [ 85%]
+    ............                                                             [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    84 passed in 4.78s
+    ```
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: Paste actual command outputs from: (a) `python3 -m pytest tests/test_research_index.py tests/test_research_archive.py tests/test_drift_rule_registration.py tests/test_index_aliases.py tests/test_artifact_id_checks_and_lint.py tests/test_research_date_containment.py` (0 failures); (b) `AW_CORE_BUDGET_ENFORCE=0 python3 -m pytest` (exit `0`, 0 failures, with wall time recorded); (c) `python3 -m mypy agent_workflows` (0 issues); (d) `aw check meta` (exit `0`), `aw check all` (exit `0`), `aw check research` (exit `0`), `aw check research --all` (exit `0`), `aw research index --check` (exit `0`), `aw check citations .aw/records/plans/pending/20261223-rescheck-01-10dog-siw97-repair-research-record-10goz-qoh90-and-eliminate-false-posit.ipd.md` (exit `0`, 0 unresolved), and `aw sanitize --agent` (`outcome: clean`, `findings: 0`); and (e) `git show --stat HEAD` and `git status --short` confirming only the declared scope paths were committed through `aw commit 10dog-siw97` with a clean working tree.
   - Observed evidence:
-  - Result: pending
+    (a) Targeted pytest:
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    214 passed in 6.20s
+    ```
+    (b) Core test suite correctness gate `AW_CORE_BUDGET_ENFORCE=0 python3 -m pytest` (exit `0`):
+    ```text
+    Core tier wall time: 59.19s exceeded budget of 30.00s.
+    Core tier budget not enforced: AW_CORE_BUDGET_ENFORCE=0
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3985 passed, 1 skipped, 7 warnings in 59.19s
+    ```
+    (c) `python3 -m mypy agent_workflows` (exit `0`):
+    ```text
+    Success: no issues found in 264 source files
+    ```
+    (d) Repository health and leak checks (all exit `0`):
+    ```text
+    aw check meta: 0 metadata drift findings across 4183 record(s)
+    aw check all: ✓ CONFORMS  4451 all checked
+    aw check research: ✓ CONFORMS  148 research checked
+    aw check research --all: ✓ CONFORMS  180 research checked
+    aw research index --check: exit 0 (status: conforms, 0 error/warning diagnostics)
+    aw check citations .aw/records/plans/pending/20261223-rescheck-01-10dog-siw97-repair-research-record-10goz-qoh90-and-eliminate-false-posit.ipd.md: 0 unresolved citation(s) across 1 file(s) (150 checked)
+    aw sanitize --agent: {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12689,"findings":0,"evidence":["leak-scan"],"next":null}
+    ```
+    (e) Work commit `83e529de5964df81b0eb1fd37786c09e5d1bac6f` via `aw commit 10dog-siw97` (`git show --stat 83e529de5964df81b0eb1fd37786c09e5d1bac6f` and `git status --short`):
+    ```text
+    aw commit: committed 9 path(s): 83e529de5964df81b0eb1fd37786c09e5d1bac6f
+     .aw/records/meta/10goz-qoh90.jsonl                 |   2 +
+     ...comparison.agy.gemini38flashhigh.assessment.md} |   0
+     agent_workflows/artifact_core.py                   |  41 ++-
+     agent_workflows/research_archive.py                | 102 +++++++-
+     agent_workflows/research_contract.py               |  50 +++-
+     agent_workflows/research_refs.py                   | 165 ++++++++++--
+     tests/test_research_archive.py                     | 281 +++++++++++++++++++++
+     tests/test_research_index.py                       | 115 +++++++++
+     8 files changed, 728 insertions(+), 28 deletions(-)
+    git status --short: (clean)
+    ```
+  - Result: pass
 
 
 ## Approval and execution gate
