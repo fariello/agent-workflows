@@ -26,23 +26,23 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Verify packaged wheel distribution resource resolution
 
-- [ ] E-01 Create `tests/test_instrdiscovery_packaging_layouts.py` with behavioral tests proving every relocated destination ships in the built wheel distribution and resolves without the AW development checkout.
+- [x] E-01 Create `tests/test_instrdiscovery_packaging_layouts.py` with behavioral tests proving every relocated destination ships in the built wheel distribution and resolves without the AW development checkout.
   1. Follow the established `tests/test_packaging.py` pattern: build the wheel once in `setUpClass` via `subprocess.run([sys.executable, "-m", "build", "--wheel", "--outdir", str(outdir)], cwd=str(REPO_ROOT), ...)` into a temporary directory, skip via `unittest.SkipTest` only if `import build` fails or an `OSError` occurs, and raise `AssertionError` loudly if `build` is installed and the wheel build fails (never silently concealing packaging regressions as skips). Leave the wheel test class unmarked by `@pytest.mark.slow` (per `tests/test_packaging.py` OQ-01) so packaging regressions remain blocking in bare `python3 -m pytest` and CI; building in `setUpClass` keeps each individual `test_*` method's `call` duration well under 2.0 seconds.
   2. Extract `agent_workflows/_data/.aw/system/` from the built wheel archive into an isolated temporary directory completely separate from the AW source checkout. Install into a fresh temporary target repository using ONLY the extracted packaged `.aw/system/workflows` tree as `source_root` (`engine.install_into_repo(..., register=False)` with isolated `AW_HOME` and `HOME` so `$AW_HOME/config/registry.json` is never mutated), and verify: (a) `AGENTS.md` `aw:block` is `<= 8,192` UTF-8 bytes excluding the trailing newline per R1 (or the documented A2 ceiling from `44zaw-pav94` if an exception was recorded), (b) every workflow, template, and quickstart path referenced inside `aw:block` resolves to an existing non-empty file in the installed target repository (and exists in the wheel archive), and (c) `agent_workflows/doctor.py::probe_installed_doc_references` returns zero dangling-reference findings.
   - Depends on: none
   - Expected outcome: Packaged wheel verification proves zero reliance on files present only in the AW development checkout and runs in bare `python3 -m pytest` with zero host-registry mutations.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Verify legacy, companion, and clean-delta install modes
 
-- [ ] E-02 Add behavioral tests in `tests/test_instrdiscovery_packaging_layouts.py` covering legacy `.agents/` layout, companion records storage, and clean-delta zero-target-write mode.
+- [x] E-02 Add behavioral tests in `tests/test_instrdiscovery_packaging_layouts.py` covering legacy `.agents/` layout, companion records storage, and clean-delta zero-target-write mode.
   1. **Legacy layout (`target_layout="legacy"`):** install into a temporary legacy `.agents/workflows/` repo (`engine.install_into_repo(..., target_layout="legacy", register=False)` with isolated `AW_HOME`/`HOME`), assert `AGENTS.md` `aw:block` is `<= 8,192` UTF-8 bytes excluding the trailing newline (or documented A2 ceiling), contains `.agents/workflows/...` paths with zero `.aw/` path leaks, every referenced path resolves in the target repo, and `doctor.probe_installed_doc_references` returns zero dangling references.
   2. **Companion records storage (`public-target-private-companion`):** configure a temporary target + external companion repo pair (`records_backend="companion"`), run install (`register=False` with isolated `AW_HOME`/`HOME`), assert the target's `AGENTS.md` retains the companion storage rule (`aw path records`, no target-local `.aw/records/` writes), remains compact (verifying exact UTF-8 byte count including the ~636-byte conditional companion section and confirming comfortable 32,768-byte headroom), writes no target-local `.aw/records/` directory, and passes `doctor.probe_installed_doc_references` with zero findings.
   3. **Clean-delta mode (`--preset completely-clean-target`, `delivery_mode="clean-delta"`):** invoke `aw install <target> --preset completely-clean-target -y --no-interactive` with isolated temporary `HOME` and `AW_HOME` (matching `tests/test_system_root_accessor.py::test_write_side_clean_delta_install`), capture the target repository's complete file-tree snapshot and `git status --porcelain --ignored` before and after, and assert ZERO files or bytes are created or modified inside the target repository while the framework bundle (`VERSION`, `managed-sections.json`, `layout.json`, `workflows/index.md`, and relocated workflow bodies) lands cleanly under `$AW_HOME/projects/<project_id>/system/`.
   4. Write behavioral tests only (`GUIDING_PRINCIPLES.md#16. Test outcomes and behavior, never code structure or text`) and keep each test method's `call` duration under 2.0 seconds (`0 unlisted slow tests`). Only if an unavoidable test method's `call` phase exceeds 2.0 seconds, append `<node_id><TAB><reason>` to `tests/slow_allowlist.txt` (do not mark blocking packaging tests `@pytest.mark.slow`); if `tests/slow_allowlist.txt` requires no edit, acknowledge it with `--scope-ack` at finalize. Run targeted tests, `python3 -m mypy agent_workflows`, bare `python3 -m pytest`, and `aw check`.
   - Depends on: E-01
   - Expected outcome: All packaged-distribution, legacy, companion, and clean-delta tests pass with 0 unlisted slow tests, and `mypy`, bare `pytest`, and `aw check` exit 0.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -96,15 +96,60 @@ None open. Every packaging and alternate-layout requirement is specified in back
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste passing output of the packaged-wheel isolated-install test in `tests/test_instrdiscovery_packaging_layouts.py` confirming `aw:block` meets the 8,192-byte R1 target (or documented A2 ceiling), every moved reference resolves from the wheel bundle independent of the dev checkout, and `doctor.probe_installed_doc_references` returns zero findings.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_instrdiscovery_packaging_layouts.py::PackagedWheelResolutionTests -v
+    collected 2 items
+    tests/test_instrdiscovery_packaging_layouts.py::PackagedWheelResolutionTests::test_wheel_extracted_install_meets_budget_resolves_all_references_and_zero_dangles PASSED [ 50%]
+    tests/test_instrdiscovery_packaging_layouts.py::PackagedWheelResolutionTests::test_wheel_extracted_legacy_install_resolves_without_dev_checkout PASSED [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 2 passed in 3.23s ==============================
+    (exit 0; packaged aw:block=8144 B <= 8192 B, legacy aw:block=7971 B <= 8192 B, all relocated workflows/templates/quickstart ship non-empty in wheel and resolve from extracted wheel bundle independent of dev checkout, 0 doctor.probe_installed_doc_references findings, 0 host registry mutations)
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste passing output of `python3 -m pytest -o addopts="" tests/test_instrdiscovery_packaging_layouts.py tests/test_packaging.py tests/test_slow_report.py -v` covering legacy, companion (including zero stray target-local `.aw/records/`), and `completely-clean-target` clean-delta (zero target writes) modes with 0 unlisted slow tests, plus `python3 -m mypy agent_workflows`, bare `python3 -m pytest` summary line, and `aw check` exit code 0.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_instrdiscovery_packaging_layouts.py tests/test_packaging.py tests/test_slow_report.py -v
+    collected 9 items
+    tests/test_packaging.py::PackagingTests::test_wheel_ship_vs_dev_boundary PASSED [ 11%]
+    tests/test_packaging.py::PackagingTests::test_wheel_declares_only_the_allowlisted_runtime_dependency PASSED [ 22%]
+    tests/test_instrdiscovery_packaging_layouts.py::test_clean_delta_install_zero_target_writes_and_complete_home_bundle PASSED [ 33%]
+    tests/test_instrdiscovery_packaging_layouts.py::test_legacy_layout_install_meets_budget_zero_aw_leaks_and_zero_dangles PASSED [ 44%]
+    tests/test_instrdiscovery_packaging_layouts.py::test_companion_records_mode_preserves_rule_compact_budget_and_no_local_records PASSED [ 55%]
+    tests/test_instrdiscovery_packaging_layouts.py::PackagedWheelResolutionTests::test_wheel_extracted_install_meets_budget_resolves_all_references_and_zero_dangles PASSED [ 66%]
+    tests/test_instrdiscovery_packaging_layouts.py::PackagedWheelResolutionTests::test_wheel_extracted_legacy_install_resolves_without_dev_checkout PASSED [ 77%]
+    tests/test_slow_report.py::SlowReportBehaviorTests::test_listed_slow_test_is_omitted_from_warning_and_exits_zero PASSED [ 88%]
+    tests/test_slow_report.py::SlowReportBehaviorTests::test_unlisted_slow_test_is_named_in_warning_and_exits_zero PASSED [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 9 passed in 8.28s ==============================
+    (exit 0; tests/slow_allowlist.txt required no edit because every test call phase is <= 0.64s, acknowledged via --scope-ack at finalize; companion aw:block=8780 B with +636 B conditional companion section and 23988 B headroom under 32768 B, zero target-local .aw/records/, zero target writes in clean-delta mode)
+
+    $ python3 -m mypy agent_workflows
+    Success: no issues found in 266 source files
+    (exit 0)
+
+    $ python3 -m pytest
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3906 passed, 1 skipped, 7 warnings in 26.44s
+    (exit 0)
+
+    $ aw check
+    AW check  all                                                           14208 ms
+    ✓ CONFORMS  4425 all checked
+    Evidence
+      plans  10   specs  3   prompts  6   research  148   backlog  14   walkthroughs  38   roadmaps  1   comms  1   releases  1   reviews  1987   other  2216
+      errors  0   warnings  0   info  49
+    (exit 0)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
