@@ -1,6 +1,6 @@
 ---
 id: 11juh-hev88
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/11juh-hev88.jsonl; use `aw show 11juh-hev88`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Relocate runner explanations, shared-checkout recovery, and integration-lock detail
