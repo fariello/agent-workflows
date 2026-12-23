@@ -1,6 +1,6 @@
 ---
 id: 17fej-puq13
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/17fej-puq13.jsonl; use `aw show 17fej-puq13`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Prune slow_allowlist and run whole-Set Wave 3 verification for Set testeff3
