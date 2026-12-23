@@ -1,6 +1,6 @@
 ---
 id: 18pup-fuc99
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/18pup-fuc99.jsonl; use `aw show 18pup-fuc99`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set awfed to federate AW projects across sibling repositories
@@ -19,6 +19,9 @@ Child `71nib-dif59` (Order 06) integrates qualified dependency preflight, peer-r
 Child `99boc-jij54` (Order 07) updates CLI documentation, plan README, and shell completions, authors the normative federation specification (`to-review`), adds `tests/test_federation_e2e.py`, captures all 16 live acceptance evidence scenarios, and runs whole-Set verification across both bare `python3 -m pytest` and `make test-all`.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
