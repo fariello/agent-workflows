@@ -13,7 +13,7 @@ research document cites repository code or documentation, use durable anchors (`
 ## Naming and identity
 
 Research artifacts follow the grammar (spec
-`.aw/records/specs/20260730-agentsorg-01-30dir-bok93-agents-artifact-organization.spec.md`):
+`.aw/records/specs/implemented/20260730-agentsorg-01-30dir-bok93-agents-artifact-organization.spec.md`):
 
 ```
 YYYYMMDD-<set-id>-<NN>-<id6>-<slug>[.<ace>][.<model>].<kind>.md

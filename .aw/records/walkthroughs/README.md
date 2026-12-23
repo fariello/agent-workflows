@@ -43,7 +43,7 @@ When a walkthrough is written, it may capture command logs, test results, and sc
 
 A walkthrough carries no lifecycle status and is not tracked in the attention contract (`tracked=False`). It is filename-only checked and nothing scans its contents for outstanding work, so an obligation recorded only in a walkthrough is invisible to every gate and will never be revisited.
 
-Consequently, `Carrier-Evidence` explicitly refuses paths under the walkthroughs tree (both `.aw/records/walkthroughs/` and legacy `.agents/docs/walkthroughs/`). Leftover work, defects, or follow-ups discovered during execution must be handed off to an open backlog item (`aw backlog new`) or a child or follow-up plan, never parked in a walkthrough.
+Consequently, `Carrier-Evidence` explicitly refuses paths under the walkthroughs tree (both `.aw/records/walkthroughs/` and the legacy .agents/docs/walkthroughs/ directory). Leftover work, defects, or follow-ups discovered during execution must be handed off to an open backlog item (`aw backlog new`) or a child or follow-up plan, never parked in a walkthrough.
 
 ## Attention contract and Phase 3 admission verdict
 

@@ -38,8 +38,8 @@ verbatim).
 
 ## Prompts that produced this
 
-- `.agents/prompts/pending/20260725-2341-01-aw-delivery-and-clean-delta.research-prompt.md`
-- `.agents/prompts/pending/20260725-0957-01-external-delivery-host-probe.research-prompt.md`
+- `.aw/records/prompts/executed/20260725-archclean-01-82zab-yiz56-aw-delivery-and-clean-delta.prompt.md`
+- `.aw/records/prompts/executed/20260725-hostresprobe-01-87wab-nub49-external-delivery-host-probe.prompt.md`
 
 ## A note on verbatim external artifacts
 

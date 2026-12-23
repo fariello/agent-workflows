@@ -22,7 +22,7 @@ findings or decisions cite repository code or documentation, use durable anchors
 ## Why this tree exists
 
 Before it, a review's severity classifications survived only as prose. The words `BLOCKER`, `HIGH`,
-`Severity`, and `Remediation Risk` appeared zero times in `ipd_lint.py` and `check_engine.py`, so no
+`Severity`, and `Remediation Risk` appeared zero times in `agent_workflows/ipd_lint.py` and `agent_workflows/check_engine.py`, so no
 gate, check, or report could see them. Scraping them back out of transcripts is unreliable, because
 many transcripts contain a verbatim copy of the plan-review workflow (which itself lists those
 words), so a scrape conflates instructions with findings.

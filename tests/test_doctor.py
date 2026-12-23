@@ -1555,6 +1555,22 @@ class InlineCodeSpanExtractionAndDocReferenceTests(unittest.TestCase):
             ],
         )
 
+    def test_gitignored_runtime_paths_not_flagged_in_clean_worktree(self) -> None:
+        """Gitignored runtime paths do not false-positive in clean worktrees, while real missing docs still flag."""
+        repo = self._make_installed_aw_repo()
+        readme = repo / ".aw" / "records" / "README.md"
+        readme.write_text(
+            "Runtime paths: `.aw/state/`, `.aw/workflow-artifacts/`, "
+            "`.aw/records/prompts/untracked/`, `.aw/records/comms/untracked/inbox/`, "
+            "and a broken link `missing/really-broken.md`.\n",
+            encoding="utf-8",
+        )
+        probe_findings = doctor.probe_installed_doc_references(repo)
+        self.assertEqual(
+            [(d.location, d.detail) for d in probe_findings],
+            [(".aw/records/README.md", "missing/really-broken.md")],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

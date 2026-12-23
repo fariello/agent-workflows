@@ -1,7 +1,7 @@
-# .agents/docs/research/opencode/
+# .aw/records/research/opencode/
 
 OpenCode-capability research that grounds this framework's design, especially the filesystem
-agent-comms protocol trial (now the canonical convention `../../specs/20260715-1722-01-agent-comms-convention.md`).
+agent-comms protocol trial (now the canonical convention `.aw/records/specs/implemented/20260715-agentcommsconv-01-83cey-buv87-agent-comms-convention.spec.md`).
 
 ## Provenance and status
 
@@ -17,8 +17,8 @@ relying on them.
 ## Verbatim caveat (honest note)
 
 These are kept verbatim EXCEPT: on first staging, before the pre-commit config was updated to exclude
-`.agents/docs/research/`, the ruff-format hook incidentally reformatted the two prototype Python files
-(`prototype/broker/broker.py`, `prototype/tests/test_broker.py`) - whitespace/quote/line-wrap
+`.aw/records/research/`, the ruff-format hook incidentally reformatted the two prototype Python files
+(`20260713-1330-gpt56-opencode-inter-instance-agent-communication/prototype/broker/broker.py`, `20260713-1330-gpt56-opencode-inter-instance-agent-communication/prototype/tests/test_broker.py`) - whitespace/quote/line-wrap
 normalization only, no semantic change. The pristine as-delivered copies were not retained, so those
 two files reflect ruff-normalized formatting rather than strict as-delivered formatting; their content
 is otherwise intact. All other files are as delivered. Pre-commit now excludes this path from the
@@ -32,7 +32,7 @@ content-mutating hooks so it will not recur.
   running OpenCode instance can drive another (HTTP server API: create/prompt/status/abort/SSE), and
   crucially what OpenCode does NOT provide: no native peer provenance, no authentication, no durable
   peer mailbox, no distinct peer message role - an API prompt is indistinguishable from human input.
-  Includes numbered sections (00-06), `20260713-occomms-11-72ved-jox33-sources.research-report.md`, and a `prototype/` (a broker, an `opencode-peer`
+  Includes numbered sections (00-06), `.aw/records/research/archive/202607/20260713-occomms-11-72ved-jox33-sources.research-report.md`, and a `prototype/` (a broker, an `opencode-peer`
   plugin, a message JSON schema, and tests) sketching a richer transport that could layer ON TOP of the
   filesystem floor.
 

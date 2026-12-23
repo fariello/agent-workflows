@@ -166,7 +166,7 @@ positives.
   alignment and `aw meta repair <id6>` to repair deterministic drift.
 
 Event history is stored in `.aw/records/meta/<id6>.jsonl`, which is tracked in git and therefore
-survives every clone. The legacy gitignored `.aw/records/history.jsonl` sidecar was imported into
+survives every clone. The legacy gitignored history.jsonl sidecar under `.aw/records/` was imported into
 the per-artifact logs and retired at the metadata cutover.
 
 ## Legal status transitions

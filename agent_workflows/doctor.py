@@ -951,8 +951,12 @@ def extract_inline_code_spans(content: str) -> List[str]:
 _KNOWN_ROOTS = (".aw/", ".agents/", ".opencode/", ".claude/")
 _KNOWN_EXTENSIONS = (".md", ".py", ".toml", ".json", ".yaml", ".yml")
 _DANGLING_REF_ALLOWLIST = {
-    # Generated metadata cache created on demand by aw index rebuild (spec 45xew-rij49 4.5)
+    # Generated metadata cache and runtime state created on demand under gitignored .aw/state/
+    ".aw/state/",
     ".aw/state/index.db",
+    ".aw/state/local-inputs-staged.json",
+    ".aw/state/set-baselines-promoted.json",
+    ".aw/state/set-baselines-staged.json",
     # Deprecated work surface cited in AGENTS.md as an explicitly untracked surface
     "TODO.md",
     # Optional project contribution guidelines referenced in plans README
@@ -961,6 +965,10 @@ _DANGLING_REF_ALLOWLIST = {
     ".aw/config/research-models.toml",
     # Gitignored external drop zone used by aw adopt
     ".aw/inbox/",
+    # Gitignored runtime workflow artifacts and untracked local lanes absent in clean worktrees
+    ".aw/workflow-artifacts/",
+    ".aw/records/prompts/untracked/",
+    ".aw/records/comms/untracked/inbox/",
 }
 
 
