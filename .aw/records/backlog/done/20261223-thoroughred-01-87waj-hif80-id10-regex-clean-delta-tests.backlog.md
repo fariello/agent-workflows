@@ -1,6 +1,6 @@
 ---
 id: 87waj-hif80
-status: open
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/87waj-hif80.jsonl; use `aw show 87waj-hif80`; agents read .aw/AGENT_QUICKSTART.md -->
 
