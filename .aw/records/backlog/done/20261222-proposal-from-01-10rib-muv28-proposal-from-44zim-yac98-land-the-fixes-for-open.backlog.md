@@ -1,6 +1,6 @@
 ---
 id: 10rib-muv28
-status: open
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/10rib-muv28.jsonl; use `aw show 10rib-muv28`; agents read .aw/AGENT_QUICKSTART.md -->
 
