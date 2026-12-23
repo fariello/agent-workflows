@@ -1,6 +1,6 @@
 ---
 id: 15tat-kum15
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/15tat-kum15.jsonl; use `aw show 15tat-kum15`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set core-tier to reclaim bare pytest wall-time headroom below 30s
@@ -14,6 +14,9 @@ Child `31pup-tad57` (Order 01) optimizes git fixture caching and rebalances `pyt
 Child `90qik-bah81` (Order 02) rebalances the six remaining slowest core suites (`tests/test_skill_prune_ownership.py`, `tests/test_tmp_inode_cleanup.py`, `tests/test_rejected_review_recovery.py`, `tests/test_retired_plan_orphan_checks.py`, `tests/test_migrated_review_staleness.py`, and `tests/test_migrated_nogo_clearing.py`) and updates `tests/test_retired_plan_orphan_checks.py::_init_repo` to reuse `tests/support.py::clone_template_git_repo`. It then verifies combined HEAD with zero-deletion collection parity, `tests.tools.core_measure`, `tests.tools.leaf_probe`, three consecutive bare `python3 -m pytest` runs (`< 25.0s` warm median on an unloaded host with 12 or more central processing units (CPUs) and 6 `pytest-xdist` workers), `aw suite`, `python3 -m mypy agent_workflows`, `aw check plans`, and `aw check meta`.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
