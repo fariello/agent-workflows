@@ -1,6 +1,6 @@
 ---
 id: 33qap-xaz73
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/33qap-xaz73.jsonl; use `aw show 33qap-xaz73`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Run paired live candidate-vs-control walk-test comparison across hosts
