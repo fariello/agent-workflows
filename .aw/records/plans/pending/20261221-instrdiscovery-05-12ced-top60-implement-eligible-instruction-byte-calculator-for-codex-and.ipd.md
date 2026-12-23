@@ -31,23 +31,23 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Implement Codex and multi-host instruction-byte calculator
 
-- [ ] E-01 Create `agent_workflows/instruction_budget.py` implementing verified Codex discovery rules, read-only configuration parsing, and structured budget reporting.
+- [x] E-01 Create `agent_workflows/instruction_budget.py` implementing verified Codex discovery rules, read-only configuration parsing, and structured budget reporting.
   1. Record the verified Codex documentation and loader reference version in module constants (`CODEX_SPEC_VERSION`, `CODEX_DEFAULT_MAX_BYTES = 32768`, `AW_TARGET_BLOCK_BYTES = 8192`, `CODEX_PRIMARY_FILENAMES = ("AGENTS.override.md", "AGENTS.md")`). Implement directory discovery walking from the Git root (detecting both `.git` directories and `.git` worktree files without spawning `git`, falling back to `[cwd]` if no Git root ancestor exists) down to `cwd`. In each directory, select the first non-empty (size > 0 bytes) eligible file matching `AGENTS.override.md`, then `AGENTS.md`, then validated `project_doc_fallback_filenames`, never combining mutually exclusive alternatives in the same directory. Reject any fallback entry containing path separators (`/`, `\`), parent traversal (`..`), or an absolute path prefix so untrusted repo config cannot trigger reads outside the directory chain.
   2. Implement read-only Codex configuration resolution with injectable `home_dir: Optional[Path] = None` and `env: Optional[Mapping[str, str]] = None` parameters so tests stay isolated from live user config. Read user config (`$CODEX_HOME/config.toml` if `CODEX_HOME` is set, otherwise `<home_dir>/.codex/config.toml`) and repo-local `.codex/config.toml` files along the Git-root-to-`cwd` chain (nearer directory overrides user config). Use Python 3.11+ `tomllib` when available and a dedicated Python 3.9/3.10 stdlib-only fallback parser (callable directly for testing) that reads top-level `project_doc_max_bytes` and `project_doc_fallback_filenames` while stopping before any `[table]` header, stripping inline `#` comments, supporting integer underscores (such as `65_536`), and parsing single- or multi-line string arrays without adding third-party dependencies (`DECISIONS.md` D138). Classify `limit_state` strictly into four states: `verified` (explicit positive `project_doc_max_bytes` parsed), `estimated` (documented 32,768-byte default used when no override is configured or when config is unreadable or malformed, recording a non-fatal `limit_source_note`), `disabled` (`project_doc_max_bytes <= 0`), and `unknown` (hosts without verified documented byte caps, reporting measurable bytes without inventing a threshold or claiming loading succeeded).
   3. Measure raw on-disk UTF-8 bytes (preserving platform LF/CRLF line endings and multibyte UTF-8 characters). Attribute `aw_block_bytes` by matching standalone `<!-- aw:block -->` and `<!-- /aw:block -->` lines with `agent_workflows/engine.py::parse_aw_block` (`AwCommentStyle.match_body`) semantics over raw byte line spans (including outer comment markers and excluding the line break after the closing marker, preserving CRLF byte offsets so `aw_block_bytes + project_owned_bytes == total_bytes` on both LF and CRLF files). Expose structured fields consumed by Order 06 (`25ceq-cav71`): `host`, `repo_root`, `cwd`, `codex_spec_version`, `eligible_files`, `unreadable_files`, `total_bytes`, `aw_block_bytes`, `project_owned_bytes`, `effective_limit_bytes`, `limit_state`, `limit_source_note`, `excess_bytes`, `remaining_bytes`, `first_affected_file` (the first file whose byte range crosses `effective_limit_bytes`, including a later file starting at exact exhaustion `offset == effective_limit_bytes`), `omitted_later_files` (every eligible file starting at or after `effective_limit_bytes`), and `primary_cause` (`"none"` when `disabled`, `unknown`, or `excess_bytes == 0`; otherwise using `aw_overage = max(0, aw_block_bytes - AW_TARGET_BLOCK_BYTES)`: `"aw_excess"` when `aw_overage >= excess_bytes` or (`aw_block_bytes > 0` and `project_owned_bytes == 0`), `"project_owned"` when `aw_overage == 0`, and `"combined"` otherwise). Record unreadable eligible files in `unreadable_files` without crashing, sanitize any home-directory path prefix to `$HOME` (or repo-relative paths inside `repo_root`), and never return private instruction or config file contents in any result field.
   - Depends on: none
   - Expected outcome: `agent_workflows/instruction_budget.py` deterministically evaluates eligible instruction bytes across all four limit states, handles CRLF, multibyte UTF-8, worktrees, traversal rejection, and unreadable files cleanly, and never mutates the filesystem or leaks private prose or local home paths.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Cover all boundary, precedence, encoding, and host-config cases
 
-- [ ] E-02 Create `tests/test_instruction_budget.py` testing every R4 boundary, precedence, encoding, config, security, and host case.
+- [x] E-02 Create `tests/test_instruction_budget.py` testing every R4 boundary, precedence, encoding, config, security, and host case.
   1. Test exact boundary conditions against 32,768 bytes: one byte below (32,767: clean, 1 byte remaining, `primary_cause == "none"`), exact limit (32,768: clean, 0 bytes remaining), one byte above (32,769: truncation risk, 1 excess byte, `first_affected_file` is that file), and a second eligible nested file after exact 32,768-byte exhaustion (`first_affected_file` is the second file and `omitted_later_files` contains the second file).
   2. Test encoding, discovery, and filesystem edge cases: multibyte UTF-8 characters (3-byte/4-byte characters where byte count exceeds character count), LF versus CRLF line endings verifying `aw_block_bytes + project_owned_bytes == total_bytes`, missing instruction files, unreadable eligible files (tested unconditionally via a simulated `PermissionError` / reader seam so coverage never skips on root or Windows, plus an optional non-root POSIX `chmod 0o000` test in its own method), 0-byte `AGENTS.override.md` falling through to `AGENTS.md`, non-empty `AGENTS.override.md` overriding `AGENTS.md` without double-counting, Git worktree `.git`-file root detection, configured `project_doc_fallback_filenames`, rejection of traversal/absolute fallback filenames (`../outside.md`, `/abs/path.md`), and all four `primary_cause` outcomes (`aw_excess`, `project_owned`, `combined`, `none`).
   3. Test configuration, parser, privacy, and host states using injected `home_dir` and `env`: raised limit in `config.toml` (`verified`, clean), repo-local `.codex/config.toml` overriding user `$CODEX_HOME/config.toml`, disabled setting (`project_doc_max_bytes = 0`, `limit_state == "disabled"`), absent or malformed/unreadable config (`limit_state == "estimated"` with non-empty `limit_source_note`), direct tests of the Python 3.9/3.10 fallback TOML parser (`[section]` headers ignored, inline `#` comments, `65_536` underscores, multi-line arrays, malformed syntax), unknown-cap host (`limit_state == "unknown"`, reports measurable bytes without inventing a threshold), privacy and redaction invariants (result dict/JSON never contains sentinel user prose or raw injected `home_dir` path), and read-only invariant (checkout files and `git status` remain byte-identical). Mark fast tests `@pytest.mark.core` and keep every test case under 2.0 seconds so zero unlisted slow tests are reported.
   - Depends on: E-01
   - Expected outcome: `tests/test_instruction_budget.py` passes every R4 boundary, security, parser, and configuration test with zero unlisted slow tests, `python3 -m mypy agent_workflows` passes, and bare `python3 -m pytest` passes.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -100,15 +100,77 @@ None open. Codex discovery precedence, default 32,768-byte cap, disabled setting
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `python3 -m mypy agent_workflows/instruction_budget.py` output (exit 0) and a Python invocation evaluating the current repo root under Codex default rules with an isolated temporary `home_dir` and empty `env`, printing `codex_spec_version`, `total_bytes`, `aw_block_bytes`, `project_owned_bytes`, `excess_bytes` / `remaining_bytes`, `limit_state`, `primary_cause`, and confirming zero private instruction text or raw home path appears in the serialized result.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m mypy agent_workflows/instruction_budget.py
+    Success: no issues found in 1 source file
+    (exit code 0)
 
-- [ ] V-02 validates E-02
+    $ python3 -c '... evaluate_instruction_budget(Path("."), home_dir=iso_home, env={}) ...'
+    codex_spec_version: codex-cli 0.180.0 (developers.openai.com/codex/guides/agents-md; codex-rs/core/src/agents_md.rs)
+    total_bytes: 56756
+    aw_block_bytes: 37865
+    project_owned_bytes: 18891
+    effective_limit_bytes: 32768
+    excess_bytes: 23988
+    remaining_bytes: 0
+    limit_state: estimated
+    primary_cause: aw_excess
+    first_affected_file: AGENTS.md
+    omitted_later_files: ()
+    raw_home_in_serialized: False
+    prose_in_serialized: False
+    (exit code 0)
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste passing output of `python3 -m pytest -o addopts="" tests/test_instruction_budget.py -v` covering all boundary, override, empty-file fallthrough, fallback-filename, traversal-rejection, worktree, multibyte, CRLF, missing/unreadable, 3.9/3.10 TOML fallback parser, raised/disabled/estimated/unknown, privacy, and read-only tests with 0 unlisted slow tests, plus `python3 -m mypy agent_workflows`, bare `python3 -m pytest` summary line, and `aw check` exit code 0.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_instruction_budget.py -v --durations=0
+    collected 17 items
+
+    tests/test_instruction_budget.py::test_lf_and_crlf_aw_block_attribution_and_inline_marker_safety PASSED [  5%]
+    tests/test_instruction_budget.py::test_python_39_310_fallback_toml_parser_directly PASSED [ 11%]
+    tests/test_instruction_budget.py::test_unreadable_eligible_file_simulated_permission_error PASSED [ 17%]
+    tests/test_instruction_budget.py::test_git_worktree_dot_git_file_root_and_no_git_fallback PASSED [ 23%]
+    tests/test_instruction_budget.py::test_codex_config_precedence_raised_disabled_and_malformed PASSED [ 29%]
+    tests/test_instruction_budget.py::test_privacy_redaction_and_read_only_invariants PASSED [ 35%]
+    tests/test_instruction_budget.py::test_primary_cause_all_four_outcomes PASSED [ 41%]
+    tests/test_instruction_budget.py::test_codex_exact_32768_byte_boundaries PASSED [ 47%]
+    tests/test_instruction_budget.py::test_unreadable_eligible_file_posix_chmod_000 PASSED [ 52%]
+    tests/test_instruction_budget.py::test_current_checkout_read_only_and_git_status_unchanged PASSED [ 58%]
+    tests/test_instruction_budget.py::test_multibyte_utf8_counts_bytes_not_characters PASSED [ 64%]
+    tests/test_instruction_budget.py::test_unknown_cap_host_reports_bytes_without_inventing_threshold PASSED [ 70%]
+    tests/test_instruction_budget.py::test_second_nested_file_after_exact_32768_exhaustion PASSED [ 76%]
+    tests/test_instruction_budget.py::test_missing_instruction_files_reported_cleanly PASSED [ 82%]
+    tests/test_instruction_budget.py::test_fallback_filenames_and_traversal_rejection PASSED [ 88%]
+    tests/test_instruction_budget.py::test_multi_file_partial_truncation_and_multiple_omitted_files PASSED [ 94%]
+    tests/test_instruction_budget.py::test_override_precedence_and_zero_byte_fallthrough PASSED [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 17 passed in 0.50s ==============================
+
+    $ python3 -m mypy agent_workflows
+    Success: no issues found in 264 source files
+    (exit code 0)
+
+    $ python3 -m pytest
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    4015 passed, 1 skipped, 7 warnings in 29.65s
+    (exit code 0)
+
+    $ aw check
+    AW check  all                                                           17801 ms
+    ✓ CONFORMS  4439 all checked
+    errors  0   warnings  0   info  49
+    (exit code 0)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
