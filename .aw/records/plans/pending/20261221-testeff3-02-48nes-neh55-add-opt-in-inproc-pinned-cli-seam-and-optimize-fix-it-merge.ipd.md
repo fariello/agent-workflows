@@ -1,6 +1,6 @@
 ---
 id: 48nes-neh55
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/48nes-neh55.jsonl; use `aw show 48nes-neh55`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add opt-in inproc_pinned_cli seam and optimize fix-it, merge-gate, and lane-detection suites

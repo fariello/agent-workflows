@@ -1,6 +1,6 @@
 ---
 id: 77meg-kiq16
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/77meg-kiq16.jsonl; use `aw show 77meg-kiq16`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set testeff3 Wave 3 thorough-suite speedup for top-20 slow test files

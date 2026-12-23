@@ -1,6 +1,6 @@
 ---
 id: 45yiv-pej81
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/45yiv-pej81.jsonl; use `aw show 45yiv-pej81`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Batch engine.py uninstall git operations and optimize installer, CLI, and placement switch suites
