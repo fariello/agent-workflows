@@ -635,7 +635,8 @@ class TestNamedChildCreditRule(unittest.TestCase):
             captured_prompt = [arg for arg in argv if "Child IPDs table" in arg][0]
             # Verify named-child rule instructions are in prompt
             self.assertIn(
-                "naming that child by its id6 OR by an Order number", captured_prompt
+                "naming that child by its id6, by its project-qualified `<name>/<id6>` identifier (for a federated sibling-repository child listed in the table), OR by an Order number",
+                captured_prompt,
             )
             self.assertIn("Order column", captured_prompt)
             self.assertIn("chd002", captured_prompt)

@@ -254,10 +254,10 @@ class TestOptionsAnywhereMissingFlagRefusal(unittest.TestCase):
     """Guard 5 regression: missing-flag leaves refuse undeclared flags via cli.main."""
 
     def test_config_set_undeclared_flag_refusal(self) -> None:
-        """aw config set k v --dir . exits nonzero through cli.main."""
+        """aw config set k v --no-such-flag . exits nonzero via argparse through cli.main."""
         with patch("sys.stderr"):
             with self.assertRaises(SystemExit) as cm:
-                cli.main(["config", "set", "k", "v", "--dir", "."])
+                cli.main(["config", "set", "k", "v", "--no-such-flag", "."])
         self.assertNotEqual(cm.exception.code, 0)
 
     def test_exclude_undeclared_flag_refusal(self) -> None:

@@ -2569,6 +2569,9 @@ def git_add_optional(repo_root: Path, relative_posix: str) -> bool:
     raise SystemExit(f"git add -- {relative_posix} failed:\n{result.stderr.strip()}")
 
 
+_DEFAULT_GIT_ADD_OPTIONAL = git_add_optional
+
+
 def in_framework_namespace(relative_posix: str) -> bool:
     """Whether a path is one the installer is allowed to add or remove."""
 
@@ -8433,6 +8436,8 @@ def _git_add_optional_batch(repo_root: Path, paths: Sequence[str]) -> set[str]:
     """
     if not paths:
         return set()
+    if git_add_optional is not _DEFAULT_GIT_ADD_OPTIONAL:
+        return {p for p in paths if git_add_optional(repo_root, p)}
     staged: set[str] = set()
     path_list = list(paths)
     chunk_size = 500

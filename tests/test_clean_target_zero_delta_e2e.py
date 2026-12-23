@@ -18,7 +18,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from agent_workflows import artifact_meta, ipd_lifecycle, runner_shared
+from agent_workflows import artifact_core, artifact_meta, ipd_lifecycle, runner_shared
 from agent_workflows.project_context import resolve_project_context
 from tests.record_builder import assert_field
 
@@ -250,8 +250,9 @@ class TestCleanTargetZeroDeltaE2E(unittest.TestCase):
         id6 = artifact_meta.read_text(
             plan_path.read_text(encoding="utf-8"), record_type="ipd"
         ).id6
-        self.assertRegex(
-            id6 or "", r"^[a-z0-9]{6}$", "scaffolded plan must carry an id6"
+        self.assertTrue(
+            artifact_core.is_valid_artifact_id(id6 or ""),
+            f"scaffolded plan must carry a valid artifact id, got {id6!r}",
         )
         assert_field(plan_path, "id", id6)
 

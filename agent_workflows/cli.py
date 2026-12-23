@@ -18998,20 +18998,30 @@ def _run_plans(
         records = [r for r in records if r.attended != "required"]
 
     # Resolve qualified peer child rows for Order-00 orchestrators read-only (R5.2, R4.6).
-    # Single-project orchestrators with no qualified child rows return () with zero federation I/O.
+    # Single-project repositories with no federation policy skip Markdown reads completely
+    # so warm index-backed board queries open zero Markdown files (65vaw-nej28).
     _board_peer_cache: Dict[str, Any] = {}
     _orch_peer_children: Dict[Path, Tuple[Any, ...]] = {}
-    for _r in records:
-        if _r.area != "plans":
-            continue
-        _sid, _ord = _board_set_and_order(_r)
-        if _ord != 0:
-            continue
-        _peer_kids = plans_mod.resolve_orchestrator_peer_children(
-            root, _r.path, peer_cache=_board_peer_cache
-        )
-        if _peer_kids:
-            _orch_peer_children[_r.path] = _peer_kids
+    from agent_workflows import check_engine as _ce_board
+
+    _board_fed_name, _board_declared_peers = _ce_board._read_local_federation_policy(
+        root
+    )
+    if _board_fed_name is not None or _board_declared_peers:
+        for _r in records:
+            if _r.area != "plans":
+                continue
+            _sid, _ord = _board_set_and_order(_r)
+            if _ord != 0:
+                continue
+            _peer_kids = plans_mod.resolve_orchestrator_peer_children(
+                root,
+                _r.path,
+                peer_cache=_board_peer_cache,
+                declared_peers=_board_declared_peers,
+            )
+            if _peer_kids:
+                _orch_peer_children[_r.path] = _peer_kids
 
     if ctx.is_agent or ctx.is_json:
         from agent_workflows import artifact_core as _core

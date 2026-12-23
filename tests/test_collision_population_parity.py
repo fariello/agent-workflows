@@ -77,7 +77,9 @@ class CollisionPopulationParityTests(unittest.TestCase):
                 _plan_text("oth002", "other", desc="second", status="executed"),
             ),
         ]
-        self.root = _tree(self.files)
+        self._tree_cm = _tree(self.files)
+        self.root = self._tree_cm.__enter__()
+        self.addCleanup(self._tree_cm.__exit__, None, None, None)
 
     def test_collision_population_parity(self):
         check_default = _extract_collisions(

@@ -378,6 +378,10 @@ def test_resolver_rejects_stale_or_foreign_back_pointer(
     elsewhere = tmp_path / "elsewhere_f1_reject"
     elsewhere.mkdir()
     monkeypatch.chdir(elsewhere)
+    # Remove any install auto-registration entry so Candidate 2 back-pointer rejection is tested directly.
+    reg_file = aw_home / "config" / "registry.json"
+    if reg_file.exists():
+        reg_file.unlink()
 
     # (a) Rewrite local.json common_dir to another real repo's .git
     foreign_repo = tmp_path / "foreign_repo"
