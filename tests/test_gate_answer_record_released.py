@@ -16,6 +16,7 @@ import json
 import tempfile
 import types
 import unittest
+from pathlib import Path
 from typing import Any
 
 from agent_workflows import runner_shared
@@ -45,16 +46,23 @@ def _drive_gate_answer(
     else:
         actual_rerun = rerun_suite
 
-    with tempfile.NamedTemporaryFile("w+", delete=False, suffix=".json") as f:
-        json.dump(
-            {runner_shared.GATE_ANSWER_KEY: {"answer": tok, "reason": "test-reason"}},
-            f,
+    with tempfile.TemporaryDirectory() as td:
+        outcome_file = Path(td) / "outcome.json"
+        outcome_file.write_text(
+            json.dumps(
+                {
+                    runner_shared.GATE_ANSWER_KEY: {
+                        "answer": tok,
+                        "reason": "test-reason",
+                    }
+                }
+            ),
+            encoding="utf-8",
         )
-        f.flush()
         return runner_shared.perform_gate_answer(
             suite_result=failing,
             ask=lambda prompt: None,
-            outcome_path=f.name,
+            outcome_path=str(outcome_file),
             rerun_suite=actual_rerun,
             retry_budget=retry_budget,
         )

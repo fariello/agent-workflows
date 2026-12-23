@@ -1004,13 +1004,20 @@ class SamplerTests(unittest.TestCase):
             collector.close()
 
     def test_the_check_interval_is_clamped_against_the_interval(self) -> None:
-        collector_root = tempfile.mkdtemp()
-        collector = _collector(Path(collector_root))
-        for interval, expected_max in ((60.0, 15.0), (4.0, 1.0), (0.2, 0.2)):
-            with self.subTest(interval=interval):
-                sampler = tel.ResourceSampler(collector, interval_seconds=interval)
-                self.assertLessEqual(sampler.check_interval, expected_max + 1e-9)
-                self.assertGreater(sampler.check_interval, 0)
+        with tempfile.TemporaryDirectory() as tmp:
+            collector = _collector(Path(tmp))
+            try:
+                for interval, expected_max in ((60.0, 15.0), (4.0, 1.0), (0.2, 0.2)):
+                    with self.subTest(interval=interval):
+                        sampler = tel.ResourceSampler(
+                            collector, interval_seconds=interval
+                        )
+                        self.assertLessEqual(
+                            sampler.check_interval, expected_max + 1e-9
+                        )
+                        self.assertGreater(sampler.check_interval, 0)
+            finally:
+                collector.close()
 
     def test_sampling_does_not_run_when_it_is_not_enabled(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

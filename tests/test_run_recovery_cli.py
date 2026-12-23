@@ -387,14 +387,15 @@ class TestBoundedRetry(unittest.TestCase):
         needs the opposite seed, so folding it in would mean carrying a seed column no other row
         varies.
         """
-        tmp2 = Path(tempfile.mkdtemp())
-        st = _seed_store(tmp2, ["R-01"])
-        eng = _engine(st)
-        eng.release_step("S-01")
-        eng.start_step("S-01")
-        eng.record_step_attempt("S-01", state="performed", actor="executor")
-        with self.assertRaises(run_recovery.NoRetryableStateError):
-            run_recovery.plan_retry(eng, "S-01", "transient")
+        with tempfile.TemporaryDirectory() as td:
+            tmp2 = Path(td)
+            st = _seed_store(tmp2, ["R-01"])
+            eng = _engine(st)
+            eng.release_step("S-01")
+            eng.start_step("S-01")
+            eng.record_step_attempt("S-01", state="performed", actor="executor")
+            with self.assertRaises(run_recovery.NoRetryableStateError):
+                run_recovery.plan_retry(eng, "S-01", "transient")
 
     def test_evidence_invalidated_after_change(self) -> None:
         """Kept separate: materially different setup and an assertion over a private seq helper.
@@ -404,27 +405,28 @@ class TestBoundedRetry(unittest.TestCase):
         between the plan's `invalidated_evidence` and the sequence numbers `_step_evidence_seqs`
         reported live beforehand - an object no table row constructs.
         """
-        tmp2 = Path(tempfile.mkdtemp())
-        st = _seed_store(tmp2, ["R-01"])
-        eng = _engine(st)
-        eng.release_step("S-01")
-        eng.start_step("S-01")
-        # capture evidence bound to S-01 BEFORE the failure
-        st.append(
-            run_evidence.build_evidence_envelope(
-                RUN_ID, "command", ["S-01"], HEAD, "/repo"
+        with tempfile.TemporaryDirectory() as td:
+            tmp2 = Path(td)
+            st = _seed_store(tmp2, ["R-01"])
+            eng = _engine(st)
+            eng.release_step("S-01")
+            eng.start_step("S-01")
+            # capture evidence bound to S-01 BEFORE the failure
+            st.append(
+                run_evidence.build_evidence_envelope(
+                    RUN_ID, "command", ["S-01"], HEAD, "/repo"
+                )
             )
-        )
-        eng.record_step_attempt("S-01", state="failed", actor="executor")
-        # live evidence exists before retry
-        recs_before = st.read_records()
-        live_before = run_recovery._step_evidence_seqs(recs_before, "S-01")
-        self.assertTrue(live_before)
-        plan = run_recovery.plan_retry(eng, "S-01", "transient")
-        self.assertEqual(set(plan.invalidated_evidence), set(live_before))
-        # after invalidation, no live evidence remains bound to S-01
-        recs_after = st.read_records()
-        self.assertEqual(run_recovery._step_evidence_seqs(recs_after, "S-01"), ())
+            eng.record_step_attempt("S-01", state="failed", actor="executor")
+            # live evidence exists before retry
+            recs_before = st.read_records()
+            live_before = run_recovery._step_evidence_seqs(recs_before, "S-01")
+            self.assertTrue(live_before)
+            plan = run_recovery.plan_retry(eng, "S-01", "transient")
+            self.assertEqual(set(plan.invalidated_evidence), set(live_before))
+            # after invalidation, no live evidence remains bound to S-01
+            recs_after = st.read_records()
+            self.assertEqual(run_recovery._step_evidence_seqs(recs_after, "S-01"), ())
 
     def test_correction_required_appends_blocker(self) -> None:
         """Kept separate: a different VERB over a different record kind, not a retry sequence.

@@ -3317,6 +3317,11 @@ class SelfFinalizeWiringTests(unittest.TestCase):
             state, item = self._state_and_item(repo, plan)
 
             order = []
+            # Patch run_suite_check so this mock wiring test does not spawn a real pytest
+            # subprocess on the empty synthetic repo and leave pytest-of-<user> in TMPDIR.
+            passing_suite = runner_shared.SuiteCheckResult(
+                True, 0, "1 passed", "ok", str(repo), 60.0, 0.1
+            )
 
             with (
                 mock.patch.object(
@@ -3330,6 +3335,9 @@ class SelfFinalizeWiringTests(unittest.TestCase):
                     lambda *a, **k: (
                         order.append("run") or (0, "ses1", str(run_dir / "log"), ["oc"])
                     ),
+                ),
+                mock.patch.object(
+                    driver, "run_suite_check", lambda *a, **k: passing_suite
                 ),
                 mock.patch.object(
                     driver, "driver_finalize", lambda *a, **k: (0, "finalized")
@@ -3504,8 +3512,19 @@ class SelfFinalizeWiringTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            # With no_audit=True, verify_disp stays None, so the finalize gate should NOT fire.
-            # This asserts the gate requires verification == verified.
+            # With no_audit=True, verify_disp stays None, so the finalize gate should NOT fire
+            # when the suite check does not pass. Patch run_suite_check with the same failing
+            # exit-5 result the empty synthetic repo produces so this mock wiring test does not
+            # spawn a real pytest subprocess and leave pytest-of-<user> in TMPDIR.
+            failing_suite = runner_shared.SuiteCheckResult(
+                False,
+                5,
+                "no tests ran",
+                "suite FAILED with exit 5",
+                str(repo),
+                60.0,
+                0.1,
+            )
             fin = []
             with (
                 mock.patch.object(driver, "driver_begin", lambda r, i, a: (0, "ok")),
@@ -3513,6 +3532,9 @@ class SelfFinalizeWiringTests(unittest.TestCase):
                     driver,
                     "run_opencode",
                     lambda *a, **k: (0, "ses1", str(run_dir / "log"), ["oc"]),
+                ),
+                mock.patch.object(
+                    driver, "run_suite_check", lambda *a, **k: failing_suite
                 ),
                 mock.patch.object(
                     driver,
@@ -6920,8 +6942,8 @@ class VerifierTurnArgvRoutingTests(unittest.TestCase):
 class OcStreamTrackerOutputModeTests(unittest.TestCase):
     def test_run_opencode_updates_tracker_across_output_modes(self):
         for mode in ("clean", "raw", "quiet"):
-            with self.subTest(mode=mode):
-                run_dir = Path(tempfile.mkdtemp()) / f"run-track-{mode}"
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as td:
+                run_dir = Path(td) / f"run-track-{mode}"
                 run_dir.mkdir(parents=True)
                 (run_dir / "sessions").mkdir(parents=True, exist_ok=True)
                 repo = run_dir / "repo"

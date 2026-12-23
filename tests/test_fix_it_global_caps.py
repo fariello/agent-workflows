@@ -671,17 +671,19 @@ class TestPerformGateAnswerCap(unittest.TestCase):
             elapsed_seconds=0.1,
             failures=("test failed",),
         )
-        with tempfile.NamedTemporaryFile("w+", delete=False, suffix=".json") as f:
-            json.dump(
-                {
-                    runner_shared.GATE_ANSWER_KEY: {
-                        "answer": "fixed",
-                        "reason": "fixing",
+        with tempfile.TemporaryDirectory() as td:
+            outcome_file = pathlib.Path(td) / "outcome.json"
+            outcome_file.write_text(
+                json.dumps(
+                    {
+                        runner_shared.GATE_ANSWER_KEY: {
+                            "answer": "fixed",
+                            "reason": "fixing",
+                        }
                     }
-                },
-                f,
+                ),
+                encoding="utf-8",
             )
-            f.flush()
             rerun_calls = 0
 
             def dummy_rerun():
@@ -692,7 +694,7 @@ class TestPerformGateAnswerCap(unittest.TestCase):
             outcome = runner_shared.perform_gate_answer(
                 suite_result=failing,
                 ask=lambda p: None,
-                outcome_path=f.name,
+                outcome_path=str(outcome_file),
                 rerun_suite=dummy_rerun,
                 retry_budget=2,
                 cap_reached=lambda attempts: True,
