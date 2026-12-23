@@ -1,6 +1,6 @@
 ---
 id: 15gez-jaw54
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/15gez-jaw54.jsonl; use `aw show 15gez-jaw54`; agents read .aw/AGENT_QUICKSTART.md -->
 
