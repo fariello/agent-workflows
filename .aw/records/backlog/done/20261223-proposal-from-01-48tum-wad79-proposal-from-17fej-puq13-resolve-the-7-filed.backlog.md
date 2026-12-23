@@ -1,6 +1,6 @@
 ---
 id: 48tum-wad79
-status: open
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/48tum-wad79.jsonl; use `aw show 48tum-wad79`; agents read .aw/AGENT_QUICKSTART.md -->
 
