@@ -1,6 +1,6 @@
 ---
 id: 78vih-vim66
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/78vih-vim66.jsonl; use `aw show 78vih-vim66`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Optimize ipd_lint density and front-matter overhead and remaining next-10 boundary suites
