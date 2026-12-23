@@ -1,6 +1,6 @@
 ---
 id: 86cub-hap72
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/86cub-hap72.jsonl; use `aw show 86cub-hap72`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Harden session template cleanup, suite TMPDIR containment, and zero-leak checks
