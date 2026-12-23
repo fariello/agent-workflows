@@ -1,6 +1,6 @@
 ---
 id: 86qob-rep95
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/86qob-rep95.jsonl; use `aw show 86qob-rep95`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Build repeatable walk-test fixtures W1-W10, offline checks, and trace scorer

@@ -1,6 +1,6 @@
 ---
 id: 86jey-zop17
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/86jey-zop17.jsonl; use `aw show 86jey-zop17`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Relocate plan-authoring, backlog-graduation, and orchestrator-coverage detail

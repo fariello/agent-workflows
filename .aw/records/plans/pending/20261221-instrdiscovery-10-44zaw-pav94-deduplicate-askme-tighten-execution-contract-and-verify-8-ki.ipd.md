@@ -1,6 +1,6 @@
 ---
 id: 44zaw-pav94
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/44zaw-pav94.jsonl; use `aw show 44zaw-pav94`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Deduplicate askme, tighten execution contract, and verify 8 KiB managed block

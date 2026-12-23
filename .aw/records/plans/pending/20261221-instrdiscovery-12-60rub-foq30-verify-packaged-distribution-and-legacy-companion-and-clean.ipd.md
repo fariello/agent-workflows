@@ -1,6 +1,6 @@
 ---
 id: 60rub-foq30
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/60rub-foq30.jsonl; use `aw show 60rub-foq30`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Verify packaged distribution and legacy, companion, and clean-delta layouts
