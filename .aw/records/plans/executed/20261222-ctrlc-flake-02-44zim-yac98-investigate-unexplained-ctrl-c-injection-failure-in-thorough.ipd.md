@@ -1,6 +1,6 @@
 ---
 id: 44zim-yac98
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/44zim-yac98.jsonl; use `aw show 44zim-yac98`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Investigate unexplained Ctrl-C injection failure in thorough suite and harden signal delivery
