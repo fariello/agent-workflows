@@ -1,6 +1,6 @@
 ---
 id: 88kaq-zur69
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/88kaq-zur69.jsonl; use `aw show 88kaq-zur69`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Optimize oc-runipd, suite-cache, runagy-shim, and runfresh end-to-end suites
