@@ -407,6 +407,7 @@ tests/test_runfresh_end_to_end.py::RunfreshEndToEndTests::test_e02_oc_restart_di
 tests/test_runfresh_end_to_end.py::RunfreshEndToEndTests::test_e02_oc_restart_enabled	Integration boundary validation under multi-process environment
 tests/test_runfresh_end_to_end.py::RunfreshEndToEndTests::test_e05_nested_call_pin_reestablished_after_exec	Integration boundary validation under multi-process environment
 tests/test_runner_backlog_close_behavior.py::TestSharedNotCopiedFinalizeCall::test_both_drivers_call_the_close_from_their_finalize_success_branch	Subprocess CLI execution and isolated worktree integration boundary
+tests/test_runner_backlog_close_behavior.py::TestShutdownReportOnInterrupt::test_both_drivers_emit_the_shutdown_report_on_normal_exit	Subprocess CLI execution and isolated worktree integration boundary
 tests/test_runner_fullauto_and_sweep_fixes.py::FullAutoOrchestratorRoutingTests::test_agy_run_queue_full_auto_retires_reviewed_orchestrator_without_execute_turn	Observed >2s under make test-all on combined HEAD
 tests/test_runner_fullauto_and_sweep_fixes.py::FullAutoOrchestratorRoutingTests::test_oc_run_queue_full_auto_retires_reviewed_orchestrator_without_execute_turn	Observed >2s under make test-all on combined HEAD
 tests/test_runner_peer_dependency.py::RunnerPeerDependencyTests::test_g_both_hosts_dispatch_after_peer_release	Federated peer-dependency dispatch across both hosts in isolated worktrees
@@ -501,6 +502,7 @@ tests/test_synth_e2e.py::test_e2e_scenario3a_multimodel_thorough_research_clean_
 tests/test_synth_e2e.py::test_e2e_scenario5_multi_backend_placements_and_post_delete_provenance[companion]	End-to-end synth spec CLI lifecycle across companion git repository placement and post-delete provenance check
 tests/test_synth_e2e.py::test_e2e_scenario5_multi_backend_placements_and_post_delete_provenance[home]	End-to-end synth spec CLI lifecycle across home records placement and post-delete provenance check
 tests/test_synth_engine_spec.py::test_decide_choose_conflict_and_unknown_outcome_recovery_abandon	Thorough synth spec engine lifecycle covering maintainer conflict decision and unknown-outcome recovery
+tests/test_synth_engine_spec.py::test_from_spec_hidden_and_visible_incumbent_and_research_from	Observed >2s under make test-all on combined HEAD
 tests/test_synth_engine_spec.py::test_prepare_only_resume_and_import_returns_full_and_partial	Synth engine prepare-only resume and import lifecycle integration
 tests/test_synth_engine_spec.py::test_reject_after_synth_refine_use_from_run_and_reuse_refine	Thorough synth spec engine lifecycle covering post-synth-refine rejection and --from-run --reuse refine
 tests/test_synth_finalize.py::test_all_five_not_multi_model_cases_stay_draft_exit_0	Six seeded synth_finalize lifecycle fixtures verifying all five not-multi-model cases plus imported-identified contrast
