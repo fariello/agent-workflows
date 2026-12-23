@@ -37,7 +37,6 @@ goldens do not flake across supported CPython versions.
 
 from __future__ import annotations
 
-import atexit
 import json
 import os
 import re
@@ -57,7 +56,12 @@ from agent_workflows.command_surface import (
     get_all_declarations,
 )
 from tests.record_builder import RecordBuilder
-from tests.support import RunResult, _pinned_env, run_cli_inproc
+from tests.support import (
+    RunResult,
+    _pinned_env,
+    register_process_tempdir,
+    run_cli_inproc,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GOLDEN_DIR = Path(__file__).resolve().parent / "fixtures" / "conformance_goldens"
@@ -1385,6 +1389,11 @@ def build_seeded_project_template(base_dir: Path) -> InstalledProjectTemplate:
     )
 
 
+def _reset_seeded_template() -> None:
+    global _SEEDED_TEMPLATE
+    _SEEDED_TEMPLATE = None
+
+
 def get_seeded_project_template() -> InstalledProjectTemplate:
     """Return process-singleton seeded project template, initializing lazily."""
     global _SEEDED_TEMPLATE
@@ -1392,7 +1401,7 @@ def get_seeded_project_template() -> InstalledProjectTemplate:
         return _SEEDED_TEMPLATE
 
     tmp_root = Path(tempfile.mkdtemp(prefix="aw_seeded_template_"))
-    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    register_process_tempdir(tmp_root, reset=_reset_seeded_template)
     _SEEDED_TEMPLATE = build_seeded_project_template(tmp_root)
     return _SEEDED_TEMPLATE
 
@@ -1405,6 +1414,11 @@ def get_seeded_project_dir() -> Path:
 _INSTALLED_TEMPLATE: Optional[InstalledProjectTemplate] = None
 
 
+def _reset_installed_template() -> None:
+    global _INSTALLED_TEMPLATE
+    _INSTALLED_TEMPLATE = None
+
+
 def get_installed_project_template() -> InstalledProjectTemplate:
     """Return process-singleton installed project template, initializing lazily."""
     global _INSTALLED_TEMPLATE
@@ -1412,7 +1426,7 @@ def get_installed_project_template() -> InstalledProjectTemplate:
         return _INSTALLED_TEMPLATE
 
     tmp_root = Path(tempfile.mkdtemp(prefix="aw_installed_template_"))
-    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    register_process_tempdir(tmp_root, reset=_reset_installed_template)
     _INSTALLED_TEMPLATE = build_installed_project_template(tmp_root)
     return _INSTALLED_TEMPLATE
 

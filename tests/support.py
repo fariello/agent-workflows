@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import atexit
 import contextlib
 import importlib.util
 import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import threading
 import unittest.mock
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -21,6 +24,52 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # Static, checked-in test fixtures (decoupled from the mutable live plans board).
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
+_PROCESS_TEMPDIRS_LOCK = threading.Lock()
+_PROCESS_TEMPDIRS: list[tuple[Path, Callable[[], Any] | None]] = []
+_PROCESS_TEMPDIRS_ATEXIT_REGISTERED = False
+
+
+def register_process_tempdir(
+    path: Path | str,
+    reset: Callable[[], Any] | None = None,
+) -> Path:
+    """Register a process-cached temporary directory for deterministic teardown.
+
+    Directories registered here are removed by :func:`cleanup_process_tempdirs`
+    during ``conftest.py::pytest_unconfigure`` and via an ``atexit`` backstop
+    (covering ``python3 -m unittest`` runs). Optional ``reset`` callbacks clear
+    module-level caches so subsequent calls rebuild cleanly in-process.
+    """
+    global _PROCESS_TEMPDIRS_ATEXIT_REGISTERED
+    path_obj = Path(path)
+    with _PROCESS_TEMPDIRS_LOCK:
+        _PROCESS_TEMPDIRS.append((path_obj, reset))
+        if not _PROCESS_TEMPDIRS_ATEXIT_REGISTERED:
+            atexit.register(cleanup_process_tempdirs)
+            _PROCESS_TEMPDIRS_ATEXIT_REGISTERED = True
+    return path_obj
+
+
+def cleanup_process_tempdirs() -> list[Path]:
+    """Remove all registered process-cached temporary directories and run reset callbacks."""
+    with _PROCESS_TEMPDIRS_LOCK:
+        entries = list(_PROCESS_TEMPDIRS)
+        _PROCESS_TEMPDIRS.clear()
+
+    cleaned: list[Path] = []
+    for path_obj, reset in reversed(entries):
+        if reset is not None:
+            try:
+                reset()
+            except Exception:
+                pass
+        try:
+            shutil.rmtree(path_obj, ignore_errors=True)
+        except Exception:
+            pass
+        cleaned.append(path_obj)
+    return cleaned
+
 
 def _conforming_orchestrator_path() -> Path:
     """Write a builder-generated conforming orchestrator IPD once per process.
@@ -28,10 +77,8 @@ def _conforming_orchestrator_path() -> Path:
     Consumers (`tests/test_ipd_lint.py` and `tests/test_ipd_schema.py`) bind
     ``CONFORMING_ORCHESTRATOR`` at import time, so the file is materialized into a
     process-isolated temporary directory (avoiding pytest-xdist worker collisions) and
-    removed at process exit via ``atexit``.
+    registered via :func:`register_process_tempdir` for deterministic teardown.
     """
-    import atexit
-    import shutil
     import tempfile
 
     try:
@@ -40,7 +87,7 @@ def _conforming_orchestrator_path() -> Path:
         from record_builder import RecordBuilder  # type: ignore[import-not-found]
 
     tmp_dir = Path(tempfile.mkdtemp(prefix="aw-conforming-orch-"))
-    atexit.register(shutil.rmtree, tmp_dir, ignore_errors=True)
+    register_process_tempdir(tmp_dir)
     return Path(
         RecordBuilder(tmp_dir).plan(
             id6="fix000",
@@ -320,18 +367,21 @@ def git(
 _INIT_REPO_TEMPLATE: Path | None = None
 
 
+def _reset_init_repo_template() -> None:
+    global _INIT_REPO_TEMPLATE
+    _INIT_REPO_TEMPLATE = None
+
+
 def _get_init_repo_template() -> Path:
     """Lazily initialize one clean git repo template per process for fast `init_repo`."""
     global _INIT_REPO_TEMPLATE
     if _INIT_REPO_TEMPLATE is not None and (_INIT_REPO_TEMPLATE / ".git").is_dir():
         return _INIT_REPO_TEMPLATE
 
-    import atexit
-    import shutil
     import tempfile
 
     tmp_root = Path(tempfile.mkdtemp(prefix="aw-init-repo-tpl-"))
-    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    register_process_tempdir(tmp_root, reset=_reset_init_repo_template)
     tpl = tmp_root / "repo"
     tpl.mkdir(parents=True, exist_ok=True)
     c_env = clean_git_env()
@@ -426,12 +476,12 @@ def _get_template_git_repo(*, with_commit: bool = True, branch: str = "main") ->
     if cached is not None and (cached / ".git").is_dir():
         return cached
 
-    import atexit
-    import shutil
     import tempfile
 
     tmp_root = Path(tempfile.mkdtemp(prefix="aw-template-git-repo-"))
-    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    register_process_tempdir(
+        tmp_root, reset=lambda k=key: _TEMPLATE_GIT_REPOS.pop(k, None)
+    )
     tpl = tmp_root / "repo"
     tpl.mkdir(parents=True, exist_ok=True)
     c_env = clean_git_env()

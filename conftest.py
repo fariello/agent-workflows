@@ -480,7 +480,15 @@ if _REPO_ROOT not in _current_pp.split(os.pathsep):
 # behavior remains testable.
 _HOME_KEYS = ("AW_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME")
 _AW_TEST_SANDBOX = _tempfile.mkdtemp(prefix="aw-test-home-")
-_atexit.register(_shutil.rmtree, _AW_TEST_SANDBOX, True)
+
+
+def _cleanup_test_sandbox() -> None:
+    """Remove the process-private test home sandbox directory if it still exists."""
+    if _AW_TEST_SANDBOX and os.path.exists(_AW_TEST_SANDBOX):
+        _shutil.rmtree(_AW_TEST_SANDBOX, ignore_errors=True)
+
+
+_atexit.register(_cleanup_test_sandbox)
 _AW_TEST_SUITE_LOCK_DIR = os.path.join(_AW_TEST_SANDBOX, "suite-locks")
 os.makedirs(_AW_TEST_SUITE_LOCK_DIR, mode=0o700, exist_ok=True)
 if os.name != "nt":
@@ -684,6 +692,23 @@ def pytest_configure(config):
         "markers",
         "timeout(seconds, wall=None): per-test hang-guard budget: sets CPU budget and floors wall ceiling at max(ceiling, seconds); wall= sets wall ceiling explicitly (0 disables).",
     )
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_unconfigure(config: pytest.Config) -> None:
+    """Drain process-cached template directories and remove the test home sandbox.
+
+    Runs on both the pytest controller and every pytest-xdist worker after
+    ``pytest_terminal_summary`` (unlike ``pytest_sessionfinish``, which returns
+    early on workers). Does not import ``tests.support`` if it was not already
+    loaded in this process.
+    """
+    support_mod = sys.modules.get("tests.support")
+    if support_mod is not None:
+        cleanup_fn = getattr(support_mod, "cleanup_process_tempdirs", None)
+        if callable(cleanup_fn):
+            cleanup_fn()
+    _cleanup_test_sandbox()
 
 
 _WIN_ACTIVE_TEST: dict[str, object] | None = None
@@ -930,7 +955,9 @@ def _ensure_xdist_then_reexec() -> None:
         return
 
     # Re-exec the exact same pytest command now that the plugin is present, so the
-    # `-n auto` in addopts is honored on this very run.
+    # `-n auto` in addopts is honored on this very run. Remove this process's
+    # sandbox first because os.execv bypasses atexit and pytest_unconfigure.
+    _cleanup_test_sandbox()
     os.execv(sys.executable, [sys.executable, "-m", "pytest", *sys.argv[1:]])
 
 

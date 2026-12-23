@@ -6,7 +6,6 @@ and a copy_template_repo function that clones it via shutil.copytree.
 
 from __future__ import annotations
 
-import atexit
 from pathlib import Path
 import shutil
 import subprocess
@@ -18,14 +17,21 @@ _INSTALLED_TEMPLATES: dict[str, tuple[Path, str]] = {}
 _INSTALLED_WORLDS: dict[str, tuple[Path, Path, Optional[Path], str]] = {}
 
 
+def _reset_template_dir() -> None:
+    global _TEMPLATE_DIR
+    _TEMPLATE_DIR = None
+
+
 def get_template_repo() -> Path:
     """Return the process-singleton template repo path, initializing lazily."""
     global _TEMPLATE_DIR
     if _TEMPLATE_DIR is not None and _TEMPLATE_DIR.is_dir():
         return _TEMPLATE_DIR
 
+    from tests.support import register_process_tempdir
+
     tmp_root = Path(tempfile.mkdtemp(prefix="aw_template_repo_"))
-    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    register_process_tempdir(tmp_root, reset=_reset_template_dir)
 
     repo_dir = tmp_root / "repo"
     repo_dir.mkdir(parents=True, exist_ok=True)
@@ -120,10 +126,12 @@ def get_installed_template_repo(preset: str = "private-target") -> tuple[Path, s
 
     import os
     from agent_workflows.placement_switch import _canonical_path, _derive_project_id
-    from tests.support import run_cli_inproc
+    from tests.support import register_process_tempdir, run_cli_inproc
 
     tmp_root = Path(tempfile.mkdtemp(prefix=f"aw_installed_tpl_{preset}_"))
-    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    register_process_tempdir(
+        tmp_root, reset=lambda p=preset: _INSTALLED_TEMPLATES.pop(p, None)
+    )
     aw_home = tmp_root / "aw_home"
     aw_home.mkdir(parents=True, exist_ok=True)
     xdg_home = tmp_root / "xdg"
@@ -241,10 +249,12 @@ def _get_installed_world_template(
 
     import os
     from agent_workflows.placement_switch import _canonical_path, _derive_project_id
-    from tests.support import run_cli_inproc
+    from tests.support import register_process_tempdir, run_cli_inproc
 
     tmp_root = Path(tempfile.mkdtemp(prefix=f"aw_world_tpl_{preset}_"))
-    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    register_process_tempdir(
+        tmp_root, reset=lambda p=preset: _INSTALLED_WORLDS.pop(p, None)
+    )
     aw_home = tmp_root / "aw_home"
     aw_home.mkdir(parents=True, exist_ok=True)
     xdg_home = tmp_root / "xdg"

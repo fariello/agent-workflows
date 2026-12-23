@@ -1546,167 +1546,172 @@ def run_full_suite(
         if not non_pytest_in_repo_root and "pytest" in " ".join(str(x) for x in argv):
             _warm_metadata_index_cache(checkout_path)
         child_env, workers = build_suite_child_env(env)
-        started = time.monotonic()
+        caller_tmpdir = child_env.get("TMPDIR") or None
+        with tempfile.TemporaryDirectory(
+            prefix="aw-st-", dir=caller_tmpdir
+        ) as suite_tmp:
+            child_env["TMPDIR"] = suite_tmp
+            if os.name == "nt":
+                child_env["TEMP"] = suite_tmp
+                child_env["TMP"] = suite_tmp
+            started = time.monotonic()
 
-        hb_interval = resolve_suite_heartbeat_interval(env)
-        stop_hb = threading.Event()
-        hb_thread = threading.Thread(
-            target=_run_suite_heartbeat_loop,
-            args=(stop_hb, hb_interval, env),
-            daemon=True,
-        )
-        hb_thread.start()
+            hb_interval = resolve_suite_heartbeat_interval(env)
+            stop_hb = threading.Event()
+            hb_thread = threading.Thread(
+                target=_run_suite_heartbeat_loop,
+                args=(stop_hb, hb_interval, env),
+                daemon=True,
+            )
+            hb_thread.start()
 
-        try:
-            if run_id is not None:
-                old_addopts = os.environ.get("PYTEST_ADDOPTS")
-                old_caller = os.environ.get("_AW_SUITE_CALLER_ADDOPTS")
-                old_plugins = os.environ.get("PYTEST_PLUGINS")
-                old_caller_plugins = os.environ.get("_AW_SUITE_CALLER_PLUGINS")
-                old_pp = os.environ.get("PYTHONPATH")
-                old_slot_held = os.environ.get(AW_SUITE_SLOT_HELD_ENV)
-                old_budget = os.environ.get(AW_CORE_BUDGET_ENFORCE_ENV)
-                try:
-                    os.environ[AW_CORE_BUDGET_ENFORCE_ENV] = child_env.get(
-                        AW_CORE_BUDGET_ENFORCE_ENV, "0"
-                    )
-                    os.environ["PYTEST_ADDOPTS"] = child_env["PYTEST_ADDOPTS"]
-                    os.environ["_AW_SUITE_CALLER_ADDOPTS"] = child_env.get(
-                        "_AW_SUITE_CALLER_ADDOPTS", ""
-                    )
-                    os.environ["PYTEST_PLUGINS"] = child_env.get("PYTEST_PLUGINS", "")
-                    os.environ["_AW_SUITE_CALLER_PLUGINS"] = child_env.get(
-                        "_AW_SUITE_CALLER_PLUGINS", ""
-                    )
-                    os.environ["PYTHONPATH"] = child_env.get("PYTHONPATH", "")
-                    os.environ[AW_SUITE_SLOT_HELD_ENV] = "1"
-                    tool_event, _envelope = run_evidence.capture_command(
-                        run_id,
-                        list(argv),
+            try:
+                if run_id is not None:
+                    old_addopts = os.environ.get("PYTEST_ADDOPTS")
+                    old_caller = os.environ.get("_AW_SUITE_CALLER_ADDOPTS")
+                    old_plugins = os.environ.get("PYTEST_PLUGINS")
+                    old_caller_plugins = os.environ.get("_AW_SUITE_CALLER_PLUGINS")
+                    old_pp = os.environ.get("PYTHONPATH")
+                    old_slot_held = os.environ.get(AW_SUITE_SLOT_HELD_ENV)
+                    old_budget = os.environ.get(AW_CORE_BUDGET_ENFORCE_ENV)
+                    old_tmpdir = os.environ.get("TMPDIR")
+                    old_temp = os.environ.get("TEMP") if os.name == "nt" else None
+                    old_tmp = os.environ.get("TMP") if os.name == "nt" else None
+                    try:
+                        os.environ[AW_CORE_BUDGET_ENFORCE_ENV] = child_env.get(
+                            AW_CORE_BUDGET_ENFORCE_ENV, "0"
+                        )
+                        os.environ["PYTEST_ADDOPTS"] = child_env["PYTEST_ADDOPTS"]
+                        os.environ["_AW_SUITE_CALLER_ADDOPTS"] = child_env.get(
+                            "_AW_SUITE_CALLER_ADDOPTS", ""
+                        )
+                        os.environ["PYTEST_PLUGINS"] = child_env.get(
+                            "PYTEST_PLUGINS", ""
+                        )
+                        os.environ["_AW_SUITE_CALLER_PLUGINS"] = child_env.get(
+                            "_AW_SUITE_CALLER_PLUGINS", ""
+                        )
+                        os.environ["PYTHONPATH"] = child_env.get("PYTHONPATH", "")
+                        os.environ[AW_SUITE_SLOT_HELD_ENV] = "1"
+                        os.environ["TMPDIR"] = suite_tmp
+                        if os.name == "nt":
+                            os.environ["TEMP"] = suite_tmp
+                            os.environ["TMP"] = suite_tmp
+                        tool_event, _envelope = run_evidence.capture_command(
+                            run_id,
+                            list(argv),
+                            cwd=checkout_path,
+                            evidence_kind="test_report",
+                            actor="runtime",
+                            timeout=timeout,
+                            max_output_bytes=SUITE_OUTPUT_MAX_BYTES,
+                        )
+                        exit_code = int(tool_event.get("exit_code", 127))
+                        stdout = str(tool_event.stdout or "")
+                        stderr = str(tool_event.stderr or "")
+                    finally:
+                        if old_tmpdir is None:
+                            os.environ.pop("TMPDIR", None)
+                        else:
+                            os.environ["TMPDIR"] = old_tmpdir
+                        if os.name == "nt":
+                            if old_temp is None:
+                                os.environ.pop("TEMP", None)
+                            else:
+                                os.environ["TEMP"] = old_temp
+                            if old_tmp is None:
+                                os.environ.pop("TMP", None)
+                            else:
+                                os.environ["TMP"] = old_tmp
+                        if old_budget is None:
+                            os.environ.pop(AW_CORE_BUDGET_ENFORCE_ENV, None)
+                        else:
+                            os.environ[AW_CORE_BUDGET_ENFORCE_ENV] = old_budget
+                        if old_slot_held is None:
+                            os.environ.pop(AW_SUITE_SLOT_HELD_ENV, None)
+                        else:
+                            os.environ[AW_SUITE_SLOT_HELD_ENV] = old_slot_held
+                        if old_addopts is None:
+                            os.environ.pop("PYTEST_ADDOPTS", None)
+                        else:
+                            os.environ["PYTEST_ADDOPTS"] = old_addopts
+                        if old_caller is None:
+                            os.environ.pop("_AW_SUITE_CALLER_ADDOPTS", None)
+                        else:
+                            os.environ["_AW_SUITE_CALLER_ADDOPTS"] = old_caller
+                        if old_plugins is None:
+                            os.environ.pop("PYTEST_PLUGINS", None)
+                        else:
+                            os.environ["PYTEST_PLUGINS"] = old_plugins
+                        if old_caller_plugins is None:
+                            os.environ.pop("_AW_SUITE_CALLER_PLUGINS", None)
+                        else:
+                            os.environ["_AW_SUITE_CALLER_PLUGINS"] = old_caller_plugins
+                        if old_pp is None:
+                            os.environ.pop("PYTHONPATH", None)
+                        else:
+                            os.environ["PYTHONPATH"] = old_pp
+                elif stream:
+                    exit_code, stdout, stderr = _run_streaming_subprocess(
+                        argv,
                         cwd=checkout_path,
-                        evidence_kind="test_report",
-                        actor="runtime",
+                        env=child_env,
                         timeout=timeout,
                         max_output_bytes=SUITE_OUTPUT_MAX_BYTES,
                     )
-                    exit_code = int(tool_event.get("exit_code", 127))
-                    stdout = str(tool_event.stdout or "")
-                    stderr = str(tool_event.stderr or "")
-                finally:
-                    if old_budget is None:
-                        os.environ.pop(AW_CORE_BUDGET_ENFORCE_ENV, None)
-                    else:
-                        os.environ[AW_CORE_BUDGET_ENFORCE_ENV] = old_budget
-                    if old_slot_held is None:
-                        os.environ.pop(AW_SUITE_SLOT_HELD_ENV, None)
-                    else:
-                        os.environ[AW_SUITE_SLOT_HELD_ENV] = old_slot_held
-                    if old_addopts is None:
-                        os.environ.pop("PYTEST_ADDOPTS", None)
-                    else:
-                        os.environ["PYTEST_ADDOPTS"] = old_addopts
-                    if old_caller is None:
-                        os.environ.pop("_AW_SUITE_CALLER_ADDOPTS", None)
-                    else:
-                        os.environ["_AW_SUITE_CALLER_ADDOPTS"] = old_caller
-                    if old_plugins is None:
-                        os.environ.pop("PYTEST_PLUGINS", None)
-                    else:
-                        os.environ["PYTEST_PLUGINS"] = old_plugins
-                    if old_caller_plugins is None:
-                        os.environ.pop("_AW_SUITE_CALLER_PLUGINS", None)
-                    else:
-                        os.environ["_AW_SUITE_CALLER_PLUGINS"] = old_caller_plugins
-                    if old_pp is None:
-                        os.environ.pop("PYTHONPATH", None)
-                    else:
-                        os.environ["PYTHONPATH"] = old_pp
-            elif stream:
-                exit_code, stdout, stderr = _run_streaming_subprocess(
-                    argv,
-                    cwd=checkout_path,
-                    env=child_env,
-                    timeout=timeout,
-                    max_output_bytes=SUITE_OUTPUT_MAX_BYTES,
+                else:
+                    exit_code, stdout, stderr = _run_captured_subprocess(
+                        argv,
+                        cwd=checkout_path,
+                        env=child_env,
+                        timeout=timeout,
+                        max_output_bytes=SUITE_OUTPUT_MAX_BYTES,
+                    )
+            finally:
+                stop_hb.set()
+                hb_thread.join(timeout=2.0)
+
+            elapsed = time.monotonic() - started
+            summary = parse_suite_summary(stdout) or parse_suite_summary(stderr)
+            failures = extract_suite_failures(stdout, stderr)
+            passed = exit_code == 0
+
+            if exit_code == 0:
+                reason = f"suite passed in {checkout_path} ({summary or 'no summary line parsed'})"
+            elif exit_code == 124:
+                reason = (
+                    f"suite TIMED OUT after {timeout:.0f}s (ran {elapsed:.0f}s) in {checkout_path}; "
+                    "treated as a failure (fail-closed)"
+                )
+            elif exit_code == 127:
+                reason = (
+                    f"suite could not be executed in {checkout_path} (exit 127); "
+                    "treated as a failure (fail-closed)"
+                )
+            elif is_budget_only_failure(exit_code, stdout, stderr, failures):
+                reason = (
+                    f"suite FAILED with exit {exit_code} in {checkout_path} "
+                    f"ONLY on the core-tier wall-time budget (no test failed; {summary or 'no summary line parsed'})"
                 )
             else:
-                exit_code, stdout, stderr = _run_captured_subprocess(
-                    argv,
-                    cwd=checkout_path,
-                    env=child_env,
-                    timeout=timeout,
-                    max_output_bytes=SUITE_OUTPUT_MAX_BYTES,
+                reason = (
+                    f"suite FAILED with exit {exit_code} in {checkout_path} "
+                    f"({summary or 'no summary line parsed'})"
                 )
-        finally:
-            stop_hb.set()
-            hb_thread.join(timeout=2.0)
 
-        elapsed = time.monotonic() - started
-        summary = parse_suite_summary(stdout) or parse_suite_summary(stderr)
-        failures = extract_suite_failures(stdout, stderr)
-        passed = exit_code == 0
+            now_iso = datetime.datetime.now(datetime.timezone.utc).strftime(
+                "%Y-%m-%dT%H:%M:%SZ"
+            )
+            confirmed = False
 
-        if exit_code == 0:
-            reason = f"suite passed in {checkout_path} ({summary or 'no summary line parsed'})"
-        elif exit_code == 124:
-            reason = (
-                f"suite TIMED OUT after {timeout:.0f}s (ran {elapsed:.0f}s) in {checkout_path}; "
-                "treated as a failure (fail-closed)"
-            )
-        elif exit_code == 127:
-            reason = (
-                f"suite could not be executed in {checkout_path} (exit 127); "
-                "treated as a failure (fail-closed)"
-            )
-        elif is_budget_only_failure(exit_code, stdout, stderr, failures):
-            reason = (
-                f"suite FAILED with exit {exit_code} in {checkout_path} "
-                f"ONLY on the core-tier wall-time budget (no test failed; {summary or 'no summary line parsed'})"
-            )
-        else:
-            reason = (
-                f"suite FAILED with exit {exit_code} in {checkout_path} "
-                f"({summary or 'no summary line parsed'})"
-            )
-
-        now_iso = datetime.datetime.now(datetime.timezone.utc).strftime(
-            "%Y-%m-%dT%H:%M:%SZ"
-        )
-        confirmed = False
-
-        if key.cacheable and key.digest and not bypass_cache:
-            if passed:
-                record: Dict[str, Any] = {
-                    "digest": key.digest,
-                    "head": key.head,
-                    "components": dict(key.components),
-                    "passed": True,
-                    "exit_code": 0,
-                    "summary": summary,
-                    "failures": list(failures),
-                    "duration_seconds": round(float(elapsed), 3),
-                    "recorded_at": now_iso,
-                    "worker_count": int(workers),
-                    "confirmed": True,
-                }
-                write_cached_record(checkout_path, record)
-                confirmed = True
-            elif exit_code not in (124, 127):
-                node_ids = extract_failing_node_ids(failures)
-                if node_ids and _confirm_failing_node_ids(
-                    checkout_path,
-                    argv,
-                    node_ids,
-                    env=child_env,
-                    timeout=timeout,
-                ):
-                    confirmed = True
-                    record = {
+            if key.cacheable and key.digest and not bypass_cache:
+                if passed:
+                    record: Dict[str, Any] = {
                         "digest": key.digest,
                         "head": key.head,
                         "components": dict(key.components),
-                        "passed": False,
-                        "exit_code": int(exit_code),
+                        "passed": True,
+                        "exit_code": 0,
                         "summary": summary,
                         "failures": list(failures),
                         "duration_seconds": round(float(elapsed), 3),
@@ -1715,21 +1720,46 @@ def run_full_suite(
                         "confirmed": True,
                     }
                     write_cached_record(checkout_path, record)
+                    confirmed = True
+                elif exit_code not in (124, 127):
+                    node_ids = extract_failing_node_ids(failures)
+                    if node_ids and _confirm_failing_node_ids(
+                        checkout_path,
+                        argv,
+                        node_ids,
+                        env=child_env,
+                        timeout=timeout,
+                    ):
+                        confirmed = True
+                        record = {
+                            "digest": key.digest,
+                            "head": key.head,
+                            "components": dict(key.components),
+                            "passed": False,
+                            "exit_code": int(exit_code),
+                            "summary": summary,
+                            "failures": list(failures),
+                            "duration_seconds": round(float(elapsed), 3),
+                            "recorded_at": now_iso,
+                            "worker_count": int(workers),
+                            "confirmed": True,
+                        }
+                        write_cached_record(checkout_path, record)
 
-        return SuiteRunResult(
-            passed=passed,
-            exit_code=exit_code,
-            summary=summary,
-            failures=failures,
-            duration_seconds=elapsed,
-            cached=False,
-            digest=key.digest,
-            components=dict(key.components),
-            worker_count=int(workers),
-            recorded_at=now_iso,
-            confirmed=confirmed,
-            reason=reason,
-            stdout=stdout,
-            stderr=stderr,
-            slot=slot_info,
-        )
+            return SuiteRunResult(
+                passed=passed,
+                exit_code=exit_code,
+                summary=summary,
+                failures=failures,
+                duration_seconds=elapsed,
+                cached=False,
+                digest=key.digest,
+                components=dict(key.components),
+                worker_count=int(workers),
+                recorded_at=now_iso,
+                confirmed=confirmed,
+                reason=reason,
+                stdout=stdout,
+                stderr=stderr,
+                slot=slot_info,
+            )

@@ -27,10 +27,8 @@ Golden baseline provenance (``87jur-xix51`` E-13 / V-16, regenerated for log for
 
 from __future__ import annotations
 
-import atexit as _atexit
 import datetime as _dt
 import re as _re
-import shutil as _shutil
 import tempfile as _tempfile
 from collections.abc import Sequence
 from pathlib import Path
@@ -150,14 +148,23 @@ _SUFFIX_TO_RECORD_TYPE: tuple[tuple[str, str], ...] = (
 _DRY_RUN_ROOT: Path | None = None
 
 
+def _reset_dry_run_root() -> None:
+    global _DRY_RUN_ROOT
+    _DRY_RUN_ROOT = None
+
+
 def _get_dry_run_context() -> Any:
     """Return a process-private ephemeral project context for ``text_only=True`` dry runs."""
     global _DRY_RUN_ROOT
     if _DRY_RUN_ROOT is None or not _DRY_RUN_ROOT.is_dir():
+        try:
+            from tests.support import register_process_tempdir
+        except ModuleNotFoundError:
+            from support import register_process_tempdir  # type: ignore[import-not-found]
         _DRY_RUN_ROOT = Path(_tempfile.mkdtemp(prefix="aw-rb-dryrun-"))
+        register_process_tempdir(_DRY_RUN_ROOT, reset=_reset_dry_run_root)
         (_DRY_RUN_ROOT / ".aw" / "records").mkdir(parents=True, exist_ok=True)
         (_DRY_RUN_ROOT / ".aw" / "state").mkdir(parents=True, exist_ok=True)
-        _atexit.register(_shutil.rmtree, _DRY_RUN_ROOT, True)
     return _meta.legacy_context(_DRY_RUN_ROOT)
 
 
