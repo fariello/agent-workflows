@@ -7047,6 +7047,8 @@ def uninstall_repo(
         ):
             if _is_preserved(v_cand, preserve_set):
                 continue
+            if any(v_cand.startswith(d.rstrip("/") + "/") for d in pre_manifest_rels):
+                continue
             if (repo_root / v_cand).is_file():
                 pre_manifest_rels.append(v_cand)
                 _record_changed(v_cand)

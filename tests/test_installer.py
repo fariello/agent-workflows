@@ -3064,6 +3064,24 @@ class UninstallApplyTests(unittest.TestCase):
         INS.uninstall_repo(repo, use_git=True)
         self.assertFalse((repo / ".aw/system/workflows").is_dir())
 
+    def test_pre_manifest_legacy_workflows_version_not_double_reported(self):
+        """Pre-manifest removal of `.agents/workflows/` must not also report `.agents/workflows/VERSION`."""
+        repo = init_repo(self.base / "pre-legacy-version")
+        wf = repo / ".agents" / "workflows"
+        wf.mkdir(parents=True)
+        (wf / "VERSION").write_text("1.0.0\n", encoding="utf-8")
+        (wf / "index.md").write_text("# legacy\n", encoding="utf-8")
+        git(repo, "add", ".")
+        git(repo, "commit", "-q", "-m", "legacy install")
+
+        changed: list[str] = []
+        actions = INS.uninstall_repo(repo, use_git=True, changed_out=changed)
+        self.assertFalse(wf.exists())
+        self.assertIn(".agents/workflows/", changed)
+        self.assertNotIn(".agents/workflows/VERSION", changed)
+        self.assertIn("removed .agents/workflows/", actions)
+        self.assertNotIn("removed .agents/workflows/VERSION", actions)
+
     def test_plan_uninstall_classifies_remove_drifted_and_missing(self):
         """Kept separate: asserts the PLAN's three-way partition, not what an uninstall did."""
         repo = _copy_installed_engine_repo(self.base / "classify", committed=False)
