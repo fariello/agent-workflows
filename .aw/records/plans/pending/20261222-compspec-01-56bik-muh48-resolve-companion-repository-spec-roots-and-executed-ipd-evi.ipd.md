@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Production fixes for companion-repository spec root and evidence resolution
 
-- [ ] E-01 Update `agent_workflows/specs.py::_spec_repo_root`, `agent_workflows/specs.py::_review_attestation_refusal`, and `agent_workflows/specs.py::_evidence_resolvable` to accept an optional explicit `repo_root` and resolve logical executed-IPD evidence paths through the companion or home records root.
+- [x] E-01 Update `agent_workflows/specs.py::_spec_repo_root`, `agent_workflows/specs.py::_review_attestation_refusal`, and `agent_workflows/specs.py::_evidence_resolvable` to accept an optional explicit `repo_root` and resolve logical executed-IPD evidence paths through the companion or home records root.
   1. In `agent_workflows/specs.py::_spec_repo_root(spec_path: Path, *, repo_root: Optional[Path] = None) -> Path`:
      - If `repo_root is not None`, return `Path(repo_root).resolve()`.
      - Otherwise resolve `spec_path` relative to `Path.cwd()` (`(Path.cwd() / spec_path).resolve()`, matching `agent_workflows/specs.py::_repo_root_of`), call `agent_workflows/project_context.py::record_owner_root(resolved)`, and return that owning target repository root when it is not `None`.
@@ -37,9 +37,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Remove the direct `(repo_root / evidence).resolve()` join and substring check (`".aw/records/plans/executed" in norm`).
   - Depends on: none
   - Expected outcome: `_spec_repo_root` honors an explicit `repo_root` and otherwise resolves companion and home records via `project_context.record_owner_root`; `_evidence_resolvable` accepts existing flat and sharded executed IPD files stored in companion repositories and fails closed on missing files, directories, non-executed plans, prefix-spoofed directories, absolute paths, `..` traversal, and symlinks escaping `plans/executed/`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Forward `repo_root` into specification validation and evidence helpers in `agent_workflows/status_set.py` and `agent_workflows/autoclose.py`.
+- [x] E-02 Forward `repo_root` into specification validation and evidence helpers in `agent_workflows/status_set.py` and `agent_workflows/autoclose.py`.
   1. In `agent_workflows/status_set.py::validate_transition_allowed`:
      - Pass `repo_root=repo_root` when calling `_specs._review_attestation_refusal(rec.path, rec.raw_text, repo_root=repo_root)`.
      - Pass `repo_root=repo_root` when calling `_specs._evidence_resolvable(rec.path, ev, repo_root=repo_root)`.
@@ -49,11 +49,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Pass `repo_root=root` when calling `specs._evidence_resolvable(spec_path, evidence_path, repo_root=root)`.
   - Depends on: E-01
   - Expected outcome: Both Command-Line Interface (CLI) spellings (`aw specs set implemented ...`, `aw specs set <path> --status implemented ...`, `aw set implemented ...`) and deterministic auto-closeout (`autoclose.evaluate_spec_autoclose`, `autoclose.close_spec_autoclose`, `runner_shared.process_autoclose`) pass the known target repository root into `specs._evidence_resolvable` and `specs._review_attestation_refusal`, so unregistered custom companion directories resolve from any working directory.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Behavioral tests for companion-repository CLI transitions, auto-closeout, and fail-closed rejection
 
-- [ ] E-03 Create `tests/test_companion_spec_evidence.py` with behavioral tests covering `_spec_repo_root`, `_evidence_resolvable`, `aw specs set implemented` on companion repositories, companion-only path-scoped commits, and fail-closed rejection of invalid evidence arguments.
+- [x] E-03 Create `tests/test_companion_spec_evidence.py` with behavioral tests covering `_spec_repo_root`, `_evidence_resolvable`, `aw specs set implemented` on companion repositories, companion-only path-scoped commits, and fail-closed rejection of invalid evidence arguments.
   1. Test `specs._spec_repo_root`:
      - Sibling companion layout (`<target>.aw/records/specs/...`) resolves to `<target>` via `project_context.record_owner_root` even when the working directory is outside `<target>`.
      - Custom non-sibling companion layout (`companion_repo/records/specs/...`, provisioned via `tests/test_companion_runner_integration.py::_provision_companion_repos`) resolves to `<target>` when passed `repo_root=target_repo` from an unrelated working directory.
@@ -72,9 +72,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. Keep every test behavioral (assert on outputs, exit codes, git state, and filesystem state; no source inspection, Abstract Syntax Tree (AST), or regular-expression pinning) and fast (under 2.0 seconds per test with zero network calls): invoke `aw specs set` in-process via `agent_workflows.cli.main` (matching `tests/test_specs_evidence_gate_parity.py`) instead of spawning repeated Python subprocesses, and follow `AGENTS.md` "CORE-TIER MARKER AUTHORING" by omitting blanket module-level `pytestmark = pytest.mark.core` on git-fixture tests (applying per-test `@pytest.mark.core` at most to 1 fast invariant, or keeping the file in the thorough tier).
   - Depends on: E-01, E-02
   - Expected outcome: `tests/test_companion_spec_evidence.py` proves companion-repository CLI transitions, path-scoped companion commits with untouched target `HEAD`, and fail-closed rejection across every invalid evidence class.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Extend `tests/test_autoclose_runner.py` with behavioral tests proving `agent_workflows/runner_shared.py::process_autoclose` closes a companion-repository specification to `implemented` and commits only touched paths in the companion repository without advancing target-repository `HEAD`.
+- [x] E-04 Extend `tests/test_autoclose_runner.py` with behavioral tests proving `agent_workflows/runner_shared.py::process_autoclose` closes a companion-repository specification to `implemented` and commits only touched paths in the companion repository without advancing target-repository `HEAD`.
   1. In `tests/test_autoclose_runner.py::RunnerAutocloseTests`, add a behavioral test alongside `test_process_autoclose_companion_records_commits_only_touched_paths_in_companion_repo` using `_provision_companion_repos` and `_patched_env`:
      - Seed a companion-repository specification (starting at `approved`, so auto-closeout executes `approved -> implementing -> implemented`) and a linked executed IPD (`from_spec=<spec_id6>`) in `<companion>/records/plans/executed/`, commit them in `comp_repo`, and place an unrelated untracked file (`unrelated-peer.txt`) in `comp_repo`.
      - Record `target_head_before = _git(target_repo, "rev-parse", "HEAD")` and run `runner_shared.process_autoclose(run_dir, state, item, plan_path=pln, host_label="aw oc run")` with `socket.create_connection` patched to `_no_network`.
@@ -82,11 +82,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   2. Add a companion negative check confirming that when the linked companion plan remains in `plans/pending/` (not executed), `runner_shared.process_autoclose` leaves the companion specification open and creates no commits in either repository.
   - Depends on: E-01, E-02
   - Expected outcome: `tests/test_autoclose_runner.py` verifies deterministic specification auto-closeout in a companion-records repository with path-scoped companion commits and untouched target `HEAD`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Full validation, hygiene checks, and scoped commit
 
-- [ ] E-05 Run targeted tests, full test suite, pinscan, repository checks, and commit scoped changes.
+- [x] E-05 Run targeted tests, full test suite, pinscan, repository checks, and commit scoped changes.
   1. Run targeted test suites with verbose timing:
      `python3 -m pytest -v --durations=0 tests/test_companion_spec_evidence.py tests/test_autoclose_runner.py tests/test_specs_evidence_gate_parity.py tests/test_specs_set_gate_parity.py tests/test_specs_verbs.py tests/test_companion_record_owner_root.py`
   2. Run the full test suite bare (`python3 -m pytest`) and confirm 0 failures and 0 unlisted slow tests.
@@ -95,7 +95,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Verify `git diff --cached --name-only` and commit only this plan's five changed files via `aw commit 56bik-muh48 -- agent_workflows/specs.py agent_workflows/status_set.py agent_workflows/autoclose.py tests/test_companion_spec_evidence.py tests/test_autoclose_runner.py`.
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: All targeted and full test suites pass with zero unlisted slow tests and zero pinscan hits, `aw check` and `aw sanitize` exit 0, and only the five declared scope paths are committed.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -171,26 +171,264 @@ N/A: this bug fix aligns runtime behavior with the existing companion-records st
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/specs.py` showing (a) `PurePosixPath` imported from `pathlib` and `_spec_repo_root(spec_path: Path, *, repo_root: Optional[Path] = None) -> Path` returning `Path(repo_root).resolve()` when `repo_root` is provided and otherwise resolving via `project_context.record_owner_root`, (b) `_review_attestation_refusal` forwarding `repo_root=repo_root`, and (c) `_evidence_resolvable` accepting `repo_root: Optional[Path] = None`, rejecting absolute and `..`-containing paths, delegating `norm` to `check_engine.resolve_evidence_artifact` and `check_engine._resolve_evidence_candidate`, verifying `candidate.is_file()`, and checking exact logical `plans/executed` segments with no direct `(repo_root / evidence).resolve()` substring check.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    ```diff
+    diff --git a/agent_workflows/specs.py b/agent_workflows/specs.py
+    index 1c3ec018b..8ca1eed1a 100644
+    --- a/agent_workflows/specs.py
+    +++ b/agent_workflows/specs.py
+    @@ -18,7 +18,7 @@ from __future__ import annotations
+     import datetime as _dt
+     import re
+     import sys
+    -from pathlib import Path
+    +from pathlib import Path, PurePosixPath
+     from typing import Any, Dict, List, Optional, Sequence
+
+     from agent_workflows import artifact_core as core
+    @@ -1902,11 +1902,17 @@ def run_new(args) -> int:
+         return 0
+
+
+    -def _spec_repo_root(spec_path: Path) -> Path:
+    -    """The repo root for a spec file: walk up until a `.git`/`.aw`/`.agents` marker (bklggrad
+    -    67tam-vom76: factored out of `_evidence_resolvable` so the shared resolver can reuse it).
+    -    Routes through project_context.record_owner_root first to map records under AW_HOME to their owning repository (backlog 84xug-zov18)."""
+    -    resolved = spec_path.resolve()
+    +def _spec_repo_root(spec_path: Path, *, repo_root: Optional[Path] = None) -> Path:
+    +    """Return the owning target repository root for a specification file.
+    +
+    +    Uses ``repo_root`` when provided; otherwise resolves ``spec_path`` through
+    +    ``project_context.record_owner_root`` (mapping companion and ``AW_HOME`` records back
+    +    to their owning repository) before falling back to walking ancestor markers.
+    +    """
+    +    if repo_root is not None:
+    +        return Path(repo_root).resolve()
+    +
+    +    resolved = (Path.cwd() / spec_path).resolve()
+         from agent_workflows import project_context
+
+         owner = project_context.record_owner_root(resolved)
+    @@ -1923,7 +1929,9 @@ def _spec_repo_root(spec_path: Path) -> Path:
+         return Path(".")
+
+
+    -def _review_attestation_refusal(spec_path: Path, text: str) -> Optional[str]:
+    +def _review_attestation_refusal(
+    +    spec_path: Path, text: str, *, repo_root: Optional[Path] = None
+    +) -> Optional[str]:
+         """The refusal MESSAGE for a `->reviewed` transition with no conforming review record, or None.
+
+         revsweep `27xuw-yag50` E-04. TWO SURFACES SHARE THIS FUNCTION, and that is the whole point: `run_set`
+    @@ -1944,9 +1952,9 @@ def _review_attestation_refusal(spec_path: Path, text: str) -> Optional[str]:
+         from agent_workflows import review_findings as _rf
+
+         id6 = _meta.read_mirror_id6(text or "") or _meta.read_loose_id(text or "") or ""
+    -    repo_root = _spec_repo_root(spec_path)
+    +    eff_repo_root = _spec_repo_root(spec_path, repo_root=repo_root)
+         try:
+    -        missing = _rf.review_attestation_missing(repo_root, id6, "spec")
+    +        missing = _rf.review_attestation_missing(eff_repo_root, id6, "spec")
+         except Exception as exc:  # pragma: no cover - defensive; see docstring
+             missing = "the reviews tree could not be read ({0})".format(exc)
+         if missing is None:
+    @@ -1963,30 +1971,44 @@ def _review_attestation_refusal(spec_path: Path, text: str) -> Optional[str]:
+         )
+
+
+    -def _evidence_resolvable(spec_path: Path, evidence: str) -> bool:
+    +def _evidence_resolvable(
+    +    spec_path: Path, evidence: str, *, repo_root: Optional[Path] = None
+    +) -> bool:
+         """`implemented` evidence must be a resolvable citation: an existing executed-IPD path.
+
+    -    bklggrad 67tam-vom76 E-03: this now DELEGATES the shared safety + containment + existence check to
+    -    `check_engine.resolve_evidence_artifact` (the generalized resolver reused by the backlog
+    -    close-legitimacy predicate) and then applies specs' OWN stricter requirement that the artifact
+    -    live under an `executed/` plans tree. Behavior is UNCHANGED: a safe, in-tree, existing
+    -    executed-IPD path passes; anything else is rejected.
+    -
+    -    Layout-aware: the executed-IPD tree is `.agents/plans/executed/` (legacy) or
+    -    `.aw/records/plans/executed/` (after the physical-layout migration).
+    +    Delegates safety, containment, and external-records-root resolution to
+    +    ``check_engine.resolve_evidence_artifact`` and ``check_engine._resolve_evidence_candidate``,
+    +    then enforces that the resolved target is an existing file strictly under an executed
+    +    plans tree (``.aw/records/plans/executed/`` or legacy ``.agents/plans/executed/``).
+         """
+         from agent_workflows import check_engine as _ce
+
+    -    if not A.is_safe_descriptive(evidence):
+    +    if not evidence or not A.is_safe_descriptive(evidence):
+             return False
+    -    repo_root = _spec_repo_root(spec_path)
+    -    # shared safety/containment/existence + in-tree-records gate:
+    -    if not _ce.resolve_evidence_artifact(repo_root, evidence):
+    +    norm = evidence.replace("\\", "/").strip()
+    +    if (
+    +        not norm
+    +        or norm.startswith("/")
+    +        or (len(norm) >= 2 and norm[1] == ":")
+    +        or ".." in PurePosixPath(norm).parts
+    +    ):
+    +        return False
+    +    eff_repo_root = _spec_repo_root(spec_path, repo_root=repo_root)
+    +    if not _ce.resolve_evidence_artifact(eff_repo_root, norm):
+    +        return False
+    +    resolved = _ce._resolve_evidence_candidate(eff_repo_root, norm)
+    +    if resolved is None:
+             return False
+    -    # specs' STRICTER requirement (unchanged): must be an executed IPD.
+    -    candidate = (repo_root / evidence).resolve()
+    -    norm = str(candidate).replace("\\", "/")
+    -    return ".agents/plans/executed" in norm or ".aw/records/plans/executed" in norm
+    +    candidate, logical_parts = resolved
+    +    if not candidate.is_file():
+    +        return False
+    +    return (
+    +        len(logical_parts) >= 5
+    +        and logical_parts[:4] == (".aw", "records", "plans", "executed")
+    +    ) or (
+    +        len(logical_parts) >= 4
+    +        and logical_parts[:3] == (".agents", "plans", "executed")
+    +    )
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff agent_workflows/status_set.py agent_workflows/autoclose.py` showing `repo_root=repo_root` forwarded in `status_set.validate_transition_allowed` (to `_specs._review_attestation_refusal` and `_specs._evidence_resolvable`) and in `autoclose._override_evidence_resolvable` and `autoclose.evaluate_spec_autoclose` (to `specs._evidence_resolvable`), with zero unrelated edits.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    ```diff
+    diff --git a/agent_workflows/autoclose.py b/agent_workflows/autoclose.py
+    index 7619729ec..63f8d076a 100644
+    --- a/agent_workflows/autoclose.py
+    +++ b/agent_workflows/autoclose.py
+    @@ -899,7 +899,7 @@ def _override_evidence_resolvable(
+         ):
+             return False
+
+    -    if specs._evidence_resolvable(spec_path, norm):
+    +    if specs._evidence_resolvable(spec_path, norm, repo_root=repo_root):
+             return True
+
+         if lane_repo is not None:
+    @@ -1386,7 +1386,9 @@ def evaluate_spec_autoclose(
+                         lane_repo=eff_lane_repo,
+                     )
+                 else:
+    -                ev_ok = specs._evidence_resolvable(spec_path, evidence_path)
+    +                ev_ok = specs._evidence_resolvable(
+    +                    spec_path, evidence_path, repo_root=root
+    +                )
+                 if not ev_ok:
+                     msg = (
+                         f"spec {norm_id} evidence {evidence_path!r} is not a resolvable "
+    diff --git a/agent_workflows/status_set.py b/agent_workflows/status_set.py
+    index 79e5332f8..864ea9b74 100644
+    --- a/agent_workflows/status_set.py
+    +++ b/agent_workflows/status_set.py
+    @@ -1755,7 +1755,9 @@ def validate_transition_allowed(
+                 if ac.TRANSITION_AUTHORITY.get(f"->{norm_status}", {}).get("review_record"):
+                     from agent_workflows import specs as _specs
+
+    -                reason = _specs._review_attestation_refusal(rec.path, rec.raw_text)
+    +                reason = _specs._review_attestation_refusal(
+    +                    rec.path, rec.raw_text, repo_root=repo_root
+    +                )
+                     if reason is not None:
+                         return False, reason
+                 # gateparity 75nej-yat30 E-01: the `->implemented` EVIDENCE GATE, on THIS surface too. The
+    @@ -1768,7 +1770,9 @@ def validate_transition_allowed(
+                     from agent_workflows import specs as _specs
+
+                     ev = getattr(args, "evidence", None)
+    -                if not ev or not _specs._evidence_resolvable(rec.path, ev):
+    +                if not ev or not _specs._evidence_resolvable(
+    +                    rec.path, ev, repo_root=repo_root
+    +                ):
+                         return (
+                             False,
+                             f"{old_status} -> {norm_status} requires a resolvable --evidence citation "
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste (a) verbose pytest output from `python3 -m pytest -v --durations=0 tests/test_companion_spec_evidence.py` confirming every test passes with 0 skips and all call durations under 2.0 seconds (covering sibling and custom companion `_spec_repo_root`, positional and `--status` `aw specs set implemented` with companion-only commits and unchanged target `HEAD`, sharded executed IPDs, and every fail-closed negative case including nonexistent, pending, superseded, spec file, directory, prefix-spoofed directory, `..` traversal, physical absolute companion path, and symlinks escaping `plans/executed/`), and (b) `git diff --stat -- tests/test_companion_spec_evidence.py` (or `wc -l tests/test_companion_spec_evidence.py` for the new file).
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    ```text
+    6 workers [5 items]
+    .....                                                                    [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== slowest durations ===============================
+    0.45s call     tests/test_companion_spec_evidence.py::CompanionSpecEvidenceTests::test_aw_specs_set_implemented_positional_custom_companion_commits_only_companion
+    0.43s call     tests/test_companion_spec_evidence.py::CompanionSpecEvidenceTests::test_aw_specs_set_implemented_status_flag_custom_companion_commits_only_companion
+    0.42s call     tests/test_companion_spec_evidence.py::CompanionSpecEvidenceTests::test_fail_closed_invalid_evidence_rejected_by_helper_and_cli
+    0.36s call     tests/test_companion_spec_evidence.py::CompanionSpecEvidenceTests::test_aw_specs_set_implemented_sibling_companion_no_dir_and_sharded_evidence
+    0.09s call     tests/test_companion_spec_evidence.py::CompanionSpecEvidenceTests::test_spec_repo_root_resolves_sibling_and_explicit_custom_companion
+
+    (10 durations < 0.005s hidden.  Use -vv to show these durations.)
+    ============================== 5 passed in 2.21s ===============================
+
+    wc -l tests/test_companion_spec_evidence.py:
+    617 tests/test_companion_spec_evidence.py
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste (a) verbose pytest output from `python3 -m pytest -v --durations=0 tests/test_autoclose_runner.py -k companion` confirming both the existing companion backlog test and the new companion specification auto-closeout tests (closing to `implemented` with companion-only commit and untouched target `HEAD`, plus leaving open on non-executed plan) pass with 0 skips and durations under 2.0 seconds, and (b) `git diff --stat -- tests/test_autoclose_runner.py`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    ```text
+    6 workers [3 items]
+    ...                                                                      [100%]
+    NOTE: 10 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus', and -k/--deselect also contributed); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== slowest durations ===============================
+    0.33s call     tests/test_autoclose_runner.py::RunnerAutocloseTests::test_process_autoclose_companion_spec_closes_and_commits_only_touched_paths_in_companion_repo
+    0.29s call     tests/test_autoclose_runner.py::RunnerAutocloseTests::test_process_autoclose_companion_records_commits_only_touched_paths_in_companion_repo
+    0.11s call     tests/test_autoclose_runner.py::RunnerAutocloseTests::test_process_autoclose_companion_spec_stays_open_when_linked_plan_is_pending
+
+    (6 durations < 0.005s hidden.  Use -vv to show these durations.)
+    ============================== 3 passed in 2.25s ===============================
+
+    git diff --stat -- tests/test_autoclose_runner.py:
+     tests/test_autoclose_runner.py | 163 +++++++++++++++++++++++++++++++++++++++++
+     1 file changed, 163 insertions(+)
+    ```
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: paste (a) pass summary from `python3 -m pytest -v --durations=0 tests/test_companion_spec_evidence.py tests/test_autoclose_runner.py tests/test_specs_evidence_gate_parity.py tests/test_specs_set_gate_parity.py tests/test_specs_verbs.py tests/test_companion_record_owner_root.py`, (b) summary line and slow-tests report from bare `python3 -m pytest` confirming 0 failures and 0 unlisted slow tests, (c) `python3 -m tests.tools.pinscan --json` result filtered to `tests/test_companion_spec_evidence.py` and `tests/test_autoclose_runner.py` showing 0 candidates, (d) exit-0 output of `aw check --agent` and `aw sanitize --agent`, and (e) `git diff --cached --name-only` immediately before `aw commit 56bik-muh48` plus the resulting commit hash confirming only the five declared scope paths were committed.
   - Observed evidence:
-  - Result: pending
+    ```text
+    (a) python3 -m pytest -v --durations=0 tests/test_companion_spec_evidence.py tests/test_autoclose_runner.py tests/test_specs_evidence_gate_parity.py tests/test_specs_set_gate_parity.py tests/test_specs_verbs.py tests/test_companion_record_owner_root.py:
+    6 workers [79 items]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 79 passed in 11.16s ==============================
+
+    (b) bare python3 -m pytest (exit 0):
+    NOTE: 11966 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3981 passed, 1 skipped, 7 warnings in 29.06s
+
+    (c) python3 -m tests.tools.pinscan --json (filtered to tests/test_companion_spec_evidence.py and tests/test_autoclose_runner.py):
+    {"filtered_count": 0, "candidates": []}
+
+    (d) aw check --agent (exit 0) and aw sanitize --agent (exit 0):
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":49,"findings_by_severity":{"error":0,"warning":0,"info":49},"evidence":["inventory","rules"],...}
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12618,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    (e) git diff --cached --name-only before commit: (empty)
+    aw commit 56bik-muh48 -m "fix(compspec): resolve companion spec roots and executed-IPD evidence (56bik-muh48)" -- agent_workflows/specs.py agent_workflows/status_set.py agent_workflows/autoclose.py tests/test_companion_spec_evidence.py tests/test_autoclose_runner.py:
+    aw commit: committed 5 path(s): 7ca698fb43c7b1fe94e572f667f077f47eca8200
+    git show --name-only --pretty=format: 7ca698fb43c7b1fe94e572f667f077f47eca8200:
+    agent_workflows/autoclose.py
+    agent_workflows/specs.py
+    agent_workflows/status_set.py
+    tests/test_autoclose_runner.py
+    tests/test_companion_spec_evidence.py
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
