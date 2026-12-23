@@ -1,6 +1,6 @@
 ---
 id: 59jiq-seb70
-status: draft
+status: not-executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/59jiq-seb70.jsonl; use `aw show 59jiq-seb70`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Proposal from 56bik-muh48: Update

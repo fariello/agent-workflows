@@ -1,6 +1,6 @@
 ---
 id: 19pey-voz55
-status: draft
+status: not-executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/19pey-voz55.jsonl; use `aw show 19pey-voz55`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Proposal from 18zoj-dum33: Change

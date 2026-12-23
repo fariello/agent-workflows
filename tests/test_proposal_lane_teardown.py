@@ -1363,3 +1363,19 @@ def test_end_to_end_proposal_stop_skipped_backlog_and_refused_filing_preserve_la
     ]
     assert len(pres2) == 1
     assert pres2[0]["retention_reasons"] == ["agent-proposal-needs-human"]
+
+
+@pytest.mark.core
+def test_proposal_setid_stays_within_14_char_limit_for_id10_and_id6():
+    """perform_coordinator_proposal_file setids stay <= 14 chars for both id6 and id10."""
+    from agent_workflows import artifact_naming, runner_shared
+
+    id6_set = runner_shared._proposal_setid("abc123")
+    assert id6_set == "prop-abc123"
+    assert len(id6_set) <= 14
+    assert artifact_naming.validate_mnemonic_set_id(id6_set) == (None, None)
+
+    id10_set = runner_shared._proposal_setid("56bik-muh48")
+    assert id10_set == "p-56bik-muh48"
+    assert len(id10_set) <= 14
+    assert artifact_naming.validate_mnemonic_set_id(id10_set) == (None, None)

@@ -2291,6 +2291,7 @@ def run_autoclose_for_plan(
     env: Optional[Mapping[str, str]] = None,
     max_raced_attempts: int = 5,
     rebuild_on_race: bool = True,
+    skip_backlog_ids: Optional[Iterable[str]] = None,
 ) -> AutoClosePassResult:
     """Run one full deterministic closeout pass for a plan reaching a terminal state.
 
@@ -2413,8 +2414,16 @@ def run_autoclose_for_plan(
                     if bstat in ("open", "graduated"):
                         backlog_candidates.add(bid)
 
+    skipped_backlog_ids: Set[str] = {
+        _normalize_id(bid) or str(bid).strip()
+        for bid in (skip_backlog_ids or ())
+        if str(bid).strip()
+    }
+
     # Step 2: evaluate and close eligible parent backlog items.
     for bid in sorted(backlog_candidates):
+        if bid in skipped_backlog_ids:
+            continue
         try:
             bres = close_backlog_autoclose(
                 root,

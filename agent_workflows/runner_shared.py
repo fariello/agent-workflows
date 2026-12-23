@@ -72515,6 +72515,41 @@ def process_autoclose(
             else None
         )
 
+        # Collect backlog IDs already handled by an earlier in-lane or coordinator close
+        # attempt (either already closed, or recorded as a non-landed raced/refused landing)
+        # so process_autoclose never bypasses a raced/refused coordinator close or overwrites
+        # its recorded landing status.
+        prior_bkl_skip: set[str] = set()
+        raw_prior_bkl = item.get("backlog_closes")
+        if isinstance(raw_prior_bkl, Mapping):
+            for bk_key, bk_val in raw_prior_bkl.items():
+                if not isinstance(bk_val, Mapping):
+                    continue
+                landing = bk_val.get("landing")
+                landing_status = (
+                    str(landing.get("status") or "").strip().lower()
+                    if isinstance(landing, Mapping)
+                    else ""
+                )
+                if bk_val.get("closed") is True or (
+                    landing_status and landing_status != "landed"
+                ):
+                    prior_bkl_skip.add(str(bk_key))
+        elif isinstance(item.get("backlog_close"), Mapping):
+            bc_prior = item["backlog_close"]
+            bk_id = str(bc_prior.get("item") or "").strip()
+            if bk_id:
+                landing = bc_prior.get("landing")
+                landing_status = (
+                    str(landing.get("status") or "").strip().lower()
+                    if isinstance(landing, Mapping)
+                    else ""
+                )
+                if bc_prior.get("closed") is True or (
+                    landing_status and landing_status != "landed"
+                ):
+                    prior_bkl_skip.add(bk_id)
+
         ac_res = _ac.run_autoclose_for_plan(
             repo,
             plan_id6,
@@ -72527,6 +72562,7 @@ def process_autoclose(
             policy_deny=policy_deny,
             actor=_ac.DEFAULT_AUTOCLOSE_ACTOR,
             run_id=run_id,
+            skip_backlog_ids=prior_bkl_skip or None,
         )
 
         ext_commit_sha: str | None = None
@@ -73147,6 +73183,18 @@ def _truncate_proposal_slug(text: str, max_chars: int = 50) -> str:
     return slug or "proposal"
 
 
+def _proposal_setid(item_id6: str) -> str:
+    """Return a letter-first proposal setid within the 14-char non-warning limit."""
+    raw = str(item_id6 or "").strip().lower()
+    cand = f"prop-{raw}" if raw else "proposal"
+    if len(cand) <= 14:
+        return cand
+    short = f"p-{raw}"
+    if len(short) <= 14:
+        return short
+    return "proposal"
+
+
 def perform_coordinator_proposal_file(
     run_dir: Path,
     state: Mapping[str, Any],
@@ -73302,7 +73350,7 @@ def perform_coordinator_proposal_file(
         fallback_file = proposals_dir / f"{pos:02d}-{item_id6}-proposal.{ext}"
         clean_summary = _truncate_proposal_summary(proposed_change, max_chars=60)
         if size == "small":
-            setid = f"prop-{item_id6}"
+            setid = _proposal_setid(item_id6)
             base_content = (
                 f"# IPD: Proposal from {item_id6}: {clean_summary}\n\n"
                 f"- Kind: child\n"
@@ -73634,7 +73682,7 @@ def perform_coordinator_proposal_file(
                     else:
                         commit_msg = f"plan({item_id6}): mark Attended: required (agent proposal)"
                 elif size == "small":
-                    setid = f"prop-{item_id6}"
+                    setid = _proposal_setid(item_id6)
                     title = f"Proposal from {item_id6}: {clean_summary}"
                     effective_labels = _resolve_host_labels(state, labels=host_labels)
                     actor = driver_actor(dict(state), labels=effective_labels)
@@ -74001,7 +74049,7 @@ def perform_coordinator_proposal_file(
                         else:
                             commit_msg = f"plan({item_id6}): mark Attended: required (agent proposal)"
                     elif size == "small":
-                        setid = f"prop-{item_id6}"
+                        setid = _proposal_setid(item_id6)
                         title = f"Proposal from {item_id6}: {clean_summary}"
                         effective_labels = _resolve_host_labels(
                             state, labels=host_labels

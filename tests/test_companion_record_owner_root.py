@@ -184,6 +184,7 @@ def c2_custom_companion(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
             "public-target-private-companion",
             "--companion-dir",
             str(companion),
+            "--no-register",
             "-y",
             "--no-interactive",
         ],
