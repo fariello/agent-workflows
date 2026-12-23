@@ -1,6 +1,6 @@
 ---
 id: 80pom-fuv26
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/80pom-fuv26.jsonl; use `aw show 80pom-fuv26`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Isolate live-repo warm staleness test from concurrent xdist index.db mutations
