@@ -80,3 +80,59 @@ Assigned tier: `standard`.
 | --- | --- | --- | --- | --- | --- |
 | D-1 | Which AW CLI invocation, process-cleanup, and redaction modules should `walktest_live.py` reuse instead of hand-rolling subprocess wrappers? | Reuse `host_capability_registry.build_codex_exec_argv` (`ephemeral=True`) / `parse_codex_jsonl_line` / `detect_host_version`, `opencode_cli.adapt_run_argv`, `agy -p --output-format stream-json --no-server`, `aw <host> prompt` for `aw-runner` mode, `runner_shutdown.terminate_process`, `benchmark_corpus.is_ground_truth_accessible`, `run_ledger_store.RedactionPolicy`, and `leak_sanitizer.scan_text`. | Build bespoke per-host argv strings, plain `subprocess.run` timeout without process-group killing, and custom regex redaction. | `agent_workflows/host_capability_registry.py::build_codex_exec_argv`, `agent_workflows/opencode_cli.py::adapt_run_argv`, `agent_workflows/runner_shutdown.py::terminate_process`, `agent_workflows/run_ledger_store.py`, `agent_workflows/leak_sanitizer.py::scan_text` | yes |
 | D-2 | How should `E-03` verify leak cleanliness on the newly created `tests/fixtures/instrdiscovery/live_control_results.json` file? | Check the file directly with `leak_sanitizer.scan_text` before staging, run `aw sanitize --staged --agent` once staged, and run `aw sanitize --agent` at the repository root after committing. | Pass the single file path to `aw sanitize --agent` (fails because `[dir]` expects a repo directory) or run repo-root `aw sanitize --agent` while untracked (silently skips the file). | `agent_workflows/local_leaks.py::main`, `agent_workflows/leak_sanitizer.py::scan_working_tree_counted`, `agent_workflows/leak_sanitizer.py::scan_text` | yes |
+
+## Round 2
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+| --- | --- | --- | --- |
+| `E-01` (1)-(5) | Omitted `walktest_fixtures.CASE_IDS`, `load_baseline_aw_block`, `materialize_fixture`, `verify_ground_truth_containment`, `load_ground_truth`, `opencode_cli.normalize_event`/`normalize_tool_part`, and `leak_sanitizer.build_ruleset`; still marked shipped `walktest_scorer` symbols `(proposed)` | Wired exact shipped Order 01/03 APIs (`walktest_fixtures` and `walktest_scorer` without `(proposed)`), OpenCode v2 event normalization (`opencode_cli.normalize_event`/`normalize_tool_part`), and `leak_sanitizer.build_ruleset` | Aligns `E-01` with newly executed prerequisites `80hup-nib34` and `86qob-rep95` and prevents OpenCode v2 tool-event parsing gaps (`PR-007`) |
+| `E-03` (1)-(3), `## Scope check`, `V-03`, `## Open questions` (`OQ-02`), and `## Approval and execution gate` | `OQ-02` was `Status: open` (`Blocking: yes`) awaiting maintainer decision on live case scope, host/session matrix, and model pinning | Recorded maintainer's 2026-12-23 CLI decision in `OQ-02` (`Status: resolved`, preserving `- Blocking: yes` and `Owner: maintainer`) and encoded the exact 36-trial matrix (`W3_before_block`, `W3_after_block`, `W6`, `W7`; 3 trials each; `codex` `direct` + `opencode` `direct`/`aw-runner`; CLI default models with recorded observed versions) across `E-03`, `## Scope check`, `V-03`, and `## Approval and execution gate` | Clears Round 1 blocking finding `PR-003` via the escalation return path and records exact maintainer authorization boundaries (`PR-003`) |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+| --- | --- | --- | --- | --- | --- |
+
+### Step T
+
+- Checked: `aw show 99qoz-soc17`, `.aw/records/meta/99qoz-soc17.jsonl`, and `.aw/records/plans/pending/20261221-instrdiscovery-04-99qoz-soc17-build-fresh-agent-live-walk-test-runner-and-record-live-cont.ipd.md` (3 `E-*` items, 3 task groups, 3 `scope_paths`, unchanged scope).
+
+1. Yes: creates `agent_workflows/walktest_live.py` and `tests/fixtures/instrdiscovery/live_control_results.json`, consumed by Order 13 (`33qap-xaz73`) and Order 14 (`98zin-fuy39`).
+2. No: creates three new files and modifies no guarded security, commit, worktree-isolation, or sandbox module.
+3. No: bounded to 3 `E-*` items across 3 task groups and 3 `scope_paths`.
+4. Yes: `scope_paths` explicitly lists `agent_workflows/walktest_live.py`, `tests/test_walktest_live_harness.py`, and `tests/fixtures/instrdiscovery/live_control_results.json`.
+5. Yes: `E-03` executes 36 billable live CLI trials on maintainer accounts and commits a tracked trial-results fixture requiring fail-closed leak redaction.
+
+Assigned tier: `standard`.
+
+### Step R1
+
+- Checked: newly shipped upstream artifacts `agent_workflows/walktest_baseline.py`, `tests/fixtures/instrdiscovery/baseline_control.json`, `agent_workflows/walktest_fixtures.py` (`CASE_IDS`, `load_baseline_aw_block`, `materialize_fixture`, `verify_ground_truth_containment`, `load_ground_truth`), `agent_workflows/walktest_scorer.py` (`score_trial_trace`, `summarize_trials`, `VALID_CLASSIFICATIONS`), `agent_workflows/opencode_cli.py` (`adapt_run_argv`, `major_version`, `normalize_event`, `normalize_tool_part`), `agent_workflows/runners/codex.py::main_prompt`, `agent_workflows/runners/oc.py::main_prompt`, `agent_workflows/runners/agy.py::main_prompt`, `agent_workflows/leak_sanitizer.py` (`build_ruleset`, `scan_text`), `opencode run --help` (confirming `--format json --archived`), and `aw check citations`.
+- Removed stale `(proposed)` markers on shipped `walktest_scorer` symbols and wired exact shipped `walktest_fixtures`, `opencode_cli`, and `leak_sanitizer` entry points (`PR-007`).
+
+### Step R2
+
+- Checked: `E-01`..`E-03` to `V-01`..`V-03` 1:1 bijection, unchanged `scope_paths` and `item_dependencies: executed:80hup-nib34, executed:86qob-rep95` (both prerequisites are now `executed` on disk), `OQ-02` resolution preserving `- Blocking: yes` and `Owner: maintainer`, updated `E-03` and `V-03` encoding the 36-trial matrix and observed host/model version pinning, `## Approval and execution gate` five-element execution contract, and `aw ipd lint --phase review-finalize --agent`.
+
+### Step R3
+
+- Checked: `RedactionPolicy` + `leak_sanitizer.build_ruleset` + `leak_sanitizer.scan_text` fail-closed pre-write gate, `verify_ground_truth_containment` symlink/containment guard, `shell=False`, `start_new_session=True`, `runner_shutdown.terminate_process`, stripped outer `AW_EXECUTION_ROLE`/Git env vars, external `.aw/workflow-artifacts/walktest-live/` raw transcript storage, and pre-stage/post-commit sanitizer verification.
+
+### Step R4
+
+- Checked: OpenCode v2 tool-part normalization (`opencode_cli.normalize_event` / `normalize_tool_part`) so `walktest_scorer.score_trial_trace` observes canonical tool names and paths, exact shipped `CASE_IDS` (`W3_before_block`, `W3_after_block`, `W6`, `W7`), recording observed CLI default models and host versions for Order 13 (`33qap-xaz73`), right-sizing (3 focused E-items, 3 scope paths), and `## Spec / documentation sync`.
+
+### Step S5
+
+- Checked: maintainer answer to `05-99qoz-soc17-a1-live-control-matrix` classified as a definite decision (`Core 4 live cases (W3 before/after, W6, W7), 3 trials each, Codex direct + OpenCode direct/aw-runner, CLI default models`, `2026-12-23`, CLI channel). Recorded in `OQ-02` (`Status: resolved`, `- Blocking: yes` preserved, `No reason was given.`), cleared Round 1 finding `PR-003` to `FIXED` in this round's findings table per the escalation return path, and fixed `PR-007` in place. Zero open questions and zero unfixed gating findings remain; zero new autonomous decisions requiring a `### Decisions` row.
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PR-003 | HIGH | IN-SCOPE | R1 / R2 / R4 / S5 live-trial scope, host matrix, and model pinning (`IPD-Q502`, escalation return path) | `.aw/records/plans/pending/20261221-instrdiscovery-04-99qoz-soc17-build-fresh-agent-live-walk-test-runner-and-record-live-cont.ipd.md` `E-03`, `OQ-02`, `V-03`, `## Approval and execution gate` | Round 1 left `PR-003` `OPEN` and escalated to `- Blocking: yes` `OQ-02` pending maintainer selection of live case scope, host/session matrix, and model pinning. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Maintainer answered `OQ-02` on `2026-12-23` via CLI (`Core 4 live cases (W3 before/after, W6, W7), 3 trials each, Codex direct + OpenCode direct/aw-runner, CLI default models`). Marked `OQ-02` `Status: resolved` (preserving `- Blocking: yes` and `Owner: maintainer`) and encoded the exact 36-trial matrix and observed version pinning in `E-03`, `## Scope check`, `V-03`, and `## Approval and execution gate` (recommendation strength: very strong). |
+| PR-007 | MEDIUM | IN-SCOPE | R1 / R2 / R4 shipped upstream walk-test APIs and OpenCode v2 event normalization | `agent_workflows/walktest_fixtures.py::CASE_IDS`, `load_baseline_aw_block`, `materialize_fixture`, `verify_ground_truth_containment`, `load_ground_truth`; `agent_workflows/walktest_scorer.py::score_trial_trace`, `summarize_trials`; `agent_workflows/opencode_cli.py::normalize_event`, `normalize_tool_part`; `agent_workflows/leak_sanitizer.py::build_ruleset` | After prerequisites `80hup-nib34` and `86qob-rep95` executed, `E-01` still tagged shipped `walktest_scorer` symbols `(proposed)`, omitted exact shipped `walktest_fixtures` entry points and `leak_sanitizer.build_ruleset`, and omitted `opencode_cli.normalize_event` / `normalize_tool_part` required to parse OpenCode v2 tool events (`shell`, `input.path`, nested `metadata.metadata`) for `walktest_scorer`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Removed stale `(proposed)` markers on shipped `walktest_scorer` symbols and explicitly wired `walktest_fixtures` (`CASE_IDS`, `load_baseline_aw_block`, `materialize_fixture`, `verify_ground_truth_containment`, `load_ground_truth`), `opencode_cli.normalize_event`/`normalize_tool_part`, and `leak_sanitizer.build_ruleset` in `E-01`, `E-03`, and `V-03` (recommendation strength: strong). |
