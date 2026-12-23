@@ -31,9 +31,7 @@ from agent_workflows import (
 )
 from agent_workflows.hooks import ipd_dependency_statement_gate as dep_hook
 from tests.record_builder import RecordBuilder
-from tests.support import run_cli_inproc
-
-pytestmark = pytest.mark.core
+from tests.support import clone_template_git_repo, run_cli_inproc
 
 
 def _init_repo(
@@ -64,9 +62,7 @@ def _init_repo(
         json.dumps(cfg, indent=2) + "\n", encoding="utf-8"
     )
     if with_git:
-        subprocess.run(
-            ["git", "init", "-q"], cwd=str(repo), check=True, capture_output=True
-        )
+        clone_template_git_repo(repo, with_commit=False, branch="main")
     rb = RecordBuilder(repo)
     rb.release(
         id6="rel001",
@@ -269,6 +265,7 @@ def test_supersedes_inherits_release_gate_and_satisfies_check(tmp_path: Path) ->
         assert "check.superseded-plan-release-gate-dropped" not in combined, combined
 
 
+@pytest.mark.core
 def test_untyped_aw_set_supersedes_inherits_release_gate(tmp_path: Path) -> None:
     repo, rb = _init_repo(tmp_path, stamp_cutover="2026-12-19")
     _make_plan(rb, id6="21orig", status="to-review", blocks_release="next", order=1)
@@ -294,6 +291,7 @@ def test_untyped_aw_set_supersedes_inherits_release_gate(tmp_path: Path) -> None
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_shipped_successor_keeps_superseded_origin_clean(tmp_path: Path) -> None:
     repo, rb = _init_repo(tmp_path, stamp_cutover="2026-12-19")
     _make_plan(rb, id6="30orig", status="superseded", blocks_release="next", order=1)
@@ -539,6 +537,7 @@ def test_explicit_degate_and_split_from_and_exemptions(tmp_path: Path) -> None:
     )
 
 
+@pytest.mark.core
 def test_cutover_grandfathering_and_sync_cutovers_on_install(tmp_path: Path) -> None:
     assert "retired_plan_gate" in config.KNOWN_FEATURE_CUTOVERS
     assert config.KNOWN_FEATURE_CUTOVERS["retired_plan_gate"] == "2026-12-19"

@@ -24,8 +24,6 @@ from tests.test_companion_runner_integration import (
     _write_sample_plan,
 )
 
-pytestmark = pytest.mark.core
-
 SLUG_32FIR = "add-aw-synth-refinement-loops-unit-splitting-and-assembly-an"
 FILENAME_32FIR = f"20261219-awsynth-08-32fir-xak20-{SLUG_32FIR}.review.md"
 
@@ -187,6 +185,7 @@ def _append_review_event_to_log(
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 @pytest.mark.parametrize(
     "path",
     [
@@ -211,6 +210,7 @@ def test_review_kind_of_file_eliminates_descriptive_slug_and_ancestor_false_posi
     assert am.review_kind_of_file(Path(path)) == "gate"
 
 
+@pytest.mark.core
 @pytest.mark.parametrize(
     "path",
     [
@@ -460,6 +460,7 @@ def test_logged_refinement_event_overrides_neutral_filename_and_refuses_attestat
     assert "REFINEMENT" in out
 
 
+@pytest.mark.core
 def test_mixed_gate_and_higher_seq_backfilled_refinement_resolves_as_gate(
     tmp_path: Path,
 ) -> None:

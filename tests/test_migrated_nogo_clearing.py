@@ -28,8 +28,6 @@ from agent_workflows import (
 from tests.test_m0001_roundtrip import _commit_all, _git, _init_git_repo
 from tools.migrations import m0001_metadata_v2
 
-pytestmark = pytest.mark.core
-
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PLAN_ID6 = "lg0001"
 PLAN_FILENAME = f"20261101-demo-01-{PLAN_ID6}-legacy-nogo-clearing.ipd.md"
@@ -130,6 +128,7 @@ def _edit_e01_and_commit(repo: Path, plan_path: Path, old: str, new: str) -> Non
     _commit_all(repo, f"chore(plans): edit E-01 in {PLAN_ID6}")
 
 
+@pytest.mark.core
 def test_migrated_reviewed_only_clears(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -284,6 +283,7 @@ def test_migrated_later_scope_change_triggers_targeted_rereview(
     assert cdiff["scope_paths_added"] == ["docs/x.md"]
 
 
+@pytest.mark.core
 def test_post_migration_baseline_clears_with_replayed_state(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

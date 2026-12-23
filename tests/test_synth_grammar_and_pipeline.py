@@ -25,8 +25,6 @@ from agent_workflows import (
 )
 from tests import support
 
-pytestmark = pytest.mark.core
-
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # Worked-inventory research .md filenames from specification 37jip-mej96 Sections 6.7.5 and 6.7.6
@@ -157,6 +155,7 @@ def _write_v2_research_record(
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_aces_tuple_and_parse_attributed_enforcement() -> None:
     assert artifact_naming.ACES == ("opencode", "agy", "codex", "claude")
     assert R.ACES == artifact_naming.ACES
@@ -331,6 +330,7 @@ def test_research_contract_worked_inventories_and_live_corpus_round_trip() -> No
         assert R.format_name(parsed) == fname
 
 
+@pytest.mark.core
 def test_research_contract_refusals_and_frontmatter_ace_validation() -> None:
     # Four facets (5 dotted segments before .md) refused
     p4, e4 = R.parse_name(
@@ -397,6 +397,7 @@ def test_research_contract_refusals_and_frontmatter_ace_validation() -> None:
     assert bad_errs[0].field == "ace"
 
 
+@pytest.mark.core
 def test_add_model_refuses_ace_tokens(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

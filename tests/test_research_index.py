@@ -21,8 +21,6 @@ from agent_workflows import research_index as I
 import pytest
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 _RECORDS_RESEARCH = Path(".aw") / "records" / "research"
 
@@ -131,6 +129,7 @@ class IndexBuildTests(unittest.TestCase):
             created="20260710",
         )
 
+    @pytest.mark.core
     def test_json_contains_every_doc(self):
         # Retargeted from INDEX.json to the scan entries `aw find research` reads (plan 62yig-vex62):
         # every doc, archive included, carries its status.
@@ -253,6 +252,7 @@ class CheckDriftTests(unittest.TestCase):
         drift = I.check_drift(self.root, self.rroot)
         self.assertTrue(any(d.rule == "frontmatter-invalid" for d in drift), drift)
 
+    @pytest.mark.core
     def test_dangling_citation_detected(self):
         (self.root / "DECISIONS.md").write_text(
             "cite 20260601-old-00-qppqpp-gone.notes.md\n", encoding="utf-8"
@@ -1190,6 +1190,7 @@ class StatusTierMismatchTests(unittest.TestCase):
             shard_month=shard_month,
         )
 
+    @pytest.mark.core
     def test_case_1_cold_status_at_hot_root_flagged(self):
         # Case 1: cold-status doc at hot root is flagged (catches F-09 .value trap).
         doc = self._write_doc(id6="stm001", status="reference", tier="root")

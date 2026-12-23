@@ -19,8 +19,6 @@ from agent_workflows import project_context
 from agent_workflows import run_index
 from agent_workflows import runner_shared
 
-pytestmark = pytest.mark.core
-
 
 def _init_repo_and_cache(tmp_path: Path) -> tuple[Path, Path, Path, sqlite3.Connection]:
     repo = tmp_path / "repo"
@@ -437,6 +435,7 @@ def test_multi_host_core_tables_renames_legacy_tokens_and_collections(
         conn.close()
 
 
+@pytest.mark.core
 def test_recursive_privacy_filtering_and_path_relativization(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -617,6 +616,7 @@ def test_recursive_privacy_filtering_and_path_relativization(
         conn.close()
 
 
+@pytest.mark.core
 def test_read_only_guarantee_on_existing_and_absent_runs_root(tmp_path: Path) -> None:
     repo, runs_root, _state_root, conn = _init_repo_and_cache(tmp_path)
     try:
@@ -667,6 +667,7 @@ def test_read_only_guarantee_on_existing_and_absent_runs_root(tmp_path: Path) ->
         conn.close()
 
 
+@pytest.mark.core
 def test_reserved_analytics_subtree_skipped_under_canonical_and_custom_roots(
     tmp_path: Path,
 ) -> None:

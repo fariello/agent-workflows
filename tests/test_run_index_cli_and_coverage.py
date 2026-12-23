@@ -17,8 +17,6 @@ import pytest
 from agent_workflows import agent_schema, artifact_meta, cli, run_index
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 def _run_cli(repo: Path, argv: list[str]) -> tuple[int, str, str]:
     out, err = io.StringIO(), io.StringIO()
@@ -283,6 +281,7 @@ def _create_full_run(
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_query_api_empty_runs_root_reports_unknown_coverage(tmp_path: Path) -> None:
     repo = _init_git_repo(tmp_path)
     records_root = repo / ".aw" / "records"
@@ -576,6 +575,7 @@ def test_show_with_runs_empty_clone_all_spellings_and_formats(tmp_path: Path) ->
         assert "never ran" not in out.lower()
 
 
+@pytest.mark.core
 def test_show_with_runs_refuses_non_artifact_views(tmp_path: Path) -> None:
     repo = _init_git_repo(tmp_path)
 

@@ -28,8 +28,6 @@ from agent_workflows.plan_readiness import (
 from tests.test_m0001_roundtrip import _commit_all, _git, _init_git_repo
 from tools.migrations import m0001_metadata_v2
 
-pytestmark = pytest.mark.core
-
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PLAN_ID6 = "lg0001"
 PLAN_FILENAME = f"20261101-demo-01-{PLAN_ID6}-legacy-baseline.ipd.md"
@@ -281,6 +279,7 @@ def test_migrated_approval_detects_later_scope_change(
     assert stale[rel_posix].reviewed_commit == approval_sha
 
 
+@pytest.mark.core
 def test_stale_pre_fix_cache_row_ignored_and_not_served(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -371,6 +370,7 @@ def test_stale_pre_fix_cache_row_ignored_and_not_served(
     assert int(artifact_meta.LOADER_VERSION.removeprefix("log_v")) >= 10
 
 
+@pytest.mark.core
 def test_review_staleness_from_texts_with_and_without_states(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

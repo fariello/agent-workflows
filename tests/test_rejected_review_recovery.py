@@ -24,8 +24,6 @@ from tests.test_review_split import (
     _init_git_repo,
 )
 
-pytestmark = pytest.mark.core
-
 
 def _run_aw(repo: Path, *args: str) -> Any:
     return run_cli_inproc(*args, "--dir", str(repo), no_color=True)
@@ -215,6 +213,7 @@ def test_only_a_new_review_clears_a_rejected_plan(
     assert approve_3.returncode == 0, approve_3.stdout + "\n" + approve_3.stderr
 
 
+@pytest.mark.core
 def test_superseding_the_original_does_not_close_its_source(
     tmp_path: Path, _base_fixtures: dict[bool, Path]
 ) -> None:
@@ -665,6 +664,7 @@ def test_retired_dependency_target_is_flagged_until_dependent_retargets(
     assert check_ok.returncode == 0, check_ok.stdout + "\n" + check_ok.stderr
 
 
+@pytest.mark.core
 def test_unavailable_record_is_reported_not_guessed(
     tmp_path: Path, _base_fixtures: dict[bool, Path]
 ) -> None:

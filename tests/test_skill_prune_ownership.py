@@ -26,8 +26,6 @@ from agent_workflows.install_wizard import (
 from tests.repo_template import copy_template_repo
 from tests.support import SOURCE_WORKFLOWS, init_repo
 
-pytestmark = pytest.mark.core
-
 _USER_SKILL_MD = (
     "---\n"
     "name: my-own\n"
@@ -148,6 +146,7 @@ class SkillPruneOwnershipTests(unittest.TestCase):
             repo.mkdir()
             self._assert_user_skill_survives(repo, expect_git=False, preinstalled=False)
 
+    @pytest.mark.core
     def test_case2_user_skill_survives_dry_run(self) -> None:
         """Case 2: dry-run install reports no pruned entry for a user skill."""
         with tempfile.TemporaryDirectory() as td:
@@ -165,6 +164,7 @@ class SkillPruneOwnershipTests(unittest.TestCase):
             self.assertTrue(skill_md.is_file())
             self.assertTrue(notes_md.is_file())
 
+    @pytest.mark.core
     def test_case3_recorded_stale_framework_skill_is_pruned(self) -> None:
         """Case 3: an unmodified stale skill recorded in the manifest is pruned silently."""
         with tempfile.TemporaryDirectory() as td:

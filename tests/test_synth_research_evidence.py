@@ -38,8 +38,6 @@ from agent_workflows import (
     synth_state,
 )
 
-pytestmark = pytest.mark.core
-
 
 # ==================================================================================================
 # Helpers
@@ -175,6 +173,7 @@ def _claim(
 # ==================================================================================================
 
 
+@pytest.mark.core
 def test_partition_questions_split_and_same_and_single_source_matrix_validation() -> (
     None
 ):
@@ -291,6 +290,7 @@ def test_partition_questions_split_and_same_and_single_source_matrix_validation(
     assert exc_mat.value.code == "single-source-agreement"
 
 
+@pytest.mark.core
 def test_candidate_claims_sources_validation_and_after_as_of_tagging() -> None:
     """R-110 / R-112 / R-88: rejects malformed claims/sources/locators, tags published > as_of
     as after-as-of without dropping, and never falsely tags 'unknown'."""
@@ -950,6 +950,7 @@ def test_post_citation_check_synth_refine_caps_text_and_source_diffs() -> None:
 # ==================================================================================================
 
 
+@pytest.mark.core
 def test_research_report_structure_validation_r115() -> None:
     """R-115 / AC-56: accepts separated facts/inferences/recommendations, strict 'none' rule,
     and explicit unverified/capped listings; rejects missing sections, false 'none', or omissions."""

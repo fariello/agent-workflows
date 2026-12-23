@@ -162,7 +162,6 @@ def test_process_tempdir_registry_cleans_and_resets_templates(tmp_path: Path) ->
     assert live_aw_home.is_dir()
 
 
-@pytest.mark.core
 def test_run_full_suite_contains_tmpdir_across_branches_and_abnormal_exit(
     tmp_path: Path,
 ) -> None:
@@ -303,7 +302,6 @@ def test_run_full_suite_contains_tmpdir_across_confirming_rerun(tmp_path: Path) 
     assert sorted(p.name for p in caller_tmp.iterdir()) == []
 
 
-@pytest.mark.core
 def test_repaired_modules_leave_zero_entries_in_isolated_tmpdir(tmp_path: Path) -> None:
     """Targeted repaired tests from Orders 01-03 exit 0 with zero entries left in TMPDIR."""
     isolated_tmp = tmp_path / "isolated_tmp"

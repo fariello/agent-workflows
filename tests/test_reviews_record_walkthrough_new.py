@@ -26,8 +26,6 @@ import pytest
 from agent_workflows import artifact_meta as meta
 from agent_workflows import cli, meta_cli
 
-pytestmark = pytest.mark.core
-
 _PLAN_ID = "ab12cd"
 _SPEC_ID = "sp34ef"
 _PLAN_PATH = "plans/pending/20261109-demo-01-ab12cd-sample.ipd.md"
@@ -327,6 +325,7 @@ def test_reviews_record_refuses_schema_one_under_agent(tmp_path, monkeypatch, ca
     assert _snapshot(repo) == before
 
 
+@pytest.mark.core
 def test_reviews_record_human_success_line(migrated, capsys):
     rc = cli.main(
         _record_argv(migrated, "--round", "1", "--kind", "gate", "--verdict", "APPROVE")
@@ -360,6 +359,7 @@ def test_reviews_record_top_level_reviews_is_retired(migrated, capsys, argv):
     assert _snapshot(migrated) == before
 
 
+@pytest.mark.core
 def test_reviews_record_top_level_help_lists_review_but_not_reviews(capsys):
     with pytest.raises(SystemExit) as exc:
         cli.main(["--help"])
@@ -493,6 +493,7 @@ def test_walkthrough_new_refuses_schema_one_under_agent(tmp_path, monkeypatch, c
     assert _snapshot(tmp_path) == before
 
 
+@pytest.mark.core
 def test_walkthrough_family_root_without_subcommand_is_usage_refusal(capsys):
     rc, rec = _agent(capsys, ["walkthrough"])
     assert rc == 2 and rec["outcome"] == "cannot-run"
