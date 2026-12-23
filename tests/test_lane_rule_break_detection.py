@@ -32,7 +32,6 @@ from agent_workflows import artifact_meta, runner_shared
 from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests import support
 from tests.record_builder import RecordBuilder
-from tests.repo_template import copy_template_repo
 
 _CONFORMING_BODY = (
     "## Goal\n\n"
@@ -78,14 +77,28 @@ _CONFORMING_BODY = (
 )
 
 
-def _init_repo_with_conforming_plan(repo: Path, id6: str = "det001") -> Path:
-    """Create a git repo (with .aw/state gitignored) holding one approved, log-format conforming plan."""
-    copy_template_repo(repo)
-    (repo / ".gitignore").write_text(
+_GIT_TRANSIENT_IGNORE = shutil.ignore_patterns(
+    "maintenance.lock", "gc.pid", "auto-gc.pid"
+)
+_LANE_RULE_BREAK_TEMPLATES: dict[str, tuple[Path, str]] = {}
+
+
+def _get_lane_rule_break_template(id6: str) -> tuple[Path, str]:
+    """Build one per-worker committed base fixture repo keyed by id6."""
+    cached = _LANE_RULE_BREAK_TEMPLATES.get(id6)
+    if cached is not None and (cached[0] / ".git").is_dir():
+        return cached
+
+    tmp_root = Path(tempfile.mkdtemp(prefix=f"aw-lane-detect-tpl-{id6}-"))
+    support.register_process_tempdir(
+        tmp_root, reset=lambda k=id6: _LANE_RULE_BREAK_TEMPLATES.pop(k, None)
+    )
+    tpl = support.clone_template_git_repo(tmp_root / "repo", with_commit=False)
+    (tpl / ".gitignore").write_text(
         ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
     )
     plan = Path(
-        RecordBuilder(repo).plan(
+        RecordBuilder(tpl).plan(
             title="Demo self-finalize",
             when="2026-08-28",
             plan_role="child",
@@ -106,9 +119,36 @@ def _init_repo_with_conforming_plan(repo: Path, id6: str = "det001") -> Path:
             body=_CONFORMING_BODY,
         )
     )
-    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-    subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
-    return plan
+    plan_rel = str(plan.relative_to(tpl))
+    c_env = support.clean_git_env()
+    subprocess.run(
+        ["git", "add", "-A"], cwd=tpl, env=c_env, check=True, capture_output=True
+    )
+    subprocess.run(
+        ["git", "commit", "-qm", "initial"],
+        cwd=tpl,
+        env=c_env,
+        check=True,
+        capture_output=True,
+    )
+    entry = (tpl, plan_rel)
+    _LANE_RULE_BREAK_TEMPLATES[id6] = entry
+    return entry
+
+
+def _init_repo_with_conforming_plan(repo: Path, id6: str = "det001") -> Path:
+    """Create a git repo (with .aw/state gitignored) holding one approved, log-format conforming plan."""
+    tpl, plan_rel = _get_lane_rule_break_template(id6)
+    repo_path = Path(repo)
+    repo_path.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        tpl,
+        repo_path,
+        symlinks=True,
+        dirs_exist_ok=True,
+        ignore=_GIT_TRANSIENT_IGNORE,
+    )
+    return repo_path / plan_rel
 
 
 def _hand_edit_mirror_status(plan_file: Path, new_status: str) -> None:
@@ -274,6 +314,23 @@ def _state_and_item(repo: Path, plan: Path) -> tuple[dict, dict]:
 class LaneRuleBreakDetectionTests(unittest.TestCase):
     def setUp(self) -> None:
         support.declare_execution_role(self)
+        baseline_patcher = mock.patch.object(
+            runner_shared,
+            "start_suite_baseline",
+            return_value=(
+                None,
+                runner_shared.suite_baseline_absent(
+                    "disabled in unit fixture", base_commit=""
+                ),
+            ),
+        )
+        baseline_patcher.start()
+        self.addCleanup(baseline_patcher.stop)
+
+        inproc_cm = support.inproc_pinned_cli()
+        inproc_cm.__enter__()
+        self.addCleanup(inproc_cm.__exit__, None, None, None)
+
         if shutil.which("pre-commit") is None:
             bin_tmp = tempfile.TemporaryDirectory()
             self.addCleanup(bin_tmp.cleanup)

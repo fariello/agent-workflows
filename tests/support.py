@@ -806,6 +806,129 @@ def run_cli_inproc(
         sys.argv = old_argv
 
 
+_INPROC_PINNED_CLI_LOCK = threading.RLock()
+
+
+@contextlib.contextmanager
+def inproc_pinned_cli():
+    """Opt-in context manager dispatching pinned internal ``agent_workflows`` CLI runs in-process.
+
+    Wraps :func:`subprocess.run` only while entered and restores the previous callable
+    unconditionally on exit, supporting nested entry cleanly. Intercepts an invocation only when
+    all safety guards hold: non-shell ``list``/``tuple`` command containing ``"-c"`` immediately
+    followed by ``agent_workflows.runner_shared._AW_PIN_BOOTSTRAP``, running on the main thread,
+    no active statusline ticker thread running, effective ``cwd`` without a shadowing
+    ``agent_workflows/__init__.py`` package outside ``REPO_ROOT``, text mode enabled, no ``bytes``
+    ``input``, and no custom stream redirections or ``subprocess.STDOUT``. Every other call passes
+    straight through to the wrapped ``subprocess.run``.
+    """
+    from agent_workflows import render_stream, runner_shared
+
+    orig_run = subprocess.run
+    bootstrap = runner_shared._AW_PIN_BOOTSTRAP
+    repo_root_resolved = REPO_ROOT.resolve()
+
+    def _wrapped_run(*args: Any, **kwargs: Any) -> subprocess.CompletedProcess[Any]:
+        if len(args) > 1:
+            return orig_run(*args, **kwargs)
+        if len(args) == 1:
+            cmd = args[0]
+        elif "args" in kwargs:
+            cmd = kwargs["args"]
+        else:
+            return orig_run(*args, **kwargs)
+
+        if kwargs.get("shell") or not isinstance(cmd, (list, tuple)):
+            return orig_run(*args, **kwargs)
+        bootstrap_idx = -1
+        for idx in range(len(cmd) - 1):
+            if cmd[idx] == "-c" and cmd[idx + 1] == bootstrap:
+                bootstrap_idx = idx + 1
+                break
+        if bootstrap_idx < 0:
+            return orig_run(*args, **kwargs)
+
+        if threading.current_thread() is not threading.main_thread():
+            return orig_run(*args, **kwargs)
+
+        active_statusline = getattr(render_stream, "_ACTIVE_STATUSLINE", None)
+        if active_statusline is not None:
+            sl_thread = getattr(active_statusline, "_thread", None)
+            if sl_thread is not None and sl_thread.is_alive():
+                return orig_run(*args, **kwargs)
+
+        is_text_mode = bool(
+            kwargs.get("text")
+            or kwargs.get("universal_newlines")
+            or kwargs.get("encoding") is not None
+            or kwargs.get("errors") is not None
+        )
+        if not is_text_mode:
+            return orig_run(*args, **kwargs)
+
+        inp = kwargs.get("input")
+        if inp is not None and not isinstance(inp, str):
+            return orig_run(*args, **kwargs)
+
+        stdin_arg = kwargs.get("stdin")
+        stdout_arg = kwargs.get("stdout")
+        stderr_arg = kwargs.get("stderr")
+        if stdin_arg not in (None, subprocess.DEVNULL):
+            return orig_run(*args, **kwargs)
+        if stdout_arg not in (None, subprocess.PIPE):
+            return orig_run(*args, **kwargs)
+        if stderr_arg not in (None, subprocess.PIPE):
+            return orig_run(*args, **kwargs)
+        if kwargs.get("capture_output") and (
+            stdout_arg is not None or stderr_arg is not None
+        ):
+            return orig_run(*args, **kwargs)
+
+        cwd_arg = kwargs.get("cwd")
+        effective_cwd = Path.cwd() if cwd_arg is None else Path(cwd_arg)
+        if not effective_cwd.is_dir():
+            return orig_run(*args, **kwargs)
+        if (
+            effective_cwd / "agent_workflows" / "__init__.py"
+        ).is_file() and effective_cwd.resolve() != repo_root_resolved:
+            return orig_run(*args, **kwargs)
+
+        cli_args = [str(a) for a in cmd[bootstrap_idx + 1 :]]
+        env_arg = kwargs.get("env")
+        call_env = dict(os.environ) if env_arg is None else dict(env_arg)
+        call_input = inp if isinstance(inp, str) else ""
+
+        with _INPROC_PINNED_CLI_LOCK:
+            res = run_cli_inproc(
+                cli_args,
+                cwd=effective_cwd,
+                env=call_env,
+                env_overrides={"AW_PINNED_CHILD": "1"},
+                input=call_input,
+            )
+
+        proc = subprocess.CompletedProcess(
+            args=list(cmd),
+            returncode=res.returncode,
+            stdout=res.stdout,
+            stderr=res.stderr,
+        )
+        if kwargs.get("check") and res.returncode != 0:
+            raise subprocess.CalledProcessError(
+                res.returncode,
+                list(cmd),
+                output=res.stdout,
+                stderr=res.stderr,
+            )
+        return proc
+
+    subprocess.run = _wrapped_run  # type: ignore[assignment]
+    try:
+        yield
+    finally:
+        subprocess.run = orig_run
+
+
 def run_installer_inproc(
     repo: Path,
     *extra: str,

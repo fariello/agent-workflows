@@ -339,6 +339,23 @@ def _write_orchestrator_plan(
 class TestProductionFixIt(unittest.TestCase):
     """Test suite validating IPD 52van-qoq53."""
 
+    def setUp(self) -> None:
+        support.declare_execution_role(self)
+        baseline_patcher = mock.patch.object(
+            rs,
+            "start_suite_baseline",
+            return_value=(
+                None,
+                rs.suite_baseline_absent("disabled in unit fixture", base_commit=""),
+            ),
+        )
+        baseline_patcher.start()
+        self.addCleanup(baseline_patcher.stop)
+
+        inproc_cm = support.inproc_pinned_cli()
+        inproc_cm.__enter__()
+        self.addCleanup(inproc_cm.__exit__, None, None, None)
+
     def test_e10_01_backlog_production_stall_then_success(self) -> None:
         """E-10 (1): Backlog production stall then success in the same lane, with a fresh session (17cux-jeg56)."""
         for host_label, mod in _HOSTS:

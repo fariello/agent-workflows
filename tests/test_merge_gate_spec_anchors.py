@@ -138,6 +138,18 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
         baseline_patcher.start()
         self.addCleanup(baseline_patcher.stop)
 
+        type_safety_patcher = mock.patch.object(
+            runner_shared,
+            "check_lane_type_safety",
+            return_value=(True, ""),
+        )
+        type_safety_patcher.start()
+        self.addCleanup(type_safety_patcher.stop)
+
+        inproc_cm = support.inproc_pinned_cli()
+        inproc_cm.__enter__()
+        self.addCleanup(inproc_cm.__exit__, None, None, None)
+
     def _setup_fixture(
         self, td: str, id6: str = "spc001", retry_budget: int = 2
     ) -> tuple[pathlib.Path, pathlib.Path, dict, dict]:

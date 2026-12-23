@@ -12,7 +12,9 @@ import pathlib
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
+import threading
 import unittest
 from typing import Any
 from unittest import mock
@@ -762,6 +764,22 @@ class TestEndToEndGlobalCaps(unittest.TestCase):
 
     def setUp(self) -> None:
         support.declare_execution_role(self)
+        baseline_patcher = mock.patch.object(
+            runner_shared,
+            "start_suite_baseline",
+            return_value=(
+                None,
+                runner_shared.suite_baseline_absent(
+                    "disabled in unit fixture", base_commit=""
+                ),
+            ),
+        )
+        baseline_patcher.start()
+        self.addCleanup(baseline_patcher.stop)
+
+        inproc_cm = support.inproc_pinned_cli()
+        inproc_cm.__enter__()
+        self.addCleanup(inproc_cm.__exit__, None, None, None)
 
     @staticmethod
     def _create_caps_plan(repo: pathlib.Path, id6: str, setid: str) -> pathlib.Path:
@@ -1506,3 +1524,246 @@ class TestEndToEndGlobalCaps(unittest.TestCase):
                     encoding="utf-8"
                 )
                 self.assertNotIn("## Fix-it caps", report_text)
+
+
+class TestInprocPinnedCli(unittest.TestCase):
+    """Behavioral tests for opt-in tests/support.py::inproc_pinned_cli."""
+
+    def setUp(self) -> None:
+        support.declare_execution_role(self)
+
+    def test_inproc_pinned_cli_intercepts_pinned_argv_and_non_package_subdir(
+        self,
+    ) -> None:
+        """Intercepts matching pinned_module_argv calls, including non-package agent_workflows/foo.py cwds."""
+        outer_calls: list[Any] = []
+        real_run = subprocess.run
+
+        def spy_run(*args: Any, **kwargs: Any) -> subprocess.CompletedProcess[Any]:
+            outer_calls.append((args, kwargs))
+            return real_run(*args, **kwargs)
+
+        with tempfile.TemporaryDirectory() as td:
+            pkg_dir = pathlib.Path(td) / "agent_workflows"
+            pkg_dir.mkdir(parents=True, exist_ok=True)
+            (pkg_dir / "foo.py").write_text("x = 1\n", encoding="utf-8")
+
+            cmd = runner_shared.pinned_module_argv(["--version"])
+            with mock.patch.object(subprocess, "run", side_effect=spy_run):
+                with support.inproc_pinned_cli():
+                    with support.inproc_pinned_cli():
+                        proc_root = subprocess.run(
+                            cmd,
+                            cwd=str(support.REPO_ROOT),
+                            env=runner_shared.pinned_child_env(),
+                            text=True,
+                            stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE,
+                        )
+                        proc_non_pkg = subprocess.run(
+                            cmd,
+                            cwd=td,
+                            env=runner_shared.pinned_child_env(),
+                            text=True,
+                            stdin=subprocess.DEVNULL,
+                            capture_output=True,
+                        )
+
+        pinned_outer_calls = [
+            call_args
+            for call_args, _call_kw in outer_calls
+            if call_args
+            and isinstance(call_args[0], (list, tuple))
+            and runner_shared._AW_PIN_BOOTSTRAP in call_args[0]
+        ]
+        self.assertEqual(pinned_outer_calls, [])
+        self.assertEqual(proc_root.returncode, 0)
+        self.assertEqual(proc_non_pkg.returncode, 0)
+        self.assertTrue(proc_root.stdout.strip())
+        self.assertEqual(proc_root.stdout, proc_non_pkg.stdout)
+
+    def test_inproc_pinned_cli_passthrough_non_matching_binary_and_custom_streams(
+        self,
+    ) -> None:
+        """Passes through non-matching commands, binary mode, bytes input, and custom streams."""
+        outer_calls: list[str] = []
+        real_run = subprocess.run
+
+        def spy_run(*args: Any, **kwargs: Any) -> subprocess.CompletedProcess[Any]:
+            outer_calls.append("called")
+            return real_run(*args, **kwargs)
+
+        pinned_cmd = runner_shared.pinned_module_argv(["--version"])
+        with tempfile.TemporaryDirectory() as td:
+            out_file = pathlib.Path(td) / "out.txt"
+            with mock.patch.object(subprocess, "run", side_effect=spy_run):
+                with support.inproc_pinned_cli():
+                    # Non-matching command
+                    p_other = subprocess.run(
+                        [sys.executable, "-c", "print('plain')"],
+                        text=True,
+                        capture_output=True,
+                        check=True,
+                    )
+                    self.assertEqual(p_other.stdout.strip(), "plain")
+
+                    # Binary mode (text not enabled)
+                    p_bin = subprocess.run(
+                        pinned_cmd,
+                        cwd=td,
+                        env=runner_shared.pinned_child_env(),
+                        capture_output=True,
+                        stdin=subprocess.DEVNULL,
+                    )
+                    self.assertEqual(p_bin.returncode, 0)
+                    self.assertIsInstance(p_bin.stdout, bytes)
+
+                    # stderr=subprocess.STDOUT redirection
+                    p_merged = subprocess.run(
+                        pinned_cmd,
+                        cwd=td,
+                        env=runner_shared.pinned_child_env(),
+                        text=True,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT,
+                        stdin=subprocess.DEVNULL,
+                    )
+                    self.assertEqual(p_merged.returncode, 0)
+
+                    # Custom file handle for stdout
+                    with out_file.open("w", encoding="utf-8") as fh:
+                        p_fh = subprocess.run(
+                            pinned_cmd,
+                            cwd=td,
+                            env=runner_shared.pinned_child_env(),
+                            text=True,
+                            stdout=fh,
+                            stderr=subprocess.PIPE,
+                            stdin=subprocess.DEVNULL,
+                        )
+                    self.assertEqual(p_fh.returncode, 0)
+
+            self.assertEqual(len(outer_calls), 4)
+            self.assertTrue(out_file.read_text(encoding="utf-8").strip())
+
+    def test_inproc_pinned_cli_shadowing_package_falls_back_to_subprocess(
+        self,
+    ) -> None:
+        """Falls back to real subprocess execution when cwd holds a shadowing agent_workflows/__init__.py."""
+        with tempfile.TemporaryDirectory() as td:
+            shadow_pkg = pathlib.Path(td) / "agent_workflows"
+            shadow_pkg.mkdir(parents=True, exist_ok=True)
+            (shadow_pkg / "__init__.py").write_text(
+                'raise RuntimeError("shadowing package must not be imported")\n',
+                encoding="utf-8",
+            )
+
+            cmd = runner_shared.pinned_module_argv(["--version"])
+            with (
+                mock.patch.object(
+                    support,
+                    "run_cli_inproc",
+                    side_effect=AssertionError("must fall back to real subprocess"),
+                ),
+                support.inproc_pinned_cli(),
+            ):
+                proc = subprocess.run(
+                    cmd,
+                    cwd=td,
+                    env=runner_shared.pinned_child_env(),
+                    text=True,
+                    capture_output=True,
+                    stdin=subprocess.DEVNULL,
+                )
+
+        self.assertEqual(proc.returncode, 0)
+        self.assertTrue(proc.stdout.strip())
+
+    def test_inproc_pinned_cli_check_true_raises_called_process_error(self) -> None:
+        """Raises subprocess.CalledProcessError on nonzero exit when check=True."""
+        cmd = runner_shared.pinned_module_argv(["--not-a-real-aw-flag-xyz"])
+        with support.inproc_pinned_cli():
+            with self.assertRaises(subprocess.CalledProcessError) as ctx:
+                subprocess.run(
+                    cmd,
+                    cwd=str(support.REPO_ROOT),
+                    env=runner_shared.pinned_child_env(),
+                    text=True,
+                    capture_output=True,
+                    stdin=subprocess.DEVNULL,
+                    check=True,
+                )
+        self.assertNotEqual(ctx.exception.returncode, 0)
+        self.assertEqual(ctx.exception.cmd, list(cmd))
+        self.assertTrue(ctx.exception.stderr)
+
+    def test_inproc_pinned_cli_restores_subprocess_run_on_exception(self) -> None:
+        """Unconditionally restores subprocess.run when the body raises (including nested entry)."""
+        original_run = subprocess.run
+        with self.assertRaisesRegex(RuntimeError, "boom"):
+            with support.inproc_pinned_cli():
+                outer_wrapped = subprocess.run
+                self.assertIsNot(outer_wrapped, original_run)
+                with support.inproc_pinned_cli():
+                    self.assertIsNot(subprocess.run, outer_wrapped)
+                    raise RuntimeError("boom")
+        self.assertIs(subprocess.run, original_run)
+
+    def test_inproc_pinned_cli_worker_thread_and_live_statusline_passthrough(
+        self,
+    ) -> None:
+        """Worker threads and live statusline ticker threads fall back to real subprocess execution."""
+        cmd = runner_shared.pinned_module_argv(["--version"])
+        results: list[subprocess.CompletedProcess[Any]] = []
+        errors: list[BaseException] = []
+
+        def _worker() -> None:
+            try:
+                results.append(
+                    subprocess.run(
+                        cmd,
+                        cwd=str(support.REPO_ROOT),
+                        env=runner_shared.pinned_child_env(),
+                        text=True,
+                        capture_output=True,
+                        stdin=subprocess.DEVNULL,
+                    )
+                )
+            except BaseException as exc:  # pragma: no cover - assertion path
+                errors.append(exc)
+
+        with (
+            mock.patch.object(
+                support,
+                "run_cli_inproc",
+                side_effect=AssertionError("must fall back to real subprocess"),
+            ),
+            support.inproc_pinned_cli(),
+        ):
+            t = threading.Thread(target=_worker)
+            t.start()
+            t.join(timeout=10.0)
+            self.assertFalse(t.is_alive())
+            self.assertEqual(errors, [])
+            self.assertEqual(len(results), 1)
+            self.assertEqual(results[0].returncode, 0)
+
+            stop_evt = threading.Event()
+            ticker = threading.Thread(target=stop_evt.wait, args=(10.0,), daemon=True)
+            ticker.start()
+            try:
+                fake_sl = mock.Mock(_thread=ticker)
+                with mock.patch.object(render_stream, "_ACTIVE_STATUSLINE", fake_sl):
+                    proc = subprocess.run(
+                        cmd,
+                        cwd=str(support.REPO_ROOT),
+                        env=runner_shared.pinned_child_env(),
+                        text=True,
+                        capture_output=True,
+                        stdin=subprocess.DEVNULL,
+                    )
+            finally:
+                stop_evt.set()
+                ticker.join(timeout=5.0)
+            self.assertEqual(proc.returncode, 0)
