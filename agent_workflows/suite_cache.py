@@ -50,7 +50,24 @@ from typing import (
 )
 
 from agent_workflows import platform_lock
-from agent_workflows.runner_shared import INTEGRATION_LOCK_PROGRESS_SECONDS
+
+_SLOT_PROGRESS_INTERVAL: Optional[float] = None
+
+
+def _slot_progress_interval() -> float:
+    """Return ``runner_shared.INTEGRATION_LOCK_PROGRESS_SECONDS`` without eager module load.
+
+    Importing ``runner_shared`` at ``suite_cache`` top level forces every lightweight
+    slot/heartbeat subprocess to parse ~79k lines of Python, which stalls under
+    bytecode-disabled parallel runs (such as ``tools/mutation_probe.py``).
+    """
+    global _SLOT_PROGRESS_INTERVAL
+    if _SLOT_PROGRESS_INTERVAL is None:
+        from agent_workflows.runner_shared import INTEGRATION_LOCK_PROGRESS_SECONDS
+
+        _SLOT_PROGRESS_INTERVAL = float(INTEGRATION_LOCK_PROGRESS_SECONDS)
+    return _SLOT_PROGRESS_INTERVAL
+
 
 SUITE_CHECK_TIMEOUT_SECONDS: float = 900.0
 SUITE_THOROUGH_TIMEOUT_SECONDS: float = 1800.0
@@ -1155,7 +1172,10 @@ def suite_slot(
             first_busy = False
             last_reported = _now()
             _say(progress_msg)
-        elif _now() - last_reported >= INTEGRATION_LOCK_PROGRESS_SECONDS:
+        elif (
+            "agent_workflows.runner_shared" in sys.modules
+            or _now() - last_reported >= 1.0
+        ) and _now() - last_reported >= _slot_progress_interval():
             last_reported = _now()
             _say(progress_msg)
 
