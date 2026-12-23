@@ -1,6 +1,6 @@
 ---
 id: 70ris-cok76
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/70ris-cok76.jsonl; use `aw show 70ris-cok76`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add guaranteed teardown to runner, telemetry, gate, and tier-selection tests
