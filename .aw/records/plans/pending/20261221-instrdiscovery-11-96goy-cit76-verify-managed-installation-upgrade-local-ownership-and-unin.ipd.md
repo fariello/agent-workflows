@@ -1,6 +1,6 @@
 ---
 id: 96goy-cit76
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/96goy-cit76.jsonl; use `aw show 96goy-cit76`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Verify managed installation, upgrade, local ownership, and uninstall behavior
@@ -27,39 +27,49 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 1: Test installation, upgrade, local ownership, and uninstall matrices
 
 - [ ] E-01 Create `tests/test_instrdiscovery_install_upgrade.py` covering fresh install, upgrade from the frozen long baseline block, idempotent repeat install, dry-run preview, local modification, missing section, prior opt-out, native instruction files, and uninstall.
-  1. Drive `agent_workflows/engine.py::install_into_repo`, `update_agents_pointer`, `merge_aw_block`, and `uninstall_repo` in-process on temporary Git repos (keeping individual test cases fast and under 2 seconds).
-  2. Test all eight R3 lifecycle transitions: (a) **fresh install** writes the compact `aw:block` (<= 8,192 bytes) and every relocated workflow/template/quickstart destination resolves on disk; (b) **upgrade from long block** seeds a repo with the frozen 36.8 KiB baseline from `tests/fixtures/instrdiscovery/baseline_control.json` plus matching manifest hashes and user prose both BEFORE and AFTER `aw:block`, runs upgrade, asserts user-owned bytes before and after are byte-identical (user instructions are never moved to make AW fit), `aw:block` shrinks to <= 8,192 bytes, and every moved destination resolves; (c) **repeat unchanged install** produces zero file diffs; (d) **dry-run preview** makes zero filesystem writes; (e) **local modification** inside `aw:pointer` or `aw:reporting` (manifest hash mismatch) preserves the user's edited section and emits a warning without touching the sibling section; (f) **missing section** (only `aw:pointer` or only `aw:reporting` on disk without a tombstone) restores only the missing section while keeping user prose intact; (g) **prior opt-out** (`manifest.mark_declined("AGENTS.md#aw:pointer")` or `"AGENTS.md#aw:reporting"`) honors the tombstone across upgrades while still updating the non-declined sibling; and (h) **native instruction files (`CLAUDE.md`, `GEMINI.md`) and uninstall** mirror updates only when those files already exist (never creating absent native files) and `uninstall_repo` removes only the AW-managed block while leaving user-owned bytes identical.
+  1. Drive `agent_workflows/engine.py::install_into_repo`, `agent_workflows/engine.py::update_agents_pointer`, `agent_workflows/engine.py::merge_aw_block`, and `agent_workflows/engine.py::uninstall_repo` in-process on temporary Git repositories. Pass `register=False` (and isolate `AW_HOME` and `HOME` to temporary directories) on every install call so tests never mutate the host's `$AW_HOME/config/registry.json`. Put each scenario in its own `@pytest.mark.core` test method keeping individual runtime under 2.0 seconds (`0 unlisted slow tests`).
+  2. Cover all eight backlog `40web-nos22` R3 lifecycle transitions with behavioral assertions (`GUIDING_PRINCIPLES.md#16. Test outcomes and behavior, never code structure or text`):
+     - (a) **Fresh install:** writes the compact `aw:block` (`<= 8,192` UTF-8 bytes excluding the trailing newline per R1, or the documented A2 ceiling from `44zaw-pav94` if an exception was recorded), every relocated workflow, template, and quickstart destination resolves on disk, and `agent_workflows/doctor.py::probe_installed_doc_references` returns zero dangling references.
+     - (b) **Upgrade from long block:** seeds a target repo with the frozen overweight baseline block loaded dynamically from `tests/fixtures/instrdiscovery/baseline_control.json` (`managed_blocks["aw"]`, 37,865 bytes at 2026-12-23 review time) plus matching section manifest hashes and user prose both before and after `aw:block`; runs upgrade; asserts user-owned bytes before and after `aw:block` are byte-identical (user instructions are never moved to make AW fit), `aw:block` shrinks to `<= 8,192` bytes (or the documented A2 ceiling), every moved destination resolves, and `doctor.probe_installed_doc_references` returns zero findings.
+     - (c) **Repeat unchanged install:** re-running `install_into_repo` produces zero file byte diffs and zero preservation warnings.
+     - (d) **Dry-run preview:** running `install_into_repo(..., dry_run=True, register=False)` makes zero filesystem writes in the target repo.
+     - (e) **Local modification:** modifying `aw:pointer` or `aw:reporting` on disk (creating a manifest hash mismatch) preserves the user's edited section and emits a warning naming that section key without disturbing the untouched sibling section.
+     - (f) **Missing section:** keeping only `aw:pointer` or only `aw:reporting` on disk with no decline tombstone restores only the missing section while leaving user-owned bytes intact.
+     - (g) **Prior opt-out:** calling `agent_workflows/manifest.py::Manifest.mark_declined` on the `aw:pointer` or `aw:reporting` section key for `AGENTS.md` honors the decline tombstone across upgrades while still updating the non-declined sibling section.
+     - (h) **Native instruction files and uninstall:** verifies `engine.NATIVE_AGENT_FILES` (`CLAUDE.md` and `GEMINI.md`) receive mirrored managed-block updates only when they already exist (never creating absent native files), and `engine.uninstall_repo` removes only the AW-managed block while leaving user-owned bytes in `AGENTS.md` and existing native files byte-identical.
   - Depends on: none
-  - Expected outcome: All eight installation, upgrade, ownership, opt-out, native-mirror, and uninstall cases are covered by fast behavioral tests in `tests/test_instrdiscovery_install_upgrade.py`.
+  - Expected outcome: All eight installation, upgrade, ownership, opt-out, native-mirror, and uninstall cases are covered by fast `@pytest.mark.core` behavioral tests in `tests/test_instrdiscovery_install_upgrade.py` with zero host-registry side effects.
   - Execution state: pending
 
 ### Task group 2: Verify zero hidden cost restoration in shims and runner prompts
 
 - [ ] E-02 Add behavioral assertions in `tests/test_instrdiscovery_install_upgrade.py` proving deferred pointer text was not copied into generated command shims, runner prompts, or IPD scaffolds.
-  1. Inspect all generated command shims (`.opencode/commands/*.md`, `.claude/commands/*.md`) produced by a fresh install and verify they still end with the compact `reporting_contract.shim_pointer_line()` and remain small (no inlined pointer subsections).
-  2. Inspect runner prompt builders in `agent_workflows/runner_shared.py` and verify they do not inject the relocated pointer prose into every worker prompt, and verify `aw ipd scaffold` skeletons do not duplicate relocated pointer essays.
+  1. Call `engine.install_into_repo(..., register=False)` into a temporary repository, read all generated command shims under `.opencode/commands/*.md` and `.claude/commands/*.md`, and assert each shim ends with `agent_workflows/reporting_contract.py::shim_pointer_line`, remains compact, and contains none of the relocated pointer prose essays (such as the moved orchestrator-retirement, shared-checkout recovery, integration-lock rationale, or duplicate `askme` blocks).
+  2. Call the real prompt and scaffold functions (`agent_workflows/runner_shared.py::build_prompt`, `agent_workflows/runner_shared.py::build_review_prompt`, `agent_workflows/runner_shared.py::build_verifier_prompt`, and `agent_workflows/ipd_authoring.py::build_skeleton`) directly in tests (never inspecting production source code per `GUIDING_PRINCIPLES.md#16. Test outcomes and behavior, never code structure or text`) and assert their returned outputs do not inject or duplicate the relocated pointer essays. Mark all fast tests `@pytest.mark.core` and keep every test method under 2.0 seconds (`0 unlisted slow tests`).
   3. Run `tests/test_instrdiscovery_install_upgrade.py`, `tests/test_installer.py`, `tests/test_section_consent.py`, `python3 -m mypy agent_workflows`, bare `python3 -m pytest`, and `aw check`.
   - Depends on: E-01
-  - Expected outcome: Every test in `tests/test_instrdiscovery_install_upgrade.py` and existing installer suites passes, zero unlisted slow tests are reported, and `mypy`, bare `pytest`, and `aw check` exit 0.
+  - Expected outcome: Every test in `tests/test_instrdiscovery_install_upgrade.py`, `tests/test_installer.py`, and `tests/test_section_consent.py` passes with 0 unlisted slow tests, and `mypy`, bare `pytest`, and `aw check` exit 0.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
 
-- Run tests bare with `python3 -m pytest`; keep per-test runtime under 2.0 seconds (`conftest.py` `AW_SLOW_REPORT_SECONDS`) by invoking `engine.install_into_repo` and `engine.uninstall_repo` in-process instead of spawning heavy subprocesses per case.
-- Reuse `tests/fixtures/instrdiscovery/baseline_control.json` (Order 01 `80hup-nib34`) for the exact long-block upgrade fixture.
+- Run tests bare with `python3 -m pytest`; keep per-test runtime under 2.0 seconds (`conftest.py` `AW_SLOW_REPORT_SECONDS`) by invoking `engine.install_into_repo(..., register=False)` and `engine.uninstall_repo` in-process and giving each scenario its own `@pytest.mark.core` test method.
+- Always pass `register=False` (and isolate `AW_HOME`/`HOME`) when calling `engine.install_into_repo` in tests so ephemeral temporary repositories are never written to `$AW_HOME/config/registry.json`.
+- Reuse `tests/fixtures/instrdiscovery/baseline_control.json` (Order 01 `80hup-nib34`) for the exact long-block upgrade fixture rather than hardcoding historical byte counts.
+- Tests must assert observable behavior, outputs, exit codes, and side effects (`GUIDING_PRINCIPLES.md#16. Test outcomes and behavior, never code structure or text`); runtime modules stay Python 3.9+ stdlib-only (`DECISIONS.md` D138).
 - Commit through `aw commit 96goy-cit76 -- <paths>`.
 
 ## Findings
 
 | ID | Observation | Source | Consequence |
 |---|---|---|---|
-| F-01 | `engine.merge_aw_block` and `engine._apply_section_consent` maintain independent ownership of `AGENTS.md#aw:pointer` and `AGENTS.md#aw:reporting` via `.aw/system/managed-sections.json`. | `agent_workflows/engine.py::merge_aw_block` | Tests must verify both sections independently across upgrade, local edit, missing section, and prior decline tombstone cases. |
-| F-02 | `engine.update_agents_pointer` updates `CLAUDE.md` and `GEMINI.md` only when those files already exist. | `agent_workflows/engine.py::update_agents_pointer` | Upgrade and uninstall tests must verify existing native mirrors receive the shortened block without creating missing native files. |
+| F-01 | `agent_workflows/engine.py::merge_aw_block` and `agent_workflows/engine.py::_apply_section_consent` maintain independent ownership of the `aw:pointer` and `aw:reporting` sections of `AGENTS.md` via `.aw/system/managed-sections.json` and `agent_workflows/manifest.py::Manifest.mark_declined`. | `agent_workflows/engine.py::merge_aw_block`, `agent_workflows/engine.py::_apply_section_consent`, `agent_workflows/manifest.py::Manifest.mark_declined` | Tests must verify both sections independently across upgrade, local edit, missing section, and prior decline tombstone cases. |
+| F-02 | `agent_workflows/engine.py::update_agents_pointer` mirrors `aw:block` into `agent_workflows/engine.py::NATIVE_AGENT_FILES` (`CLAUDE.md`, `GEMINI.md`) only when those files already exist, and `engine.install_into_repo` writes to `$AW_HOME/config/registry.json` unless `register=False` is passed. | `agent_workflows/engine.py::update_agents_pointer`, `agent_workflows/engine.py::install_into_repo` | Upgrade and uninstall tests must verify existing native mirrors receive updates without creating absent native files, and every test install must pass `register=False` with isolated `AW_HOME`/`HOME`. |
 
 ## Proposed changes (ordered, validatable)
 
-1. Add `tests/test_instrdiscovery_install_upgrade.py` exercising all eight R3 install/upgrade/ownership/opt-out/native/uninstall scenarios against the frozen baseline and shortened block (E-01).
-2. Add shim, runner-prompt, and IPD-scaffold non-bloat checks to `tests/test_instrdiscovery_install_upgrade.py` and run full validation (E-02).
+1. Add `tests/test_instrdiscovery_install_upgrade.py` exercising all eight R3 install, upgrade, ownership, opt-out, native-mirror, and uninstall scenarios against the frozen baseline from `baseline_control.json` and the shortened block with `register=False` (E-01).
+2. Add behavioral shim, runner-prompt, and IPD-scaffold non-bloat checks to `tests/test_instrdiscovery_install_upgrade.py` and run targeted and full validation (E-02).
 
 ## Deferred / out of scope (with reason)
 
@@ -68,12 +78,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Scope check
 
-- Over-scope: none. This plan adds only `tests/test_instrdiscovery_install_upgrade.py` (no production code edits unless a defect is discovered, in which case stop and report or follow defect routing).
+- Over-scope: none. This plan adds only `tests/test_instrdiscovery_install_upgrade.py`; if a genuine production defect is discovered in `agent_workflows/engine.py` during execution, either fix it with `--scope-reason` at finalize or file a follow-up bug via `aw backlog new`.
 - Under-scope: none for R3 installation, upgrade, local ownership, opt-out, native mirrors, uninstall, and non-bloat verification.
 
 ## Required tests / validation
 
-- Targeted pytest: `python3 -m pytest -o addopts="" tests/test_instrdiscovery_install_upgrade.py tests/test_section_consent.py -v`
+- Targeted pytest: `python3 -m pytest -o addopts="" tests/test_instrdiscovery_install_upgrade.py tests/test_installer.py tests/test_section_consent.py -v`
 - Type check: `python3 -m mypy agent_workflows`
 - Full core suite: bare `python3 -m pytest`
 - Repo check: `aw check`
@@ -91,12 +101,12 @@ None open. Every R3 install/upgrade/ownership test case is explicitly enumerated
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste passing output of `python3 -m pytest -o addopts="" tests/test_instrdiscovery_install_upgrade.py -v` listing all eight install/upgrade/ownership/opt-out/native/uninstall test cases passing with 0 unlisted slow tests.
+  - Required evidence: paste passing output of `python3 -m pytest -o addopts="" tests/test_instrdiscovery_install_upgrade.py -v` showing all eight install, upgrade, ownership, opt-out, native-mirror, and uninstall test cases pass (including zero dangling doc references and `register=False` isolation) with 0 unlisted slow tests.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste passing output of the shim/runner-prompt/scaffold non-bloat tests in `tests/test_instrdiscovery_install_upgrade.py`, `python3 -m mypy agent_workflows`, bare `python3 -m pytest` summary line, and `aw check` exit code 0.
+  - Required evidence: paste passing output of `python3 -m pytest -o addopts="" tests/test_instrdiscovery_install_upgrade.py tests/test_installer.py tests/test_section_consent.py -v` showing the behavioral shim, runner-prompt, and IPD-scaffold non-bloat tests pass with 0 unlisted slow tests, plus `python3 -m mypy agent_workflows`, bare `python3 -m pytest` summary line, and `aw check` exit code 0.
   - Observed evidence:
   - Result: pending
 
@@ -105,4 +115,11 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-This plan must be reviewed and approved before execution. After all `E-*` items are `performed` and all `V-*` items are `pass` with pasted evidence, commit through `aw commit 96goy-cit76 -- <paths>` and finalize via `aw ipd finalize 96goy-cit76`.
+Human review and explicit approval (`aw ipd set approved 96goy-cit76 --by-human --message ...`) are required before execution.
+
+Execution contract:
+1. Open questions: none.
+2. Scope fence: declared `scope_paths` is `tests/test_instrdiscovery_install_upgrade.py`. Do not expand scope casually; if the work genuinely requires a file outside the fence, make the edit and justify it with `--scope-reason` at finalize, and acknowledge any unmodified declared path with `--scope-ack`.
+3. Honesty rule: you must paste actual command outputs for every `V-*` item; never claim tests or checks passed without running them and pasting their output.
+4. Commit and push: work in an isolated git worktree under `.aw/worktrees/`, commit only your own modified paths through `aw commit 96goy-cit76 -- <paths>` (never `git add -A`, bare `git add`, or `git commit -a`), and never push without explicit human instruction.
+5. Lifecycle transition: finalization is required once all `E-*` items are `performed` and all `V-*` items have pasted passing evidence. When running under a runner (`AW_EXECUTION_ROLE=worker`), the runner owns `aw ipd finalize` and the worker must not call it; in a standalone session, run `aw ipd finalize 96goy-cit76 --actor <agent/model> --message "<summary>" --apply` (never hand-run `git mv` to `executed/`).
