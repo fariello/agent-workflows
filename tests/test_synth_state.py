@@ -29,8 +29,9 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
-from typing import Any, List, Tuple
+from typing import Any, Dict, List, Tuple
 
 import pytest
 
@@ -44,8 +45,7 @@ from agent_workflows import (
     runner_shared,
     synth_state,
 )
-
-pytestmark = pytest.mark.core
+from tests import support
 
 
 def _git(repo: Path, *args: str) -> None:
@@ -55,13 +55,23 @@ def _git(repo: Path, *args: str) -> None:
         capture_output=True,
         text=True,
         check=False,
+        env=support.clean_git_env(),
     )
     assert proc.returncode == 0, f"git {' '.join(args)} failed: {proc.stderr}"
 
 
-def _init_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setenv("AW_HOME", str(tmp_path / "aw_home"))
-    repo = tmp_path / "repo"
+_TEMPLATE_REPO_CACHE: Dict[str, Path] = {}
+
+
+def _get_template_repo() -> Path:
+    cached = _TEMPLATE_REPO_CACHE.get("default")
+    if cached is not None and (cached / ".git").is_dir():
+        return cached
+    base = Path(tempfile.mkdtemp(prefix="aw-synth-state-tpl-"))
+    support.register_process_tempdir(base, reset=_TEMPLATE_REPO_CACHE.clear)
+    repo = support.clone_template_git_repo(
+        base / "repo", with_commit=False, branch="main"
+    )
     (repo / ".aw" / "records" / "meta").mkdir(parents=True)
     (repo / ".aw" / "records" / "research").mkdir(parents=True)
     (repo / ".aw" / "records" / "specs" / "draft").mkdir(parents=True)
@@ -70,15 +80,26 @@ def _init_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (cfg / "project.json").write_text(
         json.dumps({"metadata_schema": 2}) + "\n", encoding="utf-8"
     )
-    _git(repo, "init", "-q")
-    _git(repo, "config", "user.name", "Test Agent")
-    _git(repo, "config", "user.email", "test-agent@example.com")
     (repo / "README.md").write_text("fixture repo\n", encoding="utf-8")
     _git(repo, "add", "-A")
     _git(repo, "commit", "-q", "-m", "init")
+    _TEMPLATE_REPO_CACHE["default"] = repo
     return repo
 
 
+def _init_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setenv("AW_HOME", str(tmp_path / "aw_home"))
+    repo = tmp_path / "repo"
+    shutil.copytree(
+        _get_template_repo(),
+        repo,
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
+    )
+    return repo
+
+
+@pytest.mark.core
 def test_mint_run_dir_state_json_loads_via_runner_shared_and_run_viewer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -135,6 +156,7 @@ def test_mint_run_dir_state_json_loads_via_runner_shared_and_run_viewer(
         assert not audit.missing_entirely
 
 
+@pytest.mark.core
 def test_hash_chained_event_log_replay_and_fail_closed_tampering(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -321,6 +343,7 @@ def test_per_run_lock_refuses_second_mutator_and_nonblocking_cancel(
     assert synth_state.read_run_lock_info(run_dir) is None
 
 
+@pytest.mark.core
 def test_run_selector_resolution_and_doc_in_run_scoping(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

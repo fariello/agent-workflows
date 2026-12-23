@@ -7,12 +7,12 @@ R-47, R-48, R-52, R-53, R-54, R-56, R-93 (cross-check), and R-131.
 
 from __future__ import annotations
 
-import atexit
 import hashlib
 import io
 import json
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
@@ -31,8 +31,7 @@ from agent_workflows import (
     synth_state,
     synth_synthesis,
 )
-
-pytestmark = pytest.mark.core
+from tests import support
 
 _SOL_VOCAB = "gpt61solmedium"
 
@@ -48,6 +47,7 @@ def _git(repo: Path, *args: str) -> str:
         capture_output=True,
         text=True,
         check=False,
+        env=support.clean_git_env(),
     )
     assert res.returncode == 0, f"git {' '.join(args)} failed: {res.stderr}"
     return res.stdout.strip()
@@ -58,14 +58,13 @@ _TEMPLATE_REPO_CACHE: Dict[str, Tuple[Path, str]] = {}
 
 def _get_template_repo() -> Tuple[Path, str]:
     cached = _TEMPLATE_REPO_CACHE.get("default")
-    if cached is not None and cached[0].is_dir():
+    if cached is not None and (cached[0] / ".git").is_dir():
         return cached
-    import tempfile
-
     base = Path(tempfile.mkdtemp(prefix="aw-synth-loops-tpl-"))
-    atexit.register(lambda d=base: shutil.rmtree(d, ignore_errors=True))
-    repo = base / "repo"
-    repo.mkdir(parents=True, exist_ok=True)
+    support.register_process_tempdir(base, reset=_TEMPLATE_REPO_CACHE.clear)
+    repo = support.clone_template_git_repo(
+        base / "repo", with_commit=False, branch="main"
+    )
     (repo / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
     (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
     (repo / ".aw" / "config" / "project.json").write_text(
@@ -79,9 +78,6 @@ def _get_template_repo() -> Tuple[Path, str]:
         parents=True, exist_ok=True
     )
     (repo / "README.md").write_text("# Demo synth repo\n", encoding="utf-8")
-    _git(repo, "init", "-q")
-    _git(repo, "config", "user.email", "synth-test@example.invalid")
-    _git(repo, "config", "user.name", "Synth Test")
     _git(repo, "add", ".")
     _git(repo, "commit", "-q", "-m", "initial commit")
     commit = _git(repo, "rev-parse", "HEAD")
@@ -99,7 +95,12 @@ def _init_migrated_repo(
     monkeypatch.setenv("AW_HOME", str(tmp_path / "aw_home"))
     tpl_repo, commit = _get_template_repo()
     repo = tmp_path / "repo"
-    shutil.copytree(tpl_repo, repo)
+    shutil.copytree(
+        tpl_repo,
+        repo,
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
+    )
     if not use_real_git_worktree:
         wt_base = tmp_path / "fast-wt"
         wt_base.mkdir(parents=True, exist_ok=True)
@@ -649,6 +650,7 @@ def test_v01_cap2_perpetual_findings_capped_unverified_capped_open_and_cap0_skip
     assert res_skip.review_dispatch_ids == ()
 
 
+@pytest.mark.core
 def test_v01_failed_review_consumes_retry_not_iteration(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1770,6 +1772,7 @@ def test_v02_integration_review_author_assessment_separate_from_cross_review_and
     assert cross_meta.fields.get("assessment_subject") == cand.id6
 
 
+@pytest.mark.core
 def test_v02_oversized_synthesis_input_stops_with_context_overflow_without_summary(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1851,6 +1854,7 @@ def test_v02_oversized_synthesis_input_stops_with_context_overflow_without_summa
 # ==================================================================================================
 
 
+@pytest.mark.core
 def test_v03_n1_without_incumbent_skips_synthesis_and_flags_consensus_text(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

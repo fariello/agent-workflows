@@ -30,7 +30,9 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -43,8 +45,7 @@ from agent_workflows import (
     synth_freeze,
     synth_state,
 )
-
-pytestmark = pytest.mark.core
+from tests import support
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -54,14 +55,24 @@ def _git(repo: Path, *args: str) -> str:
         capture_output=True,
         text=True,
         check=False,
+        env=support.clean_git_env(),
     )
     assert proc.returncode == 0, f"git {' '.join(args)} failed: {proc.stderr}"
     return proc.stdout.strip()
 
 
-def _init_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setenv("AW_HOME", str(tmp_path / "aw_home"))
-    repo = tmp_path / "repo"
+_TEMPLATE_REPO_CACHE: Dict[str, Path] = {}
+
+
+def _get_template_repo() -> Path:
+    cached = _TEMPLATE_REPO_CACHE.get("default")
+    if cached is not None and (cached / ".git").is_dir():
+        return cached
+    base = Path(tempfile.mkdtemp(prefix="aw-synth-freeze-tpl-"))
+    support.register_process_tempdir(base, reset=_TEMPLATE_REPO_CACHE.clear)
+    repo = support.clone_template_git_repo(
+        base / "repo", with_commit=False, branch="main"
+    )
     (repo / ".aw" / "records" / "meta").mkdir(parents=True)
     (repo / ".aw" / "records" / "research").mkdir(parents=True)
     (repo / ".aw" / "records" / "specs" / "draft").mkdir(parents=True)
@@ -81,11 +92,21 @@ def _init_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     )
     (repo / "agent_workflows").mkdir(parents=True)
     (repo / "agent_workflows" / "cli.py").write_text("# CLI stub\n", encoding="utf-8")
-    _git(repo, "init", "-q")
-    _git(repo, "config", "user.name", "Test Agent")
-    _git(repo, "config", "user.email", "test-agent@example.com")
     _git(repo, "add", "-A")
     _git(repo, "commit", "-q", "-m", "init")
+    _TEMPLATE_REPO_CACHE["default"] = repo
+    return repo
+
+
+def _init_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setenv("AW_HOME", str(tmp_path / "aw_home"))
+    repo = tmp_path / "repo"
+    shutil.copytree(
+        _get_template_repo(),
+        repo,
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
+    )
     return repo
 
 
@@ -128,6 +149,7 @@ class _TtyStringIO(io.StringIO):
         return True
 
 
+@pytest.mark.core
 def test_brief_source_validation_size_utf8_leaks_and_setid(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -226,6 +248,7 @@ def test_brief_source_validation_size_utf8_leaks_and_setid(
     assert len(derived.set_id) <= 14
 
 
+@pytest.mark.core
 def test_obligation_numbering_and_research_brief_rules(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -440,6 +463,7 @@ def test_packet_hashes_external_sources_source_scope_and_dirty_worktree(
     assert ext_entry["sha256"] == hashlib.sha256(clean_ext.read_bytes()).hexdigest()
 
 
+@pytest.mark.core
 def test_prepare_only_with_prompt_renderer_and_verify_prepared_prompts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

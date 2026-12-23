@@ -6,10 +6,12 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import signal
 import stat
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -27,8 +29,7 @@ from agent_workflows import (
     worktree_lease,
 )
 from agent_workflows.runners import oc as oc_runner
-
-pytestmark = pytest.mark.core
+from tests import support
 
 
 # ==================================================================================================
@@ -36,33 +37,50 @@ pytestmark = pytest.mark.core
 # ==================================================================================================
 
 
-def _init_git_repo(repo: Path) -> str:
-    repo.mkdir(parents=True, exist_ok=True)
+_TEMPLATE_REPO_CACHE: Dict[str, Tuple[Path, str]] = {}
+
+
+def _get_template_git_repo() -> Tuple[Path, str]:
+    cached = _TEMPLATE_REPO_CACHE.get("default")
+    if cached is not None and (cached[0] / ".git").is_dir():
+        return cached
+    base = Path(tempfile.mkdtemp(prefix="aw-synth-dispatch-tpl-"))
+    support.register_process_tempdir(base, reset=_TEMPLATE_REPO_CACHE.clear)
+    repo = support.clone_template_git_repo(
+        base / "repo", with_commit=False, branch="main"
+    )
     (repo / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
     (repo / "README.md").write_text("# Demo repo\n", encoding="utf-8")
     (repo / "src").mkdir(exist_ok=True)
     (repo / "src" / "app.py").write_text("VALUE = 1\n", encoding="utf-8")
-    subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
-    subprocess.run(
-        ["git", "-C", str(repo), "config", "user.email", "synth-test@example.invalid"],
-        check=True,
-    )
-    subprocess.run(
-        ["git", "-C", str(repo), "config", "user.name", "Synth Test"],
-        check=True,
-    )
-    subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+    c_env = support.clean_git_env()
+    subprocess.run(["git", "-C", str(repo), "add", "."], check=True, env=c_env)
     subprocess.run(
         ["git", "-C", str(repo), "commit", "-q", "-m", "initial commit"],
         check=True,
+        env=c_env,
     )
     res = subprocess.run(
         ["git", "-C", str(repo), "rev-parse", "HEAD"],
         capture_output=True,
         text=True,
         check=True,
+        env=c_env,
     )
-    return res.stdout.strip()
+    commit = res.stdout.strip()
+    _TEMPLATE_REPO_CACHE["default"] = (repo, commit)
+    return repo, commit
+
+
+def _init_git_repo(repo: Path) -> str:
+    tpl_repo, commit = _get_template_git_repo()
+    shutil.copytree(
+        tpl_repo,
+        repo,
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
+    )
+    return commit
 
 
 def _quality_objectives_ok() -> Dict[str, Dict[str, str]]:
@@ -362,6 +380,7 @@ print(json.dumps({{"sessionID": f"ses_{{did}}", "type": "step_finish", "part": {
 # ==================================================================================================
 
 
+@pytest.mark.core
 def test_oc_permission_merge_and_agy_argv_guards_and_independence_labels() -> None:
     # OpenCode: merges LANE_PERMISSION_POLICY while preserving operator keys
     operator_env = {
@@ -1583,6 +1602,7 @@ sys.exit(1)
     assert res_spawn.failure_class == "spawn-failure"
 
 
+@pytest.mark.core
 def test_cancel_request_stops_batch_between_dispatches(tmp_path: Path) -> None:
     repo, commit, run_id, run_dir, comp = _setup_run(tmp_path)
     digest = "sha256:" + "5" * 64
@@ -1939,6 +1959,7 @@ def test_reconcile_interrupted_unknown_outcome_recover_abandon_and_lost(
 # ==================================================================================================
 
 
+@pytest.mark.core
 def test_agy_launch_rejects_inline_doc_from_synth_templates_and_accepts_staged() -> (
     None
 ):

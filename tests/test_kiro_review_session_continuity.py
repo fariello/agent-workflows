@@ -3,6 +3,12 @@
 Covers backlog `39dam-gud72` and spec `72zaw-gop28` R-03/R-05 strictly via observable
 behavior and outcomes (`GUIDING_PRINCIPLES.md` P16; zero source-code pinning, zero live
 or paid host calls), reusing `tests/fake_kiro_cli.py` and `tests/test_kiro_runipd.py`.
+
+Tier split (IPD `31pup-tad57`): two fast behavioral invariants (unsafe fresh-retry refusal
+checks and non-isolated session scratch reuse) carry per-test `@pytest.mark.core`. The
+multi-turn fake-Kiro queue-and-worktree sweep tests and cross-worktree isolation suite stay
+in the thorough tier (`make test-all`, `aw suite --thorough`, or an explicit-path run of
+this file). Zero tests were deleted.
 """
 
 from __future__ import annotations
@@ -36,8 +42,6 @@ from tests.test_kiro_runipd import (
     _lane_outcome_relpath,
     qualified_v3_registry_path,  # noqa: F401
 )
-
-pytestmark = pytest.mark.core
 
 
 @pytest.fixture(scope="module")
@@ -538,6 +542,7 @@ def test_unavailable_review_session_retry_failure_stops_loop_and_runs_next_revie
     assert unavail_events[0]["recovery"] == "fresh-session-retry"
 
 
+@pytest.mark.core
 def test_no_unsafe_fresh_retry_on_execute_non_primary_or_already_retried(
     tmp_path: Path, v3_registry_path: Path
 ) -> None:
@@ -887,6 +892,7 @@ def test_isolation_intact_execute_lanes_verifiers_containment_and_cross_worktree
     ]
 
 
+@pytest.mark.core
 def test_non_isolated_set_session_reuses_run_sessions_scratch(
     tmp_path: Path, v3_registry_path: Path
 ) -> None:
