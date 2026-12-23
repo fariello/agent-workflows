@@ -84,6 +84,7 @@ flowchart TD
 
 - Optimizing and rebalancing `tests/test_kiro_review_session_continuity.py`, `tests/test_synth_freeze_and_reuse.py`, `tests/test_synth_loops_and_synthesis.py`, `tests/test_synth_dispatch.py`, and `tests/test_synth_state.py`: owned by prerequisite Order 01 (`31pup-tad57`).
   - Carrier: 31pup-tad57
+  - Carrier-Evidence: .aw/records/plans/executed/20261223-core-tier-01-31pup-tad57-optimize-and-rebalance-kiro-review-continuity-and-heavy-synt.ipd.md
 - Modifying `tests/test_core_smoke.py` or `tests/test_core_tier_selection.py`: both files are small, deliberate core-tier contracts (`22bek-doq45` E-04 and core budget selection guards) that must remain in the core tier.
   - Carrier-Declined: `tests/test_core_smoke.py` and `tests/test_core_tier_selection.py` are required core-tier smoke and selection-guard contracts from executed plan 22bek-doq45.
 
