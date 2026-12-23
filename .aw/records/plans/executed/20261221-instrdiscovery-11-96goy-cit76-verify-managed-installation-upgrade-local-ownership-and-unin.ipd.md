@@ -1,6 +1,6 @@
 ---
 id: 96goy-cit76
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/96goy-cit76.jsonl; use `aw show 96goy-cit76`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Verify managed installation, upgrade, local ownership, and uninstall behavior
