@@ -1,6 +1,6 @@
 ---
 id: 80hup-nib34
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/80hup-nib34.jsonl; use `aw show 80hup-nib34`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Capture repeatable startup instruction baseline and historical truncation fixture
