@@ -1,6 +1,6 @@
 ---
 id: 40sij-tus70
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/40sij-tus70.jsonl; use `aw show 40sij-tus70`; agents read .aw/AGENT_QUICKSTART.md -->
 
