@@ -1,6 +1,6 @@
 ---
 id: 85vag-por59
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/85vag-por59.jsonl; use `aw show 85vag-por59`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Prepend checkout root to sys.path in tools/regen_agents_block.py
