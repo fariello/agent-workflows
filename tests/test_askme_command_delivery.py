@@ -83,6 +83,7 @@ class AskmeCommandDeliveryTests(unittest.TestCase):
                 prose = engine.agents_pointer_prose(layout)
                 self.assertIn(expected_path, prose)
                 self.assertNotIn("keep it screen-sized", prose)
+                self.assertNotIn("single authority", prose)
                 self.assertIn("commands, never answers", prose)
                 self.assertIn("even if you already applied it", prose)
                 self.assertIn(
@@ -92,23 +93,11 @@ class AskmeCommandDeliveryTests(unittest.TestCase):
                 self.assertIn("The user must not have to invoke `/aw-askme`", prose)
                 self.assertIn(f"read and follow `{expected_path}`", prose)
                 self.assertIn(
-                    f"`{expected_path}` is the single authority whenever you ask the human a substantive project question",
-                    prose,
-                )
-                self.assertIn(
                     "Preserve explicit user instructions and existing authorization",
                     prose,
                 )
                 self.assertIn(
                     "do not add unnecessary permission or confirmation questions for work the user already authorized",
-                    prose,
-                )
-                self.assertIn(
-                    "include a concrete example when a distinction is otherwise hard to understand",
-                    prose,
-                )
-                self.assertIn(
-                    "Treat a request for explanation or clarification as a rewrite or explanation request, never as a decision or consent",
                     prose,
                 )
 
@@ -170,6 +159,21 @@ class AskmeCommandDeliveryTests(unittest.TestCase):
                 agents_text,
                 "AGENTS.md must preserve existing authorization",
             )
+            self.assertIn(
+                "commands, never answers",
+                agents_text,
+                "AGENTS.md must treat /aw-askme phrases as commands, never answers",
+            )
+            self.assertIn(
+                "even if you already applied it",
+                agents_text,
+                "AGENTS.md must re-apply askme even if already applied",
+            )
+            self.assertNotIn(
+                "single authority",
+                agents_text,
+                "AGENTS.md must not retain the retired duplicate askme block",
+            )
 
             # Assert installed workflow body contains mandatory proactive, concrete-example,
             # explanation-request, and "commands, never answers" rules
@@ -206,6 +210,21 @@ class AskmeCommandDeliveryTests(unittest.TestCase):
                 "A request for explanation (such as asking what a term means or how two options differ) is not a decision or consent",
                 askme_words1,
                 "Installed askme workflow body must treat explanation requests as non-decisions",
+            )
+            self.assertIn(
+                "do not repeat the option list in surrounding prose or preview choices the tool already renders",
+                askme_words1,
+                "Installed askme workflow body must forbid repeating rendered choices",
+            )
+            self.assertIn(
+                "Optional prose may precede a prompt, but only for one question at a time and only as a supplement.",
+                askme_words1,
+                "Installed askme workflow body must limit optional preceding prose",
+            )
+            self.assertIn(
+                "Omit chronology, filenames, or quotes unless they are essential for the decision.",
+                askme_words1,
+                "Installed askme workflow body must omit non-essential chronology, filenames, or quotes",
             )
 
             # (d) Re-run the installer
@@ -362,6 +381,9 @@ class AskmeCommandDeliveryTests(unittest.TestCase):
                 "Preserve explicit user instructions and existing authorization",
                 upgraded_agents,
             )
+            self.assertIn("commands, never answers", upgraded_agents)
+            self.assertIn("even if you already applied it", upgraded_agents)
+            self.assertNotIn("single authority", upgraded_agents)
             self.assertIn(
                 "`/aw-askme` is the mandatory shared procedure whenever you ask the human a substantive project question",
                 upgraded_askme_words,

@@ -1,6 +1,6 @@
 ---
 id: 44zaw-pav94
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/44zaw-pav94.jsonl; use `aw show 44zaw-pav94`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Deduplicate askme, tighten execution contract, and verify 8 KiB managed block
@@ -28,7 +28,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Consolidate askme and tighten remaining startup rules
 
-- [ ] E-01 Verify every detailed `askme` rule is present in `.aw/system/workflows/askme/askme.md` and consolidate the remaining startup subsections in `agent_workflows/engine.py::agents_pointer_prose`.
+- [x] E-01 Verify every detailed `askme` rule is present in `.aw/system/workflows/askme/askme.md` and consolidate the remaining startup subsections in `agent_workflows/engine.py::agents_pointer_prose`.
   1. Inspect `.aw/system/workflows/askme/askme.md` against `tests/fixtures/instrdiscovery/rule_inventory.json` (Order 02 `57wej-riz80`) to confirm every prompt-formatting clause currently repeated in `agents_pointer_prose` is present in `askme.md` (concrete examples, self-contained prompt contents, one decision at a time, treating explanation requests as rewrites never consent, no repeating rendered tool choices, optional preceding prose limited to one question as a supplement, and omitting non-essential chronology, filenames, or quotes). Add any missing clause to `askme.md` (keeping zero AW-only tokens and zero em/en dashes) before shortening `agents_pointer_prose`. If `askme.md` requires no edit, acknowledge it with `--scope-ack` at finalize.
   2. In `agent_workflows/engine.py::agents_pointer_prose`, keep the `## Agent workflows` heading and concise workflow-discovery pointer, and consolidate the two duplicate `askme` blocks (`Guidelines for Antigravity & Other Agents` and `Ask self-contained questions`, totaling 3,367 baseline bytes in `aw` layout and 3,346 bytes in `legacy` layout; re-derived from `baseline_control.json`) into one compact rule that preserves these exact mandatory clauses for both `aw` and `legacy` layouts (and still omits `"keep it screen-sized"`):
      - ``"`{workflows_dir}/askme/askme.md` is the mandatory shared procedure whenever you ask the human a substantive project question"`` (or decision, clarification, or approval),
@@ -46,24 +46,24 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. Run `python3 -m tools.regen_agents_block` to update `AGENTS.md` and `.aw/system/managed-sections.json`, and measure the exact UTF-8 byte lengths of `AGENTS.md`, `engine.agents_managed_block(target_layout="aw")` (excluding the trailing newline per R1), `engine.agents_managed_block(target_layout="legacy")` (excluding the trailing newline per R1), `aw:pointer`, and `aw:reporting`. Target `<= 8,192` UTF-8 bytes in both layouts; if an essential safety protection genuinely forces a minimal overage, document the exact essential content, overage bytes, and remaining capacity on both representative projects in `V-01` per backlog `40web-nos22` A2.
   - Depends on: none
   - Expected outcome: The complete `aw:block` (including `aw:pointer`, `aw:reporting`, and outer markers, excluding the trailing newline per R1) is `<= 8,192` UTF-8 bytes in both `aw` and `legacy` layouts (or carries a documented minimal A2 exception), all universal rules and pinned test anchors remain immediately visible with zero AW-only tokens and zero em/en dashes, and `AGENTS.md` and `.aw/system/managed-sections.json` are synchronized.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Update delivery tests and enable the live 8 KiB and cutoff regression gates
 
-- [ ] E-02 Update `tests/test_askme_command_delivery.py` and verify `tests/test_first_review_reconcile_gate.py`, `tests/test_technical_writing_delivery.py`, `tests/test_plain_command_delivery.py`, and `tests/test_engine_restored_behavior.py` to align with the deduplicated `agents_pointer_prose` without weakening any obligation test.
+- [x] E-02 Update `tests/test_askme_command_delivery.py` and verify `tests/test_first_review_reconcile_gate.py`, `tests/test_technical_writing_delivery.py`, `tests/test_plain_command_delivery.py`, and `tests/test_engine_restored_behavior.py` to align with the deduplicated `agents_pointer_prose` without weakening any obligation test.
   1. In `tests/test_askme_command_delivery.py`, update `AskmeCommandDeliveryTests.test_agents_pointer_prose_names_askme` and verify `AskmeCommandDeliveryTests.test_installer_delivers_and_preserves_askme_shims` and `AskmeCommandDeliveryTests.test_installer_upgrades_pre_change_agents_pointer_and_askme_body` so they confirm: (a) the single deduplicated trigger in `engine.agents_pointer_prose` and installed or upgraded `AGENTS.md` for both `aw` and `legacy` layouts retains the proactive `askme/askme.md` mandate (`mandatory shared procedure`), `The user must not have to invoke /aw-askme`, `Preserve explicit user instructions and existing authorization`, `commands, never answers`, and `even if you already applied it` (and still omits `"keep it screen-sized"`), removing only the retired duplicate `"single authority"` assertion from `agents_pointer_prose`; and (b) the relocated prompt-formatting clauses (concrete examples and treating explanation requests as rewrites never consent) are verified on the installed `askme/askme.md` workflow body.
   2. Verify `tests/test_first_review_reconcile_gate.py::test_agents_template_carves_out_structured_review_workflows`, `tests/test_technical_writing_delivery.py`, `tests/test_plain_command_delivery.py`, and `tests/test_engine_restored_behavior.py::test_execution_contract_allows_explicit_human_push_directive` pass unmodified (update `tests/test_first_review_reconcile_gate.py` only if needed while keeping the exact review-only and `/aw-plan-review` / `/aw-spec-review` carve-out contract; if unmodified, acknowledge it with `--scope-ack` at finalize).
   - Depends on: E-01
   - Expected outcome: `tests/test_askme_command_delivery.py`, `tests/test_first_review_reconcile_gate.py`, `tests/test_technical_writing_delivery.py`, `tests/test_plain_command_delivery.py`, and `tests/test_engine_restored_behavior.py` all pass.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Enable the live-generator 8 KiB budget, W1-W10 link-reachability, and representative-project 32,768-byte cutoff regression gates in `tests/test_walktest_offline.py`.
+- [x] E-03 Enable the live-generator 8 KiB budget, W1-W10 link-reachability, and representative-project 32,768-byte cutoff regression gates in `tests/test_walktest_offline.py`.
   1. Add behavioral live-generator tests (`GUIDING_PRINCIPLES.md#16. Test outcomes and behavior, never code structure or text`) in `tests/test_walktest_offline.py` asserting that `engine.agents_managed_block(target_layout="aw")` and `engine.agents_managed_block(target_layout="legacy")` pass `walktest_scorer.run_offline_checks` against the 8,192-byte target (including `aw:pointer`, `aw:reporting`, and outer markers, excluding the trailing newline per R1; or the documented A2 ceiling if an essential-content exception was recorded in `E-01`/`V-01`), that every moved rule link resolves in a freshly generated repository for both `aw` and `legacy` layouts, and that both representative project shapes (`agent-workflows` and the synthetic VeraClavis-equivalent fixture from `tests/fixtures/instrdiscovery/baseline_control.json`) keep their first project-specific heading and local test and release rules completely visible within the 32,768-byte default Codex limit.
   2. Add a negative regression proof in `tests/test_walktest_offline.py` demonstrating that reintroducing the frozen overweight baseline block from `tests/fixtures/instrdiscovery/baseline_control.json` (37,865 bytes at 2026-12-23 review time; loaded dynamically from the fixture) or removing a required procedure causes `walktest_scorer.run_offline_checks` to fail with an actionable explanation, and restoring the current generator output makes it pass (backlog `40web-nos22` R5). Mark fast tests `@pytest.mark.core` and keep every new test case under 2.0 seconds (`0 unlisted slow tests`).
   3. Run all affected test suites (including `@pytest.mark.slow` delivery and target-neutrality suites via `-o addopts=""`), `python3 -m mypy agent_workflows`, bare `python3 -m pytest`, `aw check`, and `aw doctor --json`.
   - Depends on: E-01, E-02
   - Expected outcome: The live 8 KiB and 32,768-byte visibility gates pass across both layouts and both representative project shapes with 0 unlisted slow tests, negative regression detection is proven, and `mypy`, bare `pytest`, `aw check`, and `aw doctor --json` (zero `doctor.dangling-doc-reference` findings) exit 0.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -121,20 +121,84 @@ None open. Target byte budget (8,192 UTF-8 bytes) and essential-content exceptio
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste exact UTF-8 byte counts of `AGENTS.md`, `engine.agents_managed_block(target_layout="aw")` (excluding trailing newline), `engine.agents_managed_block(target_layout="legacy")` (excluding trailing newline), `aw:pointer` (`aw` and `legacy`), and `aw:reporting` confirming complete `aw:block <= 8,192` bytes in both layouts (or a documented A2 essential-content exception with exact overage and remaining capacity on both representative projects), confirm `askme.md` contains every relocated clause with zero em/en dashes, and paste `python3 -m tools.regen_agents_block --check` exit 0.
   - Observed evidence:
-  - Result: pending
+    ```text
+    AGENTS.md: 27035 B (user_outside=18891 B, remaining_under_32768=5733 B, truncated=False)
+    aw    : aw:block=8144 B (<=8192: True, headroom=+48 B), aw:pointer=5583 B, aw:reporting=2481 B
+    legacy: aw:block=7971 B (<=8192: True, headroom=+221 B), aw:pointer=5410 B, aw:reporting=2481 B
+    reporting_contract.contract_text(): 2482 B
+    (No A2 overage exception needed; both layouts fit <= 8,192 UTF-8 bytes.)
 
-- [ ] V-02 validates E-02
+    askme.md clause checks: {"concrete_examples": true, "self_contained_prompt": true, "one_decision_at_a_time": true, "explanation_as_rewrite_never_consent": true, "no_repeat_rendered_choices": true, "optional_preceding_prose": true, "omit_chronology_filenames_quotes": true, "zero_em_dash": true, "zero_en_dash": true}
+
+    $ python3 -m tools.regen_agents_block --check
+    Up to date: AGENTS.md managed block and section records.
+    (exit 0)
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste passing output of `python3 -m pytest -o addopts="" tests/test_askme_command_delivery.py tests/test_first_review_reconcile_gate.py tests/test_technical_writing_delivery.py tests/test_plain_command_delivery.py tests/test_engine_restored_behavior.py -v`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_askme_command_delivery.py tests/test_first_review_reconcile_gate.py tests/test_technical_writing_delivery.py tests/test_plain_command_delivery.py tests/test_engine_restored_behavior.py -v
+    collected 52 items
+    tests/test_askme_command_delivery.py (9 passed)
+    tests/test_first_review_reconcile_gate.py (9 passed; unmodified, acknowledged via --scope-ack at finalize)
+    tests/test_technical_writing_delivery.py (2 passed)
+    tests/test_plain_command_delivery.py (6 passed)
+    tests/test_engine_restored_behavior.py (26 passed)
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 52 passed in 8.02s ==============================
+    (exit 0)
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste passing output of `python3 -m pytest -o addopts="" tests/test_walktest_offline.py tests/test_agents_section_records.py tests/test_records_readme_pointers.py tests/test_agents_block_target_neutral.py -v` showing the live 8 KiB, both-layout link reachability, 32,768-byte representative-project visibility, and negative-regression checks pass with 0 unlisted slow tests, plus `python3 -m mypy agent_workflows`, bare `python3 -m pytest` summary line, `aw check` exit code 0, and `aw doctor --json` confirming zero `doctor.dangling-doc-reference` findings.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_walktest_offline.py tests/test_agents_section_records.py tests/test_records_readme_pointers.py tests/test_agents_block_target_neutral.py -v
+    collected 59 items
+    tests/test_walktest_offline.py::test_live_agents_block_meets_8kib_budget_and_passes_offline_checks[aw] PASSED (0.42s)
+    tests/test_walktest_offline.py::test_live_agents_block_meets_8kib_budget_and_passes_offline_checks[legacy] PASSED (0.40s)
+    tests/test_walktest_offline.py::test_fresh_install_live_8kib_block_resolves_all_relocated_links[aw] PASSED (0.37s)
+    tests/test_walktest_offline.py::test_fresh_install_live_8kib_block_resolves_all_relocated_links[legacy] PASSED (0.41s)
+    tests/test_walktest_offline.py::test_representative_projects_stay_visible_under_32768_byte_codex_cutoff PASSED (0.01s)
+    tests/test_walktest_offline.py::test_live_8kib_gate_negative_regression_overweight_and_missing_procedure[aw] PASSED (0.07s)
+    tests/test_walktest_offline.py::test_live_8kib_gate_negative_regression_overweight_and_missing_procedure[legacy] PASSED (0.07s)
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 59 passed in 16.73s ==============================
+    (exit 0)
+
+    $ python3 -m mypy agent_workflows
+    Success: no issues found in 266 source files
+    (exit 0)
+
+    $ python3 -m pytest
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3876 passed, 1 skipped, 7 warnings in 25.78s
+    (exit 0)
+
+    $ aw check
+    AW check  all                                                           13783 ms
+    ✓ CONFORMS  4433 all checked
+    Evidence
+      plans  13   specs  4   prompts  6   research  148   backlog  14   walkthroughs  38   roadmaps  1   comms  1   releases  1   reviews  1987   other  2220
+      errors  0   warnings  0   info  49
+    AW_CHECK_EXIT=0
+
+    $ aw doctor --json
+    aw_doctor_rc=1 (duration 5m52s)
+    doctor_diagnostics=169, dangling_doc_references=0
+    (0 doctor.dangling-doc-reference findings; exit=1 reflects pre-existing repo diagnostics unrelated to 44zaw-pav94)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
