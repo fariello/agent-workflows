@@ -97,7 +97,7 @@ flowchart TD
 ## Deferred / out of scope (with reason)
 
 - Wave 4 speedup for any remaining slow test files outside the 20 files named in backlog `38fax-dub38`: evaluated conditionally by child `17fej-puq13` (`E-03`) after measuring combined HEAD, which files a tracked follow-up backlog item via `aw backlog new` if `make test-all` still exceeds 120s.
-  - Carrier: 17fej-puq13
+  - Carrier: 93tuh-kah85
 
 ## Scope check
 
