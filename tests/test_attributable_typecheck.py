@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import io
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -26,7 +27,11 @@ from pathlib import Path
 import pytest
 
 from agent_workflows import render_stream, runner_shared, typecheck_gate, worktree_lease
-from tests.support import clone_template_git_repo
+from tests.support import (
+    clean_git_env,
+    clone_template_git_repo,
+    register_process_tempdir,
+)
 
 # Core marks are per test. The bare core tier carries one load-bearing real-mypy behavior (an
 # unattended run on a red main refuses), the two cheap gate branches, and the flag surface. The rest,
@@ -91,6 +96,47 @@ def _mypy_seed_cache(config: pytest.Config) -> Path | None:
     return seed if seed.is_dir() else None
 
 
+_GIT_TRANSIENT_IGNORE = shutil.ignore_patterns(
+    "maintenance.lock", "gc.pid", "auto-gc.pid"
+)
+_BASE_REPO_TEMPLATE: Path | None = None
+
+
+def _get_base_repo_template() -> Path:
+    """Build one per-worker committed base fixture repo containing the clean package."""
+    global _BASE_REPO_TEMPLATE
+    if _BASE_REPO_TEMPLATE is not None and (_BASE_REPO_TEMPLATE / ".git").is_dir():
+        return _BASE_REPO_TEMPLATE
+
+    def _reset() -> None:
+        global _BASE_REPO_TEMPLATE
+        _BASE_REPO_TEMPLATE = None
+
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw-attr-typecheck-tpl-"))
+    register_process_tempdir(tmp_root, reset=_reset)
+    tpl = clone_template_git_repo(tmp_root / "repo", with_commit=False, branch="main")
+    (tpl / "pyproject.toml").write_text(
+        "[tool.mypy]\nignore_missing_imports = true\n", encoding="utf-8"
+    )
+    pkg = tpl / "agent_workflows"
+    pkg.mkdir(parents=True, exist_ok=True)
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    (pkg / "a.py").write_text(CLEAN, encoding="utf-8")
+    c_env = clean_git_env()
+    subprocess.run(
+        ["git", "add", "-A"], cwd=tpl, env=c_env, check=True, capture_output=True
+    )
+    subprocess.run(
+        ["git", "commit", "-qm", "base"],
+        cwd=tpl,
+        env=c_env,
+        check=True,
+        capture_output=True,
+    )
+    _BASE_REPO_TEMPLATE = tpl
+    return tpl
+
+
 class _RepoCase(unittest.TestCase):
     """A throwaway repo whose `agent_workflows` package mypy can check in well under a second."""
 
@@ -101,22 +147,21 @@ class _RepoCase(unittest.TestCase):
         self._mypy_seed = _mypy_seed_cache(request.config)
 
     def setUp(self) -> None:
-        import shutil
-
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
         self.repo = self.root / "repo"
-        clone_template_git_repo(self.repo, with_commit=False, branch="main")
+        tpl = _get_base_repo_template()
+        shutil.copytree(
+            tpl,
+            self.repo,
+            symlinks=True,
+            dirs_exist_ok=True,
+            ignore=_GIT_TRANSIENT_IGNORE,
+        )
         if self._mypy_seed is not None:
             gate_cache = typecheck_gate.mypy_cache_dir(self.repo)
             if gate_cache is not None:
                 shutil.copytree(self._mypy_seed, gate_cache)
-        (self.repo / "pyproject.toml").write_text(
-            "[tool.mypy]\nignore_missing_imports = true\n", encoding="utf-8"
-        )
-        self.write("__init__.py", "")
-        self.write("a.py", CLEAN)
-        self.commit("base")
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
@@ -265,17 +310,19 @@ class StagedHookTests(_RepoCase):
         _git(self.repo, "add", "agent_workflows/d.py")
         # A co-worker's broken, UNSTAGED edit in the same checkout.
         self.write("a.py", ADDED)
-        proc = self._run_hook()
-        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        out = io.StringIO()
+        rc = typecheck_gate.staged_main(self.repo, out=out)
+        self.assertEqual(rc, 0, out.getvalue())
 
     def test_an_error_already_on_HEAD_does_not_block_an_unrelated_commit(self) -> None:
         self.write("b.py", INHERITED)
         self.commit("red HEAD")
         self.write("d.py", CLEAN.replace("def f", "def d"))
         _git(self.repo, "add", "agent_workflows/d.py")
-        proc = self._run_hook()
-        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-        self.assertIn("HEAD already carries 1", proc.stdout)
+        out = io.StringIO()
+        rc = typecheck_gate.staged_main(self.repo, out=out)
+        self.assertEqual(rc, 0, out.getvalue())
+        self.assertIn("HEAD already carries 1", out.getvalue())
 
     def test_no_package_file_staged_skips_without_running_mypy(self) -> None:
         (self.repo / "notes.txt").write_text("x\n", encoding="utf-8")

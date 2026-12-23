@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import functools
 import re
 from pathlib import Path
 from typing import (
@@ -3453,6 +3454,19 @@ def _is_terminal_dir(directory: Optional[str]) -> bool:
     return directory in ("executed", "superseded", "not-executed")
 
 
+@functools.lru_cache(maxsize=512)
+def _cached_read_ipd_text(text: str) -> Any:
+    """Bounded memo for pure ``artifact_meta.read_text(text, record_type='ipd')``.
+
+    Callers treat the returned ``State`` as read-only; keeping this behind
+    ``lint_text``'s ``if state is None:`` branch preserves ``state_from_read_text = True``
+    and ``_fence_guard`` semantics without changing ``lint_text``'s signature.
+    """
+    from agent_workflows import artifact_meta as _meta
+
+    return _meta.read_text(text, record_type="ipd")
+
+
 def lint_text(
     text: str,
     *,
@@ -3479,9 +3493,7 @@ def lint_text(
     """
     state_from_read_text = False
     if state is None:
-        from agent_workflows import artifact_meta as _meta
-
-        state = _meta.read_text(text, record_type="ipd")
+        state = _cached_read_ipd_text(text)
         state_from_read_text = True
     if doc is None:
         doc = parse(

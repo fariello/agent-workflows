@@ -5151,5 +5151,67 @@ class CommonMarkFenceParsingTests(unittest.TestCase):
         self.assertEqual([d.code for d in diags_unfenced], [L.C_DISGUISED_OQ])
 
 
+@pytest.mark.core
+class MemoizedLintAndDensityTests(unittest.TestCase):
+    """Behavioral parity checks for memoized density advisories and read_text lookups (78vih-vim66)."""
+
+    def test_repeated_lint_text_preserves_fence_guard_and_identical_diagnostics(self):
+        """Repeated lint_text calls over identical text preserve _fence_guard and identical diagnostics."""
+        text = (
+            "---\n"
+            "id: abc123\n"
+            "status: to-review\n"
+            "---\n"
+            "# IPD: sample\n\n"
+            "- Date: 2026-08-03\n"
+            "- Kind: child\n"
+            "- Concern: sample.\n"
+            "- Scope: sample.\n"
+            "- Status: to-review\n"
+            "- Author: tester\n"
+            "- Id: abc123\n"
+            "- Set: x\n"
+            "- Order: 01\n"
+            "- Highest E allocated: 01\n\n"
+            "## Goal\n\n"
+            "Sample goal with fenced quoted metadata:\n\n"
+            "```markdown\n"
+            "- Status: approved\n"
+            "- Readiness: go\n"
+            "- Scope-Paths: agent_workflows/demo.py\n"
+            "```\n\n"
+            + _CONFORMING_CHILD_BODY.split(
+                "## Detailed Implementation Checklist (TODO)", 1
+            )[1]
+        )
+        # Re-add the execution heading split away above.
+        text = text.replace(
+            "```\n\n\n\nExecution-state rule:",
+            "```\n\n## Detailed Implementation Checklist (TODO)\n\nExecution-state rule:",
+        )
+        first = L.lint_text(text, checkpoint="author", directory="pending")
+        second = L.lint_text(text, checkpoint="author", directory="pending")
+        self.assertEqual(first.disposition, S.DISPOSITION_CONFORMING, first.diagnostics)
+        self.assertEqual(second.disposition, first.disposition)
+        self.assertEqual(second.diagnostics, first.diagnostics)
+        self.assertEqual(second.advisories, first.advisories)
+        # Fenced `- Readiness: go` and `- Status: approved` must not leak into lint checks.
+        self.assertNotIn(L.C_READINESS_UNATTESTED, [d.code for d in second.diagnostics])
+
+    def test_repeated_e_item_density_advisory_returns_identical_results(self):
+        """Repeated calls to e_item_density_advisory return identical None and non-None advisories."""
+        single = "Update agent_workflows/ipd_schema.py helper to cache results."
+        multi = (
+            "Implement CLI flag, update parser schema, add migration script, "
+            "and write documentation guide."
+        )
+        self.assertIsNone(S.e_item_density_advisory(single))
+        self.assertIsNone(S.e_item_density_advisory(single))
+        first_multi = S.e_item_density_advisory(multi)
+        second_multi = S.e_item_density_advisory(multi)
+        self.assertIsNotNone(first_multi)
+        self.assertEqual(first_multi, second_multi)
+
+
 if __name__ == "__main__":
     unittest.main()

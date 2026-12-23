@@ -25,6 +25,7 @@ existing single source of truth, D52/D65) so the two can never diverge.
 from __future__ import annotations
 
 import datetime
+import functools
 import re
 from typing import (
     TYPE_CHECKING,
@@ -2192,6 +2193,7 @@ _E_ITEM_PREFIX_RE = re.compile(r"^E-[0-9]{2,}\b\s*:?\s*(.*)$", re.DOTALL)
 _PARENS_SPAN_RE = re.compile(r"\([^)]*\)")
 
 
+@functools.lru_cache(maxsize=4096)
 def e_item_density_advisory(action: str) -> Optional[str]:
     """Evaluate whether an E-item action text may bundle multiple independent concerns.
 
