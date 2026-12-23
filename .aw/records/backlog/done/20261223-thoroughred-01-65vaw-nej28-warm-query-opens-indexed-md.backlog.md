@@ -1,6 +1,6 @@
 ---
 id: 65vaw-nej28
-status: open
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/65vaw-nej28.jsonl; use `aw show 65vaw-nej28`; agents read .aw/AGENT_QUICKSTART.md -->
 
