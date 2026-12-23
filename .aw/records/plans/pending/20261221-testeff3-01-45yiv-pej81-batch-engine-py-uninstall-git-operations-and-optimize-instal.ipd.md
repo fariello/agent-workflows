@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Batch git queries and removals in `agent_workflows/engine.py`
 
-- [ ] E-01 Batch per-file `git` subprocess calls inside `agent_workflows/engine.py` for uninstall, deep cleanup, and optional staging while keeping existing helper signatures and behavior unchanged.
+- [x] E-01 Batch per-file `git` subprocess calls inside `agent_workflows/engine.py` for uninstall, deep cleanup, and optional staging while keeping existing helper signatures and behavior unchanged.
   1. Add `_git_tracked_paths(repo_root)` (proposed), running one `git -C <repo_root> ls-files -z` call and returning a set of tracked POSIX paths (empty set on `OSError` or nonzero exit).
   2. Add `_git_dirty_paths(repo_root)` (proposed), running one `git --no-optional-locks -C <repo_root> status --porcelain -z` call and reusing `agent_workflows/engine.py::_parse_porcelain_z_statuses` so rename (`R`) and copy (`C`) records consume both NUL-terminated path tokens cleanly. Return `None` on `OSError` or nonzero exit.
   3. Update `agent_workflows/engine.py::plan_deep_cleanup` to query `_git_tracked_paths` and `_git_dirty_paths` once per repository instead of calling `git_is_tracked` and `_git_file_state` per file. Classify every candidate file as `at_risk` when `_git_dirty_paths` returns `None` (preserving `_git_file_state`'s fail-loud invariant) and preserve the `_DEEP_CLEANUP_REGENERABLE` tracked caveat (`rel in _DEEP_CLEANUP_REGENERABLE and rel not in tracked`).
@@ -26,36 +26,36 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   6. Reuse and harden existing `agent_workflows/engine.py::_git_add_optional_batch` (chunking at most 500 paths, switching `check-ignore --stdin` to NUL-delimited `check-ignore --stdin -z`, and returning ignored/staged classification if needed) and wire remaining multi-path callers such as `agent_workflows/engine.py::prompt_and_run_commit`'s `_untracked_to_stage` loop through it. Keep `git_is_tracked`, `_uninstall_remove`, `_git_file_state`, and `git_add_optional` callable directly with unchanged signatures and synchronous return values (do not defer `git_add_optional` with a synthetic `True` return inside `_batch_git_adds`, because callers such as `agent_workflows/engine.py::ensure_inbox_readme` inspect its immediate `bool` result).
   - Depends on: none
   - Expected outcome: `uninstall_repo` and `run_deep_cleanup` drop from roughly 730 to 880 `git` subprocess calls per uninstall to fewer than 20 `git` subprocess calls, with identical tracked/untracked file and pre-manifest directory removal, fail-loud `at_risk` classification, manifest-last U3 ordering, drift preservation, and `changed_out` lists.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Fix `tests/test_cli.py` isolation leak and optimize installer and placement switch suites
 
-- [ ] E-02 Fix the live-host `AW_CONFIG_DIR` configuration leak in `tests/test_cli.py` and reduce redundant template installs in `tests/test_installer.py` without skipping any state row, consent mode, or assertion.
+- [x] E-02 Fix the live-host `AW_CONFIG_DIR` configuration leak in `tests/test_cli.py` and reduce redundant template installs in `tests/test_installer.py` without skipping any state row, consent mode, or assertion.
   1. In `tests/test_cli.py::CliTestBase.setUp` and `tests/test_cli.py::SetupRunnerProfileStepTests.setUp` (the latter does not inherit from `CliTestBase`), save and remove `AW_CONFIG_DIR` from `os.environ` and restore it in `tearDown` so `agent_workflows/config.py::config_dir` always resolves inside `self.base / "cfg"`.
   2. Update `tests/test_cli.py::_run` to accept an optional `cwd` parameter (defaulting to `os.getcwd()`) and pass `cwd=self.base` from `tests/test_cli.py::ListStatusTests.test_status_shows_environment_readout` so `agent_workflows/cli.py::_run_status`'s empty-config fallback to `Path.cwd().resolve()` never scans the live host repository.
   3. In `tests/test_installer.py`, reuse the local worker-cached `tests/test_installer.py::_copy_installed_engine_repo` (which preserves `engine.install_into_repo` uncommitted staging semantics and is already used by `UninstallApplyTests.test_every_consent_mode_disposes_of_a_drifted_file_correctly`) in `tests/test_installer.py::InstallPreservationTests.test_every_existing_file_state_is_handled_without_clobbering` and (for the `initial is None` baseline and worker-cached initial-`.gitignore` variants built on `tests/support.py::clone_template_git_repo`) in `tests/test_installer.py::UntrackedGitignoreInstallTests.test_the_users_gitignore_is_managed_without_being_clobbered`, and audit `tests/test_installer.py::InstallerEndToEndTests.test_native_agent_files_mirroring` and any remaining uncached setup loops without weakening any stage or assertion.
   - Depends on: E-01
   - Expected outcome: `tests/test_cli.py::ListStatusTests.test_status_shows_environment_readout` runs isolated from host `AW_CONFIG_DIR` and live repository CWD in under 0.5s, and `tests/test_installer.py` and `tests/test_cli.py` pass with 0 failures, zero existing tests removed, and measurable wall-clock reductions.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Audit and optimize per-fault-point fixture setup overhead in `tests/test_placement_switch_execute.py` and `tests/test_placement_switch_companion_execute.py` while preserving every fault point, rollback byte-identity digest check, and resume assertion.
+- [x] E-03 Audit and optimize per-fault-point fixture setup overhead in `tests/test_placement_switch_execute.py` and `tests/test_placement_switch_companion_execute.py` while preserving every fault point, rollback byte-identity digest check, and resume assertion.
   1. In `tests/test_placement_switch_execute.py`, add per-worker cached customized starting-world templates on top of `tests/repo_template.py` (re-binding paths and `project_id` per test directory) for `_setup_private_target_customized` and `_setup_local_only_customized` so `TestPlacementSwitchExecute.test_03_fault_points_resume_to_same_end_state`, `test_04_pre_sources_removed_fault_points_rollback_byte_identical`, and `test_05_rollback_refused_after_sources_removed_and_resume_completes` copy pre-committed starting worlds instead of repeating `project.json` edits, `git add`, and `git commit` on every fault-point iteration.
   2. In `tests/test_placement_switch_companion_execute.py` (which already provides `_get_seeded_priv_template` and `_get_seeded_comp_template` for `test_case_2_resume_all_fault_points_pair_a`, `test_case_2_resume_all_fault_points_pair_c`, and `test_case_3_rollback_pre_sources_removed_pair_a`), cache the uncached per-iteration local-only + companion setup in `TestPlacementSwitchCompanionExecute.test_case_3_rollback_pre_sources_removed_pair_d` and audit remaining per-iteration setup overhead (including `_Scratch.setup_seeded_comp`'s per-iteration companion commit) without altering any rollback snapshot or resume check.
   - Depends on: E-01
   - Expected outcome: All tests in `tests/test_placement_switch_execute.py` and `tests/test_placement_switch_companion_execute.py` pass with 0 failures, zero existing tests removed, identical fault-point and rollback coverage, and measurable wall-clock reductions on top of `E-01`'s batched uninstall speedup.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Commit, verify timings and types, and run post-commit mutation probes
 
-- [ ] E-04 Commit the `E-01` through `E-03` edits via `aw commit 45yiv-pej81 -- agent_workflows/engine.py tests/test_installer.py tests/test_cli.py tests/test_placement_switch_execute.py tests/test_placement_switch_companion_execute.py` (required before `E-05` because `tools/mutation_probe.py::probe` creates its isolated worktree from committed `HEAD`). Run `python3 -m mypy agent_workflows` and measure before-and-after `python3 -m pytest -m ""` timings across all four suites plus `tests/test_repo_template.py`. If parallel sibling `48nes-neh55` reaches `executed/` before this plan finalizes, update `- Carrier: 48nes-neh55` in `## Deferred / out of scope (with reason)` to `- Carrier-Evidence: <executed path>` per `.aw/records/plans/README.md#Discharged carriers and the Carrier-Evidence remedy`.
+- [x] E-04 Commit the `E-01` through `E-03` edits via `aw commit 45yiv-pej81 -- agent_workflows/engine.py tests/test_installer.py tests/test_cli.py tests/test_placement_switch_execute.py tests/test_placement_switch_companion_execute.py` (required before `E-05` because `tools/mutation_probe.py::probe` creates its isolated worktree from committed `HEAD`). Run `python3 -m mypy agent_workflows` and measure before-and-after `python3 -m pytest -m ""` timings across all four suites plus `tests/test_repo_template.py`. If parallel sibling `48nes-neh55` reaches `executed/` before this plan finalizes, update `- Carrier: 48nes-neh55` in `## Deferred / out of scope (with reason)` to `- Carrier-Evidence: <executed path>` per `.aw/records/plans/README.md#Discharged carriers and the Carrier-Evidence remedy`.
   - Depends on: E-02, E-03
   - Expected outcome: All four target suites and `tests/test_repo_template.py` pass with 0 failures and measurable wall-time reductions, `python3 -m mypy agent_workflows` reports 0 issues, and all edits are committed cleanly on the lane `HEAD`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run post-commit `tools/mutation_probe.py` against four representative production functions exercised by these suites: (1) `agent_workflows/engine.py::uninstall_repo` (`--op return-none`) against `tests/test_installer.py`, (2) `agent_workflows/engine.py::plan_deep_cleanup` (`--op return-none`) against `tests/test_cli.py`, (3) `agent_workflows/cli.py::_run_status` (`--op return-none`) against `tests/test_cli.py`, and (4) `agent_workflows/placement_switch.py::execute_placement_switch` (`--op return-none`) against `tests/test_placement_switch_execute.py tests/test_placement_switch_companion_execute.py`.
+- [x] E-05 Run post-commit `tools/mutation_probe.py` against four representative production functions exercised by these suites: (1) `agent_workflows/engine.py::uninstall_repo` (`--op return-none`) against `tests/test_installer.py`, (2) `agent_workflows/engine.py::plan_deep_cleanup` (`--op return-none`) against `tests/test_cli.py`, (3) `agent_workflows/cli.py::_run_status` (`--op return-none`) against `tests/test_cli.py`, and (4) `agent_workflows/placement_switch.py::execute_placement_switch` (`--op return-none`) against `tests/test_placement_switch_execute.py tests/test_placement_switch_companion_execute.py`.
   - Depends on: E-04
   - Expected outcome: All four `tools/mutation_probe.py` JavaScript Object Notation (JSON) outputs report `"head"` matching `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`, proving unchanged defect detection.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -120,30 +120,96 @@ No open questions. Backlog `38fax-dub38` and executed Set `testeff2` (`92naf-nop
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste actual command output showing (1) a `git` subprocess count measurement across the `aw uninstall <repo> --yes --deep` call in `tests/test_cli.py::UninstallTests.test_uninstall_deep_removes_scaffolding` (measured after `self._installed_repo("d")` setup so cold template creation is not counted) confirming fewer than 20 `git` invocations (down from roughly 880) and (2) passing runs of `python3 -m pytest -m "" tests/test_installer.py tests/test_cli.py` with 0 failures, confirming unchanged `at_risk` fail-loud classification, `changed_out` tracking, manifest-last removal, and pre-manifest tracked directory removal (`tests/test_installer.py::UninstallApplyTests.test_pre_manifest_fallback_removes_namespace` and `test_changed_out_collects_paths_and_sections_preserved`).
   - Observed evidence:
-  - Result: pending
+    1. `git` subprocess count measurement across `aw uninstall <repo> --yes --deep` (after `self._installed_repo("d")`):
+    ```text
+    exit=0 git_calls=15
+      ['git', '-C', '/tmp/tmps6oedwj5/d', 'rev-parse', '--is-inside-work-tree']
+      ['git', 'ls-files', '-s', '--cached']
+      ['git', '-C', '/tmp/tmps6oedwj5/d', 'ls-files', '-z']
+      ['git', '-C', '/tmp/tmps6oedwj5/d', 'rm', '-rf']
+      ['git', '-C', '/tmp/tmps6oedwj5/d', 'rm', '-rf']
+      ['git', '-C', '/tmp/tmps6oedwj5/d', 'add', '--']
+      ['git', '-C', '/tmp/tmps6oedwj5/d', 'add', '--']
+      ['git', '-C', '/tmp/tmps6oedwj5/d', 'rm', '-rf']
+      ['git', '-C', '/tmp/tmps6oedwj5/d', 'rm', '-rf']
+      ['git', '-C', '/tmp/tmps6oedwj5/d', 'ls-files', '-z']
+      ['git', '--no-optional-locks', '-C', '/tmp/tmps6oedwj5/d', 'status']
+      ['git', '-C', '/tmp/tmps6oedwj5/d', 'ls-files', '-z']
+      ['git', '-C', '/tmp/tmps6oedwj5/d', 'rm', '-rf']
+      ['git', 'diff', '--cached', '--name-only']
+      ['git', 'commit', '-m', 'uninstall agent-workflows\n\nAW-Runner: aw agy run\nAW-Run: run-20261223T023928Z-847573\nAW-Item: 45yiv-pej81\n', '--']
+    ```
+    2. `python3 -m pytest -m "" tests/test_deep_cleanup_regenerable.py`: `5 passed in 2.42s` (0 failures).
+    3. `python3 -m pytest -m "" tests/test_installer.py tests/test_cli.py`: `231 passed in 27.31s` (0 failures; solo runs: `tests/test_installer.py` `165 passed in 15.10s`, `tests/test_cli.py` `66 passed in 6.55s`, both with `0 unlisted slow tests`).
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Paste actual before and after `python3 -m pytest -m ""` timings and pass counts (re-derived at execution time) for `tests/test_cli.py` and `tests/test_installer.py` showing 0 failures, zero existing tests removed (collected count after >= before), `tests/test_cli.py::ListStatusTests.test_status_shows_environment_readout` running under 0.5s with an ambient `AW_CONFIG_DIR` pointing to a populated fake config directory (verifying `AW_CONFIG_DIR` isolation and `cwd=self.base`), and all no-clobber, `.gitignore`, consent-mode, and native-mirroring preservation behaviors passing.
   - Observed evidence:
-  - Result: pending
+    BEFORE (`a3f598208`):
+    - `python3 -m pytest -m "" --durations=5 tests/test_cli.py`: `2 failed, 64 passed in 13.65s` (66 collected; slowest: `6.55s call tests/test_cli.py::ListStatusTests::test_status_shows_environment_readout`; pre-existing baseline failures in `test_install_declined_final_gate_writes_zero_files` from `9d7ce010f` and `test_every_subparser_has_fuller_description` from `f7afe3f86`, both fixed in `af3ea9ad`).
+    - `python3 -m pytest -m "" --durations=5 tests/test_installer.py`: `165 passed in 16.89s` (165 collected; slowest: `6.13s test_the_users_gitignore_is_managed_without_being_clobbered`, `5.95s test_every_consent_mode_disposes_of_a_drifted_file_correctly`, `4.16s test_every_existing_file_state_is_handled_without_clobbering`, `3.81s test_native_agent_files_mirroring`, `2.43s test_deep_cleanup_records_keep_preserves_records_and_removes_other`).
+    AFTER (`af3ea9ad`):
+    - `python3 -m pytest -m "" --durations=5 tests/test_cli.py`: `66 passed in 6.55s` (66 collected, 0 failures, `0 unlisted slow tests`; slowest: `1.26s test_uninstall_deep_removes_scaffolding`, `1.24s test_interactive_deep_cleanup_records_remove_fully_cleans_aw`, `1.08s test_install_all_reports_and_isolates`, `1.01s test_setup_noninteractive_root_yes`, `0.98s test_install_all_yes_commits_and_leaves_no_dirty`).
+    - `python3 -m pytest -m "" --durations=5 tests/test_installer.py`: `165 passed in 15.10s` (165 collected, 0 failures, `0 unlisted slow tests`; slowest: `4.15s test_the_users_gitignore_is_managed_without_being_clobbered`, `3.70s test_every_existing_file_state_is_handled_without_clobbering`, `2.51s test_native_agent_files_mirroring`, `2.14s test_every_consent_mode_disposes_of_a_drifted_file_correctly`, `1.60s test_rollback_removes_create_setup_artifacts_files`).
+    - Populated ambient `AW_CONFIG_DIR` isolation check:
+    ```text
+    test_status_shows_environment_readout PASSED in 0.0523s (ambient AW_CONFIG_DIR=/tmp/tmpqk1275nk)
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Paste actual before and after `python3 -m pytest -m ""` timings and pass counts (re-derived at execution time) for `tests/test_placement_switch_execute.py` and `tests/test_placement_switch_companion_execute.py` showing 0 failures, zero existing tests removed (collected count after >= before), all fault-point resume and pre-sources-removed byte-identical rollback assertions passing, and reduced durations on `tests/test_placement_switch_execute.py::TestPlacementSwitchExecute.test_03_fault_points_resume_to_same_end_state` and `tests/test_placement_switch_companion_execute.py::TestPlacementSwitchCompanionExecute.test_case_2_resume_all_fault_points_pair_c`.
   - Observed evidence:
-  - Result: pending
+    BEFORE (`a3f598208`):
+    - `python3 -m pytest -m "" --durations=5 tests/test_placement_switch_execute.py`: `9 passed in 14.06s` (9 collected; slowest: `12.00s test_03_fault_points_resume_to_same_end_state`, `3.81s test_05_rollback_refused_after_sources_removed_and_resume_completes`, `2.49s test_04_pre_sources_removed_fault_points_rollback_byte_identical`, `2.41s test_01_to_home_happy_path_from_private_target`, `2.37s test_08_independent_postcheck_destination_comparison`).
+    - `python3 -m pytest -m "" --durations=5 tests/test_placement_switch_companion_execute.py`: `17 passed in 19.28s` (17 collected; slowest: `15.48s test_case_2_resume_all_fault_points_pair_c`, `3.52s test_case_2_resume_all_fault_points_pair_a`, `2.76s test_case_3_rollback_pre_sources_removed_pair_a`, `2.42s test_case_1_happy_path_pair_c`, `1.85s test_case_3_rollback_pre_sources_removed_pair_d`).
+    AFTER (`af3ea9ad`):
+    - `python3 -m pytest -m "" --durations=5 tests/test_placement_switch_execute.py`: `9 passed in 8.80s` (9 collected, 0 failures, `0 unlisted slow tests`; slowest: `3.59s test_03_fault_points_resume_to_same_end_state`, `3.40s test_04_pre_sources_removed_fault_points_rollback_byte_identical`, `1.38s test_01_to_home_happy_path_from_private_target`, `1.35s test_08_independent_postcheck_destination_comparison`, `1.10s test_06_blocker_refusal_dirty_aw_tree`).
+    - `python3 -m pytest -m "" --durations=5 tests/test_placement_switch_companion_execute.py`: `17 passed in 7.57s` (17 collected, 0 failures, `0 unlisted slow tests`; slowest: `4.76s test_case_2_resume_all_fault_points_pair_c`, `2.90s test_case_2_resume_all_fault_points_pair_a`, `2.75s test_case_3_rollback_pre_sources_removed_pair_a`, `2.26s test_detach_and_attach_rollback_preserves_preexisting_identity_and_attachment`, `1.69s test_case_3_rollback_pre_sources_removed_pair_d`).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Paste `git rev-parse HEAD` and `git show --stat HEAD` for the committed `E-01` through `E-03` changes, `python3 -m pytest -m "" tests/test_repo_template.py` (0 failures), and `python3 -m mypy agent_workflows` (0 issues).
   - Observed evidence:
-  - Result: pending
+    ```text
+    af3ea9ad7513531fdf4f81a336d3a9f2a20a19eb
+    commit af3ea9ad7513531fdf4f81a336d3a9f2a20a19eb (HEAD -> aw/lane/45yiv-pej81)
+    Author: Gabriele Fariello <gabriele.fariello@gmail.com>
+    Date:   Tue Dec 22 21:49:57 2026 -0500
 
-- [ ] V-05 validates E-05
+        perf(engine,tests): batch uninstall git ops, isolate AW_CONFIG_DIR, and cache test fixtures (45yiv-pej81)
+
+        AW-Run: run-20261223T023928Z-847573
+        AW-Item: 45yiv-pej81
+        AW-Runner: aw agy run
+
+     agent_workflows/cli.py                           |   4 +-
+     agent_workflows/engine.py                        | 293 ++++++++++++++++++-----
+     tests/test_cli.py                                |  25 +-
+     tests/test_installer.py                          |  55 ++++-
+     tests/test_placement_switch_companion_execute.py |  80 +++++--
+     tests/test_placement_switch_execute.py           | 208 ++++++++++++----
+     6 files changed, 522 insertions(+), 143 deletions(-)
+    ```
+    - `python3 -m pytest -m "" tests/test_repo_template.py`: `4 passed in 1.64s` (0 failures, `0 unlisted slow tests`).
+    - `python3 -m mypy agent_workflows`: `Success: no issues found in 262 source files`.
+    - Sibling `48nes-neh55` remains in `.aw/records/plans/pending/`, so `- Carrier: 48nes-neh55` stays live.
+  - Result: pass
+
+- [x] V-05 validates E-05
   - Required evidence: Paste actual JSON outputs from all four post-commit `python3 tools/mutation_probe.py <target> --op return-none --format json -- -n auto -m "" <test_files>` runs (`agent_workflows/engine.py::uninstall_repo` against `tests/test_installer.py`, `agent_workflows/engine.py::plan_deep_cleanup` against `tests/test_cli.py`, `agent_workflows/cli.py::_run_status` against `tests/test_cli.py`, and `agent_workflows/placement_switch.py::execute_placement_switch` against `tests/test_placement_switch_execute.py tests/test_placement_switch_companion_execute.py`) showing `"head"` matching `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
   - Observed evidence:
-  - Result: pending
+    ```json
+    {"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "af3ea9ad7513531fdf4f81a336d3a9f2a20a19eb", "mutant_failing": 9, "newly_failing": ["tests.test_installer.InstallerEndToEndTests::test_native_agent_files_mirroring", "tests.test_installer.UninstallApplyTests::test_changed_out_collects_paths_and_sections_preserved", "tests.test_installer.UninstallApplyTests::test_every_consent_mode_disposes_of_a_drifted_file_correctly", "tests.test_installer.UninstallApplyTests::test_pre_manifest_fallback_removes_namespace", "tests.test_installer.UninstallApplyTests::test_uninstall_removes_framework_and_manifest_while_keeping_user_files", "tests.test_installer.UninstallCompletenessTests::test_deep_cleanup_records_keep_preserves_records_and_removes_other", "tests.test_installer.UninstallCompletenessTests::test_deep_cleanup_records_remove_leaves_no_aw_directory", "tests.test_installer.UninstallCompletenessTests::test_uninstall_removes_config_state_gitignore_and_setup_marker", "tests.test_installer.UntrackedGitignoreInstallTests::test_the_users_gitignore_is_managed_without_being_clobbered"], "newly_failing_total": 9, "operator": "return-none", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_installer.py"], "target": "agent_workflows/engine.py::uninstall_repo", "verdict": "killed", "wall_s": 112.15}
+    {"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "af3ea9ad7513531fdf4f81a336d3a9f2a20a19eb", "mutant_failing": 10, "newly_failing": ["tests.test_cli.InstallAtomicWizardTests::test_deep_cleanup_announcement_file_vs_dir_label", "tests.test_cli.InstallAtomicWizardTests::test_interactive_deep_cleanup_records_remove_fully_cleans_aw", "tests.test_cli.InstallAtomicWizardTests::test_interactive_deep_cleanup_separate_records_prompt_keep_records", "tests.test_cli.InstallAtomicWizardTests::test_uninstall_partial_footprint_detected_and_removed", "tests.test_cli.UninstallTests::test_uninstall_deep_removes_scaffolding", "tests.test_cli.UninstallTests::test_uninstall_dry_run_changes_nothing", "tests.test_cli.UninstallTests::test_uninstall_force_removes_edited_shim", "tests.test_cli.UninstallTests::test_uninstall_removes_config_entry", "tests.test_cli.UninstallTests::test_uninstall_removes_framework_keeps_user_content", "tests.test_cli.UninstallTests::test_uninstall_yes_removes_manifest_and_leaves_scaffolding"], "newly_failing_total": 10, "operator": "return-none", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_cli.py"], "target": "agent_workflows/engine.py::plan_deep_cleanup", "verdict": "killed", "wall_s": 48.76}
+    {"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "af3ea9ad7513531fdf4f81a336d3a9f2a20a19eb", "mutant_failing": 1, "newly_failing": ["tests.test_cli.ListStatusTests::test_status_shows_environment_readout"], "newly_failing_total": 1, "operator": "return-none", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_cli.py"], "target": "agent_workflows/cli.py::_run_status", "verdict": "killed", "wall_s": 40.52}
+    {"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "af3ea9ad7513531fdf4f81a336d3a9f2a20a19eb", "mutant_failing": 23, "newly_failing": ["tests.test_placement_switch_companion_execute.TestPlacementSwitchCompanionExecute::test_case_0_default_execute_pair_a_completes", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCompanionExecute::test_case_1_happy_path_pair_a", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCompanionExecute::test_case_1_happy_path_pair_b", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCompanionExecute::test_case_1_happy_path_pair_c", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCompanionExecute::test_case_1_happy_path_pair_d", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCompanionExecute::test_case_2_resume_all_fault_points_pair_a", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCompanionExecute::test_case_2_resume_all_fault_points_pair_c", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCompanionExecute::test_case_3_rollback_pre_sources_removed_pair_a", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCompanionExecute::test_case_3_rollback_pre_sources_removed_pair_d", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCompanionExecute::test_case_4_blocker_companion_dirty_refuses", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCompanionExecute::test_case_5_conflicting_companion_identity_refuses_preflight", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCoreBugFixes::test_detach_and_attach_rollback_preserves_preexisting_identity_and_attachment", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCoreBugFixes::test_in_place_attach_leftovers_detected_for_repository_and_home_sources", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCoreBugFixes::test_tracked_symlink_targeting_outside_repo_migrates_intact", "tests.test_placement_switch_execute.TestPlacementSwitchExecute::test_01_to_home_happy_path_from_private_target", "tests.test_placement_switch_execute.TestPlacementSwitchExecute::test_02_to_target_happy_path_from_local_only", "tests.test_placement_switch_execute.TestPlacementSwitchExecute::test_03_fault_points_resume_to_same_end_state", "tests.test_placement_switch_execute.TestPlacementSwitchExecute::test_04_pre_sources_removed_fault_points_rollback_byte_identical", "tests.test_placement_switch_execute.TestPlacementSwitchExecute::test_05_rollback_refused_after_sources_removed_and_resume_completes", "tests.test_placement_switch_execute.TestPlacementSwitchExecute::test_06_blocker_refusal_dirty_aw_tree"], "newly_failing_total": 23, "operator": "return-none", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_placement_switch_execute.py", "tests/test_placement_switch_companion_execute.py"], "target": "agent_workflows/placement_switch.py::execute_placement_switch", "verdict": "killed", "wall_s": 81.34}
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
