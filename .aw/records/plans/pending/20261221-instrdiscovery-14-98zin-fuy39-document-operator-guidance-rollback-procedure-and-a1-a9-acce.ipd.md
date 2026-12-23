@@ -1,6 +1,6 @@
 ---
 id: 98zin-fuy39
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/98zin-fuy39.jsonl; use `aw show 98zin-fuy39`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Document operator guidance, rollback procedure, and A1-A9 acceptance evidence
