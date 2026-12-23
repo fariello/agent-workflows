@@ -210,15 +210,20 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     ```
   - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Paste actual runner outputs on combined HEAD covering all Set `awfed` units (`agent_workflows/project_schema.py`, `agent_workflows/install_wizard.py`, `agent_workflows/placement_switch.py`, `agent_workflows/project_registry.py`, `agent_workflows/federation.py`, `agent_workflows/engine.py`, `agent_workflows/config.py`, `agent_workflows/cli.py`, `agent_workflows/command_surface.py`, `agent_workflows/ipd_schema.py`, `agent_workflows/check_engine.py`, `agent_workflows/ipd_lint.py`, `agent_workflows/status_set.py`, `agent_workflows/hooks/ipd_dependency_statement_gate.py`, `agent_workflows/orchestrator_readiness.py`, `agent_workflows/plans.py`, `agent_workflows/ipd_set_plan.py`, `agent_workflows/ipd_set_executor.py`, `agent_workflows/attention_contract.py`, `agent_workflows/attention.py`, `agent_workflows/runner_shared.py`, `agent_workflows/run_viewer.py`, `agent_workflows/runners/oc.py`, `agent_workflows/runners/agy.py`, `agent_workflows/runners/codex.py`, `agent_workflows/runners/kiro.py`, `agent_workflows/completion.py`, and `tests/test_federation_e2e.py`): (1) bare `python3 -m pytest` (0 failures, within 30.00s core budget), (2) `make test-all` (0 failures, acceptance step 9, D12), (3) `python3 -m mypy agent_workflows` (0 issues), (4) `aw check --agent` (exit 0), (5) `aw check citations` on the new spec and edited docs (0 unresolved), (6) `aw attention --check` (exit 0), and (7) `aw sanitize --agent` (exit 0). Code paths: combined HEAD across Orders 01 through 07 verified by E-05.
   - Observed evidence:
     ```text
+    Rebased aw/lane/99boc-jij54 onto main (8726b32d0) per maintainer decision on 08-99boc-jij54-a2-awfed-test-all-failures and verified all seven gates on combined HEAD (22e37c2b7):
+
     (1) $ python3 -m pytest
-    3848 passed, 1 skipped, 7 warnings in 25.44s (exit 0, within 30.00s core budget; 0 unlisted slow tests)
+    3907 passed, 1 skipped, 7 warnings in 27.08s (exit 0, within 30.00s core budget; 0 unlisted slow tests)
+
+    (2) $ make test-all
+    16090 passed, 8 skipped, 1 xpassed, 21 warnings in 657.89s (0:10:57) (exit 0; 0 failures)
 
     (3) $ python3 -m mypy agent_workflows
-    Success: no issues found in 252 source files (exit 0)
+    Success: no issues found in 266 source files (exit 0)
 
     (4) $ aw check --agent
     {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":48,"findings_by_severity":{"error":0,"warning":0,"info":48},"evidence":["inventory","rules"],...}
@@ -230,22 +235,9 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     {"schema":"aw.agent/v1","kind":"result","cmd":"attention","outcome":"clean","exit":0,"verified":true,"complete":true,"findings":0,"evidence":["attention"],"next":null}
 
     (7) $ aw sanitize --agent
-    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12519,"findings":0,"evidence":["leak-scan"],"next":null}
-
-    BLOCKED GATE (1 remaining outside condition preventing Result: pass):
-    (2) $ make test-all
-    7 failed, 15669 passed, 8 skipped, 1 xpassed, 21 warnings in 554.01s (0:09:14) (exit 1)
-    Out-of-scope failures in existing non-core tests (from earlier Set awfed Orders 02/04 and adjacent runner/perf tests):
-      - tests/test_options_anywhere.py::TestOptionsAnywhereMissingFlagRefusal::test_config_set_undeclared_flag_refusal (Order 02 added --dir to aw config set)
-      - tests/test_orchestrator_probe_quotes.py::TestNamedChildCreditRule::test_rendered_prompt_contains_child_table_and_named_child_rule (Order 04 updated orchestrator probe prompt wording)
-      - tests/test_cli.py::InstallAtomicWizardTests::test_install_declined_final_gate_writes_zero_files (Order 02 added interactive federation-name prompt before final confirmation)
-      - tests/test_record_owner_root.py::test_resolver_rejects_stale_or_foreign_back_pointer (Order 02 auto-registers installs in AW_HOME registry)
-      - tests/test_companion_record_owner_root.py::test_custom_companion_dir_from_target_cwd (Order 02 auto-registers installs in AW_HOME registry)
-      - tests/test_query_commands_perf.py::LiveRepoQueryPerfGateTests::test_live_repo_warm_queries_under_50ms (Order 04 aw ipd board opens pending orchestrator Markdown file 69nih-xed58 even in non-federated repo)
-      - tests/test_oc_runipd.py::TestDeferredReattemptBacklogCloseCoordinatorWorktree::test_case4b_record_only_raced_arm_fails_to_land_close (raced deferred-integration close_rec returned closed=True)
-    Surfaced to human in `questions[]` (`awfed-make-test-all-out-of-scope-failures`).
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12702,"findings":0,"evidence":["leak-scan"],"next":null}
     ```
-  - Result: blocked
+  - Result: pass
 
 ## Approval and execution gate
 
