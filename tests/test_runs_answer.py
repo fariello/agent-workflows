@@ -32,8 +32,10 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 from pathlib import Path
 from typing import Any
@@ -48,39 +50,80 @@ from agent_workflows import (
     set_records,
 )
 from agent_workflows.runners import oc as oc_runipd
+from tests import support
 from tests.support import coordinator_role
 from tests.record_builder import RecordBuilder
 
 
-def _create_test_repo(root: Path) -> Path:
-    """Initialize a git repo with required .aw structure and commit."""
-    repo = root / "repo"
-    repo.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["git", "init", "-b", "main", "-q"], cwd=repo, check=True)
-    subprocess.run(["git", "config", "user.name", "Test User"], cwd=repo, check=True)
-    subprocess.run(
-        ["git", "config", "user.email", "test@example.com"], cwd=repo, check=True
-    )
-    subprocess.run(["git", "config", "commit.gpgsign", "false"], cwd=repo, check=True)
+_GIT_TRANSIENT_IGNORE = shutil.ignore_patterns(
+    "maintenance.lock", "gc.pid", "auto-gc.pid"
+)
+_RUNS_ANSWER_BASE_TEMPLATE: Path | None = None
 
-    (repo / ".gitignore").write_text(
+
+def _reset_runs_answer_base_template() -> None:
+    global _RUNS_ANSWER_BASE_TEMPLATE
+    _RUNS_ANSWER_BASE_TEMPLATE = None
+
+
+def _get_runs_answer_base_template() -> Path:
+    """Build one per-worker committed base fixture repo on clone_template_git_repo."""
+    global _RUNS_ANSWER_BASE_TEMPLATE
+    if (
+        _RUNS_ANSWER_BASE_TEMPLATE is not None
+        and (_RUNS_ANSWER_BASE_TEMPLATE / ".git").is_dir()
+    ):
+        return _RUNS_ANSWER_BASE_TEMPLATE
+
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw-runs-answer-tpl-"))
+    support.register_process_tempdir(tmp_root, reset=_reset_runs_answer_base_template)
+    tpl = support.clone_template_git_repo(tmp_root / "repo", with_commit=False)
+
+    (tpl / ".gitignore").write_text(
         ".aw/state/\n.aw/worktrees/\n.aw/runs/\n.aw/records/runs/\n", encoding="utf-8"
     )
-    (repo / "README.md").write_text("# Test Repo\n", encoding="utf-8")
+    (tpl / "README.md").write_text("# Test Repo\n", encoding="utf-8")
 
-    (repo / ".aw" / "records" / "plans" / "pending").mkdir(parents=True, exist_ok=True)
-    (repo / ".aw" / "records" / "backlog" / "open").mkdir(parents=True, exist_ok=True)
-    (repo / ".aw" / "records" / "releases").mkdir(parents=True, exist_ok=True)
-    (repo / ".aw" / "records" / "plans" / "pending" / ".gitkeep").write_text(
+    (tpl / ".aw" / "records" / "plans" / "pending").mkdir(parents=True, exist_ok=True)
+    (tpl / ".aw" / "records" / "backlog" / "open").mkdir(parents=True, exist_ok=True)
+    (tpl / ".aw" / "records" / "releases").mkdir(parents=True, exist_ok=True)
+    (tpl / ".aw" / "records" / "plans" / "pending" / ".gitkeep").write_text(
         "", encoding="utf-8"
     )
-    (repo / ".aw" / "records" / "backlog" / "open" / ".gitkeep").write_text(
+    (tpl / ".aw" / "records" / "backlog" / "open" / ".gitkeep").write_text(
         "", encoding="utf-8"
     )
 
-    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    c_env = support.clean_git_env()
     subprocess.run(
-        ["git", "commit", "-qm", "initial repo commit"], cwd=repo, check=True
+        ["git", "add", "."],
+        cwd=tpl,
+        env=c_env,
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "commit", "-qm", "initial repo commit"],
+        cwd=tpl,
+        env=c_env,
+        check=True,
+        capture_output=True,
+    )
+    _RUNS_ANSWER_BASE_TEMPLATE = tpl
+    return tpl
+
+
+def _create_test_repo(root: Path) -> Path:
+    """Clone the per-worker committed base git repo with required .aw structure."""
+    tpl = _get_runs_answer_base_template()
+    repo = root / "repo"
+    repo.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        tpl,
+        repo,
+        symlinks=True,
+        dirs_exist_ok=True,
+        ignore=_GIT_TRANSIENT_IGNORE,
     )
     return repo
 
@@ -124,18 +167,38 @@ def _run_cli(
     args: list[str],
     input_str: str | None = None,
     extra_env: dict[str, str] | None = None,
-) -> subprocess.CompletedProcess[str]:
-    """Invoke the CLI as a subprocess in repo root."""
+) -> support.RunResult:
+    """Invoke the CLI in-process in repo root."""
     env = dict(os.environ)
-    env["PYTHONPATH"] = str(Path.cwd())
     env.pop("CI", None)
     env.pop("AW_NONINTERACTIVE", None)
     if extra_env:
         env.update(extra_env)
-    cmd = [sys.executable, "-m", "agent_workflows"] + args
+    return support.run_cli_inproc(
+        args,
+        cwd=repo,
+        env=env,
+        input=input_str,
+    )
+
+
+def _run_cli_subprocess(
+    repo: Path,
+    args: list[str],
+    input_str: str | None = None,
+    extra_env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess[str]:
+    """Invoke the CLI as a real subprocess in repo root."""
+    env = support.pinned_env()
+    env.pop("CI", None)
+    env.pop("AW_NONINTERACTIVE", None)
+    if extra_env:
+        env.update(extra_env)
+    cmd = [sys.executable, "-m", "agent_workflows", *args]
     return subprocess.run(
         cmd,
         cwd=repo,
+        env=env,
         input=input_str,
         text=True,
         capture_output=True,
@@ -894,20 +957,22 @@ def test_live_run_questions_and_answer_with_barrier(tmp_path: Path) -> None:
         assert run_viewer.driver_holder_state(run_dir) == run_viewer.HOLDER_LIVE
 
         # 2. aw runs questions <run-id> reads <run_dir>/open-questions.md (A10c)
-        proc_qs = _run_cli(repo, ["runs", "questions", run_id])
+        proc_qs = _run_cli_subprocess(repo, ["runs", "questions", run_id])
         assert proc_qs.returncode == 0
         assert "Approve database architecture change?" in proc_qs.stdout
         assert "01-bar001-a1-q-arch-db" in proc_qs.stdout
 
         # 3. aw runs answer with no run-id discovers live run and lists its open questions
-        proc_ans_list = _run_cli(repo, ["runs", "answer"])
+        proc_ans_list = _run_cli_subprocess(repo, ["runs", "answer"])
         assert proc_ans_list.returncode == 0
         assert run_id in proc_ans_list.stdout
         assert "Approve database architecture change?" in proc_ans_list.stdout
 
         # 4. Answer the question from another terminal / subprocess
         qid = "01-bar001-a1-q-arch-db"
-        proc_ans = _run_cli(repo, ["runs", "answer", run_id, qid, "--choice", "1"])
+        proc_ans = _run_cli_subprocess(
+            repo, ["runs", "answer", run_id, qid, "--choice", "1"]
+        )
         assert proc_ans.returncode == 0
         assert "recorded" in proc_ans.stdout
 

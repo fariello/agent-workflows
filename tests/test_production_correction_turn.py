@@ -14,6 +14,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -24,19 +25,66 @@ from unittest import mock
 from agent_workflows import artifact_meta as _meta, runner_shared as rs
 from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from agent_workflows.migrations import chain as _chain
+from tests import support
 from tests.record_builder import RecordBuilder, assert_field, assert_no_field
 
 _HOSTS = (("oc", oc_runipd), ("agy", agy_runipd))
+_GIT_TRANSIENT_IGNORE = shutil.ignore_patterns(
+    "maintenance.lock", "gc.pid", "auto-gc.pid"
+)
+_CORRECTION_TURN_BASE_TEMPLATE: Path | None = None
+
+
+def _reset_correction_turn_base_template() -> None:
+    global _CORRECTION_TURN_BASE_TEMPLATE
+    _CORRECTION_TURN_BASE_TEMPLATE = None
+
+
+def _get_correction_turn_base_template() -> Path:
+    """Build one per-worker committed base fixture repo on clone_template_git_repo."""
+    global _CORRECTION_TURN_BASE_TEMPLATE
+    if (
+        _CORRECTION_TURN_BASE_TEMPLATE is not None
+        and (_CORRECTION_TURN_BASE_TEMPLATE / ".git").is_dir()
+    ):
+        return _CORRECTION_TURN_BASE_TEMPLATE
+
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw-corr-turn-tpl-"))
+    support.register_process_tempdir(
+        tmp_root, reset=_reset_correction_turn_base_template
+    )
+    tpl = support.clone_template_git_repo(tmp_root / "repo", with_commit=False)
+    _chain.write_metadata_schema(tpl, 2)
+    (tpl / "README.md").write_text("# Test Repo\n", encoding="utf-8")
+    c_env = support.clean_git_env()
+    subprocess.run(
+        ["git", "add", "-A"],
+        cwd=tpl,
+        env=c_env,
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "commit", "-qm", "initial commit"],
+        cwd=tpl,
+        env=c_env,
+        check=True,
+        capture_output=True,
+    )
+    _CORRECTION_TURN_BASE_TEMPLATE = tpl
+    return tpl
 
 
 def _make_test_repo(path: Path) -> Path:
-    from tests.repo_template import copy_template_repo
-
-    copy_template_repo(path)
-    _chain.write_metadata_schema(path, 2)
-    (path / "README.md").write_text("# Test Repo\n", encoding="utf-8")
-    subprocess.run(["git", "add", "-A"], cwd=path, check=True)
-    subprocess.run(["git", "commit", "-qm", "initial commit"], cwd=path, check=True)
+    tpl = _get_correction_turn_base_template()
+    path.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        tpl,
+        path,
+        symlinks=True,
+        dirs_exist_ok=True,
+        ignore=_GIT_TRANSIENT_IGNORE,
+    )
     return path
 
 
@@ -307,6 +355,22 @@ def _fake_probe_pass(
 
 class TestProductionCorrectionTurn(unittest.TestCase):
     """Test suite validating IPD 11wiv-nen26."""
+
+    def setUp(self) -> None:
+        baseline_patcher = mock.patch.object(
+            rs,
+            "start_suite_baseline",
+            return_value=(
+                None,
+                rs.suite_baseline_absent("disabled in unit fixture", base_commit=""),
+            ),
+        )
+        baseline_patcher.start()
+        self.addCleanup(baseline_patcher.stop)
+
+        inproc_cm = support.inproc_pinned_cli()
+        inproc_cm.__enter__()
+        self.addCleanup(inproc_cm.__exit__, None, None, None)
 
     def test_e01_production_set_retry_decision_unit(self) -> None:
         """V-01: Unit test for production_set_retry_decision across budget, exhausted, mixed, repeated key."""
@@ -1048,11 +1112,8 @@ class TestProductionCorrectionTurn(unittest.TestCase):
                                 )
                             )[0]
                             _cr.write(p, _cr.COVERAGE_PASS, repo=target, commit=True)
-                            subprocess.run(
+                            res_rev = support.run_cli_inproc(
                                 [
-                                    "python3",
-                                    "-m",
-                                    "agent_workflows",
                                     "ipd",
                                     "set",
                                     "reviewed",
@@ -1063,7 +1124,10 @@ class TestProductionCorrectionTurn(unittest.TestCase):
                                     "--dir",
                                     str(target),
                                 ],
-                                check=True,
+                                cwd=target,
+                            )
+                            self.assertEqual(
+                                res_rev.returncode, 0, res_rev.stdout + res_rev.stderr
                             )
                         return 0, "session-rev", rdir / "log.txt", ["cmd"]
 
@@ -1274,11 +1338,8 @@ class TestProductionCorrectionTurn(unittest.TestCase):
                             pass
                         else:
                             # Turn 2: runs reviewed transition now that record exists
-                            subprocess.run(
+                            res_rev = support.run_cli_inproc(
                                 [
-                                    "python3",
-                                    "-m",
-                                    "agent_workflows",
                                     "ipd",
                                     "set",
                                     "reviewed",
@@ -1289,7 +1350,10 @@ class TestProductionCorrectionTurn(unittest.TestCase):
                                     "--dir",
                                     str(target),
                                 ],
-                                check=True,
+                                cwd=target,
+                            )
+                            self.assertEqual(
+                                res_rev.returncode, 0, res_rev.stdout + res_rev.stderr
                             )
                         return 0, "session-c-123", rdir / "log.txt", ["cmd"]
 
@@ -1407,11 +1471,8 @@ class TestProductionCorrectionTurn(unittest.TestCase):
                                 readiness="go-pending-approval",
                             )
                         else:
-                            subprocess.run(
+                            res_rev = support.run_cli_inproc(
                                 [
-                                    "python3",
-                                    "-m",
-                                    "agent_workflows",
                                     "ipd",
                                     "set",
                                     "reviewed",
@@ -1422,7 +1483,10 @@ class TestProductionCorrectionTurn(unittest.TestCase):
                                     "--dir",
                                     str(target),
                                 ],
-                                check=True,
+                                cwd=target,
+                            )
+                            self.assertEqual(
+                                res_rev.returncode, 0, res_rev.stdout + res_rev.stderr
                             )
                         return 0, "session-iso-123", rdir / "log.txt", ["cmd"]
 

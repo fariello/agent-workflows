@@ -13,6 +13,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -28,21 +29,87 @@ from agent_workflows import (
     runner_shared,
 )
 from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
+from tests import support
 from tests.record_builder import RecordBuilder, assert_field
 
 _HOSTS = (("oc", oc_runipd), ("agy", agy_runipd))
+_GIT_TRANSIENT_IGNORE = shutil.ignore_patterns(
+    "maintenance.lock", "gc.pid", "auto-gc.pid"
+)
+_SPEC_PRODUCTION_BASE_TEMPLATE: Path | None = None
+
+
+def _reset_spec_production_base_template() -> None:
+    global _SPEC_PRODUCTION_BASE_TEMPLATE
+    _SPEC_PRODUCTION_BASE_TEMPLATE = None
+
+
+def _setup_inproc_production(case: unittest.TestCase) -> None:
+    baseline_patcher = mock.patch.object(
+        runner_shared,
+        "start_suite_baseline",
+        return_value=(
+            None,
+            runner_shared.suite_baseline_absent(
+                "disabled in unit fixture", base_commit=""
+            ),
+        ),
+    )
+    baseline_patcher.start()
+    case.addCleanup(baseline_patcher.stop)
+
+    inproc_cm = support.inproc_pinned_cli()
+    inproc_cm.__enter__()
+    case.addCleanup(inproc_cm.__exit__, None, None, None)
+
+
+def _get_spec_production_base_template() -> Path:
+    """Build one per-worker committed base fixture repo on clone_template_git_repo."""
+    global _SPEC_PRODUCTION_BASE_TEMPLATE
+    if (
+        _SPEC_PRODUCTION_BASE_TEMPLATE is not None
+        and (_SPEC_PRODUCTION_BASE_TEMPLATE / ".git").is_dir()
+    ):
+        return _SPEC_PRODUCTION_BASE_TEMPLATE
+
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw-spec-prod-tpl-"))
+    support.register_process_tempdir(
+        tmp_root, reset=_reset_spec_production_base_template
+    )
+    tpl = support.clone_template_git_repo(tmp_root / "repo", with_commit=False)
+    (tpl / ".gitignore").write_text(
+        ".aw/state/index.db*\n.aw/state/locks/\n", encoding="utf-8"
+    )
+    (tpl / "README.md").write_text("# Test Repo\n", encoding="utf-8")
+    c_env = support.clean_git_env()
+    subprocess.run(
+        ["git", "add", ".gitignore", "README.md"],
+        cwd=tpl,
+        env=c_env,
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "commit", "-qm", "initial commit"],
+        cwd=tpl,
+        env=c_env,
+        check=True,
+        capture_output=True,
+    )
+    _SPEC_PRODUCTION_BASE_TEMPLATE = tpl
+    return tpl
 
 
 def _make_test_repo(path: Path) -> Path:
-    from tests.repo_template import copy_template_repo
-
-    copy_template_repo(path)
-    (path / ".gitignore").write_text(
-        ".aw/state/index.db*\n.aw/state/locks/\n", encoding="utf-8"
+    tpl = _get_spec_production_base_template()
+    path.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        tpl,
+        path,
+        symlinks=True,
+        dirs_exist_ok=True,
+        ignore=_GIT_TRANSIENT_IGNORE,
     )
-    (path / "README.md").write_text("# Test Repo\n", encoding="utf-8")
-    subprocess.run(["git", "add", ".gitignore", "README.md"], cwd=path, check=True)
-    subprocess.run(["git", "commit", "-qm", "initial commit"], cwd=path, check=True)
     return path
 
 
@@ -660,6 +727,9 @@ class TestSpecProductionUnitE10(unittest.TestCase):
 
 class TestSpecProductionE08(unittest.TestCase):
     """Production outcome cases for 5.5 and 5.5b on both hosts (E-08)."""
+
+    def setUp(self) -> None:
+        _setup_inproc_production(self)
 
     def test_5_5_success(self):
         """Case (1): fake agent writes one conformant to-review plan carrying From-Spec;
@@ -1473,6 +1543,9 @@ class TestSpecProductionE08(unittest.TestCase):
 class TestSpecProductionLifecycleArmAndReportE09(unittest.TestCase):
     """Lifecycle arm, side-effect isolation, quarantine, and report-only cases (E-09)."""
 
+    def setUp(self) -> None:
+        _setup_inproc_production(self)
+
     def test_no_execute_path_side_effects(self):
         """A production turn runs NO suite check, makes NO aw ipd finalize call against spec,
         and makes NO backlog close. Assert by patching collaborators to fail if called.
@@ -1801,6 +1874,9 @@ class TestSpecProductionLifecycleArmAndReportE09(unittest.TestCase):
 class TestActionPlanEnforcementE07(unittest.TestCase):
     """Enforcement of --action plan and action-derived refusals (E-07)."""
 
+    def setUp(self) -> None:
+        _setup_inproc_production(self)
+
     def test_action_plan_legal_for_approved_spec(self):
         """--action plan is legal for an approved spec."""
         for host_label, mod in _HOSTS:
@@ -1870,6 +1946,9 @@ class TestActionPlanEnforcementE07(unittest.TestCase):
 
 class TestSpecProductionDeferredAndTracePrompt(unittest.TestCase):
     """Behavioral tests for qualified citation prompt and spec-plan-trace-deferred event (72wad-nit19 R-5, R-6, R-7 / AC-9)."""
+
+    def setUp(self) -> None:
+        _setup_inproc_production(self)
 
     def test_approved_spec_production_prompt_qualified_citation(self):
         """build_spec_production_prompt for approved post-cutover spec includes item 8 with qualified citation instruction and uncited IDs."""

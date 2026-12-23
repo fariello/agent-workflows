@@ -12,6 +12,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -25,9 +26,38 @@ from agent_workflows import (
     runner_shared,
 )
 from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
+from tests import support
 from tests.record_builder import RecordBuilder, assert_field
 
 _HOSTS = (("oc", oc_runipd), ("agy", agy_runipd))
+_GIT_TRANSIENT_IGNORE = shutil.ignore_patterns(
+    "maintenance.lock", "gc.pid", "auto-gc.pid"
+)
+_BACKLOG_PRODUCTION_BASE_TEMPLATE: Path | None = None
+
+
+def _reset_backlog_production_base_template() -> None:
+    global _BACKLOG_PRODUCTION_BASE_TEMPLATE
+    _BACKLOG_PRODUCTION_BASE_TEMPLATE = None
+
+
+def _setup_inproc_production(case: unittest.TestCase) -> None:
+    baseline_patcher = mock.patch.object(
+        runner_shared,
+        "start_suite_baseline",
+        return_value=(
+            None,
+            runner_shared.suite_baseline_absent(
+                "disabled in unit fixture", base_commit=""
+            ),
+        ),
+    )
+    baseline_patcher.start()
+    case.addCleanup(baseline_patcher.stop)
+
+    inproc_cm = support.inproc_pinned_cli()
+    inproc_cm.__enter__()
+    case.addCleanup(inproc_cm.__exit__, None, None, None)
 
 
 def _ensure_schema2(path: Path) -> None:
@@ -45,21 +75,58 @@ def _ensure_schema2(path: Path) -> None:
     cfg_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
-def _make_test_repo(path: Path) -> Path:
-    from tests.repo_template import copy_template_repo
+def _get_backlog_production_base_template() -> Path:
+    """Build one per-worker committed base fixture repo on clone_template_git_repo."""
+    global _BACKLOG_PRODUCTION_BASE_TEMPLATE
+    if (
+        _BACKLOG_PRODUCTION_BASE_TEMPLATE is not None
+        and (_BACKLOG_PRODUCTION_BASE_TEMPLATE / ".git").is_dir()
+    ):
+        return _BACKLOG_PRODUCTION_BASE_TEMPLATE
 
-    copy_template_repo(path)
-    _ensure_schema2(path)
-    (path / "README.md").write_text("# Test Repo\n", encoding="utf-8")
-    RecordBuilder(path).release(
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw-backlog-prod-tpl-"))
+    support.register_process_tempdir(
+        tmp_root, reset=_reset_backlog_production_base_template
+    )
+    tpl = support.clone_template_git_repo(tmp_root / "repo", with_commit=False)
+    _ensure_schema2(tpl)
+    (tpl / "README.md").write_text("# Test Repo\n", encoding="utf-8")
+    RecordBuilder(tpl).release(
         version="1.0.0",
         id6="rel001",
         status="planned",
         when="2026-09-01",
         slug="v1",
     )
-    subprocess.run(["git", "add", "."], cwd=path, check=True)
-    subprocess.run(["git", "commit", "-qm", "initial commit"], cwd=path, check=True)
+    c_env = support.clean_git_env()
+    subprocess.run(
+        ["git", "add", "."],
+        cwd=tpl,
+        env=c_env,
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "commit", "-qm", "initial commit"],
+        cwd=tpl,
+        env=c_env,
+        check=True,
+        capture_output=True,
+    )
+    _BACKLOG_PRODUCTION_BASE_TEMPLATE = tpl
+    return tpl
+
+
+def _make_test_repo(path: Path) -> Path:
+    tpl = _get_backlog_production_base_template()
+    path.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        tpl,
+        path,
+        symlinks=True,
+        dirs_exist_ok=True,
+        ignore=_GIT_TRANSIENT_IGNORE,
+    )
     return path
 
 
@@ -491,11 +558,8 @@ class TestBacklogProductionUnitE10(unittest.TestCase):
             handoff_sha = r.stdout.strip()
 
             # Transition backlog to graduated through setter
-            subprocess.run(
+            res_grad = support.run_cli_inproc(
                 [
-                    "python3",
-                    "-m",
-                    "agent_workflows",
                     "backlog",
                     "set",
                     "bkl001",
@@ -506,8 +570,8 @@ class TestBacklogProductionUnitE10(unittest.TestCase):
                     "--no-commit",
                 ],
                 cwd=repo,
-                check=True,
             )
+            self.assertEqual(res_grad.returncode, 0, res_grad.stdout + res_grad.stderr)
             subprocess.run(["git", "add", "."], cwd=repo, check=True)
             subprocess.run(
                 ["git", "commit", "-qm", "transition commit"], cwd=repo, check=True
@@ -846,6 +910,9 @@ class TestBacklogProductionUnitE10(unittest.TestCase):
 
 class TestBacklogProductionE07(unittest.TestCase):
     """Spec 5.5c matrix on both hosts (E-07)."""
+
+    def setUp(self) -> None:
+        _setup_inproc_production(self)
 
     def test_5_5c_case1_success(self):
         """Case (1): fake agent writes one conformant to-review plan carrying From-Backlog;
@@ -1233,6 +1300,9 @@ class TestBacklogProductionE07(unittest.TestCase):
 class TestBacklogProductionE08(unittest.TestCase):
     """BACKLOG-GRADUATE-LEGITIMACY run-level cases pinning F-6 and F-7 (E-08)."""
 
+    def setUp(self) -> None:
+        _setup_inproc_production(self)
+
     def test_case5a_agent_sets_done_itself(self):
         """Case (5a): agent writes conformant plan AND sets item done itself:
         must NOT end graduated, fails naming BACKLOG-GRADUATE-LEGITIMACY, item restored to open.
@@ -1286,11 +1356,8 @@ class TestBacklogProductionE08(unittest.TestCase):
                             target, id6="pln201", backlog_id6="bkl201", gate="next"
                         )
                         # Positional setter spelling to close done directly
-                        subprocess.run(
+                        support.run_cli_inproc(
                             [
-                                "python3",
-                                "-m",
-                                "agent_workflows",
                                 "backlog",
                                 "set",
                                 "done",
@@ -1400,11 +1467,8 @@ class TestBacklogProductionE08(unittest.TestCase):
                         work_dir = kwargs.get("work_dir")
                         target = Path(work_dir) if work_dir else Path(state["repo"])
                         # Sets graduated before writing plan: refused because handoff is not ready
-                        res = subprocess.run(
+                        res = support.run_cli_inproc(
                             [
-                                "python3",
-                                "-m",
-                                "agent_workflows",
                                 "backlog",
                                 "set",
                                 "bkl202",
@@ -1415,8 +1479,6 @@ class TestBacklogProductionE08(unittest.TestCase):
                                 "--no-commit",
                             ],
                             cwd=target,
-                            capture_output=True,
-                            text=True,
                         )
                         self.assertEqual(res.returncode, 1)
                         self.assertIn(
@@ -1736,11 +1798,8 @@ class TestBacklogProductionE08(unittest.TestCase):
                             target, id6="pl204b", backlog_id6="bk204b", gate="next"
                         )
                         # Attempts gated close, which is refused by the CLI gate
-                        subprocess.run(
+                        support.run_cli_inproc(
                             [
-                                "python3",
-                                "-m",
-                                "agent_workflows",
                                 "backlog",
                                 "set",
                                 "done",
@@ -1777,6 +1836,9 @@ class TestBacklogProductionE08(unittest.TestCase):
 
 class TestBacklogProductionE09(unittest.TestCase):
     """BACKLOG-CROSS-TREE run-level cases (E-09)."""
+
+    def setUp(self) -> None:
+        _setup_inproc_production(self)
 
     def test_case6a_dangling_from_spec(self):
         """Case (6a): produced plan carrying a dangling From-Spec, reported only by check_from_spec_dangling."""
