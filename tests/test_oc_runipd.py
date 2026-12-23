@@ -87,6 +87,26 @@ def _clone_base_driver_repo(dest: Path) -> Path:
     return dest
 
 
+def _enable_inproc_pinned_and_skip_baseline(case: unittest.TestCase) -> None:
+    """Enter opt-in in-process pinned CLI dispatch and skip background suite baseline."""
+    baseline_patcher = mock.patch.object(
+        runner_shared,
+        "start_suite_baseline",
+        return_value=(
+            None,
+            runner_shared.suite_baseline_absent(
+                "disabled in unit fixture", base_commit=""
+            ),
+        ),
+    )
+    baseline_patcher.start()
+    case.addCleanup(baseline_patcher.stop)
+
+    inproc_cm = support.inproc_pinned_cli()
+    inproc_cm.__enter__()
+    case.addCleanup(inproc_cm.__exit__, None, None, None)
+
+
 def _make_run_dir(root: Path, queue: list) -> Path:
     repo = root / "repo"
     (repo / ".aw" / "records" / "runs").mkdir(parents=True, exist_ok=True)
@@ -115,6 +135,10 @@ def _make_run_dir(root: Path, queue: list) -> Path:
 
 
 class DriverTests(unittest.TestCase):
+    def setUp(self) -> None:
+        support.declare_execution_role(self)
+        _enable_inproc_pinned_and_skip_baseline(self)
+
     def test_model_claim_does_not_override_lifecycle_location(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -286,6 +310,10 @@ class DriverTests(unittest.TestCase):
 
 
 class ReviewPlanRoutingTests(unittest.TestCase):
+    def setUp(self) -> None:
+        support.declare_execution_role(self)
+        _enable_inproc_pinned_and_skip_baseline(self)
+
     def test_to_review_plans_invoke_plan_review_and_share_session(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -1886,6 +1914,10 @@ class StallWatchdogTests(unittest.TestCase):
 
 
 class AllSelectorAndFullAutoTests(unittest.TestCase):
+    def setUp(self) -> None:
+        support.declare_execution_role(self)
+        _enable_inproc_pinned_and_skip_baseline(self)
+
     def test_expand_selectors_all_finds_only_actionable_pending_plans(self):
         manifest = {
             "schema_version": 1,
@@ -3235,6 +3267,10 @@ class SelfFinalizeWiringTests(unittest.TestCase):
     """execute_item wiring: begin runs BEFORE the turn (refusal blocks); finalize runs AFTER a
     verified turn (success -> executed; refusal -> not forced). Uses mocks to isolate the ordering
     and gate logic from the real lifecycle machinery."""
+
+    def setUp(self) -> None:
+        support.declare_execution_role(self)
+        _enable_inproc_pinned_and_skip_baseline(self)
 
     def _state_and_item(
         self, repo: Path, plan: Path, self_finalize: bool = True
@@ -8326,6 +8362,65 @@ class StartupAttentionIntegrityReportTests(unittest.TestCase):
             self.assertIn("report_called:run_count=0", events)
 
 
+_DEFERRED_REATTEMPT_BACKLOG_TEMPLATE: tuple[Path, Path, Path, Path] | None = None
+
+
+def _reset_deferred_reattempt_backlog_template() -> None:
+    global _DEFERRED_REATTEMPT_BACKLOG_TEMPLATE
+    _DEFERRED_REATTEMPT_BACKLOG_TEMPLATE = None
+
+
+def _get_deferred_reattempt_backlog_template() -> tuple[Path, Path, Path, Path]:
+    """Build one per-worker committed base fixture repo with bg0001 and carriers wir001/wir002."""
+    global _DEFERRED_REATTEMPT_BACKLOG_TEMPLATE
+    if (
+        _DEFERRED_REATTEMPT_BACKLOG_TEMPLATE is not None
+        and (_DEFERRED_REATTEMPT_BACKLOG_TEMPLATE[0] / ".git").is_dir()
+    ):
+        return _DEFERRED_REATTEMPT_BACKLOG_TEMPLATE
+
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw-oc-deferred-backlog-tpl-"))
+    support.register_process_tempdir(
+        tmp_root, reset=_reset_deferred_reattempt_backlog_template
+    )
+    tpl = clone_template_git_repo(tmp_root / "repo", with_commit=False)
+    (tpl / ".gitignore").write_text(
+        ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
+    )
+    bitem = RecordBuilder(tpl).backlog(
+        id6="bg0001",
+        slug="test",
+        when="2026-09-28",
+        status="graduated",
+        disposition="graduated",
+        priority="medium",
+        work_kind="chore",
+    )
+    assert isinstance(bitem, Path)
+
+    p1 = _write_conforming_plan(tpl, id6="wir001", order=1, from_backlog="bg0001")
+    p2 = _write_conforming_plan(tpl, id6="wir002", order=2, from_backlog="bg0001")
+
+    c_env = support.clean_git_env()
+    subprocess.run(
+        ["git", "add", "-A"], cwd=tpl, env=c_env, check=True, capture_output=True
+    )
+    subprocess.run(
+        ["git", "commit", "-qm", "initial carriers and backlog"],
+        cwd=tpl,
+        env=c_env,
+        check=True,
+        capture_output=True,
+    )
+    _DEFERRED_REATTEMPT_BACKLOG_TEMPLATE = (
+        tpl,
+        p1.relative_to(tpl),
+        p2.relative_to(tpl),
+        bitem.relative_to(tpl),
+    )
+    return _DEFERRED_REATTEMPT_BACKLOG_TEMPLATE
+
+
 class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
     FailClosedIntegrationGuardTests
 ):
@@ -8337,28 +8432,23 @@ class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
     (3) No double close: already closed item skips close performer completely.
     """
 
+    def setUp(self) -> None:
+        super().setUp()
+        _enable_inproc_pinned_and_skip_baseline(self)
+
     def _setup_backlog_and_two_carriers(self, repo: Path):
-        bitem = RecordBuilder(repo).backlog(
-            id6="bg0001",
-            slug="test",
-            when="2026-09-28",
-            status="graduated",
-            disposition="graduated",
-            priority="medium",
-            work_kind="chore",
+        tpl, p1_rel, p2_rel, bitem_rel = _get_deferred_reattempt_backlog_template()
+        if (repo / ".git").exists():
+            shutil.rmtree(repo / ".git")
+        repo.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(
+            tpl,
+            repo,
+            symlinks=True,
+            dirs_exist_ok=True,
+            ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
         )
-        assert isinstance(bitem, Path)
-
-        p1 = _write_conforming_plan(repo, id6="wir001", order=1, from_backlog="bg0001")
-        p2 = _write_conforming_plan(repo, id6="wir002", order=2, from_backlog="bg0001")
-
-        subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-        subprocess.run(
-            ["git", "commit", "-qm", "initial carriers and backlog"],
-            cwd=repo,
-            check=True,
-        )
-        return p1, p2, bitem
+        return repo / p1_rel, repo / p2_rel, repo / bitem_rel
 
     def _mark_sibling_executed(self, repo: Path, p2: Path, id6: str = "wir002") -> None:
         edir = repo / ".aw" / "records" / "plans" / "executed"
@@ -8388,11 +8478,7 @@ class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
     def test_case1_deferred_reattempt_close_reaches_done_and_main_clean(self):
         """Case 1 (E-02): eligible deferred re-attempt close lands in done, wrote_in=coordinator_worktree, main clean."""
         with tempfile.TemporaryDirectory() as temp:
-            repo = clone_template_git_repo(Path(temp) / "repo", with_commit=False)
-            (repo / ".gitignore").write_text(
-                ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
-            )
-
+            repo = Path(temp) / "repo"
             p1, p2, bitem = self._setup_backlog_and_two_carriers(repo)
 
             run_dir = self._mk_run_dir(repo)
@@ -8447,11 +8533,7 @@ class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
     def test_case2_deferred_reattempt_failure_arm_leaves_main_clean(self):
         """Case 2 (E-02): rejecting hook leaves main clean without half-move residue."""
         with tempfile.TemporaryDirectory() as temp:
-            repo = clone_template_git_repo(Path(temp) / "repo", with_commit=False)
-            (repo / ".gitignore").write_text(
-                ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
-            )
-
+            repo = Path(temp) / "repo"
             p1, p2, bitem = self._setup_backlog_and_two_carriers(repo)
 
             run_dir = self._mk_run_dir(repo)
@@ -8509,11 +8591,7 @@ class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
     def test_case3_deferred_reattempt_no_double_close_when_already_closed(self):
         """Case 3 (E-02): already-closed item skips close performer completely."""
         with tempfile.TemporaryDirectory() as temp:
-            repo = clone_template_git_repo(Path(temp) / "repo", with_commit=False)
-            (repo / ".gitignore").write_text(
-                ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
-            )
-
+            repo = Path(temp) / "repo"
             p1, p2, bitem = self._setup_backlog_and_two_carriers(repo)
 
             run_dir = self._mk_run_dir(repo)
@@ -8568,11 +8646,7 @@ class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
         rebuilding on the new tip succeeds and preserves the peer commit as an ancestor.
         """
         with tempfile.TemporaryDirectory() as temp:
-            repo = clone_template_git_repo(Path(temp) / "repo", with_commit=False)
-            (repo / ".gitignore").write_text(
-                ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
-            )
-
+            repo = Path(temp) / "repo"
             p1, p2, bitem = self._setup_backlog_and_two_carriers(repo)
 
             run_dir = self._mk_run_dir(repo)
@@ -8657,11 +8731,7 @@ class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
     def test_case4b_record_only_raced_arm_fails_to_land_close(self):
         """E-07 proving test: a record-only RACED arm fails to land the close."""
         with tempfile.TemporaryDirectory() as temp:
-            repo = clone_template_git_repo(Path(temp) / "repo", with_commit=False)
-            (repo / ".gitignore").write_text(
-                ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
-            )
-
+            repo = Path(temp) / "repo"
             p1, p2, bitem = self._setup_backlog_and_two_carriers(repo)
 
             run_dir = self._mk_run_dir(repo)

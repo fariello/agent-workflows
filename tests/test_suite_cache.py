@@ -87,7 +87,7 @@ def _get_suite_fixture_base_template() -> Path:
         encoding="utf-8",
     )
     (tpl / "pytest.ini").write_text(
-        "[pytest]\naddopts = -q\ntestpaths = tests\n",
+        "[pytest]\naddopts = -q -p no:randomly -p no:cacheprovider\ntestpaths = tests\n",
         encoding="utf-8",
     )
     tests_dir = tpl / "tests"
@@ -252,10 +252,17 @@ def test_suite_key_stability_sensitivity_and_zero_side_effects(tmp_path: Path) -
     assert key_non_git.reason != ""
 
 
-def test_pass_stored_and_served(tmp_path: Path) -> None:
+def test_pass_stored_and_served(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """E-03 / E-04 / E-05 / E-08: passing suite is stored under <git-common-dir>/aw-suite-cache
     and served on the second call without executing pytest again.
     """
+    monkeypatch.setattr(
+        suite_cache,
+        "SUITE_CHECK_ARGV",
+        (sys.executable, "-m", "pytest", "-n", "0"),
+    )
     repo = _init_fixture_repo(tmp_path / "repo")
     marker = repo / "ran.ignored"
     assert not marker.exists()
@@ -315,10 +322,17 @@ def test_pass_stored_and_served(tmp_path: Path) -> None:
     assert exp_miss_rec["differing_components"] == ["tree"]
 
 
-def test_flaky_failure_not_stored(tmp_path: Path) -> None:
+def test_flaky_failure_not_stored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """E-03 / E-08: a failure that passes on its confirming re-run is returned as failed
     but never stored in the cache.
     """
+    monkeypatch.setattr(
+        suite_cache,
+        "SUITE_CHECK_ARGV",
+        (sys.executable, "-m", "pytest", "-n", "0"),
+    )
     flaky_body = (
         "from pathlib import Path\n\n"
         "def test_flaky():\n"
@@ -342,11 +356,18 @@ def test_flaky_failure_not_stored(tmp_path: Path) -> None:
     assert list(cache_dir.glob("*.json")) == []
 
 
-def test_reproducible_failure_stored_and_not_served_to_seam(tmp_path: Path) -> None:
+def test_reproducible_failure_stored_and_not_served_to_seam(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """E-03 / E-06 / E-08: a reproducible failure is stored with confirmed=True after one
     confirming re-run, served to advisory `aw suite`, and NEVER served to a seam call
     (`serve_failures=False`).
     """
+    monkeypatch.setattr(
+        suite_cache,
+        "SUITE_CHECK_ARGV",
+        (sys.executable, "-m", "pytest", "-n", "0"),
+    )
     fail_body = (
         "from pathlib import Path\n\n"
         "def test_always_fails():\n"
@@ -395,10 +416,17 @@ def test_reproducible_failure_stored_and_not_served_to_seam(tmp_path: Path) -> N
     assert int(counter.read_text(encoding="utf-8")) > 2
 
 
-def test_collection_error_and_corrupt_or_expired_records(tmp_path: Path) -> None:
+def test_collection_error_and_corrupt_or_expired_records(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """E-03: collection errors with no node ids are never stored; corrupt records are ignored
     and overwritten; records older than 14 days are pruned; read-only cache dir fails open.
     """
+    monkeypatch.setattr(
+        suite_cache,
+        "SUITE_CHECK_ARGV",
+        (sys.executable, "-m", "pytest", "-n", "0"),
+    )
     broken_body = "def test_broken(\n"
     broken_repo = _init_fixture_repo(tmp_path / "broken_repo", test_body=broken_body)
     res_broken = _run_aw_suite(broken_repo, "--agent")
@@ -548,6 +576,8 @@ def test_runner_seams_cache_hit_miss_and_failure_rerun(tmp_path: Path) -> None:
         assert sc_hit.digest == sc_miss.digest
 
         # 2. Seam 2 (`start_suite_baseline`): detached baseline checkout at the same commit hits the shared cache
+        # Keep orig_suite_argv (3-token `[python, "-m", "pytest"]`) because start_suite_baseline
+        # only rewrites that exact 3-token form to `aw suite --agent --no-serve-failures`.
         run_obj, absent_obj = runner_shared.start_suite_baseline(
             repo,
             id6="31pef-puk64",

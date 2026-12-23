@@ -212,9 +212,25 @@ if plan_rel:
         if not _res.get("committed"):
             raise RuntimeError(f"failed to transition child {id6}: {_res!r}")
 
-# (d) git add -A && git commit in the fixture
-subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-st = subprocess.run(["git", "status", "--porcelain"], cwd=repo, capture_output=True, text=True)
+# (d) stage only mutated paths and commit in the fixture
+subprocess.run(
+    ["git", "add", "-A", "--", "agent_workflows/ipd_schema.py", ".aw/records"],
+    cwd=repo,
+    check=True,
+)
+st = subprocess.run(
+    [
+        "git",
+        "status",
+        "--porcelain",
+        "--",
+        "agent_workflows/ipd_schema.py",
+        ".aw/records",
+    ],
+    cwd=repo,
+    capture_output=True,
+    text=True,
+)
 if st.stdout.strip():
     commit_msg = f"lifecycle({id6}): finalize {id6} -> executed" if id6 else "child turn executed"
     subprocess.run(["git", "commit", "-qm", commit_msg], cwd=repo, check=True)
@@ -315,10 +331,11 @@ def make_runfresh_fixture(
     tpl = _get_runfresh_base_template()
     shutil.copytree(tpl, fixture, symlinks=True, dirs_exist_ok=True)
 
-    if (
+    mutate_active = (
         mutate_restart_decision
         or os.environ.get("RUNFRESH_MUTATE_RESTART_DECISION") == "1"
-    ):
+    )
+    if mutate_active:
         rs_path = fixture / "agent_workflows" / "runner_shared.py"
         rs_text = rs_path.read_text(encoding="utf-8")
         rs_text = rs_text.replace(
@@ -425,7 +442,10 @@ def make_runfresh_fixture(
 
     fake_host = make_fake_executable(fixture / "fake_agent", _FAKE_HOST_SCRIPT)
 
-    subprocess.run(["git", "add", "-A"], cwd=fixture, check=True)
+    stage_paths = [".aw", fake_host.name]
+    if mutate_active:
+        stage_paths.append("agent_workflows/runner_shared.py")
+    subprocess.run(["git", "add", "--", *stage_paths], cwd=fixture, check=True)
     subprocess.run(
         ["git", "commit", "-qm", "initial fixture commit"], cwd=fixture, check=True
     )

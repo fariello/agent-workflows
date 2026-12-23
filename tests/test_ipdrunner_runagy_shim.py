@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
 
+import contextlib
+import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from agent_workflows import render_stream
+from agent_workflows import render_stream, runner_shared
+from agent_workflows.runners import agy as agy_runner
 from tests import support
 from tests.record_builder import RecordBuilder
 from tests.support import REPO_ROOT
@@ -508,55 +513,157 @@ class AgyParserAndDiscoveryTests(unittest.TestCase):
         self.assertEqual(driver.expand_selectors(manifest, ["login"]), ["p00001"])
 
 
+_AGY_MOCK_REPO_TEMPLATE: Path | None = None
+
+
+def _reset_agy_mock_repo_template() -> None:
+    global _AGY_MOCK_REPO_TEMPLATE
+    _AGY_MOCK_REPO_TEMPLATE = None
+
+
+def _get_agy_mock_repo_template() -> Path:
+    """Build one per-worker committed base fixture repo on `clone_template_git_repo`."""
+    global _AGY_MOCK_REPO_TEMPLATE
+    if (
+        _AGY_MOCK_REPO_TEMPLATE is not None
+        and (_AGY_MOCK_REPO_TEMPLATE / ".git").is_dir()
+    ):
+        return _AGY_MOCK_REPO_TEMPLATE
+
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw-runagy-shim-tpl-"))
+    support.register_process_tempdir(tmp_root, reset=_reset_agy_mock_repo_template)
+    tpl = support.clone_template_git_repo(tmp_root / "repo", with_commit=False)
+    (tpl / ".gitignore").write_text(
+        ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
+    )
+
+    from tests.test_ipd_lint import _CONFORMING_CHILD_BODY
+
+    RecordBuilder(tpl).plan(
+        id6="a1b2c3",
+        title="Demo self-finalize",
+        author="test",
+        when="2026-08-28",
+        set="demo",
+        order=1,
+        slug="demo",
+        status="approved",
+        highest_e_allocated="01",
+        scope_paths=(
+            "src/feature.py, "
+            ".aw/records/plans/pending/20260828-demo-01-a1b2c3-demo.ipd.md"
+        ),
+        approval="2026-08-28, recorded via aw ipd set: status set to approved",
+        readiness="go-pending-approval",
+        disposition="pending",
+        body=_CONFORMING_CHILD_BODY,
+    )
+
+    (tpl / "test_ok.py").write_text("def test_ok():\n    pass\n", encoding="utf-8")
+    (tpl / "README.md").write_text("# Repo\n", encoding="utf-8")
+
+    c_env = support.clean_git_env()
+    subprocess.run(
+        ["git", "add", "."], cwd=tpl, env=c_env, check=True, capture_output=True
+    )
+    subprocess.run(
+        ["git", "commit", "-qm", "init"],
+        cwd=tpl,
+        env=c_env,
+        check=True,
+        capture_output=True,
+    )
+    _AGY_MOCK_REPO_TEMPLATE = tpl
+    return tpl
+
+
 class AgyExecutionLifecycleTests(unittest.TestCase):
+    def setUp(self) -> None:
+        support.declare_execution_role(self)
+
     def _create_mock_repo(self, root: Path) -> Path:
+        tpl = _get_agy_mock_repo_template()
         repo = root / "repo"
-        repo.mkdir(parents=True)
-        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-        subprocess.run(
-            ["git", "config", "user.name", "Test Agent"],
-            cwd=repo,
-            check=True,
+        repo.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(
+            tpl,
+            repo,
+            symlinks=True,
+            dirs_exist_ok=True,
+            ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
         )
-        subprocess.run(
-            ["git", "config", "user.email", "agent@example.com"],
-            cwd=repo,
-            check=True,
-        )
-        (repo / ".gitignore").write_text(
-            ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
-        )
-
-        from tests.test_ipd_lint import _CONFORMING_CHILD_BODY
-
-        RecordBuilder(repo).plan(
-            id6="a1b2c3",
-            title="Demo self-finalize",
-            author="test",
-            when="2026-08-28",
-            set="demo",
-            order=1,
-            slug="demo",
-            status="approved",
-            highest_e_allocated="01",
-            scope_paths=(
-                "src/feature.py, "
-                ".aw/records/plans/pending/20260828-demo-01-a1b2c3-demo.ipd.md"
-            ),
-            approval="2026-08-28, recorded via aw ipd set: status set to approved",
-            readiness="go-pending-approval",
-            disposition="pending",
-            body=_CONFORMING_CHILD_BODY,
-        )
-
-        test_ok = repo / "test_ok.py"
-        test_ok.write_text("def test_ok():\n    pass\n", encoding="utf-8")
-
-        dummy = repo / "README.md"
-        dummy.write_text("# Repo\n", encoding="utf-8")
-        subprocess.run(["git", "add", "."], cwd=repo, check=True)
-        subprocess.run(["git", "commit", "-m", "init"], cwd=repo, check=True)
         return repo
+
+    def _subprocess_env(self, root: Path) -> dict[str, str]:
+        env = dict(os.environ)
+        env["AW_SUITE_LOCK_DIR"] = os.fspath(root / ".suite-locks")
+        env["PYTHONPATH"] = os.fspath(REPO_ROOT)
+        env.pop("AW_EXECUTION_ROLE", None)
+        return env
+
+    def _run_driver_inproc(self, argv: list[str], *, cwd: Path) -> support.RunResult:
+        """Drive `driver.main(argv)` in-process through the `runagy.py` re-export shim."""
+        old_cwd = os.getcwd()
+        old_env = dict(os.environ)
+        old_argv = list(sys.argv)
+        out = io.StringIO()
+        err = io.StringIO()
+        passing_suite = runner_shared.SuiteCheckResult(
+            True, 0, "1 passed", "ok", os.fspath(cwd), 60.0, 0.1
+        )
+        try:
+            os.environ["AW_NO_DRIVER_RESTART"] = "1"
+            os.environ["PYTHONPATH"] = os.fspath(REPO_ROOT)
+            os.environ.pop("AW_EXECUTION_ROLE", None)
+            os.chdir(cwd)
+            sys.argv = [os.fspath(Path(driver.__file__).resolve()), *argv]
+            with (
+                support.inproc_pinned_cli(),
+                mock.patch.object(
+                    runner_shared,
+                    "start_suite_baseline",
+                    return_value=(
+                        None,
+                        runner_shared.suite_baseline_absent(
+                            "disabled in unit fixture", base_commit=""
+                        ),
+                    ),
+                ),
+                mock.patch.object(
+                    agy_runner,
+                    "run_suite_check",
+                    lambda *a, **k: passing_suite,
+                ),
+                contextlib.redirect_stdout(out),
+                contextlib.redirect_stderr(err),
+            ):
+                try:
+                    code: object = driver.main(list(argv))
+                except SystemExit as exc:
+                    code = exc.code
+                    if code is not None and not isinstance(code, int):
+                        err.write(f"{code}\n")
+        finally:
+            try:
+                os.chdir(old_cwd)
+            except Exception:
+                pass
+            os.environ.clear()
+            os.environ.update(old_env)
+            sys.argv = old_argv
+
+        if code is None:
+            returncode = 0
+        elif isinstance(code, int):
+            returncode = int(code)
+        else:
+            returncode = 1
+        return support.RunResult(
+            argv=list(argv),
+            returncode=returncode,
+            stdout=out.getvalue(),
+            stderr=err.getvalue(),
+        )
 
     def _write_fake_agy(self, root: Path, behavior: str = "normal") -> Path:
         from tests import support
@@ -667,11 +774,9 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
             repo = self._create_mock_repo(root)
             fake_agy = self._write_fake_agy(root)
 
-            # Start runagy
-            result = subprocess.run(
+            # Start runagy in-process through the re-export shim
+            result = self._run_driver_inproc(
                 [
-                    sys.executable,
-                    os.fspath(Path(driver.__file__).resolve()),
                     "start",
                     "a1b2c3",
                     "--repo",
@@ -680,9 +785,6 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
                     os.fspath(fake_agy),
                 ],
                 cwd=repo,
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
 
@@ -744,6 +846,7 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
                     os.fspath(fake_agy),
                 ],
                 cwd=repo,
+                env=self._subprocess_env(root),
                 text=True,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
@@ -756,10 +859,8 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
             root = Path(temp)
             repo = self._create_mock_repo(root)
 
-            result = subprocess.run(
+            result = self._run_driver_inproc(
                 [
-                    sys.executable,
-                    os.fspath(Path(driver.__file__).resolve()),
                     "start",
                     "a1b2c3",
                     "--repo",
@@ -767,9 +868,6 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
                     "--prepare-only",
                 ],
                 cwd=repo,
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("Run order (1 item(s)): 01 a1b2c3", result.stdout)
@@ -796,10 +894,8 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
             fake_agy = self._write_fake_agy(root)
 
             custom_id = "run-my-custom-2026"
-            result = subprocess.run(
+            result = self._run_driver_inproc(
                 [
-                    sys.executable,
-                    os.fspath(Path(driver.__file__).resolve()),
                     "start",
                     "a1b2c3",
                     "--repo",
@@ -810,9 +906,6 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
                     os.fspath(fake_agy),
                 ],
                 cwd=repo,
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             run_dir = repo / ".aw" / "records" / "runs" / custom_id
@@ -824,10 +917,8 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
             repo = self._create_mock_repo(root)
             fake_agy = self._write_fake_agy(root)
 
-            result = subprocess.run(
+            result = self._run_driver_inproc(
                 [
-                    sys.executable,
-                    os.fspath(Path(driver.__file__).resolve()),
                     "start",
                     "a1b2c3",
                     "--repo",
@@ -837,9 +928,6 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
                     "--no-verify",
                 ],
                 cwd=repo,
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
 
@@ -858,10 +946,8 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
             repo = self._create_mock_repo(root)
             fake_agy = self._write_fake_agy(root, behavior="verify_blocked")
 
-            result = subprocess.run(
+            result = self._run_driver_inproc(
                 [
-                    sys.executable,
-                    os.fspath(Path(driver.__file__).resolve()),
                     "start",
                     "a1b2c3",
                     "--repo",
@@ -870,9 +956,6 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
                     os.fspath(fake_agy),
                 ],
                 cwd=repo,
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
             )
             self.assertEqual(result.returncode, 1)
 
@@ -891,6 +974,7 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
             root = Path(temp)
             repo = self._create_mock_repo(root)
             stall_agy = self._write_fake_agy(root, behavior="stall")
+            sub_env = self._subprocess_env(root)
 
             # Start with 0.3s stall timeout so fake_agy (sleeping 2s) stalls; budget 0 exhausts immediately
             result = subprocess.run(
@@ -909,6 +993,7 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
                     "0",
                 ],
                 cwd=repo,
+                env=sub_env,
                 text=True,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
@@ -941,6 +1026,7 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
                     "10.0",
                 ],
                 cwd=repo,
+                env=sub_env,
                 text=True,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
@@ -958,10 +1044,8 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
             fake_agy = self._write_fake_agy(root)
 
             # Start run
-            result = subprocess.run(
+            result = self._run_driver_inproc(
                 [
-                    sys.executable,
-                    os.fspath(Path(driver.__file__).resolve()),
                     "start",
                     "a1b2c3",
                     "--repo",
@@ -970,9 +1054,6 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
                     os.fspath(fake_agy),
                 ],
                 cwd=repo,
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
 
@@ -983,29 +1064,22 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
             )
 
             # Test status command (text)
-            status_res = subprocess.run(
+            status_res = self._run_driver_inproc(
                 [
-                    sys.executable,
-                    os.fspath(Path(driver.__file__).resolve()),
                     "status",
                     run_id,
                     "--repo",
                     os.fspath(repo),
                 ],
                 cwd=repo,
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
             )
             self.assertEqual(status_res.returncode, 0)
             self.assertIn(run_id, status_res.stdout)
             self.assertIn("a1b2c3", status_res.stdout)
 
             # Test status command (json)
-            status_json_res = subprocess.run(
+            status_json_res = self._run_driver_inproc(
                 [
-                    sys.executable,
-                    os.fspath(Path(driver.__file__).resolve()),
                     "status",
                     run_id,
                     "--repo",
@@ -1013,9 +1087,6 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
                     "--json",
                 ],
                 cwd=repo,
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
             )
             self.assertEqual(status_json_res.returncode, 0)
             status_data = json.loads(status_json_res.stdout)
@@ -1023,19 +1094,14 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
             self.assertEqual(status_data["queue"][0]["id6"], "a1b2c3")
 
             # Test report command
-            report_res = subprocess.run(
+            report_res = self._run_driver_inproc(
                 [
-                    sys.executable,
-                    os.fspath(Path(driver.__file__).resolve()),
                     "report",
                     run_id,
                     "--repo",
                     os.fspath(repo),
                 ],
                 cwd=repo,
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
             )
             self.assertEqual(report_res.returncode, 0)
             self.assertIn("execution-report.md", report_res.stdout)
