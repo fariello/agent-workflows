@@ -1541,5 +1541,286 @@ class SuggestTriageAC5Tests(unittest.TestCase):
             self.assertEqual(self._snapshot_tree(), before)
 
 
+class NameInvalidRepairTests(unittest.TestCase):
+    """IPD 10dog-siw97: owner-verb repair of log-backed name-invalid research records."""
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
+        _init_git(self.root)
+        self.rroot = self.root / ".aw" / "records" / "research"
+        self.rroot.mkdir(parents=True, exist_ok=True)
+        cfg = self.root / ".aw" / "config" / "project.json"
+        cfg.parent.mkdir(parents=True, exist_ok=True)
+        cfg.write_text('{"metadata_schema": 2}\n', encoding="utf-8")
+
+    def _create_malformed_record(
+        self,
+        *,
+        id6: str,
+        filename: str,
+        set_id: str = "specflow",
+        order: int = 17,
+        model: str | None = "gemini38flashhigh",
+        kind: str = "assessment",
+        created_day: str = "2026-10-25",
+        title: str = "Section Comparison",
+    ) -> Path:
+        return RecordBuilder(self.root).materialize(
+            "research",
+            id6=id6,
+            destination=f"research/{filename}",
+            fields={
+                "created_day": created_day,
+                "set": set_id,
+                "order": order,
+                "topic": [set_id],
+                "model": model,
+                "research_kind": kind,
+                "status": "active",
+                "outcome": "none-yet",
+                "title": title,
+                "consumed_by": [],
+            },
+            body="\n# Body\nContent.\n",
+        )
+
+    def test_mv_preview_and_apply_repairs_log_backed_name_invalid_without_rewriting_quotes(
+        self,
+    ):
+        import json as _json
+        from agent_workflows import artifact_core as _core
+        from agent_workflows import cli as _cli
+
+        bad_name = (
+            "20261024-specflow-17-10goz-qoh90-spec-synthesis-section-comparison"
+            ".agy.gemini-3.8-flash-high.assessment.md"
+        )
+        good_name = (
+            "20261024-specflow-17-10goz-qoh90-spec-synthesis-section-comparison"
+            ".agy.gemini38flashhigh.assessment.md"
+        )
+        bad_path = self._create_malformed_record(id6="10goz-qoh90", filename=bad_name)
+        plan_path = RecordBuilder(self.root).plan(
+            id6="58xac-woj13",
+            title="Historical Diagnostic Quote",
+            when="2026-12-19",
+            set="awsynth",
+            order=1,
+            slug="quote",
+            status="executed",
+            disposition="executed",
+            body=f"\nDiagnostic quote of malformed filename: {bad_name}\n",
+        )
+        plan_before = plan_path.read_text(encoding="utf-8")
+
+        subprocess.run(["git", "add", "-A"], cwd=self.root, check=True)
+        subprocess.run(
+            ["git", "commit", "-q", "-m", "fixture: malformed research doc"],
+            cwd=self.root,
+            check=True,
+        )
+
+        # Precondition: check_drift reports name-invalid with nonzero exit code.
+        drift_before = I.check_drift(self.root, self.rroot)
+        self.assertTrue(any(d.rule == "name-invalid" for d in drift_before))
+        self.assertEqual(_core.drift_exit_code(drift_before), 1)
+
+        # Preview via CLI: exit 0, no mutation, skips reference rewrites on malformed source.
+        preview_buf = io.StringIO()
+        with patch("sys.stdout", preview_buf):
+            rc_preview = _cli.main(
+                [
+                    "research",
+                    "mv",
+                    "10goz-qoh90",
+                    "--ace",
+                    "agy",
+                    "--model",
+                    "gemini38flashhigh",
+                    "--dir",
+                    str(self.root),
+                ]
+            )
+        self.assertEqual(rc_preview, 0, preview_buf.getvalue())
+        self.assertIn(good_name, preview_buf.getvalue())
+        self.assertIn("skipped reference rewrites", preview_buf.getvalue())
+        self.assertNotIn("would rewrite", preview_buf.getvalue())
+        self.assertTrue(bad_path.exists())
+        self.assertFalse((self.rroot / good_name).exists())
+        self.assertEqual(plan_path.read_text(encoding="utf-8"), plan_before)
+
+        # Apply via CLI with --apply --no-commit.
+        apply_buf = io.StringIO()
+        with patch("sys.stdout", apply_buf):
+            rc_apply = _cli.main(
+                [
+                    "research",
+                    "mv",
+                    "10goz-qoh90",
+                    "--ace",
+                    "agy",
+                    "--model",
+                    "gemini38flashhigh",
+                    "--apply",
+                    "--no-commit",
+                    "--dir",
+                    str(self.root),
+                ]
+            )
+        self.assertEqual(rc_apply, 0, apply_buf.getvalue())
+        self.assertFalse(bad_path.exists())
+        good_path = self.rroot / good_name
+        self.assertTrue(good_path.is_file())
+
+        # Metadata log records rename and set(ace=agy) events.
+        log_path = self.root / ".aw" / "records" / "meta" / "10goz-qoh90.jsonl"
+        events = [
+            _json.loads(line)
+            for line in log_path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        rename_events = [e for e in events if e.get("op") == "rename"]
+        set_events = [
+            e
+            for e in events
+            if e.get("op") == "set" and e.get("fields", {}).get("ace") == "agy"
+        ]
+        self.assertEqual(len(rename_events), 1, events)
+        self.assertEqual(rename_events[0].get("path"), f"research/{good_name}")
+        self.assertEqual(len(set_events), 1, events)
+
+        # Historical executed plan quote must be completely untouched.
+        self.assertEqual(plan_path.read_text(encoding="utf-8"), plan_before)
+
+        # Drift check now exits 0 with zero name-invalid findings.
+        drift_after = I.check_drift(self.root, self.rroot)
+        self.assertFalse(any(d.rule == "name-invalid" for d in drift_after))
+        self.assertEqual(_core.drift_exit_code(drift_after), 0)
+
+    def test_mv_reconstructs_order_zero_and_validates_derived_date(self):
+        prompt_bad = self._create_malformed_record(
+            id6="prm000",
+            filename="20261024-specflow-00-prm000-brief.bad.extra.research-prompt.md",
+            order=0,
+            model=None,
+            kind="research-prompt",
+            title="Order Zero Brief",
+        )
+        plan, err = RF.plan_mv(self.rroot, "prm000", repo_root=self.root)
+        self.assertIsNone(err)
+        self.assertIsNotNone(plan)
+        assert plan is not None
+        self.assertEqual(plan.old_path.resolve(), prompt_bad.resolve())
+        self.assertEqual(
+            plan.new_path.name,
+            "20261024-specflow-00-prm000-brief.research-prompt.md",
+        )
+
+        # Missing leading YYYYMMDD- and invalid created_day refused unless --date overrides.
+        self._create_malformed_record(
+            id6="bad0dt",
+            filename="nodate-specflow-02-bad0dt-slug.bad.extra.notes.md",
+            order=2,
+            model=None,
+            kind="notes",
+            created_day="2026-13-45",
+            title="Bad Date Doc",
+        )
+        plan_bad, err_bad = RF.plan_mv(self.rroot, "bad0dt", repo_root=self.root)
+        self.assertIsNone(plan_bad)
+        self.assertIsNotNone(err_bad)
+
+        plan_fixed, err_fixed = RF.plan_mv(
+            self.rroot, "bad0dt", date="20261024", repo_root=self.root
+        )
+        self.assertIsNone(err_fixed)
+        self.assertIsNotNone(plan_fixed)
+        assert plan_fixed is not None
+        self.assertEqual(
+            plan_fixed.new_path.name,
+            "20261024-specflow-02-bad0dt-bad-date-doc.notes.md",
+        )
+
+    def test_mv_refuses_non_research_unindexed_forged_duplicate_and_non_mv_verbs(self):
+        # 1. Valid log-backed record + malformed log-backed record.
+        real_doc = _write_doc(
+            self.root,
+            set_id="alpha",
+            order=1,
+            id6="real01",
+            slug="orig",
+            status="active",
+            created="20261020",
+        )
+        malformed_doc = self._create_malformed_record(
+            id6="malf01",
+            filename="20261024-specflow-17-malf01-broken.agy.gemini-3.8-flash-high.assessment.md",
+        )
+
+        # 2. README.md at repo root and inside research root.
+        (self.root / "README.md").write_text("# Root README\n", encoding="utf-8")
+        (self.rroot / "README.md").write_text("# Research README\n", encoding="utf-8")
+        for target in ("README.md", "README"):
+            plan, err = RF.plan_mv(self.rroot, target, slug="x", repo_root=self.root)
+            self.assertIsNone(plan)
+            self.assertIsNotNone(err)
+
+        # 3. Unindexed malformed file under research_root (no meta/<id6>.jsonl).
+        unindexed = (
+            self.rroot / "20261024-specflow-09-unidx1-template.agy.bad.extra.notes.md"
+        )
+        unindexed.write_text(
+            "---\nid: unidx1\nstatus: active\n---\n# Unindexed template\n",
+            encoding="utf-8",
+        )
+        for sel in ("unidx1", unindexed.name, unindexed.stem):
+            plan, err = RF.plan_mv(self.rroot, sel, slug="fixed", repo_root=self.root)
+            self.assertIsNone(plan)
+            self.assertIsNotNone(err)
+
+        # 4. Forged duplicate file borrowing real_doc's front-matter id while log points to real_doc.
+        forged = (
+            self.rroot / "20261024-alpha-01-real01-forgedcopy.agy.bad.extra.notes.md"
+        )
+        forged.write_text(
+            "---\nid: real01\nstatus: active\n---\n# Forged duplicate\n",
+            encoding="utf-8",
+        )
+        for sel in (forged.name, forged.stem, "forgedcopy"):
+            plan, err = RF.plan_mv(self.rroot, sel, slug="hijack", repo_root=self.root)
+            self.assertIsNone(
+                plan, f"forged duplicate must be refused for selector {sel!r}"
+            )
+            self.assertIsNotNone(err)
+        self.assertTrue(real_doc.is_file())
+        self.assertTrue(forged.is_file())
+
+        # 5. Non-mv verbs (archive and promote) still refuse name-invalid records (allow_name_invalid=False).
+        arc_buf = io.StringIO()
+        with patch("sys.stdout", arc_buf):
+            rc_arc = A.run_archive(
+                argparse.Namespace(
+                    target="malf01", dir=str(self.root), keep=None, apply=True
+                )
+            )
+        self.assertEqual(rc_arc, 2, arc_buf.getvalue())
+        self.assertTrue(malformed_doc.is_file())
+
+        prom_buf = io.StringIO()
+        with patch("sys.stdout", prom_buf):
+            rc_prom = A.run_promote(
+                argparse.Namespace(
+                    id="malf01",
+                    to="reference",
+                    suggest=False,
+                    dir=str(self.root),
+                    apply=True,
+                )
+            )
+        self.assertEqual(rc_prom, 2, prom_buf.getvalue())
+        self.assertTrue(malformed_doc.is_file())
+
+
 if __name__ == "__main__":
     unittest.main()

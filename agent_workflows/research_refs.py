@@ -19,6 +19,7 @@ write, atomic writes, tracked ``git mv`` for moves.
 from __future__ import annotations
 
 import argparse
+import re
 from pathlib import Path
 from typing import Dict, List, NamedTuple, Optional, Tuple
 
@@ -184,6 +185,8 @@ def _find_by_id6(
     repo_root_or_research: Path,
     research_root_or_selector: Path | str,
     selector_opt: Optional[str] = None,
+    *,
+    allow_name_invalid: bool = False,
 ) -> Tuple[Optional[Path], Optional[str]]:
     from agent_workflows.research_archive import _resolve_one_research
 
@@ -197,7 +200,11 @@ def _find_by_id6(
         repo_root = _core.repo_root_of(research_root)
 
     return _resolve_one_research(
-        repo_root, research_root, selector, verb="rename/group"
+        repo_root,
+        research_root,
+        selector,
+        verb="rename/group",
+        allow_name_invalid=allow_name_invalid,
     )
 
 
@@ -255,6 +262,98 @@ def plan_set_assign(
     return plans, None
 
 
+def _reconstruct_name_from_meta(
+    repo_root: Path,
+    research_root: Path,
+    src: Path,
+    *,
+    explicit_date: Optional[str] = None,
+) -> Tuple[Optional[R.ResearchName], Optional[str]]:
+    """Reconstruct a base ``ResearchName`` from log-backed metadata when ``src.name`` fails ``parse_name``."""
+    from agent_workflows.research_archive import (
+        _log_backed_research_state,
+        _parse_valid_order,
+    )
+
+    st, st_err = _log_backed_research_state(repo_root, research_root, src)
+    if st is None:
+        return None, st_err or "record has no valid log-backed research metadata"
+
+    fields = st.fields or {}
+    st_id6 = st.id6
+    if not isinstance(st_id6, str) or not _core.is_valid_artifact_id(st_id6):
+        return None, f"file '{src.name}' has invalid id6 in metadata"
+
+    raw_set = fields.get("set")
+    base_set = R.kebab(raw_set) if isinstance(raw_set, str) else ""
+    if not base_set:
+        return None, f"file '{src.name}' is missing valid 'set' in metadata"
+
+    order_int = _parse_valid_order(fields.get("order"))
+    if order_int is None:
+        return None, f"file '{src.name}' is missing valid integer 'order' in metadata"
+    base_order = f"{order_int:02d}"
+
+    raw_kind = fields.get("research_kind")
+    if not isinstance(raw_kind, str) or not raw_kind.strip():
+        return None, f"file '{src.name}' is missing valid 'research_kind' in metadata"
+    kind_res = R.normalize_kind(raw_kind)
+    if not kind_res.ok:
+        return (
+            None,
+            f"file '{src.name}' has invalid 'research_kind' in metadata: {kind_res.message}",
+        )
+    base_kind = kind_res.value or raw_kind.strip().lower()
+
+    raw_model = fields.get("model")
+    base_model = (
+        raw_model.strip() if isinstance(raw_model, str) and raw_model.strip() else None
+    )
+    raw_ace = fields.get("ace")
+    base_ace = raw_ace.strip() if isinstance(raw_ace, str) and raw_ace.strip() else None
+
+    m_date = re.match(r"\A(\d{8})-", src.name)
+    if m_date:
+        derived_date = m_date.group(1)
+    else:
+        raw_created = (
+            st.created_day or fields.get("created_day") or fields.get("created") or ""
+        )
+        derived_date = str(raw_created).replace("-", "").strip()
+
+    if explicit_date is None:
+        if not derived_date:
+            return None, f"file '{src.name}' has no valid date in filename or metadata"
+        date_err = _rcmd._refuse_unsafe_date("aw rename research", derived_date)
+        if date_err:
+            return None, date_err
+
+    base_slug = ""
+    if derived_date:
+        prefix = f"{derived_date}-{base_set}-{base_order}-{st_id6}-"
+        if src.name.startswith(prefix):
+            tail = src.name[len(prefix) :]
+            raw_slug_part = tail.split(".", 1)[0]
+            base_slug = R.kebab(raw_slug_part)
+    if not base_slug:
+        raw_title = fields.get("title") or st.title or ""
+        base_slug = R.kebab(raw_title) if isinstance(raw_title, str) else ""
+
+    return (
+        R.ResearchName(
+            date=derived_date,
+            set_id=base_set,
+            order=base_order,
+            id6=st_id6,
+            slug=base_slug,
+            model=base_model,
+            kind=base_kind,
+            ace=base_ace,
+        ),
+        None,
+    )
+
+
 def plan_mv(
     research_root: Path,
     id6: str,
@@ -272,17 +371,21 @@ def plan_mv(
 
     if repo_root is None:
         repo_root = _core.repo_root_of(research_root)
-    src, err = _find_by_id6(repo_root, research_root, id6)
+    src, err = _find_by_id6(repo_root, research_root, id6, allow_name_invalid=True)
     if err:
         return None, err
     if src is None:
         return None, f"no research file has id6 '{id6}'"
     parsed, parse_err = R.parse_name(src.name)
     if parsed is None:
-        return (
-            None,
-            f"file '{src.name}' is not a conformant research document: {parse_err}",
+        parsed, recon_err = _reconstruct_name_from_meta(
+            repo_root, research_root, src, explicit_date=date
         )
+        if parsed is None:
+            return (
+                None,
+                f"file '{src.name}' is not a conformant research document: {recon_err or parse_err}",
+            )
     if date is not None:
         date_err = _rcmd._refuse_unsafe_date("aw rename research", date)
         if date_err:
@@ -319,21 +422,32 @@ def plan_mv(
             "(pass --model or target a doc that already has a model)",
         )
     new_slug = R.kebab(slug) if slug else parsed.slug
+    if not new_slug:
+        return None, f"file '{src.name}' has an empty slug; pass --slug"
     new_set = R.kebab(set_id) if set_id else parsed.set_id
     new_order = f"{order:02d}" if order is not None else parsed.order
     new_date = date if date else parsed.date
-    new_name = R.format_name(
-        R.ResearchName(
-            date=new_date,
-            set_id=new_set,
-            order=new_order,
-            id6=parsed.id6,
-            slug=new_slug,
-            model=new_model,
-            kind=new_kind,
-            ace=new_ace,
+    try:
+        new_name = R.format_name(
+            R.ResearchName(
+                date=new_date,
+                set_id=new_set,
+                order=new_order,
+                id6=parsed.id6,
+                slug=new_slug,
+                model=new_model,
+                kind=new_kind,
+                ace=new_ace,
+            )
         )
-    )
+    except ValueError as exc:
+        return None, str(exc)
+    re_parsed, re_parse_err = R.parse_name(new_name, repo_root=repo_root)
+    if re_parsed is None:
+        return (
+            None,
+            f"planned destination '{new_name}' is not a conformant research document: {re_parse_err}",
+        )
     return RenamePlan(src, src.parent / new_name), None
 
 
@@ -453,9 +567,20 @@ def _apply_renames(
             print(f"error: {collision_err}")
         return None
 
-    renames = {
-        p.old_path.name: p.new_path.name for p in plans if p.old_path != p.new_path
-    }
+    renames: Dict[str, str] = {}
+    malformed_skip_notes: List[str] = []
+    for p in plans:
+        if p.old_path == p.new_path:
+            continue
+        old_parsed, _old_err = R.parse_name(p.old_path.name, repo_root=repo_root)
+        if old_parsed is None:
+            malformed_skip_notes.append(
+                f"note: skipped reference rewrites for malformed source filename "
+                f"'{p.old_path.name}' because it is not a valid research citation "
+                f"and occurrences in historical records are diagnostic quotes"
+            )
+            continue
+        renames[p.old_path.name] = p.new_path.name
     ref_edits, warnings = (
         plan_reference_rewrites_with_warnings(repo_root, renames)
         if renames
@@ -465,7 +590,7 @@ def _apply_renames(
     ref_edits, _in_flight_notes = _refs.filter_in_flight_plan_edits(
         repo_root, ref_edits
     )
-    warnings = list(warnings) + _in_flight_notes
+    warnings = list(warnings) + _in_flight_notes + malformed_skip_notes
     notes_list: List[str] = list(notes)
 
     def _rel(path: Path) -> str:

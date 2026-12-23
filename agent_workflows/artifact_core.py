@@ -1601,6 +1601,10 @@ class Dangler(NamedTuple):
     context: str
 
 
+_FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+_FENCE_CLOSE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
+
+
 def find_dangling_citations_counted(
     repo_root: Path,
     *,
@@ -1616,8 +1620,10 @@ def find_dangling_citations_counted(
     ``cite_matcher`` (a function ``str -> [id6, ...]`` that extracts only real citations, not bare
     words). ``exclude_root`` (optional) skips files under an area's own tree (e.g. do not scan
     research files for their own ids as citations). ``files_examined`` counts each scanned file
-    that was not skipped by ``exclude_root`` and was successfully read (70poz-fay53/80cuy-qiv10). Pure and
-    deterministic.
+    that was not skipped by ``exclude_root`` and was successfully read (70poz-fay53/80cuy-qiv10).
+    Skips Markdown fenced code blocks labeled ``example-ids`` (CommonMark Section 4.5, spec
+    ``37jip-mej96`` ``OQ-17``) while preserving 1-based line numbers and scanning ordinary fenced
+    blocks normally. Pure and deterministic.
     """
 
     danglers: List[Dangler] = []
@@ -1634,7 +1640,38 @@ def find_dangling_citations_counted(
         except (OSError, UnicodeDecodeError):
             continue
         files_examined += 1
+        fence_char: Optional[str] = None
+        fence_len = 0
+        skip_block = False
         for i, line in enumerate(text.splitlines(), start=1):
+            if fence_char is not None:
+                m_close = _FENCE_CLOSE_RE.match(line)
+                if (
+                    m_close is not None
+                    and m_close.group(1)[0] == fence_char
+                    and len(m_close.group(1)) >= fence_len
+                ):
+                    fence_char = None
+                    fence_len = 0
+                    skip_block = False
+                    continue
+                if skip_block:
+                    continue
+            else:
+                m_open = _FENCE_OPEN_RE.match(line)
+                if m_open is not None:
+                    marker = m_open.group(1)
+                    info = m_open.group(2)
+                    if not (marker[0] == "`" and "`" in info):
+                        fence_char = marker[0]
+                        fence_len = len(marker)
+                        info_tokens = info.strip().split()
+                        skip_block = (
+                            bool(info_tokens)
+                            and info_tokens[0].lower() == "example-ids"
+                        )
+                        if skip_block:
+                            continue
             for tok in cite_matcher(line):
                 if tok not in current_ids:
                     danglers.append(Dangler(f, i, tok, line.strip()[:120]))

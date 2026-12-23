@@ -69,21 +69,63 @@ EXAMPLE_ID6S: FrozenSet[str] = frozenset(
 )
 
 
+# Non-research record tree names and disposition buckets that disqualify a path-prefixed
+# filename token from being treated as a research citation (e.g. `.aw/records/roadmaps/...roadmap.md`).
+_NON_RESEARCH_RECORD_DIRS: FrozenSet[str] = frozenset(
+    (
+        "roadmaps",
+        "plans",
+        "specs",
+        "backlog",
+        "prompts",
+        "reviews",
+        "releases",
+        "walkthroughs",
+        "pending",
+        "executed",
+        "superseded",
+        "not-executed",
+        "reusable",
+        "open",
+        "done",
+        "graduated",
+        "draft",
+        "to-review",
+        "reviewed",
+        "approved",
+        "implementing",
+        "implemented",
+    )
+)
+_PATH_PREFIX_DELIMS: FrozenSet[str] = frozenset(" \t\r\n`()\"'[]<>,;:=")
+
+
 def iter_id6_citations(text: str) -> List[str]:
     """Return every research-id CITATION in ``text`` (``RSCH-<id6>`` or a valid research-name ref).
 
     Unlike ``iter_id6_in_text`` this does NOT match bare 6-letter words, and a filename token counts
     only if it PARSES as a valid new-grammar research name (so old-style pre-migration names and
-    prose do not produce false positives). Known illustrative example tokens (``EXAMPLE_ID6S``) are
-    excluded so documentation/IPD examples are not mistaken for citations.
+    prose do not produce false positives). Filename tokens preceded by a path pointing into a
+    non-research record tree (such as ``roadmaps/`` or ``plans/executed/``) are skipped. Known
+    illustrative example tokens (``EXAMPLE_ID6S``) are excluded so documentation/IPD examples are
+    not mistaken for citations.
     """
 
     if "RSCH-" not in text and not _RESEARCH_KIND_IN_TEXT_RE.search(text):
         return []
 
     out = list(_CITE_RSCH_RE.findall(text))
-    for token in _CITE_FILENAME_TOKEN_RE.findall(text):
-        parsed, _err = parse_name(token)
+    for match in _CITE_FILENAME_TOKEN_RE.finditer(text):
+        start = match.start()
+        idx = start
+        while idx > 0 and text[idx - 1] not in _PATH_PREFIX_DELIMS:
+            idx -= 1
+        prefix = text[idx:start].replace("\\", "/")
+        if prefix.endswith("/"):
+            segments = [seg for seg in prefix.split("/") if seg]
+            if any(seg in _NON_RESEARCH_RECORD_DIRS for seg in segments):
+                continue
+        parsed, _err = parse_name(match.group(0))
         if parsed is not None:
             out.append(parsed.id6)
     return [tok for tok in out if tok not in EXAMPLE_ID6S]

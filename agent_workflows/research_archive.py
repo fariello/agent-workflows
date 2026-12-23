@@ -89,12 +89,100 @@ def _all_docs(
     return out
 
 
+def _parse_valid_order(order_val: object) -> Optional[int]:
+    """Return integer order in [0, 999] when valid, else None (rejects booleans and floats)."""
+    if order_val is None or isinstance(order_val, bool):
+        return None
+    if isinstance(order_val, int):
+        order_int = order_val
+    elif isinstance(order_val, str) and order_val.strip().isdigit():
+        order_int = int(order_val.strip())
+    else:
+        return None
+    return order_int if 0 <= order_int <= 999 else None
+
+
+def _log_backed_research_state(
+    repo_root: Path,
+    research_root: Path,
+    path: Path,
+) -> Tuple[Optional[artifact_meta.State], Optional[str]]:
+    """Return validated log-backed ``artifact_meta.State`` for ``path`` inside ``research_root``.
+
+    Accepts only regular non-README, non-companion files inside ``research_root`` backed by a
+    metadata log under ``<records_root>/meta/<id6>.jsonl`` whose state has ``type == 'research'``,
+    valid non-empty ``id6``, ``set``, ``research_kind``, integer ``order`` in ``0..999``, and a
+    stored ``path`` resolving via ``artifact_meta.source_path`` to ``path.resolve()``.
+    """
+    if not path.is_file() or path.name == "README.md":
+        return None, "not a research record file"
+    if R.companion_owner_stem(path, research_root) is not None:
+        return None, "companion file is not a research record"
+    rroot_resolved = research_root.resolve()
+    p_resolved = path.resolve()
+    try:
+        p_resolved.relative_to(rroot_resolved)
+    except ValueError:
+        return None, "path lies outside research root"
+    if p_resolved == rroot_resolved:
+        return None, "path resolves to research root"
+
+    try:
+        meta_id6 = artifact_meta.file_id6(path)
+    except (ValueError, OSError) as exc:
+        return None, str(exc)
+
+    meta_ctx, records_root, scan_repo = RI._meta_context_for_research_root(
+        research_root, repo_root=repo_root
+    )
+    log_path = records_root / "meta" / f"{meta_id6}.jsonl"
+    if not log_path.is_file():
+        return None, f"no metadata log for '{meta_id6}'"
+
+    try:
+        with artifact_meta.scan_once(), artifact_meta.ephemeral_if_uninitialized():
+            st = artifact_meta.read(meta_id6, project_context=meta_ctx)
+    except Exception as exc:
+        return None, str(exc)
+
+    if st.type != "research":
+        return None, f"artifact '{meta_id6}' has type '{st.type}', expected 'research'"
+    if not isinstance(st.id6, str) or not _core.is_valid_artifact_id(st.id6):
+        return None, f"artifact '{meta_id6}' has invalid id6"
+    if not st.path:
+        return None, f"artifact '{meta_id6}' has no stored path"
+    try:
+        stored_resolved = artifact_meta.source_path(
+            st.path, records_root, scan_repo or repo_root
+        ).resolve()
+    except (ValueError, OSError) as exc:
+        return None, str(exc)
+    if stored_resolved != p_resolved:
+        return (
+            None,
+            f"metadata log for '{meta_id6}' points to '{st.path}', not '{path.name}'",
+        )
+
+    fields = st.fields or {}
+    set_val = fields.get("set")
+    if not isinstance(set_val, str) or not R.kebab(set_val):
+        return None, f"artifact '{meta_id6}' is missing valid 'set' metadata"
+    kind_val = fields.get("research_kind")
+    if not isinstance(kind_val, str) or not kind_val.strip():
+        return None, f"artifact '{meta_id6}' is missing valid 'research_kind' metadata"
+    if _parse_valid_order(fields.get("order")) is None:
+        return None, f"artifact '{meta_id6}' is missing valid integer 'order' metadata"
+
+    return st, None
+
+
 def _resolve_research_for_mutation(
     repo_root: Path,
     research_root: Path,
     selector: str,
     *,
     force: bool = False,
+    allow_name_invalid: bool = False,
 ) -> Tuple[List[Path], Optional[str]]:
     """One confined research resolver denying MATCH_PATH and confining to research_root (IPD 27ger-tiy64 E-04)."""
     from agent_workflows import selectors
@@ -110,6 +198,7 @@ def _resolve_research_for_mutation(
         return list(paths), err
 
     # Confinement: DROP any resolved path not under research_root and any whose R.parse_name(p.name) does not parse
+    # (unless allow_name_invalid=True and the file has a validated log-backed research state pointing to p).
     confined: List[Path] = []
     rroot_resolved = research_root.resolve()
     for p in paths:
@@ -119,7 +208,11 @@ def _resolve_research_for_mutation(
             continue
         parsed, _ = R.parse_name(p.name)
         if parsed is None:
-            continue
+            if not allow_name_invalid:
+                continue
+            st, _st_err = _log_backed_research_state(repo_root, research_root, p)
+            if st is None:
+                continue
         confined.append(p)
 
     if paths and not confined:
@@ -136,10 +229,15 @@ def _resolve_one_research(
     selector: str,
     *,
     verb: str = "rename/group",
+    allow_name_invalid: bool = False,
 ) -> Tuple[Optional[Path], Optional[str]]:
     """Resolve exactly one research document for a mutating verb, or return an error (IPD 27ger-tiy64 E-04)."""
     paths, err = _resolve_research_for_mutation(
-        repo_root, research_root, selector, force=False
+        repo_root,
+        research_root,
+        selector,
+        force=False,
+        allow_name_invalid=allow_name_invalid,
     )
     if err is not None:
         return None, err

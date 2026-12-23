@@ -1556,5 +1556,120 @@ class ExecutedCiterMapAndConsumerIdsTests(unittest.TestCase):
         self.assertEqual(I.executed_consumer_ids(root, candidate_ids=[]), set())
 
 
+class CitationFalsePositiveTests(unittest.TestCase):
+    """IPD 10dog-siw97: example-ids fence skipping and non-research record prefix exclusion."""
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.rroot = self.root / _RECORDS_RESEARCH
+        _write(
+            self.root,
+            set_id="alpha",
+            order=0,
+            id6="aaaaaa",
+            slug="a",
+            status="todo",
+            created="20260701",
+        )
+
+    def test_example_ids_fences_skipped_ordinary_fences_and_inline_spans_retained_with_line_numbers(
+        self,
+    ):
+        # Line numbers are 1-based and exact:
+        lines = [
+            "# Spec with example-ids fences",  # 1
+            "Real citation before fence: RSCH-real01",  # 2
+            "```example-ids",  # 3
+            "  20261102-cachelyr-01-b3xq8n-cache-layer.opencode.opus55high.source-draft.md",  # 4
+            "  RSCH-fict01",  # 5
+            "```",  # 6
+            "Real citation between fences: RSCH-real02",  # 7
+            "~~~EXAMPLE-IDS",  # 8
+            "```",  # 9 (backtick fence inside tilde block must not close it)
+            "  20261105-retrypol-00-q3rw8e-retry-policy-brief.research-prompt.md",  # 10
+            "  RSCH-fict02",  # 11
+            "~~~",  # 12
+            "```example-ids` inline code span must not open a fence: RSCH-inln01",  # 13
+            "Real citation after inline span: RSCH-after1",  # 14
+            "```text",  # 15 (ordinary fence stays scanned)
+            "~~~example-ids",  # 16 (inner fence inside ordinary fence must not toggle skip)
+            "Ordinary fenced citation: RSCH-ord001",  # 17
+            "```",  # 18
+            "Real citation after ordinary fence: RSCH-after2",  # 19
+        ]
+        spec_path = self.root / "DECISIONS.md"
+        spec_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+        danglers, examined = _core.find_dangling_citations_counted(
+            self.root,
+            current_ids={"aaaaaa"},
+            cite_matcher=R.iter_id6_citations,
+            exclude_root=self.rroot,
+        )
+        self.assertEqual(examined, 1)
+        observed = [(d.id6, d.line) for d in danglers]
+        expected = [
+            ("real01", 2),
+            ("real02", 7),
+            ("inln01", 13),
+            ("after1", 14),
+            ("ord001", 17),
+            ("after2", 19),
+        ]
+        self.assertEqual(observed, expected)
+
+        drift = I.check_drift(self.root, self.rroot)
+        dangling_drift = [d for d in drift if d.rule == "dangling-citation"]
+        self.assertEqual(
+            [(d.detail, d.location.rsplit(":", 1)[1]) for d in dangling_drift],
+            [(f"id6 {cid}", str(lineno)) for cid, lineno in expected],
+        )
+
+    def test_iter_id6_citations_skips_non_research_record_prefixes_and_keeps_research_and_bare(
+        self,
+    ):
+        id6 = "rmap01"
+        id10 = "12fuk-yit98"
+        skipped_samples = [
+            f".aw/records/roadmaps/20260712-demo-01-{id6}-plan.roadmap.md",
+            f".aw/records/roadmaps/202607/20260712-demo-01-{id6}-plan.roadmap.md",
+            f"roadmaps/20260712-demo-01-{id10}-plan.roadmap.md",
+            f"See `.aw/records/roadmaps/202607/20260712-demo-01-{id10}-plan.roadmap.md`.",
+            f"Link [roadmap](.aw/records/roadmaps/20260712-demo-01-{id6}-plan.roadmap.md)",
+            f"Windows .aw\\records\\roadmaps\\202607\\20260712-demo-01-{id6}-plan.roadmap.md",
+            f".aw/records/plans/executed/20260712-demo-01-{id6}-plan.roadmap.md",
+            f".aw/records/specs/implementing/20260712-demo-01-{id6}-plan.roadmap.md",
+            f".aw/records/backlog/done/20260712-demo-01-{id10}-plan.roadmap.md",
+            f"pending/20260712-demo-01-{id6}-plan.roadmap.md",
+        ]
+        for sample in skipped_samples:
+            self.assertEqual(
+                R.iter_id6_citations(sample),
+                [],
+                f"non-research record path should be skipped: {sample}",
+            )
+
+        retained_samples = [
+            (f"20260712-demo-01-{id6}-plan.roadmap.md", [id6]),
+            (f"20260712-demo-01-{id10}-plan.roadmap.md", [id10]),
+            (f".aw/records/research/20260712-demo-01-{id6}-plan.roadmap.md", [id6]),
+            (
+                f".aw/records/research/reference/202607/20260712-demo-01-{id6}-plan.roadmap.md",
+                [id6],
+            ),
+            (
+                f".aw/records/research/archive/202607/20260712-demo-01-{id10}-plan.roadmap.md",
+                [id10],
+            ),
+        ]
+        for sample, expected_ids in retained_samples:
+            self.assertEqual(
+                R.iter_id6_citations(sample),
+                expected_ids,
+                f"research or bare filename should be extracted: {sample}",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
