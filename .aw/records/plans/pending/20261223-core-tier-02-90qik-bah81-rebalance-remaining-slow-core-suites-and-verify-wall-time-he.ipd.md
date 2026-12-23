@@ -1,6 +1,6 @@
 ---
 id: 90qik-bah81
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/90qik-bah81.jsonl; use `aw show 90qik-bah81`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Rebalance remaining slow core suites and verify wall-time headroom gates

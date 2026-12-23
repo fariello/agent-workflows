@@ -1,6 +1,6 @@
 ---
 id: 10dog-siw97
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/10dog-siw97.jsonl; use `aw show 10dog-siw97`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Repair research record 10goz-qoh90 and eliminate false-positive research citation drift

@@ -1,6 +1,6 @@
 ---
 id: 31pup-tad57
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/31pup-tad57.jsonl; use `aw show 31pup-tad57`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Optimize and rebalance Kiro review-continuity and heavy synth core suites

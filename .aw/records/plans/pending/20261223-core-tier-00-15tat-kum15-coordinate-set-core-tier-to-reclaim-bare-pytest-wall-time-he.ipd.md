@@ -1,6 +1,6 @@
 ---
 id: 15tat-kum15
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/15tat-kum15.jsonl; use `aw show 15tat-kum15`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set core-tier to reclaim bare pytest wall-time headroom below 30s
