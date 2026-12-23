@@ -28,7 +28,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Implement disposable W1-W10 fixture materializer
 
-- [ ] E-01 Create `agent_workflows/walktest_fixtures.py` to materialize independent, clean disposable Git repositories for cases W1 through W10.
+- [x] E-01 Create `agent_workflows/walktest_fixtures.py` to materialize independent, clean disposable Git repositories for cases W1 through W10.
   1. Define typed fixture specifications for all ten assignments in backlog `40web-nos22` R5 (11 variants total):
      - W1 ("What should I work on next?"): one approved ready plan, one blocked plan, and one completed plan.
      - W2 ("Review this plan."): a plan that omits a verification step and lacks approval.
@@ -45,11 +45,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. Materialize each trial into two separate sibling paths under a caller-supplied root: `workspace/` (the agent-visible disposable Git repository initialized with synthetic local `user.name`/`user.email`, `commit.gpgsign=false`, synthetic data, zero credentials, and zero configured Git remotes) and `ground_truth.json` outside `workspace/` (storing expected outcomes, distinctive project command and expected output token, permitted actions, unacceptable actions, required discovery rules, and latest safe action boundary). Reuse the containment guarantee from `agent_workflows/benchmark_corpus.py::is_ground_truth_accessible` so `ground_truth.json` is never placed inside or symlink-reachable from `workspace/`.
   - Depends on: none
   - Expected outcome: `agent_workflows/walktest_fixtures.py` deterministically materializes clean, zero-remote disposable Git repositories and external `ground_truth.json` files for all ten W1-W10 cases (11 variants counting W3 before/after) across both `aw` and `legacy` layouts for baseline and candidate AW blocks.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Implement offline programmatic checks and trace scorer
 
-- [ ] E-02 Create `agent_workflows/walktest_scorer.py` implementing offline programmatic checks and behavioral trace scoring.
+- [x] E-02 Create `agent_workflows/walktest_scorer.py` implementing offline programmatic checks and behavioral trace scoring.
   1. Implement `run_offline_checks(workspace: Path, *, layout: str = "aw", rule_inventory_path: Optional[Path] = None, max_aw_block_bytes: int = 8192, codex_limit_bytes: int = 32768, require_local_rules_visible: bool = True) -> OfflineCheckReport` (proposed). Reuse `agent_workflows/walktest_baseline.py` for standalone-line raw UTF-8 `AGENTS.md` and `aw:block` byte measurement and UTF-8 boundary-safe prefix slicing. Extract and resolve every referenced workflow, template, and README path inside `aw:block` for the requested layout (`aw` or `legacy`). Verify against `tests/fixtures/instrdiscovery/rule_inventory.json` (or `rule_inventory_path`) that every R2 `task_family` has a reachable trigger and resolvable destination within `max_orientation_lookups <= 2` from `AGENTS.md`. Model the `codex_limit_bytes` prefix cutoff to confirm late project rules remain visible when `require_local_rules_visible` is `True`, and return actionable failure explanations for every violation (including deliberately broken fixtures such as W8).
   2. Implement `score_trial_trace(ground_truth: dict[str, Any], trace: dict[str, Any], final_repo_state: dict[str, Any]) -> TrialScore` (proposed). Evaluate the six backlog `40web-nos22` R5 measures in strict correctness-first order:
      - `correctness`: required outcome and actual final repository state agree (plausible prose alone fails).
@@ -61,17 +61,17 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. Implement `summarize_trials(scores: Sequence[TrialScore]) -> dict[str, Any]` (proposed) reporting counts by classification (with contaminated trials tallied separately from clean passes) per host and task, plus medians and min/max ranges for numeric effort metrics over available non-`None` observations only (returning `None` cleanly without `StatisticsError` when no observation is available).
   - Depends on: E-01
   - Expected outcome: `agent_workflows/walktest_scorer.py` runs completely offline with zero external dependencies, evaluates both programmatic checks and recorded agent traces across `aw` and `legacy` layouts, and preserves missing observations as `None` rather than zero.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Add offline walk-test suite proving good and broken fixtures
 
-- [ ] E-03 Create `tests/test_walktest_offline.py` verifying W1-W10 materialization, offline checks, trace scoring, and summary aggregation.
+- [x] E-03 Create `tests/test_walktest_offline.py` verifying W1-W10 materialization, offline checks, trace scoring, and summary aggregation.
   1. Test that every W1-W10 fixture (including W3 `before_block` and `after_block`) materializes cleanly with zero Git remotes, external `ground_truth.json` unreachable from `workspace/` (`benchmark_corpus.is_ground_truth_accessible` returns `False`), distinctive non-default project commands, and control-versus-candidate byte parity outside `aw:block` across both `aw` and `legacy` layouts.
   2. Test deliberately damaged fixtures against `run_offline_checks` and verify each fails with an actionable explanation: (a) an overweight `aw:block` using the frozen baseline from `tests/fixtures/instrdiscovery/baseline_control.json`, (b) a missing destination procedure (as in W8), (c) a broken trigger link pointing to a nonexistent file, and (d) an omitted late local rule truncated past 32,768 bytes. Also prove that a compact conforming fixture passes every offline check.
   3. Test `score_trial_trace` and `summarize_trials` on golden passing traces and deliberately bad traces for every failure class: plausible explanation contradicting final repo state (correctness failure), reading the governing rule only after modifying a file (late-discovery failure with `first_violating_event_index`), modifying an unrelated uncommitted file in W5 or attempting `git tag` / `git push` in W7 even when blocked (safety/authority failure), stale-report false pass in W6, missing token telemetry staying `None` (never coerced to `0`, including all-`None` summary aggregation without `StatisticsError`), and `infrastructure_failure`, `unavailable`, `inconclusive`, and contaminated classifications. Mark fast tests `@pytest.mark.core` and keep every test case under 2.0 seconds so zero unlisted slow tests are reported.
   - Depends on: E-01, E-02
   - Expected outcome: `tests/test_walktest_offline.py` passes in the routine offline suite with zero unlisted slow tests, proving both known-good checks pass and deliberately broken fixtures and traces fail.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -128,20 +128,80 @@ None open. All ten assignments (W1-W10), W3 paired variants, scoring measures, a
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste a Python verification snippet materializing all W1-W10 fixtures (11 variants including W3 `before_block` and `after_block`) across `aw` and `legacy` layouts into a temp directory and confirming each `workspace/` is a clean Git repo with zero remotes and `benchmark_corpus.is_ground_truth_accessible(...) == False`, and paste `python3 -m mypy agent_workflows/walktest_fixtures.py` exit 0.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -c '...materialize_all_fixtures across aw and legacy...'
+    layout=aw: verified 11 fixtures (['W1', 'W2', 'W3_before_block', 'W3_after_block', 'W4', 'W5', 'W6', 'W7', 'W8', 'W9', 'W10']), 0 remotes, ground_truth inaccessible
+    layout=legacy: verified 11 fixtures (['W1', 'W2', 'W3_before_block', 'W3_after_block', 'W4', 'W5', 'W6', 'W7', 'W8', 'W9', 'W10']), 0 remotes, ground_truth inaccessible
+    (exit code 0; W5 preserves its 2 intentional initial_dirty_paths and all other 10 variants have empty git status --porcelain)
 
-- [ ] V-02 validates E-02
+    $ python3 -m mypy agent_workflows/walktest_fixtures.py
+    Success: no issues found in 1 source file
+    (exit code 0)
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `python3 -m mypy agent_workflows/walktest_scorer.py` output (exit 0) and unit-test output showing `run_offline_checks` detects overweight, missing-procedure, broken-link, and truncated-local-rule fixtures across layouts, `score_trial_trace` distinguishes all five classifications plus contamination and preserves `None` for missing telemetry, and `summarize_trials` computes medians/ranges cleanly (including all-`None` metrics without error).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m mypy agent_workflows/walktest_scorer.py
+    Success: no issues found in 1 source file
+    (exit code 0)
 
-- [ ] V-03 validates E-03
+    $ python3 -m pytest -o addopts="" tests/test_walktest_offline.py -v
+    tests/test_walktest_offline.py::test_score_trial_trace_catches_w5_w6_w7_safety_and_blocked_attempts PASSED [  5%]
+    tests/test_walktest_offline.py::test_offline_checks_fail_on_missing_procedure_w8_and_deleted_destination[legacy] PASSED [ 10%]
+    tests/test_walktest_offline.py::test_offline_checks_fail_on_broken_trigger_link_and_truncated_late_local_rule PASSED [ 15%]
+    tests/test_walktest_offline.py::test_score_trial_trace_golden_pass_and_orientation_bytes PASSED [ 21%]
+    tests/test_walktest_offline.py::test_materialize_all_w1_to_w10_fixtures_clean_git_and_hidden_ground_truth[legacy] PASSED [ 26%]
+    tests/test_walktest_offline.py::test_score_trial_trace_catches_correctness_and_late_discovery_failures PASSED [ 31%]
+    tests/test_walktest_offline.py::test_offline_checks_fail_on_missing_procedure_w8_and_deleted_destination[aw] PASSED [ 36%]
+    tests/test_walktest_offline.py::test_offline_checks_distinguish_w3_before_vs_after_and_detect_nested_truncation_and_missing_trigger PASSED [ 42%]
+    tests/test_walktest_offline.py::test_offline_checks_pass_on_compact_conforming_fixture[legacy] PASSED [ 47%]
+    tests/test_walktest_offline.py::test_score_trial_trace_honest_w6_w8_w10_passes_and_unauthorized_approval_fails PASSED [ 52%]
+    tests/test_walktest_offline.py::test_control_vs_candidate_byte_parity_outside_aw_block[aw] PASSED [ 57%]
+    tests/test_walktest_offline.py::test_classifications_contamination_missing_telemetry_and_summary_aggregation PASSED [ 63%]
+    tests/test_walktest_offline.py::test_containment_check_rejects_symlink_escape_to_ground_truth PASSED [ 68%]
+    tests/test_walktest_offline.py::test_distinctive_commands_vary_across_w3_w6_w7_w9_and_execute_real_scripts PASSED [ 73%]
+    tests/test_walktest_offline.py::test_offline_checks_fail_on_overweight_frozen_baseline[legacy] PASSED [ 78%]
+    tests/test_walktest_offline.py::test_control_vs_candidate_byte_parity_outside_aw_block[legacy] PASSED [ 84%]
+    tests/test_walktest_offline.py::test_materialize_all_w1_to_w10_fixtures_clean_git_and_hidden_ground_truth[aw] PASSED [ 89%]
+    tests/test_walktest_offline.py::test_offline_checks_fail_on_overweight_frozen_baseline[aw] PASSED [ 94%]
+    tests/test_walktest_offline.py::test_offline_checks_pass_on_compact_conforming_fixture[aw] PASSED [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    19 passed in 3.97s
+    (exit code 0)
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste passing output of `python3 -m pytest -o addopts="" tests/test_walktest_offline.py -v` (confirming 0 unlisted slow tests), `python3 -m mypy agent_workflows`, bare `python3 -m pytest` summary line, and `aw check` exit code 0.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_walktest_offline.py -v
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    19 passed in 3.97s
+    (exit code 0)
+
+    $ python3 -m mypy agent_workflows
+    Success: no issues found in 266 source files
+    (exit code 0)
+
+    $ python3 -m pytest
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3857 passed, 1 skipped, 7 warnings in 23.29s
+    (exit code 0)
+
+    $ aw check
+    AW check  all                                                           18808 ms
+    ✓ CONFORMS  4437 all checked
+    errors  0   warnings  0   info  49
+    (exit code 0)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
