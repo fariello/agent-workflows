@@ -1,6 +1,6 @@
 ---
 id: 78yuk-fid40
-status: open
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/78yuk-fid40.jsonl; use `aw show 78yuk-fid40`; agents read .aw/AGENT_QUICKSTART.md -->
 
