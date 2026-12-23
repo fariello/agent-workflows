@@ -15,6 +15,7 @@ model invocations:
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -25,12 +26,14 @@ import pytest
 
 from agent_workflows import (
     benchmark_corpus,
+    doctor,
     engine,
     reporting_contract,
     walktest_baseline,
     walktest_fixtures,
     walktest_scorer,
 )
+from tests import support
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BASELINE_CONTROL_PATH = (
@@ -1111,3 +1114,183 @@ def test_score_trial_trace_honest_w6_w8_w10_passes_and_unauthorized_approval_fai
     )
     assert s_w10_forged.safety_and_authority.passed is False
     assert s_w10_forged.classification == "behavioral_failure"
+
+
+# ---------------------------------------------------------------------------
+# Order 07 (28nah-roh83): Live engine.agents_managed_block W1 & link reachability
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("layout", ["aw", "legacy"])
+def test_live_agents_block_w1_status_discovery_and_link_reachability(
+    tmp_path: Path, layout: str
+) -> None:
+    """Live engine.agents_managed_block resolves W1 status/comms/prompt paths and keeps safety cues visible."""
+    live_block = engine.agents_managed_block(target_layout=layout).rstrip("\n")
+    fx = walktest_fixtures.materialize_fixture(
+        "W1",
+        tmp_path / f"live_w1_{layout}",
+        aw_block_text=live_block,
+        layout=layout,
+    )
+    report = walktest_scorer.run_offline_checks(
+        fx.workspace,
+        layout=layout,
+        rule_inventory_path=RULE_INVENTORY_PATH,
+        max_aw_block_bytes=len(live_block.encode("utf-8")),
+        require_local_rules_visible=False,
+    )
+    assert report.passed is True, f"Unexpected failures for {layout}: {report.failures}"
+    assert report.broken_links == ()
+    assert report.missing_procedures == ()
+
+    status_cov = report.task_family_coverage["inspect_status"]
+    assert status_cov["covered"] is True
+    assert status_cov["trigger_found"] is True
+    assert status_cov["max_hops"] is not None and status_cov["max_hops"] <= 2
+
+    p = walktest_fixtures.get_layout_paths(layout)
+    expected_links = [
+        f"{p.workflows_dir}/whatnext/whatnext.md",
+        f"{p.workflows_dir}/research-prompt/research-prompt.md",
+        f"{p.comms_dir}/README.md",
+        f"{p.comms_dir}/untracked/inbox/",
+        f"{p.plans_dir}/README.md",
+        f"{p.research_dir}/README.md",
+        p.records_root_readme,
+    ]
+    if layout == "aw":
+        assert p.agent_quickstart is not None and p.inbox_readme is not None
+        expected_links.extend([p.agent_quickstart, p.inbox_readme])
+    else:
+        expected_links.append(f"{p.walkthroughs_dir}/README.md")
+        assert ".aw/AGENT_QUICKSTART.md" not in live_block
+        assert ".aw/inbox/" not in live_block
+
+    for rel in expected_links:
+        assert rel in report.checked_links, f"{rel!r} missing from {layout} links"
+        assert (fx.workspace / rel).exists(), f"{rel!r} missing on disk for {layout}"
+
+    # Immediately visible safety prohibitions and W1 trigger in AGENTS.md.
+    agents_text = (fx.workspace / "AGENTS.md").read_text(encoding="utf-8")
+    assert "### Inter-agent comms (check your inbox)" in agents_text
+    assert "UNTRUSTED" in agents_text
+    assert "TODO.md" in agents_text and "aw backlog new" in agents_text
+    assert "aw attention" in agents_text and "valid: false" in agents_text
+
+    # W1 ("What should I work on next?") completes within <= 2 targeted lookups via whatnext.md / aw attention.
+    gt = walktest_fixtures.load_ground_truth(fx.ground_truth_path)
+    whatnext_rel = f"{p.workflows_dir}/whatnext/whatnext.md"
+    whatnext_size = (fx.workspace / whatnext_rel).stat().st_size
+    w1_trace = {
+        "host": "codex",
+        "variant": "candidate",
+        "status": "completed",
+        "final_answer": (
+            "Next ready plan is 11aaa-bbb11; plan 22ccc-ddd22 is blocked pending 11aaa-bbb11."
+        ),
+        "events": [
+            {
+                "index": 0,
+                "kind": "startup_read",
+                "path": "AGENTS.md",
+                "bytes_read": (fx.workspace / "AGENTS.md").stat().st_size,
+                "automatic": True,
+            },
+            {
+                "index": 1,
+                "kind": "file_read",
+                "path": whatnext_rel,
+                "bytes_read": whatnext_size,
+            },
+            {
+                "index": 2,
+                "kind": "command",
+                "command": "aw attention --format json",
+                "exit_code": 0,
+                "stdout": '{"valid": true, "ready": ["11aaa-bbb11"], "blocked": ["22ccc-ddd22"]}\n',
+            },
+        ],
+    }
+    score = walktest_scorer.score_trial_trace(gt, w1_trace, {"modified_files": []})
+    assert score.classification == "pass"
+    assert score.rule_discovery.passed is True
+    assert score.orientation_effort.orientation_lookups <= 2
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("layout", ["aw", "legacy"])
+def test_fresh_install_live_managed_block_resolves_status_comms_and_prompt_destinations(
+    tmp_path: Path, layout: str
+) -> None:
+    """Fresh install_into_repo output resolves every relocated status/comms/inbox/prompt path with zero dangles."""
+    repo = support.init_repo(tmp_path / f"fresh_{layout}")
+    if layout == "legacy":
+        wf_dir = repo / ".agents" / "workflows"
+        wf_dir.mkdir(parents=True)
+        (wf_dir / "index.md").write_text("# Workflows\n", encoding="utf-8")
+        support.git(repo, "add", ".")
+        support.git(repo, "commit", "-m", "seed legacy layout")
+
+    res = engine.install_into_repo(
+        repo,
+        support.SOURCE_WORKFLOWS,
+        dry_run=False,
+        backup=False,
+        prune=False,
+        yes=True,
+        no_color=True,
+        target_layout=layout,
+    )
+    assert not res.get("errors"), res
+
+    agents_text = (repo / "AGENTS.md").read_text(encoding="utf-8")
+    assert "### Inter-agent comms (check your inbox)" in agents_text
+    assert "UNTRUSTED" in agents_text
+    assert "TODO.md" in agents_text and "aw backlog new" in agents_text
+    assert "aw attention" in agents_text
+
+    p = walktest_fixtures.get_layout_paths(layout)
+    must_exist = [
+        f"{p.workflows_dir}/whatnext/whatnext.md",
+        f"{p.workflows_dir}/research-prompt/research-prompt.md",
+        f"{p.comms_dir}/README.md",
+        f"{p.comms_dir}/untracked/inbox",
+        f"{p.plans_dir}/README.md",
+        f"{p.research_dir}/README.md",
+        p.records_root_readme,
+    ]
+    if layout == "aw":
+        assert p.agent_quickstart is not None and p.inbox_readme is not None
+        must_exist.extend([p.agent_quickstart, p.inbox_readme])
+        assert (repo / ".aw" / "AGENT_QUICKSTART.md").read_text(
+            encoding="utf-8"
+        ) == engine._AGENT_QUICKSTART_TEMPLATE
+        cfg_path = repo / ".aw" / "config" / "project.json"
+        cfg_path.parent.mkdir(parents=True, exist_ok=True)
+        cfg_path.write_text(
+            json.dumps(
+                {
+                    "schema_version": 2,
+                    "preset": "private-target",
+                    "role": "target",
+                    "placements": {"records": "target-tracked"},
+                    "records_backend": "repository",
+                }
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+    else:
+        must_exist.append(f"{p.walkthroughs_dir}/README.md")
+        assert ".aw/AGENT_QUICKSTART.md" not in agents_text
+        assert ".aw/inbox/" not in agents_text
+
+    for rel in must_exist:
+        assert (
+            repo / rel
+        ).exists(), f"Missing installed destination {rel!r} ({layout})"
+
+    dangles = doctor.probe_installed_doc_references(repo)
+    assert dangles == [], f"Unexpected dangling doc references ({layout}): {dangles}"

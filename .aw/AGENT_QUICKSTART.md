@@ -30,6 +30,15 @@ flowchart LR
 3. **Never hand-name or hand-move managed records.** Do not rename files or move them across disposition directories (`pending/`, `executed/`, `done/`, `superseded/`, `not-executed/`) with `mv` or `git mv`. Use the owner command so the log, mirror, filename, and directory stay aligned.
 4. **Never fabricate protected attestations.** Only `aw meta log-review` writes `readiness` and `review_depth`, only `aw ipd set approved <id6> --by-human` or `aw specs set <path> --status approved --by-human` writes `approval`, only `aw ipd coverage <id6>` writes `coverage`, and only `aw ipd finalize` writes `scope_result` and the `executed` transition.
 5. **Commit through `aw commit`.** Always commit path-scoped changes with `aw commit <plan-id6> -- <paths>` (or `aw commit --no-plan -m "<message>" -- <paths>`). Never use `git add -A` or `git commit -a`.
+6. **Mirror private scratch copies into tracked records.** If you keep plans (IPDs) or walkthroughs in a private, hidden, or tool-internal brain, memory, or scratch directory, you must also keep an exact, conventions-compliant copy under `.aw/records/plans/` (moved through the lifecycle) and `.aw/records/walkthroughs/`. The tracked copy is the source of truth and the private copy is disposable.
+
+## Naming grammar and Set ID limits
+
+Authoring verbs name tracked artifacts with the uniform grammar `YYYYMMDD-<setid>-NN-<id6>-<slug>.<type>.md`:
+
+- Plans (IPDs) cluster by Set with the `.ipd.md` type facet (`YYYYMMDD-<set-id>-<NN>-<id6>-<slug>.ipd.md`).
+- Narrative walkthroughs live under `.aw/records/walkthroughs/` with `...-walkthrough.md` filenames.
+- Keep every Set ID short: `<= 14` characters is preferred, `> 14` characters warns (`check.setid-length-warn`), and `> 24` characters is refused (`check.setid-length-error`) by authoring verbs and `aw check`. Artifacts predating the repository's stamped cutover are grandfathered per artifact, so an existing long Set ID keeps working while a new artifact may not adopt one.
 
 ## Inspecting metadata and verifying drift
 
@@ -40,9 +49,10 @@ flowchart LR
 | Read full record content | `aw show <id6>` |
 | Query records by type, Set, or status | `aw find [plans|specs|backlog|research|prompts|walkthroughs|releases]` |
 | View cross-tree work needing attention | `aw attention` (add `--format json`, `--agent`, `--attended`, or `--no-attended`) |
+| View the plans board | `aw ipd board` |
 | Check mirrors, filenames, directories, and review rounds against logs | `aw check meta` |
 | Preview or repair deterministic mirror drift | `aw meta repair <id6>` (dry-run; add `--apply` to write) |
-| Force a cache rebuild | `aw index rebuild` |
+| Force a cache rebuild | `aw index rebuild` (`aw index plans` is an alias with no `--check` flag and no generated `INDEX` files) |
 
 ## Which command writes which field
 
@@ -60,12 +70,12 @@ Most creation verbs preview by default; pass `--apply` to write files and initia
 | Review round, verdict, `readiness`, `review_depth` | `aw meta log-review <subject-id6> --round <n> --kind <gate|refinement> --verdict "<verdict>"` | Pass `--readiness` and `--review-depth` on `gate` rounds for plans. |
 | Create or update a spec: `status`, `approval`, `gate_kind`, `gate_ref`, notes | `aw specs new`, `aw specs set <path> --status <status>`, `aw specs note` | Deferred specs require `--gate-kind` and `--gate-ref`; approval requires `--by-human`. |
 | Create or update a backlog item: `priority`, `work_kind`, `blocks_release`, `gate_kind`, `gate_ref`, `release_exempt_kind`, `release_exempt_ref` | `aw backlog new`, `aw backlog set <status> <id6>` | Both `--priority` and `--work-kind` are required at creation. |
-| Create, rename, promote, or score research: `research_kind`, `model`, `status`, `outcome`, `consumed_by` | `aw research new`, `aw research mv`, `aw research promote`, `aw research set-outcome` | Use `aw adopt .aw/inbox/<file>` to adopt raw external drops after human confirmation. |
+| Create, compare, find, regroup, rename, promote, or score research: `research_kind`, `model`, `status`, `outcome`, `consumed_by` | `aw research new`, `aw research new-comparison`, `aw research find`, `aw research set-assign`, `aw research mv`, `aw research promote`, `aw research set-outcome` | Use `aw adopt .aw/inbox/<file>` to adopt raw external drops after human confirmation; use `aw archive` to deep-shelve research. |
 | Create or transition a staged prompt: `prompt_kind`, `status` | `aw prompts new`, `aw prompts set <status> <id6>` | `prompt_kind` is `run-once`, `research`, or `session-handoff`. |
 | Create a walkthrough or release record | `aw walkthrough new`, `aw releases new` | Inspect releases with `aw releases list`, `aw releases show next`, and `aw releases readiness`. |
 | Generic status transition | `aw set <type> <status> <selector>` | Delegates to the type's lifecycle rules. |
 | One-line description (`short_description`) | `aw describe <id6> --summary "<text>" --apply` | Shown by `aw find` and `aw attention --details`. |
-| Regroup, rename, or archive records (`set`, `order`, `slug`) | `aw group`, `aw rename`, `aw archive` | Dry-run by default; pass `--apply` to execute. |
+| Regroup, rename, or archive records (`set`, `order`, `slug`) | `aw group`, `aw rename`, `aw archive` (`aw group plans`, `aw rename plans`, `aw archive plans`) | Dry-run by default; pass `--apply` to execute. `aw archive plans` weekly-shards terminal plans. |
 
 ## Field naming rule
 
