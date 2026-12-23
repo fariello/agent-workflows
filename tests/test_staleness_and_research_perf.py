@@ -7,6 +7,7 @@ IPD 79gec-naq67 (Set attdbperf Order 02).
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
@@ -14,7 +15,7 @@ import sqlite3
 import stat
 import subprocess
 from pathlib import Path
-from typing import Any, List, Optional
+from typing import Any, Iterator, List, Optional, Union
 from unittest.mock import patch
 
 import pytest
@@ -142,13 +143,15 @@ def _init_git_v2_repo(
     return repo
 
 
-def _build_index_db(repo: Path) -> Path:
-    ctx = _meta.legacy_context(repo)
-    records_root = Path(ctx.logical_roots["records"])
-    state_root = Path(ctx.logical_roots["state"])
+def _build_index_db(repo: Path, *, ctx: Any = None) -> Path:
+    resolved_ctx = ctx if ctx is not None else _meta.legacy_context(repo)
+    records_root = Path(resolved_ctx.logical_roots["records"])
+    state_root = Path(resolved_ctx.logical_roots["state"])
     conn = _meta.open_cache(records_root, state_root, in_memory=False)
     try:
-        _meta.check_freshness(conn, records_root, project_context=ctx, repo_root=repo)
+        _meta.check_freshness(
+            conn, records_root, project_context=resolved_ctx, repo_root=repo
+        )
     finally:
         conn.close()
     return state_root / "index.db"
@@ -1220,115 +1223,367 @@ def test_legacy_pre_cutover_fallback_without_meta_dir(tmp_path: Path) -> None:
     assert cited == {"lga001"}
 
 
+def _snapshot_index_db_to_private_state(repo_root: Path, private_state: Path) -> Path:
+    """Create a worker-private SQLite snapshot of ``repo_root``'s ``index.db``."""
+    base_ctx = _meta.legacy_context(repo_root)
+    records_root = Path(base_ctx.logical_roots["records"])
+    private_ctx = type(
+        "LegacyContext",
+        (),
+        {
+            "logical_roots": {
+                "records": base_ctx.logical_roots["records"],
+                "state": str(private_state),
+            },
+            "repo_root": base_ctx.repo_root,
+            "_resolved_records_dir": getattr(base_ctx, "_resolved_records_dir", None),
+        },
+    )()
+    private_state.mkdir(parents=True, exist_ok=True)
+    src_db = Path(base_ctx.logical_roots["state"]) / "index.db"
+    dst_db = private_state / "index.db"
+
+    copied = False
+    try:
+        with _meta._cache_refresh_lock(src_db):
+            src_conn: Optional[sqlite3.Connection] = None
+            dst_conn: Optional[sqlite3.Connection] = None
+            try:
+                src_conn = sqlite3.connect(
+                    f"{src_db.resolve().as_uri()}?mode=ro",
+                    uri=True,
+                    timeout=30.0,
+                )
+                src_conn.execute("PRAGMA busy_timeout=30000;")
+                dst_conn = sqlite3.connect(str(dst_db), timeout=30.0)
+                src_conn.backup(dst_conn)
+                copied = True
+            finally:
+                if dst_conn is not None:
+                    with contextlib.suppress(sqlite3.Error):
+                        dst_conn.close()
+                if src_conn is not None:
+                    with contextlib.suppress(sqlite3.Error):
+                        src_conn.close()
+    except (sqlite3.Error, OSError):
+        copied = False
+
+    if not copied:
+        for candidate in (
+            dst_db,
+            dst_db.with_name(dst_db.name + "-wal"),
+            dst_db.with_name(dst_db.name + "-shm"),
+        ):
+            with contextlib.suppress(OSError):
+                candidate.unlink()
+        conn = _meta.open_cache(records_root, private_state, in_memory=False)
+        try:
+            _meta.check_freshness(
+                conn,
+                records_root,
+                project_context=private_ctx,
+                repo_root=repo_root,
+            )
+        finally:
+            conn.close()
+
+    return dst_db
+
+
+@contextlib.contextmanager
+def _isolated_state_context(repo_root: Path, private_state: Path) -> Iterator[Any]:
+    """Redirect ``artifact_meta.legacy_context(repo_root)`` to ``private_state`` and isolate staleness globals."""
+    target_root = repo_root.resolve()
+    real_legacy_context = _meta.legacy_context
+    base_ctx = real_legacy_context(repo_root)
+    private_ctx = type(
+        "LegacyContext",
+        (),
+        {
+            "logical_roots": {
+                "records": base_ctx.logical_roots["records"],
+                "state": str(private_state),
+            },
+            "repo_root": base_ctx.repo_root,
+            "_resolved_records_dir": getattr(base_ctx, "_resolved_records_dir", None),
+        },
+    )()
+
+    def _patched_legacy_context(path: Union[str, Path]) -> Any:
+        if Path(path).resolve() == target_root:
+            return private_ctx
+        return real_legacy_context(path)
+
+    saved_cache = dict(_pr._STALENESS_CACHE)
+    saved_seen = set(_pr._SEEN_STALENESS_REPOS)
+    saved_cleared = dict(_pr._CLEARED_REPOS_AT_GEN)
+    saved_gen = _pr._STALENESS_CLEAR_GEN
+    _pr._STALENESS_CACHE.clear()
+    _pr._SEEN_STALENESS_REPOS.clear()
+    _pr._CLEARED_REPOS_AT_GEN.clear()
+    _pr._STALENESS_CLEAR_GEN = 0
+    try:
+        with patch.object(_meta, "legacy_context", side_effect=_patched_legacy_context):
+            yield private_ctx
+    finally:
+        _pr._STALENESS_CACHE.clear()
+        _pr._STALENESS_CACHE.update(saved_cache)
+        _pr._SEEN_STALENESS_REPOS.clear()
+        _pr._SEEN_STALENESS_REPOS.update(saved_seen)
+        _pr._CLEARED_REPOS_AT_GEN.clear()
+        _pr._CLEARED_REPOS_AT_GEN.update(saved_cleared)
+        _pr._STALENESS_CLEAR_GEN = saved_gen
+
+
+def test_private_index_snapshot_isolates_warm_staleness_from_source_clear_and_rebuild(
+    tmp_path: Path,
+) -> None:
+    """Warm staleness reads against a worker-private snapshot stay at 0 git/read calls even when the source index.db is cleared and rebuilt."""
+    repo = _init_git_v2_repo(tmp_path, name="src_repo", init_db=True)
+    plan = _write_v2_plan(repo, id6="iso001", status="reviewed")
+    _git(repo, "add", ".aw/records")
+    _git(repo, "commit", "-m", "plan-review: iso001")
+    source_db = _build_index_db(repo)
+    rel = plan.relative_to(repo).as_posix()
+
+    source_ctx = _meta.legacy_context(repo)
+    private_state = tmp_path / "private_state"
+    _snapshot_index_db_to_private_state(repo, private_state)
+
+    with _isolated_state_context(repo, private_state), _meta.scan_once():
+        # Open the private DB connection inside scan_once() to mirror the live-corpus test.
+        _meta.query(type="ipd", project_context=_meta.legacy_context(repo))
+        expected_res = _pr.review_staleness_index(repo, [plan])
+        _pr._STALENESS_CACHE.clear()
+
+        # Clear and rebuild the source repository's index.db directly.
+        _meta.clear_review_staleness_cache_rows(project_context=source_ctx)
+        for candidate in (
+            source_db,
+            source_db.with_name(source_db.name + "-wal"),
+            source_db.with_name(source_db.name + "-shm"),
+        ):
+            with contextlib.suppress(OSError):
+                candidate.unlink()
+        _build_index_db(repo, ctx=source_ctx)
+        assert source_db.is_file()
+        assert (
+            _meta.read_review_staleness_cache([rel], project_context=source_ctx) == {}
+        )
+
+        real_run = subprocess.run
+        real_popen = subprocess.Popen
+        real_read_text = Path.read_text
+        subproc_calls: List[Any] = []
+        md_reads: List[Path] = []
+
+        def spy_run(*args: Any, **kwargs: Any) -> Any:
+            subproc_calls.append(args[0] if args else kwargs.get("args"))
+            return real_run(*args, **kwargs)
+
+        def spy_popen(*args: Any, **kwargs: Any) -> Any:
+            subproc_calls.append(args[0] if args else kwargs.get("args"))
+            return real_popen(*args, **kwargs)
+
+        def spy_read_text(self: Path, *args: Any, **kwargs: Any) -> str:
+            if self.suffix == ".md":
+                md_reads.append(self)
+            return real_read_text(self, *args, **kwargs)
+
+        with (
+            patch.object(subprocess, "run", side_effect=spy_run),
+            patch.object(subprocess, "Popen", side_effect=spy_popen),
+            patch.object(Path, "read_text", autospec=True, side_effect=spy_read_text),
+        ):
+            warm_res = _pr.review_staleness_index(repo, [plan])
+
+    assert warm_res == expected_res
+    assert (
+        subproc_calls == []
+    ), f"expected 0 subprocess calls on isolated snapshot hit, got {subproc_calls}"
+    assert (
+        md_reads == []
+    ), f"expected 0 Markdown reads on isolated snapshot hit, got {md_reads}"
+
+
+def test_scoped_clear_review_staleness_cache_does_not_clear_other_repo_sqlite_rows(
+    tmp_path: Path,
+) -> None:
+    """Clearing staleness cache scoped to repo_b leaves repo_a's SQLite review_staleness_cache warm."""
+    repo_a = _init_git_v2_repo(tmp_path, name="repo_a", init_db=True)
+    plan_a = _write_v2_plan(repo_a, id6="sca001", status="reviewed")
+    _git(repo_a, "add", ".aw/records")
+    _git(repo_a, "commit", "-m", "plan-review: sca001")
+    _build_index_db(repo_a)
+
+    repo_b = _init_git_v2_repo(tmp_path, name="repo_b", init_db=True)
+    plan_b = _write_v2_plan(repo_b, id6="scb001", status="reviewed")
+    _git(repo_b, "add", ".aw/records")
+    _git(repo_b, "commit", "-m", "plan-review: scb001")
+    _build_index_db(repo_b)
+
+    expected_a = _pr.review_staleness_index(repo_a, [plan_a])
+    assert _pr.review_staleness_index(repo_b, [plan_b]) == {}
+    _pr._STALENESS_CACHE.clear()
+    _pr.clear_review_staleness_cache(repo_root=repo_b)
+    rel_b = plan_b.relative_to(repo_b).as_posix()
+    assert (
+        _meta.read_review_staleness_cache(
+            [rel_b], project_context=_meta.legacy_context(repo_b)
+        )
+        == {}
+    )
+
+    real_run = subprocess.run
+    real_popen = subprocess.Popen
+    real_read_text = Path.read_text
+    subproc_calls: List[Any] = []
+    md_reads: List[Path] = []
+
+    def spy_run(*args: Any, **kwargs: Any) -> Any:
+        subproc_calls.append(args[0] if args else kwargs.get("args"))
+        return real_run(*args, **kwargs)
+
+    def spy_popen(*args: Any, **kwargs: Any) -> Any:
+        subproc_calls.append(args[0] if args else kwargs.get("args"))
+        return real_popen(*args, **kwargs)
+
+    def spy_read_text(self: Path, *args: Any, **kwargs: Any) -> str:
+        if self.suffix == ".md":
+            md_reads.append(self)
+        return real_read_text(self, *args, **kwargs)
+
+    with (
+        patch.object(subprocess, "run", side_effect=spy_run),
+        patch.object(subprocess, "Popen", side_effect=spy_popen),
+        patch.object(Path, "read_text", autospec=True, side_effect=spy_read_text),
+    ):
+        warm_a = _pr.review_staleness_index(repo_a, [plan_a])
+
+    assert warm_a == expected_a
+    assert (
+        subproc_calls == []
+    ), f"expected 0 subprocess calls for repo_a after clearing repo_b, got {subproc_calls}"
+    assert (
+        md_reads == []
+    ), f"expected 0 Markdown reads for repo_a after clearing repo_b, got {md_reads}"
+
+
 # --------------------------------------------------------------------------------------
 # Live-repository deterministic behavioral check
 # --------------------------------------------------------------------------------------
 
 
 @pytest.mark.livecorpus
-def test_live_repo_warm_zero_subprocess_zero_walk_and_zero_reads() -> None:
+def test_live_repo_warm_zero_subprocess_zero_walk_and_zero_reads(
+    tmp_path: Path,
+) -> None:
     """On the live repository when .aw/state/index.db exists, verify 0 git/walk/read calls on warm queries."""
     repo_root = Path(__file__).resolve().parents[1]
     db_path = repo_root / ".aw" / "state" / "index.db"
     if not db_path.is_file():
         pytest.skip(".aw/state/index.db not built in this worktree")
 
-    ctx = _meta.legacy_context(repo_root)
-    with _meta.scan_once():
-        plan_rows = _meta.query(
-            type="ipd",
-            statuses=("reviewed", "approved", "auto-approved"),
-            project_context=ctx,
-        ).rows
-        res_rows = _meta.query(type="research", project_context=ctx).rows
+    private_state = tmp_path / "state"
+    _snapshot_index_db_to_private_state(repo_root, private_state)
 
-        records_root = Path(ctx.logical_roots["records"])
-        scan_repo = _meta._scan_repo_root(ctx, records_root)
-        sample_plans: List[Path] = []
-        for st in plan_rows:
-            if not st.path:
-                continue
-            p = _meta.source_path(st.path, records_root, scan_repo)
-            if p.is_file():
-                sample_plans.append(p)
-            if len(sample_plans) >= 3:
-                break
+    with _isolated_state_context(repo_root, private_state):
+        ctx = _meta.legacy_context(repo_root)
+        with _meta.scan_once():
+            plan_rows = _meta.query(
+                type="ipd",
+                statuses=("reviewed", "approved", "auto-approved"),
+                project_context=ctx,
+            ).rows
+            res_rows = _meta.query(type="research", project_context=ctx).rows
 
-        research_root = records_root / "research"
-        sample_set = next((st.set_id for st in res_rows if st.set_id), None)
+            records_root = Path(ctx.logical_roots["records"])
+            scan_repo = _meta._scan_repo_root(ctx, records_root)
+            sample_plans: List[Path] = []
+            for st in plan_rows:
+                if not st.path:
+                    continue
+                p = _meta.source_path(st.path, records_root, scan_repo)
+                if p.is_file():
+                    sample_plans.append(p)
+                if len(sample_plans) >= 3:
+                    break
 
-        if sample_plans:
-            # Prime review_staleness_cache once, then clear only in-memory _STALENESS_CACHE.
-            expected_stale = _pr.review_staleness_index(repo_root, sample_plans)
-            _pr._STALENESS_CACHE.clear()
+            research_root = records_root / "research"
+            sample_set = next((st.set_id for st in res_rows if st.set_id), None)
 
-            real_run = subprocess.run
-            real_popen = subprocess.Popen
-            real_read_text = Path.read_text
-            subproc_calls: List[Any] = []
-            md_reads: List[Path] = []
+            if sample_plans:
+                # Prime review_staleness_cache once, then clear only in-memory _STALENESS_CACHE.
+                expected_stale = _pr.review_staleness_index(repo_root, sample_plans)
+                _pr._STALENESS_CACHE.clear()
 
-            def spy_run(*args: Any, **kwargs: Any) -> Any:
-                subproc_calls.append(args[0] if args else kwargs.get("args"))
-                return real_run(*args, **kwargs)
+                real_run = subprocess.run
+                real_popen = subprocess.Popen
+                real_read_text = Path.read_text
+                subproc_calls: List[Any] = []
+                md_reads: List[Path] = []
 
-            def spy_popen(*args: Any, **kwargs: Any) -> Any:
-                subproc_calls.append(args[0] if args else kwargs.get("args"))
-                return real_popen(*args, **kwargs)
+                def spy_run(*args: Any, **kwargs: Any) -> Any:
+                    subproc_calls.append(args[0] if args else kwargs.get("args"))
+                    return real_run(*args, **kwargs)
 
-            def spy_read_text(self: Path, *args: Any, **kwargs: Any) -> str:
-                if self.suffix == ".md":
-                    md_reads.append(self)
-                return real_read_text(self, *args, **kwargs)
+                def spy_popen(*args: Any, **kwargs: Any) -> Any:
+                    subproc_calls.append(args[0] if args else kwargs.get("args"))
+                    return real_popen(*args, **kwargs)
 
-            with (
-                patch.object(subprocess, "run", side_effect=spy_run),
-                patch.object(subprocess, "Popen", side_effect=spy_popen),
-                patch.object(
-                    Path, "read_text", autospec=True, side_effect=spy_read_text
-                ),
-            ):
-                warm_stale = _pr.review_staleness_index(repo_root, sample_plans)
+                def spy_read_text(self: Path, *args: Any, **kwargs: Any) -> str:
+                    if self.suffix == ".md":
+                        md_reads.append(self)
+                    return real_read_text(self, *args, **kwargs)
 
-            assert warm_stale == expected_stale
-            assert subproc_calls == []
-            assert md_reads == []
+                with (
+                    patch.object(subprocess, "run", side_effect=spy_run),
+                    patch.object(subprocess, "Popen", side_effect=spy_popen),
+                    patch.object(
+                        Path, "read_text", autospec=True, side_effect=spy_read_text
+                    ),
+                ):
+                    warm_stale = _pr.review_staleness_index(repo_root, sample_plans)
 
-        if sample_set and research_root.is_dir():
-            real_rglob = Path.rglob
-            real_iter_scan = _core.iter_scan_files
-            real_read_text = Path.read_text
-            rglob_calls: List[Any] = []
-            iter_scan_calls: List[Any] = []
-            md_reads = []
+                assert warm_stale == expected_stale
+                assert subproc_calls == []
+                assert md_reads == []
 
-            def spy_rglob(self: Path, pattern: str) -> Any:
-                rglob_calls.append((self, pattern))
-                return real_rglob(self, pattern)
+            if sample_set and research_root.is_dir():
+                real_rglob = Path.rglob
+                real_iter_scan = _core.iter_scan_files
+                real_read_text = Path.read_text
+                rglob_calls: List[Any] = []
+                iter_scan_calls: List[Any] = []
+                md_reads = []
 
-            def spy_iter_scan(*args: Any, **kwargs: Any) -> Any:
-                iter_scan_calls.append((args, kwargs))
-                return real_iter_scan(*args, **kwargs)
+                def spy_rglob(self: Path, pattern: str) -> Any:
+                    rglob_calls.append((self, pattern))
+                    return real_rglob(self, pattern)
 
-            def spy_read_text2(self: Path, *args: Any, **kwargs: Any) -> str:
-                if self.suffix == ".md":
-                    md_reads.append(self)
-                return real_read_text(self, *args, **kwargs)
+                def spy_iter_scan(*args: Any, **kwargs: Any) -> Any:
+                    iter_scan_calls.append((args, kwargs))
+                    return real_iter_scan(*args, **kwargs)
 
-            with (
-                patch.object(Path, "rglob", autospec=True, side_effect=spy_rglob),
-                patch.object(_core, "iter_scan_files", side_effect=spy_iter_scan),
-                patch.object(
-                    Path, "read_text", autospec=True, side_effect=spy_read_text2
-                ),
-            ):
-                by_id, _positions, _run_sets = _ri.scoped_pipeline_state(
-                    repo_root, research_root, set_ids=[sample_set]
-                )
-                cited = _ri.cited_by_executed_ids(repo_root, research_root)
+                def spy_read_text2(self: Path, *args: Any, **kwargs: Any) -> str:
+                    if self.suffix == ".md":
+                        md_reads.append(self)
+                    return real_read_text(self, *args, **kwargs)
 
-            assert len(by_id) > 0
-            assert isinstance(cited, set)
-            assert rglob_calls == []
-            assert iter_scan_calls == []
-            assert md_reads == []
+                with (
+                    patch.object(Path, "rglob", autospec=True, side_effect=spy_rglob),
+                    patch.object(_core, "iter_scan_files", side_effect=spy_iter_scan),
+                    patch.object(
+                        Path, "read_text", autospec=True, side_effect=spy_read_text2
+                    ),
+                ):
+                    by_id, _positions, _run_sets = _ri.scoped_pipeline_state(
+                        repo_root, research_root, set_ids=[sample_set]
+                    )
+                    cited = _ri.cited_by_executed_ids(repo_root, research_root)
+
+                assert len(by_id) > 0
+                assert isinstance(cited, set)
+                assert rglob_calls == []
+                assert iter_scan_calls == []
+                assert md_reads == []

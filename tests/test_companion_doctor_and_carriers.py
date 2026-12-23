@@ -1678,7 +1678,7 @@ class TestExternalRecordsCliAttentionAndCheckEngine(unittest.TestCase):
             )
             assert companion is not None
             with _patched_env(env):
-                plan_readiness.clear_review_staleness_cache()
+                plan_readiness.clear_review_staleness_cache(repo_root=target)
                 p_rev = _write_plan(
                     target,
                     "pending",

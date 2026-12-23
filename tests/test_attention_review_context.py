@@ -661,7 +661,7 @@ def test_release_blocking_nogo_plan_in_markdown_board_and_stale_review(
         ),
         encoding="utf-8",
     )
-    pr.clear_review_staleness_cache()
+    pr.clear_review_staleness_cache(repo_root=repo)
 
     rc_md, out_md, err_md = _run_cli(
         ["attention", "--dir", str(repo), "--format", "markdown", "--details"]
