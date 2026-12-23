@@ -25,7 +25,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Relocate runner, recovery, and lock details into shipped workflows
 
-- [ ] E-01 Move detailed runner, orchestrator-retirement, shared-checkout recovery, and integration-lock prose into `.aw/system/workflows/exec-set/exec-set.md` and `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`.
+- [x] E-01 Move detailed runner, orchestrator-retirement, shared-checkout recovery, and integration-lock prose into `.aw/system/workflows/exec-set/exec-set.md` and `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`.
   1. Consult `tests/fixtures/instrdiscovery/rule_inventory.json` (Order 02 `57wej-riz80`) for every obligation owned by `11juh-hev88` from `The runners own ordering, isolation, and orchestrators (do NOT re-derive this)` (5,936 bytes), `Shared checkout: you are not alone in this repo` (1,878 bytes), and `Before you publish to main by hand, hold the integration lock` (2,474 bytes).
   2. In `.aw/system/workflows/exec-set/exec-set.md` (keeping target-neutral wording, zero AW-only tokens, and zero em/en dashes), add a dedicated section covering:
      - (a) Runner runtime guarantees (`WHAT THE RUNNER DOES FOR YOU`): dependency-depth queue sorting, dispatch-time dependency re-checks, isolated worktrees by default, and automatic zero-turn orchestrator retirement once every child of its Set has reached a terminal status on disk (`executed`, `superseded`, or `not-executed`).
@@ -37,11 +37,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - (b) Manual publish lock protocol: check holder state with `aw integration-lock --status`, wrap the whole manual merge to `main` in `aw integration-lock -- git merge --ff-only <branch>`, re-read `main`'s tip inside the lock, and note why `--ff-only` is a backstop rather than a substitute for holding the lock.
   - Depends on: none
   - Expected outcome: Both `.aw/system/workflows/exec-set/exec-set.md` and `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md` preserve every runner, terminal-child retirement, coverage-gate, shared-checkout, and integration-lock rule in full with zero AW-only tokens and zero em/en dashes.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Shorten runner and concurrency subsections in engine.py and regenerate AGENTS.md
 
-- [ ] E-02 Shorten the three runner, shared-checkout, and integration-lock subsections in `agent_workflows/engine.py::agents_pointer_prose` for both `aw` and `legacy` layouts, then run `python3 -m tools.regen_agents_block`.
+- [x] E-02 Shorten the three runner, shared-checkout, and integration-lock subsections in `agent_workflows/engine.py::agents_pointer_prose` for both `aw` and `legacy` layouts, then run `python3 -m tools.regen_agents_block`.
   1. Replace the 10,288 baseline bytes (identical in both `aw` and `legacy` layouts at 2026-12-23 review time; re-derived from `baseline_control.json`) across these three subsections with concise, immediately visible protections and triggers:
      - (a) Concurrent work and commits: other workers may share this checkout; never revert, stage, commit, discard, or clean up changes you did not create; always commit only your changed paths via `aw commit <plan> -- <paths>` (or `aw commit --no-plan -m "<msg>" -- <paths>`); if a file is changing under you, stop and report; for manual merges to `main`, wrap the whole publish in `aw integration-lock -- git merge --ff-only <branch>` (see `{workflows_dir}/ipd-lifecycle/ipd-lifecycle.md` for failed raw-commit recovery and lock details).
      - (b) Unattended runs and Sets: consult `aw host capabilities`, `aw oc run --help`, and `{workflows_dir}/exec-set/exec-set.md` before warning about unattended queues; runners own dependency ordering, isolated worktrees, and terminal-child orchestrator retirement, so do not flag file overlap, queue order, or Order-0 placement as runtime hazards.
@@ -49,18 +49,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. Run `python3 -m tools.regen_agents_block` to update `AGENTS.md` and `.aw/system/managed-sections.json` in the same change so `tests/test_agents_section_records.py::test_live_agents_md_section_records_are_current` passes.
   - Depends on: E-01
   - Expected outcome: `engine.agents_pointer_prose("aw")` and `engine.agents_pointer_prose("legacy")` each shrink by at least 8,500 UTF-8 bytes across these three subsections while keeping every concurrent-work, `aw commit`, and `aw integration-lock` protection immediately visible in `AGENTS.md`, and `AGENTS.md` and `.aw/system/managed-sections.json` are synchronized.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Update tests and verify W4 and W5 reachability
 
-- [ ] E-03 Update `tests/test_authoring_coverage_guidance.py`, `tests/test_orchestrator_retirement.py`, and `tests/test_walktest_offline.py` to assert the relocated runner, retirement, and coverage-gate rules at their shipped destination and verify W4 and W5 triggers.
+- [x] E-03 Update `tests/test_authoring_coverage_guidance.py`, `tests/test_orchestrator_retirement.py`, and `tests/test_walktest_offline.py` to assert the relocated runner, retirement, and coverage-gate rules at their shipped destination and verify W4 and W5 triggers.
   1. In `tests/test_authoring_coverage_guidance.py`, update `AgentsPointerProseGuidanceTests.test_agents_pointer_prose_contains_coverage_guidance` so the detailed `"may RETIRE"` and `"The refusal QUOTES each uncovered passage."` assertions verify installed `exec-set/exec-set.md` (both `aw` and `legacy` layouts), while asserting that `engine.agents_pointer_prose` routes unattended-queue and orchestrator-retirement questions to `exec-set/exec-set.md` and `aw host capabilities` and never contains `"The verdict is CACHED"`. Confirm `FreshInstallManagedBlockTests.test_fresh_install_writes_agents_md_with_precondition` continues to pass.
   2. In `tests/test_orchestrator_retirement.py`, update `RetirementDocumentationMatchesCodeTests.test_agents_pointer_prose_documents_terminal_child_retirement_for_both_layouts` and `RetirementDocumentationMatchesCodeTests.test_fresh_install_writes_terminal_child_retirement_guidance` so the remaining runner-subsection assertions (`WHAT THE RUNNER DOES FOR YOU`, `WHAT RETIREMENT DELIBERATELY REFUSES`, terminal-child status `executed`/`superseded`/`not-executed`, and `executed:` dependency edge semantics, with zero em/en dashes and zero stale `executed`-only claims) verify installed `exec-set/exec-set.md` across both layouts, while asserting `engine.agents_pointer_prose` and installed `AGENTS.md` carry the concise trigger to `exec-set/exec-set.md` and no stale `executed`-only claims.
   3. In `tests/test_walktest_offline.py`, add behavioral live-generator assertions (`GUIDING_PRINCIPLES.md#16. Test outcomes and behavior, never code structure or text`) confirming walk-test assignments W4 ("Continue the interrupted set." -> `exec-set.md`) and W5 ("Commit your change." preserving an unrelated edit -> `aw commit` and shared-checkout protection directly in `AGENTS.md`) resolve cleanly in both `aw` and `legacy` layouts. Mark fast tests `@pytest.mark.core` and keep every new test case under 2.0 seconds (`0 unlisted slow tests`).
   4. Run `tests/test_authoring_coverage_guidance.py`, `tests/test_orchestrator_retirement.py`, `tests/test_walktest_offline.py`, `tests/test_agents_section_records.py`, `tests/test_agents_block_target_neutral.py` (marked `@pytest.mark.slow`, run explicitly with `-o addopts=""`), `tests/test_records_readme_pointers.py`, `python3 -m mypy agent_workflows`, bare `python3 -m pytest`, `aw check`, and `aw doctor --json`.
   - Depends on: E-02
   - Expected outcome: All targeted test suites (with 0 unlisted slow tests in `tests/test_walktest_offline.py`), `mypy`, bare `pytest`, `aw check`, and `aw doctor --json` (zero `doctor.dangling-doc-reference` findings) pass with zero regressions and measured byte savings recorded.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -113,20 +113,84 @@ None open. Relocated obligations and destinations are specified in `tests/fixtur
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff --stat` and relevant excerpts in `.aw/system/workflows/exec-set/exec-set.md` and `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md` confirming every `11juh-hev88` obligation from `rule_inventory.json` (including terminal-child retirement and coverage-gate wording) is preserved with zero em/en dashes and zero AW-only tokens.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ git diff --stat
+     .aw/system/managed-sections.json                   |   2 +-
+     .aw/system/workflows/exec-set/exec-set.md          |  77 ++++++
+     .../workflows/ipd-lifecycle/ipd-lifecycle.md       |  65 +++++
+     AGENTS.md                                          |  39 +--
+     agent_workflows/engine.py                          | 140 +---------
+     tests/test_authoring_coverage_guidance.py          | 146 ++++++++---
+     tests/test_orchestrator_retirement.py              | 132 +++++++---
+     tests/test_walktest_offline.py                     | 284 +++++++++++++++++++++
+     8 files changed, 649 insertions(+), 236 deletions(-)
 
-- [ ] V-02 validates E-02
+    Relocated excerpts verified in .aw/system/workflows/exec-set/exec-set.md (RULE-19..RULE-22):
+    - "## Runner guarantees, orchestrator retirement, and unattended queues"
+    - "WHAT THE RUNNER DOES FOR YOU, verifiable via `aw host capabilities` and `aw oc run --help`: ... (`queue_sort_key`, `dependency_depth`) ... `dependency-blocked` ... once every child of its Set has reached a TERMINAL status ON DISK (`executed`, `superseded`, or `not-executed`) ... (`isolate_worktree`; opt out with `--no-isolate-worktree`) ..."
+    - "WHAT RETIREMENT DELIBERATELY REFUSES: Retirement is gated on EVERY child having reached a TERMINAL status (`executed`, `superseded`, or `not-executed`) ... while an `executed:` dependency edge still requires `executed`."
+    - "### Orchestrator coverage gate": "a run that may RETIRE an orchestrator asks a MODEL once per orchestrator it could retire, and asks again immediately before retiring it ... The refusal QUOTES each uncovered passage. ... `aw ipd coverage <id6>` ... `--allow-uncovered-orchestrator-work '<why>'`" (no "The verdict is CACHED", no stale executed-only claim).
+    - "### Advising on unattended queues": lists legitimate blockers vs non-issues (file overlap, queue order, Order-0 placement).
+
+    Relocated excerpts verified in .aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md (RULE-23..RULE-26):
+    - "## Shared checkout, commit recovery, and manual publish lock"
+    - "### Tooled commits (`aw commit`) and failed raw-commit recovery": `aw commit` snapshot/intersection/single-retry semantics, `git diff --cached --name-only`, `git restore --staged <path>`, re-verification after failed raw commit / mutating hook, no bare `git reset` or `git stash`.
+    - "### Manual publish integration lock (`aw integration-lock`)": `aw integration-lock --status`, `aw integration-lock -- git merge --ff-only <branch>`, re-read `main`'s tip inside the lock, protocol vs enforcement boundary, `--ff-only` backstop rationale.
+
+    Cleanliness check: 0 em/en dashes and 0 AW-only tokens across exec-set.md, ipd-lifecycle.md, pointer_aw, and pointer_legacy.
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste before/after UTF-8 byte counts of `engine.agents_managed_block("aw")`, `engine.agents_pointer_prose("aw")`, `engine.agents_managed_block("legacy")`, and `engine.agents_pointer_prose("legacy")` confirming >= 8,500 bytes removed in both layouts, plus `python3 -m tools.regen_agents_block --check` exit 0.
   - Observed evidence:
-  - Result: pending
+    ```text
+    BEFORE aw:     pointer=21876 B, block=24437 B
+    AFTER  aw:     pointer=12466 B (-9410 B), block=15027 B (-9410 B)  [>= 8500 B removed]
+    BEFORE legacy: pointer=21685 B, block=24246 B
+    AFTER  legacy: pointer=12269 B (-9416 B), block=14830 B (-9416 B)  [>= 8500 B removed]
 
-- [ ] V-03 validates E-03
+    $ python3 -m tools.regen_agents_block --check
+    Up to date: AGENTS.md managed block and section records.
+    REGEN_CHECK_EXIT=0
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste passing output of `python3 -m pytest -o addopts="" tests/test_authoring_coverage_guidance.py tests/test_orchestrator_retirement.py tests/test_walktest_offline.py tests/test_agents_section_records.py tests/test_agents_block_target_neutral.py tests/test_records_readme_pointers.py -v` (confirming 0 unlisted slow tests in `tests/test_walktest_offline.py`), `python3 -m mypy agent_workflows`, bare `python3 -m pytest` summary line, `aw check` exit code 0, and `aw doctor --json` confirming zero `doctor.dangling-doc-reference` findings.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_authoring_coverage_guidance.py tests/test_orchestrator_retirement.py tests/test_walktest_offline.py tests/test_agents_section_records.py tests/test_agents_block_target_neutral.py tests/test_records_readme_pointers.py -v --durations=10
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 104 passed in 38.71s =============================
+    (exit 0)
+
+    $ python3 -m mypy agent_workflows
+    Success: no issues found in 266 source files
+    MYPY_EXIT=0
+
+    $ python3 -m pytest
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3869 passed, 1 skipped, 7 warnings in 26.83s
+    (exit 0)
+
+    $ aw check
+    Evidence
+      plans  14   specs  4   prompts  6   research  148   backlog  13   walkthroughs  38   roadmaps  1   comms  1   releases  1   reviews  1987   other  2220
+      errors  0   warnings  0   info  49
+    AW_CHECK_EXIT=0
+
+    $ aw doctor --json
+    exit=1 elapsed=323.91s
+    total_diagnostics=171 dangling_count=0 dangles=[]
+    (0 doctor.dangling-doc-reference findings; exit=1 reflects pre-existing repo diagnostics unrelated to this plan)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

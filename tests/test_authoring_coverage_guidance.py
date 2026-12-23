@@ -4,7 +4,7 @@ Asserts outcomes of generated guidance and templates:
 1. Rendered backlog and spec production prompts contain the orchestrator rule items and aw ipd coverage.
 2. aw ipd scaffold subprocess output emits the new orchestrator placeholders and keeps child distinct.
 3. authoring_placeholders_resolved identifies newly scaffolded orchestrator and partially-resolved orchestrator with one placeholder left as stubs.
-4. engine.agents_pointer_prose for both layouts contains the step (5) precondition, the "may RETIRE" scope and the quote sentence, and does not contain "The verdict is CACHED".
+4. engine.agents_pointer_prose for both layouts routes to plans/README.md and exec-set/exec-set.md and never contains "The verdict is CACHED", while installed exec-set/exec-set.md contains the "may RETIRE" scope and the quote sentence.
 5. aw install into a fresh temp repository installs AGENTS.md with the step (5) precondition in its managed block.
 
 P16 compliant: asserts generated outputs only, never reads production source or docstrings.
@@ -236,42 +236,118 @@ class AgentsPointerProseGuidanceTests(unittest.TestCase):
         )
         expected_quote = "The refusal QUOTES each uncovered passage."
         cached_sentence = "The verdict is CACHED"
+        from tests import support
 
-        for layout, expected_readme in (
-            ("aw", ".aw/records/plans/README.md"),
-            ("legacy", ".agents/plans/README.md"),
+        for layout, expected_readme, expected_exec_set in (
+            (
+                "aw",
+                ".aw/records/plans/README.md",
+                ".aw/system/workflows/exec-set/exec-set.md",
+            ),
+            (
+                "legacy",
+                ".agents/plans/README.md",
+                ".agents/workflows/exec-set/exec-set.md",
+            ),
         ):
-            prose = engine.agents_pointer_prose(target_layout=layout)
-            self.assertIn(
-                "aw ipd coverage <id6>",
-                prose,
-                f"Layout {layout} missing concise coverage trigger",
-            )
-            self.assertIn(
-                "`graduated` (not `done`)",
-                prose,
-                f"Layout {layout} missing concise graduated trigger",
-            )
-            self.assertIn(
-                expected_readme,
-                prose,
-                f"Layout {layout} missing plans README pointer",
-            )
-            self.assertIn(
-                expected_scope,
-                prose,
-                f"Layout {layout} missing 'may RETIRE' scope",
-            )
-            self.assertIn(
-                expected_quote,
-                prose,
-                f"Layout {layout} missing quote sentence",
-            )
-            self.assertNotIn(
-                cached_sentence,
-                prose,
-                f"Layout {layout} must not contain CACHED sentence",
-            )
+            with self.subTest(layout=layout):
+                prose = engine.agents_pointer_prose(target_layout=layout)
+                self.assertIn(
+                    "aw ipd coverage <id6>",
+                    prose,
+                    f"Layout {layout} missing concise coverage trigger",
+                )
+                self.assertIn(
+                    "`graduated` (not `done`)",
+                    prose,
+                    f"Layout {layout} missing concise graduated trigger",
+                )
+                self.assertIn(
+                    expected_readme,
+                    prose,
+                    f"Layout {layout} missing plans README pointer",
+                )
+                self.assertIn(
+                    expected_exec_set,
+                    prose,
+                    f"Layout {layout} missing exec-set workflow pointer",
+                )
+                self.assertIn(
+                    "aw host capabilities",
+                    prose,
+                    f"Layout {layout} missing aw host capabilities pointer",
+                )
+                self.assertIn(
+                    "terminal-child orchestrator retirement",
+                    prose,
+                    f"Layout {layout} missing terminal-child orchestrator retirement trigger",
+                )
+                self.assertNotIn(
+                    cached_sentence,
+                    prose,
+                    f"Layout {layout} must not contain CACHED sentence",
+                )
+
+                with tempfile.TemporaryDirectory() as tmp_dir:
+                    repo = init_repo(Path(tmp_dir) / layout)
+                    if layout == "legacy":
+                        wf_dir = repo / ".agents" / "workflows"
+                        wf_dir.mkdir(parents=True)
+                        (wf_dir / "index.md").write_text(
+                            "# Workflows\n", encoding="utf-8"
+                        )
+                        support.git(repo, "add", ".")
+                        support.git(repo, "commit", "-m", "seed legacy layout")
+                    res = engine.install_into_repo(
+                        repo,
+                        support.SOURCE_WORKFLOWS,
+                        dry_run=False,
+                        backup=False,
+                        prune=False,
+                        yes=True,
+                        no_color=True,
+                        target_layout=layout,
+                    )
+                    self.assertFalse(res.get("errors"), res)
+                    exec_set_raw = (repo / expected_exec_set).read_text(
+                        encoding="utf-8"
+                    )
+                    exec_set_norm = " ".join(exec_set_raw.split())
+                    self.assertIn(
+                        expected_scope,
+                        exec_set_norm,
+                        f"Layout {layout} installed {expected_exec_set} missing 'may RETIRE' scope",
+                    )
+                    self.assertIn(
+                        expected_quote,
+                        exec_set_norm,
+                        f"Layout {layout} installed {expected_exec_set} missing quote sentence",
+                    )
+                    self.assertIn(
+                        "aw ipd coverage <id6>",
+                        exec_set_norm,
+                        f"Layout {layout} installed {expected_exec_set} missing aw ipd coverage",
+                    )
+                    self.assertIn(
+                        "--allow-uncovered-orchestrator-work",
+                        exec_set_norm,
+                        f"Layout {layout} installed {expected_exec_set} missing override flag",
+                    )
+                    self.assertNotIn(
+                        cached_sentence,
+                        exec_set_norm,
+                        f"Layout {layout} installed {expected_exec_set} must not contain CACHED sentence",
+                    )
+                    self.assertNotIn(
+                        "\u2014",
+                        exec_set_raw,
+                        f"em dash forbidden in {expected_exec_set}",
+                    )
+                    self.assertNotIn(
+                        "\u2013",
+                        exec_set_raw,
+                        f"en dash forbidden in {expected_exec_set}",
+                    )
 
 
 class FreshInstallManagedBlockTests(unittest.TestCase):
