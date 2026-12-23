@@ -899,7 +899,7 @@ def _override_evidence_resolvable(
     ):
         return False
 
-    if specs._evidence_resolvable(spec_path, norm):
+    if specs._evidence_resolvable(spec_path, norm, repo_root=repo_root):
         return True
 
     if lane_repo is not None:
@@ -1386,7 +1386,9 @@ def evaluate_spec_autoclose(
                     lane_repo=eff_lane_repo,
                 )
             else:
-                ev_ok = specs._evidence_resolvable(spec_path, evidence_path)
+                ev_ok = specs._evidence_resolvable(
+                    spec_path, evidence_path, repo_root=root
+                )
             if not ev_ok:
                 msg = (
                     f"spec {norm_id} evidence {evidence_path!r} is not a resolvable "

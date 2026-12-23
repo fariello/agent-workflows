@@ -1648,6 +1648,169 @@ class RunnerAutocloseTests(unittest.TestCase):
                 self.assertNotIn("unrelated-peer.txt", committed_files)
                 self.assertTrue(any("bkl080" in p for p in committed_files))
 
+    def test_process_autoclose_companion_spec_closes_and_commits_only_touched_paths_in_companion_repo(
+        self,
+    ) -> None:
+        """56bik-muh48 E-04: companion spec closes approved->implementing->implemented with companion-only commit."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            target_repo, comp_repo, env = _provision_companion_repos(root)
+            with _patched_env(env):
+                target_head_before = _git(target_repo, "rev-parse", "HEAD")
+
+                spc = _make_spec(
+                    target_repo,
+                    id6="spc081",
+                    status="approved",
+                    slug="comp-spec",
+                )
+                pln = _make_plan(
+                    target_repo,
+                    id6="pln081",
+                    set_id="setcsp",
+                    order=1,
+                    slug="comp-spec-plan",
+                    disposition="executed",
+                    from_spec="spc081",
+                    body=_conforming_plan_body(
+                        spec_id6="spc081", req_ids=["R-01"], ac_ids=["AC-01"]
+                    ),
+                )
+                _commit_all(comp_repo, "seed companion spec records")
+                unrelated = comp_repo / "unrelated-peer.txt"
+                unrelated.write_text("peer work\n", encoding="utf-8")
+
+                run_dir = _make_run_dir(target_repo, "run-comp-spec-01")
+                item: dict[str, Any] = {
+                    "id6": "pln081",
+                    "setid": "setcsp",
+                    "last_plan_path": str(pln),
+                }
+                state: dict[str, Any] = {
+                    "repo": str(target_repo),
+                    "run_id": "run-comp-spec-01",
+                    "queue": [item],
+                }
+
+                with mock.patch.object(
+                    socket, "create_connection", side_effect=_no_network
+                ):
+                    updated = runner_shared.process_autoclose(
+                        run_dir,
+                        state,
+                        item,
+                        plan_path=pln,
+                        host_label="aw oc run",
+                    )
+
+                self.assertTrue(updated)
+                self.assertEqual(_meta_status(target_repo, "spc081"), "implemented")
+                relocated = comp_repo / "records" / "specs" / "implemented" / spc.name
+                self.assertTrue(relocated.is_file())
+                self.assertFalse(spc.exists())
+
+                spec_close = item.get("spec_close") or {}
+                self.assertTrue(spec_close.get("closed"))
+                self.assertEqual(spec_close.get("wrote_in"), "coordinator")
+                self.assertTrue(spec_close.get("commit"))
+
+                ev_names = [e.get("event") for e in _read_events(run_dir)]
+                self.assertIn("spec-implemented", ev_names)
+
+                self.assertEqual(
+                    _git(target_repo, "rev-parse", "HEAD"), target_head_before
+                )
+                comp_status = _git(comp_repo, "status", "--porcelain")
+                self.assertEqual(comp_status, "?? unrelated-peer.txt")
+                committed_files = _git(
+                    comp_repo, "show", "--name-only", "--pretty=format:", "HEAD"
+                ).splitlines()
+                self.assertTrue(committed_files)
+                self.assertNotIn("unrelated-peer.txt", committed_files)
+                self.assertTrue(
+                    any(
+                        "spc081" in p and p.endswith(".spec.md")
+                        for p in committed_files
+                    )
+                )
+                self.assertTrue(
+                    any(
+                        p.endswith("records/meta/spc081.jsonl") for p in committed_files
+                    )
+                )
+                self.assertTrue(
+                    all("spc081" in p for p in committed_files),
+                    f"Unexpected paths committed in companion repo: {committed_files}",
+                )
+
+    def test_process_autoclose_companion_spec_stays_open_when_linked_plan_is_pending(
+        self,
+    ) -> None:
+        """56bik-muh48 E-04: companion spec stays open with zero commits when linked plan is pending."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            target_repo, comp_repo, env = _provision_companion_repos(root)
+            with _patched_env(env):
+                spc = _make_spec(
+                    target_repo,
+                    id6="spc082",
+                    status="approved",
+                    slug="comp-spec-pending",
+                )
+                pln = _make_plan(
+                    target_repo,
+                    id6="pln082",
+                    set_id="setcsp2",
+                    order=1,
+                    slug="comp-spec-pending-plan",
+                    disposition="pending",
+                    status="approved",
+                    from_spec="spc082",
+                    body=_conforming_plan_body(
+                        spec_id6="spc082", req_ids=["R-01"], ac_ids=["AC-01"]
+                    ),
+                )
+                comp_head_before = _commit_all(
+                    comp_repo, "seed companion pending spec records"
+                )
+                target_head_before = _git(target_repo, "rev-parse", "HEAD")
+
+                run_dir = _make_run_dir(target_repo, "run-comp-spec-02")
+                item: dict[str, Any] = {
+                    "id6": "pln082",
+                    "setid": "setcsp2",
+                    "last_plan_path": str(pln),
+                }
+                state: dict[str, Any] = {
+                    "repo": str(target_repo),
+                    "run_id": "run-comp-spec-02",
+                    "queue": [item],
+                }
+
+                with mock.patch.object(
+                    socket, "create_connection", side_effect=_no_network
+                ):
+                    runner_shared.process_autoclose(
+                        run_dir,
+                        state,
+                        item,
+                        plan_path=pln,
+                        host_label="aw oc run",
+                    )
+
+                self.assertFalse((item.get("spec_close") or {}).get("closed"))
+                self.assertEqual(_meta_status(target_repo, "spc082"), "approved")
+                self.assertTrue(spc.is_file())
+                self.assertFalse(
+                    (
+                        comp_repo / "records" / "specs" / "implemented" / spc.name
+                    ).exists()
+                )
+                self.assertEqual(
+                    _git(target_repo, "rev-parse", "HEAD"), target_head_before
+                )
+                self.assertEqual(_git(comp_repo, "rev-parse", "HEAD"), comp_head_before)
+
 
 if __name__ == "__main__":
     unittest.main()

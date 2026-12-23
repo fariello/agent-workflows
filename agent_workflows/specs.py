@@ -18,7 +18,7 @@ from __future__ import annotations
 import datetime as _dt
 import re
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Dict, List, Optional, Sequence
 
 from agent_workflows import artifact_core as core
@@ -1902,11 +1902,17 @@ def run_new(args) -> int:
     return 0
 
 
-def _spec_repo_root(spec_path: Path) -> Path:
-    """The repo root for a spec file: walk up until a `.git`/`.aw`/`.agents` marker (bklggrad
-    67tam-vom76: factored out of `_evidence_resolvable` so the shared resolver can reuse it).
-    Routes through project_context.record_owner_root first to map records under AW_HOME to their owning repository (backlog 84xug-zov18)."""
-    resolved = spec_path.resolve()
+def _spec_repo_root(spec_path: Path, *, repo_root: Optional[Path] = None) -> Path:
+    """Return the owning target repository root for a specification file.
+
+    Uses ``repo_root`` when provided; otherwise resolves ``spec_path`` through
+    ``project_context.record_owner_root`` (mapping companion and ``AW_HOME`` records back
+    to their owning repository) before falling back to walking ancestor markers.
+    """
+    if repo_root is not None:
+        return Path(repo_root).resolve()
+
+    resolved = (Path.cwd() / spec_path).resolve()
     from agent_workflows import project_context
 
     owner = project_context.record_owner_root(resolved)
@@ -1923,7 +1929,9 @@ def _spec_repo_root(spec_path: Path) -> Path:
     return Path(".")
 
 
-def _review_attestation_refusal(spec_path: Path, text: str) -> Optional[str]:
+def _review_attestation_refusal(
+    spec_path: Path, text: str, *, repo_root: Optional[Path] = None
+) -> Optional[str]:
     """The refusal MESSAGE for a `->reviewed` transition with no conforming review record, or None.
 
     revsweep `27xuw-yag50` E-04. TWO SURFACES SHARE THIS FUNCTION, and that is the whole point: `run_set`
@@ -1944,9 +1952,9 @@ def _review_attestation_refusal(spec_path: Path, text: str) -> Optional[str]:
     from agent_workflows import review_findings as _rf
 
     id6 = _meta.read_mirror_id6(text or "") or _meta.read_loose_id(text or "") or ""
-    repo_root = _spec_repo_root(spec_path)
+    eff_repo_root = _spec_repo_root(spec_path, repo_root=repo_root)
     try:
-        missing = _rf.review_attestation_missing(repo_root, id6, "spec")
+        missing = _rf.review_attestation_missing(eff_repo_root, id6, "spec")
     except Exception as exc:  # pragma: no cover - defensive; see docstring
         missing = "the reviews tree could not be read ({0})".format(exc)
     if missing is None:
@@ -1963,30 +1971,44 @@ def _review_attestation_refusal(spec_path: Path, text: str) -> Optional[str]:
     )
 
 
-def _evidence_resolvable(spec_path: Path, evidence: str) -> bool:
+def _evidence_resolvable(
+    spec_path: Path, evidence: str, *, repo_root: Optional[Path] = None
+) -> bool:
     """`implemented` evidence must be a resolvable citation: an existing executed-IPD path.
 
-    bklggrad 67tam-vom76 E-03: this now DELEGATES the shared safety + containment + existence check to
-    `check_engine.resolve_evidence_artifact` (the generalized resolver reused by the backlog
-    close-legitimacy predicate) and then applies specs' OWN stricter requirement that the artifact
-    live under an `executed/` plans tree. Behavior is UNCHANGED: a safe, in-tree, existing
-    executed-IPD path passes; anything else is rejected.
-
-    Layout-aware: the executed-IPD tree is `.agents/plans/executed/` (legacy) or
-    `.aw/records/plans/executed/` (after the physical-layout migration).
+    Delegates safety, containment, and external-records-root resolution to
+    ``check_engine.resolve_evidence_artifact`` and ``check_engine._resolve_evidence_candidate``,
+    then enforces that the resolved target is an existing file strictly under an executed
+    plans tree (``.aw/records/plans/executed/`` or legacy ``.agents/plans/executed/``).
     """
     from agent_workflows import check_engine as _ce
 
-    if not A.is_safe_descriptive(evidence):
+    if not evidence or not A.is_safe_descriptive(evidence):
         return False
-    repo_root = _spec_repo_root(spec_path)
-    # shared safety/containment/existence + in-tree-records gate:
-    if not _ce.resolve_evidence_artifact(repo_root, evidence):
+    norm = evidence.replace("\\", "/").strip()
+    if (
+        not norm
+        or norm.startswith("/")
+        or (len(norm) >= 2 and norm[1] == ":")
+        or ".." in PurePosixPath(norm).parts
+    ):
         return False
-    # specs' STRICTER requirement (unchanged): must be an executed IPD.
-    candidate = (repo_root / evidence).resolve()
-    norm = str(candidate).replace("\\", "/")
-    return ".agents/plans/executed" in norm or ".aw/records/plans/executed" in norm
+    eff_repo_root = _spec_repo_root(spec_path, repo_root=repo_root)
+    if not _ce.resolve_evidence_artifact(eff_repo_root, norm):
+        return False
+    resolved = _ce._resolve_evidence_candidate(eff_repo_root, norm)
+    if resolved is None:
+        return False
+    candidate, logical_parts = resolved
+    if not candidate.is_file():
+        return False
+    return (
+        len(logical_parts) >= 5
+        and logical_parts[:4] == (".aw", "records", "plans", "executed")
+    ) or (
+        len(logical_parts) >= 4
+        and logical_parts[:3] == (".agents", "plans", "executed")
+    )
 
 
 def _deferred_ids_refusal(spec_path: Path, text: str) -> Optional[str]:

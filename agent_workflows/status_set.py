@@ -1755,7 +1755,9 @@ def validate_transition_allowed(
             if ac.TRANSITION_AUTHORITY.get(f"->{norm_status}", {}).get("review_record"):
                 from agent_workflows import specs as _specs
 
-                reason = _specs._review_attestation_refusal(rec.path, rec.raw_text)
+                reason = _specs._review_attestation_refusal(
+                    rec.path, rec.raw_text, repo_root=repo_root
+                )
                 if reason is not None:
                     return False, reason
             # gateparity 75nej-yat30 E-01: the `->implemented` EVIDENCE GATE, on THIS surface too. The
@@ -1768,7 +1770,9 @@ def validate_transition_allowed(
                 from agent_workflows import specs as _specs
 
                 ev = getattr(args, "evidence", None)
-                if not ev or not _specs._evidence_resolvable(rec.path, ev):
+                if not ev or not _specs._evidence_resolvable(
+                    rec.path, ev, repo_root=repo_root
+                ):
                     return (
                         False,
                         f"{old_status} -> {norm_status} requires a resolvable --evidence citation "
