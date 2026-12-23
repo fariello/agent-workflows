@@ -1,6 +1,6 @@
 ---
 id: 43nac-keq28
-status: open
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/43nac-keq28.jsonl; use `aw show 43nac-keq28`; agents read .aw/AGENT_QUICKSTART.md -->
 
