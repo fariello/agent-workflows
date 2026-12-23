@@ -1,6 +1,6 @@
 ---
 id: 97zud-mew53
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/97zud-mew53.jsonl; use `aw show 97zud-mew53`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set instrdiscovery to reduce AW startup instructions and validate fresh-agent discovery
