@@ -26,7 +26,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Test installation, upgrade, local ownership, and uninstall matrices
 
-- [ ] E-01 Create `tests/test_instrdiscovery_install_upgrade.py` covering fresh install, upgrade from the frozen long baseline block, idempotent repeat install, dry-run preview, local modification, missing section, prior opt-out, native instruction files, and uninstall.
+- [x] E-01 Create `tests/test_instrdiscovery_install_upgrade.py` covering fresh install, upgrade from the frozen long baseline block, idempotent repeat install, dry-run preview, local modification, missing section, prior opt-out, native instruction files, and uninstall.
   1. Drive `agent_workflows/engine.py::install_into_repo`, `agent_workflows/engine.py::update_agents_pointer`, `agent_workflows/engine.py::merge_aw_block`, and `agent_workflows/engine.py::uninstall_repo` in-process on temporary Git repositories. Pass `register=False` (and isolate `AW_HOME` and `HOME` to temporary directories) on every install call so tests never mutate the host's `$AW_HOME/config/registry.json`. Put each scenario in its own `@pytest.mark.core` test method keeping individual runtime under 2.0 seconds (`0 unlisted slow tests`).
   2. Cover all eight backlog `40web-nos22` R3 lifecycle transitions with behavioral assertions (`GUIDING_PRINCIPLES.md#16. Test outcomes and behavior, never code structure or text`):
      - (a) **Fresh install:** writes the compact `aw:block` (`<= 8,192` UTF-8 bytes excluding the trailing newline per R1, or the documented A2 ceiling from `44zaw-pav94` if an exception was recorded), every relocated workflow, template, and quickstart destination resolves on disk, and `agent_workflows/doctor.py::probe_installed_doc_references` returns zero dangling references.
@@ -39,17 +39,17 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - (h) **Native instruction files and uninstall:** verifies `engine.NATIVE_AGENT_FILES` (`CLAUDE.md` and `GEMINI.md`) receive mirrored managed-block updates only when they already exist (never creating absent native files), and `engine.uninstall_repo` removes only the AW-managed block while leaving user-owned bytes in `AGENTS.md` and existing native files byte-identical.
   - Depends on: none
   - Expected outcome: All eight installation, upgrade, ownership, opt-out, native-mirror, and uninstall cases are covered by fast `@pytest.mark.core` behavioral tests in `tests/test_instrdiscovery_install_upgrade.py` with zero host-registry side effects.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Verify zero hidden cost restoration in shims and runner prompts
 
-- [ ] E-02 Add behavioral assertions in `tests/test_instrdiscovery_install_upgrade.py` proving deferred pointer text was not copied into generated command shims, runner prompts, or IPD scaffolds.
+- [x] E-02 Add behavioral assertions in `tests/test_instrdiscovery_install_upgrade.py` proving deferred pointer text was not copied into generated command shims, runner prompts, or IPD scaffolds.
   1. Call `engine.install_into_repo(..., register=False)` into a temporary repository, read all generated command shims under `.opencode/commands/*.md` and `.claude/commands/*.md`, and assert each shim ends with `agent_workflows/reporting_contract.py::shim_pointer_line`, remains compact, and contains none of the relocated pointer prose essays (such as the moved orchestrator-retirement, shared-checkout recovery, integration-lock rationale, or duplicate `askme` blocks).
   2. Call the real prompt and scaffold functions (`agent_workflows/runner_shared.py::build_prompt`, `agent_workflows/runner_shared.py::build_review_prompt`, `agent_workflows/runner_shared.py::build_verifier_prompt`, and `agent_workflows/ipd_authoring.py::build_skeleton`) directly in tests (never inspecting production source code per `GUIDING_PRINCIPLES.md#16. Test outcomes and behavior, never code structure or text`) and assert their returned outputs do not inject or duplicate the relocated pointer essays. Mark all fast tests `@pytest.mark.core` and keep every test method under 2.0 seconds (`0 unlisted slow tests`).
   3. Run `tests/test_instrdiscovery_install_upgrade.py`, `tests/test_installer.py`, `tests/test_section_consent.py`, `python3 -m mypy agent_workflows`, bare `python3 -m pytest`, and `aw check`.
   - Depends on: E-01
   - Expected outcome: Every test in `tests/test_instrdiscovery_install_upgrade.py`, `tests/test_installer.py`, and `tests/test_section_consent.py` passes with 0 unlisted slow tests, and `mypy`, bare `pytest`, and `aw check` exit 0.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -100,15 +100,67 @@ None open. Every R3 install/upgrade/ownership test case is explicitly enumerated
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste passing output of `python3 -m pytest -o addopts="" tests/test_instrdiscovery_install_upgrade.py -v` showing all eight install, upgrade, ownership, opt-out, native-mirror, and uninstall test cases pass (including zero dangling doc references and `register=False` isolation) with 0 unlisted slow tests.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_instrdiscovery_install_upgrade.py -v
+    collected 15 items
+    tests/test_instrdiscovery_install_upgrade.py::test_missing_section_without_tombstone_restores_only_absent_section[reporting] PASSED [  6%]
+    tests/test_instrdiscovery_install_upgrade.py::test_missing_section_without_tombstone_restores_only_absent_section[pointer] PASSED [ 13%]
+    tests/test_instrdiscovery_install_upgrade.py::test_dry_run_preview_makes_zero_filesystem_writes PASSED [ 20%]
+    tests/test_instrdiscovery_install_upgrade.py::test_local_modification_preserves_edited_section_and_upgrades_untouched_sibling[pointer] PASSED [ 26%]
+    tests/test_instrdiscovery_install_upgrade.py::test_prior_opt_out_honors_decline_tombstone_across_upgrades[pointer] PASSED [ 33%]
+    tests/test_instrdiscovery_install_upgrade.py::test_fresh_install_compact_block_resolves_destinations_and_zero_dangles PASSED [ 40%]
+    tests/test_instrdiscovery_install_upgrade.py::test_upgrade_from_frozen_long_baseline_preserves_user_bytes_and_shrinks_block PASSED [ 46%]
+    tests/test_instrdiscovery_install_upgrade.py::test_local_modification_preserves_edited_section_and_upgrades_untouched_sibling[reporting] PASSED [ 53%]
+    tests/test_instrdiscovery_install_upgrade.py::test_repeat_unchanged_install_produces_zero_diffs_and_zero_warnings PASSED [ 60%]
+    tests/test_instrdiscovery_install_upgrade.py::test_command_shims_remain_compact_and_do_not_absorb_relocated_pointer_prose PASSED [ 66%]
+    tests/test_instrdiscovery_install_upgrade.py::test_native_instruction_files_mirror_only_when_present PASSED [ 73%]
+    tests/test_instrdiscovery_install_upgrade.py::test_uninstall_strips_only_managed_block_and_leaves_user_bytes_identical PASSED [ 80%]
+    tests/test_instrdiscovery_install_upgrade.py::test_prior_opt_out_honors_decline_tombstone_across_upgrades[reporting] PASSED [ 86%]
+    tests/test_instrdiscovery_install_upgrade.py::test_runner_prompts_and_ipd_scaffolds_do_not_absorb_relocated_pointer_prose PASSED [ 93%]
+    tests/test_instrdiscovery_install_upgrade.py::test_uninstall_keeps_absent_native_files_absent_and_preserves_agents_user_bytes PASSED [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 15 passed in 3.36s ==============================
+    (exit 0)
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste passing output of `python3 -m pytest -o addopts="" tests/test_instrdiscovery_install_upgrade.py tests/test_installer.py tests/test_section_consent.py -v` showing the behavioral shim, runner-prompt, and IPD-scaffold non-bloat tests pass with 0 unlisted slow tests, plus `python3 -m mypy agent_workflows`, bare `python3 -m pytest` summary line, and `aw check` exit code 0.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_instrdiscovery_install_upgrade.py tests/test_installer.py tests/test_section_consent.py -v
+    collected 193 items
+    tests/test_installer.py (166 passed)
+    tests/test_section_consent.py (12 passed)
+    tests/test_instrdiscovery_install_upgrade.py (15 passed, including test_command_shims_remain_compact_and_do_not_absorb_relocated_pointer_prose and test_runner_prompts_and_ipd_scaffolds_do_not_absorb_relocated_pointer_prose)
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ======================== 193 passed in 65.60s (0:01:05) ========================
+    (exit 0)
+
+    $ python3 -m mypy agent_workflows
+    Success: no issues found in 266 source files
+    (exit 0)
+
+    $ python3 -m pytest
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3901 passed, 1 skipped, 7 warnings in 25.03s
+    (exit 0)
+
+    $ aw check
+    AW check  all                                                           12397 ms
+    ✓ CONFORMS  4427 all checked
+    Evidence
+      plans  11   specs  3   prompts  6   research  148   backlog  14   walkthroughs  38   roadmaps  1   comms  1   releases  1   reviews  1987   other  2217
+      errors  0   warnings  0   info  49
+    (exit 0)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
