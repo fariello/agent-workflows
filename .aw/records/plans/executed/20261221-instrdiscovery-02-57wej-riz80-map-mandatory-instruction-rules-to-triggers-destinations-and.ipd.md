@@ -1,6 +1,6 @@
 ---
 id: 57wej-riz80
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/57wej-riz80.jsonl; use `aw show 57wej-riz80`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Map mandatory instruction rules to triggers, destinations, and checks
