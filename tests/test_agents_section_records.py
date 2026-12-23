@@ -13,11 +13,18 @@ Verifies:
 (d) Synthesized refusals: refuses with no edits on ambiguous openers, drift (missing closer with
     trailing text), unknown section slugs, legacy markers, and declined tombstones.
 (e) Synthesized CLI: main returns 1 on check with stale records, 0 on reconcile, and 2 on refusal.
+(f) Direct script invocation: running `tools/regen_agents_block.py` directly places its checkout
+    root at `sys.path[0]` ahead of competing `PYTHONPATH` entries and uses an isolated worktree's
+    own `agent_workflows` package.
 """
 
 from __future__ import annotations
 
 import copy
+import os
+import shutil
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -408,3 +415,189 @@ def test_synthesized_cli() -> None:
         )
         rc4 = main(["--dir", str(repo_root)])
         assert rc4 == 2
+
+
+def _make_competing_agent_workflows_stub(root: Path) -> None:
+    pkg_dir = root / "agent_workflows"
+    pkg_dir.mkdir(parents=True)
+    (pkg_dir / "__init__.py").write_text("", encoding="utf-8")
+    (pkg_dir / "engine.py").write_text(
+        'raise RuntimeError("competing stub agent_workflows.engine imported")\n',
+        encoding="utf-8",
+    )
+
+
+def test_direct_script_invocation_beats_competing_pythonpath() -> None:
+    """(f.1) Direct script invocation imports checkout root ahead of a competing PYTHONPATH stub."""
+    repo_root = Path(__file__).resolve().parent.parent
+    script_path = repo_root / "tools" / "regen_agents_block.py"
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir)
+        competing_root = tmp_path / "competing"
+        _make_competing_agent_workflows_stub(competing_root)
+        outside_cwd = tmp_path / "outside"
+        outside_cwd.mkdir()
+
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(competing_root)
+
+        proc = subprocess.run(
+            [sys.executable, str(script_path), "--check", "--dir", str(repo_root)],
+            cwd=outside_cwd,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert proc.returncode == 0, (
+            f"Expected exit 0, got {proc.returncode}:\n"
+            f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
+        )
+        assert "Up to date" in proc.stdout
+
+
+def test_direct_script_invocation_promotes_repo_root_ahead_of_competing_pythonpath() -> (
+    None
+):
+    """(f.2) Direct script invocation promotes checkout root to sys.path[0] even when present later."""
+    repo_root = Path(__file__).resolve().parent.parent
+    script_path = repo_root / "tools" / "regen_agents_block.py"
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir)
+        competing_root = tmp_path / "competing"
+        _make_competing_agent_workflows_stub(competing_root)
+        outside_cwd = tmp_path / "outside"
+        outside_cwd.mkdir()
+
+        env = dict(os.environ)
+        env["PYTHONPATH"] = f"{competing_root}{os.pathsep}{repo_root}"
+
+        proc = subprocess.run(
+            [sys.executable, str(script_path), "--check", "--dir", str(repo_root)],
+            cwd=outside_cwd,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert proc.returncode == 0, (
+            f"Expected exit 0, got {proc.returncode}:\n"
+            f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
+        )
+        assert "Up to date" in proc.stdout
+
+
+def test_direct_script_invocation_in_isolated_worktree_uses_worktree_package() -> None:
+    """(f.3) Direct script invocation in an isolated worktree imports that worktree's package."""
+    repo_root = Path(__file__).resolve().parent.parent
+    sentinel = "<!-- worktree-sentinel-85vag-por59 -->"
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_worktree = Path(tmp_dir) / "worktree"
+        (tmp_worktree / "tools").mkdir(parents=True)
+        (tmp_worktree / ".aw" / "system").mkdir(parents=True)
+        pkg_dst = tmp_worktree / "agent_workflows"
+        pkg_dst.mkdir(parents=True)
+
+        # Real copy of the script (never symlinked) so __file__.resolve() stays in tmp_worktree.
+        script_copy = tmp_worktree / "tools" / "regen_agents_block.py"
+        shutil.copy2(repo_root / "tools" / "regen_agents_block.py", script_copy)
+
+        agents_file = tmp_worktree / "AGENTS.md"
+        shutil.copy2(repo_root / "AGENTS.md", agents_file)
+
+        manifest_file = tmp_worktree / ".aw" / "system" / "managed-sections.json"
+        shutil.copy2(
+            repo_root / ".aw" / "system" / "managed-sections.json", manifest_file
+        )
+
+        # Build temporary package: real copy of engine.py, symlink remaining top-level .py modules.
+        src_pkg = repo_root / "agent_workflows"
+        dst_engine = pkg_dst / "engine.py"
+        shutil.copy2(src_pkg / "engine.py", dst_engine)
+        for src_entry in src_pkg.iterdir():
+            if (
+                src_entry.is_file()
+                and src_entry.suffix == ".py"
+                and src_entry.name != "engine.py"
+            ):
+                dst_entry = pkg_dst / src_entry.name
+                try:
+                    dst_entry.symlink_to(src_entry)
+                except OSError:
+                    shutil.copy2(src_entry, dst_entry)
+
+        wrapper_code = (
+            "\n\n_orig_agents_managed_sections = agents_managed_sections\n"
+            "def agents_managed_sections(*args, **kwargs):\n"
+            "    sections = _orig_agents_managed_sections(*args, **kwargs)\n"
+            "    return [\n"
+            "        AwSection(\n"
+            "            slug=s.slug,\n"
+            f"            lines=list(s.lines) + ([{sentinel!r}] if s.slug == 'pointer' else []),\n"
+            "        )\n"
+            "        for s in sections\n"
+            "    ]\n"
+        )
+        with dst_engine.open("a", encoding="utf-8") as fh:
+            fh.write(wrapper_code)
+
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(repo_root)
+        manifest_bytes_before = manifest_file.read_bytes()
+
+        # 1: --check detects staleness against the worktree's modified generator
+        proc_check1 = subprocess.run(
+            [sys.executable, str(script_copy), "--check", "--dir", str(tmp_worktree)],
+            cwd=tmp_worktree,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert proc_check1.returncode == 1, (
+            f"Expected exit 1 on stale check, got {proc_check1.returncode}:\n"
+            f"stdout:\n{proc_check1.stdout}\nstderr:\n{proc_check1.stderr}"
+        )
+        assert "Stale: AGENTS.md" in proc_check1.stdout
+
+        # 2: reconcile writes the sentinel into tmp_worktree/AGENTS.md and updates its manifest
+        proc_reconcile = subprocess.run(
+            [sys.executable, str(script_copy), "--dir", str(tmp_worktree)],
+            cwd=tmp_worktree,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert proc_reconcile.returncode == 0, (
+            f"Expected exit 0 on reconcile, got {proc_reconcile.returncode}:\n"
+            f"stdout:\n{proc_reconcile.stdout}\nstderr:\n{proc_reconcile.stderr}"
+        )
+        updated_agents_text = agents_file.read_text(encoding="utf-8")
+        assert sentinel in updated_agents_text
+        assert manifest_file.read_bytes() != manifest_bytes_before
+
+        parsed_after = engine.parse_aw_block(updated_agents_text)
+        pointer_after = next(s for s in parsed_after.sections if s.slug == "pointer")
+        manifest_after = manifest.load(manifest_file)
+        assert manifest_after.recorded_hash(
+            "AGENTS.md#aw:pointer"
+        ) == manifest.hash_content(pointer_after.body)
+
+        # 3: follow-up --check reports up to date
+        proc_check2 = subprocess.run(
+            [sys.executable, str(script_copy), "--check", "--dir", str(tmp_worktree)],
+            cwd=tmp_worktree,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert proc_check2.returncode == 0, (
+            f"Expected exit 0 on follow-up check, got {proc_check2.returncode}:\n"
+            f"stdout:\n{proc_check2.stdout}\nstderr:\n{proc_check2.stderr}"
+        )
+        assert "Up to date" in proc_check2.stdout

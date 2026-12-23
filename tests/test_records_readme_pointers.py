@@ -16,7 +16,6 @@ Verifies:
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -77,11 +76,6 @@ def _assert_durable_citation_guidance(text: str, label: str) -> None:
 
 def test_regen_agents_block_check_exits_zero() -> None:
     """(a) `python3 tools/regen_agents_block.py --check` exits 0."""
-    env = dict(os.environ)
-    existing_pp = env.get("PYTHONPATH", "")
-    env["PYTHONPATH"] = (
-        f"{REPO_ROOT}{os.pathsep}{existing_pp}" if existing_pp else str(REPO_ROOT)
-    )
     proc = subprocess.run(
         [
             sys.executable,
@@ -91,7 +85,6 @@ def test_regen_agents_block_check_exits_zero() -> None:
             str(REPO_ROOT),
         ],
         cwd=REPO_ROOT,
-        env=env,
         capture_output=True,
         text=True,
         check=False,

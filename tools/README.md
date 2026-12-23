@@ -469,14 +469,19 @@ In this repository, changes to pointer or reporting prose land as joint generato
 
 ### Usage
 
+Direct script invocation places the script's checkout root at `sys.path[0]` before importing `agent_workflows`. When you run the script directly inside a linked git worktree, it imports that worktree's `agent_workflows` package instead of the main checkout's editable install or a competing `PYTHONPATH` entry.
+
 ```bash
 # Check if AGENTS.md or manifest records are stale (exit 1 if stale, 0 if current):
+python3 tools/regen_agents_block.py --check
 python3 -m tools.regen_agents_block --check
 
 # Reconcile AGENTS.md managed block and manifest records in place:
+python3 tools/regen_agents_block.py
 python3 -m tools.regen_agents_block
 
 # Run against a specific repository root directory:
+python3 tools/regen_agents_block.py --dir /path/to/repo --check
 python3 -m tools.regen_agents_block --dir /path/to/repo --check
 ```
 

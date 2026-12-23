@@ -21,7 +21,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from agent_workflows import engine, manifest
+_REPO_ROOT = str(Path(__file__).resolve().parent.parent)
+if not sys.path or sys.path[0] != _REPO_ROOT:
+    sys.path[:] = [_REPO_ROOT, *(p for p in sys.path if p != _REPO_ROOT)]
+
+from agent_workflows import engine, manifest  # noqa: E402
 
 
 def reconcile(repo_root: Path, *, check: bool = False) -> dict[str, Any]:
