@@ -83,6 +83,7 @@ flowchart TD
 
 - Per-test `tempfile.mkdtemp()` leaks in Orders 01, 02, and 03 test modules: owned by Orders 01 (`66jop-cek67`), 02 (`72wes-fib69`), and 03 (`70ris-cok76`), which must reach `executed` before Order 04 executes (`Item-Dependencies`).
   - Carrier: 70ris-cok76
+  - Carrier-Evidence: .aw/records/plans/executed/20261222-tmpleak-03-70ris-cok76-add-guaranteed-teardown-to-runner-telemetry-gate-and-tier-se.ipd.md
 - Adding explicit `pytest_unconfigure` registration to the 11 per-module `_get_*_template` helpers that already register `atexit.register(shutil.rmtree, ...)`: unnecessary because clean pytest runs already clean them via `atexit` and runner-killed sessions are fully contained by `suite_cache.py`'s scoped `TMPDIR`.
   - Carrier-Declined: existing atexit cleanup handles clean runs and suite_cache.py scoped TMPDIR removes the entire child tree on abnormal runner exits.
 
