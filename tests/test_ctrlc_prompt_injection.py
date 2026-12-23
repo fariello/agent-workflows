@@ -348,7 +348,9 @@ def _read_jsonl(path: Path) -> list[dict[str, Any]]:
 
 
 @pytest.fixture(autouse=True)
-def _reset_stop_globals() -> Any:
+def _reset_stop_globals(monkeypatch: pytest.MonkeyPatch) -> Any:
+    monkeypatch.delenv("AW_NONINTERACTIVE", raising=False)
+    monkeypatch.delenv("CI", raising=False)
     prev_int = signal.getsignal(signal.SIGINT)
     prev_term = signal.getsignal(signal.SIGTERM)
     runner_stop.reset_signal_ladder()
@@ -937,12 +939,15 @@ def test_end_to_end_sigint_prompt_injection_both_hosts(
     scripted_stdin = _ScriptedStdin(["5\n", _deliver_prompt_and_release_checkpoint])
 
     def _signal_when_ready() -> None:
-        ok = _wait_until(
-            lambda: (fake_state / "READY_1").exists()
-            and runner_stop.current_active_turn() is not None
-            and bool(runner_stop.current_active_turn().session_id),  # type: ignore[union-attr]
-            timeout=10.0,
-        )
+        runner_stop.block_stop_signals_in_worker_thread()
+
+        def _ready() -> bool:
+            if not (fake_state / "READY_1").exists():
+                return False
+            turn = runner_stop.current_active_turn()
+            return turn is not None and bool(turn.session_id)
+
+        ok = _wait_until(_ready, timeout=10.0)
         if ok:
             os.kill(os.getpid(), signal.SIGINT)
 
@@ -1044,12 +1049,15 @@ def test_bounded_wind_down_on_silent_child_both_hosts(
     runner_stop.install_stop_signal_handlers(run_dir, stream=out_stream)
 
     def _signal_when_ready() -> None:
-        ok = _wait_until(
-            lambda: (fake_state / "READY_1").exists()
-            and runner_stop.current_active_turn() is not None
-            and bool(runner_stop.current_active_turn().session_id),  # type: ignore[union-attr]
-            timeout=10.0,
-        )
+        runner_stop.block_stop_signals_in_worker_thread()
+
+        def _ready() -> bool:
+            if not (fake_state / "READY_1").exists():
+                return False
+            turn = runner_stop.current_active_turn()
+            return turn is not None and bool(turn.session_id)
+
+        ok = _wait_until(_ready, timeout=10.0)
         if ok:
             os.kill(os.getpid(), signal.SIGINT)
 
@@ -1129,11 +1137,17 @@ def test_consecutive_injections_in_one_attempt_both_hosts(
     signal_stages: list[tuple[str, bool, float]] = []
 
     def _signal_twice() -> None:
+        runner_stop.block_stop_signals_in_worker_thread()
+
+        def _ready(marker: str) -> bool:
+            if not (fake_state / marker).exists():
+                return False
+            turn = runner_stop.current_active_turn()
+            return turn is not None and bool(turn.session_id)
+
         t0 = time.monotonic()
         ok1 = _wait_until(
-            lambda: (fake_state / "READY_1").exists()
-            and runner_stop.current_active_turn() is not None
-            and bool(runner_stop.current_active_turn().session_id),  # type: ignore[union-attr]
+            lambda: _ready("READY_1"),
             timeout=_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS,
         )
         signal_stages.append(("wait_ready_1", ok1, round(time.monotonic() - t0, 3)))
@@ -1143,9 +1157,7 @@ def test_consecutive_injections_in_one_attempt_both_hosts(
 
         t1 = time.monotonic()
         ok2 = _wait_until(
-            lambda: (fake_state / "READY_2").exists()
-            and runner_stop.current_active_turn() is not None
-            and bool(runner_stop.current_active_turn().session_id),  # type: ignore[union-attr]
+            lambda: _ready("READY_2"),
             timeout=_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS,
         )
         signal_stages.append(("wait_ready_2", ok2, round(time.monotonic() - t1, 3)))
@@ -1277,6 +1289,7 @@ def test_pre_session_id_refusal_live_turn_both_hosts(tmp_path: Path, host: str) 
     scripted_stdin = _ScriptedStdin(["5\n", _choose_resume_and_unblock])
 
     def _signal_before_sid() -> None:
+        runner_stop.block_stop_signals_in_worker_thread()
         ok = _wait_until(
             lambda: (fake_state / "READY_PRE_SID").exists()
             and runner_stop.current_active_turn() is not None,
@@ -1354,12 +1367,15 @@ def test_verifier_turn_refusal_after_session_id_emitted_both_hosts(
     scripted_stdin = _ScriptedStdin(["5\n", _choose_resume_and_unblock])
 
     def _signal_after_verifier_sid() -> None:
-        ok = _wait_until(
-            lambda: (fake_state / "READY_VERIFIER").exists()
-            and runner_stop.current_active_turn() is not None
-            and runner_stop.current_active_turn().session_id == ver_sid,  # type: ignore[union-attr]
-            timeout=10.0,
-        )
+        runner_stop.block_stop_signals_in_worker_thread()
+
+        def _ready_ver() -> bool:
+            if not (fake_state / "READY_VERIFIER").exists():
+                return False
+            turn = runner_stop.current_active_turn()
+            return turn is not None and turn.session_id == ver_sid
+
+        ok = _wait_until(_ready_ver, timeout=10.0)
         if ok:
             os.kill(os.getpid(), signal.SIGINT)
 
@@ -1434,12 +1450,13 @@ def test_level3_and_level4_stop_take_precedence_over_pending_injection(
     expected_sid = ("ses" + "_" + "ocprec01") if host == "oc" else "conv_agyprec01"
 
     def _queue_both_and_release() -> None:
-        ok = _wait_until(
-            lambda: (fake_state / "READY_1").exists()
-            and runner_stop.current_active_turn() is not None
-            and bool(runner_stop.current_active_turn().session_id),  # type: ignore[union-attr]
-            timeout=10.0,
-        )
+        def _ready_prec() -> bool:
+            if not (fake_state / "READY_1").exists():
+                return False
+            turn = runner_stop.current_active_turn()
+            return turn is not None and bool(turn.session_id)
+
+        ok = _wait_until(_ready_prec, timeout=10.0)
         if ok:
             turn = runner_stop.current_active_turn()
             assert turn is not None
@@ -1735,3 +1752,237 @@ def test_iter_process_stdout_treats_concurrent_close_valueerror_as_eof() -> None
 
     with pytest.raises(ValueError, match="unexpected open-stream decode error"):
         list(runner_shutdown.iter_process_stdout(_OpenErrorStream()))
+
+
+@_SKIP_WIN32_SIGINT
+@pytest.mark.core
+def test_supervision_daemon_threads_block_stop_signals_and_route_sigint_to_main_thread(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Guard POSIX stop-signal masking in runner supervision daemon threads.
+
+    This test guards the demonstrated supervision-thread signal-masking hazard
+    (non-main-thread SIGINT delivery delaying main-thread stdout read interruption);
+    it does not reproduce the historical failure from executed plan 39zuj-qah75,
+    whose cause remains unknown.
+    """
+    import contextlib
+
+    from agent_workflows import lane_containment, runner_shutdown, stall_progress
+
+    # 1. Main thread keeps SIGINT and SIGTERM unblocked; helper is a no-op on main thread.
+    assert runner_stop.block_stop_signals_in_worker_thread() == frozenset()
+    main_blocked = signal.pthread_sigmask(signal.SIG_BLOCK, set())
+    assert signal.SIGINT not in main_blocked
+    assert signal.SIGTERM not in main_blocked
+
+    # 2. Worker thread calling the helper blocks SIGINT and SIGTERM; missing pthread_sigmask is a no-op.
+    worker_result: dict[str, Any] = {}
+
+    def _probe_worker() -> None:
+        returned = runner_stop.block_stop_signals_in_worker_thread()
+        observed = signal.pthread_sigmask(signal.SIG_BLOCK, set())
+        worker_result["returned"] = returned
+        worker_result["observed"] = observed
+
+    t_probe = threading.Thread(target=_probe_worker, daemon=True)
+    t_probe.start()
+    t_probe.join(timeout=2.0)
+    assert not t_probe.is_alive()
+    assert worker_result["returned"] == frozenset({signal.SIGINT, signal.SIGTERM})
+    assert signal.SIGINT in worker_result["observed"]
+    assert signal.SIGTERM in worker_result["observed"]
+
+    noop_result: list[frozenset[int]] = []
+    with monkeypatch.context() as mp:
+        mp.delattr(signal, "pthread_sigmask", raising=False)
+
+        def _probe_noop() -> None:
+            noop_result.append(runner_stop.block_stop_signals_in_worker_thread())
+
+        t_noop = threading.Thread(target=_probe_noop, daemon=True)
+        t_noop.start()
+        t_noop.join(timeout=2.0)
+        assert not t_noop.is_alive()
+    assert noop_result == [frozenset()]
+
+    # 3. All seven live supervision daemon threads mask SIGINT and SIGTERM on Linux,
+    #    and SIGINT promptly interrupts main-thread iter_process_stdout while all seven run.
+    class _NoopObserver:
+        def poll(self) -> bool:
+            return False
+
+    run_dir = tmp_path / "run-mask-check"
+    run_dir.mkdir()
+    proc = subprocess.Popen(
+        [
+            sys.executable,
+            "-u",
+            "-c",
+            "import sys, time; print('ready', flush=True); time.sleep(10.0)",
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+    )
+    assert proc.stdout is not None
+
+    class _SigintDelivered(BaseException):
+        pass
+
+    delivered_at: list[float] = []
+    entered_read = threading.Event()
+    sent_at: list[float] = []
+
+    def _on_sigint(_signum: int, _frame: Any) -> None:
+        delivered_at.append(time.monotonic())
+        raise _SigintDelivered()
+
+    def _proc_sigblk(native_id: int) -> int | None:
+        status_path = Path(f"/proc/self/task/{native_id}/status")
+        try:
+            text = status_path.read_text(encoding="utf-8")
+        except OSError:
+            return None
+        for line in text.splitlines():
+            if line.startswith("SigBlk:"):
+                return int(line.split(":", 1)[1].strip(), 16)
+        return None
+
+    required_bits = (1 << (int(signal.SIGINT) - 1)) | (1 << (int(signal.SIGTERM) - 1))
+
+    try:
+        assert proc.stdout.readline().strip() == "ready"
+        with contextlib.ExitStack() as stack:
+            turn_ctx = stack.enter_context(
+                runner_stop.active_turn_context(
+                    phase="execute", session_id="ses" + "_" + "maskguard01"
+                )
+            )
+            watchers: list[tuple[str, Any]] = [
+                (
+                    "StallWatchdog",
+                    stack.enter_context(
+                        runner_shared.StallWatchdog(
+                            proc,
+                            timeout=30.0,
+                            check_interval=0.05,
+                            reaper=lambda _p: None,
+                        )
+                    ),
+                ),
+                (
+                    "ProgressPoller",
+                    stack.enter_context(
+                        stall_progress.ProgressPoller(
+                            _NoopObserver(), touch_callbacks=(), interval=0.05
+                        )
+                    ),
+                ),
+                (
+                    "ForceStopWatch",
+                    stack.enter_context(
+                        runner_stop.ForceStopWatch(
+                            run_dir,
+                            on_force=lambda _lvl, _req: None,
+                            check_interval=0.05,
+                            is_alive=lambda: True,
+                        )
+                    ),
+                ),
+                (
+                    "EscalationWatch",
+                    stack.enter_context(
+                        runner_stop.EscalationWatch(
+                            run_dir,
+                            on_escalate=lambda *_a: None,
+                            check_interval=0.05,
+                            is_alive=lambda: True,
+                        )
+                    ),
+                ),
+                (
+                    "BudgetBreachWatch",
+                    stack.enter_context(
+                        runner_stop.BudgetBreachWatch(
+                            deadline_monotonic=time.monotonic() + 30.0,
+                            on_breach=lambda: None,
+                            check_interval=0.05,
+                            is_alive=lambda: True,
+                        )
+                    ),
+                ),
+                (
+                    "InjectWindDownWatch",
+                    stack.enter_context(
+                        runner_stop.InjectWindDownWatch(
+                            turn_ctx,
+                            on_timeout=lambda: None,
+                            timeout_seconds=30.0,
+                            check_interval=0.05,
+                            is_alive=lambda: True,
+                        )
+                    ),
+                ),
+                (
+                    "TurnBoundWatch",
+                    stack.enter_context(
+                        lane_containment.TurnBoundWatch(
+                            reap=lambda _k, _t: None,
+                            is_alive=lambda: True,
+                            max_turn_timeout=30.0,
+                            check_interval=0.05,
+                        )
+                    ),
+                ),
+            ]
+
+            if sys.platform.startswith("linux"):
+                for name, watcher in watchers:
+                    thread = watcher._thread
+                    assert (
+                        thread is not None and thread.is_alive()
+                    ), f"{name} supervision thread did not start"
+                    tid = thread.native_id
+                    assert tid is not None
+                    masked = _wait_until(
+                        lambda t=tid: (
+                            (mask := _proc_sigblk(t)) is not None
+                            and (mask & required_bits) == required_bits
+                        ),
+                        timeout=2.0,
+                    )
+                    assert masked, (
+                        f"{name} (tid={tid}) did not mask SIGINT and SIGTERM "
+                        f"(SigBlk={_proc_sigblk(tid)!r})"
+                    )
+
+            signal.signal(signal.SIGINT, _on_sigint)
+
+            def _send_sigint() -> None:
+                runner_stop.block_stop_signals_in_worker_thread()
+                entered_read.wait(timeout=2.0)
+                time.sleep(0.05)
+                sent_at.append(time.monotonic())
+                os.kill(os.getpid(), signal.SIGINT)
+
+            sender = threading.Thread(target=_send_sigint, daemon=True)
+            sender.start()
+            try:
+                entered_read.set()
+                with pytest.raises(_SigintDelivered):
+                    for _line in runner_shutdown.iter_process_stdout(proc.stdout):
+                        pass
+            finally:
+                sender.join(timeout=2.0)
+
+        assert len(sent_at) == 1
+        assert len(delivered_at) == 1
+        assert delivered_at[0] - sent_at[0] < 2.0
+    finally:
+        with contextlib.suppress(Exception):
+            proc.kill()
+        with contextlib.suppress(Exception):
+            proc.wait(timeout=5.0)
+        with contextlib.suppress(Exception):
+            proc.stdout.close()

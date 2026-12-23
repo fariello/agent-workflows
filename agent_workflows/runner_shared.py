@@ -54711,6 +54711,9 @@ class StallWatchdog:
         return max(0.0, self.timeout - self.idle_seconds())
 
     def _run(self) -> None:
+        from agent_workflows import runner_stop
+
+        runner_stop.block_stop_signals_in_worker_thread()
         while not self._stop.wait(self.check_interval):
             if not self.enabled:
                 break

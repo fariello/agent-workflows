@@ -3205,6 +3205,9 @@ class TurnBoundWatch:
         return None
 
     def _run(self) -> None:
+        from agent_workflows import runner_stop
+
+        runner_stop.block_stop_signals_in_worker_thread()
         while not self._stop.wait(self.check_interval):
             if self._is_alive is not None and not self._is_alive():
                 return

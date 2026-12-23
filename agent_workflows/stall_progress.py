@@ -346,6 +346,9 @@ class ProgressPoller:
                 pass
 
     def _run(self) -> None:
+        from agent_workflows import runner_stop
+
+        runner_stop.block_stop_signals_in_worker_thread()
         while not self._stop.wait(self.interval):
             try:
                 self._tick()

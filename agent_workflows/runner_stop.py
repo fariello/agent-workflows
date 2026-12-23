@@ -184,6 +184,7 @@ __all__ = [
     "render_request_accepted",
     "report_request",
     "install_stop_signal_handlers",
+    "block_stop_signals_in_worker_thread",
     "render_trigger_support",
     "reset_signal_ladder",
     "signal_presses",
@@ -1345,6 +1346,7 @@ class BudgetBreachWatch:
         return self._breached.is_set()
 
     def _run(self) -> None:
+        block_stop_signals_in_worker_thread()
         while not self._stop.wait(self.check_interval):
             if self._is_alive is not None and not self._is_alive():
                 return
@@ -1532,6 +1534,7 @@ class ForceStopWatch:
         return self._fired.is_set()
 
     def _run(self) -> None:
+        block_stop_signals_in_worker_thread()
         while not self._stop.wait(self.check_interval):
             if self._is_alive is not None and not self._is_alive():
                 return
@@ -2191,6 +2194,33 @@ def update_active_turn_session_id(session_id: str | None) -> None:
         ctx.set_session_id(session_id)
 
 
+def block_stop_signals_in_worker_thread() -> frozenset[int]:
+    """Block SIGINT and SIGTERM on POSIX non-main threads so stop signals reach the main thread.
+
+    Returns the ``frozenset`` of signals blocked for the calling thread. On the main thread or on
+    platforms without ``signal.pthread_sigmask`` and ``signal.SIG_BLOCK`` (such as Windows), this
+    function performs no signal-mask change and returns an empty ``frozenset``.
+    """
+    if threading.current_thread() is threading.main_thread():
+        return frozenset()
+    pthread_sigmask = getattr(signal, "pthread_sigmask", None)
+    sig_block = getattr(signal, "SIG_BLOCK", None)
+    if pthread_sigmask is None or sig_block is None:
+        return frozenset()
+    blocked_list: list[int] = []
+    for name in ("SIGINT", "SIGTERM"):
+        sig = getattr(signal, name, None)
+        if isinstance(sig, int):
+            blocked_list.append(sig)
+    to_block = frozenset(blocked_list)
+    if not to_block:
+        return frozenset()
+    with contextlib.suppress(OSError, ValueError):
+        pthread_sigmask(sig_block, to_block)
+        return to_block
+    return frozenset()
+
+
 class InjectWindDownWatch:
     """Out-of-band daemon watch bounding how long a queued prompt injection waits for a checkpoint.
 
@@ -2231,6 +2261,7 @@ class InjectWindDownWatch:
         return self._timed_out.is_set()
 
     def _run(self) -> None:
+        block_stop_signals_in_worker_thread()
         while not self._stop.wait(self.check_interval):
             if self._is_alive is not None and not self._is_alive():
                 return
@@ -3270,6 +3301,7 @@ class EscalationWatch:
         return (request.level, target)
 
     def _run(self) -> None:
+        block_stop_signals_in_worker_thread()
         while not self._stop.wait(self.check_interval):
             if self._is_alive is not None and not self._is_alive():
                 return
