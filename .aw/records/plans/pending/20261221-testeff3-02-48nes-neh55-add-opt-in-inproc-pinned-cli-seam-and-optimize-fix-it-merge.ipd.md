@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Add opt-in `tests/support.py::inproc_pinned_cli` (proposed) test seam
 
-- [ ] E-01 Add an opt-in context manager `tests/support.py::inproc_pinned_cli` (proposed) that wraps `subprocess.run` only while entered and restores the previous `subprocess.run` unconditionally on exit (supporting nested entry cleanly).
+- [x] E-01 Add an opt-in context manager `tests/support.py::inproc_pinned_cli` (proposed) that wraps `subprocess.run` only while entered and restores the previous `subprocess.run` unconditionally on exit (supporting nested entry cleanly).
   1. Intercept an invocation only when all safety guards hold: (a) `not kwargs.get("shell")` and `cmd` is a `list` or `tuple` containing `"-c"` immediately followed by `agent_workflows/runner_shared.py::_AW_PIN_BOOTSTRAP`, (b) the call runs on `threading.main_thread()`, (c) `agent_workflows/render_stream.py::_ACTIVE_STATUSLINE` has no running background ticker thread (`_thread` is `None` or not alive), (d) the effective `cwd` does not contain a shadowing `agent_workflows/__init__.py` package outside this checkout (`not ((effective_cwd / "agent_workflows" / "__init__.py").is_file() and effective_cwd.resolve() != REPO_ROOT.resolve())`, so `REPO_ROOT` itself and non-package directories like `tests/test_merge_gate_spec_anchors.py`'s `agent_workflows/foo.py` are still intercepted while a shadowing package falls back to real subprocess pinning), and (e) the call uses text mode (`text=True`, `universal_newlines=True`, `encoding`, or `errors` set), does not pass `bytes` `input`, and does not redirect `stdin`/`stdout`/`stderr` to custom file handles or `subprocess.STDOUT` (only `None`, `subprocess.DEVNULL` for `stdin`, and `None`/`subprocess.PIPE`/`capture_output=True` for `stdout`/`stderr`).
   2. When intercepted, extract the CLI arguments following `_AW_PIN_BOOTSTRAP` and execute them via `tests/support.py::run_cli_inproc` under a module-level `threading.RLock`, preserving `cwd`, `env`, and `stdin=DEVNULL` semantics (`input=""` unless explicit string `input` was passed) and passing `env_overrides={"AW_PINNED_CHILD": "1"}` so in-process execution matches `_AW_PIN_BOOTSTRAP` and never triggers `agent_workflows/checkout_pin.py::check_and_reexec`.
   3. Build `subprocess.CompletedProcess(args=list(cmd), returncode=res.returncode, stdout=res.stdout, stderr=res.stderr)`. If `kwargs.get("check")` is truthy and `res.returncode != 0`, raise `subprocess.CalledProcessError(res.returncode, list(cmd), output=res.stdout, stderr=res.stderr)`.
@@ -25,31 +25,31 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Add focused behavioral tests for `inproc_pinned_cli()` inside `tests/test_fix_it_global_caps.py` (keeping each test fast, under 2.0s, so it passes core-tier runs with zero unlisted slow tests): intercepting a matching `pinned_module_argv` call (including when `cwd` holds a non-package `agent_workflows/foo.py` file), passing through non-matching subprocesses and binary/custom-stream calls, falling back to real subprocess execution when `cwd` holds a shadowing `agent_workflows/__init__.py` package, raising `CalledProcessError` under `check=True` on nonzero exit, and restoring `subprocess.run` on exception.
   - Depends on: none
   - Expected outcome: `tests/support.py::inproc_pinned_cli` (proposed) is available for opt-in use by Orders 02, 03, and 04, production `runner_shared.py` subprocess pinning stays completely unchanged, and all behavioral self-tests for the seam pass in under 2.0s each.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Optimize merge-gate, fix-it, and lane-detection integration suites
 
-- [ ] E-02 Optimize `tests/test_merge_gate_spec_anchors.py::MergeGateSpecAnchorsTests`: in `setUp`, patch `agent_workflows.runner_shared.check_lane_type_safety` to return `(True, "")` (eliminating roughly 2.3s per test of cold `mypy` runs on the dummy `agent_workflows/foo.py` file that are unrelated to spec-anchor citation checks and are already covered by `tests/test_attributable_typecheck.py`) and enter `tests/support.py::inproc_pinned_cli` (proposed) (unwound via `addCleanup`). Preserve all `spec_citations.new_stale_anchors`, merge-gate send-back, prompt delivery, event logging, and main-branch advancement assertions across both hosts (`oc_runipd` and `agy_runipd`).
+- [x] E-02 Optimize `tests/test_merge_gate_spec_anchors.py::MergeGateSpecAnchorsTests`: in `setUp`, patch `agent_workflows.runner_shared.check_lane_type_safety` to return `(True, "")` (eliminating roughly 2.3s per test of cold `mypy` runs on the dummy `agent_workflows/foo.py` file that are unrelated to spec-anchor citation checks and are already covered by `tests/test_attributable_typecheck.py`) and enter `tests/support.py::inproc_pinned_cli` (proposed) (unwound via `addCleanup`). Preserve all `spec_citations.new_stale_anchors`, merge-gate send-back, prompt delivery, event logging, and main-branch advancement assertions across both hosts (`oc_runipd` and `agy_runipd`).
   - Depends on: E-01
   - Expected outcome: All tests in `tests/test_merge_gate_spec_anchors.py` pass with 0 failures, zero existing tests removed, and measurable wall-clock reduction from the 30.04s baseline.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Optimize `tests/test_fix_it_global_caps.py::TestEndToEndGlobalCaps` and `tests/test_production_fix_it.py::TestProductionFixIt`: enter `tests/support.py::inproc_pinned_cli` (proposed) in `setUp` (adding `setUp` to `TestProductionFixIt`, unwound via `addCleanup` in both classes) and patch `agent_workflows.runner_shared.start_suite_baseline` to return `(None, runner_shared.suite_baseline_absent("disabled in unit fixture", base_commit=""))` where suite-baseline execution is not under test. Preserve all cap-enforcement, host-pair (`oc` and `agy`), lane worktree, and recovery assertions.
+- [x] E-03 Optimize `tests/test_fix_it_global_caps.py::TestEndToEndGlobalCaps` and `tests/test_production_fix_it.py::TestProductionFixIt`: enter `tests/support.py::inproc_pinned_cli` (proposed) in `setUp` (adding `setUp` to `TestProductionFixIt`, unwound via `addCleanup` in both classes) and patch `agent_workflows.runner_shared.start_suite_baseline` to return `(None, runner_shared.suite_baseline_absent("disabled in unit fixture", base_commit=""))` where suite-baseline execution is not under test. Preserve all cap-enforcement, host-pair (`oc` and `agy`), lane worktree, and recovery assertions.
   - Depends on: E-01
   - Expected outcome: All tests in `tests/test_fix_it_global_caps.py` and `tests/test_production_fix_it.py` pass with 0 failures, zero existing tests removed, and measurable wall-clock reductions from their 31.48s and 31.27s baselines.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Optimize `tests/test_lane_rule_break_detection.py::LaneRuleBreakDetectionTests`: migrate `tests/test_lane_rule_break_detection.py::_init_repo_with_conforming_plan` onto a per-worker cached committed base fixture template keyed by `id6` built on `tests/support.py::clone_template_git_repo` (registering its temporary directory with `tests/support.py::register_process_tempdir`, filtering transient git lock files on copy, and preserving its `(repo, id6) -> plan_path` return contract so per-test `RecordBuilder` + `git add` + `git commit` runs once per worker), patch `agent_workflows.runner_shared.start_suite_baseline` in `setUp`, and enter `tests/support.py::inproc_pinned_cli` (proposed) in `setUp` (unwound via `addCleanup`). Keep real `pre-commit` hook subprocesses, real `git` worktree operations, and all 9 rule-break detection cases (`a` through `i`) across both hosts intact.
+- [x] E-04 Optimize `tests/test_lane_rule_break_detection.py::LaneRuleBreakDetectionTests`: migrate `tests/test_lane_rule_break_detection.py::_init_repo_with_conforming_plan` onto a per-worker cached committed base fixture template keyed by `id6` built on `tests/support.py::clone_template_git_repo` (registering its temporary directory with `tests/support.py::register_process_tempdir`, filtering transient git lock files on copy, and preserving its `(repo, id6) -> plan_path` return contract so per-test `RecordBuilder` + `git add` + `git commit` runs once per worker), patch `agent_workflows.runner_shared.start_suite_baseline` in `setUp`, and enter `tests/support.py::inproc_pinned_cli` (proposed) in `setUp` (unwound via `addCleanup`). Keep real `pre-commit` hook subprocesses, real `git` worktree operations, and all 9 rule-break detection cases (`a` through `i`) across both hosts intact.
   - Depends on: E-01
   - Expected outcome: All tests in `tests/test_lane_rule_break_detection.py` pass with 0 failures, zero existing tests removed, and measurable wall-clock reduction from the 20.24s baseline.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Commit, verify timings and types, and run post-commit mutation probes
 
-- [ ] E-05 Commit the `E-01` through `E-04` edits via `aw commit 48nes-neh55 -- tests/support.py tests/test_fix_it_global_caps.py tests/test_production_fix_it.py tests/test_merge_gate_spec_anchors.py tests/test_lane_rule_break_detection.py` (required because `tools/mutation_probe.py::probe` creates its isolated worktree from committed `HEAD`). Run `python3 -m mypy agent_workflows`, measure before-and-after `python3 -m pytest -m ""` timings across all four suites, and run post-commit `tools/mutation_probe.py` against four representative production targets: (1) `agent_workflows/runner_shared.py::fix_it_cap_decision` (`--op return-none`) against `tests/test_fix_it_global_caps.py`, (2) `agent_workflows/runner_shared.py::production_set_retry_decision` (`--op return-none`) against `tests/test_production_fix_it.py`, (3) `agent_workflows/spec_citations.py::new_stale_anchors` (`--op return-none`) against `tests/test_merge_gate_spec_anchors.py`, and (4) `agent_workflows/runner_shared.py::check_lane_hook_bypass` (`--op return-none`) against `tests/test_lane_rule_break_detection.py`.
+- [x] E-05 Commit the `E-01` through `E-04` edits via `aw commit 48nes-neh55 -- tests/support.py tests/test_fix_it_global_caps.py tests/test_production_fix_it.py tests/test_merge_gate_spec_anchors.py tests/test_lane_rule_break_detection.py` (required because `tools/mutation_probe.py::probe` creates its isolated worktree from committed `HEAD`). Run `python3 -m mypy agent_workflows`, measure before-and-after `python3 -m pytest -m ""` timings across all four suites, and run post-commit `tools/mutation_probe.py` against four representative production targets: (1) `agent_workflows/runner_shared.py::fix_it_cap_decision` (`--op return-none`) against `tests/test_fix_it_global_caps.py`, (2) `agent_workflows/runner_shared.py::production_set_retry_decision` (`--op return-none`) against `tests/test_production_fix_it.py`, (3) `agent_workflows/spec_citations.py::new_stale_anchors` (`--op return-none`) against `tests/test_merge_gate_spec_anchors.py`, and (4) `agent_workflows/runner_shared.py::check_lane_hook_bypass` (`--op return-none`) against `tests/test_lane_rule_break_detection.py`.
   - Depends on: E-02, E-03, E-04
   - Expected outcome: `python3 -m mypy agent_workflows` reports 0 issues, all four suites show measurable wall-time reductions with 0 failures, and all four post-commit `tools/mutation_probe.py` JavaScript Object Notation (JSON) outputs report `"head"` matching `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -116,30 +116,126 @@ No open questions. Backlog `38fax-dub38` and executed Set `testeff2` (`15but-vix
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste actual `python3 -m pytest -m "" -k inproc_pinned_cli tests/test_fix_it_global_caps.py` output confirming all behavioral self-tests for `tests/support.py::inproc_pinned_cli` (proposed) (interception including non-package `agent_workflows/foo.py`, non-matching and binary/custom-stream passthrough, `agent_workflows/__init__.py` shadowing fallback, `check=True` `CalledProcessError`, and restoration on exception) pass with 0 failures and 0 unlisted slow tests (< 2.0s each), plus `git diff --stat agent_workflows/` confirming zero production code edits.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -m "" -k inproc_pinned_cli --durations=0 tests/test_fix_it_global_caps.py
+    ......                                                                   [100%]
+    NOTE: 27 tests were deselected by -m/-k and did not run (no marker filter was active; deselected by -k/--deselect)
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== slowest durations ===============================
+    0.43s call     tests/test_fix_it_global_caps.py::TestInprocPinnedCli::test_inproc_pinned_cli_passthrough_non_matching_binary_and_custom_streams
+    0.27s call     tests/test_fix_it_global_caps.py::TestInprocPinnedCli::test_inproc_pinned_cli_worker_thread_and_live_statusline_passthrough
+    0.14s call     tests/test_fix_it_global_caps.py::TestInprocPinnedCli::test_inproc_pinned_cli_shadowing_package_falls_back_to_subprocess
+    0.08s call     tests/test_fix_it_global_caps.py::TestInprocPinnedCli::test_inproc_pinned_cli_check_true_raises_called_process_error
+    0.05s call     tests/test_fix_it_global_caps.py::TestInprocPinnedCli::test_inproc_pinned_cli_intercepts_pinned_argv_and_non_package_subdir
+    (13 durations < 0.005s hidden.  Use -vv to show these durations.)
+    6 passed in 2.10s
 
-- [ ] V-02 validates E-02
+    $ git diff --stat dfd7ff4f7..c35e6d51e -- agent_workflows/
+    (empty; 0 files changed under agent_workflows/)
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: Paste actual before and after `python3 -m pytest -m "" tests/test_merge_gate_spec_anchors.py` pass counts and wall-clock timings (re-derived at execution time) confirming 0 failures, zero existing tests removed (collected count after >= before), all spec-anchor hold/fix/merge/budget-exhaustion/unknown-event behaviors passing across both hosts, and measurable speedup after patching `check_lane_type_safety` and enabling `inproc_pinned_cli`.
   - Observed evidence:
-  - Result: pending
+    BEFORE (`dfd7ff4f7`):
+    ```text
+    $ python3 -m pytest -m "" tests/test_merge_gate_spec_anchors.py
+    .......                                                                  [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    7 passed in 9.05s
+    ```
+    AFTER (`c35e6d51e`):
+    ```text
+    $ python3 -m pytest -m "" tests/test_merge_gate_spec_anchors.py
+    .......                                                                  [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    7 passed in 3.58s
+    ```
+    Wall time reduced from 9.05s to 3.58s (-60.4%), 7 passed before and after (0 failures, 0 removed tests).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Paste actual before and after `python3 -m pytest -m "" tests/test_fix_it_global_caps.py tests/test_production_fix_it.py` pass counts and wall-clock timings (re-derived at execution time) confirming 0 failures, zero existing tests removed (collected count after >= before, including the new `inproc_pinned_cli` tests), all cap-enforcement and production fix-it turn behaviors passing across both hosts, and measurable wall-clock reductions on both suites.
   - Observed evidence:
-  - Result: pending
+    BEFORE (`dfd7ff4f7`):
+    ```text
+    $ python3 -m pytest -m "" tests/test_fix_it_global_caps.py tests/test_production_fix_it.py
+    ........................................                                 [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    40 passed in 19.27s
 
-- [ ] V-04 validates E-04
+    $ python3 -m pytest -m "" tests/test_fix_it_global_caps.py
+    27 passed in 17.03s (0 unlisted slow tests)
+
+    $ python3 -m pytest -m "" tests/test_production_fix_it.py
+    13 passed in 9.23s (0 unlisted slow tests)
+    ```
+    AFTER (`c35e6d51e`):
+    ```text
+    $ python3 -m pytest -m "" tests/test_fix_it_global_caps.py tests/test_production_fix_it.py
+    ..............................................                           [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    46 passed in 12.40s
+
+    $ python3 -m pytest -m "" tests/test_fix_it_global_caps.py
+    33 passed in 10.22s (0 unlisted slow tests)
+
+    $ python3 -m pytest -m "" tests/test_production_fix_it.py
+    13 passed in 7.01s (0 unlisted slow tests)
+    ```
+    Combined wall time reduced from 19.27s (40 passed) to 12.40s (46 passed, +6 new `inproc_pinned_cli` tests, -35.7%); `test_fix_it_global_caps.py` reduced from 17.03s to 10.22s (-40.0%) and `test_production_fix_it.py` reduced from 9.23s to 7.01s (-24.1%), with 0 failures and 0 removed tests.
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: Paste actual before and after `python3 -m pytest -m "" tests/test_lane_rule_break_detection.py` pass counts and wall-clock timings (re-derived at execution time) confirming 0 failures, zero existing tests removed (collected count after >= before), all 9 rule-break detection behaviors (`a` through `i`, including real `pre-commit` hook subprocesses and unchanged lane working tree) passing across both hosts, and measurable wall-clock reduction.
   - Observed evidence:
-  - Result: pending
+    BEFORE (`dfd7ff4f7`):
+    ```text
+    $ python3 -m pytest -m "" tests/test_lane_rule_break_detection.py
+    ..........                                                               [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    10 passed in 11.41s
+    ```
+    AFTER (`c35e6d51e`):
+    ```text
+    $ python3 -m pytest -m "" tests/test_lane_rule_break_detection.py
+    ..........                                                               [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    10 passed in 6.70s
+    ```
+    Wall time reduced from 11.41s to 6.70s (-41.3%), 10 passed before and after (0 failures, 0 removed tests).
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Paste `git rev-parse HEAD` for the post-`E-04` commit, `python3 -m mypy agent_workflows` (0 issues), and actual JSON outputs from all four post-commit `python3 tools/mutation_probe.py <target> --op return-none --format json -- -n auto -m "" <test_file>` runs (`agent_workflows/runner_shared.py::fix_it_cap_decision` against `tests/test_fix_it_global_caps.py`, `agent_workflows/runner_shared.py::production_set_retry_decision` against `tests/test_production_fix_it.py`, `agent_workflows/spec_citations.py::new_stale_anchors` against `tests/test_merge_gate_spec_anchors.py`, and `agent_workflows/runner_shared.py::check_lane_hook_bypass` against `tests/test_lane_rule_break_detection.py`) showing `"head"` equal to `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
   - Observed evidence:
-  - Result: pending
+    Post-`E-04` commit:
+    ```text
+    $ git rev-parse HEAD
+    c35e6d51e18ea6dcf6abeafae014933835fd641f
+
+    $ python3 -m mypy agent_workflows
+    Success: no issues found in 262 source files
+    ```
+    Post-commit mutation probes (`tools/mutation_probe.py`):
+    ```json
+    {"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "c35e6d51e18ea6dcf6abeafae014933835fd641f", "mutant_failing": 16, "newly_failing": ["tests.test_fix_it_global_caps.TestEndToEndGlobalCaps::test_case_a2_integration_loop_merge_conflict_cap_0", "tests.test_fix_it_global_caps.TestEndToEndGlobalCaps::test_case_a_per_artifact_cap_stops_needs_human_exit_3", "tests.test_fix_it_global_caps.TestEndToEndGlobalCaps::test_case_b_per_set_cap_stops_second_item", "tests.test_fix_it_global_caps.TestEndToEndGlobalCaps::test_case_c_per_run_cap_stops_second_item", "tests.test_fix_it_global_caps.TestEndToEndGlobalCaps::test_case_d_defaults_with_one_fix_it_executes_no_cap_report_section", "tests.test_fix_it_global_caps.TestFixItCapDecision::test_cap_decision_cap_0", "tests.test_fix_it_global_caps.TestFixItCapDecision::test_cap_decision_not_reached", "tests.test_fix_it_global_caps.TestFixItCapDecision::test_cap_decision_per_artifact", "tests.test_fix_it_global_caps.TestFixItCapDecision::test_cap_decision_per_run", "tests.test_fix_it_global_caps.TestFixItCapDecision::test_cap_decision_per_set", "tests.test_fix_it_global_caps.TestSixDecidersCapIntegration::test_finalize_retry_decision", "tests.test_fix_it_global_caps.TestSixDecidersCapIntegration::test_production_set_retry_decision", "tests.test_fix_it_global_caps.TestSixDecidersCapIntegration::test_review_orchestrator_retry_decision", "tests.test_fix_it_global_caps.TestSixDecidersCapIntegration::test_turn_retry_decision", "tests.test_fix_it_global_caps.TestSixDecidersCapIntegration::test_verification_retry_decision", "tests.test_fix_it_global_caps.TestSixDecidersCapIntegration::test_zero_work_retry_decision"], "newly_failing_total": 16, "operator": "return-none", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_fix_it_global_caps.py"], "target": "agent_workflows/runner_shared.py::fix_it_cap_decision", "verdict": "killed", "wall_s": 66.57}
+    {"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "c35e6d51e18ea6dcf6abeafae014933835fd641f", "mutant_failing": 4, "newly_failing": ["tests.test_production_fix_it.TestProductionFixIt::test_e10_03_spec_production_nonzero_exit_then_success", "tests.test_production_fix_it.TestProductionFixIt::test_e10_07_set_finding_refusal_exit_0_turn_retry_skipped", "tests.test_production_fix_it.TestProductionFixIt::test_e10_11_stall_inside_set_correction_turn", "tests.test_production_fix_it.TestProductionFixIt::test_e10_12_shared_tree_fix_it_committed_new_output"], "newly_failing_total": 4, "operator": "return-none", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_production_fix_it.py"], "target": "agent_workflows/runner_shared.py::production_set_retry_decision", "verdict": "killed", "wall_s": 53.45}
+    {"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "c35e6d51e18ea6dcf6abeafae014933835fd641f", "mutant_failing": 7, "newly_failing": ["tests.test_merge_gate_spec_anchors.MergeGateSpecAnchorsTests::test_case_a_and_b_lane_edits_spec_held_then_fixed_and_merged", "tests.test_merge_gate_spec_anchors.MergeGateSpecAnchorsTests::test_case_c_lane_adds_new_stale_pointer_held", "tests.test_merge_gate_spec_anchors.MergeGateSpecAnchorsTests::test_case_d_stale_pointer_already_on_base_merged", "tests.test_merge_gate_spec_anchors.MergeGateSpecAnchorsTests::test_case_e_lane_only_moves_lines_in_non_spec_file_merged", "tests.test_merge_gate_spec_anchors.MergeGateSpecAnchorsTests::test_case_f_detector_raises_merged_with_unknown_event", "tests.test_merge_gate_spec_anchors.MergeGateSpecAnchorsTests::test_case_g_budget_exhausted_fail_merge", "tests.test_merge_gate_spec_anchors.MergeGateSpecAnchorsTests::test_case_h_direct_call_short_circuit"], "newly_failing_total": 7, "operator": "return-none", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_merge_gate_spec_anchors.py"], "target": "agent_workflows/spec_citations.py::new_stale_anchors", "verdict": "killed", "wall_s": 48.88}
+    {"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "c35e6d51e18ea6dcf6abeafae014933835fd641f", "mutant_failing": 9, "newly_failing": ["tests.test_lane_rule_break_detection.LaneRuleBreakDetectionTests::test_case_a_hand_edit_status_receives_fix_it_turn", "tests.test_lane_rule_break_detection.LaneRuleBreakDetectionTests::test_case_b_hand_move_into_executed_receives_fix_it_turn", "tests.test_lane_rule_break_detection.LaneRuleBreakDetectionTests::test_case_c_hook_bypass_content_receives_fix_it_turn", "tests.test_lane_rule_break_detection.LaneRuleBreakDetectionTests::test_case_d_tooled_retirement_lands_retired_without_fix_it", "tests.test_lane_rule_break_detection.LaneRuleBreakDetectionTests::test_case_f_clean_tooled_run_lands_executed", "tests.test_lane_rule_break_detection.LaneRuleBreakDetectionTests::test_hook_bypass_rename_inside_executed_passes_under_real_gate", "tests.test_lane_rule_break_detection.LaneRuleBreakDetectionTests::test_hook_bypass_staged_gate_move_into_executed", "tests.test_lane_rule_break_detection.LaneRuleBreakDetectionTests::test_hook_checking_unavailable_conditions", "tests.test_lane_rule_break_detection.LaneRuleBreakDetectionTests::test_lane_working_tree_unchanged_by_hook_check"], "newly_failing_total": 9, "operator": "return-none", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_lane_rule_break_detection.py"], "target": "agent_workflows/runner_shared.py::check_lane_hook_bypass", "verdict": "killed", "wall_s": 54.98}
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
