@@ -1,6 +1,6 @@
 ---
 id: 12ced-top60
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/12ced-top60.jsonl; use `aw show 12ced-top60`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Implement eligible instruction-byte calculator for Codex and supported hosts
