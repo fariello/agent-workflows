@@ -1,6 +1,6 @@
 ---
 id: 20qaj-qit32
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/20qaj-qit32.jsonl; use `aw show 20qaj-qit32`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set doccleanup for agent-driven existing-repo doc cleanup

@@ -1,6 +1,6 @@
 ---
 id: 76cus-faj15
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/76cus-faj15.jsonl; use `aw show 76cus-faj15`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set synth-multisyn for multi-synthesizer selection in aw synth

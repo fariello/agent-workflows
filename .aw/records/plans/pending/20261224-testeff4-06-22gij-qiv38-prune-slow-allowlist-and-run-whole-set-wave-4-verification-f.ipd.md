@@ -1,6 +1,6 @@
 ---
 id: 22gij-qiv38
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/22gij-qiv38.jsonl; use `aw show 22gij-qiv38`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Prune slow_allowlist and run whole-Set Wave 4 verification for Set testeff4

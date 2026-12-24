@@ -1,6 +1,6 @@
 ---
 id: 98dur-rev21
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/98dur-rev21.jsonl; use `aw show 98dur-rev21`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set testeff4 Wave 4 thorough-suite speedup for top-10 remaining slow files
