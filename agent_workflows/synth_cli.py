@@ -566,8 +566,73 @@ def _next_for_error_code(cmd: str, code: str) -> Tuple[str, List[str]]:
             "aw synth decide --help",
             [
                 "aw synth decide <run> <conflict-id> --choose <option> --message <text> --by-human",
+                "aw synth decide <run> selection --choose <alt-id6|label|S-A|recommendation> --message <text> --by-human",
                 "aw synth decide <run> <did> --recover-result <file> --apply",
                 "aw synth decide <run> <did> --abandon-attempt --reason <text> --by-human --apply",
+            ],
+        )
+    if code == "selection-pending":
+        return (
+            "aw synth decide <run> selection --choose <alt-id6|label|S-A|recommendation> --message <text> --by-human",
+            [
+                "aw synth decide <run> selection --choose <alt-id6|label|S-A|recommendation> --message <text> --by-human",
+                "aw synth status <run>",
+            ],
+        )
+    if code == "invalid-synthesizers":
+        return (
+            f"aw {cmd} --help",
+            [
+                f"aw {cmd} <brief.md> --synthesizers <label1>,<label2>",
+                "aw synth config show",
+            ],
+        )
+    if code == "conflicting-synthesizer-flags":
+        return (
+            f"aw {cmd} --help",
+            [
+                f"aw {cmd} <brief.md> --synthesizers <label1>,<label2>",
+                f"aw {cmd} <brief.md> --role synthesize=<label>",
+            ],
+        )
+    if code == "conflicting-selection-flags":
+        return (
+            f"aw {cmd} --help",
+            [
+                f"aw {cmd} <brief.md> --synthesizers <label1>,<label2> --selection-mode human",
+                f"aw {cmd} <brief.md> --synthesizers <label1>,<label2> --role select=<label>",
+            ],
+        )
+    if code == "invalid-selection-mode":
+        return (
+            f"aw {cmd} --help",
+            [
+                f"aw {cmd} <brief.md> --synthesizers <label1>,<label2> --selection-mode auto",
+                f"aw {cmd} <brief.md> --synthesizers <label1>,<label2> --selection-mode human",
+            ],
+        )
+    if code == "synthesizers-requires-multiple-sources":
+        return (
+            f"aw {cmd} --help",
+            [
+                f"aw {cmd} <brief.md> --with a=<profile>:<token> --with b=<profile>:<token> --synthesizers a,b",
+                "aw synth config show",
+            ],
+        )
+    if code == "selection-not-pending":
+        return (
+            "aw synth status <run>",
+            [
+                "aw synth status <run>",
+                "aw synth list --active",
+            ],
+        )
+    if code == "selection-already-decided":
+        return (
+            "aw synth resume <run> --apply",
+            [
+                "aw synth resume <run> --apply",
+                "aw synth status <run>",
             ],
         )
     return (f"aw {cmd} --help", [f"aw {cmd} --help"])
@@ -805,8 +870,51 @@ def render_human_record(
             f"  Fix: {record.get('next') or 'aw synth findings last --open'}"
         )
     elif state == "waiting-for-human":
-        finding_lines.append(f"! WAITING  {reason or 'human input required'}")
-        finding_lines.append(f"  Fix: {record.get('next') or 'aw synth status last'}")
+        wait_reason = str(
+            reason or data.get("waiting_reason") or "human input required"
+        )
+        if wait_reason == "synthesis-selection-needed":
+            finding_lines.append(
+                "! WAITING  synthesis-selection-needed (choose one alternative synthesis)"
+            )
+            sel_info = (
+                data.get("synthesis_selection")
+                if isinstance(data.get("synthesis_selection"), Mapping)
+                else {}
+            )
+            pending_alts = data.get("pending_alternatives")
+            if not isinstance(pending_alts, list) and isinstance(sel_info, Mapping):
+                pending_alts = sel_info.get("pending_alternatives")
+            if isinstance(pending_alts, list):
+                for alt in pending_alts:
+                    if isinstance(alt, Mapping):
+                        aid = alt.get("id6") or "?"
+                        apart = alt.get("participant") or "?"
+                        finding_lines.append(f"  - alternative {aid} ({apart})")
+            sel_rec = data.get("selector_recommendation")
+            if not sel_rec and isinstance(sel_info, Mapping):
+                sel_rec = sel_info.get("recommendation") or sel_info.get(
+                    "recommendation_blind_label"
+                )
+            if sel_rec:
+                finding_lines.append(f"  - selector recommendation: {sel_rec}")
+            sel_rat = (
+                str(sel_info.get("rationale") or "").strip()
+                if isinstance(sel_info, Mapping)
+                else ""
+            )
+            if sel_rat:
+                finding_lines.append(f"  - selector rationale: {sel_rat}")
+            default_fix = (
+                f"aw synth decide {run_id or '<run>'} selection "
+                '--choose <alt-id6|label|S-A|recommendation> --message "<text>" --by-human'
+            )
+            finding_lines.append(f"  Fix: {record.get('next') or default_fix}")
+        else:
+            finding_lines.append(f"! WAITING  {wait_reason}")
+            finding_lines.append(
+                f"  Fix: {record.get('next') or 'aw synth status last'}"
+            )
 
     for w in warnings:
         finding_lines.append(f"! WARNING  {w}")
@@ -914,6 +1022,72 @@ def render_human_record(
                         f"  Loop {lp.get('doc', '?')}  outcome={lp.get('outcome', '?')}  "
                         f"open_material={lp.get('open_material', 0)}"
                     )
+        raw_alts = data.get("alternative_syntheses")
+        raw_sel = data.get("synthesis_selection")
+        sel_map: Mapping[str, Any] = raw_sel if isinstance(raw_sel, Mapping) else {}
+        selected_alt_id6 = (
+            str(sel_map.get("selected_id6") or "").strip() if sel_map else ""
+        )
+        if isinstance(raw_alts, Mapping) and raw_alts:
+            for alt_lbl in sorted(raw_alts.keys()):
+                ainfo = raw_alts[alt_lbl]
+                if not isinstance(ainfo, Mapping):
+                    continue
+                aid = str(ainfo.get("id6") or "-")
+                if ainfo.get("failed"):
+                    alt_st = "failed"
+                elif ainfo.get("rejected"):
+                    alt_st = "rejected"
+                elif selected_alt_id6 and aid == selected_alt_id6:
+                    alt_st = "selected"
+                elif selected_alt_id6:
+                    alt_st = "unselected"
+                else:
+                    alt_st = "pending"
+                model_tok = ainfo.get("model_token")
+                model_bit = f"  model={model_tok}" if model_tok else ""
+                detail_lines.append(
+                    f"  Alternative {alt_lbl}  id={aid}  status={alt_st}{model_bit}"
+                )
+        if sel_map:
+            sel_mode = str(sel_map.get("mode") or "unknown")
+            sel_part = sel_map.get("selected_participant")
+            sel_blind = sel_map.get("selected_blind_label")
+            if selected_alt_id6:
+                chosen_bits = [selected_alt_id6]
+                if sel_part:
+                    chosen_bits.append(f"participant={sel_part}")
+                if sel_blind:
+                    chosen_bits.append(f"blind={sel_blind}")
+                detail_lines.append(
+                    f"  Selection  mode={sel_mode}  selected={' '.join(chosen_bits)}"
+                )
+            else:
+                needs_str = str(sel_map.get("needs") or "maintainer")
+                detail_lines.append(
+                    f"  Selection  mode={sel_mode}  status=pending  needs={needs_str}"
+                )
+            rec_lbl = sel_map.get("recommendation") or sel_map.get(
+                "recommendation_blind_label"
+            )
+            rec_id6 = sel_map.get("recommendation_id6")
+            if rec_lbl or rec_id6:
+                rec_bits = [str(x) for x in (rec_lbl, rec_id6) if x]
+                detail_lines.append(
+                    f"  Selector recommendation  {' / '.join(rec_bits)}"
+                )
+            sel_actor = sel_map.get("selector_label")
+            sel_ass = sel_map.get("assessment_id6")
+            if sel_actor or sel_ass:
+                actor_bits: List[str] = []
+                if sel_actor:
+                    actor_bits.append(f"participant={sel_actor}")
+                if sel_ass:
+                    actor_bits.append(f"assessment={sel_ass}")
+                detail_lines.append(f"  Selector  {' '.join(actor_bits)}")
+            sel_rationale = str(sel_map.get("rationale") or "").strip()
+            if sel_rationale:
+                detail_lines.append(f"  Selection rationale  {sel_rationale}")
 
     if detail_lines:
         lines.append("")
@@ -1116,6 +1290,7 @@ def _extract_common_start_kwargs(args: argparse.Namespace) -> Dict[str, Any]:
         "review": getattr(args, "review", None),
         "allow_uncataloged": getattr(args, "allow_uncataloged", None) or None,
         "synthesizers": synthesizers_val,
+        "selection_mode": getattr(args, "selection_mode", None),
         "config_file": getattr(args, "config_file", None),
         "source_commit": getattr(args, "source_commit", None),
         "freeze_worktree": bool(getattr(args, "freeze_worktree", False)),
@@ -1324,13 +1499,6 @@ def run_import_cmd(
             )
         _validate_start_timeouts(args)
         common_kw = _extract_common_start_kwargs(args)
-        if common_kw.get("synthesizers") is not None:
-            raise SynthConfigError(
-                "deferred-feature",
-                "--synthesizers is deferred outside release 1 (37jip-mej96 R-45)",
-                exit_code=2,
-            )
-        common_kw.pop("synthesizers", None)
         stdin_stream = sys.stdin if brief_arg == "-" else None
 
         progress_mode = str(getattr(args, "progress", "human") or "human")

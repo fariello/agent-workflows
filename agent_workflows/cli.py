@@ -12427,7 +12427,7 @@ EXAMPLES
                 action="append",
                 default=None,
                 metavar="STAGE=LABEL",
-                help="Assign synthesize, verify, refine, or synth-refine stage role (repeatable).",
+                help="Assign synthesize, select, verify, refine, or synth-refine stage role (repeatable).",
             )
             target_parser.add_argument(
                 "--budget",
@@ -12608,7 +12608,20 @@ EXAMPLES
                 action="append",
                 default=None,
                 metavar="LABELS",
-                help="Deferred outside release 1 (R-45; always refused with deferred-feature).",
+                help=(
+                    "Comma-separated synthesizer labels (<label>,<label>[,...]) to produce "
+                    "independent alternative syntheses; choose one via blind selector or aw synth decide."
+                ),
+            )
+            target_parser.add_argument(
+                "--selection-mode",
+                dest="selection_mode",
+                choices=("auto", "human"),
+                default=None,
+                help=(
+                    "Alternative-synthesis selection mode: auto dispatches a blind selector "
+                    "when a non-synthesizer participant is available, or human pauses for aw synth decide."
+                ),
             )
             if include_from_run:
                 target_parser.add_argument(
@@ -13117,12 +13130,14 @@ EXAMPLES
             "decide",
             parents=[common],
             formatter_class=_AlphaHelpFormatter,
-            help="Decide a synthesis conflict or resolve an unknown-outcome dispatch.",
+            help="Decide a synthesis conflict, choose an alternative synthesis, or resolve an unknown-outcome dispatch.",
             epilog=_synth_epilog(
                 '  aw synth decide last X-2 --choose recommendation --message "use parallel" --by-human\n'
+                '  aw synth decide last selection --choose <alt-id6|label|S-A|recommendation> --message "clearer spec" --by-human\n'
                 "  aw synth decide last d003 --recover-result out.json --apply\n"
                 '  aw synth decide last d003 --abandon-attempt --reason "ended in console" --by-human --apply',
                 "  Triple mode: pass exactly one of --choose, --recover-result, or --abandon-attempt.\n"
+                "  Use target 'selection' with --choose <alt-id6|label|S-A|recommendation> to choose an alternative synthesis.\n"
                 "  --choose requires --message and --by-human; --abandon-attempt requires --reason and --by-human.",
                 "  Exit codes: 0 recorded/preview, 2 refusal/error.\n"
                 "  Agent mode: --agent emits one aw.agent/v1 JSONL record on stdout.",
@@ -13134,14 +13149,20 @@ EXAMPLES
         )
         p_synth_decide.add_argument(
             "target",
-            metavar="CONFLICT-ID|DID",
-            help="Conflict id (X-<n>) for --choose, or dispatch id (d<nnn>) for recovery/abandon.",
+            metavar="CONFLICT-ID|selection|DID",
+            help=(
+                "Conflict id (X-<n>) or 'selection' for --choose, "
+                "or dispatch id (d<nnn>) for recovery/abandon."
+            ),
         )
         p_synth_decide.add_argument(
             "--choose",
             default=None,
             metavar="OPTION",
-            help="Chosen option (or 'recommendation') for a synthesis conflict.",
+            help=(
+                "Chosen option (or 'recommendation') for a synthesis conflict, or "
+                "<alt-id6|label|S-A|recommendation> when target is 'selection'."
+            ),
         )
         p_synth_decide.add_argument(
             "--message",

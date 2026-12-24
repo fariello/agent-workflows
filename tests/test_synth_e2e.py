@@ -492,6 +492,8 @@ def _make_e2e_launcher(
     interrupt_on_call: Optional[int] = None,
     research_inconclusive: bool = False,
     research_post_cc_add_claim: bool = False,
+    distinct_synth_markers: bool = False,
+    selector_choose_blind: Optional[str] = "S-A",
     launched_log: Optional[List[Dict[str, Any]]] = None,
 ) -> Callable[..., Any]:
     """Build a deterministic in-process ACE double for complete CLI E2E runs."""
@@ -847,7 +849,17 @@ def _make_e2e_launcher(
                 )
 
             extra_s: Dict[str, Any] = {"matrix": rows, "conflicts": conflicts}
+            synth_marker_map = {
+                "opus": "UNIQUE_SYNTH_CLAUSE_ALPHA",
+                "sol": "UNIQUE_SYNTH_CLAUSE_BRAVO",
+                "gem": "UNIQUE_SYNTH_CLAUSE_GAMMA",
+            }
+            marker_tok = synth_marker_map.get(participant, "UNIQUE_SYNTH_CLAUSE_OTHER")
             if kind == "spec":
+                if distinct_synth_markers:
+                    merged_lines.append(
+                        f"- R-77: Policy clause {marker_tok} applies strictly to this synthesis."
+                    )
                 merged_body = (
                     "\n".join(merged_lines) + "\n\n## Acceptance criteria\n\n"
                     "- AC-01: End-to-end CLI validation confirms behavior.\n"
@@ -858,6 +870,11 @@ def _make_e2e_launcher(
                     if research_inconclusive
                     else "- Evidence supports bounded cache sizing (S-1)."
                 )
+                extra_rec_line = (
+                    f"- Policy note {marker_tok} applies strictly to this synthesis.\n"
+                    if distinct_synth_markers
+                    else ""
+                )
                 merged_body = (
                     "## Overview\n\n"
                     "Consolidated research findings.\n\n"
@@ -866,7 +883,8 @@ def _make_e2e_launcher(
                     "## Inferences\n\n"
                     f"{inconc_line}\n\n"
                     "## Recommendations\n\n"
-                    "- Keep retry ceilings bounded until further measurements arrive.\n\n"
+                    "- Keep retry ceilings bounded until further measurements arrive.\n"
+                    f"{extra_rec_line}\n"
                     "## Contradictions and open evidence\n\n"
                     "- None.\n"
                 )
@@ -905,6 +923,62 @@ def _make_e2e_launcher(
                 doc_body=merged_body,
                 coverage={ob: ["overview"] for ob in obs},
                 extra=extra_s,
+            )
+            return _FakeProc(rc=0)
+
+        if stage == "select-synthesis":
+            inputs_dir = cwd / ".aw" / "state" / "synth-inputs" / did
+            manifest = json.loads(
+                (inputs_dir / "manifest.json").read_text(encoding="utf-8")
+            )
+            alt_entries = list(manifest.get("alternatives") or [])
+            alt_labels = [str(e["label"]) for e in alt_entries]
+            chosen_lbl = (
+                selector_choose_blind
+                if selector_choose_blind in alt_labels
+                else (alt_labels[0] if alt_labels else "S-A")
+            )
+            unselected_notes: List[Dict[str, Any]] = []
+            for entry in alt_entries:
+                albl = str(entry["label"])
+                if albl == chosen_lbl:
+                    continue
+                alt_text = (inputs_dir / str(entry["file"])).read_text(encoding="utf-8")
+                quote_line = next(
+                    (
+                        ln.strip()
+                        for ln in alt_text.splitlines()
+                        if ln.strip() and not ln.strip().startswith("#")
+                    ),
+                    "Consolidated requirement",
+                )
+                unselected_notes.append(
+                    {
+                        "label": albl,
+                        "topic": "Alternative synthesis comparison",
+                        "quote": quote_line[:150],
+                        "anchor": "#overview",
+                        "rationale": f"Alternative {albl} was not selected in favor of {chosen_lbl}.",
+                    }
+                )
+            _write_outbox(
+                outbox,
+                run_id=run_id,
+                did=did,
+                stage="select-synthesis",
+                input_digest=input_digest,
+                extra={
+                    "selection": {
+                        "selected": chosen_lbl,
+                        "rationale": (
+                            f"Alternative {chosen_lbl} satisfies all frozen brief obligations "
+                            "with consistent acceptance criteria."
+                        ),
+                        "needs": "none",
+                        "recommendation": None,
+                        "unselected_notes": unselected_notes,
+                    }
+                },
             )
             return _FakeProc(rc=0)
 
@@ -1942,3 +2016,492 @@ def test_e2e_scenario5_multi_backend_placements_and_post_delete_provenance(
 
     rroot = research_contract.resolve_research_root(repo)
     assert research_index.check_drift(repo, rroot) == []
+
+
+# ==================================================================================================
+# Scenario 6: Multi-synthesizer selection E2E (Set synth-multisyn, IPD 20pox-cox59, backlog 12sej-sef30)
+# ==================================================================================================
+
+
+def test_e2e_multisyn_spec_auto_blind_selector_and_from_run_reuse_refine(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """E-03.2 (a), (d), (e): 3-participant spec run with --synthesizers opus,sol (blind selector gem), --from-run --reuse refine exclusion, and clean checks."""
+    repo = _setup_e2e_env(
+        tmp_path, monkeypatch, repo_name="ms_auto", fast_worktrees=True
+    )
+    brief = repo / "multisyn-brief.md"
+    brief.write_text(
+        "# Multi-Synthesizer Policy\n\n## Objectives\n\n"
+        "- Guarantee deterministic alternative synthesis selection.\n"
+        "- Keep unselected syntheses strictly at candidate-level matrix provenance.\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", "multisyn-brief.md")
+    _git(repo, "commit", "-q", "-m", "add multisyn auto brief")
+
+    launched: List[Dict[str, Any]] = []
+    monkeypatch.setattr(
+        synth_dispatch,
+        "_default_subprocess_launcher",
+        _make_e2e_launcher(
+            kind="spec",
+            distinct_synth_markers=True,
+            selector_choose_blind="S-A",
+            launched_log=launched,
+        ),
+    )
+
+    # (a) 3-participant spec run (opus, gem, sol) with --synthesizers opus,sol -> auto blind selector (gem)
+    rc, out, _ = _run_aw(
+        [
+            "synth",
+            "spec",
+            str(brief),
+            "--set",
+            "msauto1",
+            "--roster",
+            "trio",
+            "--synthesizers",
+            "opus,sol",
+            "--mode",
+            "quick",
+            "--apply",
+            "--agent",
+        ],
+        cwd=repo,
+    )
+    assert rc == 0, out
+    rec = _parse_agent_record(out)
+    assert rec["state"] == "ready-to-finalize"
+    run_id = rec["run"]
+    wdoc_id = rec["data"]["working_doc_id6"]
+    matrix_id = rec["data"]["matrix_id6"]
+
+    # Confirm blind selector ran on gem
+    sel_calls = [c for c in launched if c["stage"] == "select-synthesis"]
+    assert len(sel_calls) == 1
+    assert sel_calls[0]["participant"] == "gem"
+
+    # Finalize cleanly to to-review (auto_advance: multi-model)
+    rc_fin, out_fin, _ = _run_aw(
+        ["synth", "finalize", run_id, "--apply", "--agent"], cwd=repo
+    )
+    assert rc_fin == 0, out_fin
+    rec_fin = _parse_agent_record(out_fin)
+    assert rec_fin["state"] == "finalized-clean"
+    assert rec_fin["data"]["auto_advance"] == "multi-model"
+
+    rdir = synth_state.resolve_run_selector(repo, run_id, mutating=False).run_dir
+    rdoc = json.loads((rdir / "run.json").read_text(encoding="utf-8"))
+    alt_map = rdoc["alternative_syntheses"]
+    assert set(alt_map.keys()) == {"opus", "sol"}
+    sel_info = rdoc["synthesis_selection"]
+    selected_id6 = sel_info["selected_id6"]
+    selected_part = sel_info["selected_participant"]
+    assert selected_part in ("opus", "sol")
+    unselected_part = "sol" if selected_part == "opus" else "opus"
+    unselected_id6 = alt_map[unselected_part]["id6"]
+
+    # Unselected synthesis is a tracked reference/YYYYMM/ record with run_role=alternative-synthesis,
+    # outcome=informational, consumed_by=[wdoc_id]
+    ctx = artifact_meta.legacy_context(repo)
+    unsel_path = synth_finalize.resolve_record_path(repo, unselected_id6)
+    assert unsel_path is not None and "reference" in unsel_path.parts
+    unsel_state = artifact_meta.read(unselected_id6, project_context=ctx)
+    assert unsel_state.status == "reference"
+    assert unsel_state.fields.get("run_role") == "alternative-synthesis"
+    assert unsel_state.fields.get("outcome") == "informational"
+    assert unsel_state.fields.get("consumed_by") == [wdoc_id]
+
+    # Selected reconciliation matrix contains the unselected synthesis strictly as a
+    # candidate-level source row (origin='alternative-synthesis', disposition='rejected', target=None)
+    restored_matrix = rdoc.get("restored_matrix") or []
+    alt_rows = [
+        row for row in restored_matrix if row.get("origin") == "alternative-synthesis"
+    ]
+    assert len(alt_rows) == 1, f"expected 1 unselected alternative row, got {alt_rows}"
+    assert alt_rows[0]["disposition"] == "rejected"
+    assert alt_rows[0]["target"] is None
+    assert any(
+        unselected_id6 in str(src.get("ref", ""))
+        for src in (alt_rows[0].get("sources") or [])
+    )
+    matrix_path = synth_finalize.resolve_record_path(repo, matrix_id)
+    assert matrix_path is not None and unselected_id6 in matrix_path.read_text(
+        encoding="utf-8"
+    )
+
+    # Working spec body contains selected marker, zero unselected marker text, and ## Synthesis provenance
+    spec_path = synth_finalize.resolve_record_path(repo, wdoc_id)
+    assert spec_path is not None and "to-review" in spec_path.parts
+    spec_text = spec_path.read_text(encoding="utf-8")
+    assert "## Synthesis provenance" in spec_text
+    body_before_prov, prov_section = spec_text.split("## Synthesis provenance", 1)
+    marker_for = {
+        "opus": "UNIQUE_SYNTH_CLAUSE_ALPHA",
+        "sol": "UNIQUE_SYNTH_CLAUSE_BRAVO",
+    }
+    assert marker_for[selected_part] in body_before_prov
+    assert marker_for[unselected_part] not in body_before_prov
+    assert unselected_id6 in prov_section
+    assert selected_id6 in prov_section
+    assert "selector dispatch" in prov_section
+
+    # (d) --from-run <completed-multisyn-run> --reuse refine never copies selected or unselected
+    # alternative-synthesis records as candidates (37jip-mej96 R-44)
+    rc_reuse, out_reuse, _ = _run_aw(
+        [
+            "synth",
+            "spec",
+            str(brief),
+            "--set",
+            "msauto1",
+            "--from-run",
+            run_id,
+            "--reuse",
+            "refine",
+            "--roster",
+            "trio",
+            "--mode",
+            "quick",
+            "--apply",
+            "--agent",
+        ],
+        cwd=repo,
+    )
+    assert rc_reuse in (0, 1), out_reuse
+    rec_reuse = _parse_agent_record(out_reuse)
+    assert rec_reuse["state"] == "ready-to-finalize"
+    run2_id = rec_reuse["run"]
+    rdir2 = synth_state.resolve_run_selector(repo, run2_id, mutating=False).run_dir
+    rdoc2 = json.loads((rdir2 / "run.json").read_text(encoding="utf-8"))
+    alt_ids = {alt_map["opus"]["id6"], alt_map["sol"]["id6"]}
+    cand_map2 = rdoc2.get("candidates") or {}
+    assert set(cand_map2.keys()) == {"opus", "gem", "sol"}
+    for lbl, cinfo in cand_map2.items():
+        cid6 = cinfo["id6"]
+        assert cid6 not in alt_ids
+        cst = artifact_meta.read(cid6, project_context=ctx)
+        assert cst.fields.get("run_role") == "candidate"
+        reused_from = str(cst.fields.get("reused_from") or "")
+        for aid in alt_ids:
+            assert (
+                aid not in reused_from
+            ), f"candidate {lbl} ({cid6}) reused alternative-synthesis {aid}: {reused_from}"
+
+    rc_fin2, out_fin2, _ = _run_aw(
+        ["synth", "finalize", run2_id, "--apply", "--agent"], cwd=repo
+    )
+    assert rc_fin2 == 0, out_fin2
+    assert _parse_agent_record(out_fin2)["state"] == "finalized-clean"
+
+    # (e) aw check meta, aw research index --check, and aw sanitize --agent return zero defects
+    rc_cm, out_cm, _ = _run_aw(["check", "meta", "--agent"], cwd=repo)
+    assert rc_cm == 0, out_cm
+    rc_ri, out_ri, _ = _run_aw(["research", "index", "--check"], cwd=repo)
+    assert rc_ri == 0, out_ri
+    rc_san, out_san, _ = _run_aw(["sanitize", "--agent"], cwd=repo)
+    assert rc_san == 0, out_san
+    san_lines = [json.loads(ln) for ln in out_san.splitlines() if ln.strip()]
+    san_res = next(r for r in san_lines if r.get("kind") == "result")
+    assert san_res["outcome"] == "clean"
+    assert int(san_res.get("findings", 0)) == 0
+
+
+def test_e2e_multisyn_spec_two_participant_human_decide_and_resume(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """E-03.2 (b), (e): 2-participant spec run pauses in synthesis-selection-needed, resolved by aw synth decide selection, resumed, finalized cleanly."""
+    repo = _setup_e2e_env(
+        tmp_path, monkeypatch, repo_name="ms_human", fast_worktrees=True
+    )
+    brief = repo / "pair-brief.md"
+    brief.write_text(
+        "# Pair Multi-Synth Spec\n\n## Objectives\n\n"
+        "- Pause for maintainer selection when all roster members synthesize.\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", "pair-brief.md")
+    _git(repo, "commit", "-q", "-m", "add pair multisyn brief")
+
+    launched: List[Dict[str, Any]] = []
+    monkeypatch.setattr(
+        synth_dispatch,
+        "_default_subprocess_launcher",
+        _make_e2e_launcher(
+            kind="spec",
+            distinct_synth_markers=True,
+            launched_log=launched,
+        ),
+    )
+
+    # 1. Start 2-participant run with --synthesizers opus,sol -> pauses automatically in waiting-for-human
+    rc1, out1, _ = _run_aw(
+        [
+            "synth",
+            "spec",
+            str(brief),
+            "--set",
+            "mspair1",
+            "--roster",
+            "pair",
+            "--synthesizers",
+            "opus,sol",
+            "--mode",
+            "quick",
+            "--apply",
+            "--agent",
+        ],
+        cwd=repo,
+    )
+    assert rc1 == 1, out1
+    rec1 = _parse_agent_record(out1)
+    assert rec1["state"] == "waiting-for-human"
+    assert (
+        rec1.get("reason") or rec1["data"].get("reason")
+    ) == "synthesis-selection-needed"
+    run_id = rec1["run"]
+    assert not any(c["stage"] == "select-synthesis" for c in launched)
+
+    # Bare resume before decide exits 2 selection-pending
+    rc_pend, out_pend, _ = _run_aw(
+        ["synth", "resume", run_id, "--apply", "--agent"], cwd=repo
+    )
+    assert rc_pend == 2, out_pend
+    assert _parse_single_agent_line_from_e2e(out_pend)["code"] == "selection-pending"
+
+    # Human status shows synthesis-selection-needed and alternatives
+    rc_sth, out_sth, _ = _run_aw(["synth", "status", run_id, "--no-color"], cwd=repo)
+    assert rc_sth == 1, out_sth
+    assert "synthesis-selection-needed" in out_sth
+    assert "Alternative opus" in out_sth and "Alternative sol" in out_sth
+
+    # 2. Decide selection choosing sol with --by-human
+    rc_dec, out_dec, _ = _run_aw(
+        [
+            "synth",
+            "decide",
+            run_id,
+            "selection",
+            "--choose",
+            "sol",
+            "--message",
+            "Sol synthesis has cleaner failure boundaries",
+            "--by-human",
+            "--agent",
+        ],
+        cwd=repo,
+    )
+    assert rc_dec == 0, out_dec
+    rec_dec = _parse_agent_record(out_dec)
+    assert rec_dec["data"]["selected_participant"] == "sol"
+
+    # Repeat decide exits 2 selection-already-decided
+    rc_dup, out_dup, _ = _run_aw(
+        [
+            "synth",
+            "decide",
+            run_id,
+            "selection",
+            "--choose",
+            "opus",
+            "--message",
+            "duplicate",
+            "--by-human",
+            "--agent",
+        ],
+        cwd=repo,
+    )
+    assert rc_dup == 2, out_dup
+    assert _parse_agent_record(out_dup)["code"] == "selection-already-decided"
+
+    # 3. Resume and finalize cleanly
+    rc_res, out_res, _ = _run_aw(
+        ["synth", "resume", run_id, "--apply", "--agent"], cwd=repo
+    )
+    assert rc_res == 0, out_res
+    rec_res = _parse_agent_record(out_res)
+    assert rec_res["state"] == "ready-to-finalize"
+    wdoc_id = rec_res["data"]["working_doc_id6"]
+
+    rc_fin, out_fin, _ = _run_aw(
+        ["synth", "finalize", run_id, "--apply", "--agent"], cwd=repo
+    )
+    assert rc_fin == 0, out_fin
+    rec_fin = _parse_agent_record(out_fin)
+    assert rec_fin["state"] == "finalized-clean"
+    assert rec_fin["data"]["auto_advance"] == "multi-model"
+
+    # Verify sol selected, opus unselected only in matrix and reference/YYYYMM/
+    spec_path = synth_finalize.resolve_record_path(repo, wdoc_id)
+    assert spec_path is not None and "to-review" in spec_path.parts
+    spec_text = spec_path.read_text(encoding="utf-8")
+    body_before_prov, prov_section = spec_text.split("## Synthesis provenance", 1)
+    assert "UNIQUE_SYNTH_CLAUSE_BRAVO" in body_before_prov
+    assert "UNIQUE_SYNTH_CLAUSE_ALPHA" not in body_before_prov
+    assert "maintainer (aw synth decide)" in prov_section
+
+    rdir = synth_state.resolve_run_selector(repo, run_id, mutating=False).run_dir
+    rdoc = json.loads((rdir / "run.json").read_text(encoding="utf-8"))
+    opus_alt_id6 = rdoc["alternative_syntheses"]["opus"]["id6"]
+    ctx = artifact_meta.legacy_context(repo)
+    opus_state = artifact_meta.read(opus_alt_id6, project_context=ctx)
+    assert opus_state.status == "reference"
+    assert opus_state.fields.get("run_role") == "alternative-synthesis"
+    assert opus_state.fields.get("outcome") == "informational"
+    assert opus_state.fields.get("consumed_by") == [wdoc_id]
+
+    # Clean repository integrity and leak checks
+    assert _run_aw(["check", "meta", "--agent"], cwd=repo)[0] == 0
+    assert _run_aw(["research", "index", "--check"], cwd=repo)[0] == 0
+    rc_san, out_san, _ = _run_aw(["sanitize", "--agent"], cwd=repo)
+    assert rc_san == 0, out_san
+    san_res = next(
+        json.loads(ln)
+        for ln in out_san.splitlines()
+        if ln.strip() and json.loads(ln).get("kind") == "result"
+    )
+    assert san_res["outcome"] == "clean" and int(san_res.get("findings", 0)) == 0
+
+
+def _parse_single_agent_line_from_e2e(stdout: str) -> Dict[str, Any]:
+    return _parse_agent_record(stdout)
+
+
+def test_e2e_multisyn_research_human_selection_and_citation_checks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """E-03.2 (c), (e): research run with --synthesizers opus,sol --selection-mode human, maintainer decide, post-reconciliation citation checks, and clean finalization."""
+    repo = _setup_e2e_env(
+        tmp_path, monkeypatch, repo_name="ms_res", fast_worktrees=True
+    )
+    q_brief = repo / "multisyn-questions.md"
+    q_brief.write_text(
+        "# Multi-Synth Latency Research\n\n## Questions\n\n"
+        "- What is the measured median cache latency under sustained load?\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", "multisyn-questions.md")
+    _git(repo, "commit", "-q", "-m", "add multisyn research brief")
+
+    launched: List[Dict[str, Any]] = []
+    monkeypatch.setattr(
+        synth_dispatch,
+        "_default_subprocess_launcher",
+        _make_e2e_launcher(
+            kind="research",
+            distinct_synth_markers=True,
+            launched_log=launched,
+        ),
+    )
+
+    # 1. Start research run with --synthesizers opus,sol --selection-mode human
+    rc1, out1, _ = _run_aw(
+        [
+            "synth",
+            "research",
+            str(q_brief),
+            "--set",
+            "msres1",
+            "--roster",
+            "pair",
+            "--synthesizers",
+            "opus,sol",
+            "--selection-mode",
+            "human",
+            "--mode",
+            "thorough",
+            "--refine-cap",
+            "0",
+            "--synth-refine-cap",
+            "1",
+            "--apply",
+            "--agent",
+        ],
+        cwd=repo,
+    )
+    assert rc1 == 1, out1
+    rec1 = _parse_agent_record(out1)
+    assert rec1["state"] == "waiting-for-human"
+    assert (
+        rec1.get("reason") or rec1["data"].get("reason")
+    ) == "synthesis-selection-needed"
+    run_id = rec1["run"]
+
+    # 2. Maintainer selects opus
+    rc_dec, out_dec, _ = _run_aw(
+        [
+            "synth",
+            "decide",
+            run_id,
+            "selection",
+            "--choose",
+            "opus",
+            "--message",
+            "Opus report preserves primary citations clearly",
+            "--by-human",
+            "--agent",
+        ],
+        cwd=repo,
+    )
+    assert rc_dec == 0, out_dec
+    _parse_agent_record(out_dec)
+
+    # 3. Resume -> completes post-reconciliation citation checks and reaches ready-to-finalize
+    rc_res, out_res, _ = _run_aw(
+        ["synth", "resume", run_id, "--apply", "--agent"], cwd=repo
+    )
+    assert rc_res == 0, out_res
+    rec_res = _parse_agent_record(out_res)
+    assert rec_res["state"] == "ready-to-finalize"
+    wdoc_id = rec_res["data"]["working_doc_id6"]
+
+    # Verify both pre- and post-reconciliation citation checks (verify dispatches) ran
+    verify_calls = [c for c in launched if c["stage"] == "verify"]
+    assert (
+        len(verify_calls) >= 2
+    ), f"expected pre- and post-reconciliation verify calls, got {verify_calls}"
+
+    # 4. Finalize cleanly -> outcome: informational, empty consumed_by
+    rc_fin, out_fin, _ = _run_aw(
+        ["synth", "finalize", run_id, "--apply", "--agent"], cwd=repo
+    )
+    assert rc_fin == 0, out_fin
+    rec_fin = _parse_agent_record(out_fin)
+    assert rec_fin["state"] == "finalized-clean"
+
+    rdir = synth_state.resolve_run_selector(repo, run_id, mutating=False).run_dir
+    rdoc = json.loads((rdir / "run.json").read_text(encoding="utf-8"))
+    sol_alt_id6 = rdoc["alternative_syntheses"]["sol"]["id6"]
+    ctx = artifact_meta.legacy_context(repo)
+
+    for rid in (wdoc_id, sol_alt_id6):
+        st = artifact_meta.read(rid, project_context=ctx)
+        assert st.status == "reference"
+        assert st.fields.get("outcome") == "informational"
+        assert not st.fields.get("consumed_by")
+
+    sol_st = artifact_meta.read(sol_alt_id6, project_context=ctx)
+    assert sol_st.fields.get("run_role") == "alternative-synthesis"
+
+    alt_rows = [
+        row
+        for row in (rdoc.get("restored_matrix") or [])
+        if row.get("origin") == "alternative-synthesis"
+    ]
+    assert len(alt_rows) == 1
+    assert alt_rows[0]["disposition"] == "rejected"
+    assert alt_rows[0]["target"] is None
+
+    # Clean repository integrity and leak checks
+    assert _run_aw(["check", "meta", "--agent"], cwd=repo)[0] == 0
+    assert _run_aw(["research", "index", "--check"], cwd=repo)[0] == 0
+    rc_san, out_san, _ = _run_aw(["sanitize", "--agent"], cwd=repo)
+    assert rc_san == 0, out_san
+    san_res = next(
+        json.loads(ln)
+        for ln in out_san.splitlines()
+        if ln.strip() and json.loads(ln).get("kind") == "result"
+    )
+    assert san_res["outcome"] == "clean" and int(san_res.get("findings", 0)) == 0

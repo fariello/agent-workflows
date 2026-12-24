@@ -105,7 +105,7 @@ In `quick` mode, if the single `synth-refine` review finds a material issue and 
 | Project policy | `.aw/config/project.json` (`synth` key) | Tracked in repo | Repository maintainer |
 | Model vocabulary | Package data and `.aw/config/research-models.toml` | Layered | `aw research add-model` |
 
-`<config_dir>` is `${XDG_CONFIG_HOME:-~/.config}/agent-workflows/`. Synth stage roles (`synthesize`, `verify`, `refine`, `synth-refine`) live in `synth-preferences.json`, never in `runner-profiles.json`'s `roles` map (see [runner-profiles.md](runner-profiles.md)). Assigning `--role generate=<label>` is refused with exit 2 because every roster participant generates unless narrowed with `--only`.
+`<config_dir>` is `${XDG_CONFIG_HOME:-~/.config}/agent-workflows/`. Synth stage roles (`synthesize`, `select`, `verify`, `refine`, `synth-refine`) live in `synth-preferences.json`, never in `runner-profiles.json`'s `roles` map (see [runner-profiles.md](runner-profiles.md)). Assigning `--role generate=<label>` is refused with exit 2 because every roster participant generates unless narrowed with `--only`.
 
 Manage synth preferences without touching `runner-profiles.json` or repository files:
 
@@ -171,6 +171,47 @@ Pass `--from-spec <selector>` on `aw synth spec` to reconsider an existing speci
 
 Pass `--research-from <run|id6>` on `aw synth spec` to include a finalized research `findings` report in every generator's frozen source packet.
 
+### Multiple alternative synthesizers (`--synthesizers`)
+
+Pass `--synthesizers <label>,<label>[,...]` on `aw synth spec`, `aw synth research`, or `aw synth import` to produce one independent alternative synthesis per named participant instead of a single synthesis. Each named participant synthesizes the same blind-labeled candidates independently and publishes a tracked research `source-draft` record carrying `run_role: alternative-synthesis`. The run then chooses one alternative synthesis to become the working document and advances into `synth-refine` and `verify`.
+
+```bash
+# Automatic blind selector dispatch (3-participant roster: opus and sol synthesize, gem selects)
+aw synth spec brief.md --roster trio --synthesizers opus,sol --apply
+
+# Explicit selector role override
+aw synth spec brief.md --roster trio --synthesizers opus,sol --role select=gem --apply
+
+# Maintainer selection (pauses in waiting-for-human with reason synthesis-selection-needed)
+aw synth research questions.md --roster pair --synthesizers opus,sol --selection-mode human --apply
+aw synth decide last selection --choose sol --message "Stronger evidence coverage" --by-human
+aw synth resume last --apply
+```
+
+```mermaid
+flowchart TD
+    Cands["2+ synthesis sources"] --> AltSyn["Parallel alternative syntheses (--synthesizers a,b)"]
+    AltSyn --> Mode{"Selection mode and selector available?"}
+    Mode -->|"auto + non-synthesizer selector (gates=exceptions)"| BlindSel["Blind select-synthesis dispatch (S-A, S-B, ...)"]
+    Mode -->|"human, all-synthesizers, or gates=each"| WaitHuman["waiting-for-human (synthesis-selection-needed)"]
+    BlindSel --> SelOut{"Selector chooses or escalates?"}
+    SelOut -->|"selected: S-A"| Attach["Attach unselected alternatives as matrix-only rejected rows"]
+    SelOut -->|"needs: maintainer"| WaitHuman
+    WaitHuman --> Decide["aw synth decide <run> selection --choose <alt-id6|label|S-A|recommendation> --message <text> --by-human"]
+    Decide --> Resume["aw synth resume <run> --apply"]
+    Resume --> Attach
+    Attach --> WorkDoc["Selected synthesis becomes working record -> synth-refine -> verify -> finalize"]
+```
+
+Selection and validation rules:
+
+- **Flag constraints**: `--synthesizers` requires at least 2 distinct active roster labels and at least 2 synthesis sources (2 or more active participants, or 1 participant plus a hidden `--from-spec` incumbent). Combining `--synthesizers` with explicit `--role synthesize=<label>` exits 2 (`conflicting-synthesizer-flags`). Combining `--selection-mode human` with explicit `--role select=<label>` exits 2 (`conflicting-selection-flags`).
+- **Selection mode (`--selection-mode auto|human`)**: Under `auto` (default), `aw synth` assigns the `select` role from `--role select=<label>`, the roster's saved `select` role, or the first active roster participant not listed in `--synthesizers`. When every active participant is a synthesizer (for example a 2-participant roster with `--synthesizers opus,sol`) or when `--gates each` is active, `aw synth` skips automatic selection and pauses in `waiting-for-human` (`synthesis-selection-needed`). Under `human`, the run always pauses in `waiting-for-human` (`synthesis-selection-needed`).
+- **Blind selector isolation**: The `select-synthesis` dispatch runs inside an isolated worktree and receives only the frozen brief, obligations, and blind-labeled alternative syntheses (`S-A`, `S-B`, ...) without synthesizer identities or metadata. The selector writes a tracked `assessment` record and either selects one blind label or sets `"selected": null` with `"needs": "maintainer"` (optionally naming a recommended blind label) so the maintainer decides.
+- **Maintainer selection (`aw synth decide`)**: When paused in `synthesis-selection-needed`, running bare `aw synth resume <run> --apply` exits 2 (`selection-pending`). Resolve selection with `aw synth decide <run> selection --choose <alt-id6|label|S-A|recommendation> --message "<text>" --by-human` (where `S-A` and `recommendation` are accepted when a blind selector ran and recorded them), then continue with `aw synth resume <run> --apply`.
+- **Candidate-level matrix provenance only**: The engine never merges text from an unselected alternative synthesis into the working document body and never feeds any synthesis into a later synthesis (`--from-run --reuse refine` excludes `alternative-synthesis` records). Instead, every unselected alternative synthesis is attached deterministically to the selected synthesis's reconciliation matrix as a candidate-level source row with `origin: alternative-synthesis`, `relation: conflict`, `disposition: rejected`, and `target: null`. At finalization, non-rejected unselected syntheses move to `reference/YYYYMM/` with `outcome: informational` (`consumed-by` naming the final spec ID on spec runs, or empty on research runs), `<brief-stem>.data/alternatives/` is leak-scanned, and `## Synthesis provenance` lists all alternative syntheses and the selection mode.
+- **Dispatch and `NN` planning impact**: With `K` alternative synthesizers (`K >= 2`), both quality dispatches (`Q`) and minimum dispatches (`M`) count `K` synthesis dispatches instead of `1`, plus `1` additional dispatch when an automatic blind selector is resolved (and `0` extra dispatches when maintainer selection applies). Worst-case dispatches remain `W = Q * (1 + retry_budget)`. For `N >= 2` participants, the `NN` record upper bound increases from `6 * N + 7` to `6 * N + 7 + 3 * K + 3` to reserve space for the alternative syntheses, selector assessment, and up to two synthesis redos.
+
 ### Prepare-only runs and external imports (`--prepare-only`, `import`)
 
 `aw synth` supports two import workflows:
@@ -235,6 +276,7 @@ Every run writes durable state to `<runs_root>/run-*/` and mirrors durable prove
 | `aw synth accept <run> <doc-id6> [--edit] --by-human --message "<text>"` | Accept a `capped-open`/`oscillating`/`capped-unverified` loop, pass a `stage-gate`, or adopt a hand edit (`--edit`) after `artifact-modified`. |
 | `aw synth reject <run> <doc-id6> --reason "<text>" --apply` | Reject an unconsumed candidate or working document and requeue the stage if limits allow (refused after dependent stages start with `candidate-already-synthesized` or `use-from-run`). |
 | `aw synth decide <run> <conflict-id> --choose <opt> --message "<text>" --by-human` | Resolve a `needs: maintainer` synthesis conflict (also recorded via `aw specs note`). |
+| `aw synth decide <run> selection --choose <alt-id6\|label\|S-A\|recommendation> --message "<text>" --by-human` | Choose one alternative synthesis when a `--synthesizers` run pauses in `synthesis-selection-needed`. |
 | `aw synth decide <run> <did> --recover-result <file> --apply` | Adopt a validated output for an `unknown-outcome` dispatch without relaunching. |
 | `aw synth decide <run> <did> --abandon-attempt --reason "<text>" --by-human --apply` | Mark an `unknown-outcome` dispatch `abandoned` so `resume` can retry. |
 | `aw synth cancel <run> [--reason "<text>"] --apply` | Stop active dispatches, remove worktrees, archive intermediates as `rejected`, and set any working spec to `parked` (refused with `already-published` after a finalize receipt exists). |
@@ -293,10 +335,9 @@ Because host capabilities differ, preview, dispatch summaries, and `## Synthesis
 
 ## Release-1 boundary
 
-Release 1 ships headless dispatch for OpenCode (`oc`) and Antigravity (`agy`) only. The following features are explicitly deferred outside release 1:
+Release 1 ships headless dispatch for OpenCode (`oc`) and Antigravity (`agy`) only. Multi-synthesizer alternative selection (`--synthesizers`, `--selection-mode`, `--role select`, and `aw synth decide <run> selection`) is shipped across `aw synth spec`, `aw synth research`, and `aw synth import`. The following features remain deferred outside release 1:
 
 - **Codex (`codex`) and Claude Code (`claude`) ACE adapters**: refused at preview (`ace-unsupported` or `profile-unresolved`). Use `--prepare-only --apply` followed by `aw synth import <run> --returns <manifest.json> --apply` to include outputs produced externally.
-- **Multiple synthesizers (`--synthesizers`)**: refused with exit 2 (`deferred-feature`, naming `R-45`).
 - **Token and cost caps (`max_tokens`, `max_cost`)** and **background runs (`--detach`)**: deferred; use `--max-dispatches`, `--max-seconds`, and foreground `SIGINT` + `resume`.
 - **Antigravity enforced OS read/write isolation**: Antigravity dispatches remain `instruction-only` in release 1.
 

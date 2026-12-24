@@ -52,7 +52,7 @@ Research records carry standard metadata fields in `.aw/records/meta/<id6>.jsonl
 | Field or relation | Type / allowed values | Meaning |
 | --- | --- | --- |
 | `run_kind` | `spec`, `research` | Synthesis workflow kind that produced the record. |
-| `run_role` | `brief`, `candidate`, `imported-candidate`, `assessment`, `reconciliation`, `final` | Role of this research record inside a synthesis run. |
+| `run_role` | `brief`, `candidate`, `imported-candidate`, `alternative-synthesis`, `assessment`, `reconciliation`, `final` | Role of this research record inside a synthesis run. |
 | `participant` | string | Roster label of the participant that authored or reviewed the record. |
 | `revision` | non-negative integer | Monotonic revision counter for in-place revisions (never a boolean). |
 | `identity_class` | `confirmed`, `echoed`, `unobservable`, `mismatch`, `unknown` | Host model-identity observation grade recorded by the dispatch runner. |

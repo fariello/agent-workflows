@@ -1467,3 +1467,493 @@ def test_config_lifecycle_leaves_and_accessible_human_output(
         ), f"{argv} exited {rc_x}, expected {expected_rc}: {out_x}"
         rec_x = _parse_single_agent_line(out_x)
         assert rec_x["exit"] == expected_rc
+
+
+# --------------------------------------------------------------------------------------
+# 7. Multi-synthesizer CLI flags, selection decide, import parity, and refusals (20pox-cox59)
+# --------------------------------------------------------------------------------------
+
+
+def test_multisyn_cli_flags_help_preview_import_decide_and_refusals(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """E-03.1: --synthesizers, --selection-mode, --role select, decide selection, import parity, refusals, human render."""
+    repo = _init_git_repo(tmp_path, monkeypatch)
+    _write_profiles(tmp_path)
+    _patch_synth_catalog_probes(monkeypatch)
+
+    brief = repo / "brief.md"
+    brief.write_text(
+        "# Multi-Synth Spec\n\n## Objectives\n- Support alternative syntheses.\n",
+        encoding="utf-8",
+    )
+    q_brief = repo / "questions.md"
+    q_brief.write_text(
+        "# Multi-Synth Research\n\n## Questions\n- Which cache eviction policy fits best?\n",
+        encoding="utf-8",
+    )
+    cand_a = repo / "cand_a.md"
+    cand_a.write_text(
+        "# Candidate A\n\n## Overview\n- R-01: Proposal A.\n", encoding="utf-8"
+    )
+    cand_b = repo / "cand_b.md"
+    cand_b.write_text(
+        "# Candidate B\n\n## Overview\n- R-02: Proposal B.\n", encoding="utf-8"
+    )
+
+    # 1. Help text on spec, research, import, decide has zero em/en dashes and documents all flags
+    for verb in ("spec", "research", "import"):
+        rc_h, out_h, _ = _run_aw(["synth", verb, "--help"], cwd=repo)
+        assert rc_h == 0, out_h
+        assert "\u2014" not in out_h and "\u2013" not in out_h
+        assert "--synthesizers" in out_h
+        assert "--selection-mode" in out_h
+        assert "{auto,human}" in out_h
+        assert "select" in out_h
+        assert "deferred-feature" not in out_h
+
+    rc_dh, out_dh, _ = _run_aw(["synth", "decide", "--help"], cwd=repo)
+    assert rc_dh == 0, out_dh
+    assert "\u2014" not in out_dh and "\u2013" not in out_dh
+    assert "CONFLICT-ID|selection|DID" in out_dh
+    assert "<alt-id6|label|S-A|recommendation>" in out_dh
+    assert "aw synth decide last selection --choose" in out_dh
+
+    trio_with = [
+        "--with",
+        "opus=opus-high:opus55high",
+        "--with",
+        "sol=sol-med:gpt61solmedium",
+        "--with",
+        "gem=agy-gem:gemini38flashhigh",
+    ]
+
+    # 2. Preview: --synthesizers opus,sol --selection-mode auto --role select=gem (--agent and human)
+    rc_pa, out_pa, _ = _run_aw(
+        [
+            "synth",
+            "spec",
+            "brief.md",
+            "--set",
+            "msauto",
+            *trio_with,
+            "--synthesizers",
+            "opus,sol",
+            "--selection-mode",
+            "auto",
+            "--role",
+            "select=gem",
+            "--mode",
+            "quick",
+            "--agent",
+        ],
+        cwd=repo,
+    )
+    assert rc_pa == 0, out_pa
+    rec_pa = _parse_single_agent_line(out_pa)
+    assert rec_pa["outcome"] == "preview"
+    cfg_pa = rec_pa["data"]["plan"]["config"]
+    assert cfg_pa["synthesizers"] == ["opus", "sol"]
+    assert cfg_pa["selection_mode"] == "auto"
+    assert cfg_pa["roles"]["select"] == "gem"
+
+    rc_pah, out_pah, _ = _run_aw(
+        [
+            "synth",
+            "spec",
+            "brief.md",
+            "--set",
+            "msauto",
+            *trio_with,
+            "--synthesizers",
+            "opus,sol",
+            "--selection-mode",
+            "auto",
+            "--role",
+            "select=gem",
+            "--mode",
+            "quick",
+            "--no-color",
+        ],
+        cwd=repo,
+    )
+    assert rc_pah == 0, out_pah
+    assert "Synthesizers opus, sol" in out_pah
+    assert "selector gem (blind selector)" in out_pah
+
+    # Preview with --selection-mode human on research
+    rc_ph, out_ph, _ = _run_aw(
+        [
+            "synth",
+            "research",
+            "questions.md",
+            "--set",
+            "mshuman",
+            *trio_with,
+            "--synthesizers",
+            "opus,sol",
+            "--selection-mode",
+            "human",
+            "--mode",
+            "quick",
+            "--no-color",
+        ],
+        cwd=repo,
+    )
+    assert rc_ph == 0, out_ph
+    assert "Synthesizers opus, sol" in out_ph
+    assert "selector human (aw synth decide)" in out_ph
+
+    # 3. Candidate import accepts --synthesizers and --selection-mode (no deferred-feature refusal)
+    rc_imp, out_imp, _ = _run_aw(
+        [
+            "synth",
+            "import",
+            "--kind",
+            "spec",
+            "--brief",
+            "brief.md",
+            "--candidate",
+            "opus=cand_a.md",
+            "--candidate",
+            "sol=cand_b.md",
+            "--set",
+            "msimp",
+            *trio_with,
+            "--synthesizers",
+            "opus,sol",
+            "--selection-mode",
+            "auto",
+            "--role",
+            "select=gem",
+            "--mode",
+            "quick",
+            "--agent",
+        ],
+        cwd=repo,
+    )
+    assert rc_imp == 0, out_imp
+    rec_imp = _parse_single_agent_line(out_imp)
+    assert rec_imp["outcome"] == "preview"
+    assert rec_imp["data"]["plan"]["config"]["synthesizers"] == ["opus", "sol"]
+    assert rec_imp["data"]["plan"]["config"]["selection_mode"] == "auto"
+
+    # Confirm apply path of run_import_cmd forwards both synthesizers and selection_mode
+    seen_import_kw: List[Dict[str, Any]] = []
+
+    def _fake_import_cands(repo_root: Path, **kw: Any) -> synth_engine.EngineResult:
+        seen_import_kw.append(dict(kw))
+        return synth_engine.EngineResult(
+            cmd="synth import",
+            exit_code=0,
+            outcome="ok" if kw.get("apply") else "preview",
+            state="ready-to-finalize",
+            applied=bool(kw.get("apply")),
+            verified=True,
+            complete=bool(kw.get("apply")),
+            run_id="run-20261224T090000Z-30001",
+            set_id="msimp",
+            next="aw synth finalize run-20261224T090000Z-30001 --apply",
+            next_actions=("aw synth finalize run-20261224T090000Z-30001 --apply",),
+            message="Imported candidates.",
+        )
+
+    monkeypatch.setattr(synth_engine, "run_import_candidates", _fake_import_cands)
+    rc_impa, out_impa, _ = _run_aw(
+        [
+            "synth",
+            "import",
+            "--kind",
+            "spec",
+            "--brief",
+            "brief.md",
+            "--candidate",
+            "opus=cand_a.md",
+            "--candidate",
+            "sol=cand_b.md",
+            *trio_with,
+            "--synthesizers",
+            "opus,sol",
+            "--selection-mode",
+            "human",
+            "--apply",
+            "--agent",
+        ],
+        cwd=repo,
+    )
+    assert rc_impa == 0, out_impa
+    _parse_single_agent_line(out_impa)
+    assert seen_import_kw[-1]["synthesizers"] == ["opus", "sol"]
+    assert seen_import_kw[-1]["selection_mode"] == "human"
+
+    # 4. Fail-closed exit-2 refusal envelopes on start flags and frozen config
+    refusal_cases = [
+        (
+            [
+                "synth",
+                "spec",
+                "brief.md",
+                *trio_with,
+                "--synthesizers",
+                "opus,ghost",
+                "--agent",
+            ],
+            "invalid-synthesizers",
+        ),
+        (
+            [
+                "synth",
+                "spec",
+                "brief.md",
+                *trio_with,
+                "--synthesizers",
+                "opus,sol",
+                "--role",
+                "synthesize=opus",
+                "--agent",
+            ],
+            "conflicting-synthesizer-flags",
+        ),
+        (
+            [
+                "synth",
+                "spec",
+                "brief.md",
+                *trio_with,
+                "--synthesizers",
+                "opus,sol",
+                "--selection-mode",
+                "human",
+                "--role",
+                "select=gem",
+                "--agent",
+            ],
+            "conflicting-selection-flags",
+        ),
+        (
+            [
+                "synth",
+                "spec",
+                "brief.md",
+                "--with",
+                "opus=opus-high:opus55high",
+                "--synthesizers",
+                "opus,sol",
+                "--agent",
+            ],
+            "synthesizers-requires-multiple-sources",
+        ),
+    ]
+    for argv_r, expected_code in refusal_cases:
+        rc_r, out_r, _ = _run_aw(argv_r, cwd=repo)
+        assert rc_r == 2, f"{argv_r} expected rc=2, got {rc_r}: {out_r}"
+        rec_r = _parse_single_agent_line(out_r)
+        assert rec_r["kind"] == "error"
+        assert rec_r["outcome"] == "cannot-run"
+        assert rec_r["code"] == expected_code
+        assert rec_r["next"] and rec_r["next_actions"]
+
+    # invalid-selection-mode: both CLI parser refusal and frozen config JSON refusal
+    rc_bad_cli, _, err_bad_cli = _run_aw(
+        [
+            "synth",
+            "spec",
+            "brief.md",
+            *trio_with,
+            "--synthesizers",
+            "opus,sol",
+            "--selection-mode",
+            "bogus",
+        ],
+        cwd=repo,
+    )
+    assert rc_bad_cli == 2
+    assert "invalid choice" in err_bad_cli
+
+    bad_cfg = tmp_path / "bad_selection_mode.json"
+    bad_cfg.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "kind": "spec",
+                "mode": "quick",
+                "participants": [
+                    {"label": "opus", "profile": "opus-high", "model": "opus55high"},
+                    {"label": "sol", "profile": "sol-med", "model": "gpt61solmedium"},
+                ],
+                "synthesizers": ["opus", "sol"],
+                "selection_mode": "bogus",
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    rc_ism, out_ism, _ = _run_aw(
+        ["synth", "spec", "brief.md", "--config", str(bad_cfg), "--agent"],
+        cwd=repo,
+    )
+    assert rc_ism == 2, out_ism
+    rec_ism = _parse_single_agent_line(out_ism)
+    assert rec_ism["code"] == "invalid-selection-mode"
+    assert any("--selection-mode auto" in act for act in rec_ism["next_actions"])
+
+    # 5. aw synth decide <run> selection + selection-pending / selection-not-pending / selection-already-decided
+    seen_sel_decide: List[Dict[str, Any]] = []
+
+    def _fake_decide_sel(
+        repo_root: Path, run_sel: str, target_id: str, **kw: Any
+    ) -> synth_engine.EngineResult:
+        seen_sel_decide.append({"run": run_sel, "target": target_id, **kw})
+        return synth_engine.EngineResult(
+            cmd="synth decide",
+            exit_code=0,
+            outcome="ok",
+            state="waiting-for-human",
+            applied=True,
+            verified=True,
+            complete=True,
+            run_id=run_sel,
+            next=f"aw synth resume {run_sel} --apply",
+            next_actions=(f"aw synth resume {run_sel} --apply",),
+            message="Recorded synthesis selection: chose 11aaa-bbb22 (sol).",
+        )
+
+    monkeypatch.setattr(synth_engine, "run_decide", _fake_decide_sel)
+    rc_ds, out_ds, _ = _run_aw(
+        [
+            "synth",
+            "decide",
+            "run-20261224T090000Z-30001",
+            "selection",
+            "--choose",
+            "recommendation",
+            "--message",
+            "Accept blind selector recommendation",
+            "--by-human",
+            "--agent",
+        ],
+        cwd=repo,
+    )
+    assert rc_ds == 0, out_ds
+    _parse_single_agent_line(out_ds)
+    assert seen_sel_decide[-1]["target"] == "selection"
+    assert seen_sel_decide[-1]["choose"] == "recommendation"
+    assert seen_sel_decide[-1]["by_human"] is True
+
+    # Verify _next_for_error_code and error envelopes for selection-pending, selection-not-pending, selection-already-decided
+    def _raise_code(code: str):
+        def _fn(*_a: Any, **_kw: Any) -> synth_engine.EngineResult:
+            raise synth_engine.SynthEngineError(code, f"error {code}", exit_code=2)
+
+        return _fn
+
+    monkeypatch.setattr(synth_engine, "run_resume", _raise_code("selection-pending"))
+    rc_sp, out_sp, _ = _run_aw(
+        ["synth", "resume", "last", "--apply", "--agent"], cwd=repo
+    )
+    assert rc_sp == 2
+    rec_sp = _parse_single_agent_line(out_sp)
+    assert rec_sp["code"] == "selection-pending"
+    assert "aw synth decide <run> selection --choose" in rec_sp["next"]
+
+    monkeypatch.setattr(
+        synth_engine, "run_decide", _raise_code("selection-not-pending")
+    )
+    rc_snp, out_snp, _ = _run_aw(
+        [
+            "synth",
+            "decide",
+            "last",
+            "selection",
+            "--choose",
+            "opus",
+            "--message",
+            "pick",
+            "--by-human",
+            "--agent",
+        ],
+        cwd=repo,
+    )
+    assert rc_snp == 2
+    rec_snp = _parse_single_agent_line(out_snp)
+    assert rec_snp["code"] == "selection-not-pending"
+    assert "aw synth status <run>" in rec_snp["next"]
+
+    monkeypatch.setattr(
+        synth_engine, "run_decide", _raise_code("selection-already-decided")
+    )
+    rc_sad, out_sad, _ = _run_aw(
+        [
+            "synth",
+            "decide",
+            "last",
+            "selection",
+            "--choose",
+            "opus",
+            "--message",
+            "pick",
+            "--by-human",
+            "--agent",
+        ],
+        cwd=repo,
+    )
+    assert rc_sad == 2
+    rec_sad = _parse_single_agent_line(out_sad)
+    assert rec_sad["code"] == "selection-already-decided"
+    assert "aw synth resume <run> --apply" in rec_sad["next"]
+
+    # 6. Human rendering of waiting-for-human (synthesis-selection-needed) + alternative_syntheses + synthesis_selection
+    waiting_rec = {
+        "schema": "aw.agent/v1",
+        "kind": "result",
+        "cmd": "synth spec",
+        "outcome": "partial",
+        "exit": 1,
+        "verified": True,
+        "complete": False,
+        "applied": True,
+        "run": "run-20261224T090000Z-30001",
+        "set_id": "msauto",
+        "state": "waiting-for-human",
+        "reason": "synthesis-selection-needed",
+        "warnings": [],
+        "message": "Blind selector escalated synthesis selection to maintainer.",
+        "next": "aw synth decide run-20261224T090000Z-30001 selection --choose recommendation --message <text> --by-human",
+        "next_actions": [
+            "aw synth decide run-20261224T090000Z-30001 selection --choose recommendation --message <text> --by-human",
+            "aw synth resume run-20261224T090000Z-30001 --apply",
+        ],
+        "data": {
+            "pending_alternatives": [
+                {"id6": "11aaa-bbb22", "participant": "opus"},
+                {"id6": "33ccc-ddd44", "participant": "sol"},
+            ],
+            "selector_recommendation": "S-B",
+            "alternative_syntheses": {
+                "opus": {"id6": "11aaa-bbb22", "model_token": "opus-model"},
+                "sol": {"id6": "33ccc-ddd44", "model_token": "sol-model"},
+            },
+            "synthesis_selection": {
+                "selected_id6": None,
+                "mode": "selector",
+                "needs": "maintainer",
+                "recommendation": "S-B",
+                "recommendation_id6": "33ccc-ddd44",
+                "selector_label": "gem",
+                "assessment_id6": "55eee-fff66",
+                "rationale": "Both cover all obligations; S-B has tighter error handling.",
+            },
+        },
+    }
+    rendered_wait = synth_cli.render_human_record(
+        waiting_rec, term=term_mod.Term(color=False)
+    )
+    assert "synthesis-selection-needed" in rendered_wait
+    assert "alternative 11aaa-bbb22 (opus)" in rendered_wait
+    assert "selector recommendation: S-B" in rendered_wait
+    assert "tighter error handling" in rendered_wait
+    assert "Alternative opus" in rendered_wait
+    assert "Alternative sol" in rendered_wait
+    assert "Selector recommendation  S-B / 33ccc-ddd44" in rendered_wait
+    assert "assessment=55eee-fff66" in rendered_wait
