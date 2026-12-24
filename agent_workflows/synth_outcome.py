@@ -77,6 +77,8 @@ REVISE_DISPOSITIONS: frozenset[str] = frozenset({"fixed", "rejected", "deferred"
 CITATION_VERDICTS: frozenset[str] = frozenset(
     {"verified", "unsupported", "inaccessible", "not-checked"}
 )
+SELECTION_NEEDS_VALUES: frozenset[str] = frozenset({"maintainer", "none"})
+MAX_SELECTION_QUOTE_CHARS: int = 200
 
 ENVELOPE_KEYS: frozenset[str] = frozenset(
     {
@@ -97,6 +99,7 @@ ENVELOPE_KEYS: frozenset[str] = frozenset(
         "sources",
         "quality_objectives",
         "citation_verdicts",
+        "selection",
         "notes",
     }
 )
@@ -200,6 +203,7 @@ class ValidatedOutcome:
     notes: Optional[str]
     warnings: Tuple[OutcomeWarning, ...] = ()
     ignored_fields: Tuple[str, ...] = ()
+    selection: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -220,6 +224,7 @@ class ValidatedOutcome:
             "sources": copy.deepcopy(self.sources),
             "quality_objectives": copy.deepcopy(self.quality_objectives),
             "citation_verdicts": copy.deepcopy(self.citation_verdicts),
+            "selection": copy.deepcopy(self.selection),
             "notes": self.notes,
             "warnings": [w.to_dict() for w in self.warnings],
             "ignored_fields": list(self.ignored_fields),
@@ -635,6 +640,201 @@ def validate_citation_verdicts(raw: Any) -> Optional[Dict[str, str]]:
         exit_code=2,
         detail={"field": "citation_verdicts"},
     )
+
+
+def validate_selection_payload(raw: Any) -> Dict[str, Any]:
+    """Validate a select-synthesis 'selection' payload and return a normalized copy."""
+    if not isinstance(raw, Mapping):
+        raise SynthOutcomeError(
+            "malformed",
+            "outcome.json 'selection' must be a JSON object",
+            exit_code=2,
+            detail={"field": "selection"},
+        )
+
+    if "selected" not in raw:
+        raise SynthOutcomeError(
+            "malformed",
+            "selection must include required key 'selected'",
+            exit_code=2,
+            detail={"field": "selection.selected"},
+        )
+    if "rationale" not in raw:
+        raise SynthOutcomeError(
+            "malformed",
+            "selection must include required key 'rationale'",
+            exit_code=2,
+            detail={"field": "selection.rationale"},
+        )
+
+    raw_rationale = raw.get("rationale")
+    if not isinstance(raw_rationale, str) or not raw_rationale.strip():
+        raise SynthOutcomeError(
+            "malformed",
+            "selection.rationale must be a non-empty string",
+            exit_code=2,
+            detail={"field": "selection.rationale"},
+        )
+    clean_rationale = raw_rationale.strip()
+
+    raw_needs = raw.get("needs")
+    clean_needs: Optional[str] = None
+    if raw_needs is not None:
+        if (
+            not isinstance(raw_needs, str)
+            or raw_needs.strip().lower() not in SELECTION_NEEDS_VALUES
+        ):
+            raise SynthOutcomeError(
+                "malformed",
+                f"selection.needs must be 'maintainer', 'none', or null (got {raw_needs!r})",
+                exit_code=2,
+                detail={"field": "selection.needs"},
+            )
+        clean_needs = raw_needs.strip().lower()
+
+    raw_selected = raw.get("selected")
+    clean_selected: Optional[str] = None
+    if raw_selected is not None:
+        if not isinstance(raw_selected, str) or not raw_selected.strip():
+            raise SynthOutcomeError(
+                "malformed",
+                "selection.selected must be a non-empty string or null",
+                exit_code=2,
+                detail={"field": "selection.selected"},
+            )
+        clean_selected = raw_selected.strip()
+
+    if clean_selected is None:
+        if clean_needs != "maintainer":
+            raise SynthOutcomeError(
+                "malformed",
+                "selection.selected is null without selection.needs == 'maintainer'",
+                exit_code=2,
+                detail={"field": "selection.selected"},
+            )
+    else:
+        if clean_needs == "maintainer":
+            raise SynthOutcomeError(
+                "malformed",
+                "selection cannot set both a non-null 'selected' label and needs == 'maintainer'",
+                exit_code=2,
+                detail={"field": "selection.needs"},
+            )
+
+    raw_recommendation = raw.get("recommendation")
+    clean_recommendation: Optional[str] = None
+    if raw_recommendation is not None:
+        if not isinstance(raw_recommendation, str) or not raw_recommendation.strip():
+            raise SynthOutcomeError(
+                "malformed",
+                "selection.recommendation must be a non-empty string or null",
+                exit_code=2,
+                detail={"field": "selection.recommendation"},
+            )
+        clean_recommendation = raw_recommendation.strip()
+
+    raw_notes = raw.get("unselected_notes")
+    normalized_notes: Optional[List[Dict[str, Any]]] = None
+    if raw_notes is not None:
+        if not isinstance(raw_notes, list):
+            raise SynthOutcomeError(
+                "malformed",
+                "selection.unselected_notes must be a list or null",
+                exit_code=2,
+                detail={"field": "selection.unselected_notes"},
+            )
+        normalized_notes = []
+        for idx, item in enumerate(raw_notes):
+            prefix = f"selection.unselected_notes[{idx}]"
+            if not isinstance(item, Mapping):
+                raise SynthOutcomeError(
+                    "malformed",
+                    f"{prefix} must be a JSON object",
+                    exit_code=2,
+                    detail={"field": prefix},
+                )
+            raw_label = item.get("label")
+            if not isinstance(raw_label, str) or not raw_label.strip():
+                raise SynthOutcomeError(
+                    "malformed",
+                    f"{prefix}.label must be a non-empty string",
+                    exit_code=2,
+                    detail={"field": f"{prefix}.label"},
+                )
+            raw_item_rat = item.get("rationale")
+            if not isinstance(raw_item_rat, str) or not raw_item_rat.strip():
+                raise SynthOutcomeError(
+                    "malformed",
+                    f"{prefix}.rationale must be a non-empty string",
+                    exit_code=2,
+                    detail={"field": f"{prefix}.rationale"},
+                )
+            raw_topic = item.get("topic")
+            clean_topic: Optional[str] = None
+            if raw_topic is not None:
+                if not isinstance(raw_topic, str):
+                    raise SynthOutcomeError(
+                        "malformed",
+                        f"{prefix}.topic must be a string or null",
+                        exit_code=2,
+                        detail={"field": f"{prefix}.topic"},
+                    )
+                clean_topic = raw_topic.strip() or None
+
+            raw_anchor = item.get("anchor")
+            clean_anchor: Optional[str] = None
+            if raw_anchor is not None:
+                if not isinstance(raw_anchor, str):
+                    raise SynthOutcomeError(
+                        "malformed",
+                        f"{prefix}.anchor must be a string or null",
+                        exit_code=2,
+                        detail={"field": f"{prefix}.anchor"},
+                    )
+                clean_anchor = raw_anchor.strip() or None
+
+            raw_quote = item.get("quote")
+            clean_quote: Optional[str] = None
+            if raw_quote is not None:
+                if not isinstance(raw_quote, str):
+                    raise SynthOutcomeError(
+                        "malformed",
+                        f"{prefix}.quote must be a string or null",
+                        exit_code=2,
+                        detail={"field": f"{prefix}.quote"},
+                    )
+                norm_quote = " ".join(raw_quote.strip().split())
+                if len(norm_quote) > MAX_SELECTION_QUOTE_CHARS:
+                    raise SynthOutcomeError(
+                        "malformed",
+                        f"{prefix}.quote exceeds {MAX_SELECTION_QUOTE_CHARS} "
+                        f"whitespace-normalized characters (got {len(norm_quote)})",
+                        exit_code=2,
+                        detail={
+                            "field": f"{prefix}.quote",
+                            "length": len(norm_quote),
+                            "max_length": MAX_SELECTION_QUOTE_CHARS,
+                        },
+                    )
+                clean_quote = norm_quote or None
+
+            normalized_notes.append(
+                {
+                    "label": raw_label.strip(),
+                    "rationale": raw_item_rat.strip(),
+                    "topic": clean_topic,
+                    "quote": clean_quote,
+                    "anchor": clean_anchor,
+                }
+            )
+
+    return {
+        "selected": clean_selected,
+        "rationale": clean_rationale,
+        "needs": clean_needs,
+        "recommendation": clean_recommendation,
+        "unselected_notes": normalized_notes,
+    }
 
 
 # ==================================================================================================
@@ -1493,6 +1693,13 @@ def validate_outcome_payload(
     # 7. Citation verdicts (accepted on verify without 'ignored-field')
     citation_verdicts = validate_citation_verdicts(payload.get("citation_verdicts"))
 
+    # 8. Selection (required on select-synthesis; validated whenever non-null on any stage)
+    selection_val: Optional[Dict[str, Any]] = None
+    if expected_stage == "select-synthesis":
+        selection_val = validate_selection_payload(payload.get("selection"))
+    elif payload.get("selection") is not None:
+        selection_val = validate_selection_payload(payload.get("selection"))
+
     notes_val = payload.get("notes")
     if notes_val is not None and not isinstance(notes_val, str):
         raise SynthOutcomeError(
@@ -1524,6 +1731,7 @@ def validate_outcome_payload(
         notes=notes_val,
         warnings=tuple(warnings),
         ignored_fields=tuple(ignored_fields),
+        selection=selection_val,
     )
 
 

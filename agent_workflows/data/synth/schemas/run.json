@@ -147,6 +147,12 @@
     "loops": {
       "type": "object"
     },
+    "alternative_syntheses": {
+      "type": ["object", "array", "null"]
+    },
+    "synthesis_selection": {
+      "type": ["object", "null"]
+    },
     "warnings": {
       "type": "array",
       "items": {"type": "string"}

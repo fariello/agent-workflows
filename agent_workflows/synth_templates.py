@@ -59,6 +59,7 @@ ALLOWED_STAGES: Tuple[str, ...] = (
     "integrate-review",
     "synthesize-spec",
     "synthesize-research",
+    "select-synthesis",
     "verify",
 )
 
@@ -126,6 +127,7 @@ DATA_BLOCK_PLACEHOLDERS: frozenset[str] = frozenset(
         "incumbent",
         "matrix",
         "claims",
+        "alternatives",
     }
 )
 
@@ -260,7 +262,7 @@ def synth_inputs_dir_for(dispatch_id: str) -> str:
 
 
 def validate_stage_name(stage: str) -> str:
-    """Validate stage belongs to the closed 8-template allowlist."""
+    """Validate stage belongs to the closed 9-template allowlist."""
     clean = str(stage or "").strip()
     if clean not in ALLOWED_STAGES:
         raise SynthTemplateError(
@@ -473,7 +475,7 @@ def load_all_templates(
     template_dir: Optional[Union[str, Path]] = None,
     use_project_policy: bool = True,
 ) -> Dict[str, LoadedTemplate]:
-    """Load all eight allowlisted templates (applying confined overrides when configured)."""
+    """Load all nine allowlisted templates (applying confined overrides when configured)."""
     return {
         stage: load_template(
             stage,

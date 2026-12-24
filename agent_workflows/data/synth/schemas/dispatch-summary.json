@@ -33,6 +33,7 @@
         "integrate-review",
         "synthesize-spec",
         "synthesize-research",
+        "select-synthesis",
         "verify"
       ]
     },

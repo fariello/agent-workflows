@@ -34,6 +34,7 @@
         "integrate-review",
         "synthesize-spec",
         "synthesize-research",
+        "select-synthesis",
         "verify"
       ]
     },
@@ -152,6 +153,40 @@
     },
     "citation_verdicts": {
       "type": ["object", "array", "null"]
+    },
+    "selection": {
+      "type": ["object", "null"],
+      "required": ["selected", "rationale"],
+      "properties": {
+        "selected": {
+          "type": ["string", "null"]
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "needs": {
+          "type": ["string", "null"],
+          "enum": ["maintainer", "none", null]
+        },
+        "recommendation": {
+          "type": ["string", "null"]
+        },
+        "unselected_notes": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "object",
+            "required": ["label", "rationale"],
+            "properties": {
+              "label": {"type": "string", "minLength": 1},
+              "rationale": {"type": "string", "minLength": 1},
+              "topic": {"type": ["string", "null"]},
+              "quote": {"type": ["string", "null"]},
+              "anchor": {"type": ["string", "null"]}
+            }
+          }
+        }
+      }
     },
     "notes": {
       "type": ["string", "null"]

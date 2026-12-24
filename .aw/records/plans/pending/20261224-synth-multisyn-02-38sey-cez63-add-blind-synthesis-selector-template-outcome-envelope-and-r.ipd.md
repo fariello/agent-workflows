@@ -17,37 +17,37 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Selector template, schemas, template renderer, and outcome validator
 
-- [ ] E-01 Create `agent_workflows/data/synth/templates/select-synthesis.v1.md` following the packaged v1 template conventions (`37jip-mej96` `R-23`, `R-82`, `R-83`) and the fixed Section 7.1 heading order (`## Role` -> `## Stage rules` -> `## Inputs` -> `## Outcome file schema` -> `## Output check`):
+- [x] E-01 Create `agent_workflows/data/synth/templates/select-synthesis.v1.md` following the packaged v1 template conventions (`37jip-mej96` `R-23`, `R-82`, `R-83`) and the fixed Section 7.1 heading order (`## Role` -> `## Stage rules` -> `## Inputs` -> `## Outcome file schema` -> `## Output check`):
   1. Role statement naming `{{run_id}}`, `{{dispatch_id}}`, `stage: select-synthesis`, and `{{source_commit}}`, instructing the selector to evaluate blind-labeled alternative syntheses (`S-A`, `S-B`, ...) against the frozen brief and obligations and choose exactly one (or set `"selected": null` with `"needs": "maintainer"` when the brief reserves the choice or evidence does not decide).
   2. Stage rules preserving all safety invariants required by `agent_workflows/synth_templates.py::validate_rendered_prompt`: allowed reads strictly under `.aw/state/synth-inputs/{{dispatch_id}}/`, single outbox path `{{outbox_path}}` (writing only `{{outbox_path}}outcome.json`, no new document file), the `SYNTH-DATA` data-block rule, the repository non-modification rule, no recursive merging of unselected syntheses into the selected synthesis, no majority voting, and verbatim quotes of at most 200 whitespace-normalized characters when summarizing unselected alternatives in `unselected_notes`.
   3. Data-block inputs `{{brief}}`, `{{obligations}}`, and `{{alternatives}}`, plus `{{budget_summary}}` and the exact `outcome.json` schema example with `"stage": "select-synthesis"`, `"input_digest": "{{input_digest}}"`, `"documents": []`, and `"selection": {...}`.
   - Depends on: none
   - Expected outcome: `agent_workflows/data/synth/templates/select-synthesis.v1.md` exists, follows the fixed Section 7.1 heading order, contains zero em or en dashes in user-facing instructions, and satisfies every `validate_rendered_prompt` safety check.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Extend `agent_workflows/data/synth/schemas/outcome.json`, `agent_workflows/data/synth/schemas/run.json`, and `agent_workflows/data/synth/schemas/dispatch-summary.json` additively:
+- [x] E-02 Extend `agent_workflows/data/synth/schemas/outcome.json`, `agent_workflows/data/synth/schemas/run.json`, and `agent_workflows/data/synth/schemas/dispatch-summary.json` additively:
   1. In `agent_workflows/data/synth/schemas/outcome.json`: add `"select-synthesis"` to `properties.stage.enum` and add an optional `"selection"` property (`["object", "null"]`) with `required: ["selected", "rationale"]` and properties: `selected` (`["string", "null"]`, blind label such as `"S-A"` or `null` when deferring to maintainer), `rationale` (`string`, `minLength: 1`), `needs` (`["string", "null"]`, enum `["maintainer", "none", null]`), `recommendation` (`["string", "null"]`), and `unselected_notes` (`["array", "null"]` of objects with `required: ["label", "rationale"]` and properties `label` (`string`, `minLength: 1`), `rationale` (`string`, `minLength: 1`), `topic` (`["string", "null"]`), `quote` (`["string", "null"]`), and `anchor` (`["string", "null"]`)).
   2. In `agent_workflows/data/synth/schemas/run.json`: add optional `"alternative_syntheses"` (`["object", "array", "null"]`) and `"synthesis_selection"` (`["object", "null"]`) properties so multi-synthesizer run manifests validate cleanly under companion schema checks (`37jip-mej96` Section 6.6).
   3. In `agent_workflows/data/synth/schemas/dispatch-summary.json`: add `"select-synthesis"` to `properties.stage.enum` so `<C>/dispatches/d<NNN>.json` summaries recorded for blind selector dispatches pass `agent_workflows/synth_outcome.py::validate_companion_files` during `aw synth status --verbose` and `aw synth finalize`.
   - Depends on: none
   - Expected outcome: All three schema files parse as valid JSON Schema draft 2020-12 documents, accept all existing single-synthesizer payloads unchanged, and accept valid `select-synthesis` outcome envelopes, multi-synthesizer `run.json` manifests, and `select-synthesis` `dispatches/d<NNN>.json` companion summaries.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Update `agent_workflows/synth_templates.py` to support `select-synthesis`:
+- [x] E-03 Update `agent_workflows/synth_templates.py` to support `select-synthesis`:
   1. Add `"select-synthesis"` to `agent_workflows/synth_templates.py::ALLOWED_STAGES` (leaving `DOCUMENT_PRODUCING_STAGES` unchanged because `select-synthesis` writes `outcome.json` with empty `documents: []` and produces no merged document).
   2. Add `"alternatives"` to `agent_workflows/synth_templates.py::DATA_BLOCK_PLACEHOLDERS` so alternative synthesis payloads are always wrapped in run-scoped `SYNTH-DATA` delimiters (or staged as relative paths for `agy` under `R-83`) and checked for delimiter collisions (`R-82`).
   3. Confirm `load_all_templates`, `load_template` (including policy `template_dir` overrides), `validate_rendered_prompt`, and `render_prompt` handle `select-synthesis` cleanly for both `oc` and `agy` runners.
   - Depends on: E-01, E-02
   - Expected outcome: `agent_workflows/synth_templates.py::load_all_templates` loads all 9 packaged templates including `select-synthesis`, and `render_prompt` renders and validates `select-synthesis` prompts with `SYNTH-DATA` block isolation and `agy` 96 KiB path-only enforcement.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Update `agent_workflows/synth_outcome.py` and `tests/test_synth_templates_and_outcome.py`:
+- [x] E-04 Update `agent_workflows/synth_outcome.py` and `tests/test_synth_templates_and_outcome.py`:
   1. Add `"selection"` to `agent_workflows/synth_outcome.py::ENVELOPE_KEYS`, add `selection: Optional[Dict[str, Any]] = None` to `agent_workflows/synth_outcome.py::ValidatedOutcome`, and include `"selection": copy.deepcopy(self.selection)` in `agent_workflows/synth_outcome.py::ValidatedOutcome.to_dict`.
   2. Add `validate_selection_payload(raw)` and invoke it in `agent_workflows/synth_outcome.py::validate_outcome_payload` (and `validate_outcome_file`) whenever `stage == "select-synthesis"` (required non-null mapping) or whenever `payload.get("selection")` is non-null on any stage: `documents` must be empty (`[]`) for `select-synthesis`; `rationale` must be a trimmed non-empty string; `needs` when non-null must be `"maintainer"` or `"none"`; either `selected` is a trimmed non-empty string with `needs in (None, "none")` OR `selected is None` with `needs == "maintainer"` (rejecting empty/whitespace `selected`, `selected is None` without `needs == "maintainer"`, and contradictory non-null `selected` with `needs == "maintainer"` as `SynthOutcomeError("malformed", ...)`); `recommendation` when non-null must be a trimmed non-empty string; `unselected_notes` when non-null must be a list of mappings each with trimmed non-empty `label` and `rationale`, optional string/null `topic` and `anchor`, and optional string/null `quote` whose whitespace-normalized form (`" ".join(quote.strip().split())`, matching `synth_synthesis.normalize_quote`) is at most 200 characters. Undefined keys (such as `"score"`) continue to produce `ignored-field` warnings (`R-39`).
   3. Update `tests/test_synth_templates_and_outcome.py` (including updating the template count assertion from `8` to `9` and adding `"select-synthesis"` to `stage_inputs` in the all-templates render check) and add targeted behavioral tests for `select-synthesis` template rendering, override safety refusals (`template-unfilled`, `template-unsafe`), `SYNTH-DATA` delimiter collision on `alternatives`, valid and malformed `selection` envelopes (selected label, `selected: null` with `needs: maintainer`, `selected: null` without `needs: maintainer`, blank `selected`, non-null `selected` with `needs: maintainer`, over-200-char normalized quote, non-empty `documents`, `ValidatedOutcome.selection` and `to_dict()` preservation), and companion validation of multi-synthesizer `run.json` and `select-synthesis` `dispatches/d<NNN>.json`.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: `tests/test_synth_templates_and_outcome.py`, mypy on `synth_templates.py` and `synth_outcome.py`, and bare `python3 -m pytest` pass with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -114,25 +114,25 @@ No open questions. The `select-synthesis` template contract and `selection` outc
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: pasted `python3 -m pytest -o addopts="" tests/test_synth_templates_and_outcome.py` output confirming `agent_workflows/data/synth/templates/select-synthesis.v1.md` loads cleanly in Section 7.1 heading order with zero em/en dashes, enforces `SYNTH-DATA` isolation, `{{input_digest}}`, outbox path, and repository non-modification rules, and rejects unsafe overrides with `template-unfilled` or `template-unsafe`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Actual `python3 -m pytest -o addopts="" tests/test_synth_templates_and_outcome.py` output (exit 0, `--randomly-seed=4208982502`): `collected 17 items`, `tests/test_synth_templates_and_outcome.py ................. [100%]`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `17 passed in 0.93s` (including `test_v01_packaged_templates_and_schemas_load_with_zero_em_en_dashes` and `test_select_synthesis_template_rendering_isolation_overrides_and_agy`).
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: pasted `python3 -m pytest -o addopts="" tests/test_synth_templates_and_outcome.py` output confirming `outcome.json` validates `select-synthesis` envelopes with `selection`, `run.json` validates `alternative_syntheses` and `synthesis_selection`, and `dispatch-summary.json` validates `select-synthesis` `dispatches/d<NNN>.json` companion summaries through `validate_companion_files` while preserving compatibility with single-synthesizer files.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Actual `python3 -m pytest -o addopts="" tests/test_synth_templates_and_outcome.py` output (exit 0, `--randomly-seed=4208982502`): `collected 17 items`, `tests/test_synth_templates_and_outcome.py ................. [100%]`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `17 passed in 0.93s` (including `test_select_synthesis_outcome_validation_and_malformed_refusals`, `test_multi_synthesizer_run_and_select_dispatch_companion_validation`, and `test_v03_validate_companion_files_valid_and_invalid`).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: pasted `python3 -m pytest -o addopts="" tests/test_synth_templates_and_outcome.py` output confirming `load_all_templates` returns all 9 templates, every stage in `ALLOWED_STAGES` renders cleanly, `alternatives` is wrapped in `SYNTH-DATA` delimiters (and detects delimiter collisions), and `agy` rendering stages `alternatives` via worktree-relative paths within the 96 KiB limit.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Actual `python3 -m pytest -o addopts="" tests/test_synth_templates_and_outcome.py` output (exit 0, `--randomly-seed=4208982502`): `collected 17 items`, `tests/test_synth_templates_and_outcome.py ................. [100%]`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `17 passed in 0.93s` (including `test_v01_packaged_templates_and_schemas_load_with_zero_em_en_dashes`, `test_v01_all_nine_templates_render_and_pass_pre_dispatch_validation`, and `test_select_synthesis_template_rendering_isolation_overrides_and_agy`).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: pasted output from `python3 -m pytest -o addopts="" tests/test_synth_templates_and_outcome.py`, `python3 -m mypy agent_workflows/synth_templates.py agent_workflows/synth_outcome.py`, and bare `python3 -m pytest` (including the `N passed` summary line), confirming `validate_outcome_payload` populates `ValidatedOutcome.selection` (and `to_dict()["selection"]`), accepts valid selected and maintainer-escalation envelopes, and refuses malformed `selection` payloads (`selected: null` without `needs: maintainer`, blank `selected`, non-null `selected` with `needs: maintainer`, non-empty `documents`, or quote over 200 whitespace-normalized characters).
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Actual `python3 -m pytest -o addopts="" tests/test_synth_templates_and_outcome.py` output (exit 0, `--randomly-seed=4208982502`): `collected 17 items`, `tests/test_synth_templates_and_outcome.py ................. [100%]`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `17 passed in 0.93s`. Actual `python3 -m mypy agent_workflows/synth_templates.py agent_workflows/synth_outcome.py` output (exit 0): `Success: no issues found in 2 source files`. Actual bare `python3 -m pytest` output (exit 0): `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `3884 passed, 1 skipped, 7 warnings in 25.75s`.
+  - Result: pass
 
 ## Approval and execution gate
 
