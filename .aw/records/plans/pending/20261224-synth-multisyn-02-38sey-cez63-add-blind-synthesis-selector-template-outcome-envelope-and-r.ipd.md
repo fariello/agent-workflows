@@ -85,6 +85,7 @@ flowchart TD
 
 - Metadata role, config resolution, budget planning, and freeze digests belong to sibling child `37ker-jap79`.
   - Carrier: 37ker-jap79
+  - Carrier-Evidence: .aw/records/plans/executed/20261224-synth-multisyn-01-37ker-jap79-add-multi-synthesizer-metadata-role-config-budgets-and-freeze-digest.ipd.md
 - Calling `render_prompt(..., stage="select-synthesis")` and `validate_outcome_file` from the blind selector dispatch and engine belongs to child `71cer-pic18`.
   - Carrier: 71cer-pic18
 - CLI flags, documentation, and E2E tests belong to child `20pox-cox59`.
