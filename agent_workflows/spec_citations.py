@@ -10,6 +10,7 @@ PURE AND CWD-INDEPENDENT: takes repo_root and paths explicitly, never imports ch
 from __future__ import annotations
 
 import contextlib
+import functools
 import os
 import re
 import shutil
@@ -23,6 +24,88 @@ from agent_workflows import specs
 
 
 DEFAULT_SCAN_SUBDIRS: Tuple[str, ...] = ("agent_workflows", "tools", "tests")
+
+_TRIPLE_QUOTE_RE = re.compile(r'("""|\'\'\')')
+_SPEC_WORD_RE = re.compile(r"\bspec\b", re.IGNORECASE)
+_BACKTICK_COLON_OFFSET_RE = re.compile(r"`:\s*(\d+)`")
+_BACKTICK_COLON_SAMELINE_RE = re.compile(r"`:[^\S\r\n]*(\d+)`")
+_SPEC_COLON_OFFSET_RE = re.compile(
+    r"\bspec(?:\s+[0-9]+(?:\.[0-9]+)*)?\s+:(\d+)\b", re.IGNORECASE
+)
+# Case-folded superset of _SPEC_COLON_OFFSET_RE starting with literal "spec" so Python's
+# regex engine uses fast literal prefix scanning during whole-file prefiltering.
+_SPEC_COLON_OFFSET_LOWER_RE = re.compile(
+    r"spec(?:[^\S\r\n]+[0-9]+(?:\.[0-9]+)*)?[^\S\r\n]+:\d"
+)
+_NAMED_SECTION_RE = re.compile(
+    r"(?:section|sec|spec|§)\s+([0-9]+(?:\.[0-9]+)*)\b", re.IGNORECASE
+)
+_DOTTED_SECTION_RE = re.compile(r"\b([0-9]+\.[0-9]+(?:\.[0-9]+)*)\b")
+_HEADING_PREFIX_RE = re.compile(r"^#+\s*")
+_HEADING_SEC_NUM_RE = re.compile(r"^[0-9]+(?:\.[0-9]+)*\s*")
+_ANY_COLON_DIGIT_RE = re.compile(r":(?:`|[^\S\r\n]*)\d")
+_COLON_OPT_BACKTICK_DIGIT_RE = re.compile(r":`?\d")
+_COLON_DIGIT_RE = re.compile(r":\d")
+
+
+def _has_ws_colon_digit(raw_text: str) -> bool:
+    """Return True iff raw_text has same-line whitespace immediately before ':<digit>'."""
+    for m in _COLON_DIGIT_RE.finditer(raw_text):
+        idx = m.start()
+        if idx > 0:
+            ch = raw_text[idx - 1]
+            if ch == " " or ch == "\t" or (ch.isspace() and ch not in ("\n", "\r")):
+                return True
+    return False
+
+
+def _has_direct_spec_anchor_near_colon(
+    raw_text: str, combined_spec_id_re: re.Pattern[str]
+) -> bool:
+    """Return True iff any ':`?<digit>' in raw_text has a known spec id on the same line nearby."""
+    text_len = len(raw_text)
+    for m in _COLON_OPT_BACKTICK_DIGIT_RE.finditer(raw_text):
+        start = m.start()
+        end = m.end()
+        win_start = max(0, start - 120)
+        win_end = min(text_len, end + 120)
+        if combined_spec_id_re.search(raw_text, win_start, win_end) is not None:
+            return True
+    return False
+
+
+@functools.lru_cache(maxsize=512)
+def _id6_anchor_patterns(id6: str) -> Tuple[re.Pattern[str], re.Pattern[str]]:
+    """Return precompiled direct-attribution anchor patterns for a spec id6."""
+    escaped_id6 = re.escape(id6)
+    return (
+        re.compile(r"(?:`?" + escaped_id6 + r"`?)[^:\n]{0,60}?:`?(\d+)\b"),
+        re.compile(r":`?(\d+)\b[^:\n]{0,60}?(?:`?" + escaped_id6 + r"`?)"),
+    )
+
+
+def _file_has_direct_id6_anchor(raw_text: str, id6: str) -> bool:
+    """Return True iff any line in raw_text containing id6 matches a direct anchor pattern."""
+    fwd_re, rev_re = _id6_anchor_patterns(id6)
+    pos = 0
+    text_len = len(raw_text)
+    while pos < text_len:
+        idx = raw_text.find(id6, pos)
+        if idx == -1:
+            return False
+        line_start = raw_text.rfind("\n", 0, idx) + 1
+        line_end = raw_text.find("\n", idx + len(id6))
+        chunk = (
+            raw_text[line_start:] if line_end == -1 else raw_text[line_start:line_end]
+        )
+        if ":" in chunk and (
+            fwd_re.search(chunk) is not None or rev_re.search(chunk) is not None
+        ):
+            return True
+        if line_end == -1:
+            return False
+        pos = line_end + 1
+    return False
 
 
 def default_scan_roots(repo_root: Union[str, Path]) -> List[Path]:
@@ -125,12 +208,10 @@ def _resolve_offset(
 
 def _extract_named_section(line: str) -> Optional[str]:
     """Extract a named section identifier like '2.1' from the citing line."""
-    m = re.search(
-        r"(?:section|sec|spec|§)\s+([0-9]+(?:\.[0-9]+)*)\b", line, re.IGNORECASE
-    )
+    m = _NAMED_SECTION_RE.search(line)
     if m:
         return m.group(1)
-    m2 = re.search(r"\b([0-9]+\.[0-9]+(?:\.[0-9]+)*)\b", line)
+    m2 = _DOTTED_SECTION_RE.search(line)
     if m2:
         return m2.group(1)
     return None
@@ -144,8 +225,8 @@ def _heading_matches_section(heading: str, section: str) -> bool:
 
 def _heading_title(heading: str) -> str:
     """Extract the title part of a markdown heading, stripping # and section numbers."""
-    s = re.sub(r"^#+\s*", "", heading).strip()
-    s = re.sub(r"^[0-9]+(?:\.[0-9]+)*\s*", "", s).strip()
+    s = _HEADING_PREFIX_RE.sub("", heading).strip()
+    s = _HEADING_SEC_NUM_RE.sub("", s).strip()
     return s
 
 
@@ -153,32 +234,28 @@ def _find_anchors_on_line(
     line: str, context_id6: Optional[str], known_specs: Dict
 ) -> List[Tuple[str, int]]:
     """Find all (spec_id6, offset) line anchors cited on line."""
+    if ":" not in line or _ANY_COLON_DIGIT_RE.search(line) is None:
+        return []
     res: List[Tuple[str, int]] = []
     # 1. Direct id6 attribution:
     for id6 in known_specs:
         if id6 in line:
-            escaped_id6 = re.escape(id6)
-            for m in re.finditer(
-                r"(?:`?" + escaped_id6 + r"`?)[^:\n]{0,60}?:`?(\d+)\b", line
-            ):
+            fwd_re, rev_re = _id6_anchor_patterns(id6)
+            for m in fwd_re.finditer(line):
                 res.append((id6, int(m.group(1))))
-            for m in re.finditer(
-                r":`?(\d+)\b[^:\n]{0,60}?(?:`?" + escaped_id6 + r"`?)", line
-            ):
+            for m in rev_re.finditer(line):
                 tup = (id6, int(m.group(1)))
                 if tup not in res:
                     res.append(tup)
 
     # 2. Bare backtick `:\d+` or bare spec : \d+
     if context_id6 and context_id6 in known_specs:
-        for m in re.finditer(r"`:\s*(\d+)`", line):
+        for m in _BACKTICK_COLON_OFFSET_RE.finditer(line):
             off = int(m.group(1))
             tup = (context_id6, off)
             if tup not in res:
                 res.append(tup)
-        for m in re.finditer(
-            r"\bspec(?:\s+[0-9]+(?:\.[0-9]+)*)?\s+:(\d+)\b", line, re.IGNORECASE
-        ):
+        for m in _SPEC_COLON_OFFSET_RE.finditer(line):
             off = int(m.group(1))
             tup = (context_id6, off)
             if tup not in res:
@@ -188,17 +265,17 @@ def _find_anchors_on_line(
 
 def _find_unattributed_anchors_on_line(line: str) -> List[int]:
     """Find bare offset citations on a comment or docstring line when no spec id6 is known."""
+    if ":" not in line or _ANY_COLON_DIGIT_RE.search(line) is None:
+        return []
     offsets: List[int] = []
     # 1. Bare backtick `:\d+`, ONLY if line also contains the word 'spec' (case-insensitive)
-    if re.search(r"\bspec\b", line, re.IGNORECASE):
-        for m in re.finditer(r"`:\s*(\d+)`", line):
+    if _SPEC_WORD_RE.search(line):
+        for m in _BACKTICK_COLON_OFFSET_RE.finditer(line):
             off = int(m.group(1))
             if off not in offsets:
                 offsets.append(off)
     # 2. Bare spec : \d+ or spec [N.N] : \d+
-    for m in re.finditer(
-        r"\bspec(?:\s+[0-9]+(?:\.[0-9]+)*)?\s+:(\d+)\b", line, re.IGNORECASE
-    ):
+    for m in _SPEC_COLON_OFFSET_RE.finditer(line):
         off = int(m.group(1))
         if off not in offsets:
             offsets.append(off)
@@ -243,13 +320,87 @@ def stale_spec_anchors(
             target_files.append(path_obj)
 
     findings: List[StaleSpecAnchor] = []
+    has_specs = bool(spec_cache)
+    combined_spec_id_re = (
+        re.compile("|".join(re.escape(id6) for id6 in spec_cache))
+        if has_specs
+        else None
+    )
 
     for fpath in target_files:
         try:
-            flines = fpath.read_text(encoding="utf-8", errors="ignore").splitlines()
+            raw_text = fpath.read_text(encoding="utf-8", errors="ignore")
         except OSError:
             continue
 
+        if ":" not in raw_text:
+            continue
+        has_backtick = (
+            "`:" in raw_text
+            and _BACKTICK_COLON_SAMELINE_RE.search(raw_text) is not None
+        )
+        has_colon_digit = _COLON_OPT_BACKTICK_DIGIT_RE.search(raw_text) is not None
+        if not has_backtick and not has_colon_digit:
+            continue
+
+        has_ws_colon = has_colon_digit and _has_ws_colon_digit(raw_text)
+        if not has_specs:
+            if not has_backtick and not has_ws_colon:
+                continue
+            raw_lower = raw_text.lower()
+            if "spec" not in raw_lower:
+                continue
+            if (
+                not has_backtick
+                and _SPEC_COLON_OFFSET_LOWER_RE.search(raw_lower) is None
+            ):
+                continue
+            file_specs: Dict[
+                str, Tuple[List[str], List[Tuple[int, str]], List[bool]]
+            ] = {}
+            has_file_specs = False
+        else:
+            assert combined_spec_id_re is not None
+            if (
+                not has_backtick
+                and not has_ws_colon
+                and not _has_direct_spec_anchor_near_colon(
+                    raw_text, combined_spec_id_re
+                )
+            ):
+                continue
+
+            file_specs = {id6: spec_cache[id6] for id6 in spec_cache if id6 in raw_text}
+            has_file_specs = bool(file_specs)
+            if not has_file_specs:
+                if not has_backtick and not has_ws_colon:
+                    continue
+                raw_lower = raw_text.lower()
+                if "spec" not in raw_lower:
+                    continue
+                if (
+                    not has_backtick
+                    and _SPEC_COLON_OFFSET_LOWER_RE.search(raw_lower) is None
+                ):
+                    continue
+            else:
+                has_any_anchor = has_backtick
+                if not has_any_anchor:
+                    for id6 in file_specs:
+                        if _file_has_direct_id6_anchor(raw_text, id6):
+                            has_any_anchor = True
+                            break
+                if not has_any_anchor:
+                    if not has_ws_colon:
+                        continue
+                    raw_lower = raw_text.lower()
+                    if (
+                        "spec" not in raw_lower
+                        or _SPEC_COLON_OFFSET_LOWER_RE.search(raw_lower) is None
+                    ):
+                        continue
+
+        flines = raw_text.splitlines()
         in_docstring: Optional[str] = None
         docstring_id6: Optional[str] = None
         docstring_block_text: Optional[str] = None
@@ -257,107 +408,151 @@ def stale_spec_anchors(
         comment_block_text: Optional[str] = None
 
         for lno, line in enumerate(flines, 1):
-            stripped = line.strip()
             line_docstring_start = False
 
             if in_docstring is None:
-                m_q = re.search(r'("""|\'\'\')', line)
+                m_q = (
+                    _TRIPLE_QUOTE_RE.search(line)
+                    if ('"""' in line or "'''" in line)
+                    else None
+                )
                 if m_q:
                     q = m_q.group(1)
                     rest = line[m_q.end() :]
                     if q in rest:
-                        cur_id6 = None
-                        for token in core.iter_artifact_ids_in_text(line):
-                            if token in spec_cache:
-                                cur_id6 = token
-                                break
-                        anchors = _find_anchors_on_line(line, cur_id6, spec_cache)
-                        for id6, off in anchors:
-                            _evaluate_citation(
-                                fpath,
-                                lno,
-                                line,
-                                id6,
-                                off,
-                                spec_cache,
-                                findings,
-                                block_text=line,
-                            )
-                        if cur_id6 is None:
-                            direct_offs = {a[1] for a in anchors}
-                            for off in _find_unattributed_anchors_on_line(line):
-                                if off not in direct_offs:
-                                    findings.append(
-                                        StaleSpecAnchor(
-                                            fpath, lno, "", off, "", "unattributed"
-                                        )
+                        if ":" in line and _ANY_COLON_DIGIT_RE.search(line) is not None:
+                            cur_id6 = None
+                            if has_file_specs:
+                                if any(id6 in line for id6 in file_specs):
+                                    for token in core.iter_artifact_ids_in_text(line):
+                                        if token in file_specs:
+                                            cur_id6 = token
+                                            break
+                                anchors = _find_anchors_on_line(
+                                    line, cur_id6, file_specs
+                                )
+                                for id6, off in anchors:
+                                    _evaluate_citation(
+                                        fpath,
+                                        lno,
+                                        line,
+                                        id6,
+                                        off,
+                                        file_specs,
+                                        findings,
+                                        block_text=line,
                                     )
+                            else:
+                                anchors = []
+                            if cur_id6 is None:
+                                direct_offs = {a[1] for a in anchors}
+                                for off in _find_unattributed_anchors_on_line(line):
+                                    if off not in direct_offs:
+                                        findings.append(
+                                            StaleSpecAnchor(
+                                                fpath, lno, "", off, "", "unattributed"
+                                            )
+                                        )
                         continue
                     else:
                         in_docstring = q
                         line_docstring_start = True
-                        j = lno - 1
-                        doc_lines = [flines[j]]
-                        j += 1
-                        while j < len(flines):
-                            doc_lines.append(flines[j])
-                            if q in flines[j]:
-                                break
+                        if has_file_specs:
+                            j = lno - 1
+                            doc_lines = [flines[j]]
                             j += 1
-                        docstring_block_text = "\n".join(doc_lines)
-                        doc_known_specs = [
-                            t
-                            for t in core.iter_artifact_ids_in_text(
-                                docstring_block_text
-                            )
-                            if t in spec_cache
-                        ]
-                        docstring_id6 = doc_known_specs[0] if doc_known_specs else None
+                            while j < len(flines):
+                                doc_lines.append(flines[j])
+                                if q in flines[j]:
+                                    break
+                                j += 1
+                            docstring_block_text = "\n".join(doc_lines)
+                            if any(id6 in docstring_block_text for id6 in file_specs):
+                                doc_known_specs = [
+                                    t
+                                    for t in core.iter_artifact_ids_in_text(
+                                        docstring_block_text
+                                    )
+                                    if t in file_specs
+                                ]
+                                docstring_id6 = (
+                                    doc_known_specs[0] if doc_known_specs else None
+                                )
+                            else:
+                                docstring_id6 = None
+                        else:
+                            docstring_block_text = None
+                            docstring_id6 = None
 
             active_id6: Optional[str] = None
             block_text: str = ""
             in_block = False
+            has_candidate = False
 
             if in_docstring:
                 in_block = True
-                block_text = docstring_block_text or ""
-                for token in core.iter_artifact_ids_in_text(line):
-                    if token in spec_cache:
-                        docstring_id6 = token
-                active_id6 = docstring_id6
+                if has_file_specs:
+                    block_text = docstring_block_text or ""
+                    if any(id6 in line for id6 in file_specs):
+                        for token in core.iter_artifact_ids_in_text(line):
+                            if token in file_specs:
+                                docstring_id6 = token
+                    active_id6 = docstring_id6
                 if not line_docstring_start and in_docstring in line:
                     in_docstring = None
                     docstring_id6 = None
                     docstring_block_text = None
-            elif stripped.startswith("#"):
+            elif "#" in line and line.lstrip().startswith("#"):
                 in_block = True
-                if comment_block_text is None:
-                    j = lno - 1
-                    comm_lines = []
-                    while j < len(flines) and flines[j].strip().startswith("#"):
-                        comm_lines.append(flines[j])
-                        j += 1
-                    comment_block_text = "\n".join(comm_lines)
-                    comm_known_specs = [
-                        t
-                        for t in core.iter_artifact_ids_in_text(comment_block_text)
-                        if t in spec_cache
-                    ]
-                    comment_id6 = comm_known_specs[0] if comm_known_specs else None
-                block_text = comment_block_text or ""
-                for token in core.iter_artifact_ids_in_text(line):
-                    if token in spec_cache:
-                        comment_id6 = token
-                active_id6 = comment_id6
+                if has_file_specs:
+                    if comment_block_text is None:
+                        j = lno - 1
+                        comm_lines = []
+                        while j < len(flines) and flines[j].strip().startswith("#"):
+                            comm_lines.append(flines[j])
+                            j += 1
+                        comment_block_text = "\n".join(comm_lines)
+                        if any(id6 in comment_block_text for id6 in file_specs):
+                            comm_known_specs = [
+                                t
+                                for t in core.iter_artifact_ids_in_text(
+                                    comment_block_text
+                                )
+                                if t in file_specs
+                            ]
+                            comment_id6 = (
+                                comm_known_specs[0] if comm_known_specs else None
+                            )
+                        else:
+                            comment_id6 = None
+                    block_text = comment_block_text or ""
+                    if any(id6 in line for id6 in file_specs):
+                        for token in core.iter_artifact_ids_in_text(line):
+                            if token in file_specs:
+                                comment_id6 = token
+                    active_id6 = comment_id6
             else:
                 comment_id6 = None
                 comment_block_text = None
-                for token in core.iter_artifact_ids_in_text(line):
-                    if token in spec_cache:
-                        active_id6 = token
-                        break
+                if ":" not in line or _ANY_COLON_DIGIT_RE.search(line) is None:
+                    continue
+                has_candidate = True
+                if has_file_specs and any(id6 in line for id6 in file_specs):
+                    for token in core.iter_artifact_ids_in_text(line):
+                        if token in file_specs:
+                            active_id6 = token
+                            break
 
-            anchors = _find_anchors_on_line(line, active_id6, spec_cache)
+            if not has_candidate and (
+                ":" not in line or _ANY_COLON_DIGIT_RE.search(line) is None
+            ):
+                continue
+
+            anchors = (
+                _find_anchors_on_line(line, active_id6, file_specs)
+                if has_file_specs
+                else []
+            )
             for id6, off in anchors:
                 _evaluate_citation(
                     fpath,
@@ -365,7 +560,7 @@ def stale_spec_anchors(
                     line,
                     id6,
                     off,
-                    spec_cache,
+                    file_specs,
                     findings,
                     block_text=block_text,
                 )

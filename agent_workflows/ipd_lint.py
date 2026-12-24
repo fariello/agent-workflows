@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import functools
+import os
 import re
 from pathlib import Path
 from typing import (
@@ -781,15 +782,26 @@ def _meta_context_and_state_map(
 
     repo_root = Path(repo_root)
     scan_cache = _selectors.current_scan_cache()
+    raw_key = None
     cache_key = None
     if scan_cache is not None:
+        if repo_root.is_absolute():
+            raw_key = (
+                "ipd_lint._meta_context_and_state_map_raw",
+                os.fspath(repo_root),
+            )
+            if raw_key in scan_cache:
+                return scan_cache[raw_key]
         try:
             cache_key = (
                 "ipd_lint._meta_context_and_state_map",
                 str(repo_root.resolve()),
             )
             if cache_key in scan_cache:
-                return scan_cache[cache_key]
+                cached = scan_cache[cache_key]
+                if raw_key is not None:
+                    scan_cache[raw_key] = cached
+                return cached
         except OSError:
             cache_key = None
 
@@ -804,8 +816,11 @@ def _meta_context_and_state_map(
     )
     if not has_tree:
         result: Tuple[Optional[Any], Dict[Path, Any]] = (ctx, {})
-        if scan_cache is not None and cache_key is not None:
-            scan_cache[cache_key] = result
+        if scan_cache is not None:
+            if cache_key is not None:
+                scan_cache[cache_key] = result
+            if raw_key is not None:
+                scan_cache[raw_key] = result
         return result
 
     out: Dict[Path, Any] = {}
@@ -841,8 +856,11 @@ def _meta_context_and_state_map(
                 continue
             out[resolved_p] = st
     result = (ctx, out)
-    if scan_cache is not None and cache_key is not None:
-        scan_cache[cache_key] = result
+    if scan_cache is not None:
+        if cache_key is not None:
+            scan_cache[cache_key] = result
+        if raw_key is not None:
+            scan_cache[raw_key] = result
     return result
 
 
@@ -3886,6 +3904,7 @@ def _lint_file_impl(
                     else None
                 ),
                 project_context=tracked_ctx,
+                parsed_open_questions=doc.open_questions,
             )
             doc = doc._replace(open_questions=unified_oqs)
         except Exception:

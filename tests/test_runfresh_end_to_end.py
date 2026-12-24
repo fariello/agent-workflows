@@ -13,6 +13,7 @@ Validates spec 76hik-sih74 5.3b and 4.1:
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import shutil
@@ -32,6 +33,7 @@ from tests.support import (
     clean_git_env,
     clone_template_git_repo,
     make_fake_executable,
+    register_process_tempdir,
 )
 
 pytestmark = pytest.mark.slow
@@ -280,6 +282,13 @@ else:
 
 
 _RUNFRESH_BASE_TEMPLATE: Path | None = None
+_PREPARE_ONLY_OPTIONS_CACHE: dict[str, dict[str, Any]] = {}
+
+
+def _reset_runfresh_caches() -> None:
+    global _RUNFRESH_BASE_TEMPLATE
+    _RUNFRESH_BASE_TEMPLATE = None
+    _PREPARE_ONLY_OPTIONS_CACHE.clear()
 
 
 def _get_runfresh_base_template() -> Path:
@@ -292,10 +301,8 @@ def _get_runfresh_base_template() -> Path:
     if _RUNFRESH_BASE_TEMPLATE is not None and _RUNFRESH_BASE_TEMPLATE.is_dir():
         return _RUNFRESH_BASE_TEMPLATE
 
-    import atexit
-
     tmp_root = Path(tempfile.mkdtemp(prefix="aw_runfresh_tpl_"))
-    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    register_process_tempdir(tmp_root, reset=_reset_runfresh_caches)
     tpl = clone_template_git_repo(tmp_root / "repo", with_commit=False, branch="main")
     (tpl / ".gitignore").write_text(
         ".aw/records/runs/\n.aw/state/\n.aw/worktrees/\n__pycache__/\n*.pyc\n",
@@ -690,45 +697,57 @@ class RunfreshEndToEndTests(unittest.TestCase):
         return proc, fixture_root, state, events, orch_id6, child_id6
 
     def _get_prepare_only_options(self, host: str, fake_host: Path) -> dict[str, Any]:
-        """Obtain state['options'] from a --prepare-only start of an identical fixture."""
-        with tempfile.TemporaryDirectory() as td:
-            setid = f"rf{host}"
-            orch_id6 = "orcoc1" if host == "oc" else "oragy1"
-            child_id6 = "chdoc1" if host == "oc" else "chagy1"
-            fixture_root, _unused_fake, _orch, _chd = make_runfresh_fixture(
-                Path(td),
-                setid=setid,
-                orch_id6=orch_id6,
-                child_id6=child_id6,
-            )
-            host_flag = "--opencode" if host == "oc" else "--agy"
-            cmd = [
-                sys.executable,
-                "-m",
-                "agent_workflows",
-                host,
-                "run",
-                "start",
-                setid,
-                "--no-isolate-worktree",
-                "--no-self-finalize",
-                "--no-validate",
-                "--prepare-only",
-                host_flag,
-                str(fake_host),
-            ]
-            env = _clean_driver_env(fixture_root)
-            proc = subprocess.run(
-                cmd, cwd=fixture_root, env=env, capture_output=True, text=True
-            )
-            self.assertEqual(
-                proc.returncode,
-                0,
-                f"prepare-only failed:\n{proc.stdout}\n{proc.stderr}",
-            )
-            run_dir = _find_single_run_dir(fixture_root)
-            state = json.loads((run_dir / "state.json").read_text(encoding="utf-8"))
-            return state.get("options", {})
+        """Obtain state['options'] from a --prepare-only start of an identical fixture.
+
+        Cached per worker keyed by host; returns a deep copy with only the host binary
+        path updated to ``str(fake_host)`` so shared cache state is never mutated.
+        """
+        cached = _PREPARE_ONLY_OPTIONS_CACHE.get(host)
+        if cached is None:
+            with tempfile.TemporaryDirectory() as td:
+                setid = f"rf{host}"
+                orch_id6 = "orcoc1" if host == "oc" else "oragy1"
+                child_id6 = "chdoc1" if host == "oc" else "chagy1"
+                fixture_root, _unused_fake, _orch, _chd = make_runfresh_fixture(
+                    Path(td),
+                    setid=setid,
+                    orch_id6=orch_id6,
+                    child_id6=child_id6,
+                )
+                host_flag = "--opencode" if host == "oc" else "--agy"
+                cmd = [
+                    sys.executable,
+                    "-m",
+                    "agent_workflows",
+                    host,
+                    "run",
+                    "start",
+                    setid,
+                    "--no-isolate-worktree",
+                    "--no-self-finalize",
+                    "--no-validate",
+                    "--prepare-only",
+                    host_flag,
+                    str(fake_host),
+                ]
+                env = _clean_driver_env(fixture_root)
+                proc = subprocess.run(
+                    cmd, cwd=fixture_root, env=env, capture_output=True, text=True
+                )
+                self.assertEqual(
+                    proc.returncode,
+                    0,
+                    f"prepare-only failed:\n{proc.stdout}\n{proc.stderr}",
+                )
+                run_dir = _find_single_run_dir(fixture_root)
+                state = json.loads((run_dir / "state.json").read_text(encoding="utf-8"))
+                cached = state.get("options", {})
+                _PREPARE_ONLY_OPTIONS_CACHE[host] = copy.deepcopy(cached)
+        result = copy.deepcopy(cached)
+        host_opt_key = "opencode" if host == "oc" else "agy_executable"
+        if host_opt_key in result:
+            result[host_opt_key] = str(fake_host)
+        return result
 
     def _verify_restart_enabled(self, host: str) -> None:
         """Run and assert restart-enabled case for the given host (E-02)."""

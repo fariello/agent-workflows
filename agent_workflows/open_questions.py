@@ -772,21 +772,29 @@ def parse_legacy_open_questions_full(text: str) -> List[Dict[str, Any]]:
     return list(deduped.values())
 
 
-def _legacy_entries_from_text(text: str) -> List[Dict[str, str]]:
+def _legacy_entries_from_text(
+    text: str,
+    *,
+    parsed_open_questions: Optional[Sequence[Mapping[str, Any]]] = None,
+) -> List[Dict[str, str]]:
     """Return legacy Markdown open-question dicts in ``ipd_lint.parse`` shape with ``format`` and ``heading``."""
     if not text:
         return []
-    lines = text.splitlines()
     out: List[Dict[str, str]] = []
-    try:
-        from agent_workflows import ipd_lint as _lint
+    raw_oqs: Sequence[Mapping[str, Any]]
+    if parsed_open_questions is not None:
+        raw_oqs = parsed_open_questions
+    else:
+        try:
+            from agent_workflows import ipd_lint as _lint
 
-        parsed = _lint.parse(text)
-        raw_oqs = parsed.open_questions
-    except Exception:
-        raw_oqs = []
+            parsed = _lint.parse(text)
+            raw_oqs = parsed.open_questions
+        except Exception:
+            raw_oqs = []
 
     if raw_oqs:
+        lines = text.splitlines()
         for oq in raw_oqs:
             entry: Dict[str, str] = {str(k): str(v) for k, v in oq.items()}
             try:
@@ -940,6 +948,7 @@ def unified_open_questions(
     *,
     artifact_id: Optional[str] = None,
     project_context: Any = None,
+    parsed_open_questions: Optional[Sequence[Mapping[str, Any]]] = None,
 ) -> List[Dict[str, str]]:
     """Return unified ``v2`` (metadata-log) and ``legacy`` (Markdown) open questions for an artifact.
 
@@ -948,7 +957,10 @@ def unified_open_questions(
     (the repo-relative metadata log path). A ``v2`` entry replaces a ``legacy`` entry sharing
     the same ``qid``. Never raises when ``repo_root`` or the metadata log is absent.
     """
-    legacy_entries = _legacy_entries_from_text(text or "")
+    legacy_entries = _legacy_entries_from_text(
+        text or "",
+        parsed_open_questions=parsed_open_questions,
+    )
     if repo_root is None and project_context is None:
         return legacy_entries
 

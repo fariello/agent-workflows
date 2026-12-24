@@ -5213,5 +5213,196 @@ class MemoizedLintAndDensityTests(unittest.TestCase):
         self.assertEqual(first_multi, second_multi)
 
 
+@pytest.mark.core
+class UnifiedOpenQuestionsParityTests(unittest.TestCase):
+    """Behavioral parity checks for reusing doc.open_questions in unified_open_questions (91xuc-mud68)."""
+
+    @staticmethod
+    def _body_with_oq_section(oq_content: str) -> str:
+        before, rest = _CONFORMING_CHILD_BODY.split("## Open questions\n", 1)
+        _, after = rest.split("## Validation and cross-check", 1)
+        return (
+            f"{before}## Open questions\n\n{oq_content}\n\n"
+            f"## Validation and cross-check{after}"
+        )
+
+    def test_legacy_plan_parity_with_and_without_parsed_open_questions(self):
+        """Legacy open-question plans yield identical unified entries with or without parsed_open_questions."""
+        from agent_workflows import open_questions as _oq
+
+        oq_block = (
+            "### OQ-01: Choose serialization format\n"
+            "- Blocking: yes\n"
+            "- Status: open\n"
+            "- Owner: human\n"
+            "- Resolution or deferral rationale:\n\n"
+            "### OQ-02: Cache eviction window\n"
+            "- Blocking: no\n"
+            "- Status: resolved\n"
+            "- Owner: agent\n"
+            "- Resolution or deferral rationale: Keep 60s window."
+        )
+        text = _conforming_child(
+            status="to-review", body=self._body_with_oq_section(oq_block)
+        )
+        doc = L.parse(text)
+        self.assertEqual(len(doc.open_questions), 2)
+
+        without_parsed = _oq.unified_open_questions(None, None, text)
+        with_parsed = _oq.unified_open_questions(
+            None, None, text, parsed_open_questions=doc.open_questions
+        )
+        self.assertEqual(with_parsed, without_parsed)
+        self.assertEqual([e["id"] for e in with_parsed], ["OQ-01", "OQ-02"])
+        self.assertEqual(
+            [e["heading"] for e in with_parsed],
+            [
+                "### OQ-01: Choose serialization format",
+                "### OQ-02: Cache eviction window",
+            ],
+        )
+        self.assertTrue(all(e["format"] == "legacy" for e in with_parsed))
+
+    def test_empty_and_numbered_fallback_parity_with_and_without_parsed_open_questions(
+        self,
+    ):
+        """Empty OQ sections and numbered legacy-fallback OQ sections match identically."""
+        from agent_workflows import open_questions as _oq
+
+        empty_text = _conforming_child(
+            status="to-review", body=self._body_with_oq_section("No open questions.")
+        )
+        empty_doc = L.parse(empty_text)
+        self.assertEqual(empty_doc.open_questions, [])
+        self.assertEqual(
+            _oq.unified_open_questions(
+                None, None, empty_text, parsed_open_questions=empty_doc.open_questions
+            ),
+            _oq.unified_open_questions(None, None, empty_text),
+        )
+        self.assertEqual(
+            _oq.unified_open_questions(
+                None, None, empty_text, parsed_open_questions=empty_doc.open_questions
+            ),
+            [],
+        )
+
+        fallback_text = (
+            "# Spec: Sample\n\n"
+            "## 10. Open questions\n\n"
+            "### RQ-01: Historical protocol choice\n"
+            "- Blocking: no\n"
+            "- Status: resolved\n"
+            "- Owner: maintainer\n"
+        )
+        fallback_doc = L.parse(fallback_text)
+        self.assertEqual(fallback_doc.open_questions, [])
+        without_parsed = _oq.unified_open_questions(None, None, fallback_text)
+        with_parsed = _oq.unified_open_questions(
+            None,
+            None,
+            fallback_text,
+            parsed_open_questions=fallback_doc.open_questions,
+        )
+        self.assertEqual(with_parsed, without_parsed)
+        self.assertEqual(len(with_parsed), 1)
+        self.assertEqual(with_parsed[0]["id"], "RQ-01")
+        self.assertEqual(with_parsed[0]["format"], "legacy")
+
+    def test_v2_metadata_log_plan_parity_with_and_without_parsed_open_questions(self):
+        """Plans with v2 metadata-log open questions match identically with or without parsed_open_questions."""
+        from agent_workflows import open_questions as _oq
+
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "repo"
+            (repo / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
+            (repo / ".aw" / "records" / "meta").mkdir(parents=True)
+            oq_block = (
+                "### OQ-01: Legacy placeholder\n"
+                "- Blocking: yes\n"
+                "- Status: open\n"
+                "- Owner: human\n"
+                "- Resolution or deferral rationale:"
+            )
+            plan_path = RecordBuilder(repo).plan(
+                id6="oq1234",
+                title="Parity Plan",
+                slug="parity-plan",
+                when="2026-12-24",
+                set="demo",
+                order=1,
+                status="to-review",
+                disposition="pending",
+                plan_role="child",
+                work_kind="chore",
+                priority="low",
+                scope_paths="agent_workflows/open_questions.py",
+                item_dependencies="none",
+                body=self._body_with_oq_section(oq_block),
+            )
+            assert isinstance(plan_path, Path)
+
+            def _v2_payload(qid: str, blocking: bool) -> dict[str, object]:
+                return {
+                    "schema": "aw.question/v2",
+                    "qid": qid,
+                    "artifact_id": "oq1234",
+                    "set_id": "demo",
+                    "question_kind": "choice",
+                    "subject_and_purpose": f"Decision for {qid} in parity test.",
+                    "evidence": ["Verified in parity test fixture."],
+                    "options": [
+                        {"label": "Option A", "description": "Choose option A."},
+                        {"label": "Option B", "description": "Choose option B."},
+                    ],
+                    "recommendation": {
+                        "option": 1,
+                        "reason": "Option A is simpler.",
+                        "strength": "medium",
+                    },
+                    "uncertainty": None,
+                    "blocking": blocking,
+                    "allow_free_text": True,
+                    "clarifies_question_id": None,
+                }
+
+            _oq.add_question(
+                repo, "oq1234", _v2_payload("OQ-01", False), actor="tester"
+            )
+            _oq.add_question(repo, "oq1234", _v2_payload("OQ-02", True), actor="tester")
+
+            text = plan_path.read_text(encoding="utf-8")
+            doc = L.parse(text, path=plan_path)
+            without_parsed = _oq.unified_open_questions(
+                repo, plan_path, text, artifact_id="oq1234"
+            )
+            with_parsed = _oq.unified_open_questions(
+                repo,
+                plan_path,
+                text,
+                artifact_id="oq1234",
+                parsed_open_questions=doc.open_questions,
+            )
+            self.assertEqual(with_parsed, without_parsed)
+            by_id = {e["id"]: e for e in with_parsed}
+            self.assertEqual(set(by_id.keys()), {"OQ-01", "OQ-02"})
+            self.assertEqual(by_id["OQ-01"]["format"], "v2")
+            self.assertEqual(by_id["OQ-01"]["Blocking"], "no")
+            self.assertEqual(by_id["OQ-02"]["format"], "v2")
+            self.assertEqual(by_id["OQ-02"]["Blocking"], "yes")
+
+            lint_res = L.lint_file(plan_path, checkpoint="pre-execution")
+            blocking_msgs = [
+                d.message
+                for d in lint_res.diagnostics
+                if d.code == L.C_CHECKPOINT
+                and "unresolved blocking question" in d.message
+            ]
+            self.assertTrue(
+                any("OQ-02" in msg for msg in blocking_msgs),
+                f"Expected OQ-02 blocking diagnostic, got: {lint_res.diagnostics}",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
