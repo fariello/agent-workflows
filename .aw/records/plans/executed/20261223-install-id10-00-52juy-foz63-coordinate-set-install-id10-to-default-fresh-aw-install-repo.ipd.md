@@ -1,6 +1,6 @@
 ---
 id: 52juy-foz63
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/52juy-foz63.jsonl; use `aw show 52juy-foz63`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set install-id10 to default fresh aw install repos to id10 while preserving existing id6 repos
@@ -16,6 +16,9 @@ Child `93puz-kup32` (Order 01) declares `artifact_ids` on `agent_workflows/proje
 Child `18roc-cif11` (Order 02, depending on `executed:93puz-kup32`) adds a non-failing `aw doctor` advisory for existing metadata-v2 repositories omitting `artifact_ids.issuance_mode` (plus malformed fallback reporting), documents the check in `.aw/system/workflows/setup-repo/setup-repo.md`, updates generated guide text in `agent_workflows/engine.py::_QUICKSTART_TEMPLATE` and `.aw/QUICKSTART.md`, reconciles implemented specification `76yeh-wib20`, and runs whole-Set verification on combined HEAD.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
