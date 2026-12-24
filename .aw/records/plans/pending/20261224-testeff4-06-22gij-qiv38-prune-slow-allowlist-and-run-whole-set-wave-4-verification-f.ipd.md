@@ -1,6 +1,6 @@
 ---
 id: 22gij-qiv38
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/22gij-qiv38.jsonl; use `aw show 22gij-qiv38`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Prune slow_allowlist and run whole-Set Wave 4 verification for Set testeff4
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Reconcile and prune `tests/slow_allowlist.txt` after Set `testeff4` Orders 01 through 05 (`91xuc-mud68`, `11dav-sew67`, `29dob-xef15`, `95wuy-qup78`, and `20zid-kur31`) merge onto combined HEAD, and run whole-Set thorough-tier (`make test-all`), core-tier (bare `python3 -m pytest` under 30.00s and `aw suite`), static type-checking (`mypy`), conformance (`aw check --agent`), attention (`aw attention --check`), and leak-sanitizer (`aw sanitize --agent`) verification for backlog item `93tuh-kah85`. This Implementation Plan Document (IPD) is Order 06 of plan Set `testeff4` (orchestrated by `98dur-rev21`).
+Reconcile and prune `tests/slow_allowlist.txt` after Set `testeff4` Orders 01 through 05 (`91xuc-mud68`, `11dav-sew67`, `29dob-xef15`, `95wuy-qup78`, and `20zid-kur31`) merge onto combined HEAD. Execute whole-Set verification for backlog item `93tuh-kah85` across the thorough tier (`make test-all`), core tier (bare `python3 -m pytest` under 30.00s and `aw suite`), static type-checking (`mypy`), conformance (`aw check --agent`), attention (`aw attention --check`), and leak-sanitizer (`aw sanitize --agent`) gates. This Implementation Plan Document (IPD) is Order 06 of plan Set `testeff4` (orchestrated by `98dur-rev21`).
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -18,9 +18,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 1: Prune `tests/slow_allowlist.txt` on combined HEAD
 
 - [ ] E-01 Reconcile and prune `tests/slow_allowlist.txt` on combined HEAD after Orders 01 through 05 (`91xuc-mud68`, `11dav-sew67`, `29dob-xef15`, `95wuy-qup78`, and `20zid-kur31`) merge:
-  1. Capture per-test call durations across the thorough suite via `PYTEST_ADDOPTS="--durations=0 --durations-min=0.5" make test-all` (or `python3 -m pytest tests/ -m "" --durations=0 --durations-min=0.5`) so both sub-2s allowlist entries and any genuinely `> 2.0s` unlisted tests are measured directly.
+  1. Capture per-test call durations across the thorough suite via `PYTEST_ADDOPTS="--durations=0 --durations-min=0.5" make test-all` (or `python3 -m pytest tests/ -m "" --durations=0 --durations-min=0.5`) so both sub-2s allowlist entries and any genuinely `> 2.0s` unlisted tests are measured directly without modifying `pyproject.toml`.
   2. Cross-check every non-comment entry in `tests/slow_allowlist.txt` against `python3 -m pytest tests/ -m "" --collect-only -q -o addopts=""`, confirming 0 non-existent node IDs, 0 duplicate entries, and valid `<node_id>\t<reason>` tab formatting.
-  3. Remove every non-existent, deleted, or consistently sub-2s entry (especially newly sped-up Wave 4 tests across the 10 target files), add any genuinely `> 2.0s` unlisted thorough test in `<node_id>\t<reason>` format, preserve header comments and tab-separated formatting, and commit the updated `tests/slow_allowlist.txt` via `aw commit 22gij-qiv38 -- tests/slow_allowlist.txt`.
+  3. Remove every non-existent, deleted, or consistently sub-2s entry (especially newly sped-up Wave 4 tests across the 10 target files named in `93tuh-kah85`), add any genuinely `> 2.0s` unlisted thorough test in `<node_id>\t<reason>` format, preserve header comments and tab-separated formatting, and commit the updated `tests/slow_allowlist.txt` via `aw commit 22gij-qiv38 -- tests/slow_allowlist.txt` (if pruning produces zero diff, skip the commit and acknowledge the unmodified path via `--scope-ack` at finalize).
   - Depends on: none
   - Expected outcome: `tests/slow_allowlist.txt` contains 0 non-existent node IDs, 0 malformed tab lines, and zero consistently sub-2s Wave 4 entries, committed cleanly so the post-prune `make test-all` run in `E-02` reports `0 unlisted slow tests`.
   - Execution state: pending
@@ -28,29 +28,29 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 2: Execute whole-Set runtime and repository conformance verification
 
 - [ ] E-02 Run whole-Set thorough-tier and core-tier verification on combined HEAD after committing `tests/slow_allowlist.txt`:
-  1. Record host central processing unit (CPU) count and 1-minute load average (`python3 -c "import os; print(os.cpu_count(), os.getloadavg())"`), then run `PYTEST_ADDOPTS="--durations=0 --durations-min=0.5" make test-all` (or plain `make test-all` plus per-file `>= 0.5s` sums). Confirm 0 failures, `SLOW TESTS REPORT` printing `0 unlisted slow tests`, zero deleted tests (re-deriving the collected test count at execution time and confirming it is greater than or equal to the pre-Wave-4 baseline, 15,975 in `93tuh-kah85` and executed `17fej-puq13`), and measurable wall-time reduction against the Wave 4 baseline (523.42s in `93tuh-kah85` / 536.59s in `17fej-puq13` on 6 pytest-xdist workers) toward the 120s thorough-tier ceiling.
-  2. Record CPU count and 1-minute load average and run bare `env -u AW_CORE_BUDGET_ENFORCE python3 -m pytest` (so `conftest.py::pytest_sessionfinish` enforces the `< 30.00s` core-tier budget when `cpu_count >= 12` and `load_avg <= cpu_count`). Confirm exit 0, 0 failures, and `< 30.00s` on an unloaded `>= 12`-CPU host; if transient host oversubscription (`load_avg > cpu_count`) causes a load-induced exceedance, retry once when load settles and record both readings honestly without passing `AW_CORE_BUDGET_ENFORCE=0`.
+  1. Record host central processing unit (CPU) count and 1-minute load average (`python3 -c "import os; print(os.cpu_count(), os.getloadavg())"`), then run `PYTEST_ADDOPTS="--durations=0 --durations-min=0.5" make test-all` (or plain `make test-all` plus per-file `>= 0.5s` sums). Confirm 0 failures, `SLOW TESTS REPORT` printing `0 unlisted slow tests`, zero deleted test functions across Wave 4's 10 target files (re-deriving the collected test count at execution time with `15,975` from `93tuh-kah85` / `17fej-puq13` as historical context, and verifying no test removals across Orders 01 through 05), and measurable reduction in the Wave 4 10-file `>= 0.5s` call-duration sum against the `93tuh-kah85` baseline (`413.78s` across the 10 target files) alongside overall `make test-all` wall time compared against `523.42s` in `93tuh-kah85` / `536.59s` in `17fej-puq13` on 6 pytest-xdist workers (noting any concurrent suite growth in collected tests).
+  2. Record CPU count and 1-minute load average and run bare `env -u AW_CORE_BUDGET_ENFORCE -u AW_TEST_TIER python3 -m pytest` (so `conftest.py::pytest_sessionfinish` enforces the `< 30.00s` core-tier budget when `cpu_count >= 12` and `load_avg <= cpu_count`, downgrading to a warning when `load_avg > cpu_count`). Confirm exit 0, 0 failures, and `< 30.00s` on an unloaded `>= 12`-CPU host; if residual load (such as immediately after `make test-all`) triggers a load-induced budget exceedance or an oversubscribed-host warning (`load_avg > cpu_count`), wait for load to settle, retry once, and record all readings honestly without passing `AW_CORE_BUDGET_ENFORCE=0`.
   3. Run `aw suite` and confirm exit 0 with 0 failures.
   - Depends on: E-01
-  - Expected outcome: `make test-all` passes with 0 failures, `0 unlisted slow tests`, zero deleted tests, and measurable wall-time reduction; bare `python3 -m pytest` passes under the 30.00s core-tier budget on an unloaded host; and `aw suite` exits 0.
+  - Expected outcome: `make test-all` passes with 0 failures, `0 unlisted slow tests`, zero deleted tests across Wave 4, and measurable reduction in the Wave 4 10-file `>= 0.5s` call-duration sum (and overall wall time accounting for any concurrent test additions); bare `python3 -m pytest` passes under the 30.00s core-tier budget on an unloaded host; and `aw suite` exits 0.
   - Execution state: pending
 
 - [ ] E-03 Run repository static-analysis and conformance gates on combined HEAD and track any remaining thorough-tier gap:
   1. Run `python3 -m mypy agent_workflows` (0 issues).
   2. Run `aw check --agent` (0 errors or warnings introduced by Set `testeff4`).
   3. Run `aw attention --check` (exit 0).
-  4. Run `aw sanitize --agent` (exit 0, `outcome: "clean"`, and `data.fails == 0`; record any pre-existing advisory `warns` honestly if present).
-  5. If `make test-all` still exceeds 120s after Wave 4, do not weaken any test to force 120s: record the measured wall-time reduction, the Wave 4 10-file `>= 0.5s` call-duration delta, and the ranked next top-10 slowest remaining files (sum of `>= 0.5s` call durations from the post-prune `E-02` run) in `V-03`, and file a tracked Wave 5 follow-up backlog item via `aw backlog new --apply --set testeff4 --priority medium --work-kind followup --slug wave5-thorough-suite-speedup --summary "<summary>"` (committing its `.aw/records/backlog/open/...` and `.aw/records/meta/<id6>.jsonl` paths via `aw commit 22gij-qiv38 -- <paths>`; justify those paths with `--scope-reason` at standalone finalize, or let the runner reconcile them automatically when `AW_EXECUTION_ROLE=worker`).
+  4. Run `aw sanitize --agent --verbose` (exit 0, `outcome: "clean"`, `findings == 0`, and `data.fails == 0`; record any pre-existing advisory `warns` honestly if present).
+  5. If `make test-all` still exceeds 120s after Wave 4, do not weaken any test to force 120s: record the measured wall-time reduction, the Wave 4 10-file `>= 0.5s` call-duration delta (against `413.78s`), and the ranked next top-10 slowest remaining files (sum of `>= 0.5s` call durations from the post-prune `E-02` run) in `V-03`. Check whether an open Wave 5 backlog item (`wave5-thorough-suite-speedup` under Set `testeff4`) already exists on disk (reusing it on retry rather than duplicating); otherwise file a tracked Wave 5 follow-up backlog item via `aw backlog new --apply --set testeff4 --priority medium --work-kind followup --slug wave5-thorough-suite-speedup --summary "<one-line summary>" --body "<metrics, ranked top-10 files, and acceptance criteria>"` (committing its `.aw/records/backlog/open/...` and `.aw/records/meta/<id6>.jsonl` paths via `aw commit 22gij-qiv38 -- <paths>`; justify those paths with `--scope-reason` at standalone finalize, or let the runner reconcile them automatically when `AW_EXECUTION_ROLE=worker`).
   - Depends on: E-02
-  - Expected outcome: Type-checking, repository conformance, attention validation, and leak scanning all pass cleanly on combined HEAD, and any remaining thorough-tier gap above 120s is captured as a tracked Wave 5 follow-up backlog item.
+  - Expected outcome: Type-checking, repository conformance, attention validation, and leak scanning all pass cleanly on combined HEAD, and any remaining thorough-tier gap above 120s is captured as a single tracked Wave 5 follow-up backlog item.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
 
-- Backlog item `93tuh-kah85` (and executed Set `testeff3` Order 06 `17fej-puq13`) recorded the pre-Wave-4 combined-HEAD baseline: 15,975 collected tests, 569 entries in `tests/slow_allowlist.txt` (0 unlisted slow tests), and `make test-all` running in 523.42s to 536.59s on 6 pytest-xdist workers on a 12-CPU host.
+- Executed Set `testeff3` Order 06 (`17fej-puq13`) and backlog item `93tuh-kah85` recorded the pre-Wave-4 combined-HEAD baseline: 15,975 collected tests, 569 non-comment entries in `tests/slow_allowlist.txt` (571 lines on disk after 4-shuffle reconciliation in `17fej-puq13`; `93tuh-kah85` cited Attempt 1's 547 count) with `0 unlisted slow tests`, `413.78s` combined `>= 0.5s` call duration across the 10 Wave 4 target files in `93tuh-kah85`, and `make test-all` running in `523.42s` (`93tuh-kah85`) to `536.59s` (`17fej-puq13`) on 6 pytest-xdist workers on a 12-CPU host.
 - `tests/slow_allowlist.txt` uses tab-separated `<node_id>\t<reason>` lines consumed by `conftest.py::pytest_collection_modifyitems` for xdist front-loading and `conftest.py::pytest_terminal_summary` for `SLOW TESTS REPORT` enforcement.
-- `conftest.py::pytest_sessionfinish` enforces the 30.00s core-tier wall-time budget on bare `python3 -m pytest` when `AW_CORE_BUDGET_ENFORCE != "0"`, `cpu_count >= 12`, and `load_avg <= cpu_count`, downgrading to a warning when the host is oversubscribed (`load_avg > cpu_count`).
-- `agent_workflows/leak_sanitizer.py::main` (`aw sanitize --agent`) returns exit 0 and `outcome: "clean"` when `fails == 0`.
+- `conftest.py::pytest_sessionfinish` enforces the 30.00s core-tier wall-time budget on bare `python3 -m pytest` when `AW_CORE_BUDGET_ENFORCE != "0"`, `AW_TEST_TIER != "thorough"`, `cpu_count >= 12`, and `load_avg <= cpu_count`, downgrading to a warning (exit 0) when the host is oversubscribed (`load_avg > cpu_count`).
+- `agent_workflows/leak_sanitizer.py::main` (`aw sanitize --agent --verbose`) returns exit 0, `outcome: "clean"`, and `data.fails == 0` when `fails == 0` (compact `aw sanitize --agent` reports `findings: 0` without the `data` object).
 - Executed Sets `testeff`, `testeff2`, and `testeff3` (`17fej-puq13`) established the non-weakening measurement rule: never weaken defect-detection tests solely to force the 120s thorough-tier ceiling; record real measured wall-time reduction and file a tracked follow-up backlog item via `aw backlog new --apply` if `make test-all` still exceeds 120s.
 - Whole-Set verification for orchestrator `98dur-rev21` is explicitly owned by this child plan (`22gij-qiv38`, depending on `executed:91xuc-mud68`, `executed:11dav-sew67`, `executed:29dob-xef15`, `executed:95wuy-qup78`, and `executed:20zid-kur31`).
 
@@ -59,7 +59,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | ID | Severity | Remediation Risk | Persona | Finding |
 |---|---|---|---|---|
 | F-01 | Medium | Low | Performance / QA | After Orders 01 through 05 optimize the 10 slowest remaining thorough-tier test files and hot-path production code, `tests/slow_allowlist.txt` will contain newly sub-2s entries that must be pruned before confirming `0 unlisted slow tests`. |
-| F-02 | Medium | Low | QA | Combined HEAD after five parallel optimization plans requires one authoritative whole-Set measurement of `make test-all`, bare `python3 -m pytest` (`< 30.00s`), `aw suite`, `mypy`, `aw check --agent`, `aw attention --check`, and `aw sanitize --agent`. |
+| F-02 | Medium | Low | QA | Combined HEAD after five parallel optimization plans requires one authoritative whole-Set measurement of `make test-all`, bare `python3 -m pytest` (`< 30.00s`), `aw suite`, `mypy`, `aw check --agent`, `aw attention --check`, and `aw sanitize --agent --verbose`. |
 
 ## Proposed changes (ordered, validatable)
 
@@ -68,13 +68,13 @@ flowchart TD
     E1["E-01: Capture durations, prune, and commit tests/slow_allowlist.txt on combined HEAD"] --> E2["E-02: Measure make test-all, bare pytest < 30s, and aw suite"]
     E2 --> E3["E-03: Run mypy, aw check, aw attention, and aw sanitize"]
     E3 --> D{"make test-all > 120s?"}
-    D -->|Yes| BL["File tracked Wave 5 backlog item via aw backlog new --apply (--scope-reason)"]
+    D -->|Yes| BL["File or reuse tracked Wave 5 backlog item via aw backlog new --apply (--scope-reason)"]
     D -->|No| OK["Record <= 120s whole-Set metrics in V-03"]
 ```
 
-1. **`tests/slow_allowlist.txt` (Remediation Risk: Low):** Capture per-test call durations (`--durations=0 --durations-min=0.5`), cross-check every entry against `--collect-only`, remove non-existent and consistently sub-2s Wave 4 entries, document any genuinely `> 2.0s` unlisted thorough test, and commit.
-2. **Whole-Set test-suite measurement (Remediation Risk: Low):** Record host CPU/load, run post-prune `make test-all` (confirming `0 unlisted slow tests` and capturing per-file `>= 0.5s` sums), run bare `env -u AW_CORE_BUDGET_ENFORCE python3 -m pytest` (`< 30.00s` on an unloaded host), and run `aw suite` on combined HEAD.
-3. **Whole-Set conformance and Wave 5 tracking (Remediation Risk: Low):** Run `python3 -m mypy agent_workflows`, `aw check --agent`, `aw attention --check`, and `aw sanitize --agent`, and file a tracked Wave 5 follow-up backlog item via `aw backlog new --apply` if `make test-all` still exceeds 120s.
+1. **`tests/slow_allowlist.txt` (Remediation Risk: Low):** Capture per-test call durations (`--durations=0 --durations-min=0.5`), cross-check every entry against `--collect-only`, remove non-existent and consistently sub-2s Wave 4 entries, document any genuinely `> 2.0s` unlisted thorough test, and commit (or acknowledge with `--scope-ack` if unchanged).
+2. **Whole-Set test-suite measurement (Remediation Risk: Low):** Record host CPU/load, run post-prune `make test-all` (confirming `0 unlisted slow tests` and capturing per-file `>= 0.5s` sums against the `413.78s` 10-file baseline), run bare `env -u AW_CORE_BUDGET_ENFORCE -u AW_TEST_TIER python3 -m pytest` (`< 30.00s` on an unloaded host), and run `aw suite` on combined HEAD.
+3. **Whole-Set conformance and Wave 5 tracking (Remediation Risk: Low):** Run `python3 -m mypy agent_workflows`, `aw check --agent`, `aw attention --check`, and `aw sanitize --agent --verbose`, and file (or reuse on retry) a tracked Wave 5 follow-up backlog item via `aw backlog new --apply --summary ... --body ...` if `make test-all` still exceeds 120s.
 
 ## Deferred / out of scope (with reason)
 
@@ -89,9 +89,9 @@ flowchart TD
 ## Required tests / validation
 
 - `python3 -m pytest tests/ -m "" --collect-only -q -o addopts=""` cross-check confirming 0 non-existent node IDs in `tests/slow_allowlist.txt`.
-- Combined `make test-all` (0 failures, `0 unlisted slow tests`, zero deleted tests, measured wall-time reduction).
-- Combined bare `env -u AW_CORE_BUDGET_ENFORCE python3 -m pytest` (exit 0, `< 30.00s` core-tier budget on an unloaded `>= 12`-CPU host) and `aw suite` (exit 0, 0 failures).
-- `python3 -m mypy agent_workflows` (0 issues), `aw check --agent` (0 introduced errors/warnings), `aw attention --check` (exit 0), and `aw sanitize --agent` (exit 0, `outcome: "clean"`, `data.fails == 0`).
+- Combined `make test-all` (0 failures, `0 unlisted slow tests`, zero deleted tests across Wave 4, measured reduction in the Wave 4 10-file `>= 0.5s` call-duration sum and overall wall time).
+- Combined bare `env -u AW_CORE_BUDGET_ENFORCE -u AW_TEST_TIER python3 -m pytest` (exit 0, `< 30.00s` core-tier budget on an unloaded `>= 12`-CPU host) and `aw suite` (exit 0, 0 failures).
+- `python3 -m mypy agent_workflows` (0 issues), `aw check --agent` (0 introduced errors/warnings), `aw attention --check` (exit 0), and `aw sanitize --agent --verbose` (exit 0, `outcome: "clean"`, `data.fails == 0`).
 
 ## Spec / documentation sync
 
@@ -111,12 +111,12 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: Paste actual outputs on combined HEAD showing (1) host CPU count and 1-minute load average (`python3 -c "import os; print(os.cpu_count(), os.getloadavg())"`), (2) `make test-all` pass count, re-derived total collected count confirming zero deleted tests relative to the pre-Wave-4 baseline (15,975 in `93tuh-kah85`), `0 unlisted slow tests`, and wall time compared against the Wave 4 baseline (523.42s / 536.59s), (3) bare `env -u AW_CORE_BUDGET_ENFORCE python3 -m pytest` (with CPU/load recorded) exiting 0 under 30.00s on an unloaded `>= 12`-CPU host, and (4) `aw suite` exiting 0 with 0 failures.
+  - Required evidence: Paste actual outputs on combined HEAD showing (1) host CPU count and 1-minute load average (`python3 -c "import os; print(os.cpu_count(), os.getloadavg())"`), (2) `make test-all` pass count, re-derived collected test count (with `15,975` in `93tuh-kah85` as historical context) plus confirmation of zero deleted test functions across Wave 4's 10 target files, `0 unlisted slow tests`, Wave 4 10-file `>= 0.5s` call-duration sum compared against `413.78s` in `93tuh-kah85`, and overall wall time compared against `523.42s` / `536.59s` (noting any concurrent test additions), (3) bare `env -u AW_CORE_BUDGET_ENFORCE -u AW_TEST_TIER python3 -m pytest` (with CPU/load recorded) exiting 0 under 30.00s on an unloaded `>= 12`-CPU host, and (4) `aw suite` exiting 0 with 0 failures.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: Paste actual outputs on combined HEAD for (1) `python3 -m mypy agent_workflows` (0 issues), (2) `aw check --agent` (0 errors or warnings introduced by Set `testeff4`), (3) `aw attention --check` (exit 0), (4) `aw sanitize --agent` (exit 0, `outcome: "clean"`, `data.fails == 0`), and (5) if `make test-all` still exceeds 120s, the Wave 4 10-file `>= 0.5s` call-duration delta, the ranked next top-10 slowest remaining files, and the newly created Wave 5 backlog item `id6` (with `--scope-reason` justification at standalone finalize or runner reconciliation).
+  - Required evidence: Paste actual outputs on combined HEAD for (1) `python3 -m mypy agent_workflows` (0 issues), (2) `aw check --agent` (0 errors or warnings introduced by Set `testeff4`), (3) `aw attention --check` (exit 0), (4) `aw sanitize --agent --verbose` (exit 0, `outcome: "clean"`, `data.fails == 0`), and (5) if `make test-all` still exceeds 120s, the Wave 4 10-file `>= 0.5s` call-duration delta (against `413.78s`), the ranked next top-10 slowest remaining files, and the created (or reused on retry) Wave 5 backlog item `id6` (with `--scope-reason` justification at standalone finalize or runner reconciliation).
   - Observed evidence:
   - Result: pending
 
