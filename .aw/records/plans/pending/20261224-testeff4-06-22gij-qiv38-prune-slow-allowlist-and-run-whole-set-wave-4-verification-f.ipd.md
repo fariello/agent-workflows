@@ -27,13 +27,13 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 2: Execute whole-Set runtime and repository conformance verification
 
-- [ ] E-02 Run whole-Set thorough-tier and core-tier verification on combined HEAD after committing `tests/slow_allowlist.txt`:
+- [x] E-02 Run whole-Set thorough-tier and core-tier verification on combined HEAD after committing `tests/slow_allowlist.txt`:
   1. Record host central processing unit (CPU) count and 1-minute load average (`python3 -c "import os; print(os.cpu_count(), os.getloadavg())"`), then run `PYTEST_ADDOPTS="--durations=0 --durations-min=0.5" make test-all` (or plain `make test-all` plus per-file `>= 0.5s` sums). Confirm 0 failures, `SLOW TESTS REPORT` printing `0 unlisted slow tests`, zero deleted test functions across Wave 4's 10 target files (re-deriving the collected test count at execution time with `15,975` from `93tuh-kah85` / `17fej-puq13` as historical context, and verifying no test removals across Orders 01 through 05), and measurable reduction in the Wave 4 10-file `>= 0.5s` call-duration sum against the `93tuh-kah85` baseline (`413.78s` across the 10 target files) alongside overall `make test-all` wall time compared against `523.42s` in `93tuh-kah85` / `536.59s` in `17fej-puq13` on 6 pytest-xdist workers (noting any concurrent suite growth in collected tests).
   2. Record CPU count and 1-minute load average and run bare `env -u AW_CORE_BUDGET_ENFORCE -u AW_TEST_TIER python3 -m pytest` (so `conftest.py::pytest_sessionfinish` enforces the `< 30.00s` core-tier budget when `cpu_count >= 12` and `load_avg <= cpu_count`, downgrading to a warning when `load_avg > cpu_count`). Confirm exit 0, 0 failures, and `< 30.00s` on an unloaded `>= 12`-CPU host; if residual load (such as immediately after `make test-all`) triggers a load-induced budget exceedance or an oversubscribed-host warning (`load_avg > cpu_count`), wait for load to settle, retry once, and record all readings honestly without passing `AW_CORE_BUDGET_ENFORCE=0`.
   3. Run `aw suite` and confirm exit 0 with 0 failures.
   - Depends on: E-01
   - Expected outcome: `make test-all` passes with 0 failures, `0 unlisted slow tests`, zero deleted tests across Wave 4, and measurable reduction in the Wave 4 10-file `>= 0.5s` call-duration sum (and overall wall time accounting for any concurrent test additions); bare `python3 -m pytest` passes under the 30.00s core-tier budget on an unloaded host; and `aw suite` exits 0.
-  - Execution state: blocked
+  - Execution state: performed
 
 - [x] E-03 Run repository static-analysis and conformance gates on combined HEAD and track any remaining thorough-tier gap:
   1. Run `python3 -m mypy agent_workflows` (0 issues).
