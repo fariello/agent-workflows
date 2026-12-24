@@ -1,6 +1,6 @@
 ---
 id: 20zid-kur31
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/20zid-kur31.jsonl; use `aw show 20zid-kur31`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Optimize remaining runner suites test_oc_runipd, test_kiro_runipd, and test_production_correction_turn
