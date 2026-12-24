@@ -1541,12 +1541,17 @@ def persist_project_policy(
         else existing_cutovers
     )
 
+    has_legacy_records = _mig_chain.repo_has_legacy_records(
+        repo_path, records_root=Path(ctx.physical_classes["records"])
+    )
+    final_metadata_schema = existing_metadata_schema
+    if final_metadata_schema is None and not proj_existed and not has_legacy_records:
+        final_metadata_schema = _mig_chain.CURRENT_METADATA_SCHEMA
+
     final_artifact_ids: Optional[Dict[str, Any]]
     if proj_existed:
         final_artifact_ids = existing_artifact_ids
-    elif not _mig_chain.repo_has_legacy_records(
-        repo_path, records_root=Path(ctx.physical_classes["records"])
-    ):
+    elif not has_legacy_records:
         final_artifact_ids = {
             "issuance_mode": _config.ARTIFACT_ID_ISSUANCE_MODE_INSTALL_DEFAULT
         }
@@ -1565,7 +1570,7 @@ def persist_project_policy(
         records_backend=policy.records_backend,
         cutovers=final_cutovers,
         setids=existing_setids,
-        metadata_schema=existing_metadata_schema,
+        metadata_schema=final_metadata_schema,
         artifact_ids=final_artifact_ids,
         federation=final_federation,
         unknown_fields=existing_unknown if existing_unknown else None,
