@@ -1,6 +1,6 @@
 ---
 id: 71cer-pic18
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/71cer-pic18.jsonl; use `aw show 71cer-pic18`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Implement alternative syntheses, blind selection, matrix candidate-level provenance, engine, and finalize
