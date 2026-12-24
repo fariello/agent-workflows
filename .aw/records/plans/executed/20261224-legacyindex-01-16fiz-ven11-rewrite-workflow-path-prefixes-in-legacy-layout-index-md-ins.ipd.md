@@ -1,6 +1,6 @@
 ---
 id: 16fiz-ven11
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/16fiz-ven11.jsonl; use `aw show 16fiz-ven11`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Rewrite workflow path prefixes in legacy-layout index.md installs
