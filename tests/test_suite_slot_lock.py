@@ -733,8 +733,9 @@ def test_unit_tests_calling_run_suite_check_ignore_held_host_slots(tmp_path: Pat
         with suite_cache.suite_slot(env=control_env) as outcome:
             assert outcome.slot_acquired is False
 
-        # Pytest host-global fallback check: both named unit tests complete promptly without
-        # waiting on the saturated host-global slots under XDG_RUNTIME_DIR.
+        # Pytest host-global fallback check, inherited AW_SUITE_LOCK_DIR override check, and
+        # unittest backstop check are independent verification subprocesses against the same held
+        # ambient host slots; launch them concurrently and collect shortest-to-longest timeout.
         fallback_env = os.environ.copy()
         for key in (
             "AW_SUITE_LOCK_DIR",
@@ -749,43 +750,6 @@ def test_unit_tests_calling_run_suite_check_ignore_held_host_slots(tmp_path: Pat
         fallback_env["AW_SUITE_SLOT_POLL_INTERVAL"] = "0.05"
         fallback_env["PYTHONPATH"] = str(_REPO_ROOT)
 
-        fallback_budget = 180.0 if os.name == "nt" else 60.0
-        t0 = time.monotonic()
-        fallback_proc = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "pytest",
-                "-o",
-                "addopts=",
-                "-p",
-                "no:xdist",
-                "-p",
-                "no:randomly",
-                "-p",
-                "no:cacheprovider",
-                "tests/test_capture_command_contract.py::test_run_suite_check_records_are_schema_valid",
-                "tests/test_receipt_lane_record.py::TestReceiptLaneRecord::test_case_e_one_site_both_hosts",
-            ],
-            cwd=_REPO_ROOT,
-            env=fallback_env,
-            capture_output=True,
-            text=True,
-            timeout=fallback_budget,
-            check=False,
-        )
-        fallback_elapsed = time.monotonic() - t0
-        fallback_combined = fallback_proc.stdout + fallback_proc.stderr
-        assert fallback_proc.returncode == 0, fallback_combined
-        assert "2 passed" in fallback_proc.stdout, fallback_combined
-        assert (
-            fallback_elapsed < fallback_budget
-        ), f"fallback pytest took {fallback_elapsed:.2f}s"
-        assert "waiting for a test-suite slot" not in fallback_combined
-        assert "timed out waiting for test-suite slot" not in fallback_combined
-
-        # Inherited AW_SUITE_LOCK_DIR override check: conftest.py overrides an exported
-        # AW_SUITE_LOCK_DIR pointing at the saturated ambient directory.
         override_env = os.environ.copy()
         for key in ("AW_SUITE_SLOT_HELD", "PYTEST_ADDOPTS", "PYTEST_PLUGINS"):
             override_env.pop(key, None)
@@ -795,35 +759,6 @@ def test_unit_tests_calling_run_suite_check_ignore_held_host_slots(tmp_path: Pat
         override_env["AW_SUITE_SLOT_POLL_INTERVAL"] = "0.05"
         override_env["PYTHONPATH"] = str(_REPO_ROOT)
 
-        override_proc = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "pytest",
-                "-o",
-                "addopts=",
-                "-p",
-                "no:xdist",
-                "-p",
-                "no:randomly",
-                "-p",
-                "no:cacheprovider",
-                "tests/test_capture_command_contract.py::test_run_suite_check_records_are_schema_valid",
-            ],
-            cwd=_REPO_ROOT,
-            env=override_env,
-            capture_output=True,
-            text=True,
-            timeout=120.0 if os.name == "nt" else 45.0,
-            check=False,
-        )
-        override_combined = override_proc.stdout + override_proc.stderr
-        assert override_proc.returncode == 0, override_combined
-        assert "1 passed" in override_proc.stdout, override_combined
-        assert "waiting for a test-suite slot" not in override_combined
-
-        # Unittest backstop check: importing tests without conftest.py installs a private
-        # AW_SUITE_LOCK_DIR so suite_slot acquires immediately without waiting on ambient slots.
         unittest_env = os.environ.copy()
         unittest_env.pop("AW_SUITE_LOCK_DIR", None)
         unittest_env.pop("AW_SUITE_SLOT_HELD", None)
@@ -851,19 +786,106 @@ def test_unit_tests_calling_run_suite_check_ignore_held_host_slots(tmp_path: Pat
                     )
                 )
         """)
-        unittest_proc = subprocess.run(
-            [sys.executable, "-c", unittest_probe],
-            cwd=_REPO_ROOT,
-            env=unittest_env,
-            capture_output=True,
-            text=True,
-            timeout=15.0,
-            check=False,
-        )
-        assert unittest_proc.returncode == 0, (
-            unittest_proc.stdout + unittest_proc.stderr
-        )
-        payload = json.loads(unittest_proc.stdout.strip().splitlines()[-1])
+
+        fallback_budget = 180.0 if os.name == "nt" else 60.0
+        override_budget = 120.0 if os.name == "nt" else 45.0
+        unittest_budget = 15.0
+
+        procs: list[subprocess.Popen[str]] = []
+        try:
+            t0 = time.monotonic()
+            fallback_proc = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "pytest",
+                    "-o",
+                    "addopts=",
+                    "-p",
+                    "no:xdist",
+                    "-p",
+                    "no:randomly",
+                    "-p",
+                    "no:cacheprovider",
+                    "tests/test_capture_command_contract.py::test_run_suite_check_records_are_schema_valid",
+                    "tests/test_receipt_lane_record.py::TestReceiptLaneRecord::test_case_e_one_site_both_hosts",
+                ],
+                cwd=_REPO_ROOT,
+                env=fallback_env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            procs.append(fallback_proc)
+
+            override_proc = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "pytest",
+                    "-o",
+                    "addopts=",
+                    "-p",
+                    "no:xdist",
+                    "-p",
+                    "no:randomly",
+                    "-p",
+                    "no:cacheprovider",
+                    "tests/test_capture_command_contract.py::test_run_suite_check_records_are_schema_valid",
+                ],
+                cwd=_REPO_ROOT,
+                env=override_env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            procs.append(override_proc)
+
+            unittest_proc = subprocess.Popen(
+                [sys.executable, "-c", unittest_probe],
+                cwd=_REPO_ROOT,
+                env=unittest_env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            procs.append(unittest_proc)
+
+            unittest_out, unittest_err = unittest_proc.communicate(
+                timeout=max(0.1, unittest_budget - (time.monotonic() - t0))
+            )
+            override_out, override_err = override_proc.communicate(
+                timeout=max(0.1, override_budget - (time.monotonic() - t0))
+            )
+            fallback_out, fallback_err = fallback_proc.communicate(
+                timeout=max(0.1, fallback_budget - (time.monotonic() - t0))
+            )
+            fallback_elapsed = time.monotonic() - t0
+        finally:
+            for proc in procs:
+                if proc.poll() is None:
+                    proc.kill()
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        pass
+
+        fallback_combined = fallback_out + fallback_err
+        assert fallback_proc.returncode == 0, fallback_combined
+        assert "2 passed" in fallback_out, fallback_combined
+        assert (
+            fallback_elapsed < fallback_budget
+        ), f"fallback pytest took {fallback_elapsed:.2f}s"
+        assert "waiting for a test-suite slot" not in fallback_combined
+        assert "timed out waiting for test-suite slot" not in fallback_combined
+
+        override_combined = override_out + override_err
+        assert override_proc.returncode == 0, override_combined
+        assert "1 passed" in override_out, override_combined
+        assert "waiting for a test-suite slot" not in override_combined
+
+        assert unittest_proc.returncode == 0, unittest_out + unittest_err
+        payload = json.loads(unittest_out.strip().splitlines()[-1])
         assert payload["conftest_loaded"] is False
         assert payload["slot_acquired"] is True
         assert payload["waited_seconds"] < 1.0

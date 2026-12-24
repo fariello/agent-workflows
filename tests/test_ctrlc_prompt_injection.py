@@ -5,9 +5,11 @@ from __future__ import annotations
 import io
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -25,7 +27,12 @@ from agent_workflows import (
 from agent_workflows.runners import agy as agy_runner
 from agent_workflows.runners import oc as oc_runner
 from tests.record_builder import RecordBuilder
-from tests.support import make_fake_executable
+from tests.support import (
+    clean_git_env,
+    clone_template_git_repo,
+    make_fake_executable,
+    register_process_tempdir,
+)
 
 
 _SKIP_WIN32_SIGINT = pytest.mark.skipif(
@@ -51,11 +58,19 @@ if not any(flag in args for flag in ("--", "-p")):
     sys.stdout.flush()
     sys.exit(0)
 host = os.environ["FAKE_HOST"]
-_start_delay = float(os.environ.get("FAKE_START_DELAY", "0"))
-if _start_delay > 0:
-    time.sleep(_start_delay)
 state_dir = pathlib.Path(os.environ["FAKE_STATE_DIR"])
 state_dir.mkdir(parents=True, exist_ok=True)
+
+inv_file = state_dir / "invocations.jsonl"
+inv_index = 1
+if inv_file.exists():
+    inv_index = len([ln for ln in inv_file.read_text(encoding="utf-8").splitlines() if ln.strip()]) + 1
+
+_start_delay = float(os.environ.get("FAKE_START_DELAY", "0"))
+_max_delay_inv_raw = os.environ.get("FAKE_START_DELAY_MAX_INV", "").strip()
+_max_delay_inv = int(_max_delay_inv_raw) if _max_delay_inv_raw else None
+if _start_delay > 0 and (_max_delay_inv is None or inv_index <= _max_delay_inv):
+    time.sleep(_start_delay)
 
 prompt = ""
 if "--" in args:
@@ -73,11 +88,6 @@ if "--session" in args:
     session_flag_val = args[args.index("--session") + 1]
 elif "--conversation" in args:
     session_flag_val = args[args.index("--conversation") + 1]
-
-inv_file = state_dir / "invocations.jsonl"
-inv_index = 1
-if inv_file.exists():
-    inv_index = len([ln for ln in inv_file.read_text(encoding="utf-8").splitlines() if ln.strip()]) + 1
 
 rec = {
     "index": inv_index,
@@ -270,6 +280,7 @@ def _git(repo: Path, *args: str) -> str:
     res = subprocess.run(
         ["git", *args],
         cwd=repo,
+        env=clean_git_env(),
         capture_output=True,
         text=True,
         check=True,
@@ -277,14 +288,22 @@ def _git(repo: Path, *args: str) -> str:
     return res.stdout.strip()
 
 
-def _init_temp_repo(tmp_path: Path, id6: str = "42fok-bap11") -> tuple[Path, Path]:
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    _git(repo, "init", "-b", "main")
-    _git(repo, "config", "user.email", "test@example.invalid")
-    _git(repo, "config", "user.name", "Test Operator")
+_TEMP_REPO_TEMPLATES: dict[str, tuple[Path, Path]] = {}
+
+
+def _get_temp_repo_template(id6: str) -> tuple[Path, Path]:
+    cached = _TEMP_REPO_TEMPLATES.get(id6)
+    if cached is not None and (cached[0] / ".git").is_dir():
+        return cached
+
+    tmp_root = Path(tempfile.mkdtemp(prefix=f"aw-ctrlc-repo-{id6}-"))
+    register_process_tempdir(
+        tmp_root, reset=lambda k=id6: _TEMP_REPO_TEMPLATES.pop(k, None)
+    )
+    tpl_repo = tmp_root / "repo"
+    clone_template_git_repo(tpl_repo, with_commit=False, branch="main")
     plan_path = Path(
-        RecordBuilder(repo).plan(
+        RecordBuilder(tpl_repo).plan(
             title="Test injection target",
             id6=id6,
             when="2026-12-10",
@@ -294,9 +313,24 @@ def _init_temp_repo(tmp_path: Path, id6: str = "42fok-bap11") -> tuple[Path, Pat
             status="approved",
         )
     )
-    _git(repo, "add", ".")
-    _git(repo, "commit", "-m", "init repo with approved plan")
-    return repo, plan_path
+    rel_plan_path = plan_path.relative_to(tpl_repo)
+    _git(tpl_repo, "add", ".")
+    _git(tpl_repo, "commit", "-m", "init repo with approved plan")
+    entry = (tpl_repo, rel_plan_path)
+    _TEMP_REPO_TEMPLATES[id6] = entry
+    return entry
+
+
+def _init_temp_repo(tmp_path: Path, id6: str = "42fok-bap11") -> tuple[Path, Path]:
+    tpl_repo, rel_plan_path = _get_temp_repo_template(id6)
+    repo = tmp_path / "repo"
+    shutil.copytree(
+        tpl_repo,
+        repo,
+        symlinks=True,
+        ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
+    )
+    return repo, repo / rel_plan_path
 
 
 def _write_fake_host(tmp_path: Path, name: str) -> Path:
@@ -1253,10 +1287,12 @@ def test_consecutive_injections_survive_slow_host_start_both_hosts(
     """Guard the widened consecutive-injection liveness bounds against a slow host start.
 
     This test guards the possible slow-start mechanism (F-04) with an 11 s start delay
-    longer than the previous 10.0 s bounds; it does not reproduce the recorded failure
-    from executed plan 39zuj-qah75, whose cause remains unknown.
+    on turn 1 (rather than all three invocations), longer than the previous 10.0 s
+    bounds; it does not reproduce the recorded failure from executed plan 39zuj-qah75,
+    whose cause remains unknown.
     """
     monkeypatch.setenv("FAKE_START_DELAY", "11")
+    monkeypatch.setenv("FAKE_START_DELAY_MAX_INV", "1")
     test_consecutive_injections_in_one_attempt_both_hosts(tmp_path, host)
 
 

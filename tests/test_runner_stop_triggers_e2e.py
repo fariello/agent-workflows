@@ -25,7 +25,7 @@ from tempfile import TemporaryDirectory
 from agent_workflows.runners import oc
 from agent_workflows import runner_shutdown, runner_stop
 from tests.record_builder import RecordBuilder
-from tests.support import REPO_ROOT
+from tests.support import REPO_ROOT, clone_template_git_repo
 
 _DRIVER_ENV = {**os.environ, "PYTHONPATH": str(REPO_ROOT)}
 
@@ -136,7 +136,7 @@ if mode in ("ready", "checkpoints", "silent", "wait_stop") and id6 == target:
         stop_file = RUN_DIR / "stop-request.json"
         deadline = time.monotonic() + 30.0
         while time.monotonic() < deadline and not stop_file.is_file():
-            time.sleep(0.02)
+            time.sleep(0.01)
         emit(completed_tool("finish"))
         finish_turn()
         emit(not_a_checkpoint("done"))
@@ -149,7 +149,7 @@ if mode in ("ready", "checkpoints", "silent", "wait_stop") and id6 == target:
     for extra in range(3, 4000):
         emit(completed_tool("t%d" % extra) if mode == "checkpoints"
              else not_a_checkpoint("still working %d" % extra))
-        time.sleep(0.05)
+        time.sleep(0.01 if mode == "checkpoints" else 0.05)
     (RUN_DIR / "CHILD_RAN_TO_COMPLETION").write_text("yes")
     finish_turn()
     sys.exit(0)
@@ -174,10 +174,7 @@ def _git(repo: Path, *args: str) -> str:
 
 def _make_repo(root: Path, items: list[tuple[str, str]]) -> Path:
     repo = root / "repo"
-    repo.mkdir(parents=True)
-    _git(repo, "init", "-q")
-    _git(repo, "config", "user.email", "test@example.invalid")
-    _git(repo, "config", "user.name", "Test")
+    clone_template_git_repo(repo, with_commit=False)
     (repo / ".gitignore").write_text(
         ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
     )
@@ -196,7 +193,7 @@ def _make_repo(root: Path, items: list[tuple[str, str]]) -> Path:
             approval="2026-08-28, recorded via aw ipd set: status set to approved",
         )
     (repo / "README").write_text("triggers\n", encoding="utf-8")
-    _git(repo, "add", "-A")
+    _git(repo, "add", ".gitignore", "README", ".aw/records")
     _git(repo, "commit", "-qm", "initial")
     return repo
 
@@ -274,7 +271,7 @@ class _SignalledRun:
                 raise AssertionError(
                     f"driver exited (rc={self.process.returncode}) before the child was ready"
                 )
-            time.sleep(0.02)
+            time.sleep(0.01)
         raise AssertionError(f"child never became ready within {timeout}s")
 
     def wait_for_level(
@@ -291,7 +288,7 @@ class _SignalledRun:
             request = self.request()
             if request is not None and request.level >= level:
                 return request
-            time.sleep(0.02)
+            time.sleep(0.01)
         raise AssertionError(
             f"stop level {level} was never recorded within {timeout}s "
             f"(record: {self.request()})"
