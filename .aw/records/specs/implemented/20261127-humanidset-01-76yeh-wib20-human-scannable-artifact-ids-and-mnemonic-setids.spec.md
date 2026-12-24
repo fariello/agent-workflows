@@ -26,7 +26,7 @@ This specification governs stable artifact identifiers (`id10` and legacy `id6`)
 - Bulk rekeying of existing artifacts or rewriting historical filenames, typed citations, or prior append-only bytes in `.aw/records/meta/<id>.jsonl`.
 - Renaming persisted, wire, JSON, environment, or regex compatibility keys (such as `id6`, `target_id6`, `AW_ITEM_ID6`, or `parse_clustered` group `id6`).
 - Changing the cross-type shared-topic semantics of `<setid>` or type-scoped resolution defined by spec `53kus-woy60` (`N1`).
-- Making `id10` issuance the default for newly installed repositories or changing bare `aw migrate` / `CURRENT_METADATA_SCHEMA` behavior; defaulting new installs to `id10` is a separate future decision after real-world soaking.
+- Enabling `id10` issuance automatically during bare `aw migrate` or tying `id10` enablement to a `CURRENT_METADATA_SCHEMA` bump; existing repositories adopt `id10` only by explicit opt-in.
 - Providing distributed lock coordination across independent Git clones of a repository.
 
 ## Dependencies and related specifications
@@ -57,8 +57,8 @@ Agent Workflows must recognize two canonical artifact identifier forms:
 
 | Form | Use | Pattern |
 | --- | --- | --- |
-| Current (`id10`) | Newly issued artifact identifiers when opt-in issuance is enabled | `MNCuVCu-CuVCuMN` |
-| Legacy (`id6`) | Existing and imported six-character artifact identifiers, and default issuance when `id10` is not enabled | `[0-9a-z]{6}` |
+| Current (`id10`) | Newly issued artifact identifiers on fresh `aw install` repositories and on existing repositories that opt in | `MNCuVCu-CuVCuMN` |
+| Legacy (`id6`) | Existing and imported six-character artifact identifiers, and fallback issuance when `artifact_ids.issuance_mode` is absent, malformed, or paused | `[0-9a-z]{6}` |
 
 In the current (`id10`) format:
 
@@ -122,18 +122,21 @@ Mnemonic `<setid>` enforcement is governed by a per-repository `mnemonic_setid` 
 
 ```mermaid
 flowchart TD
-    A["Install dual-format readers"] --> B["Run enablement preflight"]
-    B --> C{"Preflight prerequisites ready?"}
-    C -->|No| D["Refuse enablement; keep id6 issuance mode"]
-    C -->|Yes| E["Explicitly enable id10 issuance mode"]
-    E --> F["Mint MNCuVCu-CuVCuMN (id10) artifact IDs"]
-    F --> G{"Pause id10 issuance?"}
-    G -->|Yes| H["Revert issuance mode to id6; keep dual-format reads and mnemonic set IDs"]
-    G -->|No| F
+    A["Install dual-format readers"] --> B{"Fresh aw install without existing project.json or legacy records?"}
+    B -->|Yes| C["Stamp artifact_ids.issuance_mode = id10"]
+    B -->|No (existing repo)| D["Keep id6 fallback or existing setting; run enablement preflight to opt in"]
+    D --> E{"Preflight prerequisites ready?"}
+    E -->|No| F["Refuse enablement; keep id6 issuance mode"]
+    E -->|Yes| G["Explicitly enable id10 issuance mode"]
+    C --> H["Mint MNCuVCu-CuVCuMN (id10) artifact IDs"]
+    G --> H
+    H --> I{"Pause id10 issuance?"}
+    I -->|Yes| J["Revert issuance mode to id6; keep dual-format reads and mnemonic set IDs"]
+    I -->|No| H
 ```
 
 1. **Readers before writers (MUST)**: dual-format readers across all tracked record trees, checks, linters, hooks, selectors, and runners must ship before `id10` issuance can be enabled.
-2. **Explicit opt-in configuration and safe default (MUST)**: `id10` issuance must be opt-in per repository via committed repository policy in `.aw/config/project.json` (defaulting to `id6` when absent) or an explicit enablement command apply step, and must never be flipped silently by bare `aw migrate` or tied to a `CURRENT_METADATA_SCHEMA` bump. A malformed issuance-mode value in `.aw/config/project.json` must fail safely to `id6` with a warning rather than enabling `id10`.
+2. **Fresh-install default, existing-repository opt-in, and safe fallback (MUST)**: a fresh `aw install` into a repository without an existing `.aw/config/project.json` and without legacy records must stamp `artifact_ids.issuance_mode = "id10"` in committed repository policy. Existing repositories remain opt-in via committed repository policy in `.aw/config/project.json` or an explicit `aw migrate artifact-ids --apply --preview-token <token>` step, and must never be flipped silently by reinstalling, by bare `aw migrate`, or by a `CURRENT_METADATA_SCHEMA` bump. When `artifact_ids.issuance_mode` is absent in `.aw/config/project.json`, issuance must fall back to `id6`; a malformed `artifact_ids` section or issuance-mode value must warn and fall back safely to `id6` rather than enabling `id10`.
 3. **Fail-closed preflight and stale-preview refusal (MUST)**: enablement preflight must run preview-only by default, verify concrete readiness conditions (metadata store at current schema, dual-format reader support active, writable repository config, clean lock acquisition, and repository layout/worktree checks), report planned config changes with a state-bound preview token, and refuse apply without mutating `.aw/config/project.json` if prerequisites fail or the repository state changed after preview.
 4. **Pause safety (MUST)**: pausing or disabling `id10` issuance after one or more `id10` artifacts exist must revert *future* mints to `id6` while keeping all already-issued `id10` artifacts readable, checkable, lintable, and resolvable, and keeping R2 mnemonic `<setid>` enforcement active.
 
@@ -153,7 +156,7 @@ flowchart TD
 | D-3 | Keep existing wire, schema, JSON, env, and regex-group compatibility names (`id6`, `target_id6`, `AW_ITEM_ID6`, `parse_clustered` group `id6`) | Renaming all persisted/API keys to `artifact_id` | Avoids breaking every internal caller, hook, test, and external consumer in one flag day while allowing values to carry either canonical form. | No |
 | D-4 | Accept compact 10-character spelling (`43bimtox82`) only in explicit ID lookup and require the literal hyphen in free-text extraction and serialization | Accepting hyphenless `id10` in free text, or rejecting compact spelling everywhere | Gives humans low-friction CLI typing while guaranteeing unbroken 10-character hex strings (like `43badcab82`) never false-match in prose or logs. | No |
 | D-5 | Decouple mnemonic `<setid>` enforcement (`cutovers.mnemonic_setid`) from opt-in `id10` issuance (`artifact_ids.issuance_mode`) | Gating mnemonic `<setid>` behind `id10` enablement | Mnemonic set IDs fix an active readability defect (922 `set == id6` records at HEAD `dba9f05aa`) immediately even under `id6`, and must remain active if `id10` issuance is paused. | No |
-| D-6 | Keep `id10` enablement per-repository opt-in outside bare `aw migrate` and `CURRENT_METADATA_SCHEMA` | Bumping `CURRENT_METADATA_SCHEMA` to 3 or auto-enabling in bare `aw migrate` | Repositories staying on `id6` remain fully valid and readable without forced adoption. | **Yes, per opted-in repo** (pausing reverts future mints to `id6` only; already-minted `id10` records remain permanent) |
+| D-6 | Default fresh `aw install` repositories (without existing `project.json` or legacy records) to `id10`, keep existing repositories opt-in outside bare `aw migrate` and `CURRENT_METADATA_SCHEMA`, and retain `id6` as the absent/malformed fallback | Bumping `CURRENT_METADATA_SCHEMA` to 3, auto-enabling in bare `aw migrate`, or flipping absent config default from `id6` to `id10` | New repositories get human-scannable `id10` identifiers immediately across all install presets, while existing repositories staying on `id6` remain valid and unaffected without forced adoption (amended per backlog item `81cav-zok56`). | **Yes, per `id10`-enabled repo** (pausing reverts future mints to `id6` only; already-minted `id10` records remain permanent) |
 
 ## Honest limits
 
@@ -166,7 +169,7 @@ flowchart TD
 
 ## Open questions
 
-None open. All design decisions required to plan and implement this specification are recorded in `## Decisions`. Whether brand-new `aw install` repositories should default to `id10` after real-world soaking is deferred as a non-goal (`## Non-goals`).
+None open. All design decisions required to plan and implement this specification are recorded in `## Decisions`. The post-soak decision on fresh `aw install` defaulting was resolved by backlog item `81cav-zok56`: fresh `aw install` repositories without existing `project.json` or legacy records default to `artifact_ids.issuance_mode = "id10"`, while existing repositories remain opt-in and absent or malformed configuration falls back to `"id6"`.
 
 ## Acceptance criteria
 
@@ -177,6 +180,6 @@ None open. All design decisions required to plan and implement this specificatio
 | AC-3. Filename parsing | R4.4 | `artifact_naming.parse_clustered` parses `20261127-artifact-ids-01-43bim-tox82-sample-slug.ipd.md` into `date="20261127"`, `set="artifact-ids"`, `nn="01"`, `id6="43bim-tox82"`, `slug="sample-slug"`, and `type="ipd"`, handles 3-digit `nn` (`100`) and sibling helpers (`_UNIFORM_RE`, `_CORE_RE`, `_CLUSTERED_PREFIX_RE`, `_IDENTITY_NO_SLUG_RE`, `identity_parts`, `parse_attributed`), and parses 100% of existing repository filenames identically to baseline. |
 | AC-4. Mnemonic set IDs and grandfathering | R2.1-R2.6 | `aw specs new`, `aw backlog new`, `aw prompts new`, `aw releases new`, `aw ipd scaffold`, and `aw rename --to-id6` produce letter-first mnemonic `<setid>` values (2 to 14 characters when derived, including digit-leading or non-letter titles), accept single-character explicit `--set s`, warn on 15 to 24 characters (`check.setid-length-warn`), refuse over 24 (`check.setid-length-error`), and refuse any new `<setid>` matching `id10`, the artifact's own ID, or any issued repository artifact ID. Pre-cutover legacy ID-shaped and digit-leading `<setid>` records (and new reviews/walkthroughs inheriting a grandfathered subject's `<setid>`) still pass `aw check`, while post-cutover violations fail `aw check`. |
 | AC-5. Allocation, locking, and failure safety | R3.1-R3.5 | Forced collision against live, terminal, and archived IDs retries cleanly via injectable RNG; two concurrent linked-worktree writers seeded with the same initial candidate cannot both create that ID; retry-budget exhaustion and lock-wait expiry fail explicitly without modifying records or logs; interrupted creation leaves at most one artifact and zero orphaned reservation files; dry-run/preview writes nothing and claims no ID. |
-| AC-6. Opt-in enablement, stale-preview refusal, and pause | R6.1-R6.4 | Mixed-format repository rehearsal demonstrates: bare `aw migrate` never flips issuance mode; malformed `.aw/config/project.json` issuance mode warns and falls back to `id6`; preflight refuses when prerequisites fail and refuses `--apply` on a stale preview token without mutating config; explicit enablement mints `id10` records readable across `aw find`, `aw check`, `aw attention`, `aw show`, and index rebuild; pausing reverts future mints to `id6` while keeping issued `id10` records readable and R2 mnemonic `<setid>` rules active. |
+| AC-6. Fresh-install default, opt-in enablement, existing-repo preservation, stale-preview refusal, and pause | R6.1-R6.4 | Fresh `aw install` without existing `project.json` or legacy records stamps `artifact_ids.issuance_mode = "id10"` across all install presets and immediately mints `id10` records, while reinstalling over an existing repository (absent `artifact_ids`, explicit `"id6"`, or legacy records) preserves its issuance mode. Mixed-format repository rehearsal demonstrates: bare `aw migrate` never flips issuance mode; malformed `.aw/config/project.json` issuance mode warns and falls back to `id6`; preflight refuses when prerequisites fail and refuses `--apply` on a stale preview token without mutating config; explicit enablement mints `id10` records readable across `aw find`, `aw check`, `aw attention`, `aw show`, and index rebuild; pausing reverts future mints to `id6` while keeping issued `id10` records readable and R2 mnemonic `<setid>` rules active. |
 | AC-7. Storage, path confinement, legacy preservation, and reviews | R5.1-R5.3 | Created `id10` artifacts write canonical `.aw/records/meta/<id10>.jsonl`, two-key YAML mirrors (or prompt comments), and clustered filenames; path-traversal and newline inputs (`../43bim-tox82`, `43bim-tox82\n`) are refused before filesystem access; SHA-256 hashes of existing legacy `id6` filenames and prior `.aw/records/meta/<id6>.jsonl` lines remain byte-identical across enablement, transitions, and index rebuilds; review filenames and YAML `subject:` mirrors resolve both `id6` and `id10` subjects. |
 | AC-8. Canonical serialization | R4.2 | Written records, filenames, typed references (`item_dependencies`, `from_spec`, `from_backlog`, `from_plan`, `supersedes`, `blocks_release`, `target_id`, `reviews_spec`, `carrier`, review `subject`), metadata logs, and JSON CLI outputs serialize `id10` strictly in lowercase hyphenated canonical form even when supplied in compact or uppercase form on the command line. |

@@ -87,6 +87,9 @@ class EnvironmentProbeResult:
     # "we did not look" from "we looked and learned nothing".
     pypi_latest: Optional[str] = None
     pypi_checked: bool = False
+    artifact_id_issuance_mode: Optional[str] = None
+    artifact_id_issuance_source: str = "unapplicable"
+    artifact_id_advisory: Optional[str] = None
     completion_checks: List[Dict[str, Any]] = field(default_factory=list)
     drift: List[core.Drift] = field(default_factory=list)
 
@@ -102,6 +105,9 @@ class EnvironmentProbeResult:
             "setup_needed": self.setup_needed,
             "pypi_latest": self.pypi_latest,
             "pypi_checked": self.pypi_checked,
+            "artifact_id_issuance_mode": self.artifact_id_issuance_mode,
+            "artifact_id_issuance_source": self.artifact_id_issuance_source,
+            "artifact_id_advisory": self.artifact_id_advisory,
             "completion_checks": list(self.completion_checks),
             "drift": [
                 {"location": d.location, "rule": d.rule, "detail": d.detail}
@@ -605,6 +611,73 @@ def probe_environment(
             comp_checks, comp_drifts = probe_completion_loaders()
             res.completion_checks = comp_checks
             res.drift.extend(comp_drifts)
+        except Exception:
+            pass
+
+        # install-id10 Order 02 (18roc-cif11 E-01): inspect artifact_ids.issuance_mode for
+        # metadata-v2 repositories and surface a non-failing advisory when omitted or malformed.
+        # Kept strictly on EnvironmentProbeResult (never appended to res.drift) so healthy
+        # existing repositories continue to exit 0 with status "clean" and run_doctor == [].
+        try:
+            from agent_workflows import config as _config
+            from agent_workflows.migrations import chain as _mig_chain
+
+            meta_schema = _mig_chain.read_metadata_schema(repo_root)
+            if meta_schema is not None and meta_schema >= 2:
+                proj_path = _mig_chain._resolve_project_json(repo_root)
+                raw_proj = json.loads(proj_path.read_text(encoding="utf-8"))
+                if isinstance(raw_proj, dict):
+                    has_key = _config.ARTIFACT_IDS_POLICY_KEY in raw_proj
+                    section = raw_proj.get(_config.ARTIFACT_IDS_POLICY_KEY)
+                    if not has_key or section is None:
+                        res.artifact_id_issuance_mode = (
+                            _config.ARTIFACT_ID_ISSUANCE_MODE_DEFAULT
+                        )
+                        res.artifact_id_issuance_source = "absent"
+                        res.artifact_id_advisory = (
+                            "project.json omits artifact_ids.issuance_mode and defaults "
+                            "to legacy id6; run 'aw migrate artifact-ids' to preview "
+                            "opting into human-scannable id10."
+                        )
+                    elif not isinstance(section, dict):
+                        res.artifact_id_issuance_mode = (
+                            _config.ARTIFACT_ID_ISSUANCE_MODE_DEFAULT
+                        )
+                        res.artifact_id_issuance_source = "malformed"
+                        res.artifact_id_advisory = (
+                            "artifact_ids in project.json is malformed (expected a JSON "
+                            "object) and falls back to id6; repair project.json or run "
+                            "'aw migrate artifact-ids' to preview enabling id10."
+                        )
+                    else:
+                        raw_mode = section.get("issuance_mode")
+                        if raw_mode is None:
+                            res.artifact_id_issuance_mode = (
+                                _config.ARTIFACT_ID_ISSUANCE_MODE_DEFAULT
+                            )
+                            res.artifact_id_issuance_source = "absent"
+                            res.artifact_id_advisory = (
+                                "project.json omits artifact_ids.issuance_mode and defaults "
+                                "to legacy id6; run 'aw migrate artifact-ids' to preview "
+                                "opting into human-scannable id10."
+                            )
+                        elif (
+                            isinstance(raw_mode, str)
+                            and raw_mode in _config.ARTIFACT_ID_ISSUANCE_MODES
+                        ):
+                            res.artifact_id_issuance_mode = raw_mode
+                            res.artifact_id_issuance_source = "explicit"
+                            res.artifact_id_advisory = None
+                        else:
+                            res.artifact_id_issuance_mode = (
+                                _config.ARTIFACT_ID_ISSUANCE_MODE_DEFAULT
+                            )
+                            res.artifact_id_issuance_source = "malformed"
+                            res.artifact_id_advisory = (
+                                "artifact_ids.issuance_mode in project.json is malformed "
+                                "and falls back to id6; repair project.json or run "
+                                "'aw migrate artifact-ids' to preview enabling id10."
+                            )
         except Exception:
             pass
 
@@ -2478,6 +2551,21 @@ def render_human_report(report: DoctorReport, term: T.Term) -> str:
         )
     else:
         lines.append(f"  Layout:      {layout_info}")
+    if env.artifact_id_issuance_source != "unapplicable":
+        if env.artifact_id_issuance_source == "explicit":
+            if env.artifact_id_issuance_mode == "id6":
+                aid_label = "id6 (explicit/paused)"
+            else:
+                aid_label = f"{env.artifact_id_issuance_mode} (explicit)"
+        elif env.artifact_id_issuance_source == "absent":
+            aid_label = f"{env.artifact_id_issuance_mode or 'id6'} (default)"
+        elif env.artifact_id_issuance_source == "malformed":
+            aid_label = f"{env.artifact_id_issuance_mode or 'id6'} (malformed fallback)"
+        else:
+            aid_label = str(env.artifact_id_issuance_mode or "id6")
+        lines.append(f"  Artifact IDs: {aid_label}")
+        if env.artifact_id_advisory:
+            lines.append(f"  Advisory:    {env.artifact_id_advisory}")
     if env.completion_checks:
         _state_labels = {
             completion.REACHABLE_YES: "active",
@@ -2865,6 +2953,9 @@ def inspect_repo(
                 # "checked, lookup failed" (True/None) from a real answer (True/"1.2.0").
                 "pypi_checked": report.env.pypi_checked,
                 "pypi_latest": report.env.pypi_latest,
+                "artifact_id_issuance_mode": report.env.artifact_id_issuance_mode,
+                "artifact_id_issuance_source": report.env.artifact_id_issuance_source,
+                "artifact_id_advisory": report.env.artifact_id_advisory,
                 "completion_checks": list(report.env.completion_checks),
             },
             status="clean" if not report.env.drift else "findings",

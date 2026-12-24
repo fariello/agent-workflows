@@ -146,6 +146,19 @@ these workflows:
   agreed flags); it performs history-preserving `git mv`, staged NOT committed - remind the user to
   review and commit. On no, leave everything and record it as a noted gap. Classify: conformant /
   files-need-normalizing / not-applicable.
+- **Artifact ID issuance mode (optional advisory):** check `artifact_ids.issuance_mode` in
+  `.aw/config/project.json` on repositories at `metadata_schema >= 2` (or read the
+  `Artifact IDs` output from `aw doctor`). Fresh `aw install` defaults to `"id10"`, while
+  existing metadata-v2 repositories that omit `artifact_ids.issuance_mode` continue minting
+  legacy `"id6"` identifiers.
+  - Skip this advisory when `metadata_schema` is absent or below `2`, or when
+    `artifact_ids.issuance_mode` is explicitly set to `"id10"` or paused at `"id6"`.
+  - When `artifact_ids.issuance_mode` is absent or `null` (or malformed and falling back to
+    `"id6"`), report an optional, non-failing advisory. Never classify this as a
+    non-conformant defect and never auto-edit `project.json`.
+  - Direct interested operators to run `aw migrate artifact-ids` (preview first, then
+    `aw migrate artifact-ids --apply --preview-token <token>`) to opt into `"id10"`, or
+    `aw migrate artifact-ids --pause` to record an explicit `"id6"` pause.
 
 ### 2. Secret scanning (CI + local hook)
 
