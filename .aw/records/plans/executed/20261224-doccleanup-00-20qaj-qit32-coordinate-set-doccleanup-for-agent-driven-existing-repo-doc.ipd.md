@@ -1,6 +1,6 @@
 ---
 id: 20qaj-qit32
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/20qaj-qit32.jsonl; use `aw show 20qaj-qit32`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set doccleanup for agent-driven existing-repo doc cleanup
@@ -16,6 +16,9 @@ Child `95yaz-jec51` (Order 01) extracts a single-source scaffold README specific
 Child `83pem-tug85` (Order 02, depending on `executed:95yaz-jec51`) implements a deterministic, idempotent cleanup engine in `agent_workflows/doc_cleanup.py` and exposes it through the `aw docs cleanup` command-line interface (CLI) in `agent_workflows/cli.py` and `agent_workflows/command_surface.py`. It extends `.aw/system/workflows/setup-repo/setup-repo.md` and `.aw/system/workflows/setup-repo/README.md` with conformance checks and the guided `/aw-setup-repo docs` cleanup workflow (preserving `.aw/setup-repo-needed.md`, asking the maintainer via `/aw-askme` on ambiguous sections, and running inside git-tracked diff review) and verifies all acceptance criteria on combined HEAD.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
