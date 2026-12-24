@@ -1,6 +1,6 @@
 ---
 id: 40hid-poy22
-status: open
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/40hid-poy22.jsonl; use `aw show 40hid-poy22`; agents read .aw/AGENT_QUICKSTART.md -->
 
