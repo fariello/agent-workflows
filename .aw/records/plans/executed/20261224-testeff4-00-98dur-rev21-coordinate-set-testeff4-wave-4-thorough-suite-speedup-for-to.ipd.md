@@ -1,6 +1,6 @@
 ---
 id: 98dur-rev21
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/98dur-rev21.jsonl; use `aw show 98dur-rev21`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set testeff4 Wave 4 thorough-suite speedup for top-10 remaining slow files
@@ -19,6 +19,9 @@ Coordinate six child Implementation Plan Documents (IPDs) in plan Set `testeff4`
 - Child `22gij-qiv38` (Order 06) prunes `tests/slow_allowlist.txt` on combined HEAD after Orders 01 through 05 merge and runs whole-Set verification (`make test-all`, bare `env -u AW_CORE_BUDGET_ENFORCE -u AW_TEST_TIER python3 -m pytest` under the 30.00s core-tier budget on an unloaded `>= 12`-CPU host, `aw suite`, `python3 -m mypy agent_workflows`, `aw check --agent`, `aw attention --check`, and `aw sanitize --agent --verbose`), filing a tracked Wave 5 follow-up backlog item if `make test-all` still exceeds 120s.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
