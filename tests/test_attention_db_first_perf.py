@@ -1148,16 +1148,19 @@ class LiveRepoAttentionBenchmarkTests(unittest.TestCase):
                 visible_paths = {
                     it.path for it in items if att._is_item_visible(it, show_all=False)
                 }
+                # Even after all metastore items reach terminal states, still exercise warm cached
+                # enrichment on at least one matched item (verifying zero Markdown reads).
+                enrich_paths = visible_paths or ({items[0].path} if items else set())
                 items = att._enrich_body_metrics(
                     repo_root,
                     items,
                     state_by_rel,
                     ctx,
-                    only_paths=visible_paths,
+                    only_paths=enrich_paths,
                 )
                 iter_calls = spy_iter.call_count
                 matched_count = len(items)
-                visible_count = len(visible_paths)
+                enriched_count = len(enrich_paths)
 
             # 2. Measure un-mocked best-of-5 warm timing to avoid mock and xdist scheduling noise
             best_ms = float("inf")
@@ -1186,12 +1189,13 @@ class LiveRepoAttentionBenchmarkTests(unittest.TestCase):
                 visible_paths = {
                     it.path for it in items if att._is_item_visible(it, show_all=False)
                 }
+                enrich_paths = visible_paths or ({items[0].path} if items else set())
                 items = att._enrich_body_metrics(
                     repo_root,
                     items,
                     state_by_rel,
                     ctx,
-                    only_paths=visible_paths,
+                    only_paths=enrich_paths,
                 )
                 elapsed_ms = (time.perf_counter() - t0) * 1000.0
                 best_ms = min(best_ms, elapsed_ms)
@@ -1199,7 +1203,7 @@ class LiveRepoAttentionBenchmarkTests(unittest.TestCase):
         self.assertEqual(iter_calls, 0)
         self.assertEqual(opened_md, [])
         self.assertGreater(matched_count, 100)
-        self.assertGreater(visible_count, 0)
+        self.assertGreater(enriched_count, 0)
         self.assertLess(
             best_ms,
             50.0,
