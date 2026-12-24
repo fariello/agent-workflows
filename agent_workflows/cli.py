@@ -907,6 +907,17 @@ _DESCRIPTIONS = {
         "before it, refuses and writes nothing. To audit self-resolved review decisions, use "
         "'aw show review-decisions'."
     ),
+    "docs": (
+        "Inspect and clean up installed documentation parity drift across scaffold READMEs. "
+        "Subcommands: `aw docs cleanup [--apply] [--yes]` previews or applies safe mechanical "
+        "legacy-link rewrites and standalone boilerplate reconciliation on tracked, clean files."
+    ),
+    "docs cleanup": (
+        "Preview or apply deterministic, idempotent cleanup of stale legacy links and retired "
+        "stock boilerplate in customized installed READMEs while preserving custom notes and "
+        "flagging ambiguous sections. Previews by default (read-only); pass --apply (and --yes "
+        "under --agent or --json) to update tracked, clean working-tree files without committing."
+    ),
     "check-local-leaks": (
         "Detect (and, with --fix, rewrite) identifying info that must not appear in a public "
         "artifact: home paths, usernames, hostnames, private repo names, and session ids. "
@@ -11714,6 +11725,64 @@ EXAMPLES
     )
     p_meta_log_review.add_argument(
         "--dir", default=None, help="Repo root (default: current directory)."
+    )
+
+    p_docs = sub.add_parser(
+        "docs",
+        parents=[common],
+        formatter_class=_AlphaHelpFormatter,
+        help="Inspect and clean up installed documentation parity drift.",
+        epilog=(
+            "EXAMPLES\n"
+            "  aw docs cleanup                 # preview mechanical fixes and ambiguous items\n"
+            "  aw docs cleanup --apply --yes   # apply mechanical fixes to tracked, clean files\n"
+            "\n"
+            "SUBCOMMANDS\n"
+            "  cleanup  preview or apply safe mechanical link and boilerplate cleanup\n"
+        ),
+    )
+    docs_sub = p_docs.add_subparsers(dest="docs_command", metavar="<subverb>")
+    p_docs_cleanup = docs_sub.add_parser(
+        "cleanup",
+        parents=[common],
+        formatter_class=_AlphaHelpFormatter,
+        help="Preview or apply safe mechanical cleanup on customized installed READMEs.",
+        description=(
+            "Preview or apply deterministic, idempotent cleanup of unambiguous legacy inline-code\n"
+            "links and standalone retired stock boilerplate across customized installed READMEs.\n"
+            "Read-only preview by default; pass --apply (and --yes under --agent or --json) to\n"
+            "write mechanical updates to tracked, clean git files without committing."
+        ),
+        epilog=(
+            "EXAMPLES\n"
+            "  aw docs cleanup --json          # preview planned fixes and ambiguous items\n"
+            "  aw docs cleanup --apply --yes   # apply mechanical fixes for git diff review\n"
+            "\n"
+            "SAFETY & DEFAULTS\n"
+            "  Unmodified retired stock READMEs are reported for `aw install` and never overwritten.\n"
+            "  Ambiguous links and custom-mixed sections are preserved untouched for manual review.\n"
+            "  Refuses to write if any scheduled target is untracked, dirty, or outside git.\n"
+            "\n"
+            "OUTPUT & EXITS\n"
+            "  Exit codes: 0 clean/applied with no unresolved items, 1 preview drift or refusal/ambiguous, 2 usage/confirmation refusal.\n"
+        ),
+    )
+    p_docs_cleanup.add_argument(
+        "--dir",
+        default=None,
+        help="Repository root (default: current directory).",
+    )
+    p_docs_cleanup.add_argument(
+        "--apply",
+        action="store_true",
+        default=False,
+        help="Apply safe mechanical updates to tracked, clean files (default is read-only preview).",
+    )
+    p_docs_cleanup.add_argument(
+        "--yes",
+        action="store_true",
+        default=False,
+        help="Confirm applying mechanical updates (required with --apply under --agent or --json).",
     )
 
     p_oq = sub.add_parser(
@@ -31033,6 +31102,267 @@ def _profile_validate_default(args) -> int:
     return 0
 
 
+def _run_docs_cleanup(
+    args: argparse.Namespace,
+    term: Term,
+    context: Optional[OutputContext] = None,
+) -> int:
+    """`aw docs cleanup [--dir DIR] [--apply] [--yes]` (IPD 83pem-tug85 E-02)."""
+    from agent_workflows import doc_cleanup
+    from agent_workflows.renderers import get_renderer
+    from agent_workflows.result_types import (
+        Change,
+        CommandResult,
+        Diagnostic,
+        Evidence,
+        NextAction,
+        select_output,
+    )
+
+    ctx = context if context is not None else select_output(args)
+    apply_flag = bool(getattr(args, "apply", False))
+    yes_flag = bool(getattr(args, "yes", False))
+
+    if apply_flag and not yes_flag and (ctx.is_agent or ctx.is_json):
+        res = CommandResult(
+            command="docs cleanup",
+            status="cannot-run",
+            exit_code=2,
+            summary="Refusing to apply documentation cleanup in machine mode without --yes.",
+            next_actions=[
+                NextAction(
+                    command="aw docs cleanup --apply --yes",
+                    description="Confirm and apply mechanical documentation updates",
+                )
+            ],
+            data={"applied": False, "target": "."},
+            verified=False,
+            complete=False,
+            applied=False,
+            target=".",
+        )
+        return get_renderer(ctx).emit(res, ctx)
+
+    raw_dir = getattr(args, "dir", None)
+    repo_root = Path(raw_dir).resolve() if raw_dir else Path.cwd().resolve()
+    if not repo_root.is_dir():
+        res = CommandResult(
+            command="docs cleanup",
+            status="cannot-run",
+            exit_code=2,
+            summary="Target repository directory does not exist.",
+            next_actions=[
+                NextAction(
+                    command="aw docs cleanup --dir <repo>",
+                    description="Pass an existing repository directory",
+                )
+            ],
+            data={"applied": False},
+            verified=False,
+            complete=False,
+            applied=False,
+        )
+        return get_renderer(ctx).emit(res, ctx)
+
+    report = (
+        doc_cleanup.apply_doc_cleanup(repo_root)
+        if apply_flag
+        else doc_cleanup.plan_doc_cleanup(repo_root)
+    )
+
+    changes: List[Change] = []
+    if apply_flag and report.applied:
+        changed_set = set(report.changed_files)
+        for fp in report.file_plans:
+            if fp.path in changed_set:
+                changes.append(
+                    Change(
+                        path=fp.path,
+                        kind="modify",
+                        detail=f"{len(fp.mechanical_changes)} mechanical update(s)",
+                        applied=True,
+                    )
+                )
+    elif not apply_flag:
+        for fp in report.file_plans:
+            if fp.will_modify:
+                changes.append(
+                    Change(
+                        path=fp.path,
+                        kind="modify",
+                        detail=f"{len(fp.mechanical_changes)} mechanical update(s)",
+                        applied=False,
+                    )
+                )
+
+    diagnostics: List[Diagnostic] = []
+    if report.blocked_reason is not None:
+        for dp in report.dirty_paths:
+            diagnostics.append(
+                Diagnostic(
+                    location=dp,
+                    rule="docs.cleanup-dirty-target",
+                    detail=report.blocked_reason,
+                    severity="error",
+                    fix="Track and commit or stash changes before re-running aw docs cleanup --apply --yes",
+                )
+            )
+    for item in report.stock_outdated:
+        diagnostics.append(
+            Diagnostic(
+                location=item.path,
+                rule="doctor.doc-stock-outdated",
+                detail=f"unmodified retired stock README ({item.template_reference})",
+                severity="info",
+                fix="Run `aw install` to upgrade unmodified retired stock READMEs with backup",
+            )
+        )
+    for amb in report.ambiguous_items:
+        diagnostics.append(
+            Diagnostic(
+                location=amb.path,
+                rule=f"docs.cleanup-ambiguous-{amb.kind}",
+                detail=f"line {amb.line}: {amb.reason}",
+                severity="warning",
+                fix=(
+                    f"Review against template {amb.template_reference} and resolve via "
+                    "/aw-setup-repo docs"
+                ),
+            )
+        )
+
+    evidence: List[Evidence] = [
+        Evidence(key="checked_files", value=report.checked_files, status="verified"),
+        Evidence(
+            key="dangling_before", value=report.dangling_before, status="verified"
+        ),
+        Evidence(
+            key="dangling_after",
+            value=report.dangling_after,
+            status="pass" if report.dangling_after == 0 else "fail",
+        ),
+        Evidence(
+            key="stock_outdated",
+            value=len(report.stock_outdated),
+            status="verified",
+        ),
+        Evidence(
+            key="ambiguous_items",
+            value=len(report.ambiguous_items),
+            status="pass" if not report.ambiguous_items else "fail",
+        ),
+    ]
+
+    next_actions: List[NextAction] = []
+    if not apply_flag:
+        has_drift = report.has_drift
+        exit_code = 1 if has_drift else 0
+        status = "preview"
+        verified = True
+        complete = True
+        applied_val = False
+        next_actions.append(
+            NextAction(
+                command="aw docs cleanup --apply --yes",
+                description=(
+                    "Apply safe mechanical documentation updates (leaves edits in working tree)"
+                    if report.planned_files
+                    else "No mechanical updates planned"
+                ),
+            )
+        )
+        if report.stock_outdated:
+            next_actions.append(
+                NextAction(
+                    command="aw install",
+                    description="Upgrade unmodified retired stock READMEs with backup",
+                )
+            )
+        if not has_drift:
+            summary = (
+                f"Preview: checked {report.checked_files} installed README(s); "
+                "no documentation drift found."
+            )
+        else:
+            summary = (
+                f"Preview: {len(report.planned_files)} file(s) with "
+                f"{len(report.mechanical_changes)} mechanical update(s), "
+                f"{len(report.stock_outdated)} stock-outdated, "
+                f"{len(report.ambiguous_items)} ambiguous item(s), "
+                f"{report.dangling_before} dangling reference(s)."
+            )
+    elif report.blocked_reason is not None:
+        exit_code = 1
+        status = "fail"
+        verified = False
+        complete = False
+        applied_val = False
+        summary = report.blocked_reason
+        next_actions.append(
+            NextAction(
+                command="git status",
+                description="Commit or clean dirty/untracked targets before re-running aw docs cleanup --apply --yes",
+            )
+        )
+    else:
+        has_unresolved = bool(report.ambiguous_items) or report.dangling_after > 0
+        exit_code = 1 if has_unresolved else 0
+        status = "findings" if has_unresolved else "clean"
+        verified = True
+        complete = True
+        applied_val = True
+        if report.changed_files:
+            next_actions.append(
+                NextAction(
+                    command="git diff",
+                    description="Review mechanical documentation updates in the working tree",
+                )
+            )
+        if report.ambiguous_items:
+            next_actions.append(
+                NextAction(
+                    command="/aw-setup-repo docs",
+                    description="Resolve ambiguous links and custom-mixed sections interactively",
+                )
+            )
+        if report.stock_outdated:
+            next_actions.append(
+                NextAction(
+                    command="aw install",
+                    description="Upgrade unmodified retired stock READMEs with backup",
+                )
+            )
+        summary = (
+            f"Applied: updated {len(report.changed_files)} file(s) "
+            f"({len(report.mechanical_changes)} mechanical update(s)); "
+            f"dangling references {report.dangling_before} -> {report.dangling_after}; "
+            f"{len(report.ambiguous_items)} ambiguous item(s) remaining."
+        )
+
+    payload_data: Dict[str, Any] = {
+        **report.to_dict(),
+        "checked": report.checked_files,
+        "target": ".",
+    }
+    res = CommandResult(
+        command="docs cleanup",
+        status=status,
+        exit_code=exit_code,
+        summary=summary,
+        diagnostics=diagnostics,
+        changes=changes,
+        evidence=evidence,
+        next_actions=next_actions,
+        data=payload_data,
+        verified=verified,
+        complete=complete,
+        applied=applied_val,
+        target=".",
+        repo_root=repo_root,
+    )
+    return get_renderer(ctx).emit(res, ctx)
+
+
 def _show_family_help(
     parser: argparse.ArgumentParser,
     cmd_name: str,
@@ -33206,6 +33536,11 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
 
             return _reviews.run_record(args)
         return _show_family_help(parser, "meta", "aw meta --help", term, context)
+    if args.command == "docs":
+        docs_cmd = getattr(args, "docs_command", None)
+        if docs_cmd == "cleanup":
+            return _run_docs_cleanup(args, term, context=context)
+        return _show_family_help(parser, "docs", "aw docs cleanup", term, context)
     if args.command == "oq":
         oq_cmd = getattr(args, "oq_command", None)
         if oq_cmd == "add":

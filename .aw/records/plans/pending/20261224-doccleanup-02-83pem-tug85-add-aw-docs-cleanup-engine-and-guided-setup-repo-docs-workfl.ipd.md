@@ -34,32 +34,32 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Deterministic doc-cleanup engine and CLI command surface
 
-- [ ] E-01 Implement the deterministic, idempotent documentation cleanup engine in `agent_workflows/doc_cleanup.py`.
+- [x] E-01 Implement the deterministic, idempotent documentation cleanup engine in `agent_workflows/doc_cleanup.py`.
   - Depends on: none
   - Expected outcome: Create `agent_workflows/doc_cleanup.py` consuming `agent_workflows/engine.py::iter_scaffold_readme_specs` (proposed) and `agent_workflows/doctor.py::probe_installed_doc_parity` (proposed) from prerequisite `95yaz-jec51` alongside `agent_workflows/doctor.py::probe_installed_doc_references` (single source of truth; zero duplicated hash tables). Define typed dataclasses (`MechanicalChange`, `AmbiguousItem`, `FileCleanupPlan`, `DocCleanupReport`) using portable repo-relative or records-relative POSIX paths (never raw absolute host paths) and functions `plan_doc_cleanup(repo_root: Path, *, source_root: Optional[Path] = None) -> DocCleanupReport` (strictly read-only preview) and `apply_doc_cleanup(repo_root: Path, *, source_root: Optional[Path] = None) -> DocCleanupReport` (guarded apply). Implement four contracts:
     (a) **Stock-outdated separation**: unmodified retired stock READMEs (`classification == "known-stale"`) are listed in `stock_outdated` with recommended action `aw install` and are not silently overwritten by `doc_cleanup`.
     (b) **Safe mechanical edits on `user-owned` drifted files**: resolve `.aw/records/` paths through `agent_workflows/project_context.py::resolve_project_context` and `agent_workflows/project_context.py::project_records_dir` while keeping `.aw/inbox/README.md` under `repo_root` (matching `95yaz-jec51`). Outside fenced code blocks (reusing `agent_workflows/doctor.py::_fence_step`), rewrite unambiguous legacy inline-code path spans (`.agents/workflows/...` to `.aw/system/workflows/...`, `.agents/plans/...` to `.aw/records/plans/...`, `.agents/docs/research/...` to `.aw/records/research/...`, `.agents/docs/specs/...` to `.aw/records/specs/...`, `.agents/docs/walkthroughs/...` to `.aw/records/walkthroughs/...`, `.agents/docs/prompts/...` and `.aw/records/docs/prompts/...` to `.aw/records/prompt-library/...`, `.agents/prompts/...` to `.aw/records/prompts/...`, `.agents/comms/...` to `.aw/records/comms/...`, `.agents/inbox/...` to `.aw/inbox/...`, other `.aw/records/docs/<tree>/...` to `.aw/records/<tree>/...`, and `.agents/README.md` to `.aw/records/README.md`) only when the mapped destination exists in the repository; never rewrite live `.agents/skills/` paths or fenced blocks. Reconcile standalone retired stock boilerplate blocks (skipping any stripped line already present verbatim in `spec.expected_bytes` and matching only affirmative/un-negated legacy claims matching `95yaz-jec51`'s `probe_installed_doc_parity` rules: retired `INDEX.md`/`INDEX.json`/`STATUS.md` notices, retired `.aw/records/docs/` directory listings, legacy `YYYYMMDD-HHMM-NN-` naming boilerplate, or `## Workflow history` boilerplate carrying no custom user prose) against the canonical current template text decoded from `spec.expected_bytes` (so inline-generated `comms/README.md` with `template_name == ""` works without opening a file under `.aw/system/workflows/templates/`). Preserve every custom heading, paragraph, bullet, and repository-specific project note verbatim, and leave healthy customized copies of current templates untouched.
     (c) **Ambiguous items preserved untouched**: record any dangling link with no unique live target and any customized section mixing stale boilerplate with repository-specific prose as an `AmbiguousItem` (`path`, `line`, `kind`, `excerpt`, `reason`, `template_reference` using `spec.template_name` or `"inline:comms/README.md"` for inline specs) without altering that text.
     (d) **Git-tracked diff review safety and idempotency**: before writing any file, `apply_doc_cleanup` resolves each scheduled target file's owning git repository root (supporting `repo_root` and companion git repositories) via `agent_workflows/engine.py::git_available` and checks `git --no-optional-locks status --porcelain -- <target_rel_paths>` inside that owning git root. If any scheduled target lies outside a git work tree, is untracked (`??`), or has uncommitted modifications (any non-empty porcelain status line), fail closed without modifying any file and report the blocking reason and portable relative `dirty_paths`. When all targets are tracked and clean, write only mechanically updated files, leave edits in the working tree for `git diff` review (never commit or push), re-run `agent_workflows/doctor.py::probe_installed_doc_references` to record `dangling_before` and `dangling_after`, and produce zero file changes on a second invocation (idempotent).
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Wire the `aw docs` CLI family root and `aw docs cleanup` leaf in `agent_workflows/cli.py`, `agent_workflows/command_surface.py`, and `tests/conformance_matrix.py`.
+- [x] E-02 Wire the `aw docs` CLI family root and `aw docs cleanup` leaf in `agent_workflows/cli.py`, `agent_workflows/command_surface.py`, and `tests/conformance_matrix.py`.
   - Depends on: E-01
   - Expected outcome: Register the `docs` parser family and `docs cleanup` leaf subcommand in `agent_workflows/cli.py` with `_DESCRIPTIONS` entries for `"docs"` and `"docs cleanup"`, supporting `--dir`, `--apply` (default is read-only preview), `--yes` (required when `--apply` runs under `--agent` or `--json`; missing `--yes` refuses at exit `2` with no files modified), `--agent`, `--json`, `--verbose`, and `--no-color`. Route bare `aw docs` through `agent_workflows/cli.py::_show_family_help` (pointing `next_cmd` to `"aw docs cleanup"`) so bare `aw docs --agent` emits a schema-valid `aw.agent/v1` `cannot-run` error record at exit `2` (satisfying `tests/test_family_root_agent_conformance.py`). Have `aw docs cleanup` emit a typed `CommandResult` through `agent_workflows/renderers.py::get_renderer` with human, `--json`, and `--agent` fact parity and zero raw absolute host/project paths in stdout (satisfying `tests/test_agent_surface_conformance.py` F-08): when previewing (`--apply` absent), emit `applied=False` and include `"--apply"` in `next` (satisfying Section 11.3 in `tests/test_agent_surface_conformance.py`); when applying, emit `complete=True` on completion; exit `0` when clean or applied with zero unresolved errors/ambiguous items, exit `1` when preview reports drift or apply refuses dirty/untracked files or ambiguous items remain, and exit `2` on usage or confirmation refusal. Declare only the leaf `docs cleanup` (`command_class="mutation"`, `human_recipe="preview"`, `agent_record_kind="result"`, `mutation_gate="dry_run_default"`, `legacy_flags=("--json",)`, `exit_contract=(0, 1, 2)`) in `agent_workflows/command_surface.py::COMMAND_INVENTORY` (never declare family roots in `COMMAND_INVENTORY`, which declares leaves only and is gated by `tests/test_conformance_matrix_structure.py` and `tests/test_command_surface_declarations.py`). Add `docs cleanup` to `tests/conformance_matrix.py::RUNNABLE_ARGV` if required so every CLI conformance test passes without exemptions. Use zero em or en dashes in CLI help or output text.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Guided `/aw-setup-repo docs` workflow and end-to-end verification
 
-- [ ] E-03 Extend `.aw/system/workflows/setup-repo/setup-repo.md` and `.aw/system/workflows/setup-repo/README.md` with installed documentation parity checks and guided cleanup.
+- [x] E-03 Extend `.aw/system/workflows/setup-repo/setup-repo.md` and `.aw/system/workflows/setup-repo/README.md` with installed documentation parity checks and guided cleanup.
   - Depends on: E-02
   - Expected outcome: Update `.aw/system/workflows/setup-repo/setup-repo.md`:
     (a) Document targeted mode `/aw-setup-repo docs` (accepting `docs` via `$ARGUMENTS` already forwarded by `.opencode/commands/aw-setup-repo.md` and `.claude/commands/aw-setup-repo.md`) so operators pointed here by `aw doctor` can jump straight to installed doc parity discovery and Step 1c cleanup without walking unrelated setup steps. State explicitly that targeted `/aw-setup-repo docs` does NOT remove `.aw/setup-repo-needed.md` (which clears only after a full setup-repo pass).
     (b) Extend `## Step 0: Discover the repo` to run `aw doctor --json` and `aw docs cleanup --json` and classify installed documentation parity as `conformant`, `outdated` (unmodified retired stock READMEs upgradable via `aw install`), or `partial` (customized READMEs with stale links or legacy boilerplate).
     (c) Add `### 1c. Installed documentation parity cleanup` specifying the exact guided workflow: separate `known-stale` files (direct to `aw install`) from customized drifted files; verify a tracked, clean git working tree for target files before editing; preview mechanical edits via `aw docs cleanup --json` and ask the maintainer via `../askme/askme.md` before running `aw docs cleanup --apply --yes`; inspect every reported `ambiguous` link or custom-mixed section against the live repository and current templates and ask the maintainer one decision at a time via `../askme/askme.md` before editing while preserving all repository-specific project notes; verify `aw doctor --json` reports zero `doctor.dangling-doc-reference` findings after cleanup; and leave edits in the working tree to present `git diff` for maintainer review (stage only if the maintainer asks; never auto-commit unless asked; never push).
     Update `.aw/system/workflows/setup-repo/README.md` to summarize installed documentation parity cleanup and `/aw-setup-repo docs`. Proofread both files per `.aw/system/workflows/technical-writing/technical-writing.md` with zero em or en dashes.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add core-marked behavioral tests in `tests/test_doc_cleanup.py`.
+- [x] E-04 Add core-marked behavioral tests in `tests/test_doc_cleanup.py`.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: Create `tests/test_doc_cleanup.py` with `pytestmark = pytest.mark.core` testing real git-initialized `aw`-installed repository fixtures end-to-end:
     (a) Fixture containing customized `.aw/records/*/README.md` files with stale `.agents/` links (including `.agents/docs/prompts/` and `.aw/records/docs/prompts/` mapping to `.aw/records/prompt-library/`), retired stock boilerplate (`INDEX.md` / `.aw/records/docs/` / `YYYYMMDD-HHMM-NN-`), and repository-specific project notes: `aw doctor --json` classifies the drift (`doctor.doc-customized-drift` and `doctor.dangling-doc-reference`) and points to cleanup; `aw docs cleanup --json` previews planned edits without modifying disk;
@@ -68,9 +68,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     (d) Ambiguous broken links (pointing to nonexistent paths with no live target) and custom-mixed paragraphs are emitted in `ambiguous_items` and left untouched on disk; healthy customized copies of current templates (including `plans/README.md`, `research/README.md`, and inline-generated `comms/README.md`) produce zero mechanical changes and zero ambiguous items;
     (e) Unmodified retired stock READMEs are classified as `stock_outdated` pointing to `aw install`, and `aw install` leaves customized READMEs untouched;
     (f) Safety gates: `aw docs cleanup --apply --yes` refuses (exit `1`, zero files modified) when a target file has uncommitted local edits or is untracked/non-git, and `aw docs cleanup --apply --agent` without `--yes` refuses at exit `2` without modifying files.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Discharge prerequisite carrier and run full combined-HEAD verification for Set `doccleanup`.
+- [x] E-05 Discharge prerequisite carrier and run full combined-HEAD verification for Set `doccleanup`.
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: Replace `- Carrier: 95yaz-jec51` below with `- Carrier-Evidence:` pointing to the executed path of `95yaz-jec51` once `95yaz-jec51` is in `executed/`, and run with zero failures on combined HEAD:
     (a) `python3 -m pytest -o addopts="" tests/test_doctor_doc_parity.py tests/test_doc_cleanup.py tests/test_command_surface_declarations.py tests/test_conformance_matrix_structure.py tests/test_family_root_agent_conformance.py tests/test_agent_surface_conformance.py`;
@@ -78,7 +78,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     (c) `python3 -m mypy agent_workflows`;
     (d) `aw check --agent`;
     (e) `aw check citations`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -109,7 +109,6 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ## Deferred / out of scope (with reason)
 
 - Single-source scaffold README retired-hash helper in `agent_workflows/engine.py`, `check_engine.py` rule registrations, and `aw doctor` parity drift probe: performed by prerequisite sibling child plan `95yaz-jec51`.
-  - Carrier: 95yaz-jec51
   - Carrier-Evidence: .aw/records/plans/executed/20261224-doccleanup-01-95yaz-jec51-classify-installed-doc-parity-drift-in-engine-and-aw-doctor.ipd.md
 - Adding a separate standalone `/aw-cleanup-docs` workflow entry to `.aw/system/workflows/index.md` and host command shims: backlog item `39voj-gaj99` Requirement 2 explicitly authorizes an opt-in mode of `/aw-setup-repo`, and `/aw-setup-repo docs` already forwards arguments through existing shims without adding command/skill bloat.
   - Carrier-Declined: backlog 39voj-gaj99 Requirement 2 delegates the surface choice and authorizes an opt-in mode of /aw-setup-repo.
@@ -141,30 +140,30 @@ No open questions. Backlog item `39voj-gaj99` specifies all cleanup, safety, ide
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_doc_cleanup.py` output confirming `plan_doc_cleanup` and `apply_doc_cleanup` in `agent_workflows/doc_cleanup.py` separate `stock_outdated`, safe mechanical updates, and `ambiguous_items`, preserve repository-specific project notes verbatim, leave ambiguous items untouched, refuse dirty target files, produce zero changes on a second run, and report `dangling_after == 0` after cleaning mechanical drift.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" tests/test_doc_cleanup.py` -> exit 0: `tests/test_doc_cleanup.py .... [100%]`, `0 unlisted slow tests`, `4 passed in 3.47s`. Verified `plan_doc_cleanup` and `apply_doc_cleanup` in `agent_workflows/doc_cleanup.py` separate `stock_outdated` (pointing to `aw install`), safe mechanical legacy-link rewrites and standalone boilerplate reconciliation, and `ambiguous_items`, preserve custom project notes, `.agents/skills/`, and fenced blocks verbatim, refuse dirty/untracked/non-git targets with zero writes, report `dangling_after == 0` after cleaning mechanical drift, and produce `changed_files == []` with identical bytes on a second run.
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_command_surface_declarations.py tests/test_conformance_matrix_structure.py tests/test_family_root_agent_conformance.py tests/test_agent_surface_conformance.py tests/test_doc_cleanup.py` output confirming `aw docs` and `aw docs cleanup` pass all command-surface, family-root, and agent-schema conformance gates, preview by default, enforce `--yes` under `--agent`/`--json` when `--apply` is passed, and contain zero em or en dashes in CLI text.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" tests/test_command_surface_declarations.py tests/test_conformance_matrix_structure.py tests/test_family_root_agent_conformance.py tests/test_agent_surface_conformance.py tests/test_doc_cleanup.py` -> exit 0: `207 passed, 1 skipped in 35.04s`, `0 unlisted slow tests`. Also ran `tests/test_shared_flag_honored.py tests/test_fields_flag_reach.py -k "docs"` (2 passed in 2.13s) and `tests/test_cli_dest_shadowing.py` (3 passed). Verified bare `aw docs --agent` emits schema-valid `cannot-run` at exit 2 pointing to `aw docs cleanup`, `docs cleanup` previews with `applied=False` and `--apply` in `next`, refuses `--apply` without `--yes` under `--agent`/`--json` at exit 2, passes leaf-only `COMMAND_INVENTORY` without exemptions, and emits zero em/en dashes or raw host paths.
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted diff of `.aw/system/workflows/setup-repo/setup-repo.md` and `.aw/system/workflows/setup-repo/README.md` confirming Step 0 parity discovery, targeted `/aw-setup-repo docs` mode, Step 1c guided cleanup with `aw install` vs `aw docs cleanup` separation, `/aw-askme` resolution for ambiguous sections, git-tracked diff review, and `aw doctor --json` zero-dangling verification, with zero em or en dashes.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Inspected `git diff --stat -- .aw/system/workflows/setup-repo/setup-repo.md .aw/system/workflows/setup-repo/README.md`: `2 files changed, 98 insertions(+), 6 deletions(-)` with `em_dashes_in_diff: 0 en_dashes_in_diff: 0`. Verified `.aw/system/workflows/setup-repo/setup-repo.md` adds `Targeted mode (/aw-setup-repo docs)` preserving `.aw/setup-repo-needed.md` (and clarifies Finish reminder clearing), Step 0 item 6 (`aw doctor --json` + `aw docs cleanup --json` classifying `conformant`/`outdated`/`partial`), and `### 1c. Installed documentation parity cleanup` (flowchart + 5-step procedure separating `known-stale`/`aw install` from customized drift, git clean check, `../askme/askme.md` confirmation before `aw docs cleanup --apply --yes`, one-at-a-time `/aw-askme` resolution for `ambiguous_items` preserving custom notes, `aw doctor --json` zero-dangling check, and `git diff` review without auto-commit/push); `.aw/system/workflows/setup-repo/README.md` summarizes installed doc parity cleanup and `/aw-setup-repo docs`.
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_doc_cleanup.py` output confirming all six test groups in `E-04` pass (parity detection + preview, mechanical cleanup preserving custom notes and reaching zero `doctor.dangling-doc-reference` findings, idempotent second run, ambiguous preservation, stock-outdated + non-destructive `aw install`, and dirty-file/confirmation refusals).
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" tests/test_doc_cleanup.py` -> exit 0: `tests/test_doc_cleanup.py .... [100%]`, `0 unlisted slow tests`, `4 passed in 3.47s` covering `test_mechanical_preview_apply_zero_dangling_and_idempotent_rerun` (groups a/b/c), `test_ambiguous_items_preserved_and_healthy_customized_templates_untouched` (group d, including inline `comms/README.md`), `test_stock_outdated_separation_and_non_destructive_aw_install` (group e), and `test_safety_gates_dirty_untracked_non_git_and_machine_confirmation` (group f).
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Pasted zero-failure outputs on combined HEAD from (a) `python3 -m pytest -o addopts="" tests/test_doctor_doc_parity.py tests/test_doc_cleanup.py tests/test_command_surface_declarations.py tests/test_conformance_matrix_structure.py tests/test_family_root_agent_conformance.py tests/test_agent_surface_conformance.py`, (b) bare `python3 -m pytest`, (c) `python3 -m mypy agent_workflows`, (d) `aw check --agent`, and (e) `aw check citations`, plus confirmation that `- Carrier: 95yaz-jec51` was discharged to `- Carrier-Evidence:`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Discharged `- Carrier: 95yaz-jec51` to `- Carrier-Evidence: .aw/records/plans/executed/20261224-doccleanup-01-95yaz-jec51-classify-installed-doc-parity-drift-in-engine-and-aw-doctor.ipd.md` and ran all five combined-HEAD gates at exit 0: (a) `python3 -m pytest -o addopts="" tests/test_doctor_doc_parity.py tests/test_doc_cleanup.py tests/test_command_surface_declarations.py tests/test_conformance_matrix_structure.py tests/test_family_root_agent_conformance.py tests/test_agent_surface_conformance.py` -> `212 passed, 1 skipped in 38.19s` (`0 unlisted slow tests`); (b) bare `python3 -m pytest` -> `3888 passed, 1 skipped, 7 warnings in 28.43s` (`0 unlisted slow tests`, within 30.00s core budget); (c) `python3 -m mypy agent_workflows` -> `Success: no issues found in 268 source files`; (d) `aw check --agent` -> `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":48,"findings_by_severity":{"error":0,"warning":0,"info":48},...}`; (e) `aw check citations` -> exit 0 (`4 unresolved citation(s) across 15 file(s) (1148 checked; advisory only)`, 0 in `83pem-tug85` or modified files). Also ran `aw sanitize --agent` -> `outcome: "clean"`, `checked: 12790`, `findings: 0`.
+  - Result: pass
 
 ## Approval and execution gate
 

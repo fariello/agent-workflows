@@ -3947,6 +3947,16 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=("--older-than", "--apply", "--json", "--agent"),
         exit_contract=(0, 1, 2),
     ),
+    CommandDeclaration(
+        command="docs cleanup",
+        command_class="mutation",
+        human_recipe="preview",
+        agent_record_kind="result",
+        mutation_gate="dry_run_default",
+        empty_error_renderer="renderer_boundary",
+        legacy_flags=("--json",),
+        exit_contract=(0, 1, 2),
+    ),
 )
 
 _DECLARATION_INDEX: Dict[str, CommandDeclaration] = {
