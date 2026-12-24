@@ -1,6 +1,6 @@
 ---
 id: 38sey-cez63
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/38sey-cez63.jsonl; use `aw show 38sey-cez63`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add blind synthesis selector template, outcome envelope, and run schema
