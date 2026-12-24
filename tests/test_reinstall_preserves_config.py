@@ -50,6 +50,44 @@ class TestProjectPolicySchemaSerialization(unittest.TestCase):
         self.assertNotIn("cutovers", d)
         self.assertNotIn("setids", d)
 
+    def test_artifact_ids_round_trip_populated_empty_none_and_malformed(self):
+        populated = parse_portable_policy(
+            {"artifact_ids": {"issuance_mode": "id10", "custom": "keep"}}
+        )
+        self.assertEqual(
+            populated.artifact_ids, {"issuance_mode": "id10", "custom": "keep"}
+        )
+        self.assertNotIn("artifact_ids", populated.unknown_fields or {})
+        d_pop = populated.to_dict()
+        self.assertEqual(
+            d_pop["artifact_ids"], {"issuance_mode": "id10", "custom": "keep"}
+        )
+        d_pop["artifact_ids"]["custom"] = "mutated"
+        self.assertEqual(
+            populated.artifact_ids, {"issuance_mode": "id10", "custom": "keep"}
+        )
+
+        empty = parse_portable_policy({"artifact_ids": {}})
+        self.assertEqual(empty.artifact_ids, {})
+        self.assertNotIn("artifact_ids", empty.unknown_fields or {})
+        d_empty = empty.to_dict()
+        self.assertIn("artifact_ids", d_empty)
+        self.assertEqual(d_empty["artifact_ids"], {})
+
+        none_val = parse_portable_policy({"artifact_ids": None})
+        self.assertIsNone(none_val.artifact_ids)
+        self.assertNotIn("artifact_ids", none_val.to_dict())
+
+        absent = parse_portable_policy({})
+        self.assertIsNone(absent.artifact_ids)
+        self.assertNotIn("artifact_ids", absent.to_dict())
+
+        for bad in ("id10", 42, ["id10"], True):
+            malformed = parse_portable_policy({"artifact_ids": bad})
+            self.assertIsNone(malformed.artifact_ids)
+            self.assertNotIn("artifact_ids", malformed.unknown_fields or {})
+            self.assertNotIn("artifact_ids", malformed.to_dict())
+
 
 class TestPersistProjectPolicyPreservation(unittest.TestCase):
     """Verify persist_project_policy preserves project.json and local.json fields."""
@@ -119,6 +157,7 @@ class TestPersistProjectPolicyPreservation(unittest.TestCase):
                 res_proj.get("non_secret_consent"),
                 {"consent_a": True, "consent_b": True},
             )
+            self.assertNotIn("artifact_ids", res_proj)
 
     def test_preserves_partial_pre_wizard_project_json(self):
         with tempfile.TemporaryDirectory() as td:
@@ -168,6 +207,7 @@ class TestPersistProjectPolicyPreservation(unittest.TestCase):
                 "schema_version": 2,
                 "cutovers": {"spec_id6": "2020-01-01"},
                 "setids": {"warn_length": 10},
+                "artifact_ids": {"issuance_mode": "id10"},
                 "run": {"retry_budget": 2},
             }
             initial_local = {
@@ -195,8 +235,91 @@ class TestPersistProjectPolicyPreservation(unittest.TestCase):
 
             self.assertIsNone(res_proj.get("run"))
             self.assertIsNone(res_proj.get("setids"))
+            self.assertIsNone(res_proj.get("artifact_ids"))
             self.assertEqual(res_local.get("human_slug"), "")
             self.assertIsNone(res_local.get("run_analytics_sharing"))
+
+    def test_persist_project_policy_stamps_id10_on_fresh_and_preserves_existing_states(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as td:
+            tpath = Path(td)
+            aw_home = tpath / "aw_home"
+            aw_home.mkdir()
+            policy = ProjectPolicy(
+                preset=Preset.PRIVATE_TARGET.value,
+                role=ProjectRole.TARGET.value,
+                aw_home=str(aw_home),
+            )
+
+            # 1. Fresh creation stamps id10
+            fresh_repo = tpath / "fresh"
+            fresh_repo.mkdir()
+            self._init_repo(fresh_repo)
+            persist_project_policy(str(fresh_repo), policy, replace_config=False)
+            fresh_proj = json.loads(
+                (fresh_repo / ".aw" / "config" / "project.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            self.assertEqual(fresh_proj.get("artifact_ids"), {"issuance_mode": "id10"})
+
+            # 2. Existing project.json with empty artifact_ids preserves {}
+            empty_repo = tpath / "empty_ai"
+            empty_repo.mkdir()
+            self._init_repo(empty_repo)
+            cfg_empty = empty_repo / ".aw" / "config"
+            cfg_empty.mkdir(parents=True)
+            (cfg_empty / "project.json").write_text(
+                json.dumps({"schema_version": 2, "artifact_ids": {}}) + "\n",
+                encoding="utf-8",
+            )
+            persist_project_policy(str(empty_repo), policy, replace_config=False)
+            res_empty = json.loads(
+                (cfg_empty / "project.json").read_text(encoding="utf-8")
+            )
+            self.assertIn("artifact_ids", res_empty)
+            self.assertEqual(res_empty["artifact_ids"], {})
+
+            # 3. Existing project.json with malformed artifact_ids does not flip to id10
+            bad_repo = tpath / "bad_ai"
+            bad_repo.mkdir()
+            self._init_repo(bad_repo)
+            cfg_bad = bad_repo / ".aw" / "config"
+            cfg_bad.mkdir(parents=True)
+            (cfg_bad / "project.json").write_text(
+                json.dumps({"schema_version": 2, "artifact_ids": "bad"}) + "\n",
+                encoding="utf-8",
+            )
+            persist_project_policy(str(bad_repo), policy, replace_config=False)
+            res_bad = json.loads((cfg_bad / "project.json").read_text(encoding="utf-8"))
+            self.assertNotIn("artifact_ids", res_bad)
+
+            # 4. Existing project.json hitting ValueError fallback preserves artifact_ids
+            fallback_repo = tpath / "fallback_ai"
+            fallback_repo.mkdir()
+            self._init_repo(fallback_repo)
+            cfg_fb = fallback_repo / ".aw" / "config"
+            cfg_fb.mkdir(parents=True)
+            (cfg_fb / "project.json").write_text(
+                json.dumps(
+                    {
+                        "schema_version": 2,
+                        "preset": "unknown-future-preset",
+                        "metadata_schema": 2,
+                        "artifact_ids": {"issuance_mode": "id6", "custom": "fallback"},
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            persist_project_policy(str(fallback_repo), policy, replace_config=False)
+            res_fb = json.loads((cfg_fb / "project.json").read_text(encoding="utf-8"))
+            self.assertEqual(res_fb.get("metadata_schema"), 2)
+            self.assertEqual(
+                res_fb.get("artifact_ids"),
+                {"issuance_mode": "id6", "custom": "fallback"},
+            )
 
     def test_preserves_local_json_keys(self):
         with tempfile.TemporaryDirectory() as td:

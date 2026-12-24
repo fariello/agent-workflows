@@ -595,6 +595,7 @@ class ProjectPolicySchema:
     # `unknown_fields`) so `config.get_setid_policy` reads a documented schema member.
     setids: Optional[Dict[str, Any]] = None
     metadata_schema: Optional[int] = None
+    artifact_ids: Optional[Dict[str, Any]] = None
     federation: Optional[Dict[str, Any]] = None
     unknown_fields: Dict[str, Any] = None  # type: ignore
 
@@ -618,6 +619,8 @@ class ProjectPolicySchema:
             res["setids"] = dict(self.setids)
         if self.metadata_schema is not None:
             res["metadata_schema"] = self.metadata_schema
+        if self.artifact_ids is not None:
+            res["artifact_ids"] = dict(self.artifact_ids)
         if self.federation is not None:
             res["federation"] = _copy_federation_policy(self.federation)
         if self.unknown_fields:
@@ -691,6 +694,7 @@ def parse_portable_policy(data: Dict[str, Any]) -> ProjectPolicySchema:
         "cutovers",
         "setids",
         "metadata_schema",
+        "artifact_ids",
         "federation",
     }
     unknown_fields = {k: v for k, v in data.items() if k not in known_keys}
@@ -701,6 +705,10 @@ def parse_portable_policy(data: Dict[str, Any]) -> ProjectPolicySchema:
     cutovers = dict(cutovers_val) if isinstance(cutovers_val, dict) else None
     setids_val = data.get("setids")
     setids = dict(setids_val) if isinstance(setids_val, dict) else None
+    artifact_ids_val = data.get("artifact_ids")
+    artifact_ids = (
+        dict(artifact_ids_val) if isinstance(artifact_ids_val, dict) else None
+    )
     metadata_schema_val = data.get("metadata_schema")
     if metadata_schema_val is not None:
         if (
@@ -768,6 +776,7 @@ def parse_portable_policy(data: Dict[str, Any]) -> ProjectPolicySchema:
         cutovers=cutovers,
         setids=setids,
         metadata_schema=metadata_schema_val,
+        artifact_ids=artifact_ids,
         federation=federation,
         unknown_fields=unknown_fields,
     )

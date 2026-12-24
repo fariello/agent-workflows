@@ -406,7 +406,8 @@ class TestE02ConfigIssuanceModeAndCutover:
             "artifact_ids": {"issuance_mode": "id10"},
         }
         parsed = project_schema.parse_portable_policy(raw)
-        assert parsed.unknown_fields["artifact_ids"] == {"issuance_mode": "id10"}
+        assert parsed.artifact_ids == {"issuance_mode": "id10"}
+        assert "artifact_ids" not in (parsed.unknown_fields or {})
         assert parsed.to_dict()["artifact_ids"] == {"issuance_mode": "id10"}
 
         # Deliberately absent from XDG user config schema.

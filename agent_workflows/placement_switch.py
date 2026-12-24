@@ -2411,6 +2411,8 @@ def _run_transaction(
         existing_consent: Dict[str, bool] = {}
         existing_cutovers = None
         existing_setids = None
+        existing_metadata_schema: Optional[int] = None
+        existing_artifact_ids: Optional[Dict[str, Any]] = None
         existing_federation: Optional[Dict[str, Any]] = None
         existing_unknown: Dict[str, Any] = {}
 
@@ -2421,6 +2423,8 @@ def _run_transaction(
                 existing_enabled_hosts = parsed_proj.enabled_hosts
                 existing_cutovers = parsed_proj.cutovers
                 existing_setids = parsed_proj.setids
+                existing_metadata_schema = parsed_proj.metadata_schema
+                existing_artifact_ids = parsed_proj.artifact_ids
                 existing_federation = parsed_proj.federation
                 existing_unknown = dict(parsed_proj.unknown_fields or {})
                 existing_consent = dict(parsed_proj.non_secret_consent or {})
@@ -2437,6 +2441,8 @@ def _run_transaction(
                     "records_backend",
                     "cutovers",
                     "setids",
+                    "metadata_schema",
+                    "artifact_ids",
                     "federation",
                 }
                 existing_role = raw_proj.get("role")
@@ -2445,6 +2451,15 @@ def _run_transaction(
                     existing_cutovers = dict(raw_proj["cutovers"])
                 if isinstance(raw_proj.get("setids"), dict):
                     existing_setids = dict(raw_proj["setids"])
+                raw_meta_schema = raw_proj.get("metadata_schema")
+                if (
+                    isinstance(raw_meta_schema, int)
+                    and not isinstance(raw_meta_schema, bool)
+                    and raw_meta_schema >= 1
+                ):
+                    existing_metadata_schema = raw_meta_schema
+                if isinstance(raw_proj.get("artifact_ids"), dict):
+                    existing_artifact_ids = dict(raw_proj["artifact_ids"])
                 if isinstance(raw_proj.get("federation"), dict):
                     existing_federation = dict(raw_proj["federation"])
                 if isinstance(raw_proj.get("non_secret_consent"), dict):
@@ -2481,6 +2496,8 @@ def _run_transaction(
             records_backend=new_records_backend,
             cutovers=existing_cutovers,
             setids=existing_setids,
+            metadata_schema=existing_metadata_schema,
+            artifact_ids=existing_artifact_ids,
             federation=existing_federation,
             unknown_fields=existing_unknown if existing_unknown else None,
         )

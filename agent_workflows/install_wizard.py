@@ -1439,6 +1439,7 @@ def persist_project_policy(
 
     proj_json = Path(ctx.physical_classes["config_project"])
     local_json = Path(ctx.physical_classes["config_local"])
+    proj_existed = proj_json.is_file()
 
     config_dir = proj_json.parent
     config_dir.mkdir(parents=True, exist_ok=True)
@@ -1449,11 +1450,12 @@ def persist_project_policy(
     existing_cutovers: Optional[Dict[str, str]] = None
     existing_setids: Optional[Dict[str, Any]] = None
     existing_metadata_schema: Optional[int] = None
+    existing_artifact_ids: Optional[Dict[str, Any]] = None
     existing_federation: Optional[Dict[str, Any]] = None
     existing_unknown: Dict[str, Any] = {}
     existing_consent: Dict[str, bool] = {}
 
-    if not replace_config and proj_json.exists():
+    if not replace_config and proj_existed:
         try:
             with open(proj_json, "r", encoding="utf-8") as f:
                 raw_proj = json.load(f)
@@ -1463,6 +1465,7 @@ def persist_project_policy(
                     existing_cutovers = parsed_proj.cutovers
                     existing_setids = parsed_proj.setids
                     existing_metadata_schema = parsed_proj.metadata_schema
+                    existing_artifact_ids = parsed_proj.artifact_ids
                     existing_federation = parsed_proj.federation
                     existing_unknown = dict(parsed_proj.unknown_fields or {})
                     existing_consent = dict(parsed_proj.non_secret_consent or {})
@@ -1480,6 +1483,7 @@ def persist_project_policy(
                         "cutovers",
                         "setids",
                         "metadata_schema",
+                        "artifact_ids",
                         "federation",
                     }
                     if isinstance(raw_proj.get("cutovers"), dict):
@@ -1493,6 +1497,8 @@ def persist_project_policy(
                         and raw_meta_schema >= 1
                     ):
                         existing_metadata_schema = raw_meta_schema
+                    if isinstance(raw_proj.get("artifact_ids"), dict):
+                        existing_artifact_ids = dict(raw_proj["artifact_ids"])
                     if isinstance(raw_proj.get("federation"), dict):
                         existing_federation = dict(raw_proj["federation"])
                     if isinstance(raw_proj.get("non_secret_consent"), dict):
@@ -1517,6 +1523,36 @@ def persist_project_policy(
     else:
         final_federation = existing_federation
 
+    from agent_workflows import config as _config
+    from agent_workflows.migrations import chain as _mig_chain
+
+    cutovers_seed: Dict[str, Any] = {}
+    if existing_cutovers is not None:
+        cutovers_seed[_config.CUTOVERS_KEY] = dict(existing_cutovers)
+    if existing_unknown:
+        cutovers_seed.update(existing_unknown)
+    cutovers_planned, _ = _config.plan_cutovers_update(
+        repo_path, cutovers_seed, aw_home=policy.aw_home
+    )
+    planned_cutovers_raw = cutovers_planned.get(_config.CUTOVERS_KEY)
+    final_cutovers: Optional[Dict[str, str]] = (
+        {k: str(v) for k, v in planned_cutovers_raw.items()}
+        if isinstance(planned_cutovers_raw, dict)
+        else existing_cutovers
+    )
+
+    final_artifact_ids: Optional[Dict[str, Any]]
+    if proj_existed:
+        final_artifact_ids = existing_artifact_ids
+    elif not _mig_chain.repo_has_legacy_records(
+        repo_path, records_root=Path(ctx.physical_classes["records"])
+    ):
+        final_artifact_ids = {
+            "issuance_mode": _config.ARTIFACT_ID_ISSUANCE_MODE_INSTALL_DEFAULT
+        }
+    else:
+        final_artifact_ids = None
+
     proj_schema = ProjectPolicySchema(
         schema_version=2,
         preset=policy.preset,
@@ -1527,9 +1563,10 @@ def persist_project_policy(
         non_secret_consent=merged_consent,
         delivery_mode=policy.delivery_mode,
         records_backend=policy.records_backend,
-        cutovers=existing_cutovers,
+        cutovers=final_cutovers,
         setids=existing_setids,
         metadata_schema=existing_metadata_schema,
+        artifact_ids=final_artifact_ids,
         federation=final_federation,
         unknown_fields=existing_unknown if existing_unknown else None,
     )
@@ -1646,8 +1683,6 @@ def persist_project_policy(
     os.replace(tmp_local, local_json)
 
     # 3. Synchronize cutover dates into project.json
-    from agent_workflows import config as _config
-
     _config.sync_cutovers_on_install(repo_path, aw_home=policy.aw_home)
 
     p_repo = Path(repo_path).resolve()
