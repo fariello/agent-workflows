@@ -1,6 +1,6 @@
 ---
 id: 99qoz-soc17
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/99qoz-soc17.jsonl; use `aw show 99qoz-soc17`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Build fresh-agent live walk-test runner and record live control trials
