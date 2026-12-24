@@ -17,22 +17,22 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Rewrite legacy workflow path prefixes in installer byte derivation
 
-- [ ] E-01 Add a proposed `_rewrite_index_paths` helper in `agent_workflows/engine.py` and thread `target_layout` through `agent_workflows/engine.py::_member_source_bytes`, `agent_workflows/engine.py::install_all`, `agent_workflows/engine.py::show_install_diffs`, `agent_workflows/engine.py::_install_into_repo_impl`, and `agent_workflows/engine.py::run` so legacy-layout installs and diff previews rewrite `.aw/system/workflows/` prefixes in `index.md` to `.agents/workflows/` while preserving version stamping and canonical `aw`-layout output.
+- [x] E-01 Add a proposed `_rewrite_index_paths` helper in `agent_workflows/engine.py` and thread `target_layout` through `agent_workflows/engine.py::_member_source_bytes`, `agent_workflows/engine.py::install_all`, `agent_workflows/engine.py::show_install_diffs`, `agent_workflows/engine.py::_install_into_repo_impl`, and `agent_workflows/engine.py::run` so legacy-layout installs and diff previews rewrite `.aw/system/workflows/` prefixes in `index.md` to `.agents/workflows/` while preserving version stamping and canonical `aw`-layout output.
   - Depends on: none
   - Expected outcome: Calling `agent_workflows/engine.py::_member_source_bytes` for `source_relative == "index.md"` with `target_layout="legacy"` applies `agent_workflows/engine.py::_stamp_index_version` and then replaces every `agent_workflows/engine.py::AW_SYSTEM_WORKFLOWS_DIR` prefix (`.aw/system/workflows/`) with `agent_workflows/engine.py::WORKFLOWS_DIR` (`.agents/workflows/`). Both `agent_workflows/engine.py::install_all` and `agent_workflows/engine.py::show_install_diffs` pass the active `target_layout` (defaulting per member when omitted by direct callers), and `agent_workflows/engine.py::parse_manifest` parses the installed legacy `.agents/workflows/index.md` cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Behavioral regression tests and offline walk-test enforcement
 
-- [ ] E-02 Add a `LegacyIndexPathRewriteTests` behavioral test class in `tests/test_installer.py` verifying legacy-layout `index.md` path rewriting, resolved version stamping, `agent_workflows/engine.py::parse_manifest` round-trip resolution, `aw install --diff` preview parity, re-install idempotency, non-UTF-8 safety, and unchanged `aw`-layout installs.
+- [x] E-02 Add a `LegacyIndexPathRewriteTests` behavioral test class in `tests/test_installer.py` verifying legacy-layout `index.md` path rewriting, resolved version stamping, `agent_workflows/engine.py::parse_manifest` round-trip resolution, `aw install --diff` preview parity, re-install idempotency, non-UTF-8 safety, and unchanged `aw`-layout installs.
   - Depends on: E-01
   - Expected outcome: `tests/test_installer.py` proves that installing into a legacy-layout repository writes zero `.aw/system/workflows/` paths in `.agents/workflows/index.md`, stamps the resolved version matching `.agents/workflows/VERSION`, parses cleanly via `agent_workflows/engine.py::parse_manifest` with every body and lens file present on disk, matches `aw install --diff` before and after install, remains byte-identical on re-install, preserves non-UTF-8 bytes safely, and keeps `aw`-layout installs byte-identical to source paths.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Remove the backlog `74rox-hiv77` workaround branch in `tests/test_walktest_offline.py::test_fresh_install_live_8kib_block_resolves_all_relocated_links` so fresh installs in both `aw` and `legacy` layouts unconditionally assert `report.passed is True` and `report.missing_procedures == ()`.
+- [x] E-03 Remove the backlog `74rox-hiv77` workaround branch in `tests/test_walktest_offline.py::test_fresh_install_live_8kib_block_resolves_all_relocated_links` so fresh installs in both `aw` and `legacy` layouts unconditionally assert `report.passed is True` and `report.missing_procedures == ()`.
   - Depends on: E-01
   - Expected outcome: `tests/test_walktest_offline.py::test_fresh_install_live_8kib_block_resolves_all_relocated_links` runs `agent_workflows/walktest_scorer.py::run_offline_checks` on both `aw` and `legacy` fresh installs without filtering `missing_procedures` failures, and both parametrizations pass.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -127,20 +127,20 @@ No open questions.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: `git diff agent_workflows/engine.py` confirms `_rewrite_index_paths` is called from `agent_workflows/engine.py::_member_source_bytes` for `source_relative == "index.md"` when `target_layout == "legacy"`, and both `agent_workflows/engine.py::install_all` (called by `agent_workflows/engine.py::_install_into_repo_impl`) and `agent_workflows/engine.py::show_install_diffs` (called by `agent_workflows/engine.py::run`) pass `target_layout`. Paste the diff summary and test output confirming zero `.aw/system/workflows/` occurrences in an installed legacy `.agents/workflows/index.md`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `git diff --stat agent_workflows/engine.py`: `agent_workflows/engine.py | 68 ++++++++++++++++++++++++++++++++++++++++------- (1 file changed, 59 insertions(+), 9 deletions(-))`. `git diff agent_workflows/engine.py` confirms `_rewrite_index_paths` replaces `f"{AW_SYSTEM_WORKFLOWS_DIR}/"` with `f"{WORKFLOWS_DIR}/"` for `target_layout == "legacy"`, `_member_source_bytes(..., target_layout: str = "aw")` calls `_rewrite_index_paths(_stamp_index_version(data, read_version(source_root)), target_layout)` when `source_relative == "index.md"`, `install_all` and `show_install_diffs` accept `target_layout: Optional[str] = None` (defaulting per member prefix when omitted) and pass `target_layout=effective_layout` to `_member_source_bytes`, `_install_into_repo_impl` passes `target_layout=target_layout` to `install_all`, and `run` passes `target_layout=target_layout` to `show_install_diffs`. Targeted installer run (`LegacyIndexPathRewriteTests.test_live_legacy_install_rewrites_index_paths_and_parses_in_lockstep` and `test_tagged_source_legacy_install_stamps_resolved_version_and_rewrites_paths`) passed (`11 passed, 161 deselected in 2.99s`), confirming zero `.aw/system/workflows/` occurrences in installed `.agents/workflows/index.md`.
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Actual runner output from `python3 -m pytest -o addopts="" tests/test_installer.py -k "ResolvedIndexStampTests or LegacyIndexPathRewriteTests"` showing all tests pass, covering legacy path rewriting, version stamp parity, `agent_workflows/engine.py::parse_manifest` lockstep, `aw install --diff` preview parity, re-install idempotency, non-UTF-8 safety, and `aw`-layout preservation.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Command: `python3 -m pytest -o addopts="" tests/test_installer.py -k "ResolvedIndexStampTests or LegacyIndexPathRewriteTests"` -> Exit 0: `collected 172 items / 161 deselected / 11 selected`, `tests/test_installer.py ........... [100%]`, `11 passed, 161 deselected in 2.99s` (5 tests in `ResolvedIndexStampTests` plus 6 tests in `LegacyIndexPathRewriteTests` covering live legacy rewriting + `parse_manifest` lockstep, tagged-source version stamp + path rewriting, `--diff --no-color` before/after parity, re-install idempotency, non-UTF-8 safety, and `aw`-layout preservation). Full file run `python3 -m pytest -o addopts="-n auto --dist=worksteal" tests/test_installer.py` -> Exit 0: `172 passed in 14.04s`.
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Actual runner output from `python3 -m pytest -o addopts="" tests/test_walktest_offline.py -k "test_fresh_install_live_8kib_block_resolves_all_relocated_links"` showing both `aw` and `legacy` parametrizations pass with `report.passed is True` and `report.missing_procedures == ()`, `git diff tests/test_walktest_offline.py` confirming removal of the `74rox-hiv77` workaround branch, and actual runner output from bare `python3 -m pytest` showing the `N passed` summary line with zero failures or errors.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: (1) Command: `python3 -m pytest -o addopts="" tests/test_walktest_offline.py -k "test_fresh_install_live_8kib_block_resolves_all_relocated_links"` -> Exit 0: `collected 38 items / 36 deselected / 2 selected`, `tests/test_walktest_offline.py .. [100%]`, `2 passed, 36 deselected in 1.58s` (full file run `tests/test_walktest_offline.py`: `38 passed in 3.63s`). (2) `git diff tests/test_walktest_offline.py` confirms removal of the `if layout == "aw": ... else:` `74rox-hiv77` workaround branch (-20/+4 lines) so both `aw` and `legacy` unconditionally assert `report.passed is True` and `report.missing_procedures == ()`. (3) Bare `python3 -m pytest` (warm core run, exit 0): `3869 passed, 1 skipped, 7 warnings in 24.99s` (`0 unlisted slow tests`).
+  - Result: pass
 
 ## Approval and execution gate
 

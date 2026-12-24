@@ -392,8 +392,30 @@ def _stamp_index_version(data: bytes, resolved: str) -> bytes:
     return new.encode("utf-8")
 
 
+def _rewrite_index_paths(data: bytes, target_layout: str) -> bytes:
+    """Rewrite canonical `.aw/system/workflows/` prefixes in `index.md` for legacy installs.
+
+    Returns the original bytes unchanged for non-legacy layouts, non-UTF-8 inputs, or
+    files that contain no `.aw/system/workflows/` prefix.
+    """
+
+    if target_layout != "legacy":
+        return data
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data
+    new = text.replace(f"{AW_SYSTEM_WORKFLOWS_DIR}/", f"{WORKFLOWS_DIR}/")
+    if new == text:
+        return data
+    return new.encode("utf-8")
+
+
 def _member_source_bytes(
-    source_root: Path, source_relative: str, source_path: Path
+    source_root: Path,
+    source_relative: str,
+    source_path: Path,
+    target_layout: str = "aw",
 ) -> bytes:
     """Return the BYTES to install for a member, resolving VERSION instead of copying it.
 
@@ -421,12 +443,15 @@ def _member_source_bytes(
     stamps at the last baked value while VERSION held the resolved one, so
     `release_readiness.gate_artifact_manifest` reported a false "version stamp mismatch" in every
     repo installed from a dev checkout, and `/aw-list-workflows` read a version that misdescribed the
-    install. So both stamps are rewritten to the same resolved value; every other byte is kept.
+    install. So both stamps are rewritten to the same resolved value. For `target_layout="legacy"`
+    (IPD 16fiz-ven11), `.aw/system/workflows/` workflow path prefixes are also rewritten to
+    `.agents/workflows/`; every other byte is kept.
     """
 
     data = source_path.read_bytes()
     if source_relative == "index.md":
-        return _stamp_index_version(data, read_version(source_root))
+        stamped = _stamp_index_version(data, read_version(source_root))
+        return _rewrite_index_paths(stamped, target_layout)
     if source_relative != VERSION_FILE:
         return data
     resolved = read_version(source_root)
@@ -2834,6 +2859,7 @@ def install_all(
     body_members: list[str],
     shim_members: dict[str, str],
     use_git: bool,
+    target_layout: Optional[str] = None,
 ) -> tuple[list[str], list[str], list[str]]:
     """Install body files and generated shims. Returns (installed, skipped, conflicted)."""
 
@@ -2861,9 +2887,19 @@ def install_all(
         # member is e.g. ".aw/system/workflows/release-review/README.md" or ".agents/workflows/..."; map to source.
         source_relative = _member_to_source_relative(member)
         source_path = _member_source_path(plan.source_root, source_relative)
-        # VERSION's content is RESOLVED, not byte-copied (96gen-gem19 E-02); every other member is
-        # a verbatim copy.
-        data = _member_source_bytes(plan.source_root, source_relative, source_path)
+        effective_layout = (
+            target_layout
+            if target_layout is not None
+            else ("legacy" if member.startswith(f"{WORKFLOWS_DIR}/") else "aw")
+        )
+        # VERSION's content is RESOLVED, not byte-copied (96gen-gem19 E-02); index.md stamps the
+        # resolved version and rewrites workflow prefixes for legacy installs (16fiz-ven11 E-01).
+        data = _member_source_bytes(
+            plan.source_root,
+            source_relative,
+            source_path,
+            target_layout=effective_layout,
+        )
         # Sync the source's executable bit (tool scripts stay executable); write_file
         # applies it and re-stages even on a mode-only change.
         executable = _wants_executable(source_path.stat().st_mode)
@@ -5017,6 +5053,7 @@ def show_install_diffs(
     shim_members: dict[str, str],
     scaffold_members: dict[str, bytes] | None = None,
     policy_members: dict[str, bytes] | None = None,
+    target_layout: Optional[str] = None,
 ) -> None:
     """Generate and display a colorized unified diff of the proposed changes."""
     import difflib
@@ -5038,11 +5075,19 @@ def show_install_diffs(
     for member in body_members:
         source_relative = _member_to_source_relative(member)
         source_path = _member_source_path(plan.source_root, source_relative)
+        effective_layout = (
+            target_layout
+            if target_layout is not None
+            else ("legacy" if member.startswith(f"{WORKFLOWS_DIR}/") else "aw")
+        )
         try:
             # The SAME byte producer the install path uses, so the preview cannot advertise a
-            # VERSION the install would not actually write (96gen-gem19 E-02).
+            # VERSION or index.md path prefix the install would not actually write (96gen-gem19 E-02, 16fiz-ven11 E-01).
             proposed[member] = _member_source_bytes(
-                plan.source_root, source_relative, source_path
+                plan.source_root,
+                source_relative,
+                source_path,
+                target_layout=effective_layout,
             )
         except OSError:
             pass
@@ -9592,7 +9637,11 @@ def _install_into_repo_impl(
     migrated.extend(migrate_root_state_records(repo_root, dry_run=dry_run))
     with _batch_git_adds(plan.repo_root):
         installed, skipped, _ = install_all(
-            plan, body_members, generated_members, use_git
+            plan,
+            body_members,
+            generated_members,
+            use_git,
+            target_layout=target_layout,
         )
         pruned = prune_stale(
             plan, body_members, generated_members, use_git, target_layout=target_layout
@@ -9999,6 +10048,7 @@ def run(args: argparse.Namespace) -> int:
                 generated_members,
                 scaffold_members=scaffold_members,
                 policy_members=policy_members,
+                target_layout=target_layout,
             )
             continue
 

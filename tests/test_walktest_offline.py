@@ -2001,26 +2001,10 @@ def test_fresh_install_live_8kib_block_resolves_all_relocated_links(
         assert info["missing_destinations"] == []
         assert info["unreachable_destinations"] == []
         assert info["max_hops"] is None or info["max_hops"] <= 2
-    if layout == "aw":
-        assert (
-            report.passed is True
-        ), f"Fresh install ({layout}) failed live offline checks: {report.failures}"
-        assert report.missing_procedures == ()
-    else:
-        # Pre-existing installer defect (backlog 74rox-hiv77): legacy install copies index.md
-        # with .aw/system/workflows/ table rows; verify zero aw:block link, budget, cutoff,
-        # or rule_inventory failures.
-        non_index_failures = [
-            f
-            for f in report.failures
-            if not (
-                f.code == "missing_procedure"
-                and str(f.path or "").startswith(".aw/system/workflows/")
-            )
-        ]
-        assert (
-            non_index_failures == []
-        ), f"Fresh install (legacy) had unexpected failures: {non_index_failures}"
+    assert (
+        report.passed is True
+    ), f"Fresh install ({layout}) failed live offline checks: {report.failures}"
+    assert report.missing_procedures == ()
 
     dangles = doctor.probe_installed_doc_references(repo)
     assert dangles == [], f"Unexpected dangling doc references ({layout}): {dangles}"

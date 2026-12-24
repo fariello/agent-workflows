@@ -4142,6 +4142,238 @@ class ResolvedIndexStampTests(unittest.TestCase):
         )
 
 
+class LegacyIndexPathRewriteTests(unittest.TestCase):
+    """Regression (16fiz-ven11 / backlog 74rox-hiv77): legacy installs rewrite index.md workflow prefixes."""
+
+    BAKED = "1.2.1"
+    TAG = "v7.4.0"
+    RESOLVED = "7.4.0"
+    LEGACY_INDEX_REL = f"{INS.WORKFLOWS_DIR}/index.md"
+    AW_INDEX_REL = f"{INS.AW_SYSTEM_WORKFLOWS_DIR}/index.md"
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _make_tagged_source(self, name: str) -> Path:
+        root = self.base / name
+        system = root / ".aw" / "system"
+        bundle = system / "workflows"
+        (bundle / "plan-review").mkdir(parents=True)
+        (bundle / "assess" / "lenses").mkdir(parents=True)
+        (bundle / "templates").mkdir(parents=True)
+        index_text = (
+            "# Workflows\n\n"
+            f"<!-- WORKFLOWS-VERSION: {self.BAKED} -->\n"
+            f"Version: `{self.BAKED}` (source of truth: `.aw/system/VERSION`). Scheme: semver.\n\n"
+            "Fallback example: `.aw/system/workflows/plan-review/plan-review.md`.\n\n"
+            f"{INS.MANIFEST_BEGIN}\n"
+            "| command | body | lens | description | arg-hint |\n"
+            "|---|---|---|---|---|\n"
+            "| plan-review | .aw/system/workflows/plan-review/plan-review.md | - | Review a plan. | [plan] |\n"
+            "| assess-security | .aw/system/workflows/assess/assess.md | .aw/system/workflows/assess/lenses/security.md | Security lens. | - |\n"
+            f"{INS.MANIFEST_END}\n"
+        )
+        (bundle / "index.md").write_text(index_text, encoding="utf-8")
+        (bundle / "plan-review" / "plan-review.md").write_text(
+            "# plan-review body\n", encoding="utf-8"
+        )
+        (bundle / "assess" / "assess.md").write_text(
+            "# assess body\n", encoding="utf-8"
+        )
+        (bundle / "assess" / "lenses" / "security.md").write_text(
+            "# security lens\n", encoding="utf-8"
+        )
+        (bundle / "templates" / "shim-README.md").write_text(
+            "# shims\n", encoding="utf-8"
+        )
+        (system / "VERSION").write_text(f"{self.BAKED}\n", encoding="utf-8")
+        init_repo(root)
+        git(root, "add", "-A")
+        git(root, "commit", "-q", "-m", "source")
+        git(root, "tag", self.TAG)
+        return root
+
+    def _seed_legacy_target(self, name: str) -> Path:
+        target = init_repo(self.base / name)
+        (target / INS.WORKFLOWS_DIR).mkdir(parents=True, exist_ok=True)
+        return target
+
+    @staticmethod
+    def _extract_diff_section(stdout: str, rel: str) -> list[str]:
+        header = f"Diff: {rel}"
+        lines = stdout.splitlines()
+        for idx, line in enumerate(lines):
+            if line.strip() == header:
+                section: list[str] = []
+                for rest in lines[idx + 1 :]:
+                    if rest.startswith("Diff: "):
+                        break
+                    section.append(rest)
+                return section
+        return []
+
+    def test_live_legacy_install_rewrites_index_paths_and_parses_in_lockstep(self):
+        target = self._seed_legacy_target("live_legacy")
+        INS.install_into_repo(
+            target, SOURCE_WORKFLOWS, yes=True, no_color=True, target_layout="legacy"
+        )
+        index_text = (target / self.LEGACY_INDEX_REL).read_text(encoding="utf-8")
+        installed_version = (
+            (target / INS.WORKFLOWS_DIR / INS.VERSION_FILE)
+            .read_text(encoding="utf-8")
+            .strip()
+        )
+        self.assertNotIn(f"{INS.AW_SYSTEM_WORKFLOWS_DIR}/", index_text)
+        self.assertIn(f"{INS.WORKFLOWS_DIR}/", index_text)
+        self.assertIn(f"<!-- WORKFLOWS-VERSION: {installed_version} -->", index_text)
+        self.assertIn(f"Version: `{installed_version}`", index_text)
+
+        source_workflows = INS.parse_manifest(SOURCE_WORKFLOWS)
+        legacy_workflows = INS.parse_manifest(target / INS.WORKFLOWS_DIR)
+        self.assertEqual(
+            [(w.command, w.description, w.arg_hint) for w in legacy_workflows],
+            [(w.command, w.description, w.arg_hint) for w in source_workflows],
+        )
+        for wf in legacy_workflows:
+            self.assertTrue(
+                wf.body.startswith(f"{INS.WORKFLOWS_DIR}/"),
+                f"{wf.command} body did not use legacy prefix: {wf.body}",
+            )
+            self.assertTrue(
+                (target / wf.body).is_file(),
+                f"{wf.command} body missing on disk: {wf.body}",
+            )
+            if wf.lens:
+                self.assertTrue(
+                    wf.lens.startswith(f"{INS.WORKFLOWS_DIR}/"),
+                    f"{wf.command} lens did not use legacy prefix: {wf.lens}",
+                )
+                self.assertTrue(
+                    (target / wf.lens).is_file(),
+                    f"{wf.command} lens missing on disk: {wf.lens}",
+                )
+
+    def test_tagged_source_legacy_install_stamps_resolved_version_and_rewrites_paths(
+        self,
+    ):
+        source = self._make_tagged_source("tagged_source")
+        resolved_root = INS.resolve_source_root(source)
+        self.assertEqual(INS.read_version(resolved_root), self.RESOLVED)
+
+        target = self._seed_legacy_target("tagged_legacy_target")
+        INS.install_into_repo(
+            target, resolved_root, yes=True, no_color=True, target_layout="legacy"
+        )
+        installed_version = (
+            (target / INS.WORKFLOWS_DIR / INS.VERSION_FILE)
+            .read_text(encoding="utf-8")
+            .strip()
+        )
+        index_text = (target / self.LEGACY_INDEX_REL).read_text(encoding="utf-8")
+        self.assertEqual(installed_version, self.RESOLVED)
+        self.assertIn(f"<!-- WORKFLOWS-VERSION: {self.RESOLVED} -->", index_text)
+        self.assertIn(f"Version: `{self.RESOLVED}`", index_text)
+        self.assertNotIn(f"{INS.AW_SYSTEM_WORKFLOWS_DIR}/", index_text)
+        self.assertIn(
+            f"Fallback example: `{INS.WORKFLOWS_DIR}/plan-review/plan-review.md`.",
+            index_text,
+        )
+        workflows = INS.parse_manifest(target / INS.WORKFLOWS_DIR)
+        self.assertEqual(
+            [w.command for w in workflows], ["plan-review", "assess-security"]
+        )
+        for wf in workflows:
+            self.assertTrue(wf.body.startswith(f"{INS.WORKFLOWS_DIR}/"))
+            self.assertTrue((target / wf.body).is_file())
+            if wf.lens:
+                self.assertTrue(wf.lens.startswith(f"{INS.WORKFLOWS_DIR}/"))
+                self.assertTrue((target / wf.lens).is_file())
+
+    def test_diff_preview_matches_legacy_install_before_and_after(self):
+        target = self._seed_legacy_target("diff_legacy")
+        self.assertEqual(INS.resolve_target_layout(target), "legacy")
+
+        before = run_installer_inproc(target, "--diff", "--no-color")
+        self.assertEqual(before.returncode, 0, before.stderr)
+        self.assertFalse((target / self.LEGACY_INDEX_REL).exists())
+
+        section = self._extract_diff_section(before.stdout, self.LEGACY_INDEX_REL)
+        self.assertTrue(
+            section, f"Missing Diff: {self.LEGACY_INDEX_REL} section in diff output"
+        )
+        added_lines = [
+            line
+            for line in section
+            if line.startswith("+") and not line.startswith("+++")
+        ]
+        self.assertTrue(
+            any(f"{INS.WORKFLOWS_DIR}/" in line for line in added_lines),
+            "Expected legacy workflow path additions in index.md diff",
+        )
+        self.assertFalse(
+            any(f"{INS.AW_SYSTEM_WORKFLOWS_DIR}/" in line for line in added_lines),
+            "Unexpected canonical .aw/system/workflows/ addition in legacy index.md diff",
+        )
+
+        INS.install_into_repo(target, SOURCE_WORKFLOWS, yes=True, no_color=True)
+        after = run_installer_inproc(target, "--diff", "--no-color")
+        self.assertEqual(after.returncode, 0, after.stderr)
+        self.assertIn("No changes (everything is already current).", after.stdout)
+
+    def test_legacy_reinstall_is_idempotent(self):
+        target = self._seed_legacy_target("legacy_twice")
+        INS.install_into_repo(
+            target, SOURCE_WORKFLOWS, yes=True, no_color=True, target_layout="legacy"
+        )
+        first_bytes = (target / self.LEGACY_INDEX_REL).read_bytes()
+        result = INS.install_into_repo(
+            target, SOURCE_WORKFLOWS, yes=True, no_color=True, target_layout="legacy"
+        )
+        self.assertEqual((target / self.LEGACY_INDEX_REL).read_bytes(), first_bytes)
+        index_lines = [
+            line
+            for line in result.get("installed", [])
+            if line.startswith(f"{self.LEGACY_INDEX_REL} ")
+        ]
+        self.assertEqual(
+            index_lines, [], f"index.md reported written again: {index_lines}"
+        )
+
+    def test_rewrite_index_paths_preserves_non_utf8_bytes(self):
+        raw = b"\xff\xfe.aw/system/workflows/plan-review/plan-review.md\n"
+        self.assertEqual(INS._rewrite_index_paths(raw, "legacy"), raw)
+
+    def test_aw_layout_install_preserves_canonical_index_paths(self):
+        source = self._make_tagged_source("aw_preserve_source")
+        resolved_root = INS.resolve_source_root(source)
+        target = init_repo(self.base / "aw_preserve_target")
+        INS.install_into_repo(
+            target, resolved_root, yes=True, no_color=True, target_layout="aw"
+        )
+        index_text = (target / self.AW_INDEX_REL).read_text(encoding="utf-8")
+        self.assertIn(
+            f"{INS.AW_SYSTEM_WORKFLOWS_DIR}/plan-review/plan-review.md", index_text
+        )
+        self.assertIn(
+            f"{INS.AW_SYSTEM_WORKFLOWS_DIR}/assess/lenses/security.md", index_text
+        )
+        self.assertNotIn(f"{INS.WORKFLOWS_DIR}/", index_text)
+        restored = index_text.replace(
+            f"<!-- WORKFLOWS-VERSION: {self.RESOLVED} -->",
+            f"<!-- WORKFLOWS-VERSION: {self.BAKED} -->",
+        ).replace(f"Version: `{self.RESOLVED}`", f"Version: `{self.BAKED}`")
+        self.assertEqual(
+            restored,
+            (source / ".aw" / "system" / "workflows" / "index.md").read_text(
+                encoding="utf-8"
+            ),
+        )
+
+
 class TargetLayoutResolutionTests(unittest.TestCase):
     """Order 15 (awphysical-15-62geh-jev19): which layout a target repo gets, and what install then writes.
 
