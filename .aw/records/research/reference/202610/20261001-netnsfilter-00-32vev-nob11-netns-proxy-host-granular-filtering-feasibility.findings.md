@@ -1,6 +1,6 @@
 ---
 id: 32vev-nob11
-status: todo
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/32vev-nob11.jsonl; use `aw show 32vev-nob11`; agents read .aw/AGENT_QUICKSTART.md -->
 # Host-granular egress filtering via netns plus filtering proxy: measured feasibility

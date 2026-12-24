@@ -1,6 +1,6 @@
 ---
 id: 35kob-bed16
-status: todo
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/35kob-bed16.jsonl; use `aw show 35kob-bed16`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- aw-adopt: provenance -->

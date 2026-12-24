@@ -1,6 +1,6 @@
 ---
 id: 36ban-dew44
-status: active
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/36ban-dew44.jsonl; use `aw show 36ban-dew44`; agents read .aw/AGENT_QUICKSTART.md -->
 

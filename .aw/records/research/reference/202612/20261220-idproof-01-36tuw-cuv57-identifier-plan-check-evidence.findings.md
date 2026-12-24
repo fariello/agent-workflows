@@ -1,6 +1,6 @@
 ---
 id: 36tuw-cuv57
-status: active
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/36tuw-cuv57.jsonl; use `aw show 36tuw-cuv57`; agents read .aw/AGENT_QUICKSTART.md -->
 

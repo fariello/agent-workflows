@@ -1,6 +1,6 @@
 ---
 id: 23fes-bax74
-status: active
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/23fes-bax74.jsonl; use `aw show 23fes-bax74`; agents read .aw/AGENT_QUICKSTART.md -->
 # Experiment: does the rewritten communication rule, or a separate rewrite pass, make agents' failure explanations easier to understand?

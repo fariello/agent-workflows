@@ -1,6 +1,6 @@
 ---
 id: 58hat-hup19
-status: active
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/58hat-hup19.jsonl; use `aw show 58hat-hup19`; agents read .aw/AGENT_QUICKSTART.md -->
 # Test Prune Decision Table (Baseline Run 2026-10-17)

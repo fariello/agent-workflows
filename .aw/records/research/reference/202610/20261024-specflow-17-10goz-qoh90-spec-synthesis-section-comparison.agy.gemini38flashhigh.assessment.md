@@ -1,6 +1,6 @@
 ---
 id: 10goz-qoh90
-status: active
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/10goz-qoh90.jsonl; use `aw show 10goz-qoh90`; agents read .aw/AGENT_QUICKSTART.md -->
 # Section-by-Section Assessment: Candidate Specs 60tad-deg11 (C01) and 44hej-nac64 (C03)

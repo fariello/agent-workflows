@@ -1,6 +1,6 @@
 ---
 id: 70cuz-teg18
-status: active
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/70cuz-teg18.jsonl; use `aw show 70cuz-teg18`; agents read .aw/AGENT_QUICKSTART.md -->
 # Test Prune Final Report (Set testprune)

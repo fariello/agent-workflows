@@ -1,6 +1,6 @@
 ---
 id: 14tek-feh52
-status: active
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/14tek-feh52.jsonl; use `aw show 14tek-feh52`; agents read .aw/AGENT_QUICKSTART.md -->
 # Section-by-section comparison of candidate specs `60tad-deg11` and `44hej-nac64`

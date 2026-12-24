@@ -1,6 +1,6 @@
 ---
 id: 97dey-jeq69
-status: active
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/97dey-jeq69.jsonl; use `aw show 97dey-jeq69`; agents read .aw/AGENT_QUICKSTART.md -->
 

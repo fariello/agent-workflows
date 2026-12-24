@@ -1,6 +1,6 @@
 ---
 id: 56qac-pep87
-status: active
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/56qac-pep87.jsonl; use `aw show 56qac-pep87`; agents read .aw/AGENT_QUICKSTART.md -->
 # Repository evidence for the independent synthesis candidate

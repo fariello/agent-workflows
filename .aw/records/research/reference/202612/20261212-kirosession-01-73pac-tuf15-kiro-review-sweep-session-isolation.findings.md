@@ -1,6 +1,6 @@
 ---
 id: 73pac-tuf15
-status: active
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/73pac-tuf15.jsonl; use `aw show 73pac-tuf15`; agents read .aw/AGENT_QUICKSTART.md -->
 

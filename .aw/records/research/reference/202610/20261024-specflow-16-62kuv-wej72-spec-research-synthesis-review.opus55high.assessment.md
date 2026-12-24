@@ -1,6 +1,6 @@
 ---
 id: 62kuv-wej72
-status: active
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/62kuv-wej72.jsonl; use `aw show 62kuv-wej72`; agents read .aw/AGENT_QUICKSTART.md -->
 # Refinement record for candidate spec `44hej-nac64` (review iterations)

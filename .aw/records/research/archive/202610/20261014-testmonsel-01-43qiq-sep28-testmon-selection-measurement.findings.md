@@ -1,6 +1,6 @@
 ---
 id: 43qiq-sep28
-status: active
+status: archive
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/43qiq-sep28.jsonl; use `aw show 43qiq-sep28`; agents read .aw/AGENT_QUICKSTART.md -->
 # Research Findings: Coverage-Based Test Selection (pytest-testmon) Measurement on Real Main Commits

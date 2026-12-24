@@ -1,6 +1,6 @@
 ---
 id: 45siz-sav74
-status: active
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/45siz-sav74.jsonl; use `aw show 45siz-sav74`; agents read .aw/AGENT_QUICKSTART.md -->
 # Can the driver observe an opencode permission ask, and is a PERMISSION_TIMEOUT worth arming?

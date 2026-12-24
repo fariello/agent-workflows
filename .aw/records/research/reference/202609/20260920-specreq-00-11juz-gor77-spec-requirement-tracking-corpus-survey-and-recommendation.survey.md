@@ -1,6 +1,6 @@
 ---
 id: 11juz-gor77
-status: active
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/11juz-gor77.jsonl; use `aw show 11juz-gor77`; agents read .aw/AGENT_QUICKSTART.md -->
 # Should spec requirements get machine-readable tracking? A measured survey and a recommendation

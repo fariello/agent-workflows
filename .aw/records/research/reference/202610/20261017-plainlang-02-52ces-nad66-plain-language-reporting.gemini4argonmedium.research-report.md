@@ -1,6 +1,6 @@
 ---
 id: 52ces-nad66
-status: todo
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/52ces-nad66.jsonl; use `aw show 52ces-nad66`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- aw-adopt: provenance -->

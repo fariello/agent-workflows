@@ -1,6 +1,6 @@
 ---
 id: 10vuh-zay45
-status: active
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/10vuh-zay45.jsonl; use `aw show 10vuh-zay45`; agents read .aw/AGENT_QUICKSTART.md -->
 # The rununify residue, dispositioned per symbol, and the Set's verdict

@@ -1,6 +1,6 @@
 ---
 id: 22weq-nix66
-status: active
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/22weq-nix66.jsonl; use `aw show 22weq-nix66`; agents read .aw/AGENT_QUICKSTART.md -->
 # Findings: calibrating IPD size caps against runner history

@@ -1,6 +1,6 @@
 ---
 id: 23paf-ner63
-status: active
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/23paf-ner63.jsonl; use `aw show 23paf-ner63`; agents read .aw/AGENT_QUICKSTART.md -->
 # Unmarked Cutover Failure-Class Triage and Follow-On Batch Manifest

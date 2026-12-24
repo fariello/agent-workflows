@@ -1,6 +1,6 @@
 ---
 id: 65wid-bac36
-status: active
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/65wid-bac36.jsonl; use `aw show 65wid-bac36`; agents read .aw/AGENT_QUICKSTART.md -->
 # Comparison of third candidate `72das-vif83` against the merge outline of `14tek-feh52`

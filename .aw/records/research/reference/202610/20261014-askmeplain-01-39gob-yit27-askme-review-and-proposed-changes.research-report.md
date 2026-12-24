@@ -1,6 +1,6 @@
 ---
 id: 39gob-yit27
-status: todo
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/39gob-yit27.jsonl; use `aw show 39gob-yit27`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- aw-adopt: provenance -->

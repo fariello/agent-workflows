@@ -1,6 +1,6 @@
 ---
 id: 59med-zip77
-status: active
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/59med-zip77.jsonl; use `aw show 59med-zip77`; agents read .aw/AGENT_QUICKSTART.md -->
 # The runner residue, decided per symbol

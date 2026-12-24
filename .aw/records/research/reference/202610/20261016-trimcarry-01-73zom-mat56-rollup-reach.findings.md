@@ -1,6 +1,6 @@
 ---
 id: 73zom-mat56
-status: active
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/73zom-mat56.jsonl; use `aw show 73zom-mat56`; agents read .aw/AGENT_QUICKSTART.md -->
 # Findings: Reach, mutation and disposition for the 84gaf-xuf35 rollup outcomes
