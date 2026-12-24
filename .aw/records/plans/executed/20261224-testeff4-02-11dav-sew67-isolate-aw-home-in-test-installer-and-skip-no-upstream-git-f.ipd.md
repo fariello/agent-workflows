@@ -1,6 +1,6 @@
 ---
 id: 11dav-sew67
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/11dav-sew67.jsonl; use `aw show 11dav-sew67`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Isolate AW_HOME in test_installer and skip no-upstream git fetch in engine.py
