@@ -4192,6 +4192,7 @@ def _execute_stage_machine(
 
             # Also pick up alternatives recorded in events.jsonl if crash occurred before run.json save
             if replayed_now.valid:
+                records_map_now = run_doc.get("records") or {}
                 for rid, rinfo in replayed_now.records.items():
                     if rinfo.get("run_role") != "alternative-synthesis":
                         continue
@@ -4200,12 +4201,21 @@ def _execute_stage_machine(
                         or rinfo.get("outcome") == "rejected"
                     ):
                         continue
+                    rec_entry = records_map_now.get(rid)
+                    if isinstance(rec_entry, Mapping) and (
+                        rec_entry.get("status") == "archive"
+                        or rec_entry.get("outcome") == "rejected"
+                    ):
+                        continue
                     part = str(rinfo.get("participant") or "")
                     if not part or part not in synthesizers_cfg:
                         continue
-                    if part not in alt_candidates_meta or not alt_candidates_meta[
-                        part
-                    ].get("id6"):
+                    existing_meta = alt_candidates_meta.get(part)
+                    if (
+                        not isinstance(existing_meta, Mapping)
+                        or not existing_meta.get("id6")
+                        or existing_meta.get("rejected")
+                    ):
                         alt_candidates_meta[part] = {
                             "id6": rid,
                             "participant": part,
@@ -7494,6 +7504,22 @@ def run_reject(
             if sel_map_file.is_file():
                 with contextlib.suppress(OSError):
                     sel_map_file.unlink()
+
+            # If a matrix was already published before synth-refine started (e.g. paused at
+            # decision-needed), archive it as rejected so redo publishes a single superseding matrix.
+            prior_mat_id6 = run_doc.get("matrix_id6")
+            if prior_mat_id6:
+                with contextlib.suppress(Exception):
+                    _synth_state.flush_deferred_body(repo, str(prior_mat_id6), comp)
+                with contextlib.suppress(Exception):
+                    _synth_state.transition_research_record(
+                        repo, str(prior_mat_id6), "archive", outcome="rejected"
+                    )
+                if str(prior_mat_id6) in run_doc.get("records", {}):
+                    run_doc["records"][str(prior_mat_id6)]["status"] = "archive"
+                    run_doc["records"][str(prior_mat_id6)]["outcome"] = "rejected"
+                run_doc["supersedes_matrix_id6"] = str(prior_mat_id6)
+                run_doc["matrix_id6"] = None
 
             run_doc["synthesis_rejections"] = synth_rej_count + 1
             run_doc["synthesis_completed"] = False

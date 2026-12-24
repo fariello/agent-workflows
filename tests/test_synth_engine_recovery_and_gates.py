@@ -1393,3 +1393,102 @@ def test_multisyn_cancel_archives_alternatives_and_selector_assessment(
         assert st_c.status == "archive"
         assert st_c.fields.get("outcome") == "rejected"
         assert (Path(ctx.logical_roots["records"]) / st_c.path).is_file()
+
+
+def test_multisyn_reject_alternative_after_matrix_archives_prior_matrix_and_resumes_cleanly(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rejecting an alternative synthesis while paused at decision-needed (after matrix
+    publication, before synth-refine) archives the prior matrix and selector assessment,
+    regenerates only the rejected alternative on resume, and avoids archived-record
+    shadowing during events.jsonl recovery."""
+    repo, _commit, prof_cfg = _init_repo(tmp_path, monkeypatch)
+    brief = repo / "mrec_alt_mat.md"
+    brief.write_text(
+        "# Multi-Syn Alt Reject After Matrix\n\n## Objectives\n- Cleanly supersede matrix.\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", "mrec_alt_mat.md")
+    _git(repo, "commit", "-q", "-m", "add mrec_alt_mat brief")
+    ctx = artifact_meta.legacy_context(repo)
+
+    r_dec = synth_engine.run_start(
+        repo,
+        kind="spec",
+        brief_path=brief,
+        set_id="mrec05",
+        mode="quick",
+        refine_cap=0,
+        synth_refine_cap=0,
+        with_participants=[
+            "opus=opus-high:opus55high",
+            "sol=sol-med:gpt61solmedium",
+            "gem=agy-gem:gemini38flashhigh",
+        ],
+        synthesizers=["opus", "sol"],
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(kind="spec", add_conflict=True),
+        install_signals=False,
+        **_catalog_probes(),
+    )
+    assert r_dec.state == "waiting-for-human"
+    assert r_dec.reason == "decision-needed"
+    run_id = r_dec.run_id or ""
+    rdir = synth_state.resolve_run_selector(repo, run_id, mutating=False).run_dir
+    rdoc = json.loads((rdir / "run.json").read_text(encoding="utf-8"))
+    old_mid = rdoc["matrix_id6"]
+    old_opus_alt = rdoc["alternative_syntheses"]["opus"]["id6"]
+    old_sol_alt = rdoc["alternative_syntheses"]["sol"]["id6"]
+    old_sel_ass = rdoc["synthesis_selection"]["assessment_id6"]
+
+    rej = synth_engine.run_reject(
+        repo, run_id, old_opus_alt, reason="redo opus alternative", apply=True
+    )
+    assert rej.exit_code == 0
+    assert rej.state == "interrupted"
+
+    # Prior matrix, rejected alternative, and prior selector assessment are all archived as rejected
+    for archived_id in (old_mid, old_opus_alt, old_sel_ass):
+        st = artifact_meta.read(archived_id, project_context=ctx)
+        assert st.status == "archive"
+        assert st.fields.get("outcome") == "rejected"
+    # Surviving sol alternative remains active
+    assert artifact_meta.read(old_sol_alt, project_context=ctx).status == "active"
+
+    # Resume regenerates only opus (not sol) and publishes a new matrix superseding old_mid
+    resumed_calls: List[Dict[str, Any]] = []
+    r_res = synth_engine.run_resume(
+        repo,
+        run_id,
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(
+            kind="spec", add_conflict=False, captured_prompts=resumed_calls
+        ),
+        install_signals=False,
+    )
+    rdoc_after = json.loads((rdir / "run.json").read_text(encoding="utf-8"))
+    chosen_part = rdoc_after["synthesis_selection"]["selected_participant"]
+    if chosen_part == "opus":
+        assert r_res.state == "ready-to-finalize"
+    else:
+        # Reused sol alternative still carries its original needs: maintainer conflict
+        assert r_res.state == "waiting-for-human"
+        assert r_res.reason == "decision-needed"
+    synth_parts = [
+        c["participant"] for c in resumed_calls if c["stage"] == "synthesize-spec"
+    ]
+    assert synth_parts == ["opus"]
+    new_mid = rdoc_after["matrix_id6"]
+    assert new_mid and new_mid != old_mid
+    assert (
+        artifact_meta.read(new_mid, project_context=ctx).fields.get("supersedes")
+        == old_mid
+    )
+    new_opus_alt = rdoc_after["alternative_syntheses"]["opus"]["id6"]
+    assert new_opus_alt != old_opus_alt
+    assert (
+        artifact_meta.read(new_opus_alt, project_context=ctx).fields.get("supersedes")
+        == old_opus_alt
+    )
