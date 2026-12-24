@@ -11,9 +11,10 @@ AC-105 repository/companion/home storage-backend parity.
 
 from __future__ import annotations
 
-import atexit
+import copy
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -40,6 +41,7 @@ from agent_workflows import (
     synth_research,
     synth_state,
 )
+from tests import support
 
 # Per-test @pytest.mark.core on 1 fast comprehensive behavioral invariant per AGENTS.md
 # Core-Tier Marker Authoring so synth_finalize retains strong core coverage while bare
@@ -53,6 +55,8 @@ from agent_workflows import (
 # ==================================================================================================
 
 _TEMPLATE_CACHE: Dict[str, Tuple[Path, str]] = {}
+_SEEDED_SPEC_RUN_CACHE: Dict[bool, Tuple[Path, str, Dict[str, Any]]] = {}
+_GIT_COPY_IGNORE = shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid")
 
 
 def _git(repo: Path, *args: str, env: Optional[Mapping[str, str]] = None) -> str:
@@ -72,7 +76,7 @@ def _get_template_repo() -> Tuple[Path, str]:
     if cached is not None and cached[0].is_dir():
         return cached
     base = Path(tempfile.mkdtemp(prefix="aw-synth-fin-tpl-"))
-    atexit.register(lambda d=base: shutil.rmtree(d, ignore_errors=True))
+    support.register_process_tempdir(base, reset=_TEMPLATE_CACHE.clear)
     repo = base / "repo"
     repo.mkdir(parents=True, exist_ok=True)
     (repo / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
@@ -106,8 +110,181 @@ def _init_repo(
     project_context._resolve_stored_physical_classes_cached.cache_clear()
     tpl, commit = _get_template_repo()
     repo = tmp_path / name
-    shutil.copytree(tpl, repo)
+    shutil.copytree(tpl, repo, ignore=_GIT_COPY_IGNORE)
     return repo, commit
+
+
+def _get_seeded_spec_run_template(
+    include_rejected_candidate: bool = False,
+) -> Tuple[Path, str, Dict[str, Any]]:
+    cached = _SEEDED_SPEC_RUN_CACHE.get(include_rejected_candidate)
+    if cached is not None and cached[0].is_dir():
+        return cached
+    base = Path(tempfile.mkdtemp(prefix="aw-synth-fin-seed-"))
+    support.register_process_tempdir(
+        base,
+        reset=lambda k=include_rejected_candidate: _SEEDED_SPEC_RUN_CACHE.pop(k, None),
+    )
+    tpl, commit = _get_template_repo()
+    repo = base / "repo"
+    shutil.copytree(tpl, repo, ignore=_GIT_COPY_IGNORE)
+
+    prior_had = "AW_HOME" in os.environ
+    prior_val = os.environ.get("AW_HOME")
+    os.environ["AW_HOME"] = str(base / "aw_home")
+    project_context._RESOLVE_CTX_CACHE.clear()
+    project_context._resolve_stored_physical_classes_cached.cache_clear()
+    try:
+        fx = _seed_spec_run(
+            repo,
+            commit,
+            include_rejected_candidate=include_rejected_candidate,
+        )
+    finally:
+        if prior_had:
+            os.environ["AW_HOME"] = prior_val or ""
+        else:
+            os.environ.pop("AW_HOME", None)
+        project_context._RESOLVE_CTX_CACHE.clear()
+        project_context._resolve_stored_physical_classes_cached.cache_clear()
+
+    entry = (repo, commit, fx)
+    _SEEDED_SPEC_RUN_CACHE[include_rejected_candidate] = entry
+    return entry
+
+
+def _clone_seeded_spec_run(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    name: str = "repo",
+    include_rejected_candidate: bool = False,
+    *,
+    state: Optional[str] = None,
+    waiting_reason: Optional[str] = None,
+    working_loop_outcome: Optional[str] = None,
+    open_material_findings: Optional[List[Dict[str, Any]]] = None,
+    unverified_finding_ids: Optional[List[str]] = None,
+    conflicts: Optional[List[Dict[str, Any]]] = None,
+    working_spec_body: Optional[str] = None,
+    coverage: Optional[Dict[str, Any]] = None,
+) -> Tuple[Path, Dict[str, Any]]:
+    tpl_repo, _commit, tpl_fx = _get_seeded_spec_run_template(
+        include_rejected_candidate=include_rejected_candidate
+    )
+    monkeypatch.setenv("AW_HOME", str(tmp_path / "aw_home"))
+    project_context._RESOLVE_CTX_CACHE.clear()
+    project_context._resolve_stored_physical_classes_cached.cache_clear()
+
+    repo = tmp_path / name
+    shutil.copytree(tpl_repo, repo, ignore=_GIT_COPY_IGNORE)
+
+    run_dir = repo / tpl_fx["run_dir"].relative_to(tpl_repo)
+    comp = repo / tpl_fx["comp"].relative_to(tpl_repo)
+    brief_path = repo / tpl_fx["brief_path"].relative_to(tpl_repo)
+    fx: Dict[str, Any] = {
+        **copy.deepcopy(
+            {
+                k: v
+                for k, v in tpl_fx.items()
+                if k not in ("run_dir", "comp", "brief_path")
+            }
+        ),
+        "run_dir": run_dir,
+        "comp": comp,
+        "brief_path": brief_path,
+    }
+
+    run_id = str(fx["run_id"])
+    working_doc_id6 = fx["working_doc_id6"]
+    has_run_doc_override = any(
+        val is not None
+        for val in (
+            state,
+            waiting_reason,
+            working_loop_outcome,
+            unverified_finding_ids,
+            conflicts,
+            working_spec_body,
+            coverage,
+        )
+    )
+
+    if open_material_findings is not None:
+        ledger = synth_loops.FindingsLedger(run_id=run_id)
+        if working_doc_id6:
+            for f in open_material_findings:
+                entry = dict(f)
+                entry.setdefault("doc_id6", working_doc_id6)
+                entry.setdefault("affects", ["R-01"])
+                entry.setdefault("evidence", "Material finding evidence.")
+                entry.setdefault("remedy", "Resolve material finding.")
+                entry.setdefault("disposition", "open")
+                entry.setdefault(
+                    "history",
+                    [{"iteration": 1, "actor": "sol", "disposition": "open"}],
+                )
+                ledger.findings.append(entry)
+        ledger.save(comp)
+
+    if has_run_doc_override:
+        run_doc = json.loads(
+            (run_dir / synth_state.RUN_FILENAME).read_text(encoding="utf-8")
+        )
+        if state is not None:
+            run_doc["state"] = state
+        if waiting_reason is not None:
+            run_doc["waiting_reason"] = waiting_reason
+        if working_doc_id6 and (
+            working_loop_outcome is not None or unverified_finding_ids is not None
+        ):
+            loop_entry = dict((run_doc.get("loops") or {}).get(working_doc_id6) or {})
+            if working_loop_outcome is not None:
+                loop_entry["outcome"] = working_loop_outcome
+            if unverified_finding_ids is not None:
+                loop_entry["unverified_finding_ids"] = list(unverified_finding_ids)
+            run_doc.setdefault("loops", {})[working_doc_id6] = loop_entry
+        if conflicts is not None:
+            run_doc["conflicts"] = list(conflicts)
+        if coverage is not None:
+            run_doc["working_doc_coverage"] = dict(coverage)
+        if working_spec_body is not None and working_doc_id6:
+            spec_path = synth_finalize.resolve_record_path(repo, working_doc_id6)
+            assert spec_path is not None
+            mirrored = artifact_meta.apply_in_file_mirror(
+                working_spec_body, working_doc_id6, "spec", status="draft"
+            )
+            synth_state.atomic_write_text(spec_path, mirrored)
+            synth_state.atomic_write_text(
+                comp / "revisions" / f"{working_doc_id6}-r00.md",
+                working_spec_body,
+            )
+            if working_doc_id6 in (run_doc.get("records") or {}):
+                run_doc["records"][working_doc_id6]["body_sha256"] = (
+                    synth_state.sha256_text(working_spec_body)
+                )
+
+        synth_state.atomic_write_json(run_dir / synth_state.RUN_FILENAME, run_doc)
+        if state is not None or waiting_reason is not None:
+            eff_state = str(run_doc["state"])
+            eff_reason = run_doc.get("waiting_reason")
+            synth_state.append_event(
+                run_dir,
+                "state-changed",
+                {"to": eff_state, "state": eff_state, "reason": eff_reason},
+                run_id=run_id,
+                companion_dir=comp,
+                repo_root=repo,
+            )
+            synth_state.update_run_state_status(
+                run_dir,
+                eff_state,
+                reason=eff_reason,
+            )
+        synth_state.mirror_companion_provenance(
+            run_dir, comp, repo_root=repo, run_doc=run_doc
+        )
+
+    return repo, fx
 
 
 def _tree_digest(root: Path, *, exclude_top: Sequence[str] = ()) -> Dict[str, str]:
@@ -1015,8 +1192,7 @@ def _seed_research_run(
 def test_preview_writes_nothing_and_refuses_wrong_state_lock_and_hard_blocks(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    repo, commit = _init_repo(tmp_path, monkeypatch)
-    fx = _seed_spec_run(repo, commit)
+    repo, fx = _clone_seeded_spec_run(tmp_path, monkeypatch)
 
     # 1. Preview (apply=False) writes zero records, metadata logs, or run-dir files
     before_records = _tree_digest(repo / ".aw" / "records")
@@ -1058,8 +1234,9 @@ def test_preview_writes_nothing_and_refuses_wrong_state_lock_and_hard_blocks(
         "cancelled",
         "superseded",
     ):
-        repo_s, c_s = _init_repo(tmp_path, monkeypatch, name=f"repo-{bad_state}")
-        fx_s = _seed_spec_run(repo_s, c_s, state=bad_state, set_id=f"ws{bad_state[:4]}")
+        repo_s, fx_s = _clone_seeded_spec_run(
+            tmp_path, monkeypatch, name=f"repo-{bad_state}", state=bad_state
+        )
         snap_before = _tree_digest(repo_s / ".aw" / "records", exclude_top=("runs",))
         with pytest.raises(synth_finalize.SynthFinalizeError) as exc_ws:
             synth_finalize.run_finalize(repo_s, fx_s["run_id"], apply=True)
@@ -1077,13 +1254,12 @@ def test_preview_writes_nothing_and_refuses_wrong_state_lock_and_hard_blocks(
         "leak-detected",
         "identity-mismatch",
     ):
-        repo_h, c_h = _init_repo(tmp_path, monkeypatch, name=f"repo-hb-{reason}")
-        fx_h = _seed_spec_run(
-            repo_h,
-            c_h,
+        repo_h, fx_h = _clone_seeded_spec_run(
+            tmp_path,
+            monkeypatch,
+            name=f"repo-hb-{reason}",
             state="waiting-for-human",
             waiting_reason=reason,
-            set_id=f"hb{reason[:4]}",
         )
         snap = _tree_digest(repo_h / ".aw" / "records", exclude_top=("runs",))
         with pytest.raises(synth_finalize.SynthFinalizeError) as exc_hb:
@@ -1272,12 +1448,11 @@ def test_r63_deterministic_checks_citations_leaks_requirements_coverage_and_comp
 ) -> None:
     """E-01.4 / R-63: unresolved citation keys, missing R-* IDs, missing coverage, leaks, companion-invalid."""
     # Integrated R-63 check on a spec missing R-* IDs, missing coverage, bad anchor, leak, and corrupt companion
-    repo, commit = _init_repo(tmp_path, monkeypatch, name="r63-checks")
     fake_home_path = "/" + "Users" + "/alice/private/secret.txt"
-    fx = _seed_spec_run(
-        repo,
-        commit,
-        set_id="r63chk",
+    repo, fx = _clone_seeded_spec_run(
+        tmp_path,
+        monkeypatch,
+        name="r63-checks",
         working_spec_body=(
             "# Spec Without Reqs\n\n## Overview\n\n"
             "No requirement ids here. Broken link [x](#no-such-anchor).\n"
@@ -1310,14 +1485,13 @@ def test_r62_never_touches_reviews_or_advances_past_to_review(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """AC-36: reviews/ is untouched, no spec reaches reviewed, and no gate review event exists."""
-    repo, commit = _init_repo(tmp_path, monkeypatch)
+    repo, fx = _clone_seeded_spec_run(tmp_path, monkeypatch)
     reviews_dir = repo / ".aw" / "records" / "reviews"
     reviews_dir.mkdir(parents=True, exist_ok=True)
     sentinel = reviews_dir / "README.md"
     sentinel.write_text("# Sentinel\n", encoding="utf-8")
     before_reviews = _tree_digest(reviews_dir)
 
-    fx = _seed_spec_run(repo, commit)
     res = synth_finalize.run_finalize(repo, fx["run_id"], apply=True)
     assert res.exit_code == 0
     assert res.state == "finalized-clean"
@@ -1353,13 +1527,12 @@ def test_fault_injection_after_every_journal_step_and_cancel_after_receipt(
     bucket: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """AC-92: crash after EVERY journal step (including promote_brief moving <C>) resumes cleanly."""
-    # Seed ONE canonical run repo once, then copytree per crash index (fast & isolated)
-    seed_repo, seed_commit = _init_repo(tmp_path, monkeypatch, name="seed-fault")
-    seed_fx = _seed_spec_run(
-        seed_repo,
-        seed_commit,
+    # Reuse the worker-cached seeded repo with rejected candidate across buckets, cloning per crash index.
+    seed_repo, seed_fx = _clone_seeded_spec_run(
+        tmp_path,
+        monkeypatch,
+        name="seed-fault",
         include_rejected_candidate=True,
-        set_id=f"flt{bucket:02d}",
     )
     preview = synth_finalize.run_finalize(seed_repo, seed_fx["run_id"], apply=False)
     planned_keys = [s["step_key"] for s in preview.data["planned_steps"]]
@@ -1376,17 +1549,12 @@ def test_fault_injection_after_every_journal_step_and_cancel_after_receipt(
     orig_trans_spec = synth_state.transition_working_spec
 
     for fail_idx in crash_indices:
-        repo = tmp_path / f"fault-{fail_idx}"
-        shutil.copytree(seed_repo, repo)
-        rel_run_dir = seed_fx["run_dir"].relative_to(seed_repo)
-        rel_comp = seed_fx["comp"].relative_to(seed_repo)
-        rel_brief = seed_fx["brief_path"].relative_to(seed_repo)
-        fx = {
-            **seed_fx,
-            "run_dir": repo / rel_run_dir,
-            "comp": repo / rel_comp,
-            "brief_path": repo / rel_brief,
-        }
+        repo, fx = _clone_seeded_spec_run(
+            tmp_path,
+            monkeypatch,
+            name=f"fault-{fail_idx}",
+            include_rejected_candidate=True,
+        )
         pre_move_comp = fx["comp"]
         pre_move_brief = fx["brief_path"]
 
@@ -1500,12 +1668,11 @@ def test_todo_placeholder_blocks_even_with_accept_limitations_and_clean_3model_a
 ) -> None:
     """AC-37, AC-69, AC-96: TODO stays draft even under --accept-limitations; clean 3-model reaches to-review."""
     # 1. TODO placeholder keeps spec draft (exit 1, placeholder-text) even with --accept-limitations --by-human
-    repo_todo, commit_todo = _init_repo(tmp_path, monkeypatch, name="repo-todo")
-    fx_todo = _seed_spec_run(
-        repo_todo,
-        commit_todo,
+    repo_todo, fx_todo = _clone_seeded_spec_run(
+        tmp_path,
+        monkeypatch,
+        name="repo-todo",
         working_spec_body=_valid_spec_body(extra="TODO: fill in eviction timeout."),
-        set_id="todoblock",
     )
     res_todo = synth_finalize.run_finalize(repo_todo, fx_todo["run_id"], apply=True)
     assert res_todo.exit_code == 1
@@ -1521,12 +1688,11 @@ def test_todo_placeholder_blocks_even_with_accept_limitations_and_clean_3model_a
     )
 
     # Even with --accept-limitations --by-human on a fresh TODO run, R-63 failure keeps spec draft!
-    repo_todo2, commit_todo2 = _init_repo(tmp_path, monkeypatch, name="repo-todo-acc")
-    fx_todo2 = _seed_spec_run(
-        repo_todo2,
-        commit_todo2,
+    repo_todo2, fx_todo2 = _clone_seeded_spec_run(
+        tmp_path,
+        monkeypatch,
+        name="repo-todo-acc",
         working_spec_body=_valid_spec_body(extra="TBD: define retry jitter."),
-        set_id="todoacc",
     )
     res_todo2 = synth_finalize.run_finalize(
         repo_todo2,
@@ -1546,8 +1712,9 @@ def test_todo_placeholder_blocks_even_with_accept_limitations_and_clean_3model_a
     )
 
     # 2. Clean 3-model synthesis reaches to-review with honest isolation labels (AC-37, AC-69, AC-96)
-    repo_clean, commit_clean = _init_repo(tmp_path, monkeypatch, name="repo-clean")
-    fx_clean = _seed_spec_run(repo_clean, commit_clean, set_id="clean3m")
+    repo_clean, fx_clean = _clone_seeded_spec_run(
+        tmp_path, monkeypatch, name="repo-clean"
+    )
     res_clean = synth_finalize.run_finalize(repo_clean, fx_clean["run_id"], apply=True)
     assert res_clean.exit_code == 0
     assert res_clean.state == "finalized-clean"
@@ -1749,11 +1916,10 @@ def test_soft_limitations_and_accept_limitations_rules(
 ) -> None:
     """AC-24b, AC-30, AC-32, AC-38, R-36, R-69a: soft limitations & --accept-limitations --by-human."""
     # 1. capped-open -> exit 1 with ## Known limitations, then follow-up --accept-limitations --by-human advances!
-    repo_co, c_co = _init_repo(tmp_path, monkeypatch, name="soft-capped-open")
-    fx_co = _seed_spec_run(
-        repo_co,
-        c_co,
-        set_id="capopen",
+    repo_co, fx_co = _clone_seeded_spec_run(
+        tmp_path,
+        monkeypatch,
+        name="soft-capped-open",
         working_loop_outcome="capped-open",
         open_material_findings=[
             {
@@ -1852,11 +2018,10 @@ def test_soft_limitations_and_accept_limitations_rules(
     )
 
     # 2. capped-unverified emits fixes-unverified in ## Synthesis provenance and exits 1 (R-36)
-    repo_cu, c_cu = _init_repo(tmp_path, monkeypatch, name="soft-capped-unverified")
-    fx_cu = _seed_spec_run(
-        repo_cu,
-        c_cu,
-        set_id="capunv",
+    repo_cu, fx_cu = _clone_seeded_spec_run(
+        tmp_path,
+        monkeypatch,
+        name="soft-capped-unverified",
         working_loop_outcome="capped-unverified",
         unverified_finding_ids=["spec01.F02", "spec01.F03"],
     )
@@ -1872,11 +2037,10 @@ def test_soft_limitations_and_accept_limitations_rules(
     assert "## Known limitations" in txt_cu
 
     # 3. accepted with open material findings exits 1 (AC-24b)
-    repo_acc, c_acc = _init_repo(tmp_path, monkeypatch, name="soft-accepted-open")
-    fx_acc = _seed_spec_run(
-        repo_acc,
-        c_acc,
-        set_id="accopen",
+    repo_acc, fx_acc = _clone_seeded_spec_run(
+        tmp_path,
+        monkeypatch,
+        name="soft-accepted-open",
         working_loop_outcome="accepted",
         open_material_findings=[
             {
@@ -1895,11 +2059,10 @@ def test_soft_limitations_and_accept_limitations_rules(
     assert "spec01.F11" in spec_acc.read_text(encoding="utf-8")
 
     # 4. open needs: maintainer conflict exits 1 (AC-30)
-    repo_cf, c_cf = _init_repo(tmp_path, monkeypatch, name="soft-conflict")
-    fx_cf = _seed_spec_run(
-        repo_cf,
-        c_cf,
-        set_id="confopen",
+    repo_cf, fx_cf = _clone_seeded_spec_run(
+        tmp_path,
+        monkeypatch,
+        name="soft-conflict",
         conflicts=[
             {
                 "id": "X-1",
@@ -1967,8 +2130,7 @@ def test_keep_draft_preserves_draft_while_promoting_intermediates(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """AC-38b: --keep-draft keeps spec draft (auto_advance: kept-draft) while promoting intermediates."""
-    repo, commit = _init_repo(tmp_path, monkeypatch)
-    fx = _seed_spec_run(repo, commit, set_id="keepdrft")
+    repo, fx = _clone_seeded_spec_run(tmp_path, monkeypatch)
     res = synth_finalize.run_finalize(repo, fx["run_id"], keep_draft=True, apply=True)
     assert res.exit_code == 0
     assert res.state == "finalized-clean"
@@ -1991,8 +2153,7 @@ def test_end_to_end_traceability_link_walker_ac58(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """AC-58: walk ## Synthesis provenance -> matrix -> revisions -> moved <C> files & dispatch summaries."""
-    repo, commit = _init_repo(tmp_path, monkeypatch)
-    fx = _seed_spec_run(repo, commit, set_id="trace58")
+    repo, fx = _clone_seeded_spec_run(tmp_path, monkeypatch)
     res = synth_finalize.run_finalize(repo, fx["run_id"], apply=True)
     assert res.exit_code == 0
 
@@ -2172,11 +2333,10 @@ def test_journal_resume_before_write_final_preserves_accept_limitations(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Crash after flush_matrix (before write_final_spec) preserves journaled --accept-limitations on resume."""
-    repo, commit = _init_repo(tmp_path, monkeypatch, name="resume-lim")
-    fx = _seed_spec_run(
-        repo,
-        commit,
-        set_id="reslim",
+    repo, fx = _clone_seeded_spec_run(
+        tmp_path,
+        monkeypatch,
+        name="resume-lim",
         working_loop_outcome="capped-open",
         open_material_findings=[
             {
@@ -2556,17 +2716,17 @@ def test_finalize_multisyn_spec_research_leak_scan_provenance_and_r64(
     during R-63, renders multi-synthesizer and selector/maintainer lineage in ## Synthesis
     provenance, and does not inflate R-64 distinct-model counts with alternative syntheses."""
     # 1. Spec run with 2 alternative syntheses (1 selected, 1 unselected) + selector assessment
-    repo, commit = _init_repo(tmp_path, monkeypatch, name="msyn-spec-fin")
-    fx = _seed_spec_run(repo, commit, set_id="msfin1")
+    repo, fx = _clone_seeded_spec_run(tmp_path, monkeypatch, name="msyn-spec-fin")
     run_id = fx["run_id"]
     run_dir = fx["run_dir"]
     comp = fx["comp"]
+    msyn_set_id = fx["set_id"]
     rdoc = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
 
     alt_sel = synth_state.publish_research_record(
         repo,
         run_dir,
-        set_id="msfin1",
+        set_id=msyn_set_id,
         kind="source-draft",
         slug="cache-layer",
         summary="Selected alternative synthesis by opus",
@@ -2587,7 +2747,7 @@ def test_finalize_multisyn_spec_research_leak_scan_provenance_and_r64(
     alt_unsel = synth_state.publish_research_record(
         repo,
         run_dir,
-        set_id="msfin1",
+        set_id=msyn_set_id,
         kind="source-draft",
         slug="cache-layer",
         summary="Unselected alternative synthesis by sol",
@@ -2608,7 +2768,7 @@ def test_finalize_multisyn_spec_research_leak_scan_provenance_and_r64(
     sel_ass = synth_state.publish_research_record(
         repo,
         run_dir,
-        set_id="msfin1",
+        set_id=msyn_set_id,
         kind="assessment",
         slug="cache-layer-select",
         summary="Blind selector assessment by gem",

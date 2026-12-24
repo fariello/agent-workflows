@@ -347,126 +347,137 @@ def repository_id6s(repo_root: Path) -> Set[str]:
     # 1. Cached record metadata inventory via artifact_meta.query (D-3), or a lightweight
     # direct header scan when index.db has not been materialized yet (avoids building and
     # discarding a full SQLite index over thousands of files/reviews on fresh clones).
-    try:
-        ctx = _am.legacy_context(repo_root)
-        records_root = Path(ctx.logical_roots["records"])
-        state_root = Path(ctx.logical_roots["state"])
-        index_db = state_root / "index.db"
-        if index_db.is_file():
-            scan_repo = _am._scan_repo_root(ctx, records_root) or repo_root.resolve()
-            with _am.scan_once(), _am.ephemeral_if_uninitialized():
-                qres = _am.query(project_context=ctx)
-            for st in qres.rows:
-                if (
-                    not getattr(st, "id_derived", False)
-                    and st.id6
-                    and _core.is_valid_artifact_id(st.id6)
-                ):
-                    found.add(st.id6)
-                if not st.path:
-                    continue
-                _add_filename_id(Path(st.path).name)
-                if st.type in ("research", "roadmap"):
-                    try:
-                        src_p = _am.source_path(st.path, records_root, scan_repo)
-                        src_res = src_p.resolve()
-                        if src_res not in scanned_research:
-                            scanned_research.add(src_res)
-                            found.update(
-                                scan_declared_identities(
-                                    src_p.read_text(encoding="utf-8")
-                                )
-                            )
-                    except (OSError, UnicodeDecodeError, ValueError):
-                        pass
-        elif records_root.is_dir():
-            meta_dir = records_root / "meta"
-            if meta_dir.is_dir():
-                try:
-                    for entry in os.scandir(meta_dir):
-                        if entry.is_file() and entry.name.endswith(".jsonl"):
-                            stem = entry.name[:-6]
-                            if _core.is_valid_artifact_id(stem):
-                                found.add(stem)
-                except OSError:
-                    pass
-            records_res = records_root.resolve()
-            for dirpath, dirnames, filenames in os.walk(records_res):
-                if Path(dirpath) == records_res:
-                    dirnames[:] = [d for d in dirnames if d not in _UNINDEXED_SKIP_DIRS]
-                else:
-                    dirnames[:] = [
-                        d for d in dirnames if d not in (".data", "runs", "untracked")
-                    ]
-                rel_dir = Path(dirpath).relative_to(records_res)
-                top = rel_dir.parts[0] if rel_dir.parts else ""
-                is_research_like = top in ("research", "roadmaps")
-                for fname in filenames:
-                    if not fname.endswith(".md"):
+    with _am.scan_once():
+        try:
+            ctx = _am.legacy_context(repo_root)
+            records_root = Path(ctx.logical_roots["records"])
+            state_root = Path(ctx.logical_roots["state"])
+            index_db = state_root / "index.db"
+            if index_db.is_file():
+                scan_repo = (
+                    _am._scan_repo_root(ctx, records_root) or repo_root.resolve()
+                )
+                with _am.ephemeral_if_uninitialized():
+                    qres = _am.query(project_context=ctx)
+                for st in qres.rows:
+                    if (
+                        not getattr(st, "id_derived", False)
+                        and st.id6
+                        and _core.is_valid_artifact_id(st.id6)
+                    ):
+                        found.add(st.id6)
+                    if not st.path:
                         continue
-                    _add_filename_id(fname)
-                    fpath = Path(dirpath) / fname
-                    if is_research_like:
+                    _add_filename_id(Path(st.path).name)
+                    if st.type in ("research", "roadmap"):
                         try:
-                            f_res = fpath.resolve()
-                            if f_res not in scanned_research:
-                                scanned_research.add(f_res)
+                            src_p = _am.source_path(st.path, records_root, scan_repo)
+                            src_res = src_p.resolve()
+                            if src_res not in scanned_research:
+                                scanned_research.add(src_res)
                                 found.update(
                                     scan_declared_identities(
-                                        fpath.read_text(encoding="utf-8")
+                                        src_p.read_text(encoding="utf-8")
                                     )
                                 )
-                        except (OSError, UnicodeDecodeError):
+                        except (OSError, UnicodeDecodeError, ValueError):
                             pass
-                        continue
+            elif records_root.is_dir():
+                meta_dir = records_root / "meta"
+                if meta_dir.is_dir():
                     try:
-                        with fpath.open("r", encoding="utf-8", errors="replace") as fh:
-                            head = fh.read(4096)
+                        for entry in os.scandir(meta_dir):
+                            if entry.is_file() and entry.name.endswith(".jsonl"):
+                                stem = entry.name[:-6]
+                                if _core.is_valid_artifact_id(stem):
+                                    found.add(stem)
+                    except OSError:
+                        pass
+                records_res = records_root.resolve()
+                for dirpath, dirnames, filenames in os.walk(records_res):
+                    if Path(dirpath) == records_res:
+                        dirnames[:] = [
+                            d for d in dirnames if d not in _UNINDEXED_SKIP_DIRS
+                        ]
+                    else:
+                        dirnames[:] = [
+                            d
+                            for d in dirnames
+                            if d not in (".data", "runs", "untracked")
+                        ]
+                    rel_dir = Path(dirpath).relative_to(records_res)
+                    top = rel_dir.parts[0] if rel_dir.parts else ""
+                    is_research_like = top in ("research", "roadmaps")
+                    for fname in filenames:
+                        if not fname.endswith(".md"):
+                            continue
+                        _add_filename_id(fname)
+                        fpath = Path(dirpath) / fname
+                        if is_research_like:
+                            try:
+                                f_res = fpath.resolve()
+                                if f_res not in scanned_research:
+                                    scanned_research.add(f_res)
+                                    found.update(
+                                        scan_declared_identities(
+                                            fpath.read_text(encoding="utf-8")
+                                        )
+                                    )
+                            except (OSError, UnicodeDecodeError):
+                                pass
+                            continue
+                        try:
+                            with fpath.open(
+                                "r", encoding="utf-8", errors="replace"
+                            ) as fh:
+                                head = fh.read(4096)
+                        except OSError:
+                            continue
+                        if head.startswith("---"):
+                            block = _yaml_frontmatter_block(head)
+                            if block:
+                                for m_y in _YAML_ID_RE.findall(block):
+                                    found.add(m_y)
+                            continue
+                        if head.startswith("<!--"):
+                            end_c = head.find("-->")
+                            if end_c != -1:
+                                m_p = _PROMPT_COMMENT_ID_RE.search(head[:end_c])
+                                if m_p and _core.is_valid_artifact_id(m_p.group(1)):
+                                    found.add(m_p.group(1))
+                        for line in head.splitlines():
+                            if line.startswith("##"):
+                                break
+                            if not line.startswith("-"):
+                                continue
+                            rest = line[1:].lstrip(" \t")
+                            if rest.startswith("Id:") or rest.startswith("id:"):
+                                val = rest[3:].strip(" \t`*")
+                                if _core.is_valid_artifact_id(val):
+                                    found.add(val)
+                                break
+        except Exception:
+            pass
+
+        # 2. Filename identity slots across all trees (including retired) and any uncached research bodies.
+        for record_type in _check.SUPPORTED:
+            for p in _check._iter_type_files(
+                repo_root, record_type, include_retired=True
+            ):
+                _add_filename_id(p.name)
+                if record_type == "research":
+                    try:
+                        p_res = p.resolve()
                     except OSError:
                         continue
-                    if head.startswith("---"):
-                        block = _yaml_frontmatter_block(head)
-                        if block:
-                            for m_y in _YAML_ID_RE.findall(block):
-                                found.add(m_y)
+                    if p_res in scanned_research:
                         continue
-                    if head.startswith("<!--"):
-                        end_c = head.find("-->")
-                        if end_c != -1:
-                            m_p = _PROMPT_COMMENT_ID_RE.search(head[:end_c])
-                            if m_p and _core.is_valid_artifact_id(m_p.group(1)):
-                                found.add(m_p.group(1))
-                    for line in head.splitlines():
-                        if line.startswith("##"):
-                            break
-                        if not line.startswith("-"):
-                            continue
-                        rest = line[1:].lstrip(" \t")
-                        if rest.startswith("Id:") or rest.startswith("id:"):
-                            val = rest[3:].strip(" \t`*")
-                            if _core.is_valid_artifact_id(val):
-                                found.add(val)
-                            break
-    except Exception:
-        pass
-
-    # 2. Filename identity slots across all trees (including retired) and any uncached research bodies.
-    for record_type in _check.SUPPORTED:
-        for p in _check._iter_type_files(repo_root, record_type, include_retired=True):
-            _add_filename_id(p.name)
-            if record_type == "research":
-                try:
-                    p_res = p.resolve()
-                except OSError:
-                    continue
-                if p_res in scanned_research:
-                    continue
-                scanned_research.add(p_res)
-                try:
-                    text = p.read_text(encoding="utf-8")
-                except (OSError, UnicodeDecodeError):
-                    continue
-                found.update(scan_declared_identities(text))
+                    scanned_research.add(p_res)
+                    try:
+                        text = p.read_text(encoding="utf-8")
+                    except (OSError, UnicodeDecodeError):
+                        continue
+                    found.update(scan_declared_identities(text))
     return found
 
 

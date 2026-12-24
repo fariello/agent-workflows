@@ -3000,246 +3000,255 @@ def run_finalize(
                 commit=commit,
             )
 
-        # 3. Check for in-progress crash-recovery journal before re-checking eligibility
-        existing_journal = _load_existing_journal(run_dir, comp)
-        resuming_journal = existing_journal is not None and apply
+        # 3. Check for in-progress crash-recovery journal before re-checking eligibility.
+        # Reuse one scan_once() context across strictly read-only evaluation and planning phases
+        # (exiting before journal persistence and step execution so post-move lookups see fresh disk state).
+        with _artifact_meta.scan_once():
+            existing_journal = _load_existing_journal(run_dir, comp)
+            resuming_journal = existing_journal is not None and apply
 
-        replayed = _synth_state.replay_run_state(run_dir, fail_closed_state=False)
-        if not resuming_journal:
-            _validate_eligibility_and_hard_blocks(
-                repo, run_dir, run_doc, replayed, comp
+            replayed = _synth_state.replay_run_state(run_dir, fail_closed_state=False)
+            if not resuming_journal:
+                _validate_eligibility_and_hard_blocks(
+                    repo, run_dir, run_doc, replayed, comp
+                )
+
+            # 4. Prepare final body with provenance, research contradictions, and limitations
+            working_doc_id6 = str(run_doc.get("working_doc_id6") or "")
+            rec_root = _records_root(repo)
+            post_brief_path, post_comp_dir = _predict_post_move_brief_and_companion(
+                repo, run_doc
             )
 
-        # 4. Prepare final body with provenance, research contradictions, and limitations
-        working_doc_id6 = str(run_doc.get("working_doc_id6") or "")
-        rec_root = _records_root(repo)
-        post_brief_path, post_comp_dir = _predict_post_move_brief_and_companion(
-            repo, run_doc
-        )
+            raw_working_body = _read_current_working_body(repo, run_doc, comp)
+            provenance_md = render_synthesis_provenance(
+                repo,
+                run_dir,
+                run_doc,
+                companion_dir=comp,
+                post_move_companion_dir=post_comp_dir,
+            )
 
-        raw_working_body = _read_current_working_body(repo, run_doc, comp)
-        provenance_md = render_synthesis_provenance(
-            repo,
-            run_dir,
-            run_doc,
-            companion_dir=comp,
-            post_move_companion_dir=post_comp_dir,
-        )
-
-        # For research runs: pre-apply R-114d..f caps so capped claims enter ## Contradictions and open evidence
-        pre_cap_ledger: Optional[Dict[str, Any]] = None
-        staged_body = raw_working_body
-        if kind == "research" and comp is not None:
-            raw_claims = _synth_research.load_claims_ledger(comp)
-            if raw_claims is not None:
-                pre_cap = _synth_research.reapply_confidence_caps_at_finalize(
-                    raw_claims,
-                    citation_verdicts=run_doc.get("citation_verdicts"),
-                    candidate_max_confidence=run_doc.get("candidate_max_confidence"),
-                    last_checked_snapshot=run_doc.get("last_checked_snapshot"),
-                )
-                pre_cap_ledger = pre_cap.claims_ledger
-                # Ensure R-114f capped claims and unverified sources appear in ## Contradictions and open evidence
-                pre_struct = _synth_research.validate_research_report_structure(
-                    staged_body, pre_cap_ledger
-                )
-                if (
-                    pre_struct.missing_capped_claims
-                    or pre_struct.missing_contradictions
-                    or pre_struct.missing_sources
-                    or any(
-                        d.code
-                        in (
-                            "missing-contradictions-section",
-                            "empty-contradictions-section",
-                            "false-none-contradictions",
-                        )
-                        for d in pre_struct.defects
+            # For research runs: pre-apply R-114d..f caps so capped claims enter ## Contradictions and open evidence
+            pre_cap_ledger: Optional[Dict[str, Any]] = None
+            staged_body = raw_working_body
+            if kind == "research" and comp is not None:
+                raw_claims = _synth_research.load_claims_ledger(comp)
+                if raw_claims is not None:
+                    pre_cap = _synth_research.reapply_confidence_caps_at_finalize(
+                        raw_claims,
+                        citation_verdicts=run_doc.get("citation_verdicts"),
+                        candidate_max_confidence=run_doc.get(
+                            "candidate_max_confidence"
+                        ),
+                        last_checked_snapshot=run_doc.get("last_checked_snapshot"),
                     )
-                ):
-                    contra_md = (
-                        _synth_research.format_contradictions_and_open_evidence_section(
+                    pre_cap_ledger = pre_cap.claims_ledger
+                    # Ensure R-114f capped claims and unverified sources appear in ## Contradictions and open evidence
+                    pre_struct = _synth_research.validate_research_report_structure(
+                        staged_body, pre_cap_ledger
+                    )
+                    if (
+                        pre_struct.missing_capped_claims
+                        or pre_struct.missing_contradictions
+                        or pre_struct.missing_sources
+                        or any(
+                            d.code
+                            in (
+                                "missing-contradictions-section",
+                                "empty-contradictions-section",
+                                "false-none-contradictions",
+                            )
+                            for d in pre_struct.defects
+                        )
+                    ):
+                        contra_md = _synth_research.format_contradictions_and_open_evidence_section(
                             pre_cap_ledger
                         )
-                    )
-                    staged_body = _upsert_l2_section(
-                        staged_body, _synth_research.CONTRADICTIONS_HEADING, contra_md
-                    )
+                        staged_body = _upsert_l2_section(
+                            staged_body,
+                            _synth_research.CONTRADICTIONS_HEADING,
+                            contra_md,
+                        )
 
-        staged_with_provenance = _upsert_l2_section(
-            staged_body, _PROVENANCE_HEADING, provenance_md
-        )
-
-        # Run R-63 deterministic checks on prepared final body (before writing any files)
-        r63 = run_r63_checks(
-            repo,
-            run_doc,
-            companion_dir=comp,
-            prepared_body=staged_with_provenance,
-            scan_body_for_placeholders=staged_with_provenance,
-        )
-
-        ledger = (
-            _synth_loops.FindingsLedger.load(comp, run_id=run_id)
-            if comp is not None
-            else _synth_loops.FindingsLedger(run_id=run_id)
-        )
-
-        r64: Optional[R64Evaluation] = None
-        if kind == "spec":
-            r64 = evaluate_r64(repo, run_doc, r63=r63, ledger=ledger)
-            decision = _decide_spec_outcome(
-                r64,
-                run_id=run_id,
-                working_doc_id6=working_doc_id6,
-                keep_draft=keep_draft,
-                accept_limitations=accept_limitations,
+            staged_with_provenance = _upsert_l2_section(
+                staged_body, _PROVENANCE_HEADING, provenance_md
             )
-            blocking_conditions = list(r64.blocking_conditions)
-        else:
-            # Predict promoted final findings record path
-            rroot = _research_contract.resolve_research_root(repo)
-            fin_move, _ferr = _research_archive.plan_transition(
-                rroot, working_doc_id6, "reference"
-            )
-            if fin_move is not None:
-                final_record_rel = _portable_record_rel_path(
-                    fin_move.new_path, repo, rec_root
-                )
-            else:
-                cur_wpath = resolve_record_path(repo, working_doc_id6)
-                final_record_rel = (
-                    _portable_record_rel_path(cur_wpath, repo, rec_root)
-                    if cur_wpath is not None
-                    else working_doc_id6
-                )
-            decision = _decide_research_outcome(
+
+            # Run R-63 deterministic checks on prepared final body (before writing any files)
+            r63 = run_r63_checks(
                 repo,
                 run_doc,
-                r63=r63,
-                ledger=ledger,
-                final_record_rel_path=final_record_rel,
+                companion_dir=comp,
+                prepared_body=staged_with_provenance,
+                scan_body_for_placeholders=staged_with_provenance,
             )
-            blocking_conditions = list(decision["blocking_conditions"])
 
-        # Build warnings list (including fixes-unverified if present)
-        warnings_list: List[str] = list(run_doc.get("warnings") or [])
-        for linfo in (run_doc.get("loops") or {}).values():
-            if (
-                isinstance(linfo, Mapping)
-                and linfo.get("outcome") == "capped-unverified"
-            ):
-                if "fixes-unverified" not in warnings_list:
-                    warnings_list.append("fixes-unverified")
-        warnings_list = list(dict.fromkeys(warnings_list))
+            ledger = (
+                _synth_loops.FindingsLedger.load(comp, run_id=run_id)
+                if comp is not None
+                else _synth_loops.FindingsLedger(run_id=run_id)
+            )
 
-        # Restore persisted journal state BEFORE rendering ## Known limitations so crash
-        # re-entry before write_final_* produces the exact originally journaled body.
-        eff_accept_limitations = accept_limitations
-        r63_dict_for_receipt = r63.to_dict()
-        r64_dict_for_receipt = r64.to_dict() if r64 is not None else None
-        if resuming_journal and existing_journal is not None:
-            saved_dec = existing_journal.get("decision")
-            if isinstance(saved_dec, Mapping):
-                decision = dict(saved_dec)
-            if isinstance(existing_journal.get("blocking_conditions"), list):
-                blocking_conditions = [
-                    str(x) for x in existing_journal["blocking_conditions"]
+            r64: Optional[R64Evaluation] = None
+            if kind == "spec":
+                r64 = evaluate_r64(repo, run_doc, r63=r63, ledger=ledger)
+                decision = _decide_spec_outcome(
+                    r64,
+                    run_id=run_id,
+                    working_doc_id6=working_doc_id6,
+                    keep_draft=keep_draft,
+                    accept_limitations=accept_limitations,
+                )
+                blocking_conditions = list(r64.blocking_conditions)
+            else:
+                # Predict promoted final findings record path
+                rroot = _research_contract.resolve_research_root(repo)
+                fin_move, _ferr = _research_archive.plan_transition(
+                    rroot, working_doc_id6, "reference"
+                )
+                if fin_move is not None:
+                    final_record_rel = _portable_record_rel_path(
+                        fin_move.new_path, repo, rec_root
+                    )
+                else:
+                    cur_wpath = resolve_record_path(repo, working_doc_id6)
+                    final_record_rel = (
+                        _portable_record_rel_path(cur_wpath, repo, rec_root)
+                        if cur_wpath is not None
+                        else working_doc_id6
+                    )
+                decision = _decide_research_outcome(
+                    repo,
+                    run_doc,
+                    r63=r63,
+                    ledger=ledger,
+                    final_record_rel_path=final_record_rel,
+                )
+                blocking_conditions = list(decision["blocking_conditions"])
+
+            # Build warnings list (including fixes-unverified if present)
+            warnings_list: List[str] = list(run_doc.get("warnings") or [])
+            for linfo in (run_doc.get("loops") or {}).values():
+                if (
+                    isinstance(linfo, Mapping)
+                    and linfo.get("outcome") == "capped-unverified"
+                ):
+                    if "fixes-unverified" not in warnings_list:
+                        warnings_list.append("fixes-unverified")
+            warnings_list = list(dict.fromkeys(warnings_list))
+
+            # Restore persisted journal state BEFORE rendering ## Known limitations so crash
+            # re-entry before write_final_* produces the exact originally journaled body.
+            eff_accept_limitations = accept_limitations
+            r63_dict_for_receipt = r63.to_dict()
+            r64_dict_for_receipt = r64.to_dict() if r64 is not None else None
+            if resuming_journal and existing_journal is not None:
+                saved_dec = existing_journal.get("decision")
+                if isinstance(saved_dec, Mapping):
+                    decision = dict(saved_dec)
+                if isinstance(existing_journal.get("blocking_conditions"), list):
+                    blocking_conditions = [
+                        str(x) for x in existing_journal["blocking_conditions"]
+                    ]
+                if isinstance(existing_journal.get("warnings"), list):
+                    warnings_list = [str(x) for x in existing_journal["warnings"]]
+                if isinstance(existing_journal.get("r63"), Mapping):
+                    r63_dict_for_receipt = dict(existing_journal["r63"])
+                if isinstance(existing_journal.get("r64"), Mapping):
+                    r64_dict_for_receipt = dict(existing_journal["r64"])
+                if eff_accept_limitations is None and isinstance(
+                    existing_journal.get("accept_limitations"), str
+                ):
+                    eff_accept_limitations = existing_journal["accept_limitations"]
+
+            # Stage ## Known limitations when applicable
+            final_prepared_body = staged_with_provenance
+            if decision.get("write_known_limitations"):
+                open_mat = (
+                    ledger.open_material_for_doc(working_doc_id6, repo)
+                    if working_doc_id6
+                    else []
+                )
+                open_confs = [
+                    c
+                    for c in (run_doc.get("conflicts") or [])
+                    if isinstance(c, Mapping)
+                    and c.get("needs") == "maintainer"
+                    and not c.get("decided")
                 ]
-            if isinstance(existing_journal.get("warnings"), list):
-                warnings_list = [str(x) for x in existing_journal["warnings"]]
-            if isinstance(existing_journal.get("r63"), Mapping):
-                r63_dict_for_receipt = dict(existing_journal["r63"])
-            if isinstance(existing_journal.get("r64"), Mapping):
-                r64_dict_for_receipt = dict(existing_journal["r64"])
-            if eff_accept_limitations is None and isinstance(
-                existing_journal.get("accept_limitations"), str
-            ):
-                eff_accept_limitations = existing_journal["accept_limitations"]
+                lim_md = render_known_limitations(
+                    blocking_conditions=blocking_conditions,
+                    open_material_findings=open_mat,
+                    open_conflicts=open_confs,
+                    accept_limitations_text=eff_accept_limitations,
+                )
+                final_prepared_body = _upsert_l2_section(
+                    final_prepared_body, _LIMITATIONS_HEADING, lim_md
+                )
 
-        # Stage ## Known limitations when applicable
-        final_prepared_body = staged_with_provenance
-        if decision.get("write_known_limitations"):
-            open_mat = (
-                ledger.open_material_for_doc(working_doc_id6, repo)
-                if working_doc_id6
-                else []
-            )
-            open_confs = [
-                c
-                for c in (run_doc.get("conflicts") or [])
-                if isinstance(c, Mapping)
-                and c.get("needs") == "maintainer"
-                and not c.get("decided")
-            ]
-            lim_md = render_known_limitations(
-                blocking_conditions=blocking_conditions,
-                open_material_findings=open_mat,
-                open_conflicts=open_confs,
-                accept_limitations_text=eff_accept_limitations,
-            )
-            final_prepared_body = _upsert_l2_section(
-                final_prepared_body, _LIMITATIONS_HEADING, lim_md
+            classification = _classify_run_research_records(repo, run_doc)
+            planned_steps = _build_journal_steps(
+                repo,
+                run_doc,
+                classification=classification,
+                decision=decision,
+                accept_limitations=eff_accept_limitations,
+                commit=commit,
             )
 
-        classification = _classify_run_research_records(repo, run_doc)
-        planned_steps = _build_journal_steps(
-            repo,
-            run_doc,
-            classification=classification,
-            decision=decision,
-            accept_limitations=eff_accept_limitations,
-            commit=commit,
-        )
-
-        # 5. Preview mode (apply=False): zero mutations, return planned journal & verdict
-        if not apply:
-            preview_cmd = f"aw synth finalize {run_id} --apply"
-            preview_data = {
-                "run_id": run_id,
-                "kind": kind,
-                "set_id": set_id,
-                "working_doc_id6": working_doc_id6,
-                "planned_state": decision["state"],
-                "planned_exit_code": decision["exit_code"],
-                "auto_advance": decision["auto_advance"],
-                "blocking_conditions": blocking_conditions,
-                "next_after_apply": decision["next"],
-                "next_display": decision["next_display"],
-                "r63": r63.to_dict(),
-                "r64": r64.to_dict() if r64 is not None else None,
-                "planned_steps": [
-                    {"step_key": s["step_key"], "op": s["op"], "target": s["target"]}
-                    for s in planned_steps
-                ],
-                "journal": {
-                    "synth_schema": _synth_state.SYNTH_SCHEMA_VERSION,
+            # 5. Preview mode (apply=False): zero mutations, return planned journal & verdict
+            if not apply:
+                preview_cmd = f"aw synth finalize {run_id} --apply"
+                preview_data = {
                     "run_id": run_id,
                     "kind": kind,
-                    "steps": planned_steps,
-                },
-            }
-            return _synth_engine.EngineResult(
-                cmd="synth finalize",
-                exit_code=0,
-                outcome="preview",
-                state=str(
-                    run_doc.get("state") or replayed.state or "ready-to-finalize"
-                ),
-                applied=False,
-                verified=True,
-                complete=False,
-                run_id=run_id,
-                set_id=set_id,
-                next=preview_cmd,
-                next_actions=(preview_cmd,),
-                warnings=tuple(warnings_list),
-                message=(
-                    f"Preview: finalize run {run_id} -> {decision['state']} "
-                    f"(auto_advance={decision['auto_advance']}, {len(planned_steps)} steps)."
-                ),
-                data=_synth_engine._redact_payload(repo, preview_data),
-            )
+                    "set_id": set_id,
+                    "working_doc_id6": working_doc_id6,
+                    "planned_state": decision["state"],
+                    "planned_exit_code": decision["exit_code"],
+                    "auto_advance": decision["auto_advance"],
+                    "blocking_conditions": blocking_conditions,
+                    "next_after_apply": decision["next"],
+                    "next_display": decision["next_display"],
+                    "r63": r63.to_dict(),
+                    "r64": r64.to_dict() if r64 is not None else None,
+                    "planned_steps": [
+                        {
+                            "step_key": s["step_key"],
+                            "op": s["op"],
+                            "target": s["target"],
+                        }
+                        for s in planned_steps
+                    ],
+                    "journal": {
+                        "synth_schema": _synth_state.SYNTH_SCHEMA_VERSION,
+                        "run_id": run_id,
+                        "kind": kind,
+                        "steps": planned_steps,
+                    },
+                }
+                return _synth_engine.EngineResult(
+                    cmd="synth finalize",
+                    exit_code=0,
+                    outcome="preview",
+                    state=str(
+                        run_doc.get("state") or replayed.state or "ready-to-finalize"
+                    ),
+                    applied=False,
+                    verified=True,
+                    complete=False,
+                    run_id=run_id,
+                    set_id=set_id,
+                    next=preview_cmd,
+                    next_actions=(preview_cmd,),
+                    warnings=tuple(warnings_list),
+                    message=(
+                        f"Preview: finalize run {run_id} -> {decision['state']} "
+                        f"(auto_advance={decision['auto_advance']}, {len(planned_steps)} steps)."
+                    ),
+                    data=_synth_engine._redact_payload(repo, preview_data),
+                )
 
         # 6. Apply mode: initialize or resume crash-safe journal.json
         if existing_journal is not None:
