@@ -34,6 +34,7 @@ tests/test_backlog_production.py::TestBacklogProductionE08::test_case5c_rollback
 tests/test_backlog_production.py::TestBacklogProductionE08::test_case5d_legitimacy_discrimination_achieved_vs_refused_attempt	Integration boundary validation under multi-process environment
 tests/test_backlog_production.py::TestBacklogProductionE09::test_case6a_dangling_from_spec	Integration boundary validation under multi-process environment
 tests/test_backlog_production.py::TestBacklogProductionE09::test_case6b_orphaned_live_blocker	Multi-process concurrency contention and lock coordination
+tests/test_blocks_release_reader_bounding.py::TestBlocksReleaseReaderBounding::test_ipd_lint_board_bounding	Multi-process concurrency contention and lock coordination
 tests/test_broken_pipe_exit.py::TestBrokenPipeExit::test_attention_closed_pipe	Real OS process signal, broken pipe, or timeout boundary
 tests/test_broken_pipe_exit.py::TestBrokenPipeExit::test_search_plans_paths_shutdown_flush_closed_pipe	Observed >2s under make test-all on combined HEAD
 tests/test_budget_only_combined_red_e2e.py::TestBudgetOnlyCombinedRedE2E::test_budget_only_red_defers_and_is_never_sent_back	Subprocess CLI execution and isolated worktree integration boundary
@@ -148,6 +149,7 @@ tests/test_installer.py::InstallerEndToEndTests::test_native_agent_files_mirrori
 tests/test_installer.py::UninstallApplyTests::test_every_consent_mode_disposes_of_a_drifted_file_correctly	Full repo install/uninstall filesystem fixture tree lifecycle
 tests/test_installer.py::UntrackedGitignoreInstallTests::test_the_users_gitignore_is_managed_without_being_clobbered	Full repo install/uninstall filesystem fixture tree lifecycle
 tests/test_ipd_dependency_check.py::GrandfatheringTests::test_current_repo_not_mass_failed	Observed >2s under make test-all on combined HEAD
+tests/test_ipd_exec_finding_codes.py::IpdExecFindingCodesTests::test_accessors_and_validator_e03	First-call finding-table reachability proof cold start under randomized test order
 tests/test_ipd_exec_finding_codes.py::IpdExecFindingCodesTests::test_binding_honesty_e05	First-call finding-table reachability proof cold start under randomized test order
 tests/test_ipd_exec_finding_codes.py::IpdExecFindingCodesTests::test_non_regression_e06	Integration boundary validation under multi-process environment
 tests/test_ipd_exec_finding_codes.py::IpdExecFindingCodesTests::test_spec_pinning_e04	First-call finding-table reachability proof cold start under randomized test order
@@ -322,9 +324,13 @@ tests/test_run_cli_declarations.py::test_runs_resume_declared_exit_codes_are_rea
 tests/test_run_cli_declarations.py::test_runs_status_declared_exit_codes_are_reachable	Subprocess CLI execution and isolated worktree integration boundary
 tests/test_run_evidence_completion.py::TestRunFindingCodeVocabulary::test_table_self_validation_passes	Integration boundary validation under multi-process environment
 tests/test_run_finding_abort_partition.py::TestRunFindingAbortPartition::test_spec_comparison_catches_adversarial_co_moved_drift	Full repo install/uninstall filesystem fixture tree lifecycle
+tests/test_run_finding_abort_partition.py::TestRunFindingAbortPartition::test_validate_finding_table_catches_perturbed_abort	First-call finding-table reachability proof cold start under randomized test order
 tests/test_run_finding_reachability.py::TestRunFindingReachability::test_every_bound_code_has_resolving_predicate_anti_rot	First-call finding-table reachability proof cold start under randomized test order
+tests/test_run_finding_reachability.py::TestRunFindingReachability::test_partition_accessor_agrees_with_per_row_verdicts	First-call finding-table reachability proof cold start under randomized test order
 tests/test_run_finding_reachability.py::TestRunFindingReachability::test_prover_behavior_on_synthesized_fixtures	First-call finding-table reachability proof cold start under randomized test order
 tests/test_run_finding_reachability.py::TestRunFindingReachability::test_prover_resolves_subpackage_entrypoints_and_predicates	First-call finding-table reachability proof cold start under randomized test order
+tests/test_run_finding_reachability.py::TestRunFindingReachability::test_unreachable_binding_refusal_fires_under_perturbation	First-call finding-table reachability proof cold start under randomized test order
+tests/test_run_finding_reachability.py::TestRunFindingReachability::test_validate_finding_table_clean_on_shipped_table	First-call finding-table reachability proof cold start under randomized test order
 tests/test_run_proposal_channel.py::test_three_item_continuation_e03[agy]	Subprocess CLI execution and isolated worktree integration boundary
 tests/test_run_proposal_channel.py::test_three_item_continuation_e03[oc]	Subprocess CLI execution and isolated worktree integration boundary
 tests/test_runfresh_end_to_end.py::RunfreshEndToEndTests::test_e01_pre_run_linter_drift	Full repo install/uninstall filesystem fixture tree lifecycle
@@ -378,6 +384,7 @@ tests/test_shared_flag_honored.py::test_fields_flag_honored_mutation[suite]	Inte
 tests/test_shared_flag_honored.py::test_json_flag_honored_mutation[suite]	Integration boundary validation under multi-process environment
 tests/test_spec_production.py::TestSpecProductionE08::test_5_5b_gate_carry_both_directions	Integration boundary validation under multi-process environment
 tests/test_spec_production.py::TestSpecProductionLifecycleArmAndReportE09::test_review_style_integration_asserted	Integration boundary validation under multi-process environment
+tests/test_spec_review_dispatch.py::TestSpecReviewApprovalAndScopeE08::test_approval_gate_visibility_and_plan_control	Spec review approval gate subprocess integration boundary
 tests/test_spec_review_dispatch.py::TestSpecReviewApprovalAndScopeE08::test_crash_fix_full_auto_spec_review	Integration boundary validation under multi-process environment
 tests/test_spec_review_dispatch.py::TestSpecReviewApprovalAndScopeE08::test_output_scoping_extra_write_and_legacy_named_spec	Integration boundary validation under multi-process environment
 tests/test_spec_review_dispatch.py::TestSpecReviewDispatchE07::test_case1_prompt_and_handler_record_spec_and_plan	Integration boundary validation under multi-process environment
