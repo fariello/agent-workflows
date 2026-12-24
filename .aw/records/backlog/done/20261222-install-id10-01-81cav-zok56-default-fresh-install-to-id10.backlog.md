@@ -1,6 +1,6 @@
 ---
 id: 81cav-zok56
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/81cav-zok56.jsonl; use `aw show 81cav-zok56`; agents read .aw/AGENT_QUICKSTART.md -->
 
