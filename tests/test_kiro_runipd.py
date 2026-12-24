@@ -5,11 +5,13 @@ observable behavior and outcomes (`GUIDING_PRINCIPLES.md` P16; zero source-text 
 zero live or paid host calls per maintainer ruling `12vif-had28` `OQ-03`), driving the
 reusable offline fixture `tests/fake_kiro_cli.py` from child `34qek-kuy17`.
 
-Tier split (IPD `85suh-gof99`): fast host-label, qualification-refusal, lifecycle-argv,
-session-containment, redaction, parser, and resume-validation invariants carry a per-test
-`@pytest.mark.core`. Multi-turn fake-CLI queue runs (two-lane end to end, terminal failures and
-recovery, and the heavier refusal and redaction matrices) stay in the thorough tier
-(`make test-all`, `aw suite --thorough`, or an explicit-path run of this file). No test was deleted.
+Tier split (IPDs `85suh-gof99`, `69xih-roh83`, and `21giy-tah27`): five fast behavioral
+invariants carry a per-test `@pytest.mark.core`: host-label registration, CLI parser
+subcommands, cross-worktree resume refusal, bare `--continue` refusal, and resume-worktree
+validation. Qualification-refusal, lifecycle-argv, redaction, `initialize_run`/stop/interruption,
+and multi-turn fake-CLI queue tests (two-lane end to end, terminal failures and recovery, and
+the heavier refusal and redaction matrices) stay in the thorough tier (`make test-all`,
+`aw suite --thorough`, or an explicit-path run of this file). No test was deleted.
 """
 
 from __future__ import annotations
@@ -1559,9 +1561,8 @@ class TestKiroContainmentSessionSecurityAndRedaction:
         )
         assert preserved_wt and Path(preserved_wt).is_dir()
 
-    def test_parser_subcommands_stop_and_interruption_helpers(
-        self, tmp_path: Path, qualified_v3_registry_path: Path
-    ) -> None:
+    @pytest.mark.core
+    def test_parser_subcommands_parse_all_kiro_cli_verbs(self) -> None:
         parser = kiro_runner.build_parser()
         for subcmd in (
             "start",
@@ -1584,6 +1585,9 @@ class TestKiroContainmentSessionSecurityAndRedaction:
                 ns = parser.parse_args(["audit", "kir001"])
             assert ns.command == subcmd
 
+    def test_stop_and_interruption_helpers_reconcile_and_requeue(
+        self, tmp_path: Path, qualified_v3_registry_path: Path
+    ) -> None:
         repo = tmp_path / "repo-ctrl"
         _init_git_repo(repo)
         _add_approved_plan(repo, id6="kir407", order=1, slug="ctrl-helpers")
@@ -1602,7 +1606,7 @@ class TestKiroContainmentSessionSecurityAndRedaction:
             run_dir = kiro_runner.initialize_run(args)
 
         # Out-of-band stop records a durable stop request against a live locked run without launching Kiro
-        stop_args = parser.parse_args(
+        stop_args = kiro_runner.build_parser().parse_args(
             ["stop", "run-ctrl", "--repo", str(repo), "--after-call"]
         )
         with kiro_runner.locked_run(run_dir):
