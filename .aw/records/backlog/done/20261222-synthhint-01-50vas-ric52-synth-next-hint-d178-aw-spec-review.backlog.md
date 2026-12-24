@@ -1,6 +1,6 @@
 ---
 id: 50vas-ric52
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/50vas-ric52.jsonl; use `aw show 50vas-ric52`; agents read .aw/AGENT_QUICKSTART.md -->
 
