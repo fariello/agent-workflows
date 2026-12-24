@@ -1,6 +1,6 @@
 ---
 id: 20pox-cox59
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/20pox-cox59.jsonl; use `aw show 20pox-cox59`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Wire multi-synthesizer CLI flags, update docs, and run end-to-end validation
