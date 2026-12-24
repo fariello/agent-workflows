@@ -107,6 +107,17 @@ def _enable_inproc_pinned_and_skip_baseline(case: unittest.TestCase) -> None:
     case.addCleanup(inproc_cm.__exit__, None, None, None)
 
 
+def _skip_opencode_policy_probe(case: unittest.TestCase) -> None:
+    """Skip fake-binary --version / debug config policy probes where posture is not asserted."""
+    policy_patcher = mock.patch.object(
+        driver,
+        "observe_opencode_policy",
+        return_value=driver.lane_containment.PolicyObservation(result="observed"),
+    )
+    policy_patcher.start()
+    case.addCleanup(policy_patcher.stop)
+
+
 def _make_run_dir(root: Path, queue: list) -> Path:
     repo = root / "repo"
     (repo / ".aw" / "records" / "runs").mkdir(parents=True, exist_ok=True)
@@ -313,6 +324,7 @@ class ReviewPlanRoutingTests(unittest.TestCase):
     def setUp(self) -> None:
         support.declare_execution_role(self)
         _enable_inproc_pinned_and_skip_baseline(self)
+        _skip_opencode_policy_probe(self)
 
     def test_to_review_plans_invoke_plan_review_and_share_session(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -1917,6 +1929,7 @@ class AllSelectorAndFullAutoTests(unittest.TestCase):
     def setUp(self) -> None:
         support.declare_execution_role(self)
         _enable_inproc_pinned_and_skip_baseline(self)
+        _skip_opencode_policy_probe(self)
 
     def test_expand_selectors_all_finds_only_actionable_pending_plans(self):
         manifest = {
@@ -3159,6 +3172,7 @@ class SelfFinalizeHelperTests(unittest.TestCase):
         # would otherwise hand it `AW_EXECUTION_ROLE=worker` and it would measure the
         # `AW-LIFECYCLE-ROLE-001` refusal instead of the behavior it asserts (plan `65ken-jov71`).
         support.declare_execution_role(self)
+        _enable_inproc_pinned_and_skip_baseline(self)
 
     def test_driver_actor_is_parenthesis_free(self):
         # The terminal history line is `- <date> <status> (<actor>): <msg>`; a parenthesized actor
@@ -3719,6 +3733,7 @@ class SpecEditReportBehavioralTests(unittest.TestCase):
 
     def setUp(self) -> None:
         support.declare_execution_role(self)
+        _enable_inproc_pinned_and_skip_baseline(self)
 
     def _state_and_item(self, repo: Path, plan: Path) -> tuple[dict, dict]:
         item = {
@@ -3893,6 +3908,7 @@ class WorktreeIsolationTests(unittest.TestCase):
         # would otherwise hand it `AW_EXECUTION_ROLE=worker` and it would measure the
         # `AW-LIFECYCLE-ROLE-001` refusal instead of the behavior it asserts (plan `65ken-jov71`).
         support.declare_execution_role(self)
+        _enable_inproc_pinned_and_skip_baseline(self)
 
     def _state_and_item(self, repo: Path, plan: Path) -> tuple[dict, dict]:
         item = {
@@ -4311,6 +4327,7 @@ class FailClosedIntegrationGuardTests(unittest.TestCase):
         # would otherwise hand it `AW_EXECUTION_ROLE=worker` and it would measure the
         # `AW-LIFECYCLE-ROLE-001` refusal instead of the behavior it asserts (plan `65ken-jov71`).
         support.declare_execution_role(self)
+        _enable_inproc_pinned_and_skip_baseline(self)
 
     def _state_and_item(self, repo: Path, plan: Path) -> tuple[dict, dict]:
         item = {
@@ -8431,10 +8448,6 @@ class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
     (2) The failure arm: rejected commit leaves main's working tree completely clean (no half-move residue), records refusal.
     (3) No double close: already closed item skips close performer completely.
     """
-
-    def setUp(self) -> None:
-        super().setUp()
-        _enable_inproc_pinned_and_skip_baseline(self)
 
     def _setup_backlog_and_two_carriers(self, repo: Path):
         tpl, p1_rel, p2_rel, bitem_rel = _get_deferred_reattempt_backlog_template()

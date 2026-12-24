@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -33,11 +34,16 @@ _GIT_TRANSIENT_IGNORE = shutil.ignore_patterns(
     "maintenance.lock", "gc.pid", "auto-gc.pid"
 )
 _CORRECTION_TURN_BASE_TEMPLATE: Path | None = None
+_CORRECTION_TURN_SCENARIO_TEMPLATES: dict[tuple[Any, ...], Path] = {}
 
 
 def _reset_correction_turn_base_template() -> None:
     global _CORRECTION_TURN_BASE_TEMPLATE
     _CORRECTION_TURN_BASE_TEMPLATE = None
+
+
+def _reset_correction_turn_scenario_templates() -> None:
+    _CORRECTION_TURN_SCENARIO_TEMPLATES.clear()
 
 
 def _get_correction_turn_base_template() -> Path:
@@ -86,6 +92,109 @@ def _make_test_repo(path: Path) -> Path:
         ignore=_GIT_TRANSIENT_IGNORE,
     )
     return path
+
+
+def _clone_scenario_repo(
+    dest: Path,
+    key: tuple[Any, ...],
+    populate: Callable[[Path], tuple[list[str], str]],
+) -> Path:
+    """Clone a per-worker cached committed starting-world repo keyed by scenario parameters."""
+    tpl = _CORRECTION_TURN_SCENARIO_TEMPLATES.get(key)
+    if tpl is None or not (tpl / ".git").is_dir():
+        tmp_root = Path(tempfile.mkdtemp(prefix="aw-corr-turn-scn-"))
+        support.register_process_tempdir(
+            tmp_root, reset=_reset_correction_turn_scenario_templates
+        )
+        tpl = _make_test_repo(tmp_root / "repo")
+        add_paths, commit_msg = populate(tpl)
+        c_env = support.clean_git_env()
+        subprocess.run(
+            ["git", "add", *add_paths],
+            cwd=tpl,
+            env=c_env,
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            ["git", "commit", "-qm", commit_msg],
+            cwd=tpl,
+            env=c_env,
+            check=True,
+            capture_output=True,
+        )
+        _CORRECTION_TURN_SCENARIO_TEMPLATES[key] = tpl
+
+    dest.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        tpl,
+        dest,
+        symlinks=True,
+        dirs_exist_ok=True,
+        ignore=_GIT_TRANSIENT_IGNORE,
+    )
+    return dest
+
+
+def _make_backlog_scenario_repo(dest: Path, *, id6: str, set_name: str) -> Path:
+    def _populate(repo: Path) -> tuple[list[str], str]:
+        RecordBuilder(repo).backlog(
+            id6=id6,
+            status="open",
+            set_name=set_name,
+            when="2026-10-04",
+            summary="Test backlog item",
+            slug="test-item",
+            work_kind="feature",
+            priority="high",
+        )
+        return ([".aw/records"], "add backlog")
+
+    return _clone_scenario_repo(dest, ("backlog", id6, set_name, None), _populate)
+
+
+def _make_spec_scenario_repo(dest: Path, *, id6: str) -> Path:
+    def _populate(repo: Path) -> tuple[list[str], str]:
+        RecordBuilder(repo).spec(
+            id6=id6,
+            status="approved",
+            title="Test Spec",
+            slug="test-spec",
+            when="2026-10-04",
+        )
+        return ([".aw/records"], "add spec")
+
+    return _clone_scenario_repo(dest, ("spec", id6, None), _populate)
+
+
+def _make_review_orch_scenario_repo(
+    dest: Path,
+    *,
+    orch_id6: str,
+    setid: str,
+    child_rows: list[tuple[str, str, str]],
+    gitignore: str | None = None,
+) -> Path:
+    def _populate(repo: Path) -> tuple[list[str], str]:
+        add_paths = [".aw/records"]
+        if gitignore is not None:
+            (repo / ".gitignore").write_text(gitignore, encoding="utf-8")
+            add_paths.insert(0, ".gitignore")
+        _write_orchestrator_plan(
+            repo,
+            id6=orch_id6,
+            setid=setid,
+            status="to-review",
+            child_rows=child_rows,
+        )
+        _write_child_plan(repo, id6="chd001", setid=setid)
+        return (add_paths, "add plans")
+
+    return _clone_scenario_repo(
+        dest,
+        ("review-orch", orch_id6, setid, tuple(child_rows), gitignore),
+        _populate,
+    )
 
 
 def _write_child_plan(
@@ -449,20 +558,8 @@ class TestProductionCorrectionTurn(unittest.TestCase):
         for host_label, mod in _HOSTS:
             with self.subTest(host=host_label):
                 with tempfile.TemporaryDirectory() as td:
-                    repo = _make_test_repo(Path(td))
-                    RecordBuilder(repo).backlog(
-                        id6="bkl001",
-                        status="open",
-                        set_name="set001",
-                        when="2026-10-04",
-                        summary="Test backlog item",
-                        slug="test-item",
-                        work_kind="feature",
-                        priority="high",
-                    )
-                    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-                    subprocess.run(
-                        ["git", "commit", "-qm", "add backlog"], cwd=repo, check=True
+                    repo = _make_backlog_scenario_repo(
+                        Path(td), id6="bkl001", set_name="set001"
                     )
 
                     run_id = f"run-{host_label}-fix1"
@@ -589,20 +686,8 @@ class TestProductionCorrectionTurn(unittest.TestCase):
         for host_label, mod in _HOSTS:
             with self.subTest(host=host_label):
                 with tempfile.TemporaryDirectory() as td:
-                    repo = _make_test_repo(Path(td))
-                    RecordBuilder(repo).backlog(
-                        id6="bkl002",
-                        status="open",
-                        set_name="set002",
-                        when="2026-10-04",
-                        summary="Test backlog item",
-                        slug="test-item",
-                        work_kind="feature",
-                        priority="high",
-                    )
-                    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-                    subprocess.run(
-                        ["git", "commit", "-qm", "add backlog"], cwd=repo, check=True
+                    repo = _make_backlog_scenario_repo(
+                        Path(td), id6="bkl002", set_name="set002"
                     )
 
                     run_id = f"run-{host_label}-never"
@@ -703,20 +788,8 @@ class TestProductionCorrectionTurn(unittest.TestCase):
         for host_label, mod in _HOSTS:
             with self.subTest(host=host_label):
                 with tempfile.TemporaryDirectory() as td:
-                    repo = _make_test_repo(Path(td))
-                    RecordBuilder(repo).backlog(
-                        id6="bkl003",
-                        status="open",
-                        set_name="set003",
-                        when="2026-10-04",
-                        summary="Test backlog item",
-                        slug="test-item",
-                        work_kind="feature",
-                        priority="high",
-                    )
-                    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-                    subprocess.run(
-                        ["git", "commit", "-qm", "add backlog"], cwd=repo, check=True
+                    repo = _make_backlog_scenario_repo(
+                        Path(td), id6="bkl003", set_name="set003"
                     )
 
                     run_id = f"run-{host_label}-b0"
@@ -803,20 +876,8 @@ class TestProductionCorrectionTurn(unittest.TestCase):
         for host_label, mod in _HOSTS:
             with self.subTest(host=host_label):
                 with tempfile.TemporaryDirectory() as td:
-                    repo = _make_test_repo(Path(td))
-                    RecordBuilder(repo).backlog(
-                        id6="bkl004",
-                        status="open",
-                        set_name="set004",
-                        when="2026-10-04",
-                        summary="Test backlog item",
-                        slug="test-item",
-                        work_kind="feature",
-                        priority="high",
-                    )
-                    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-                    subprocess.run(
-                        ["git", "commit", "-qm", "add backlog"], cwd=repo, check=True
+                    repo = _make_backlog_scenario_repo(
+                        Path(td), id6="bkl004", set_name="set004"
                     )
 
                     run_id = f"run-{host_label}-mix"
@@ -904,18 +965,7 @@ class TestProductionCorrectionTurn(unittest.TestCase):
         for host_label, mod in _HOSTS:
             with self.subTest(host=host_label):
                 with tempfile.TemporaryDirectory() as td:
-                    repo = _make_test_repo(Path(td))
-                    RecordBuilder(repo).spec(
-                        id6="spc001",
-                        status="approved",
-                        title="Test Spec",
-                        slug="test-spec",
-                        when="2026-10-04",
-                    )
-                    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-                    subprocess.run(
-                        ["git", "commit", "-qm", "add spec"], cwd=repo, check=True
-                    )
+                    repo = _make_spec_scenario_repo(Path(td), id6="spc001")
 
                     run_id = f"run-{host_label}-spc1"
                     cmd = [
@@ -1018,12 +1068,10 @@ class TestProductionCorrectionTurn(unittest.TestCase):
         for host_label, mod in _HOSTS:
             with self.subTest(host=host_label, case="fixed"):
                 with tempfile.TemporaryDirectory() as td:
-                    repo = _make_test_repo(Path(td))
-                    _write_orchestrator_plan(
-                        repo,
-                        id6="orcrev",
+                    repo = _make_review_orch_scenario_repo(
+                        Path(td),
+                        orch_id6="orcrev",
                         setid="setrev",
-                        status="to-review",
                         child_rows=[
                             (
                                 "01",
@@ -1036,11 +1084,6 @@ class TestProductionCorrectionTurn(unittest.TestCase):
                                 ".aw/records/plans/pending/20261004-setrev-02-chd002-test-child.ipd.md",
                             ),
                         ],
-                    )
-                    _write_child_plan(repo, id6="chd001", setid="setrev")
-                    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-                    subprocess.run(
-                        ["git", "commit", "-qm", "add plans"], cwd=repo, check=True
                     )
 
                     run_id = f"run-{host_label}-rev-fix"
@@ -1152,12 +1195,10 @@ class TestProductionCorrectionTurn(unittest.TestCase):
 
             with self.subTest(host=host_label, case="exhausted"):
                 with tempfile.TemporaryDirectory() as td:
-                    repo = _make_test_repo(Path(td))
-                    _write_orchestrator_plan(
-                        repo,
-                        id6="orce01",
+                    repo = _make_review_orch_scenario_repo(
+                        Path(td),
+                        orch_id6="orce01",
                         setid="setex",
-                        status="to-review",
                         child_rows=[
                             (
                                 "01",
@@ -1170,11 +1211,6 @@ class TestProductionCorrectionTurn(unittest.TestCase):
                                 ".aw/records/plans/pending/20261004-setex-02-chd002-test-child.ipd.md",
                             ),
                         ],
-                    )
-                    _write_child_plan(repo, id6="chd001", setid="setex")
-                    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-                    subprocess.run(
-                        ["git", "commit", "-qm", "add plans"], cwd=repo, check=True
                     )
 
                     run_id = f"run-{host_label}-rev-ex"
@@ -1275,13 +1311,11 @@ class TestProductionCorrectionTurn(unittest.TestCase):
         for host_label, mod in _HOSTS:
             with self.subTest(host=host_label):
                 with tempfile.TemporaryDirectory() as td:
-                    repo = _make_test_repo(Path(td))
                     # Complete Set on disk with coverage pass recorded
-                    _write_orchestrator_plan(
-                        repo,
-                        id6="orcrec",
+                    repo = _make_review_orch_scenario_repo(
+                        Path(td),
+                        orch_id6="orcrec",
                         setid="setrec",
-                        status="to-review",
                         child_rows=[
                             (
                                 "01",
@@ -1289,11 +1323,6 @@ class TestProductionCorrectionTurn(unittest.TestCase):
                                 ".aw/records/plans/pending/20261004-setrec-01-chd001-test-child.ipd.md",
                             ),
                         ],
-                    )
-                    _write_child_plan(repo, id6="chd001", setid="setrec")
-                    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-                    subprocess.run(
-                        ["git", "commit", "-qm", "add plans"], cwd=repo, check=True
                     )
 
                     run_id = f"run-{host_label}-c"
@@ -1392,16 +1421,10 @@ class TestProductionCorrectionTurn(unittest.TestCase):
         for host_label, mod in _HOSTS:
             with self.subTest(host=host_label):
                 with tempfile.TemporaryDirectory() as td:
-                    repo = _make_test_repo(Path(td))
-                    (repo / ".gitignore").write_text(
-                        ".aw/state/\n.aw/records/runs/\n.aw/worktrees/\n",
-                        encoding="utf-8",
-                    )
-                    _write_orchestrator_plan(
-                        repo,
-                        id6="orci01",
+                    repo = _make_review_orch_scenario_repo(
+                        Path(td),
+                        orch_id6="orci01",
                         setid="setiso",
-                        status="to-review",
                         child_rows=[
                             (
                                 "01",
@@ -1409,15 +1432,7 @@ class TestProductionCorrectionTurn(unittest.TestCase):
                                 ".aw/records/plans/pending/20261004-setiso-01-chd001-test-child.ipd.md",
                             ),
                         ],
-                    )
-                    _write_child_plan(repo, id6="chd001", setid="setiso")
-                    subprocess.run(
-                        ["git", "add", ".gitignore", ".aw/records"],
-                        cwd=repo,
-                        check=True,
-                    )
-                    subprocess.run(
-                        ["git", "commit", "-qm", "add plans"], cwd=repo, check=True
+                        gitignore=".aw/state/\n.aw/records/runs/\n.aw/worktrees/\n",
                     )
 
                     run_id = f"run-{host_label}-iso-c"

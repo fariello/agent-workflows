@@ -19,8 +19,10 @@ from __future__ import annotations
 import datetime
 import json
 import os
+import shutil
 import subprocess
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -33,6 +35,7 @@ from agent_workflows import (
     runner_shared,
 )
 from agent_workflows.runners import kiro as kiro_runner
+from tests import support
 from tests.fake_kiro_cli import (
     FakeKiroInstall,
     install_fake_kiro_cli,
@@ -44,14 +47,129 @@ from tests.support import clone_template_git_repo
 
 TEST_API_KEY = "kiro-test-secret-92tab-hes52-redaction-sentinel"
 
+_GIT_TRANSIENT_IGNORE = shutil.ignore_patterns(
+    "maintenance.lock", "gc.pid", "auto-gc.pid"
+)
+_KIRO_BASE_REPO_TEMPLATE: Path | None = None
+_KIRO_TERMINAL_FAILURE_REPO_TEMPLATE: tuple[Path, Path] | None = None
 
-def _init_git_repo(repo_root: Path) -> None:
-    clone_template_git_repo(repo_root, with_commit=False, branch="main")
-    (repo_root / ".gitignore").write_text(
+
+def _reset_kiro_base_repo_template() -> None:
+    global _KIRO_BASE_REPO_TEMPLATE
+    _KIRO_BASE_REPO_TEMPLATE = None
+
+
+def _reset_kiro_terminal_failure_repo_template() -> None:
+    global _KIRO_TERMINAL_FAILURE_REPO_TEMPLATE
+    _KIRO_TERMINAL_FAILURE_REPO_TEMPLATE = None
+
+
+def _get_kiro_base_repo_template() -> Path:
+    """Build one per-worker committed base git repository on `main` with `.gitignore`."""
+    global _KIRO_BASE_REPO_TEMPLATE
+    if (
+        _KIRO_BASE_REPO_TEMPLATE is not None
+        and (_KIRO_BASE_REPO_TEMPLATE / ".git").is_dir()
+    ):
+        return _KIRO_BASE_REPO_TEMPLATE
+
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw-kiro-base-tpl-"))
+    support.register_process_tempdir(tmp_root, reset=_reset_kiro_base_repo_template)
+    tpl = tmp_root / "repo"
+    clone_template_git_repo(tpl, with_commit=False, branch="main")
+    (tpl / ".gitignore").write_text(
         ".aw/state/\n.aw/runs/\n.aw/worktrees/\n", encoding="utf-8"
     )
-    subprocess.run(["git", "add", ".gitignore"], cwd=repo_root, check=True)
-    subprocess.run(["git", "commit", "-qm", "init"], cwd=repo_root, check=True)
+    c_env = support.clean_git_env()
+    subprocess.run(
+        ["git", "add", ".gitignore"],
+        cwd=tpl,
+        env=c_env,
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "commit", "-qm", "init"],
+        cwd=tpl,
+        env=c_env,
+        check=True,
+        capture_output=True,
+    )
+    _KIRO_BASE_REPO_TEMPLATE = tpl
+    return tpl
+
+
+def _init_git_repo(repo_root: Path) -> None:
+    tpl = _get_kiro_base_repo_template()
+    repo_root.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        tpl,
+        repo_root,
+        symlinks=True,
+        dirs_exist_ok=True,
+        ignore=_GIT_TRANSIENT_IGNORE,
+    )
+
+
+def _clone_terminal_failure_repo(repo_root: Path) -> Path:
+    """Clone a per-worker cached single-plan repo for parametrized terminal-failure tests."""
+    global _KIRO_TERMINAL_FAILURE_REPO_TEMPLATE
+    if (
+        _KIRO_TERMINAL_FAILURE_REPO_TEMPLATE is None
+        or not (_KIRO_TERMINAL_FAILURE_REPO_TEMPLATE[0] / ".git").is_dir()
+    ):
+        tmp_root = Path(tempfile.mkdtemp(prefix="aw-kiro-termfail-tpl-"))
+        support.register_process_tempdir(
+            tmp_root, reset=_reset_kiro_terminal_failure_repo_template
+        )
+        tpl = tmp_root / "repo"
+        _init_git_repo(tpl)
+        plan_abs = _add_approved_plan(
+            tpl, id6="kir301", order=1, slug="terminal-failure"
+        )
+        _KIRO_TERMINAL_FAILURE_REPO_TEMPLATE = (tpl, plan_abs.relative_to(tpl))
+
+    tpl, plan_rel = _KIRO_TERMINAL_FAILURE_REPO_TEMPLATE
+    repo_root.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        tpl,
+        repo_root,
+        symlinks=True,
+        dirs_exist_ok=True,
+        ignore=_GIT_TRANSIENT_IGNORE,
+    )
+    return repo_root / plan_rel
+
+
+@pytest.fixture(autouse=True)
+def _inproc_pinned_and_skip_baseline(
+    request: pytest.FixtureRequest,
+) -> Iterator[None]:
+    """Dispatch pinned internal CLI calls in-process and skip background suite baselines.
+
+    Excludes `test_driver_begin_driver_finalize_and_set_plan_approved_use_pinned_module_argv`,
+    which spies on `runner_shared.subprocess.run` to assert pinned module argv directly.
+    """
+    if (
+        request.node.name
+        == "test_driver_begin_driver_finalize_and_set_plan_approved_use_pinned_module_argv"
+    ):
+        yield
+        return
+    with (
+        mock.patch.object(
+            runner_shared,
+            "start_suite_baseline",
+            return_value=(
+                None,
+                runner_shared.suite_baseline_absent(
+                    "disabled in unit fixture", base_commit=""
+                ),
+            ),
+        ),
+        support.inproc_pinned_cli(),
+    ):
+        yield
 
 
 def _add_approved_plan(
@@ -110,9 +228,13 @@ def _add_approved_plan(
             ),
         )
     )
-    subprocess.run(["git", "add", ".aw/records"], cwd=repo_root, check=True)
+    c_env = support.clean_git_env()
+    subprocess.run(["git", "add", ".aw/records"], cwd=repo_root, env=c_env, check=True)
     subprocess.run(
-        ["git", "commit", "-qm", f"add plan {id6}"], cwd=repo_root, check=True
+        ["git", "commit", "-qm", f"add plan {id6}"],
+        cwd=repo_root,
+        env=c_env,
+        check=True,
     )
     return plan_path
 
@@ -824,10 +946,7 @@ class TestKiroTerminalFailuresAndRecovery:
         expected_nonzero_rc: int,
     ) -> None:
         repo = tmp_path / f"repo-{stream_mode}"
-        _init_git_repo(repo)
-        plan_path = _add_approved_plan(
-            repo, id6="kir301", order=1, slug=f"fail-{stream_mode.replace('_', '-')}"
-        )
+        plan_path = _clone_terminal_failure_repo(repo)
 
         install = install_fake_kiro_cli(
             tmp_path / f"fake-{stream_mode}", v3_qualified_scenario()
