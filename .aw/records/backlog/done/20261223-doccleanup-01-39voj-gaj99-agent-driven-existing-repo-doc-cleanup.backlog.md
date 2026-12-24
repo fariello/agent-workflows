@@ -1,6 +1,6 @@
 ---
 id: 39voj-gaj99
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/39voj-gaj99.jsonl; use `aw show 39voj-gaj99`; agents read .aw/AGENT_QUICKSTART.md -->
 
