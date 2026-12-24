@@ -1,6 +1,6 @@
 ---
 id: 95yaz-jec51
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/95yaz-jec51.jsonl; use `aw show 95yaz-jec51`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Classify installed doc parity drift in engine and aw doctor
