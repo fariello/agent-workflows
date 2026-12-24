@@ -288,7 +288,11 @@ def _companion_meta_log_rel(
     return cand.resolve().relative_to(base_root.resolve()).as_posix()
 
 
-def _extract_plan_id(plan_path: Path) -> Optional[str]:
+def _extract_plan_id(
+    plan_path: Path,
+    *,
+    repo_root: Optional[Path] = None,
+) -> Optional[str]:
     """Extract the - Id: id6 from an IPD plan path, or fallback to filename parse."""
     if plan_path.is_file():
         from agent_workflows.migrations.chain import MetadataSchemaError
@@ -297,7 +301,7 @@ def _extract_plan_id(plan_path: Path) -> Optional[str]:
             from agent_workflows import ipd_lint as _lint
 
             text = plan_path.read_text(encoding="utf-8")
-            state = _resolve_plan_state(plan_path, text)
+            state = _resolve_plan_state(plan_path, text, repo_root=repo_root)
             doc = _lint.parse(text, state=state, path=plan_path)
             pid = (doc.meta_fields.get("Id") or "").strip()
             if pid:
@@ -2489,7 +2493,7 @@ def begin(
         )
 
     take_over_data: Optional[Dict[str, Any]] = None
-    plan_id_for_holder = _extract_plan_id(plan_path)
+    plan_id_for_holder = _extract_plan_id(plan_path, repo_root=repo_root)
     if plan_id_for_holder:
         from agent_workflows import runner_shared as _rs
 
@@ -6806,7 +6810,7 @@ def retire_orchestrator(
         )
 
     take_over_data: Optional[Dict[str, Any]] = None
-    plan_id_for_holder = _extract_plan_id(plan_path)
+    plan_id_for_holder = _extract_plan_id(plan_path, repo_root=repo_root)
     if plan_id_for_holder:
         from agent_workflows import runner_shared as _rs
 
@@ -7188,7 +7192,7 @@ def finalize(
         )
 
     take_over_data: Optional[Dict[str, Any]] = None
-    plan_id_for_holder = _extract_plan_id(plan_path)
+    plan_id_for_holder = _extract_plan_id(plan_path, repo_root=repo_root)
     if plan_id_for_holder:
         from agent_workflows import runner_shared as _rs
 
@@ -8367,7 +8371,9 @@ def _run_begin_impl(args) -> int:
     # lifegate 60ton-hiy38 E-03: emit the D1 advisory nudge when running in main while a lane exists.
     # This is advisory ONLY, never a refusal, and never alters the exit code.
     if not (ctx.is_agent or ctx.is_json):
-        maybe_emit_lane_nudge(repo_root, _extract_plan_id(plan_path))
+        maybe_emit_lane_nudge(
+            repo_root, _extract_plan_id(plan_path, repo_root=repo_root)
+        )
 
     result = begin(
         repo_root,
@@ -8569,7 +8575,9 @@ def _run_finalize_impl(args) -> int:
     # lifegate 60ton-hiy38 E-03: emit the D1 advisory nudge when running in main while a lane exists.
     # This is advisory ONLY, never a refusal, and never alters the exit code.
     if not (ctx.is_agent or ctx.is_json):
-        maybe_emit_lane_nudge(repo_root, _extract_plan_id(plan_path))
+        maybe_emit_lane_nudge(
+            repo_root, _extract_plan_id(plan_path, repo_root=repo_root)
+        )
 
     # Order 05: collect the non-interactive reconciliation answers from repeatable flags.
     scope_reasons = _parse_scope_reason_flags(getattr(args, "scope_reason", None))
