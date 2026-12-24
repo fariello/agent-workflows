@@ -1,6 +1,6 @@
 ---
 id: 76cus-faj15
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/76cus-faj15.jsonl; use `aw show 76cus-faj15`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set synth-multisyn for multi-synthesizer selection in aw synth
@@ -18,6 +18,9 @@ When invoked with `--synthesizers a,b`, `aw synth` must produce one alternative 
 - Child `20pox-cox59` (Order 04) exposes `--synthesizers`, `--selection-mode`, `--role select`, and `aw synth decide <run> selection` in `agent_workflows/cli.py` and `agent_workflows/synth_cli.py`, updates `docs/synth.md` and `.aw/records/research/README.md`, adds end-to-end (E2E) behavioral tests in `tests/test_synth_e2e.py`, and runs whole-Set verification.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
