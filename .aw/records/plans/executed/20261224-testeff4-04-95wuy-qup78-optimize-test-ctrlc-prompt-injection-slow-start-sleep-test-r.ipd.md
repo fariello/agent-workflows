@@ -1,6 +1,6 @@
 ---
 id: 95wuy-qup78
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/95wuy-qup78.jsonl; use `aw show 95wuy-qup78`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Optimize test_ctrlc_prompt_injection slow-start sleep, test_runner_stop_triggers_e2e, and test_suite_slot_lock
