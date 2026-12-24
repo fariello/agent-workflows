@@ -110,6 +110,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - Single-source scaffold README retired-hash helper in `agent_workflows/engine.py`, `check_engine.py` rule registrations, and `aw doctor` parity drift probe: performed by prerequisite sibling child plan `95yaz-jec51`.
   - Carrier: 95yaz-jec51
+  - Carrier-Evidence: .aw/records/plans/executed/20261224-doccleanup-01-95yaz-jec51-classify-installed-doc-parity-drift-in-engine-and-aw-doctor.ipd.md
 - Adding a separate standalone `/aw-cleanup-docs` workflow entry to `.aw/system/workflows/index.md` and host command shims: backlog item `39voj-gaj99` Requirement 2 explicitly authorizes an opt-in mode of `/aw-setup-repo`, and `/aw-setup-repo docs` already forwards arguments through existing shims without adding command/skill bloat.
   - Carrier-Declined: backlog 39voj-gaj99 Requirement 2 delegates the surface choice and authorizes an opt-in mode of /aw-setup-repo.
 
