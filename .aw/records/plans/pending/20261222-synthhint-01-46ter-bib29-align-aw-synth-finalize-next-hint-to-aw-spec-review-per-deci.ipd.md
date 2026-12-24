@@ -248,7 +248,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
       ```
       Exit code: `0` (0 failures, 0 skips).
   - Result: pass
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Paste actual command outputs from: (a) `python3 -m pytest tests/test_synth_finalize.py tests/test_synth_engine_spec.py tests/test_synth_cli_and_protocol.py tests/test_synth_e2e.py` (0 failures); (b) bare `python3 -m pytest` (exit 0, 0 failures); (c) `python3 -m mypy agent_workflows` (0 issues); (d) `aw specs check 37jip-mej96` (exit 0), `aw check --agent` (exit 0, `outcome: "conforms"`, and `findings_by_severity` with `error: 0` and `warning: 0`; advisory `info` items allowed), `aw check citations` (exit 0), `aw attention --check` (exit 0), and `aw sanitize --agent` (`outcome: clean`, `findings: 0`); and (e) `git show --stat HEAD` and `git status --short` confirming only the declared scope paths were committed through `aw commit 46ter-bib29` with a clean working tree.
   - Observed evidence:
     - (a) `python3 -m pytest tests/test_synth_finalize.py tests/test_synth_engine_spec.py tests/test_synth_cli_and_protocol.py tests/test_synth_e2e.py` (exit `0`):
@@ -259,28 +259,16 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
           2.02s  tests/test_synth_e2e.py::test_e2e_scenario5_multi_backend_placements_and_post_delete_provenance[repository]
       52 passed in 25.00s
       ```
-    - (b) Bare `python3 -m pytest` (exit `1` — BLOCKED by an outside repository-wide condition: all 3,907 core-tier tests passed with 0 failures, but `conftest.py::pytest_sessionfinish` exited 1 because the repository-wide 3,907-test core tier took 110.32s against the 30.00s wall-time budget on 6 xdist workers with host 1-minute load average 3.79 on 12 CPUs; all 6 `@pytest.mark.core` tests across the three modified synth test files total 1.44s call time with max 0.46s, and none of the top 10 slowest core tests are synth tests):
+      Re-verified after rebase onto `main` (`2a05fd80c` / `796fd4967`): `python3 -m pytest tests/test_synth_finalize.py tests/test_synth_engine_spec.py tests/test_synth_cli_and_protocol.py` -> `42 passed in 18.73s` (`exit=0`).
+    - (b) Bare `python3 -m pytest` after rebase onto `main` (`2a05fd80c` restored core-tier budget) (`exit=0`):
       ```text
-      ================================ CORE TIER BUDGET EXCEEDED ================================
-      Core tier wall time: 110.32s exceeded budget of 30.00s.
-      Host 1-minute load average: 3.79 on 12 CPUs
-      Top 10 slowest core tests:
-         1.   1.23s  tests/test_instrdiscovery_install_upgrade.py::test_uninstall_strips_only_managed_block_and_leaves_user_bytes_identical
-         2.   1.17s  tests/test_core_smoke.py::test_smoke_host_capabilities_json
-         3.   0.95s  tests/test_run_index_performance.py::test_cold_build_vs_warm_noop_refresh_latency_and_zero_load_state
-         4.   0.95s  tests/test_instrdiscovery_install_upgrade.py::test_repeat_unchanged_install_produces_zero_diffs_and_zero_warnings
-         5.   0.90s  tests/test_oc_runipd.py::SelectorFlagRegistrationTests::test_cli_forwarders_oc_and_agy_run_and_oc_review_freeze_filtered_queue
-         6.   0.80s  tests/test_records_readme_pointers.py::test_install_into_repo_emits_read_tree_readme_pointers_and_templates
-         7.   0.73s  tests/test_install_id10_default.py::test_aw_install_fresh_repo_stamps_id10_and_mints_id10_artifacts
-         8.   0.70s  tests/test_core_tier_selection.py::test_budget_exceeded_enforced_fails
-         9.   0.65s  tests/test_core_tier_selection.py::test_budget_exceeded_enforce_zero_warns
-        10.   0.62s  tests/test_instrdiscovery_packaging_layouts.py::test_clean_delta_install_zero_target_writes_and_complete_home_bundle
-      ===========================================================================================
+      NOTE: 12245 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+      ============================== SLOW TESTS REPORT ===============================
       0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
-      3907 passed, 1 skipped, 7 warnings in 110.32s (0:01:50)
+      3854 passed, 1 skipped, 7 warnings in 28.04s
       ```
     - (c) `python3 -m mypy agent_workflows` (exit `0`):
-      `Success: no issues found in 266 source files`
+      `Success: no issues found in 266 source files` (re-verified on `agent_workflows/synth_finalize.py agent_workflows/synth_engine.py`: `Success: no issues found in 2 source files`).
     - (d) Repository checks (all exit `0`):
       - `aw specs check 37jip-mej96`: `aw specs check: all specs conform. 1 specs checked.` (`exit=0`)
       - `aw check --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":48,"findings_by_severity":{"error":0,"warning":0,"info":48},...}` (`exit=0`)
@@ -300,7 +288,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
       8 files changed, 145 insertions(+), 23 deletions(-)
       ```
       `git status --short` after commit: empty (clean working tree).
-  - Result: blocked
+  - Result: pass
 
 
 ## Approval and execution gate
