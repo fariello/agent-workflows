@@ -29,10 +29,12 @@ from agent_workflows import (
     command_surface,
     completion,
     runner_shared,
+    synth_cli,
     synth_config,
     synth_engine,
     synth_finalize,
     synth_state,
+    term as term_mod,
 )
 
 # Per-test @pytest.mark.core on 3 fast in-process invariants (driving all 19 synth leaves,
@@ -594,8 +596,8 @@ def test_agent_protocol_outcomes_fields_json_progress_and_empty_reads(
             complete=True,
             run_id="run-20261222T070000Z-10002",
             set_id="retrypol",
-            next="/spec-review m8kd4s",
-            next_actions=("/spec-review m8kd4s",),
+            next="/aw-spec-review m8kd4s",
+            next_actions=("/aw-spec-review m8kd4s",),
             message="Finalized cleanly.",
             data={"auto_advance": "multi-model"},
         )
@@ -611,6 +613,17 @@ def test_agent_protocol_outcomes_fields_json_progress_and_empty_reads(
     assert rec_fin["verified"] is True
     assert rec_fin["complete"] is True
     assert rec_fin["exit"] == 0
+    assert rec_fin["next"] == "/aw-spec-review m8kd4s"
+    assert rec_fin["next_actions"] == ["/aw-spec-review m8kd4s"]
+    rendered_fin = synth_cli.render_human_record(
+        rec_fin, term=term_mod.Term(color=False)
+    )
+    assert "Next  /aw-spec-review m8kd4s" in rendered_fin
+    rc_fin_human, out_fin_human, _ = _run_aw(
+        ["synth", "finalize", "last", "--apply", "--no-color"], cwd=repo
+    )
+    assert rc_fin_human == 0
+    assert "Next  /aw-spec-review m8kd4s" in out_fin_human
 
     # Reused run-family error code (e.g. exit 5) maps to exit 2 and preserves data.engine_exit
     def _fake_run_family_err(*_args: Any, **_kwargs: Any) -> synth_engine.EngineResult:

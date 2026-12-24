@@ -79,7 +79,7 @@ Add one command family, `aw synth` [PROPOSED]. It turns a brief, an existing spe
 3. Participants refine each candidate for a bounded number of iterations, in review and revise dispatches that the engine launches.
 4. The synthesizer merges the candidates into one document with a comparison matrix and per-item provenance.
 5. Participants refine the synthesis for a bounded number of iterations.
-6. The engine finalizes: it runs deterministic checks and hands the spec to `/spec-review`, or it completes the research report.
+6. The engine finalizes: it runs deterministic checks and hands the spec to `/aw-spec-review`, or it completes the research report.
 
 Every durable output is either a repository record that an existing owner verb creates, or a file in the brief companion of that run. Intermediate records live in the research tree as one research Set. The final spec lives in the specs tree under the same setid. State that is needed only while the run is live stays in the gitignored runs root.
 
@@ -89,7 +89,7 @@ Today the maintainer does this work by hand. The `specflow` Set is the live exam
 
 1. Six prompts fail `check.name-nonconformant` and six fail `check.prompt-metadata-missing` under `aw check prompts --all` (V-03). The default scope omits the three executed prompts and reports three and six. The cause: the tools cannot emit or parse the D177 attributed form, a filename that carries the ACE and model tokens (for example `.opencode.opus55high.`).
 2. Every candidate became a separate draft spec. One feature therefore appears as three unrelated specs in `aw attention`.
-3. Refinement findings for `60tad-deg11` were written as review records (`20261024-specflow-04-94mud-rif85-...review.md`). `review_findings.review_attestation_missing(<repo>, "60tad-deg11")` returns `None` today (re-checked 2026-11-07), so these records already satisfy the `to-review -> reviewed` evidence check without a `/spec-review` (`14tek-feh52` V-10). The tooling must prevent this hazard (R-62).
+3. Refinement findings for `60tad-deg11` were written as review records (`20261024-specflow-04-94mud-rif85-...review.md`). `review_findings.review_attestation_missing(<repo>, "60tad-deg11")` returns `None` today (re-checked 2026-11-07), so these records already satisfy the `to-review -> reviewed` evidence check without a `/aw-spec-review` (`14tek-feh52` V-10). The tooling must prevent this hazard (R-62).
 4. Iteration counts, caps, model identity, and the contribution of each candidate are recorded only in prose, or not at all.
 
 ### 1.3 Actors
@@ -101,7 +101,7 @@ Today the maintainer does this work by hand. The `specflow` Set is the live exam
 | `aw synth` engine | Deterministic orchestrator. It freezes inputs, renders prompts, launches dispatches, validates outputs, runs checks, publishes records through owner verbs, and keeps state. It never judges design quality itself. |
 | Participant ACE process | One headless model session. It reads the packet of its dispatch and its repository view, and writes one output into its outbox. It has no authority over records, status, or other participants. |
 | Existing owner verbs | `aw research new` / `promote` / `set-outcome`, `aw specs new` / `set` / `note`, `aw group`, `aw research index`, `aw adopt`. They keep ownership of identity, naming, lifecycle, and indexes. |
-| `/spec-review` | The existing downstream review workflow. Out of scope, except that this workflow must not imitate it. |
+| `/aw-spec-review` | The existing downstream review workflow. Out of scope, except that this workflow must not imitate it. |
 
 ### 1.4 Goals
 
@@ -644,7 +644,7 @@ Input handling. A brief file is data. The engine never executes text from the br
   - In a spec run, the outcome is `adopted` for a candidate that contributed at least one `adopted` or `adapted` row and for every assessment and matrix; otherwise `informational`. `consumed-by` names the final spec id6.
   - In a research run, `consumed-by` stays empty and the outcome is `informational`, because a research id in `consumed-by` is reported as dangling and `adopted` without a consumer is drift (`14tek-feh52` V-21).
   Finalize MUST then move each of these records to `reference` through `aw research promote`, and move rejected or cancelled outputs to `archive` with outcome `rejected`.
-- R-67: Finalize MUST print `Next  /spec-review <spec-id6>` for a spec at `to-review`; `Next  aw specs set to-review <spec-id6>` for a clean run that is not multi-model; otherwise the blocking list and `aw synth finalize <run> --accept-limitations ... --by-human`. For research it MUST print the final record path.
+- R-67: Finalize MUST print `Next  /aw-spec-review <spec-id6>` for a spec at `to-review`; `Next  aw specs set to-review <spec-id6>` for a clean run that is not multi-model; otherwise the blocking list and `aw synth finalize <run> --accept-limitations ... --by-human`. For research it MUST print the final record path.
 - R-68: Finalize, cancel, and reject MUST NOT delete any record, revision, or brief companion file. Removing disposable dispatch worktrees (R-81) is not a deletion under this rule.
 - R-69: `aw synth finalize --keep-draft` MUST perform every other finalize step, leave the spec `draft`, and report `auto_advance: kept-draft`.
 - R-69a: Finalize MUST record every history entry of the final spec through the spec owner verbs (`aw specs note`, or `aw specs set --message`). It MUST NOT write history text into the file directly. Before the MS cutover the verbs write `## Workflow history` lines; after it they write events.
@@ -1276,7 +1276,7 @@ The engine writes metadata only through owner verbs (R-70). MS moves those verbs
 | Refinement round on a working spec | `op: review`, `review_kind: refinement`, `review_ref` the assessment id6 (R-131) |
 | Refinement round on a research subject | no review event |
 
-The 24 existing `specflow` refinement files under `reviews/` (subject `60tad-deg11`) are migrated by MS as `refinement` events. Until the MS cutover, `aw specs set reviewed 60tad-deg11` would pass without a `/spec-review` (Section 1.2 problem 3). This spec does not move `60tad-deg11` toward `reviewed`; it supersedes it (Section 10.5).
+The 24 existing `specflow` refinement files under `reviews/` (subject `60tad-deg11`) are migrated by MS as `refinement` events. Until the MS cutover, `aw specs set reviewed 60tad-deg11` would pass without a `/aw-spec-review` (Section 1.2 problem 3). This spec does not move `60tad-deg11` toward `reviewed`; it supersedes it (Section 10.5).
 
 ---
 
@@ -1476,7 +1476,7 @@ flowchart TD
     MM -->|no| DH["spec stays draft; Next: aw specs set to-review"]
     OK -->|no| DR["spec stays draft; limitations listed; exit 1"]
     DR -->|"accept-limitations by human, (a) to (c) hold"| TR
-    TR --> HAND["Next: /spec-review"]
+    TR --> HAND["Next: /aw-spec-review"]
 ```
 
 The dispatch counter (R-37) and `--max-seconds` (R-37a) can end the run in `capped` at any loop node; Section 6.4.1 draws that edge once.
@@ -1630,7 +1630,7 @@ Each criterion is observable through the CLI, files, or exit codes. Tests use sc
 | AC-66 | R-50, R-51 | The preview shows each participant's `max_input_tokens`, `max_output_tokens`, `reserve_fraction`, `task_size`, and source, and each generation packet estimate labelled `heuristic`. A `--budget gem:task_size=small` flag shows source `flag`. |
 | AC-67 | R-56 | A brief whose packet fits and that has 12 or fewer obligations is never split, whatever `task_size`. The final spec is one file. |
 | AC-68 | R-61 | Three participants, two fail: `--continue-reduced` creates the spec record from the survivor's last revision before synth-refine, with `participation: 1 of 3` and no matrix. Finalize leaves the spec `draft`. |
-| AC-69 | R-65, R-67 | The final spec's `## Synthesis provenance` names the run id, matrix id6, each candidate id6 with its ACE, model token, identity class, and isolation label, and the assurance. Finalize prints `Next  /spec-review <id6>` exactly when the spec is `to-review`. |
+| AC-69 | R-65, R-67 | The final spec's `## Synthesis provenance` names the run id, matrix id6, each candidate id6 with its ACE, model token, identity class, and isolation label, and the assurance. Finalize prints `Next  /aw-spec-review <id6>` exactly when the spec is `to-review`. |
 | AC-70 | R-72 | Every research record of a run carries the run metadata of Section 6.10 (`run_role`, `revision`, and, where they apply, `participant` and `identity_class`), and `aw research index --check` reports no drift. |
 | AC-71 | R-77 | After deleting a finalized run's directory from the runs root, `run.json`, the event log copy, every dispatch summary, every human decision, and the journal and receipt remain readable in the brief companion, and none contains a session id. |
 | AC-72 | R-80, R-81 | The preview prints, per participant, `isolation`, `write-confinement: detected (tracked paths and inputs only)`, `network: not-controlled`, and the provider. A scripted participant that edits its input directory triggers `inputs-modified`. |
@@ -1672,7 +1672,7 @@ Each criterion is observable through the CLI, files, or exit codes. Tests use sc
 | Risk | Likelihood | Effect | Mitigation and its limits |
 | --- | --- | --- | --- |
 | The synthesizer drops content and the matrix hides the loss | medium | lost requirements | R-43 checks heading and requirement-id coverage; verify reads the full candidates in thorough mode. An idea with no heading or id is not caught mechanically. |
-| Quotes check passes but the rationale is wrong | high | weak synthesis | No mechanical check. The matrix makes the rationale reviewable; `/spec-review` remains the gate. |
+| Quotes check passes but the rationale is wrong | high | weak synthesis | No mechanical check. The matrix makes the rationale reviewable; `/aw-spec-review` remains the gate. |
 | An `agy` participant reads peers' outputs through absolute paths | medium | loss of independence | Labelled `instruction-only` (R-29a) and disclosed in provenance. Not prevented until `80waj-nam76` measures `--sandbox`. |
 | An OpenCode participant reads the live checkout | low | loss of independence | Host denial of out-of-worktree access (R-80). Reads inside the worktree are not restricted. |
 | Cost overrun | medium | money | The dispatch counter does not depend on telemetry; the preview shows the worst case; `--max-seconds` bounds time. |
@@ -1983,7 +1983,7 @@ $ aw synth finalize last --apply
 ✓ OK  finalized-clean
   Spec  .aw/records/specs/to-review/20261102-cachelyr-09-h4ty6e-cache-layer.spec.md  (auto_advance: multi-model)
   Isolation  opus enforced, sol enforced, gem instruction-only
-Next  /spec-review h4ty6e
+Next  /aw-spec-review h4ty6e
 ```
 
 #### 12.3.3 Interrupted dispatch with unknown outcome

@@ -1975,8 +1975,8 @@ def test_attention_active_at_decision_needed_and_done_after_finalize_seam(
             complete=True,
             run_id=run_id_arg,
             set_id=rdoc["set_id"],
-            next=f"/spec-review {wdoc_id}",
-            next_actions=(f"/spec-review {wdoc_id}",),
+            next=f"/aw-spec-review {wdoc_id}",
+            next_actions=(f"/aw-spec-review {wdoc_id}",),
         )
 
     fin = synth_engine.run_resume(
@@ -1996,3 +1996,100 @@ def test_attention_active_at_decision_needed_and_done_after_finalize_seam(
     items_done, _drifts_done = attention.scan(repo)
     brief_done = next(i for i in items_done if i.id == brief_id6)
     assert brief_done.attention_class == "done"
+
+
+def test_finalized_spec_next_actions_status_and_findings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R-67 / D178: finalized-clean spec Next hints use /aw-spec-review across build_next_actions, run_status, and run_findings."""
+    wdoc_id = "m8kd4s"
+    run_id_sample = "run-20261222T070000Z-10002"
+
+    for auto_adv in ("multi-model", "limitations"):
+        nxt, nxt_acts = synth_engine.build_next_actions(
+            run_id_sample,
+            state="finalized-clean",
+            kind="spec",
+            working_doc_id6=wdoc_id,
+            has_working_doc=True,
+            auto_advance=auto_adv,
+        )
+        assert nxt == f"/aw-spec-review {wdoc_id}"
+        assert nxt_acts == (f"/aw-spec-review {wdoc_id}",)
+
+    for auto_adv in ("not-multi-model", "kept-draft"):
+        nxt, nxt_acts = synth_engine.build_next_actions(
+            run_id_sample,
+            state="finalized-clean",
+            kind="spec",
+            working_doc_id6=wdoc_id,
+            has_working_doc=True,
+            auto_advance=auto_adv,
+        )
+        assert nxt == f"aw specs set to-review {wdoc_id}"
+        assert nxt_acts == (f"aw specs set to-review {wdoc_id}",)
+
+    repo, _commit, _prof_cfg = _init_repo(tmp_path, monkeypatch)
+    run_id, run_dir = synth_state.create_run_dir(
+        repo,
+        set_id="finhint",
+        kind="spec",
+        state="finalized-clean",
+    )
+    synth_state.append_event(
+        run_dir,
+        "run-started",
+        {
+            "set_id": "finhint",
+            "kind": "spec",
+            "brief_id6": "brf123",
+            "brief_path": "brief.md",
+        },
+        run_id=run_id,
+    )
+    synth_state.append_event(
+        run_dir,
+        "run-finalized",
+        {"state": "finalized-clean", "auto_advance": "multi-model"},
+        run_id=run_id,
+    )
+    run_doc = {
+        "run_id": run_id,
+        "set_id": "finhint",
+        "slug": "finalized-hint",
+        "kind": "spec",
+        "state": "finalized-clean",
+        "auto_advance": "multi-model",
+        "working_doc_id6": wdoc_id,
+        "brief": {"id6": "brf123", "path": "brief.md"},
+        "resolved_config": {
+            "mode": "thorough",
+            "max_dispatches": 40,
+            "participants": [
+                {"label": "opus", "isolation": "enforced"},
+                {"label": "gem", "isolation": "instruction-only"},
+            ],
+        },
+        "candidates": {
+            "opus": {"id6": "cand01", "failed": False, "rejected": False},
+            "gem": {"id6": "cand02", "failed": False, "rejected": False},
+        },
+        "loops": {
+            wdoc_id: {
+                "outcome": "converged",
+            }
+        },
+    }
+    synth_state.atomic_write_json(run_dir / synth_state.RUN_FILENAME, run_doc)
+
+    st = synth_engine.run_status(repo, run_id)
+    assert st.exit_code == 0
+    assert st.state == "finalized-clean"
+    assert st.next == f"/aw-spec-review {wdoc_id}"
+    assert st.next_actions == (f"/aw-spec-review {wdoc_id}",)
+
+    fnd = synth_engine.run_findings(repo, run_id)
+    assert fnd.exit_code == 0
+    assert fnd.state == "finalized-clean"
+    assert fnd.next == f"/aw-spec-review {wdoc_id}"
+    assert fnd.next_actions == (f"/aw-spec-review {wdoc_id}",)

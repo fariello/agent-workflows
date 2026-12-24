@@ -1196,7 +1196,8 @@ def test_r63_citation_keys_and_r64_decision_matrix_fast(
     assert (
         dec_mm["auto_advance"] == "multi-model"
         and dec_mm["exit_code"] == 0
-        and dec_mm["next"] == "/spec-review abc123"
+        and dec_mm["next"] == "/aw-spec-review abc123"
+        and dec_mm["next_display"] == "Next  /aw-spec-review abc123"
     )
     dec_kd = synth_finalize._decide_spec_outcome(
         r64_clean,
@@ -1224,7 +1225,12 @@ def test_r63_citation_keys_and_r64_decision_matrix_fast(
         keep_draft=False,
         accept_limitations="accepted",
     )
-    assert dec_lim["auto_advance"] == "limitations" and dec_lim["exit_code"] == 0
+    assert (
+        dec_lim["auto_advance"] == "limitations"
+        and dec_lim["exit_code"] == 0
+        and dec_lim["next"] == "/aw-spec-review abc123"
+        and dec_lim["next_display"] == "Next  /aw-spec-review abc123"
+    )
 
     # Fast 1-participant end-to-end preview + finalize (minimal git subprocesses)
     repo, commit = _init_repo(tmp_path, monkeypatch, name="core-fast")
@@ -1547,8 +1553,8 @@ def test_todo_placeholder_blocks_even_with_accept_limitations_and_clean_3model_a
     assert res_clean.state == "finalized-clean"
     assert res_clean.data["auto_advance"] == "multi-model"
     spec_id6 = fx_clean["working_doc_id6"]
-    assert res_clean.next == f"/spec-review {spec_id6}"
-    assert res_clean.data["next_display"] == f"Next  /spec-review {spec_id6}"
+    assert res_clean.next == f"/aw-spec-review {spec_id6}"
+    assert res_clean.data["next_display"] == f"Next  /aw-spec-review {spec_id6}"
 
     spec_path = synth_finalize.resolve_record_path(repo_clean, spec_id6)
     assert spec_path is not None and "to-review" in spec_path.parts
@@ -1815,7 +1821,11 @@ def test_soft_limitations_and_accept_limitations_rules(
     assert res_co_acc.exit_code == 0
     assert res_co_acc.state == "finalized-clean"
     assert res_co_acc.data["auto_advance"] == "limitations"
-    assert res_co_acc.next == f"/spec-review {fx_co['working_doc_id6']}"
+    assert res_co_acc.next == f"/aw-spec-review {fx_co['working_doc_id6']}"
+    assert (
+        res_co_acc.data["next_display"]
+        == f"Next  /aw-spec-review {fx_co['working_doc_id6']}"
+    )
     spec_co_moved = synth_finalize.resolve_record_path(
         repo_co, fx_co["working_doc_id6"]
     )

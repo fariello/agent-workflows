@@ -252,7 +252,7 @@ Run `aw synth finalize <run> --apply` once a run reaches `ready-to-finalize` (or
 
 ### Specification finalization (`to-review` versus `draft`)
 
-A finalized specification moves to `to-review` automatically (`auto_advance: multi-model`, exit 0, `Next  /spec-review <id6>`) only when every condition holds:
+A finalized specification moves to `to-review` automatically (`auto_advance: multi-model`, exit 0, `Next  /aw-spec-review <id6>`) only when every condition holds:
 
 1. Two or more distinct models contributed to the synthesis (not one participant, not one survivor of a multi-participant run, not two variants of the same model ID, not one participant plus a hidden incumbent, and not imported candidates with `identity_class: unknown`).
 2. All deterministic quality checks pass (no `TODO` placeholders, valid `aw specs check`, clean leak scan).

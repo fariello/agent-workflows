@@ -1673,7 +1673,7 @@ def _decide_spec_outcome(
 
     # All (a)-(f) hold -> auto-advance to to-review
     if multi_model_ok and c_to_f_all_hold:
-        nxt = f"/spec-review {working_doc_id6}"
+        nxt = f"/aw-spec-review {working_doc_id6}"
         return {
             "state": "finalized-clean",
             "exit_code": 0,
@@ -1705,7 +1705,7 @@ def _decide_spec_outcome(
     if clean_accept_text is not None:
         # Advance to to-review ONLY when (a), (b), AND (c) hold
         if multi_model_ok and r64.cond_c_r63_passed:
-            nxt = f"/spec-review {working_doc_id6}"
+            nxt = f"/aw-spec-review {working_doc_id6}"
             return {
                 "state": "finalized-clean",
                 "exit_code": 0,
@@ -2569,7 +2569,7 @@ def _apply_followup_accept_limitations(
         new_auto = "none"
 
     if can_advance:
-        nxt = f"/spec-review {working_doc_id6}"
+        nxt = f"/aw-spec-review {working_doc_id6}"
         nxt_acts = [nxt]
     else:
         manual = f"aw specs set to-review {working_doc_id6}"

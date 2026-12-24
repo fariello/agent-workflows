@@ -437,7 +437,7 @@ def build_next_actions(
     elif state == "finalized-clean":
         if kind == "spec" and working_doc_id6:
             if auto_advance in ("multi-model", "limitations"):
-                actions.append(f"/spec-review {working_doc_id6}")
+                actions.append(f"/aw-spec-review {working_doc_id6}")
             else:
                 actions.append(f"aw specs set to-review {working_doc_id6}")
         elif working_doc_id6:
@@ -8924,6 +8924,7 @@ def run_findings(
         kind=str(run_doc["kind"]),
         working_doc_id6=run_doc.get("working_doc_id6"),
         has_working_doc=bool(run_doc.get("working_doc_id6")),
+        auto_advance=run_doc.get("auto_advance"),
     )
     return EngineResult(
         cmd="synth findings",
