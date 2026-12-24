@@ -42,6 +42,47 @@ a pure adapter rollback is `safe`. See the walkthrough
 partial migration to completion without record loss. A completed or absent transaction is a
 no-op.
 
+## Roll back a pointer prose regression
+
+If a compacted Agent Workflows (AW) managed startup block makes a mandatory rule harder for
+fresh agents to discover or triggers an offline or live walk-test regression, restore the prior
+working guidance for that rule through the supported generator while keeping diagnostics and
+tests intact:
+
+1. **Identify the regressed rule and prior wording.** Inspect the failing walk-test case and
+   locate the prior working wording in Git history for
+   `agent_workflows/engine.py::agents_pointer_prose` or in the frozen baseline snapshot
+   `tests/fixtures/instrdiscovery/baseline_control.json`.
+2. **Restore only the affected rule in the generator.** Edit
+   `agent_workflows/engine.py::agents_pointer_prose` to restore the prior trigger or guidance
+   for the affected rule (keeping both `aw` and `legacy` layout paths valid and using zero em
+   or en dashes in user-facing prose). Do not delete or weaken `aw doctor` truncation
+   diagnostics (`agent_workflows/instruction_budget.py`,
+   `agent_workflows/doctor.py::probe_instruction_budget`) or any walk-test regression tests.
+3. **Regenerate `AGENTS.md` and section records in the AW source repository.** Run:
+
+   ```
+   python3 -m tools.regen_agents_block
+   python3 -m tools.regen_agents_block --check
+   ```
+
+   This rewrites only the `<!-- aw:block --> ... <!-- /aw:block -->` region of `AGENTS.md` and
+   updates section hashes in `.aw/system/managed-sections.json` via `engine.merge_aw_block`.
+   All user-owned prose before and after `aw:block` remains untouched, and native files such
+   as `GEMINI.md` are not modified.
+4. **Propagate to managed target repositories.** Run `aw install --dry-run` to preview, then
+   `aw install` to update `AGENTS.md` (and existing native mirrors). `engine.merge_aw_block`
+   preserves all user-owned prose outside `aw:block`, preserves locally edited managed
+   sections with a warning, and honors prior section decline tombstones.
+5. **Revalidate diagnostics and walk tests.** Run `aw doctor --json` and the walk-test and
+   installation regression suites (`tests/test_walktest_offline.py`,
+   `tests/test_doctor_instruction_budget.py`, `tests/test_instrdiscovery_install_upgrade.py`,
+   and `tests/test_instrdiscovery_packaging_layouts.py`), then rerun the affected live
+   walk-test cases via `python3 -m agent_workflows.walktest_live --mode compare ...` before
+   accepting the restored wording. If restoring essential rule prose pushes `aw:block` above
+   8,192 UTF-8 bytes, record the exact byte overage and remaining 32,768-byte headroom rather
+   than disabling the diagnostic or regression tests.
+
 ## Release readiness (decision only)
 
 The final release-readiness review aggregates the gates into a GO or NO-GO verdict

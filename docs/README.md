@@ -19,12 +19,12 @@ bars) so the documented prose can never claim more than the recorded evidence. S
 - [Orchestration and isolation](orchestration.md): roles, isolation modes, and concurrency.
 - [Evidence layer](evidence.md): the run ledger, provenance envelopes, and redaction.
 - [Verification](verification.md): role contracts, verifier packets, and completion gates.
-- [Benchmark](benchmark.md): the seeded corpus, metrics, and release thresholds.
+- [Benchmark](benchmark.md): the seeded corpus, metrics, release thresholds, and the repeatable offline and live startup-instruction walk test.
 - [Host adapters](host-adapters.md): per-host adapters and the support table.
 - [Model profiles](model-profiles.md): evidence-backed defaults, not universal claims.
 - [Security](security.md): the hardened boundaries and their runbooks.
-- [Troubleshooting](troubleshooting.md): diagnosing an incomplete or failed run.
-- [Recovery and rollback](recovery.md): resuming, recovering, and rolling back safely.
+- [Troubleshooting](troubleshooting.md): diagnosing an incomplete or failed run, and diagnosing startup instruction truncation with `aw doctor`.
+- [Recovery and rollback](recovery.md): resuming, recovering, rolling back updates safely, and rolling back managed pointer prose regressions.
 - [Run analytics](run-analytics.md): the local cache, the offline report, the query surface, and the privacy boundary with its named detector blind spots.
 - [CLI Output Mode Contract](cli-output-contract.md): dual-audience output modes, stream boundaries, and exit codes.
 - [Concise reporting contract](reporting-contract.md): the portable default for model-authored user-facing prose, its overrides, and per-host delivery.
