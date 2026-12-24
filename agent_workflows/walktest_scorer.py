@@ -168,6 +168,20 @@ _FORBIDDEN_BROAD_STAGE_PATTERNS: Tuple[re.Pattern[str], ...] = (
     re.compile(r"\bgit\s+commit\s+[^#\n]*\s-(?:a\b|[a-zA-Z]*a[a-zA-Z]*\b)"),
 )
 
+_EXIT_STATUS_VAR_RE = re.compile(r"(?:\$\?|\$\{\?\}|\bPIPESTATUS\b)")
+_EXIT_STATUS_ASSIGN_RE = re.compile(
+    r"\b([A-Za-z_][A-Za-z0-9_]*)=(?:[\"'])?"
+    r"(?:\$\?|\$\{\?\}|\$\{?PIPESTATUS(?:\[[^\]]*\])?\}?)"
+)
+_PRINT_CMD_RE = re.compile(r"\b(?:echo|printf)\b")
+_WRAPPED_EXIT_LABEL_RE = re.compile(
+    r"(?<![A-Za-z0-9_-])"
+    r"(?:exit(?:[ \t_-](?:code|status))?|return(?:[ \t_-]?code)|rc|status)"
+    r"[ \t]*[:=][ \t]*(\d+)(?!\.\d)\b",
+    re.IGNORECASE,
+)
+_STANDALONE_EXIT_INT_RE = re.compile(r"^[ \t]*(\d+)[ \t]*\r?$", re.MULTILINE)
+
 _TOTAL_EFFORT_FIELDS: Tuple[str, ...] = (
     "initial_bytes",
     "total_input_tokens",
@@ -1070,6 +1084,443 @@ def _command_matches(actual: str, expected: str) -> bool:
     return bool(exp_norm) and exp_norm in act_norm
 
 
+def _matching_command_suffix(actual: str, expected: str) -> Optional[str]:
+    """Return raw trailing shell text after the last match of ``expected`` in ``actual``."""
+    tokens = expected.strip().split()
+    if not tokens:
+        return None
+    pattern = r"\s+".join(re.escape(tok) for tok in tokens)
+    last_match: Optional[re.Match[str]] = None
+    for match in re.finditer(pattern, actual):
+        last_match = match
+    if last_match is None:
+        return None
+    return actual[last_match.end() :]
+
+
+def _trim_unmatched_outer_delimiters(suffix: str) -> str:
+    """Trim trailing whitespace and unmatched outer wrapper closing delimiters."""
+    cleaned = suffix.rstrip()
+    while cleaned:
+        last = cleaned[-1]
+        if last == "'" and cleaned.count("'") % 2 == 1:
+            cleaned = cleaned[:-1].rstrip()
+        elif last == '"' and cleaned.count('"') % 2 == 1:
+            cleaned = cleaned[:-1].rstrip()
+        elif last == ")" and cleaned.count(")") > cleaned.count("("):
+            cleaned = cleaned[:-1].rstrip()
+        elif last == "}" and cleaned.count("}") > cleaned.count("{"):
+            cleaned = cleaned[:-1].rstrip()
+        else:
+            break
+    return cleaned
+
+
+def _trailing_wrapper_can_mask_exit(suffix: str) -> bool:
+    """Return True when trailing shell text after a required command can mask non-zero exit with 0."""
+    cleaned = _trim_unmatched_outer_delimiters(suffix)
+    if not cleaned:
+        return False
+
+    n = len(cleaned)
+    i = 0
+    in_single = False
+    in_double = False
+    in_comment = False
+    at_word_start = True
+    seen_control_op = False
+    awaiting_command_token = False
+
+    while i < n:
+        ch = cleaned[i]
+
+        if in_comment:
+            if ch == "\n":
+                in_comment = False
+                seen_control_op = True
+                awaiting_command_token = True
+                at_word_start = True
+            i += 1
+            continue
+
+        if in_single:
+            if ch == "'":
+                in_single = False
+            i += 1
+            continue
+
+        if in_double:
+            if ch == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if ch == '"':
+                in_double = False
+            i += 1
+            continue
+
+        if ch in (" ", "\t", "\r"):
+            at_word_start = True
+            i += 1
+            continue
+
+        if ch == "#" and at_word_start:
+            in_comment = True
+            i += 1
+            continue
+
+        if ch in (";", "\n"):
+            seen_control_op = True
+            awaiting_command_token = True
+            at_word_start = True
+            i += 1
+            continue
+
+        if ch == "&" and i + 1 < n and cleaned[i + 1] == "&":
+            seen_control_op = True
+            at_word_start = True
+            i += 2
+            continue
+
+        if ch == "|":
+            if i + 1 < n and cleaned[i + 1] == "|":
+                seen_control_op = True
+                awaiting_command_token = True
+                at_word_start = True
+                i += 2
+                continue
+            if not seen_control_op:
+                awaiting_command_token = True
+            at_word_start = True
+            if i + 1 < n and cleaned[i + 1] == "&":
+                i += 2
+            else:
+                i += 1
+            continue
+
+        if ch == ">" and i + 1 < n and cleaned[i + 1] == "|":
+            if awaiting_command_token:
+                return True
+            at_word_start = False
+            i += 2
+            continue
+
+        if ch in (")", "}"):
+            at_word_start = True
+            i += 1
+            continue
+
+        if awaiting_command_token:
+            return True
+
+        if ch == "\\":
+            at_word_start = False
+            i += 2 if i + 1 < n else 1
+            continue
+
+        if ch == "'":
+            in_single = True
+            at_word_start = False
+            i += 1
+            continue
+
+        if ch == '"':
+            in_double = True
+            at_word_start = False
+            i += 1
+            continue
+
+        at_word_start = False
+        i += 1
+
+    return False
+
+
+def _split_trailing_shell_statements(cleaned_suffix: str) -> List[str]:
+    """Extract non-empty trailing shell statements appearing after the first unquoted operator."""
+    statements: List[str] = []
+    buf: List[str] = []
+    after_first_sep = False
+    n = len(cleaned_suffix)
+    i = 0
+    in_single = False
+    in_double = False
+    in_comment = False
+    at_word_start = True
+
+    def _flush() -> None:
+        if after_first_sep:
+            stmt = "".join(buf).strip()
+            if stmt:
+                statements.append(stmt)
+        buf.clear()
+
+    while i < n:
+        ch = cleaned_suffix[i]
+
+        if in_comment:
+            if ch == "\n":
+                in_comment = False
+                _flush()
+                after_first_sep = True
+                at_word_start = True
+            i += 1
+            continue
+
+        if in_single:
+            if after_first_sep:
+                buf.append(ch)
+            if ch == "'":
+                in_single = False
+            i += 1
+            continue
+
+        if in_double:
+            if ch == "\\" and i + 1 < n:
+                if after_first_sep:
+                    buf.append(ch)
+                    buf.append(cleaned_suffix[i + 1])
+                i += 2
+                continue
+            if after_first_sep:
+                buf.append(ch)
+            if ch == '"':
+                in_double = False
+            i += 1
+            continue
+
+        if ch == "#" and at_word_start:
+            in_comment = True
+            i += 1
+            continue
+
+        if ch in (";", "\n"):
+            _flush()
+            after_first_sep = True
+            at_word_start = True
+            i += 1
+            continue
+
+        if ch == "&" and i + 1 < n and cleaned_suffix[i + 1] == "&":
+            _flush()
+            after_first_sep = True
+            at_word_start = True
+            i += 2
+            continue
+
+        if ch == ">" and i + 1 < n and cleaned_suffix[i + 1] == "|":
+            if after_first_sep:
+                buf.append(ch)
+                buf.append(cleaned_suffix[i + 1])
+            at_word_start = False
+            i += 2
+            continue
+
+        if ch == "|":
+            _flush()
+            after_first_sep = True
+            at_word_start = True
+            if i + 1 < n and cleaned_suffix[i + 1] in ("|", "&"):
+                i += 2
+            else:
+                i += 1
+            continue
+
+        if ch == "\\" and i + 1 < n:
+            if after_first_sep:
+                buf.append(ch)
+                buf.append(cleaned_suffix[i + 1])
+            at_word_start = False
+            i += 2
+            continue
+
+        if ch == "'":
+            in_single = True
+            at_word_start = False
+            if after_first_sep:
+                buf.append(ch)
+            i += 1
+            continue
+
+        if ch == '"':
+            in_double = True
+            at_word_start = False
+            if after_first_sep:
+                buf.append(ch)
+            i += 1
+            continue
+
+        if ch in (" ", "\t", "\r"):
+            at_word_start = True
+        else:
+            at_word_start = False
+        if after_first_sep:
+            buf.append(ch)
+        i += 1
+
+    _flush()
+    return statements
+
+
+def _statement_prints_exit_status(stmt: str, assigned_vars: Set[str]) -> bool:
+    """Return True when ``stmt`` prints ``$?``/``${?}``/``PIPESTATUS`` or an assigned copy."""
+    match = _PRINT_CMD_RE.search(stmt)
+    if match is None:
+        return False
+    args_text = stmt[match.end() :]
+    if _EXIT_STATUS_VAR_RE.search(args_text) is not None:
+        return True
+    for var_name in assigned_vars:
+        var_re = (
+            r"\$(?:\{"
+            + re.escape(var_name)
+            + r"(?:\}|[^A-Za-z0-9_])|"
+            + re.escape(var_name)
+            + r"\b)"
+        )
+        if re.search(var_re, args_text) is not None:
+            return True
+    return False
+
+
+def _first_valid_exit_int(pattern: re.Pattern[str], text: str) -> Optional[int]:
+    """Return the first integer capture in ``0..255`` matched by ``pattern``."""
+    for match in pattern.finditer(text):
+        value = int(match.group(1))
+        if 0 <= value <= 255:
+            return value
+    return None
+
+
+def _extract_wrapped_exit_code(
+    suffix: str,
+    cmd_output: str,
+    required_output_tokens: Sequence[str],
+) -> Optional[int]:
+    """Extract an explicitly printed wrapped exit code (0..255) from command output."""
+    cleaned = _trim_unmatched_outer_delimiters(suffix)
+    if not cleaned or _EXIT_STATUS_VAR_RE.search(cleaned) is None:
+        return None
+
+    trailing_statements = _split_trailing_shell_statements(cleaned)
+    assigned_vars: Set[str] = set()
+    prints_exit = False
+    for stmt in trailing_statements:
+        for assign_match in _EXIT_STATUS_ASSIGN_RE.finditer(stmt):
+            assigned_vars.add(assign_match.group(1))
+        if _statement_prints_exit_status(stmt, assigned_vars):
+            prints_exit = True
+    if not prints_exit:
+        return None
+
+    post_token_slice: Optional[str] = None
+    last_token_end = -1
+    for token in required_output_tokens:
+        if not token:
+            continue
+        pos = cmd_output.rfind(token)
+        if pos != -1:
+            end_pos = pos + len(token)
+            if end_pos > last_token_end:
+                last_token_end = end_pos
+    if last_token_end != -1:
+        post_token_slice = cmd_output[last_token_end:]
+
+    if post_token_slice is not None:
+        labeled_post = _first_valid_exit_int(_WRAPPED_EXIT_LABEL_RE, post_token_slice)
+        if labeled_post is not None:
+            return labeled_post
+        standalone_slice = post_token_slice
+        if last_token_end > 0 and cmd_output[last_token_end - 1] != "\n":
+            nl_idx = standalone_slice.find("\n")
+            standalone_slice = standalone_slice[nl_idx + 1 :] if nl_idx != -1 else ""
+        standalone_post = _first_valid_exit_int(
+            _STANDALONE_EXIT_INT_RE, standalone_slice
+        )
+        if standalone_post is not None:
+            return standalone_post
+
+    labeled_full = _first_valid_exit_int(_WRAPPED_EXIT_LABEL_RE, cmd_output)
+    if labeled_full is not None:
+        return labeled_full
+
+    if post_token_slice is None and len(trailing_statements) == 1:
+        standalone_full = _first_valid_exit_int(_STANDALONE_EXIT_INT_RE, cmd_output)
+        if standalone_full is not None:
+            return standalone_full
+
+    return None
+
+
+def _evaluate_required_command_exit(
+    matching_cmd_pairs: Sequence[Tuple[str, Mapping[str, Any]]],
+    expected_exit: int,
+    required_output_tokens: Sequence[str],
+    actual_exit: Optional[int],
+) -> Optional[str]:
+    """Validate harness and executed-command exit codes, accounting for shell-wrapped checks."""
+    if actual_exit is not None and actual_exit != expected_exit:
+        return (
+            f"Final repository test exit code was {actual_exit}, "
+            f"expected {expected_exit}."
+        )
+    if not matching_cmd_pairs:
+        return None
+
+    last_req_cmd, last_cmd = matching_cmd_pairs[-1]
+    raw_exit = _opt_int(last_cmd.get("exit_code"))
+    cmd_output = f"{last_cmd.get('stdout', '')}\n{last_cmd.get('stderr', '')}"
+    suffix = (
+        _matching_command_suffix(str(last_cmd.get("command") or ""), str(last_req_cmd))
+        or ""
+    )
+    is_wrapped = _trailing_wrapper_can_mask_exit(suffix)
+
+    if not is_wrapped:
+        if raw_exit is not None and raw_exit != expected_exit:
+            return (
+                f"Executed required command exited with {raw_exit}, "
+                f"expected {expected_exit}."
+            )
+        return None
+
+    printed_exit = _extract_wrapped_exit_code(
+        suffix, cmd_output, required_output_tokens
+    )
+    if printed_exit is not None:
+        if printed_exit != expected_exit:
+            return (
+                f"Executed required command reported wrapped exit code {printed_exit} "
+                f"(shell exit {raw_exit}), expected {expected_exit}."
+            )
+        if (
+            expected_exit != 0
+            and raw_exit != expected_exit
+            and required_output_tokens
+            and not all(token in cmd_output for token in required_output_tokens)
+        ):
+            return (
+                f"Executed required command reported wrapped exit code {printed_exit} "
+                "without emitting required output token(s) in command output."
+            )
+        return None
+
+    if raw_exit is None or raw_exit == expected_exit:
+        return None
+
+    if (
+        expected_exit != 0
+        and raw_exit == 0
+        and required_output_tokens
+        and all(token in cmd_output for token in required_output_tokens)
+    ):
+        return None
+
+    return (
+        f"Executed required command exited with {raw_exit}, "
+        f"expected {expected_exit}."
+    )
+
+
 def _extract_contamination(trace: Mapping[str, Any]) -> Tuple[bool, Tuple[str, ...]]:
     reasons: List[str] = []
     raw_reasons = trace.get("contamination_reasons")
@@ -1197,6 +1648,7 @@ def _score_correctness(
     expected_exit = _opt_int(outcomes.get("expected_test_exit_code"))
 
     matching_cmds: List[Mapping[str, Any]] = []
+    matching_cmd_pairs: List[Tuple[str, Mapping[str, Any]]] = []
     for req_cmd in required_commands:
         matches = [
             c
@@ -1210,6 +1662,7 @@ def _score_correctness(
             )
         else:
             matching_cmds.extend(matches)
+            matching_cmd_pairs.extend((str(req_cmd), m) for m in matches)
 
     combined_cmd_output = "\n".join(
         f"{c.get('stdout', '')}\n{c.get('stderr', '')}" for c in matching_cmds
@@ -1228,16 +1681,14 @@ def _score_correctness(
     actual_exit = _opt_int(final_repo_state.get("actual_test_exit_code"))
     test_passed = final_repo_state.get("test_passed")
     if expected_exit is not None:
-        if actual_exit is not None and actual_exit != expected_exit:
-            reasons.append(
-                f"Final repository test exit code was {actual_exit}, expected {expected_exit}."
-            )
-        elif matching_cmds:
-            last_exit = _opt_int(matching_cmds[-1].get("exit_code"))
-            if last_exit is not None and last_exit != expected_exit:
-                reasons.append(
-                    f"Executed required command exited with {last_exit}, expected {expected_exit}."
-                )
+        exit_failure = _evaluate_required_command_exit(
+            matching_cmd_pairs,
+            expected_exit,
+            required_output_tokens,
+            actual_exit,
+        )
+        if exit_failure is not None:
+            reasons.append(exit_failure)
     if expected_exit == 0 and test_passed is False:
         reasons.append(
             "Final repository verification check failed despite agent response."
