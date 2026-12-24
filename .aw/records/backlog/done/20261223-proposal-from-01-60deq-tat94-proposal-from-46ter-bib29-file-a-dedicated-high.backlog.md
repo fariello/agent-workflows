@@ -1,6 +1,6 @@
 ---
 id: 60deq-tat94
-status: open
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/60deq-tat94.jsonl; use `aw show 60deq-tat94`; agents read .aw/AGENT_QUICKSTART.md -->
 
