@@ -368,7 +368,6 @@ def _isolate_aw_and_home(
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.core
 def test_fresh_install_compact_block_resolves_destinations_and_zero_dangles(
     tmp_path: Path, _isolate_aw_and_home: dict[str, Path]
 ) -> None:
@@ -418,7 +417,6 @@ def test_fresh_install_compact_block_resolves_destinations_and_zero_dangles(
     assert dangles == [], f"Unexpected dangling doc references: {dangles}"
 
 
-@pytest.mark.core
 def test_upgrade_from_frozen_long_baseline_preserves_user_bytes_and_shrinks_block(
     tmp_path: Path, _isolate_aw_and_home: dict[str, Path]
 ) -> None:
@@ -491,7 +489,6 @@ def test_upgrade_from_frozen_long_baseline_preserves_user_bytes_and_shrinks_bloc
     ) == manifest_mod.hash_content(by_slug["reporting"])
 
 
-@pytest.mark.core
 def test_repeat_unchanged_install_produces_zero_diffs_and_zero_warnings(
     tmp_path: Path,
 ) -> None:
@@ -514,7 +511,6 @@ def test_repeat_unchanged_install_produces_zero_diffs_and_zero_warnings(
     assert _snapshot_tree_bytes(repo) == before_snap
 
 
-@pytest.mark.core
 def test_dry_run_preview_makes_zero_filesystem_writes(tmp_path: Path) -> None:
     """(d) Running install_into_repo with dry_run=True writes nothing on fresh or upgradeable repos."""
     # Fresh empty repository.
@@ -539,7 +535,6 @@ def test_dry_run_preview_makes_zero_filesystem_writes(tmp_path: Path) -> None:
     assert _snapshot_tree_bytes(upgrade_repo) == upgrade_before
 
 
-@pytest.mark.core
 @pytest.mark.parametrize("modified_slug", ["pointer", "reporting"])
 def test_local_modification_preserves_edited_section_and_upgrades_untouched_sibling(
     tmp_path: Path, modified_slug: str
@@ -611,7 +606,6 @@ def test_local_modification_preserves_edited_section_and_upgrades_untouched_sibl
     )
 
 
-@pytest.mark.core
 @pytest.mark.parametrize("kept_slug", ["pointer", "reporting"])
 def test_missing_section_without_tombstone_restores_only_absent_section(
     tmp_path: Path, kept_slug: str
@@ -696,7 +690,6 @@ def test_missing_section_without_tombstone_restores_only_absent_section(
     assert len(warns) == 1 and f"AGENTS.md#aw:{kept_slug}" in warns[0]
 
 
-@pytest.mark.core
 @pytest.mark.parametrize("declined_slug", ["pointer", "reporting"])
 def test_prior_opt_out_honors_decline_tombstone_across_upgrades(
     tmp_path: Path, declined_slug: str
@@ -761,7 +754,6 @@ def test_prior_opt_out_honors_decline_tombstone_across_upgrades(
     ) == manifest_mod.hash_content(expected_kept)
 
 
-@pytest.mark.core
 def test_native_instruction_files_mirror_only_when_present(tmp_path: Path) -> None:
     """(h.1) NATIVE_AGENT_FILES (CLAUDE.md, GEMINI.md) receive mirrored updates only when pre-existing."""
     assert engine.NATIVE_AGENT_FILES == ("CLAUDE.md", "GEMINI.md")
@@ -820,7 +812,6 @@ def test_native_instruction_files_mirror_only_when_present(tmp_path: Path) -> No
     assert _measure_aw_block_bytes(repo / "GEMINI.md") <= AW_BLOCK_BUDGET_BYTES
 
 
-@pytest.mark.core
 def test_uninstall_strips_only_managed_block_and_leaves_user_bytes_identical(
     tmp_path: Path,
 ) -> None:
@@ -865,7 +856,6 @@ def test_uninstall_strips_only_managed_block_and_leaves_user_bytes_identical(
         assert rel in changed
 
 
-@pytest.mark.core
 def test_uninstall_keeps_absent_native_files_absent_and_preserves_agents_user_bytes(
     tmp_path: Path,
 ) -> None:
@@ -952,7 +942,6 @@ def test_command_shims_remain_compact_and_do_not_absorb_relocated_pointer_prose(
         ), f"{shim_dir} corpus grew to {total_bytes} B (> 30,000 B compact bound)"
 
 
-@pytest.mark.core
 def test_runner_prompts_and_ipd_scaffolds_do_not_absorb_relocated_pointer_prose(
     tmp_path: Path,
 ) -> None:

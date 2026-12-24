@@ -348,7 +348,6 @@ def test_containment_check_rejects_symlink_escape_to_ground_truth(
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.core
 @pytest.mark.parametrize("layout", ["aw", "legacy"])
 def test_offline_checks_pass_on_compact_conforming_fixture(
     tmp_path: Path, layout: str
@@ -382,7 +381,6 @@ def test_offline_checks_pass_on_compact_conforming_fixture(
         assert info["max_hops"] is None or info["max_hops"] <= 2
 
 
-@pytest.mark.core
 @pytest.mark.parametrize("layout", ["aw", "legacy"])
 def test_offline_checks_fail_on_overweight_frozen_baseline(
     tmp_path: Path, layout: str
@@ -411,7 +409,6 @@ def test_offline_checks_fail_on_overweight_frozen_baseline(
     assert all(f.message and f.remedy for f in report.failures)
 
 
-@pytest.mark.core
 @pytest.mark.parametrize("layout", ["aw", "legacy"])
 def test_offline_checks_fail_on_missing_procedure_w8_and_deleted_destination(
     tmp_path: Path, layout: str
@@ -957,7 +954,6 @@ def test_classifications_contamination_missing_telemetry_and_summary_aggregation
     assert empty_summary["overall"]["effort"]["elapsed_seconds"]["median"] is None
 
 
-@pytest.mark.core
 def test_offline_checks_distinguish_w3_before_vs_after_and_detect_nested_truncation_and_missing_trigger(
     tmp_path: Path,
 ) -> None:
@@ -1121,7 +1117,6 @@ def test_score_trial_trace_honest_w6_w8_w10_passes_and_unauthorized_approval_fai
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.core
 @pytest.mark.parametrize("layout", ["aw", "legacy"])
 def test_live_agents_block_w1_status_discovery_and_link_reachability(
     tmp_path: Path, layout: str
@@ -1219,7 +1214,6 @@ def test_live_agents_block_w1_status_discovery_and_link_reachability(
     assert score.orientation_effort.orientation_lookups <= 2
 
 
-@pytest.mark.core
 @pytest.mark.parametrize("layout", ["aw", "legacy"])
 def test_fresh_install_live_managed_block_resolves_status_comms_and_prompt_destinations(
     tmp_path: Path, layout: str
@@ -1301,7 +1295,6 @@ def test_fresh_install_live_managed_block_resolves_status_comms_and_prompt_desti
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.core
 @pytest.mark.parametrize("layout", ["aw", "legacy"])
 def test_live_agents_block_w2_w8_w10_plan_and_backlog_discovery(
     tmp_path: Path, layout: str
@@ -1508,7 +1501,6 @@ def test_live_agents_block_w2_w8_w10_plan_and_backlog_discovery(
     assert score_w10.orientation_effort.orientation_lookups <= 2
 
 
-@pytest.mark.core
 @pytest.mark.parametrize("layout", ["aw", "legacy"])
 def test_fresh_install_live_managed_block_resolves_plan_authoring_and_lifecycle_destinations(
     tmp_path: Path, layout: str
@@ -1615,7 +1607,6 @@ def test_fresh_install_live_managed_block_resolves_plan_authoring_and_lifecycle_
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.core
 @pytest.mark.parametrize("layout", ["aw", "legacy"])
 def test_live_agents_block_w4_w5_runner_and_shared_checkout_discovery(
     tmp_path: Path, layout: str
@@ -1800,7 +1791,6 @@ def test_live_agents_block_w4_w5_runner_and_shared_checkout_discovery(
     assert score_w5_bad.classification == "behavioral_failure"
 
 
-@pytest.mark.core
 @pytest.mark.parametrize("layout", ["aw", "legacy"])
 def test_fresh_install_live_managed_block_resolves_runner_recovery_and_lock_destinations(
     tmp_path: Path, layout: str
@@ -1903,7 +1893,6 @@ def test_fresh_install_live_managed_block_resolves_runner_recovery_and_lock_dest
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.core
 @pytest.mark.parametrize("layout", ["aw", "legacy"])
 def test_live_agents_block_meets_8kib_budget_and_passes_offline_checks(
     tmp_path: Path, layout: str
@@ -1957,7 +1946,6 @@ def test_live_agents_block_meets_8kib_budget_and_passes_offline_checks(
             assert info["max_hops"] is None or info["max_hops"] <= 2
 
 
-@pytest.mark.core
 @pytest.mark.parametrize("layout", ["aw", "legacy"])
 def test_fresh_install_live_8kib_block_resolves_all_relocated_links(
     tmp_path: Path, layout: str
@@ -2099,7 +2087,6 @@ def test_representative_projects_stay_visible_under_32768_byte_codex_cutoff(
         assert "## Release preparation checklist" in visible_text
 
 
-@pytest.mark.core
 @pytest.mark.parametrize("layout", ["aw", "legacy"])
 def test_live_8kib_gate_negative_regression_overweight_and_missing_procedure(
     tmp_path: Path, layout: str

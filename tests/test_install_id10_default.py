@@ -21,7 +21,6 @@ REPO_SOURCE_WORKFLOWS = (
 )
 
 
-@pytest.mark.core
 def test_aw_install_fresh_repo_stamps_id10_and_mints_id10_artifacts(
     tmp_path: Path,
 ) -> None:

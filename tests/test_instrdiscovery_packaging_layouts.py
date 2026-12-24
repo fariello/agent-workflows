@@ -235,7 +235,6 @@ def _configure_target_tracked_project_json(repo: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.core
 class PackagedWheelResolutionTests(unittest.TestCase):
     """Verify every relocated destination ships in the built wheel and resolves without the dev checkout."""
 
@@ -521,7 +520,6 @@ def test_legacy_layout_install_meets_budget_zero_aw_leaks_and_zero_dangles(
         assert dangles == [], f"Unexpected legacy dangling references: {dangles}"
 
 
-@pytest.mark.core
 def test_companion_records_mode_preserves_rule_compact_budget_and_no_local_records(
     tmp_path: Path,
 ) -> None:
@@ -662,7 +660,6 @@ def test_companion_records_mode_preserves_rule_compact_budget_and_no_local_recor
         assert dangles == [], f"Unexpected dangling refs in companion mode: {dangles}"
 
 
-@pytest.mark.core
 def test_clean_delta_install_zero_target_writes_and_complete_home_bundle(
     tmp_path: Path,
 ) -> None:

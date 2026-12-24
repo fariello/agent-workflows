@@ -243,7 +243,6 @@ def test_doctor_report_backward_compatible_without_instruction_budget(
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.core
 def test_clean_repo_shortened_aw_block_parity_across_all_modes(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -344,7 +343,6 @@ def test_clean_repo_shortened_aw_block_parity_across_all_modes(
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.core
 def test_warning_aw_excess_frozen_baseline_parity_privacy_and_readonly(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -449,7 +447,6 @@ def test_warning_aw_excess_frozen_baseline_parity_privacy_and_readonly(
     assert _git(repo, "status", "--porcelain=v1") == before_status
 
 
-@pytest.mark.core
 def test_warning_project_owned_excess_remedy_and_parity(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -514,7 +511,6 @@ def test_warning_project_owned_excess_remedy_and_parity(
     assert _git(repo, "status", "--porcelain=v1") == before_status
 
 
-@pytest.mark.core
 def test_warning_combined_excess_remedy_and_parity(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -655,7 +651,6 @@ def test_warning_nested_subproject_cwd_omits_later_file_after_exact_exhaustion(
     assert _git(repo, "status", "--porcelain=v1") == before_status
 
 
-@pytest.mark.core
 def test_warning_unreadable_instruction_file_via_reader_seam(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -748,7 +743,6 @@ def test_warning_unreadable_instruction_file_via_reader_seam(
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.core
 def test_limit_states_verified_raised_and_configured_exceeded(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -790,7 +784,6 @@ def test_limit_states_verified_raised_and_configured_exceeded(
     _assert_no_leaks(outputs_warn, forbidden_tokens=[home_marker])
 
 
-@pytest.mark.core
 def test_limit_state_disabled_exits_clean(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -822,7 +815,6 @@ def test_limit_state_disabled_exits_clean(
     _assert_no_leaks(outputs, forbidden_tokens=[home_marker])
 
 
-@pytest.mark.core
 def test_limit_state_unknown_host_does_not_fail_installation(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

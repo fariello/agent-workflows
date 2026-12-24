@@ -704,7 +704,6 @@ def test_privacy_redaction_and_read_only_invariants(tmp_path: Path) -> None:
     assert res.cwd == "."
 
 
-@pytest.mark.core
 def test_current_checkout_read_only_and_git_status_unchanged(tmp_path: Path) -> None:
     """Evaluating this repository leaves git status byte-identical and leaks no home path."""
     iso_home = tmp_path / "isolated_home_sentinel_6610"
