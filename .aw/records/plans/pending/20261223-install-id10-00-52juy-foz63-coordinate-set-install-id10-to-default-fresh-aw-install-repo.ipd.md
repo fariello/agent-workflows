@@ -1,6 +1,6 @@
 ---
 id: 52juy-foz63
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/52juy-foz63.jsonl; use `aw show 52juy-foz63`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set install-id10 to default fresh aw install repos to id10 while preserving existing id6 repos
