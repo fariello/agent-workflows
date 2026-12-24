@@ -1,6 +1,6 @@
 ---
 id: 39kaq-noy46
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/39kaq-noy46.jsonl; use `aw show 39kaq-noy46`; agents read .aw/AGENT_QUICKSTART.md -->
 
