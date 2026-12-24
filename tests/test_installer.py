@@ -54,6 +54,7 @@ from tests.support import (
     clone_template_git_repo,
     git,
     init_repo,
+    register_process_tempdir,
     run_cli_inproc,
     run_installer,
     run_installer_inproc,
@@ -72,36 +73,166 @@ from agent_workflows.term import Term
 # `-m "not slow and not livecorpus"`, deselecting `slow` and `livecorpus`). Run with `make test-all`.
 pytestmark = pytest.mark.slow
 
+_MODULE_ENV_ROOT: Path | None = None
+_MODULE_ENV_SAVED: dict[str, str | None] | None = None
+_MODULE_ENV_ACTIVE_COUNT: int = 0
+
 _INSTALLED_ENGINE_TEMPLATES: dict[bool, Path] = {}
 _INSTALLED_GITIGNORE_TEMPLATES: dict[str, Path] = {}
+_INSTALLED_NONGIT_ENGINE_TEMPLATE: Path | None = None
+_LEGACY_LEFTOVER_TEMPLATES: dict[bool, Path] = {}
 _GIT_TRANSIENT_IGNORE = shutil.ignore_patterns(
     "maintenance.lock", "gc.pid", "auto-gc.pid"
 )
+
+
+def _clear_project_context_caches() -> None:
+    """Clear project-context resolution caches across AW_HOME / config env transitions."""
+    from agent_workflows import project_context as _pc
+
+    _pc._RESOLVE_CTX_CACHE.clear()
+    _pc._resolve_stored_physical_classes_cached.cache_clear()
+
+
+def _reset_module_env_root() -> None:
+    global _MODULE_ENV_ROOT
+    _MODULE_ENV_ROOT = None
+
+
+def _ensure_module_env_root() -> Path:
+    """Return a sibling temp root under tempfile.gettempdir() with isolated AW_HOME/XDG leaves."""
+    global _MODULE_ENV_ROOT
+    if _MODULE_ENV_ROOT is not None and _MODULE_ENV_ROOT.is_dir():
+        return _MODULE_ENV_ROOT
+    root = Path(tempfile.mkdtemp(prefix="aw-test-installer-home-"))
+    (root / "aw-home").mkdir(parents=True, exist_ok=True)
+    (root / "xdg-config").mkdir(parents=True, exist_ok=True)
+    register_process_tempdir(root, reset=_reset_module_env_root)
+    _MODULE_ENV_ROOT = root
+    return root
+
+
+def _apply_isolated_env(root: Path) -> tuple[dict[str, str | None], bool]:
+    """Point AW_HOME and XDG_CONFIG_HOME at isolated sibling leaves and unset AW_CONFIG_DIR."""
+    aw_home_dir = root / "aw-home"
+    xdg_config_dir = root / "xdg-config"
+    aw_home_dir.mkdir(parents=True, exist_ok=True)
+    xdg_config_dir.mkdir(parents=True, exist_ok=True)
+    desired = {
+        "AW_HOME": str(aw_home_dir),
+        "AW_CONFIG_DIR": None,
+        "XDG_CONFIG_HOME": str(xdg_config_dir),
+    }
+    saved = {k: os.environ.get(k) for k in desired}
+    changed = saved != desired
+    if changed:
+        os.environ["AW_HOME"] = str(aw_home_dir)
+        os.environ.pop("AW_CONFIG_DIR", None)
+        os.environ["XDG_CONFIG_HOME"] = str(xdg_config_dir)
+        _clear_project_context_caches()
+    return saved, changed
+
+
+def _restore_isolated_env(saved: dict[str, str | None]) -> None:
+    """Restore AW_HOME, AW_CONFIG_DIR, and XDG_CONFIG_HOME and clear caches on transition."""
+    current = {k: os.environ.get(k) for k in saved}
+    changed = current != saved
+    if changed:
+        for key, value in saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+        _clear_project_context_caches()
+
+
+def _enter_module_env_isolation() -> None:
+    global _MODULE_ENV_SAVED, _MODULE_ENV_ACTIVE_COUNT
+    _MODULE_ENV_ACTIVE_COUNT += 1
+    if _MODULE_ENV_ACTIVE_COUNT > 1:
+        return
+    root = _ensure_module_env_root()
+    _MODULE_ENV_SAVED, _ = _apply_isolated_env(root)
+
+
+def _exit_module_env_isolation() -> None:
+    global _MODULE_ENV_SAVED, _MODULE_ENV_ACTIVE_COUNT
+    if _MODULE_ENV_ACTIVE_COUNT <= 0:
+        return
+    _MODULE_ENV_ACTIVE_COUNT -= 1
+    if _MODULE_ENV_ACTIVE_COUNT > 0:
+        return
+    saved = _MODULE_ENV_SAVED
+    _MODULE_ENV_SAVED = None
+    if saved is not None:
+        _restore_isolated_env(saved)
+
+
+def setUpModule() -> None:
+    """Isolate AW_HOME, AW_CONFIG_DIR, and XDG_CONFIG_HOME for unittest runs."""
+    _enter_module_env_isolation()
+
+
+def tearDownModule() -> None:
+    """Restore ambient AW_HOME, AW_CONFIG_DIR, and XDG_CONFIG_HOME after unittest runs."""
+    _exit_module_env_isolation()
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _isolate_installer_module_env():
+    """Activate module-level AW_HOME/XDG isolation before any template cache runs."""
+    _enter_module_env_isolation()
+    try:
+        yield
+    finally:
+        _exit_module_env_isolation()
+
+
+@pytest.fixture(autouse=True)
+def _isolate_installer_test_env():
+    """Keep per-test AW_HOME/AW_CONFIG_DIR/XDG_CONFIG_HOME pinned to sibling leaf tempdirs."""
+    root = _ensure_module_env_root()
+    saved, _ = _apply_isolated_env(root)
+    try:
+        yield
+    finally:
+        xdg_dir = root / "xdg-config"
+        if xdg_dir.exists():
+            shutil.rmtree(xdg_dir, ignore_errors=True)
+            xdg_dir.mkdir(parents=True, exist_ok=True)
+        _restore_isolated_env(saved)
 
 
 def _get_installed_engine_template(*, committed: bool) -> Path:
     """Return a worker-cached repository installed with ``engine.install_into_repo``.
 
     Creates one clean git repository template per ``committed`` mode per worker process
-    and deletes it at process exit via ``atexit``. Cloning this template preserves exact
-    ``install_into_repo`` staging, uncommitted state, and ``plan.all_recoverable``
-    behavior without repeating full installs.
+    and registers it via ``tests.support.register_process_tempdir``. Cloning this
+    template preserves exact ``install_into_repo`` staging, uncommitted state, and
+    ``plan.all_recoverable`` behavior without repeating full installs.
     """
     cached = _INSTALLED_ENGINE_TEMPLATES.get(committed)
     if cached is not None and cached.is_dir():
         return cached
-
-    import atexit
 
     tmp_root = Path(
         tempfile.mkdtemp(
             prefix=f"aw-engine-tpl-{'committed' if committed else 'staged'}-"
         )
     )
-    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    register_process_tempdir(
+        tmp_root, reset=lambda c=committed: _INSTALLED_ENGINE_TEMPLATES.pop(c, None)
+    )
     tpl = clone_template_git_repo(tmp_root / "repo", with_commit=False)
-    with redirect_stdout(io.StringIO()):
-        INS.install_into_repo(tpl, SOURCE_WORKFLOWS, yes=True, no_color=True)
+    saved_env: dict[str, str | None] | None = None
+    if _MODULE_ENV_ACTIVE_COUNT == 0:
+        saved_env, _ = _apply_isolated_env(_ensure_module_env_root())
+    try:
+        with redirect_stdout(io.StringIO()):
+            INS.install_into_repo(tpl, SOURCE_WORKFLOWS, yes=True, no_color=True)
+    finally:
+        if saved_env is not None:
+            _restore_isolated_env(saved_env)
     if committed:
         c_env = clean_git_env()
         add_proc = git(tpl, "add", "-A", env=c_env)
@@ -135,20 +266,73 @@ def _copy_installed_engine_repo(dest: Path, *, committed: bool = False) -> Path:
     return dest_path
 
 
+def _reset_installed_nongit_template() -> None:
+    global _INSTALLED_NONGIT_ENGINE_TEMPLATE
+    _INSTALLED_NONGIT_ENGINE_TEMPLATE = None
+
+
+def _get_installed_nongit_engine_template() -> Path:
+    """Return a worker-cached non-git directory installed with ``engine.install_into_repo``."""
+    global _INSTALLED_NONGIT_ENGINE_TEMPLATE
+    if (
+        _INSTALLED_NONGIT_ENGINE_TEMPLATE is not None
+        and _INSTALLED_NONGIT_ENGINE_TEMPLATE.is_dir()
+    ):
+        return _INSTALLED_NONGIT_ENGINE_TEMPLATE
+
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw-engine-nongit-tpl-"))
+    register_process_tempdir(tmp_root, reset=_reset_installed_nongit_template)
+    tpl = tmp_root / "repo"
+    tpl.mkdir(parents=True, exist_ok=True)
+    saved_env: dict[str, str | None] | None = None
+    if _MODULE_ENV_ACTIVE_COUNT == 0:
+        saved_env, _ = _apply_isolated_env(_ensure_module_env_root())
+    try:
+        with redirect_stdout(io.StringIO()):
+            INS.install_into_repo(tpl, SOURCE_WORKFLOWS, yes=True, no_color=True)
+    finally:
+        if saved_env is not None:
+            _restore_isolated_env(saved_env)
+    _INSTALLED_NONGIT_ENGINE_TEMPLATE = tpl
+    return tpl
+
+
+def _copy_installed_nongit_engine_repo(dest: Path) -> Path:
+    """Clone the worker-cached non-git ``install_into_repo`` template into ``dest``."""
+    tpl = _get_installed_nongit_engine_template()
+    dest_path = Path(dest)
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        tpl,
+        dest_path,
+        symlinks=True,
+        dirs_exist_ok=True,
+        ignore=_GIT_TRANSIENT_IGNORE,
+    )
+    return dest_path
+
+
 def _get_installed_gitignore_template(initial: str) -> Path:
     """Return a worker-cached repo pre-seeded with ``initial`` ``.gitignore`` and installed."""
     cached = _INSTALLED_GITIGNORE_TEMPLATES.get(initial)
     if cached is not None and cached.is_dir():
         return cached
 
-    import atexit
-
     tmp_root = Path(tempfile.mkdtemp(prefix="aw-engine-gi-tpl-"))
-    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    register_process_tempdir(
+        tmp_root, reset=lambda k=initial: _INSTALLED_GITIGNORE_TEMPLATES.pop(k, None)
+    )
     tpl = clone_template_git_repo(tmp_root / "repo", with_commit=False)
     (tpl / ".gitignore").write_text(initial, encoding="utf-8")
-    with redirect_stdout(io.StringIO()):
-        INS.install_into_repo(tpl, SOURCE_WORKFLOWS, yes=True, no_color=True)
+    saved_env: dict[str, str | None] | None = None
+    if _MODULE_ENV_ACTIVE_COUNT == 0:
+        saved_env, _ = _apply_isolated_env(_ensure_module_env_root())
+    try:
+        with redirect_stdout(io.StringIO()):
+            INS.install_into_repo(tpl, SOURCE_WORKFLOWS, yes=True, no_color=True)
+    finally:
+        if saved_env is not None:
+            _restore_isolated_env(saved_env)
     _INSTALLED_GITIGNORE_TEMPLATES[initial] = tpl
     return tpl
 
@@ -158,6 +342,68 @@ def _copy_installed_gitignore_repo(dest: Path, initial: str | None) -> Path:
     if initial is None:
         return _copy_installed_engine_repo(dest, committed=False)
     tpl = _get_installed_gitignore_template(initial)
+    dest_path = Path(dest)
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        tpl,
+        dest_path,
+        symlinks=True,
+        dirs_exist_ok=True,
+        ignore=_GIT_TRANSIENT_IGNORE,
+    )
+    return dest_path
+
+
+def _get_legacy_leftover_template(*, with_readme: bool) -> Path:
+    """Return a worker-cached committed legacy repo template for leftover-removal tests."""
+    cached = _LEGACY_LEFTOVER_TEMPLATES.get(with_readme)
+    if cached is not None and cached.is_dir():
+        return cached
+
+    tmp_root = Path(
+        tempfile.mkdtemp(
+            prefix=f"aw-legacy-leftover-{'readme' if with_readme else 'bare'}-tpl-"
+        )
+    )
+    register_process_tempdir(
+        tmp_root,
+        reset=lambda k=with_readme: _LEGACY_LEFTOVER_TEMPLATES.pop(k, None),
+    )
+    tpl = clone_template_git_repo(tmp_root / "repo", with_commit=False)
+    (tpl / ".agents" / "workflows").mkdir(parents=True)
+    (tpl / ".agents" / "workflows" / "index.md").write_text(
+        "# Manifest\n", encoding="utf-8"
+    )
+    (tpl / ".agents" / "skills" / "assess").mkdir(parents=True)
+    (tpl / ".agents" / "skills" / "assess" / "SKILL.md").write_text(
+        "# Skill\n", encoding="utf-8"
+    )
+    if with_readme:
+        (tpl / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
+        (tpl / ".agents" / "README.md").write_text(
+            "# Legacy Readme\n", encoding="utf-8"
+        )
+    c_env = clean_git_env()
+    add_proc = git(tpl, "add", "-A", env=c_env)
+    if add_proc.returncode != 0:
+        raise RuntimeError(
+            f"git add failed at {tpl} (exit {add_proc.returncode}): "
+            f"{add_proc.stderr.strip()}"
+        )
+    msg = "base" if with_readme else "base without leftover"
+    commit_proc = git(tpl, "commit", "-q", "-m", msg, env=c_env)
+    if commit_proc.returncode != 0:
+        raise RuntimeError(
+            f"git commit failed at {tpl} (exit {commit_proc.returncode}): "
+            f"{commit_proc.stderr.strip()}"
+        )
+    _LEGACY_LEFTOVER_TEMPLATES[with_readme] = tpl
+    return tpl
+
+
+def _copy_legacy_leftover_repo(dest: Path, *, with_readme: bool) -> Path:
+    """Clone the worker-cached committed legacy repo template into ``dest``."""
+    tpl = _get_legacy_leftover_template(with_readme=with_readme)
     dest_path = Path(dest)
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(
@@ -751,6 +997,11 @@ class InstallerEndToEndTests(unittest.TestCase):
         d = self.repo / tool_dir
         return {p.name for p in d.glob("*.md")} if d.is_dir() else set()
 
+    def _installed_repo(self, *, committed: bool = False) -> Path:
+        return _copy_installed_engine_repo(
+            Path(self._tmp.name) / "installed", committed=committed
+        )
+
     def test_fresh_install(self):
         """Kept separate: the canonical fresh-install contract, asserted over the whole target tree.
 
@@ -788,7 +1039,7 @@ class InstallerEndToEndTests(unittest.TestCase):
 
     def test_idempotent_rerun(self):
         """Kept separate: a before/after PAIR over the whole file set; the two halves are one claim."""
-        run_installer_inproc(self.repo)
+        self.repo = self._installed_repo()
         before = sorted(
             p.relative_to(self.repo).as_posix()
             for p in self.repo.rglob("*")
@@ -819,7 +1070,7 @@ class InstallerEndToEndTests(unittest.TestCase):
 
     def test_prune_removes_legacy_assess_shims(self):
         """Kept separate: pruning is a REMOVAL claim, the inverse of preservation; see --no-prune below."""
-        run_installer_inproc(self.repo)
+        self.repo = self._installed_repo()
         # Simulate an older install that had per-concern shims.
         legacy = self.repo / ".opencode/commands/assess-security.md"
         legacy.write_text(
@@ -836,7 +1087,7 @@ class InstallerEndToEndTests(unittest.TestCase):
 
     def test_no_prune_keeps_stale(self):
         """Kept separate: `--no-prune` is the FLAG that inverts the test above, so they are a pair."""
-        run_installer_inproc(self.repo)
+        self.repo = self._installed_repo()
         legacy = self.repo / ".opencode/commands/assess-security.md"
         legacy.write_text(
             "Read and execute @.agents/workflows/assess-security\n", encoding="utf-8"
@@ -846,7 +1097,7 @@ class InstallerEndToEndTests(unittest.TestCase):
 
     def test_shim_readme_is_not_pruned(self):
         """Kept separate: the README is the documented EXCEPTION to pruning, not another prune case."""
-        run_installer_inproc(self.repo)
+        self.repo = self._installed_repo()
         shim_readme = self.repo / ".opencode/commands/README.md"
         self.assertTrue(shim_readme.is_file())
         proc = run_installer_inproc(self.repo)
@@ -879,11 +1130,9 @@ class InstallerEndToEndTests(unittest.TestCase):
 
     def test_tool_scripts_are_executable_and_staged(self):
         """Kept separate: asserts the git INDEX (mode bits in `ls-files -s`) and carries an os.name guard."""
-        run_installer_inproc(self.repo)
+        self.repo = self._installed_repo(committed=True)
         tool = self.repo / ".aw/system/workflows/assess/tools/scan_secrets.py"
         # The re-run-leaves-nothing-unstaged idempotency guarantee holds on every OS.
-        git(self.repo, "add", "-A")
-        git(self.repo, "commit", "-q", "-m", "init")
         proc = run_installer_inproc(self.repo)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         leftover = git(self.repo, "status", "--porcelain").stdout.strip()
@@ -1080,8 +1329,7 @@ class InstallerEndToEndTests(unittest.TestCase):
 
     def test_rollback_undo(self):
         """Kept separate: a four-step stateful sequence (install, edit, reinstall, edit, undo)."""
-        proc = run_installer_inproc(self.repo)
-        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.repo = self._installed_repo()
 
         target_file = self.repo / ".aw/system/workflows/index.md"
         original_text = target_file.read_text(encoding="utf-8")
@@ -1108,8 +1356,7 @@ class InstallerEndToEndTests(unittest.TestCase):
 
     def test_backup_auto_pruning(self):
         """Kept separate: the subject is a COUNT of backup directories after a retention sweep."""
-        proc = run_installer_inproc(self.repo)
-        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.repo = self._installed_repo()
 
         backups_dir = self.repo / ".agent-workflows-installer-backups"
         backups_dir.mkdir(parents=True, exist_ok=True)
@@ -1193,20 +1440,20 @@ class InstallerEndToEndTests(unittest.TestCase):
         # 6a. A lone aw:block opener (missing close) is DRIFT: the parser closes it at EOF and
         # the installer refreshes it in place (non-destructive), preserving the user's prose.
         # This is stronger than the legacy append-duplicate behavior.
-        claude_file.write_text("User prose\n<!-- aw:block -->\n", encoding="utf-8")
-        run_installer_inproc(self.repo)
-        txt = claude_file.read_text(encoding="utf-8")
-        self.assertIn("User prose", txt)
-        self.assertEqual(txt.count("<!-- aw:block -->"), 1)
-        self.assertEqual(txt.count("<!-- /aw:block -->"), 1)
-
         # 6b. Duplicated wrapper markers ARE ambiguous: safe append, never a destructive rewrite.
+        # Both files are processed independently in one install pass.
+        claude_file.write_text("User prose\n<!-- aw:block -->\n", encoding="utf-8")
         gemini_file.write_text(
             "User prose\n<!-- aw:block -->\nx\n<!-- /aw:block -->\n"
             "<!-- aw:block -->\ny\n<!-- /aw:block -->\n",
             encoding="utf-8",
         )
         run_installer_inproc(self.repo)
+        txt = claude_file.read_text(encoding="utf-8")
+        self.assertIn("User prose", txt)
+        self.assertEqual(txt.count("<!-- aw:block -->"), 1)
+        self.assertEqual(txt.count("<!-- /aw:block -->"), 1)
+
         gtxt = gemini_file.read_text(encoding="utf-8")
         self.assertIn("User prose", gtxt)
         self.assertEqual(
@@ -1594,10 +1841,9 @@ class OverwritePromptTests(unittest.TestCase):
     def test_every_prompt_answer_has_the_right_effect_and_exit_code(self):
         wrong = []
         consent_row_broken = 0
-        template_target = self.base / "prompt-template"
-        template_target.mkdir()
-        first = run_installer_inproc(template_target)
-        self.assertEqual(first.returncode, 0, first.stderr)
+        template_target = _copy_installed_nongit_engine_repo(
+            self.base / "prompt-template"
+        )
         for index, (case, side_effect, code, survives, needles, why) in enumerate(
             self.ANSWERS
         ):
@@ -1763,8 +2009,7 @@ class InstallCorrectnessTests(unittest.TestCase):
     def test_rollback_removes_create_setup_artifacts_files(self):
         # F5: files created by create_setup_artifacts (e.g. .gitleaksignore, .agents/comms/README.md)
         # must be recorded in .created-files.json so --undo removes them.
-        repo = init_repo(self.base / "r")
-        INS.install_into_repo(repo, SOURCE_WORKFLOWS, yes=True, no_color=True)
+        repo = _copy_installed_engine_repo(self.base / "r", committed=False)
         gitleaks = repo / ".gitleaksignore"
         comms_readme = repo / ".aw" / "records" / "comms" / "README.md"
         self.assertTrue(gitleaks.is_file())
@@ -1805,8 +2050,7 @@ class InstallCorrectnessTests(unittest.TestCase):
         # D85 P-3 (REL-003): a corrupt .created-files.json must not crash run_rollback.
         import json
 
-        repo = init_repo(self.base / "c")
-        INS.install_into_repo(repo, SOURCE_WORKFLOWS, yes=True, no_color=True)
+        repo = _copy_installed_engine_repo(self.base / "c", committed=False)
         # Corrupt the most recent record.
         backups = sorted(
             (repo / ".agent-workflows-installer-backups").glob("*/.created-files.json")
@@ -3191,8 +3435,7 @@ class AwBlockMigrationTests(unittest.TestCase):
         self.assertEqual(txt3.count("<!-- aw:block -->"), 1)
 
     def test_reinstall_idempotence_and_declined_section(self):
-        repo = init_repo(self.base / "idem")
-        INS.install_into_repo(repo, self.source, yes=True, no_color=True)
+        repo = _copy_installed_engine_repo(self.base / "idem", committed=False)
         first = (repo / "AGENTS.md").read_text(encoding="utf-8")
         INS.install_into_repo(repo, self.source, yes=True, no_color=True)
         self.assertEqual(
@@ -3239,8 +3482,7 @@ class ManifestInstallFlowTests(unittest.TestCase):
         """Merges two former assertions of the same shape (CP3/CP4 characterization + the CP1 pin)."""
         import json
 
-        repo = init_repo(self.base / "withmanifest")
-        INS.install_into_repo(repo, SOURCE_WORKFLOWS, yes=True, no_color=True)
+        repo = _copy_installed_engine_repo(self.base / "withmanifest", committed=False)
         manifest = self._manifest_path(repo)
         self.assertTrue(manifest.exists(), "install must write the manifest (CP3)")
         raw = json.loads(manifest.read_text(encoding="utf-8"))
@@ -3255,8 +3497,7 @@ class ManifestInstallFlowTests(unittest.TestCase):
         """Kept separate: a before/after idempotence PAIR over the whole recorded hash map."""
         import json
 
-        repo = init_repo(self.base / "idem")
-        INS.install_into_repo(repo, self.source, yes=True, no_color=True)
+        repo = _copy_installed_engine_repo(self.base / "idem", committed=False)
         first = json.loads(self._manifest_path(repo).read_text(encoding="utf-8"))[
             "files"
         ]
@@ -3274,8 +3515,7 @@ class ManifestInstallFlowTests(unittest.TestCase):
         """Kept separate: a TOMBSTONE claim. The file is deleted and must NOT come back."""
         from agent_workflows import manifest as M
 
-        repo = init_repo(self.base / "declined")
-        INS.install_into_repo(repo, self.source, yes=True, no_color=True)
+        repo = _copy_installed_engine_repo(self.base / "declined", committed=False)
         shim = repo / ".opencode/commands/aw-advise.md"
         self.assertTrue(shim.is_file())
         shim.unlink()
@@ -3293,8 +3533,7 @@ class ManifestInstallFlowTests(unittest.TestCase):
 
     def test_idempotent_reinstall_prints_no_modification_warning(self):
         """Kept separate: asserts the ABSENCE of a warning in captured stdout (the D97 case)."""
-        repo = init_repo(self.base / "d97")
-        INS.install_into_repo(repo, self.source, yes=True, no_color=True)
+        repo = _copy_installed_engine_repo(self.base / "d97", committed=False)
         buf = io.StringIO()
         with redirect_stdout(buf):
             INS.install_into_repo(repo, self.source, yes=True, no_color=True)
@@ -5158,24 +5397,16 @@ class InstallLeftoverDefaultRemoveTests(InstallLeftoverDispositionThreadingTests
     """Behavioral tests for leftover disposition safety and default remove (IPD 13cec-div54 E-03)."""
 
     def _committed_legacy_repo(self, name: str) -> Path:
-        repo = self._legacy_repo(name)
-        (repo / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
-        (repo / ".agents" / "README.md").write_text(
-            "# Legacy Readme\n", encoding="utf-8"
-        )
-        git(repo, "add", "-A")
-        res = git(repo, "commit", "-m", "base")
-        self.assertEqual(res.returncode, 0, f"git commit failed: {res.stderr}")
-        return repo
+        return _copy_legacy_leftover_repo(self.base / name, with_readme=True)
+
+    def _committed_legacy_repo_without_leftovers(self, name: str) -> Path:
+        return _copy_legacy_leftover_repo(self.base / name, with_readme=False)
 
     def test_safety_case_a_staged_never_committed_survives_remove(self):
         """(a) A staged-never-committed leftover survives remove (E-03)."""
         from tools.migrations.layout_migration import MigrationManager
 
-        repo = self._legacy_repo("safety_a")
-        git(repo, "add", "-A")
-        res = git(repo, "commit", "-m", "base without leftover")
-        self.assertEqual(res.returncode, 0, f"git commit failed: {res.stderr}")
+        repo = self._committed_legacy_repo_without_leftovers("safety_a")
         (repo / ".agents" / "README.md").write_text(
             "# Staged never committed\n", encoding="utf-8"
         )
@@ -5351,9 +5582,7 @@ class InstallLeftoverDefaultRemoveTests(InstallLeftoverDispositionThreadingTests
         """(n) A remove with nothing removable writes no tarball (E-11)."""
         from tools.migrations.layout_migration import MigrationManager
 
-        repo = self._legacy_repo("backup_n")
-        git(repo, "add", "-A")
-        git(repo, "commit", "-m", "base without removable leftover")
+        repo = self._committed_legacy_repo_without_leftovers("backup_n")
         mgr = MigrationManager(str(repo))
         mgr.execute_migration(
             target_backend="repository", leftover_disposition="remove"
@@ -5478,9 +5707,7 @@ class InstallLeftoverDefaultRemoveTests(InstallLeftoverDispositionThreadingTests
 
     def test_report_case_l_no_leftovers_emits_no_removal_report(self):
         """(l) Install over legacy repo with no removable leftovers emits no removal report line (E-09)."""
-        repo = self._legacy_repo("report_l")
-        git(repo, "add", "-A")
-        git(repo, "commit", "-m", "base without leftovers")
+        repo = self._committed_legacy_repo_without_leftovers("report_l")
         buf = io.StringIO()
         with redirect_stdout(buf):
             code = CLI.main(["install", str(repo), "--to-aw", "--yes"])
@@ -5557,9 +5784,7 @@ class InstallLeftoverDefaultRemoveTests(InstallLeftoverDispositionThreadingTests
 
     def test_prompt_case_u_zero_removable_leftovers_prompts_nothing(self):
         """(u) With zero removable leftovers no prompt text appears in output (E-13)."""
-        repo = self._legacy_repo("prompt_u")
-        git(repo, "add", "-A")
-        git(repo, "commit", "-m", "base without leftovers")
+        repo = self._committed_legacy_repo_without_leftovers("prompt_u")
         buf = io.StringIO()
         with mock.patch("sys.stdin", io.StringIO("")), redirect_stdout(buf):
             code = CLI.main(["install", str(repo), "--to-aw"])
@@ -6606,9 +6831,9 @@ class AwGitignoreSystemUnignoreTests(unittest.TestCase):
         import subprocess
 
         with tempfile.TemporaryDirectory() as d:
-            repo = init_repo(Path(d) / "retired_plans_readme")
-            proc1 = run_installer_inproc(repo)
-            self.assertEqual(proc1.returncode, 0, proc1.stderr)
+            repo = _copy_installed_engine_repo(
+                Path(d) / "retired_plans_readme", committed=False
+            )
 
             plans_readme = repo / ".aw" / "records" / "plans" / "README.md"
             prompts_readme = repo / ".aw" / "records" / "prompts" / "README.md"
@@ -7018,8 +7243,11 @@ class LegacyAwNamespaceUpgradePruneTests(unittest.TestCase):
             if p.is_file() and p.relative_to(repo).parts[0] != ".git"
         }
 
-    def _seed_legacy(self, repo: Path) -> None:
-        self._install(repo, yes=True)
+    def _seed_legacy(self, repo: Path, *, use_git: bool) -> None:
+        if use_git:
+            _copy_installed_engine_repo(repo, committed=False)
+        else:
+            _copy_installed_nongit_engine_repo(repo)
         for rel, content in {**self.PRUNED, **self.PRESERVED}.items():
             path = repo / rel
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -7032,7 +7260,7 @@ class LegacyAwNamespaceUpgradePruneTests(unittest.TestCase):
         M.save(mf, mf_path)
 
     def _check_upgrade(self, repo: Path, *, expect_git: bool) -> None:
-        self._seed_legacy(repo)
+        self._seed_legacy(repo, use_git=expect_git)
         result, output = self._install(repo, yes=False)
         self.assertEqual(result["use_git"], expect_git)
 
@@ -7089,12 +7317,10 @@ class LegacyAwNamespaceUpgradePruneTests(unittest.TestCase):
         self.assertNotIn("Warning: .opencode/commands/aw", second_output)
 
     def test_git_repo_upgrade_prunes_legacy_surface(self):
-        self._check_upgrade(init_repo(self.base / "git-target"), expect_git=True)
+        self._check_upgrade(self.base / "git-target", expect_git=True)
 
     def test_non_git_repo_upgrade_prunes_legacy_surface(self):
-        repo = self.base / "plain-target"
-        repo.mkdir()
-        self._check_upgrade(repo, expect_git=False)
+        self._check_upgrade(self.base / "plain-target", expect_git=False)
 
 
 class RunInstallerInprocTests(unittest.TestCase):
@@ -7284,6 +7510,150 @@ class RunInstallerInprocTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "cli boom"):
                     run_cli_inproc(["--boom"], preserve_stdin=True)
                 self.assertIs(sys.stdin, custom_stdin)
+
+
+class RunGitDiagnosticsTests(unittest.TestCase):
+    """Behavioral tests for engine.run_git_diagnostics upstream-gated git fetch (IPD 11dav-sew67 E-01)."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _plan(self, repo: Path) -> INS.InstallPlan:
+        return INS.InstallPlan(
+            source_root=SOURCE_WORKFLOWS,
+            repo_root=repo,
+            dry_run=False,
+            backup=False,
+            prune=False,
+            yes=True,
+            no_color=True,
+        )
+
+    def test_local_repo_without_upstream_skips_git_fetch(self):
+        """A local repository without an upstream tracking branch must never spawn git fetch."""
+        import contextlib
+        import subprocess
+
+        repo = clone_template_git_repo(self.base / "local-only", with_commit=True)
+        real_run = subprocess.run
+        recorded: list[list[str]] = []
+
+        def spy_run(cmd, *args, **kwargs):
+            if isinstance(cmd, (list, tuple)):
+                recorded.append([str(part) for part in cmd])
+            return real_run(cmd, *args, **kwargs)
+
+        err_buf = io.StringIO()
+        with mock.patch("agent_workflows.engine.subprocess.run", side_effect=spy_run):
+            with contextlib.redirect_stderr(err_buf):
+                proceed = INS.run_git_diagnostics(self._plan(repo))
+
+        self.assertTrue(proceed)
+        fetch_calls = [cmd for cmd in recorded if cmd[:2] == ["git", "fetch"]]
+        self.assertEqual(
+            fetch_calls,
+            [],
+            f"run_git_diagnostics spawned git fetch on a repo with no upstream: {fetch_calls}",
+        )
+        self.assertTrue(
+            any(
+                cmd[:3] == ["git", "rev-parse", "--abbrev-ref"] and "@{u}" in cmd
+                for cmd in recorded
+            ),
+            f"expected upstream rev-parse probe in recorded calls: {recorded}",
+        )
+        self.assertEqual(err_buf.getvalue(), "")
+
+        # Dirty tracked change on a local-only repo still emits warnings without spawning git fetch.
+        tracked = repo / "tracked.txt"
+        tracked.write_text("v1\n", encoding="utf-8")
+        c_env = clean_git_env()
+        self.assertEqual(git(repo, "add", "tracked.txt", env=c_env).returncode, 0)
+        self.assertEqual(
+            git(repo, "commit", "-q", "-m", "add tracked", env=c_env).returncode, 0
+        )
+        tracked.write_text("v2\n", encoding="utf-8")
+
+        recorded.clear()
+        err_buf2 = io.StringIO()
+        with mock.patch("agent_workflows.engine.subprocess.run", side_effect=spy_run):
+            with contextlib.redirect_stderr(err_buf2):
+                proceed2 = INS.run_git_diagnostics(self._plan(repo))
+
+        self.assertTrue(proceed2)
+        self.assertEqual([cmd for cmd in recorded if cmd[:2] == ["git", "fetch"]], [])
+        self.assertIn("1 uncommitted tracked change", err_buf2.getvalue())
+        self.assertIn("has no tracking remote branch configured", err_buf2.getvalue())
+
+    def test_upstream_tracking_repo_runs_git_fetch_and_reports_behind_warning(self):
+        """A repository with an upstream tracking branch still fetches and reports behind-remote warnings."""
+        import contextlib
+        import subprocess
+
+        c_env = clean_git_env()
+        bare = self.base / "origin.git"
+        bare.mkdir(parents=True)
+        self.assertEqual(
+            git(bare, "init", "-q", "--bare", "-b", "main", env=c_env).returncode, 0
+        )
+
+        seed = clone_template_git_repo(
+            self.base / "seed", with_commit=True, branch="main"
+        )
+        self.assertEqual(
+            git(seed, "remote", "add", "origin", str(bare), env=c_env).returncode, 0
+        )
+        self.assertEqual(
+            git(seed, "push", "-q", "-u", "origin", "main", env=c_env).returncode, 0
+        )
+
+        local = self.base / "local-clone"
+        clone_proc = subprocess.run(
+            ["git", "clone", "-q", str(bare), str(local)],
+            capture_output=True,
+            text=True,
+            check=False,
+            env=c_env,
+        )
+        self.assertEqual(clone_proc.returncode, 0, clone_proc.stderr)
+
+        # Push an upstream commit from `seed` so `local` is behind only AFTER `git fetch` runs.
+        (seed / "upstream.txt").write_text("remote update\n", encoding="utf-8")
+        self.assertEqual(git(seed, "add", "upstream.txt", env=c_env).returncode, 0)
+        self.assertEqual(
+            git(seed, "commit", "-q", "-m", "upstream commit", env=c_env).returncode, 0
+        )
+        self.assertEqual(
+            git(seed, "push", "-q", "origin", "main", env=c_env).returncode, 0
+        )
+
+        real_run = subprocess.run
+        recorded: list[list[str]] = []
+
+        def spy_run(cmd, *args, **kwargs):
+            if isinstance(cmd, (list, tuple)):
+                recorded.append([str(part) for part in cmd])
+            return real_run(cmd, *args, **kwargs)
+
+        err_buf = io.StringIO()
+        with mock.patch("agent_workflows.engine.subprocess.run", side_effect=spy_run):
+            with contextlib.redirect_stderr(err_buf):
+                proceed = INS.run_git_diagnostics(self._plan(local))
+
+        self.assertTrue(proceed)
+        fetch_calls = [cmd for cmd in recorded if cmd[:2] == ["git", "fetch"]]
+        self.assertEqual(
+            fetch_calls,
+            [["git", "fetch", "--quiet"]],
+            f"expected git fetch --quiet when upstream exists; recorded: {recorded}",
+        )
+        stderr_text = err_buf.getvalue()
+        self.assertIn("Git Warning:", stderr_text)
+        self.assertIn("is behind 'origin/main' by 1 commit (needs pull).", stderr_text)
 
 
 if __name__ == "__main__":

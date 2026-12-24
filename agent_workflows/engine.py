@@ -4381,18 +4381,7 @@ def run_git_diagnostics(plan: InstallPlan) -> bool:
     )
     porcelain = status_proc.stdout
 
-    # 2. Run fast git fetch with a timeout
-    try:
-        subprocess.run(
-            ["git", "fetch", "--quiet"],
-            cwd=str(plan.repo_root),
-            timeout=3.0,
-            shell=False,
-        )
-    except (subprocess.TimeoutExpired, OSError, subprocess.CalledProcessError):
-        pass
-
-    # 3. Check tracking branch sync status
+    # 2. Check current branch and whether an upstream tracking branch is configured
     branch_proc = subprocess.run(
         ["git", "rev-parse", "--abbrev-ref", "HEAD"],
         cwd=str(plan.repo_root),
@@ -4412,9 +4401,20 @@ def run_git_diagnostics(plan: InstallPlan) -> bool:
     has_tracking = tracking_proc.returncode == 0
     tracking_branch = tracking_proc.stdout.strip() if has_tracking else ""
 
+    # 3. Fetch and check tracking branch sync status only when an upstream exists
     behind = 0
     _ahead = 0
     if has_tracking:
+        try:
+            subprocess.run(
+                ["git", "fetch", "--quiet"],
+                cwd=str(plan.repo_root),
+                timeout=3.0,
+                shell=False,
+            )
+        except (subprocess.TimeoutExpired, OSError, subprocess.CalledProcessError):
+            pass
+
         sync_proc = subprocess.run(
             ["git", "rev-list", "--left-right", "--count", f"HEAD...{tracking_branch}"],
             cwd=str(plan.repo_root),
