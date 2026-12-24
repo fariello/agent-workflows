@@ -1,6 +1,6 @@
 ---
 id: 23zah-nur63
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/23zah-nur63.jsonl; use `aw show 23zah-nur63`; agents read .aw/AGENT_QUICKSTART.md -->
 
