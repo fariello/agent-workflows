@@ -267,6 +267,28 @@ class InstructionBudgetProbeResult:
 
 
 @dataclass
+class InstalledDocParityEntry:
+    path: str
+    classification: str  # "current", "known-stale", or "user-owned"
+    template_name: str
+    dangling_references: List[str] = field(default_factory=list)
+    legacy_agents_references: List[str] = field(default_factory=list)
+    boilerplate_signals: List[str] = field(default_factory=list)
+    recommended_action: str = "none"  # "none", "aw install", or "doc-cleanup"
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "path": self.path,
+            "classification": self.classification,
+            "template_name": self.template_name,
+            "dangling_references": list(self.dangling_references),
+            "legacy_agents_references": list(self.legacy_agents_references),
+            "boilerplate_signals": list(self.boilerplate_signals),
+            "recommended_action": self.recommended_action,
+        }
+
+
+@dataclass
 class DoctorReport:
     repo_root: Path
     git: GitProbeResult
@@ -275,6 +297,7 @@ class DoctorReport:
     artifacts: ArtifactsProbeResult
     sanitizer: SanitizerProbeResult
     doc_references: List[core.Drift] = field(default_factory=list)
+    doc_parity: List[InstalledDocParityEntry] = field(default_factory=list)
     all_drift: List[core.Drift] = field(default_factory=list)
     instruction_budget: InstructionBudgetProbeResult = field(
         default_factory=InstructionBudgetProbeResult
@@ -292,6 +315,7 @@ class DoctorReport:
                 {"location": d.location, "rule": d.rule, "detail": d.detail}
                 for d in self.doc_references
             ],
+            "doc_parity": [e.to_dict() for e in self.doc_parity],
             "instruction_budget": self.instruction_budget.to_dict(),
             "all_drift": [
                 {"location": d.location, "rule": d.rule, "detail": d.detail}
@@ -1303,6 +1327,342 @@ def probe_installed_doc_references(repo_root: Path) -> List[core.Drift]:
     return findings
 
 
+_INDEX_BOILERPLATE_RE = re.compile(r"\b(INDEX\.md|INDEX\.json|STATUS\.md)\b")
+_INDEX_NEGATION_PHRASES: Tuple[str, ...] = (
+    "no command writes",
+    "retired",
+    "gone",
+    "removed",
+    "not written",
+    "deleted",
+)
+_LEGACY_NAMING_EXCEPTION_PHRASES: Tuple[str, ...] = (
+    "legacy",
+    "pre-cutover",
+    "grandfathered",
+    "still read",
+    "converted",
+)
+_WORKFLOW_HISTORY_NEGATION_PHRASES: Tuple[str, ...] = (
+    "no ## workflow history",
+    "no `## workflow history`",
+    "removed",
+    "retired",
+    "replaced",
+    "replacing",
+    "legacy",
+)
+_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
+
+
+def _resolve_records_root_for_docs(repo_root: Path) -> Path:
+    """Resolve the active records root matching probe_installed_doc_references."""
+    records_root: Optional[Path] = None
+    try:
+        ctx = project_context.resolve_project_context(target_repo=str(repo_root))
+        rec_val = ctx.logical_roots.get("records")
+        if rec_val:
+            records_root = Path(rec_val)
+    except Exception:
+        records_root = None
+    if records_root is None:
+        records_root = project_context.project_records_dir(repo_root)
+    return records_root
+
+
+def _resolve_scaffold_readme_path(
+    repo_root: Path, records_root: Path, rel_path: str
+) -> Path:
+    """Resolve a scaffold README spec path onto disk, honoring companion records roots."""
+    if rel_path.startswith(".aw/records/"):
+        sub = rel_path[len(".aw/records/") :]
+        return records_root / sub
+    return repo_root / rel_path
+
+
+def _extract_legacy_agents_references(content: str, layout: str) -> List[str]:
+    """Return sorted inline-code tokens referencing retired .agents/ paths in an .aw/ repo."""
+    if layout != "aw":
+        return []
+    found: Set[str] = set()
+    for tok in extract_inline_code_spans(content):
+        if not tok.startswith(".agents/"):
+            continue
+        if tok == ".agents/skills" or tok.startswith(".agents/skills/"):
+            continue
+        found.add(tok)
+    return sorted(found)
+
+
+def _extract_boilerplate_signals(content: str, expected_text: str) -> List[str]:
+    """Return affirmative legacy stock boilerplate signals outside fenced code blocks."""
+    expected_lines: Set[str] = {
+        line.strip() for line in expected_text.splitlines() if line.strip()
+    }
+    expected_sentences: Set[str] = set()
+    exp_para: List[str] = []
+
+    def _flush_expected() -> None:
+        if not exp_para:
+            return
+        for s in _SENTENCE_SPLIT_RE.split(" ".join(exp_para)):
+            norm = " ".join(s.split())
+            if norm:
+                expected_sentences.add(norm)
+        exp_para.clear()
+
+    exp_fc = ""
+    exp_fl = 0
+    for raw in expected_text.splitlines():
+        if "`" in raw or "~" in raw:
+            exp_fc, exp_fl, is_delim = _fence_step(raw, exp_fc, exp_fl)
+            if is_delim:
+                _flush_expected()
+                continue
+        if exp_fc:
+            continue
+        st = raw.strip()
+        if not st:
+            _flush_expected()
+            continue
+        if st.startswith("#"):
+            _flush_expected()
+            expected_sentences.add(" ".join(st.split()))
+            continue
+        if st.startswith(("- ", "* ")):
+            _flush_expected()
+            exp_para.append(st)
+            continue
+        exp_para.append(st)
+    _flush_expected()
+
+    signals: List[str] = []
+    seen: Set[str] = set()
+
+    def _add(sig: str) -> None:
+        if sig not in seen:
+            seen.add(sig)
+            signals.append(sig)
+
+    def _inspect_unit(unit: str) -> None:
+        for sentence in _SENTENCE_SPLIT_RE.split(unit):
+            seg = sentence.strip()
+            if not seg:
+                continue
+            if seg in expected_lines or " ".join(seg.split()) in expected_sentences:
+                continue
+            lower = seg.lower()
+
+            if not any(neg in lower for neg in _INDEX_NEGATION_PHRASES):
+                for match in _INDEX_BOILERPLATE_RE.finditer(seg):
+                    _add(f"generated-index:{match.group(1)}")
+
+            if ".aw/records/docs/" in seg:
+                _add("retired-prefix:.aw/records/docs/")
+
+            if (
+                "YYYYMMDD-HHMM-NN-" in seg
+                and "YYYYMMDD-<setid>-NN-<id6>-<slug>" not in seg
+                and not any(exc in lower for exc in _LEGACY_NAMING_EXCEPTION_PHRASES)
+            ):
+                _add("legacy-naming:YYYYMMDD-HHMM-NN-")
+
+            if "## Workflow history" in seg and not any(
+                neg in lower for neg in _WORKFLOW_HISTORY_NEGATION_PHRASES
+            ):
+                _add("retired-section:## Workflow history")
+
+    fence_char = ""
+    fence_len = 0
+    para_lines: List[Tuple[str, bool]] = []
+
+    def _flush() -> None:
+        if not para_lines:
+            return
+        if any(not is_exp for _line, is_exp in para_lines):
+            _inspect_unit(" ".join(line for line, _is_exp in para_lines))
+        para_lines.clear()
+
+    for raw in content.splitlines():
+        if "`" in raw or "~" in raw:
+            fence_char, fence_len, is_delim = _fence_step(raw, fence_char, fence_len)
+            if is_delim:
+                _flush()
+                continue
+        if fence_char:
+            continue
+        stripped = raw.strip()
+        if not stripped:
+            _flush()
+            continue
+        is_exp = stripped in expected_lines
+        if stripped.startswith("#"):
+            _flush()
+            if not is_exp:
+                _inspect_unit(stripped)
+            continue
+        if stripped.startswith(("- ", "* ")):
+            _flush()
+            para_lines.append((stripped, is_exp))
+            continue
+        para_lines.append((stripped, is_exp))
+
+    _flush()
+    return signals
+
+
+def probe_installed_doc_parity(
+    repo_root: Path,
+    *,
+    source_root: Optional[Path] = None,
+) -> Tuple[List[InstalledDocParityEntry], List[core.Drift]]:
+    """Classify installed scaffold READMEs into current, known-stale, or user-owned parity state.
+
+    Read-only: inspects on-disk scaffold READMEs against ``engine.iter_scaffold_readme_specs``
+    and emits advisory ``info`` findings distinguishing unmodified retired stock READMEs
+    (``doctor.doc-stock-outdated``) from customized or legacy-diverged READMEs with active
+    drift signals (``doctor.doc-customized-drift``).
+    """
+    layout = engine.resolve_target_layout(repo_root)
+    records_root = _resolve_records_root_for_docs(repo_root)
+    try:
+        specs = engine.iter_scaffold_readme_specs(
+            repo_root, source_root=source_root, target_layout=layout
+        )
+    except (SystemExit, OSError):
+        return [], []
+
+    entries: List[InstalledDocParityEntry] = []
+    drifts: List[core.Drift] = []
+
+    for spec in specs:
+        file_path = _resolve_scaffold_readme_path(
+            repo_root, records_root, spec.rel_path
+        )
+        if not file_path.is_file():
+            continue
+        try:
+            content = file_path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+
+        expected_text = spec.expected_bytes.decode("utf-8", errors="replace").replace(
+            "\r\n", "\n"
+        )
+        classification = engine.classify_records_root_readme(
+            content, expected_text, spec.retired_hashes
+        )
+
+        if classification == "current":
+            entries.append(
+                InstalledDocParityEntry(
+                    path=spec.rel_path,
+                    classification="current",
+                    template_name=spec.template_name,
+                    recommended_action="none",
+                )
+            )
+            continue
+
+        if classification == "known-stale":
+            entries.append(
+                InstalledDocParityEntry(
+                    path=spec.rel_path,
+                    classification="known-stale",
+                    template_name=spec.template_name,
+                    recommended_action="aw install",
+                )
+            )
+            template_label = spec.template_name or "inline comms template"
+            drifts.append(
+                core.Drift(
+                    spec.rel_path,
+                    "doctor.doc-stock-outdated",
+                    (
+                        f"unmodified retired stock README ({template_label}); "
+                        "run 'aw install' to upgrade with backup"
+                    ),
+                    severity="info",
+                )
+            )
+            continue
+
+        dangling_drifts = _extract_dangling_references(
+            repo_root,
+            file_path,
+            content,
+            layout,
+            records_root=records_root,
+        )
+        dangling_refs = sorted({d.detail for d in dangling_drifts})
+        legacy_refs = _extract_legacy_agents_references(content, layout)
+        boilerplate_sigs = _extract_boilerplate_signals(content, expected_text)
+        has_drift = bool(dangling_refs or legacy_refs or boilerplate_sigs)
+
+        entries.append(
+            InstalledDocParityEntry(
+                path=spec.rel_path,
+                classification="user-owned",
+                template_name=spec.template_name,
+                dangling_references=dangling_refs,
+                legacy_agents_references=legacy_refs,
+                boilerplate_signals=boilerplate_sigs,
+                recommended_action="doc-cleanup" if has_drift else "none",
+            )
+        )
+        if has_drift:
+            parts: List[str] = []
+            if dangling_refs:
+                parts.append(f"{len(dangling_refs)} dangling ref(s)")
+            if legacy_refs:
+                parts.append(f"{len(legacy_refs)} legacy .agents/ ref(s)")
+            if boilerplate_sigs:
+                parts.append(f"{len(boilerplate_sigs)} outdated boilerplate signal(s)")
+            drifts.append(
+                core.Drift(
+                    spec.rel_path,
+                    "doctor.doc-customized-drift",
+                    f"customized README has {', '.join(parts)}",
+                    severity="info",
+                )
+            )
+
+    entries.sort(key=lambda e: e.path)
+    drifts.sort(key=lambda d: (d.location, d.rule, d.detail))
+    return entries, drifts
+
+
+def _classify_single_scaffold_readme(repo_root: Path, loc: str) -> Optional[str]:
+    """Return scaffold README classification for ``loc`` if it matches an on-disk spec, else None."""
+    norm_loc = _normalize_rel_path(loc, repo_root)
+    if norm_loc == "AGENTS.md" or not norm_loc.endswith("README.md"):
+        return None
+    try:
+        layout = engine.resolve_target_layout(repo_root)
+        specs = engine.iter_scaffold_readme_specs(repo_root, target_layout=layout)
+    except (SystemExit, OSError):
+        return None
+    matching_spec = next((s for s in specs if s.rel_path == norm_loc), None)
+    if matching_spec is None:
+        return None
+    records_root = _resolve_records_root_for_docs(repo_root)
+    file_path = _resolve_scaffold_readme_path(
+        repo_root, records_root, matching_spec.rel_path
+    )
+    if not file_path.is_file():
+        return None
+    try:
+        content = file_path.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    expected_text = matching_spec.expected_bytes.decode(
+        "utf-8", errors="replace"
+    ).replace("\r\n", "\n")
+    return engine.classify_records_root_readme(
+        content, expected_text, matching_spec.retired_hashes
+    )
+
+
 def probe_instruction_budget(
     repo_root: Path,
     cwd: Optional[Path] = None,
@@ -1473,6 +1833,7 @@ def collect_doctor_report(
     )
 
     doc_res = probe_installed_doc_references(repo_root)
+    doc_parity_entries, doc_parity_drift = probe_installed_doc_parity(repo_root)
 
     if verbose_progress and term is not None:
         term.line(
@@ -1504,6 +1865,7 @@ def collect_doctor_report(
         + art_res.all_drift
         + san_res.drift
         + doc_res
+        + doc_parity_drift
         + instr_res.drift
     ):
         key = (d.location, d.rule, d.detail)
@@ -1520,6 +1882,7 @@ def collect_doctor_report(
         artifacts=art_res,
         sanitizer=san_res,
         doc_references=doc_res,
+        doc_parity=doc_parity_entries,
         all_drift=combined,
         instruction_budget=instr_res,
     )
@@ -2292,8 +2655,80 @@ def build_remediation(d: core.Drift, repo_root: Path) -> Remediation:
             file_path=target_file,
         )
 
+    if rule == "doctor.doc-stock-outdated":
+        return Remediation(
+            title="Installed stock README is outdated",
+            summary_fix="run 'aw install' to upgrade unmodified stock READMEs with backup.",
+            detailed_fix=(
+                f"{loc} is an unmodified retired stock README; run 'aw install' to upgrade it "
+                "with backup while preserving any customized user-owned READMEs."
+            ),
+            command=None,
+            file_path=loc,
+        )
+
+    if rule == "doctor.doc-customized-drift":
+        return Remediation(
+            title="Customized installed README has documentation parity drift",
+            summary_fix=(
+                "run '/aw-setup-repo docs' or 'aw docs cleanup' to reconcile stale links and "
+                "outdated boilerplate while preserving project notes."
+            ),
+            detailed_fix=(
+                f"{loc} is a customized user-owned README with parity drift ({detail}); "
+                "run '/aw-setup-repo docs' or 'aw docs cleanup' to preview and reconcile "
+                "stale links or outdated boilerplate while preserving repository-specific notes."
+            ),
+            command=None,
+            file_path=loc,
+        )
+
     if "dangling-doc-reference" in rule:
         title = f"Installed documentation references missing path '{detail}'"
+        norm_loc = _normalize_rel_path(loc, repo_root)
+        if norm_loc == "AGENTS.md":
+            return Remediation(
+                title=title,
+                summary_fix=(
+                    f"run 'aw install' to refresh the managed AGENTS.md block or update "
+                    f"missing path '{detail}'."
+                ),
+                detailed_fix=(
+                    f"the installed doc {loc} references '{detail}' which does not exist in "
+                    "the target repository; run 'aw install' to refresh the managed AGENTS.md "
+                    "block or update the reference."
+                ),
+                command=None,
+                file_path=loc,
+            )
+        parity_cls = _classify_single_scaffold_readme(repo_root, loc)
+        if parity_cls == "known-stale":
+            return Remediation(
+                title=title,
+                summary_fix=(
+                    f"run 'aw install' to upgrade retired stock README referencing missing path '{detail}'."
+                ),
+                detailed_fix=(
+                    f"the installed doc {loc} is an unmodified retired stock README that "
+                    f"references missing path '{detail}'; run 'aw install' to upgrade it with backup."
+                ),
+                command=None,
+                file_path=loc,
+            )
+        if parity_cls == "user-owned":
+            return Remediation(
+                title=title,
+                summary_fix=(
+                    f"run '/aw-setup-repo docs' or 'aw docs cleanup' to reconcile missing path '{detail}'."
+                ),
+                detailed_fix=(
+                    f"the installed doc {loc} is a customized user-owned README that references "
+                    f"missing path '{detail}'; run '/aw-setup-repo docs' or 'aw docs cleanup' "
+                    "to update stale references while preserving repository-specific notes."
+                ),
+                command=None,
+                file_path=loc,
+            )
         return Remediation(
             title=title,
             summary_fix=f"update or remove reference to missing path '{detail}'.",
@@ -2833,6 +3268,52 @@ def render_human_report(report: DoctorReport, term: T.Term) -> str:
             lines.append(f"  Warning:     {term.color256(d.detail, 214, bold=True)}")
     lines.append("")
 
+    # 7. Installed Documentation Parity (rendered only when drift exists)
+    drifted_parity = [e for e in report.doc_parity if e.recommended_action != "none"]
+    if drifted_parity:
+        hdr_parity = term.colorize("Installed Documentation Parity", "bold") + (
+            term.color256(f" ({len(drifted_parity)} drifted)", 214, bold=True)
+        )
+        lines.append(hdr_parity)
+        stock_count = sum(
+            1 for e in drifted_parity if e.classification == "known-stale"
+        )
+        custom_count = sum(
+            1 for e in drifted_parity if e.classification == "user-owned"
+        )
+        summary_parts: List[str] = []
+        if stock_count:
+            summary_parts.append(
+                f"{stock_count} stock-outdated (upgrade via 'aw install')"
+            )
+        if custom_count:
+            summary_parts.append(
+                f"{custom_count} customized drift (clean via '/aw-setup-repo docs' or 'aw docs cleanup')"
+            )
+        lines.append(f"  Summary:     {'; '.join(summary_parts)}")
+        for entry in drifted_parity:
+            if entry.classification == "known-stale":
+                lines.append(f"    - {entry.path}: known-stale (run 'aw install')")
+            else:
+                sig_parts: List[str] = []
+                if entry.dangling_references:
+                    sig_parts.append(
+                        f"{len(entry.dangling_references)} dangling ref(s)"
+                    )
+                if entry.legacy_agents_references:
+                    sig_parts.append(
+                        f"{len(entry.legacy_agents_references)} legacy .agents/ ref(s)"
+                    )
+                if entry.boilerplate_signals:
+                    sig_parts.append(
+                        f"{len(entry.boilerplate_signals)} boilerplate signal(s)"
+                    )
+                sig_str = ", ".join(sig_parts) if sig_parts else "drift"
+                lines.append(
+                    f"    - {entry.path}: user-owned ({sig_str}; run '/aw-setup-repo docs' or 'aw docs cleanup')"
+                )
+        lines.append("")
+
     # Summary Line & Table
     lines.append("-" * 78)
     g, m, v, other = classify_summary_buckets(report.all_drift)
@@ -3016,6 +3497,35 @@ def inspect_repo(
                 "primary_cause": report.instruction_budget.primary_cause,
             },
             status="clean" if not report.instruction_budget.drift else "findings",
+        ),
+        Evidence(
+            key="doc_parity",
+            value={
+                "total": len(report.doc_parity),
+                "counts": {
+                    "current": sum(
+                        1 for e in report.doc_parity if e.classification == "current"
+                    ),
+                    "known-stale": sum(
+                        1
+                        for e in report.doc_parity
+                        if e.classification == "known-stale"
+                    ),
+                    "user-owned": sum(
+                        1 for e in report.doc_parity if e.classification == "user-owned"
+                    ),
+                },
+                "drifted_files": [
+                    e.to_dict()
+                    for e in report.doc_parity
+                    if e.recommended_action != "none"
+                ],
+            },
+            status=(
+                "clean"
+                if not any(e.recommended_action != "none" for e in report.doc_parity)
+                else "findings"
+            ),
         ),
     ]
 

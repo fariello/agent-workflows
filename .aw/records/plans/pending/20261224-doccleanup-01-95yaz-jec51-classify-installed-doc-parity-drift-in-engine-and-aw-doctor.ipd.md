@@ -30,19 +30,19 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Single-source scaffold README specs and parity rule registry
 
-- [ ] E-01 Extract a single-source read-only scaffold README specification helper in `agent_workflows/engine.py`.
+- [x] E-01 Extract a single-source read-only scaffold README specification helper in `agent_workflows/engine.py`.
   - Depends on: none
   - Expected outcome: Add a frozen dataclass `ScaffoldReadmeSpec` (fields `rel_path: str`, `template_name: str`, `expected_bytes: bytes`, `retired_hashes: frozenset[str]`) and read-only helpers `scaffold_readme_retired_hashes(layout: str) -> dict[str, frozenset[str]]` and `iter_scaffold_readme_specs(repo_root: Path, source_root: Optional[Path] = None, target_layout: Optional[str] = None) -> list[ScaffoldReadmeSpec]` to `agent_workflows/engine.py`. Include every scaffolded records/inbox README produced by `agent_workflows/engine.py::collect_scaffold_members` (`plans` root and all `PLAN_LIFECYCLE_SUBDIRS` buckets including `executed`, `docs` trees including `agents-docs-README.md` in `legacy` layout, `prompts` root and all `PROMPT_LIFECYCLE_SUBDIRS` buckets, `comms/README.md`, and `.aw/inbox/README.md` in `aw` layout), setting `template_name` to the template filename under `templates/` or `""` for inline-generated templates (`comms/README.md`, whose rendered bytes live in `expected_bytes`) and `retired_hashes=frozenset()` when a README has no retired hashes (such as `plans/executed/README.md` and `.aw/inbox/README.md`). Consolidate the retired-hash dictionaries currently built inline in `agent_workflows/engine.py::ensure_plans_readmes`, `agent_workflows/engine.py::ensure_docs_readmes`, `agent_workflows/engine.py::ensure_prompts_readmes`, and `agent_workflows/engine.py::create_setup_artifacts` (`agent_workflows/engine.py::RETIRED_RECORDS_ROOT_README_HASHES`, `agent_workflows/engine.py::RETIRED_AW_RECORDS_ROOT_README_HASHES`, `agent_workflows/engine.py::RETIRED_RESEARCH_README_HASHES`, `agent_workflows/engine.py::RETIRED_SPECS_README_HASHES`, `agent_workflows/engine.py::RETIRED_COMMS_README_HASHES`, and `agent_workflows/engine.py::RETIRED_SCAFFOLD_README_HASHES`) so those four functions, `agent_workflows/doctor.py`, and sibling child plan `83pem-tug85` consume one shared mapping. Preserve exact `aw install` behavior: unmodified retired stock READMEs continue to upgrade with backup, and `user-owned` files remain strictly preserved without overwrite.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Register advisory doc-parity rule specs in `agent_workflows/check_engine.py::RULE_REGISTRY`.
+- [x] E-02 Register advisory doc-parity rule specs in `agent_workflows/check_engine.py::RULE_REGISTRY`.
   - Depends on: none
   - Expected outcome: Add `doctor.doc-stock-outdated` and `doctor.doc-customized-drift` to `agent_workflows/check_engine.py::RULE_REGISTRY` with `RuleSpec("info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "")`, matching the advisory `info` severity of `doctor.dangling-doc-reference` so parity advisories never break exit-code neutrality on existing repositories.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Doctor parity probe, report output, remediation, and tests
 
-- [ ] E-03 Add `InstalledDocParityEntry` and `probe_installed_doc_parity` to `agent_workflows/doctor.py` and wire parity reporting and remediation into `DoctorReport`, `inspect_repo`, `render_human_report`, and `build_remediation`.
+- [x] E-03 Add `InstalledDocParityEntry` and `probe_installed_doc_parity` to `agent_workflows/doctor.py` and wire parity reporting and remediation into `DoctorReport`, `inspect_repo`, `render_human_report`, and `build_remediation`.
   - Depends on: E-01, E-02
   - Expected outcome: In `agent_workflows/doctor.py`:
     (a) Keep `agent_workflows/doctor.py::probe_installed_doc_references` untouched in signature and return contract (returning only `doctor.dangling-doc-reference` `core.Drift` items) so every existing caller and test keeps working unchanged.
@@ -50,9 +50,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     (c) For each installed README on disk matching `iter_scaffold_readme_specs` (resolving `.aw/records/` paths via `agent_workflows/project_context.py::resolve_project_context` and `agent_workflows/project_context.py::project_records_dir`, matching `agent_workflows/doctor.py::probe_installed_doc_references`, while keeping `.aw/inbox/README.md` under `repo_root`): classify via `agent_workflows/engine.py::classify_records_root_readme`. When `"current"`, emit zero drift (`recommended_action="none"`). When `"known-stale"`, emit `doctor.doc-stock-outdated` (`severity="info"`, `recommended_action="aw install"`). When `"user-owned"`, collect `dangling_references` via `agent_workflows/doctor.py::_extract_dangling_references`, `legacy_agents_references` via `agent_workflows/doctor.py::extract_inline_code_spans` (tokens starting with `.agents/` inside an `.aw/` layout repository, excluding live `.agents/skills` and `.agents/skills/`), and `boilerplate_signals` outside fenced code blocks (reusing `agent_workflows/doctor.py::_fence_step`). To prevent false positives on healthy customized copies of current templates (which themselves mention retired `INDEX.json`/`INDEX.md`, `## Workflow history`, and legacy `YYYYMMDD-HHMM-NN-` grandfathering), skip any stripped line that already appears verbatim in `spec.expected_bytes` and match only affirmative/un-negated legacy claims: (1) generated index references (`INDEX.md`, `INDEX.json`, `STATUS.md`) not negated by retirement wording (`no command writes`, `retired`, `gone`, `removed`, `not written`, `deleted`); (2) retired `.aw/records/docs/` prefix; (3) legacy `YYYYMMDD-HHMM-NN-` naming template cited without `YYYYMMDD-<setid>-NN-<id6>-<slug>` and not framed as a legacy/pre-cutover/grandfathered exception (`legacy`, `pre-cutover`, `grandfathered`, `still read`, `converted`); and (4) `## Workflow history` boilerplate not negated by retirement wording (`no ## Workflow history`, ``no `## Workflow history` ``, `removed`, `retired`, `replaced`). Emit `doctor.doc-customized-drift` (`severity="info"`, `recommended_action="doc-cleanup"`) only when at least one signal is non-empty; a healthy `user-owned` README with zero signals emits zero drift and `recommended_action="none"`.
     (d) Add `doc_parity: List[InstalledDocParityEntry]` to `agent_workflows/doctor.py::DoctorReport` and serialize `"doc_parity"` in `agent_workflows/doctor.py::DoctorReport.to_dict`. Call `probe_installed_doc_parity` in `agent_workflows/doctor.py::collect_doctor_report` (appending its `info` drifts to `all_drift` with de-duplication, keeping exit code `0` for info-only findings). Add `Evidence(key="doc_parity", ...)` in `agent_workflows/doctor.py::inspect_repo` summarizing counts by classification and drifted files. Render a concise `Installed Documentation Parity` block in `agent_workflows/doctor.py::render_human_report` only when at least one entry has `recommended_action != "none"`.
     (e) In `agent_workflows/doctor.py::build_remediation`, handle `doctor.doc-stock-outdated` (`command=None`, `summary_fix` and `detailed_fix` directing the operator to `aw install`), handle `doctor.doc-customized-drift` (`command=None`, `summary_fix` and `detailed_fix` directing the operator to `/aw-setup-repo docs` or `aw docs cleanup`), and enrich the `doctor.dangling-doc-reference` branch via a lightweight single-path lookup: only when `loc` matches an existing on-disk scaffold README in `iter_scaffold_readme_specs`, note `aw install` for `known-stale` files and `/aw-setup-repo docs` (or `aw docs cleanup`) for `user-owned` files; for `AGENTS.md`, missing/synthetic test locations (such as `loc/registered_info`), or `current` files, fall back cleanly without raising to generic guidance (or `aw install` for `AGENTS.md`) while preserving `command=None` and zero em or en dashes.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add core-marked behavioral tests in `tests/test_doctor_doc_parity.py` and run targeted and full validation gates.
+- [x] E-04 Add core-marked behavioral tests in `tests/test_doctor_doc_parity.py` and run targeted and full validation gates.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: `tests/test_doctor_doc_parity.py` carries `pytestmark = pytest.mark.core` and exercises real git-initialized `aw`-installed repository fixtures for five behaviors:
     (a) fresh `aw install` reports all `doc_parity` entries as `"current"` with zero `doctor.doc-stock-outdated`, zero `doctor.doc-customized-drift`, and zero `doctor.dangling-doc-reference` findings;
@@ -60,7 +60,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     (c) a customized `.aw/records/*/README.md` containing stale `.agents/` links, dangling references, outdated boilerplate (`INDEX.md` / `YYYYMMDD-HHMM-NN-`), and repository-specific project notes is classified `"user-owned"` with `doctor.doc-customized-drift` (`severity="info"`, remediation pointing to `/aw-setup-repo docs` and `aw docs cleanup`) and `doctor.dangling-doc-reference` in `aw doctor --json` and `aw doctor --agent --verbose`, exit code `0` (plus a contrastive `core.drift_exit_code` check confirming `0` at `info` vs `1` when swapped to `warning`), and re-running `aw install` preserves the customized file byte-for-byte;
     (d) appending custom project notes (plus a valid `.agents/skills/` reference) to every scaffold README produced by a fresh `aw install` (specifically including `plans/README.md`, `research/README.md`, `specs/README.md`, `prompts/README.md`, and `prompts/pending/README.md`) reports `"user-owned"` with `recommended_action="none"` and emits zero `boilerplate_signals`, zero `doctor.doc-customized-drift`, and zero `doctor.dangling-doc-reference` findings, and `build_remediation` handles `AGENTS.md` and nonexistent synthetic paths on `doctor.dangling-doc-reference` without error or misdirected cleanup advice;
     (e) `tests/test_doctor_doc_parity.py`, `tests/test_doctor.py`, `tests/test_doctor_diagnostic_severity.py`, `tests/test_retired_scaffold_readme_hashes.py`, bare `python3 -m pytest`, `python3 -m mypy agent_workflows`, and `aw check --agent` all pass with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -116,25 +116,25 @@ No open questions. Backlog item `39voj-gaj99` Requirement 1 and Acceptance Crite
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_retired_scaffold_readme_hashes.py tests/test_doctor_doc_parity.py` output confirming `iter_scaffold_readme_specs` and `scaffold_readme_retired_hashes` in `agent_workflows/engine.py` classify current, known-stale, and user-owned READMEs accurately and `aw install` upgrades known-stale READMEs while preserving customized user-owned READMEs untouched.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" tests/test_retired_scaffold_readme_hashes.py tests/test_doctor_doc_parity.py` -> exit 0: `tests/test_retired_scaffold_readme_hashes.py ......... [ 64%]`, `tests/test_doctor_doc_parity.py ..... [100%]`, `0 unlisted slow tests`, `14 passed in 5.40s`. Confirms `ScaffoldReadmeSpec`, `scaffold_readme_retired_hashes`, and `iter_scaffold_readme_specs` cover all aw/legacy scaffold READMEs (including inline `comms/README.md` with `template_name=""`, `plans/executed/README.md`, and `.aw/inbox/README.md`), upgrade known-stale READMEs via `aw install`, and preserve customized user-owned READMEs byte-for-byte.
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted test output from `tests/test_doctor_doc_parity.py` and `tests/test_doctor_diagnostic_severity.py` confirming both limbs of the advisory proof: (1) `agent_workflows/check_engine.py::rule_spec` returns `severity == "info"` for both `doctor.doc-stock-outdated` and `doctor.doc-customized-drift`, and (2) `agent_workflows/artifact_core.py::drift_exit_code` returns `0` on those real `info` findings and `1` on the same findings with severity swapped to `"warning"`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" tests/test_doctor_doc_parity.py tests/test_doctor_diagnostic_severity.py` -> exit 0: `tests/test_doctor_diagnostic_severity.py ... [ 37%]`, `tests/test_doctor_doc_parity.py ..... [100%]`, `0 unlisted slow tests`, `8 passed in 4.86s`. Verified `check_engine.rule_spec("doctor.doc-stock-outdated").severity == "info"`, `check_engine.rule_spec("doctor.doc-customized-drift").severity == "info"`, and contrastive `core.drift_exit_code` returning `0` on real `info` findings vs `1` on warning-swapped copies.
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_doctor_doc_parity.py tests/test_doctor.py tests/test_doctor_diagnostic_severity.py` output confirming `aw doctor --json`, `aw doctor --agent --verbose`, and human output classify retired stock READMEs versus customized drifted READMEs cleanly, emit zero parity drift on fresh installs and healthy customized READMEs, keep `probe_installed_doc_references` backward-compatible, preserve exit code `0` for info-only findings, and contain zero em or en dashes in remediation prose.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" tests/test_doctor_doc_parity.py tests/test_doctor.py tests/test_doctor_diagnostic_severity.py` -> exit 0: `tests/test_doctor_diagnostic_severity.py ... [  4%]`, `tests/test_doctor.py 54 passed`, `tests/test_doctor_doc_parity.py ..... [100%]`, `0 unlisted slow tests`, `62 passed in 8.64s`. Verified `aw doctor --json`, `aw doctor --agent --verbose`, and `render_human_report` parity classification, zero false positives on fresh installs and healthy customized copies (including `.agents/skills/` references and fenced/negated legacy mentions), backward-compatible `probe_installed_doc_references`, exit code `0` on info-only findings, `build_remediation` fallbacks on `AGENTS.md` and synthetic paths, and zero em or en dashes.
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Pasted zero-failure outputs from (a) `python3 -m pytest -o addopts="" tests/test_doctor_doc_parity.py tests/test_doctor.py tests/test_doctor_diagnostic_severity.py tests/test_retired_scaffold_readme_hashes.py`, (b) bare `python3 -m pytest`, (c) `python3 -m mypy agent_workflows`, and (d) `aw check --agent`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: All four gates exited 0 with zero failures: (a) `python3 -m pytest -o addopts="" tests/test_doctor_doc_parity.py tests/test_doctor.py tests/test_doctor_diagnostic_severity.py tests/test_retired_scaffold_readme_hashes.py` -> `71 passed in 8.96s` (`0 unlisted slow tests`); (b) bare `python3 -m pytest` -> `3877 passed, 1 skipped, 7 warnings in 26.59s` (`0 unlisted slow tests`, within 30.00s core budget); (c) `python3 -m mypy agent_workflows` -> `Success: no issues found in 267 source files`; (d) `aw check --agent` -> `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":48,"findings_by_severity":{"error":0,"warning":0,"info":48},...}`.
+  - Result: pass
 
 ## Approval and execution gate
 

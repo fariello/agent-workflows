@@ -1178,6 +1178,17 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "doctor.dangling-doc-reference": RuleSpec(
         "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
+    # doccleanup Order 01 (95yaz-jec51 E-02): doctor diagnostic for unmodified retired stock
+    # scaffold READMEs upgradable via `aw install`. Advisory info severity.
+    "doctor.doc-stock-outdated": RuleSpec(
+        "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
+    ),
+    # doccleanup Order 01 (95yaz-jec51 E-02): doctor diagnostic for customized or legacy-diverged
+    # scaffold READMEs carrying stale links, legacy .agents/ references, or outdated boilerplate.
+    # Advisory info severity.
+    "doctor.doc-customized-drift": RuleSpec(
+        "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
+    ),
     # companion-bugs Order 02 (55gam-fin80 E-02): warning when a companion-mode target repository
     # contains a stray target-local .aw/records directory, file, or symlink.
     "doctor.companion-stray-target-records": RuleSpec(

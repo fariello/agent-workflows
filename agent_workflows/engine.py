@@ -4745,6 +4745,132 @@ RETIRED_SCAFFOLD_README_HASHES: dict[str, frozenset[str]] = {
 }
 
 
+@dataclass(frozen=True)
+class ScaffoldReadmeSpec:
+    """Single-source specification for one framework-scaffolded records or inbox README."""
+
+    rel_path: str
+    template_name: str
+    expected_bytes: bytes
+    retired_hashes: frozenset[str]
+
+
+def scaffold_readme_retired_hashes(layout: str) -> dict[str, frozenset[str]]:
+    """Return the consolidated repo-relative README path -> retired hash set map for ``layout``."""
+    dirs = _record_scaffold_dirs(layout)
+    record_root_readme = (
+        ".aw/records/README.md" if layout == "aw" else ".agents/README.md"
+    )
+    record_root_retired = (
+        RETIRED_RECORDS_ROOT_README_HASHES | RETIRED_AW_RECORDS_ROOT_README_HASHES
+        if layout == "aw"
+        else RETIRED_RECORDS_ROOT_README_HASHES
+    )
+    return {
+        record_root_readme: record_root_retired,
+        f"{dirs['plans']}/README.md": RETIRED_SCAFFOLD_README_HASHES["plans"],
+        f"{dirs['plans']}/pending/README.md": RETIRED_SCAFFOLD_README_HASHES[
+            "plans_pending"
+        ],
+        f"{dirs['plans']}/not-executed/README.md": RETIRED_SCAFFOLD_README_HASHES[
+            "plans_not_executed"
+        ],
+        f"{dirs['plans']}/reusable/README.md": RETIRED_SCAFFOLD_README_HASHES[
+            "plans_reusable"
+        ],
+        f"{dirs['plans']}/superseded/README.md": RETIRED_SCAFFOLD_README_HASHES[
+            "plans_superseded"
+        ],
+        f"{dirs['research']}/README.md": RETIRED_RESEARCH_README_HASHES,
+        f"{dirs['specs']}/README.md": RETIRED_SPECS_README_HASHES,
+        f"{dirs['prompt_library']}/README.md": RETIRED_SCAFFOLD_README_HASHES[
+            "prompt_library"
+        ],
+        f"{dirs['walkthroughs']}/README.md": RETIRED_SCAFFOLD_README_HASHES[
+            "walkthroughs"
+        ],
+        f"{dirs['prompts']}/README.md": RETIRED_SCAFFOLD_README_HASHES["prompts"],
+        f"{dirs['prompts']}/pending/README.md": RETIRED_SCAFFOLD_README_HASHES[
+            "prompts_pending"
+        ],
+        f"{dirs['prompts']}/executed/README.md": RETIRED_SCAFFOLD_README_HASHES[
+            "prompts_executed"
+        ],
+        f"{dirs['prompts']}/reusable/README.md": RETIRED_SCAFFOLD_README_HASHES[
+            "prompts_reusable"
+        ],
+        f"{dirs['prompts']}/not-executed/README.md": RETIRED_SCAFFOLD_README_HASHES[
+            "prompts_not_executed"
+        ],
+        f"{dirs['prompts']}/superseded/README.md": RETIRED_SCAFFOLD_README_HASHES[
+            "prompts_superseded"
+        ],
+        f"{dirs['comms']}/README.md": RETIRED_COMMS_README_HASHES,
+    }
+
+
+def iter_scaffold_readme_specs(
+    repo_root: Path,
+    source_root: Optional[Path] = None,
+    target_layout: Optional[str] = None,
+) -> list[ScaffoldReadmeSpec]:
+    """Return read-only specifications for every framework-scaffolded records and inbox README."""
+    resolved_source = resolve_source_root(None) if source_root is None else source_root
+    layout = target_layout or resolve_target_layout(repo_root)
+    dirs = _record_scaffold_dirs(layout)
+    retired_map = scaffold_readme_retired_hashes(layout)
+    members = collect_scaffold_members(repo_root, resolved_source, target_layout=layout)
+
+    ordered_entries: list[tuple[str, str]] = []
+    if layout == "aw":
+        ordered_entries.append((".aw/records/README.md", "agents-README.md"))
+    else:
+        ordered_entries.append((".agents/README.md", "agents-legacy-README.md"))
+    ordered_entries.append((f"{dirs['plans']}/README.md", "plans-README.md"))
+    for bucket in PLAN_LIFECYCLE_SUBDIRS:
+        ordered_entries.append(
+            (f"{dirs['plans']}/{bucket}/README.md", f"plans-{bucket}-README.md")
+        )
+
+    if layout != "aw":
+        ordered_entries.append((f"{DOCS_DIR}/README.md", "agents-docs-README.md"))
+    for key, tmpl_bucket in (
+        ("research", "research"),
+        ("walkthroughs", "walkthroughs"),
+        ("specs", "specs"),
+        ("prompt_library", "prompts"),
+    ):
+        ordered_entries.append(
+            (f"{dirs[key]}/README.md", f"agents-docs-{tmpl_bucket}-README.md")
+        )
+
+    ordered_entries.append((f"{dirs['prompts']}/README.md", "prompts-README.md"))
+    for bucket in PROMPT_LIFECYCLE_SUBDIRS:
+        ordered_entries.append(
+            (f"{dirs['prompts']}/{bucket}/README.md", f"prompts-{bucket}-README.md")
+        )
+
+    ordered_entries.append((f"{dirs['comms']}/README.md", ""))
+
+    if layout == "aw":
+        ordered_entries.append((".aw/inbox/README.md", "aw-inbox-README.md"))
+
+    specs: list[ScaffoldReadmeSpec] = []
+    for rel_path, template_name in ordered_entries:
+        expected_bytes = members.get(rel_path)
+        if expected_bytes is None:
+            continue
+        specs.append(
+            ScaffoldReadmeSpec(
+                rel_path=rel_path,
+                template_name=template_name,
+                expected_bytes=expected_bytes,
+                retired_hashes=retired_map.get(rel_path, frozenset()),
+            )
+        )
+    return specs
+
+
 def classify_records_root_readme(
     content: str,
     expected: str,
@@ -8496,31 +8622,7 @@ def ensure_plans_readmes(
         plan.repo_root, plan.source_root, category="plans"
     )
     layout = resolve_target_layout(plan.repo_root)
-    dirs = _record_scaffold_dirs(layout)
-    record_root_readme = (
-        ".aw/records/README.md" if layout == "aw" else ".agents/README.md"
-    )
-    record_root_retired = (
-        RETIRED_RECORDS_ROOT_README_HASHES | RETIRED_AW_RECORDS_ROOT_README_HASHES
-        if layout == "aw"
-        else RETIRED_RECORDS_ROOT_README_HASHES
-    )
-    plans_retired: dict[str, frozenset[str]] = {
-        record_root_readme: record_root_retired,
-        f"{dirs['plans']}/README.md": RETIRED_SCAFFOLD_README_HASHES["plans"],
-        f"{dirs['plans']}/pending/README.md": RETIRED_SCAFFOLD_README_HASHES[
-            "plans_pending"
-        ],
-        f"{dirs['plans']}/not-executed/README.md": RETIRED_SCAFFOLD_README_HASHES[
-            "plans_not_executed"
-        ],
-        f"{dirs['plans']}/reusable/README.md": RETIRED_SCAFFOLD_README_HASHES[
-            "plans_reusable"
-        ],
-        f"{dirs['plans']}/superseded/README.md": RETIRED_SCAFFOLD_README_HASHES[
-            "plans_superseded"
-        ],
-    }
+    plans_retired = scaffold_readme_retired_hashes(layout)
 
     deferred_add: list[str] = []
     for rel_path, content_bytes in targets.items():
@@ -8567,17 +8669,7 @@ def ensure_docs_readmes(
         plan.repo_root, plan.source_root, category="docs"
     )
     layout = resolve_target_layout(plan.repo_root)
-    dirs = _record_scaffold_dirs(layout)
-    docs_retired: dict[str, frozenset[str]] = {
-        f"{dirs['research']}/README.md": RETIRED_RESEARCH_README_HASHES,
-        f"{dirs['specs']}/README.md": RETIRED_SPECS_README_HASHES,
-        f"{dirs['prompt_library']}/README.md": RETIRED_SCAFFOLD_README_HASHES[
-            "prompt_library"
-        ],
-        f"{dirs['walkthroughs']}/README.md": RETIRED_SCAFFOLD_README_HASHES[
-            "walkthroughs"
-        ],
-    }
+    docs_retired = scaffold_readme_retired_hashes(layout)
 
     deferred_add: list[str] = []
     for rel_path, content_bytes in targets.items():
@@ -8626,25 +8718,7 @@ def ensure_prompts_readmes(
         plan.repo_root, plan.source_root, category="prompts"
     )
     layout = resolve_target_layout(plan.repo_root)
-    dirs = _record_scaffold_dirs(layout)
-    prompts_retired: dict[str, frozenset[str]] = {
-        f"{dirs['prompts']}/README.md": RETIRED_SCAFFOLD_README_HASHES["prompts"],
-        f"{dirs['prompts']}/pending/README.md": RETIRED_SCAFFOLD_README_HASHES[
-            "prompts_pending"
-        ],
-        f"{dirs['prompts']}/executed/README.md": RETIRED_SCAFFOLD_README_HASHES[
-            "prompts_executed"
-        ],
-        f"{dirs['prompts']}/reusable/README.md": RETIRED_SCAFFOLD_README_HASHES[
-            "prompts_reusable"
-        ],
-        f"{dirs['prompts']}/not-executed/README.md": RETIRED_SCAFFOLD_README_HASHES[
-            "prompts_not_executed"
-        ],
-        f"{dirs['prompts']}/superseded/README.md": RETIRED_SCAFFOLD_README_HASHES[
-            "prompts_superseded"
-        ],
-    }
+    prompts_retired = scaffold_readme_retired_hashes(layout)
 
     deferred_add: list[str] = []
     for rel_path, content_bytes in targets.items():
@@ -8815,6 +8889,9 @@ def create_setup_artifacts(
         return created
 
     comms_readme = f"{dirs['comms']}/README.md"
+    comms_retired = scaffold_readme_retired_hashes(layout).get(
+        comms_readme, frozenset()
+    )
     deferred_add: list[str] = []
     for rel, content in files:
         if rel == comms_readme:
@@ -8827,7 +8904,7 @@ def create_setup_artifacts(
                         skipped.append(f"{rel} [already current]")
                     continue
                 verdict = classify_records_root_readme(
-                    current_text, content, RETIRED_COMMS_README_HASHES
+                    current_text, content, comms_retired
                 )
                 if verdict == "current":
                     if skipped is not None:
