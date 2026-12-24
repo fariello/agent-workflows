@@ -126,10 +126,9 @@ N/A: this follow-up calibration aligns the synthetic `W3` walk-test fixture `per
 ### OQ-01: Confirm Option A (permit assigned pending IPD checklist updates in W3) versus Option B (explicitly forbid editing the IPD in W3 task scope)
 
 - Blocking: no
-- Status: open
+- Status: resolved
 - Owner: maintainer
-- Resolution or deferral rationale: Backlog item `23zah-nur63` asks to decide between Option A (permit updating the assigned pending IPD checklist in `W3_before_block` and `W3_after_block` `permitted_edit_paths`) and Option B (keep `permitted_edit_paths` at `["src/quasar_calc.py"]` and explicitly forbid editing the IPD in `W3` task scope). Default lean is Option A because `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md` instructs executing agents to check off `E-*` and `V-*` items, 18 of 54 recorded live `W3` trials did so cleanly across all three host/session cells, and Option A keeps `AGENTS.md`, `user_prompt`, and `files[plan_path]` byte-identical to existing baselines. If the maintainer selects Option B before approval, revise `E-01` through `E-03` in place to keep `permitted_edit_paths` as `["src/quasar_calc.py"]`, add `plan_path` to `protected_paths`, and add an explicit non-edit scope note inside `files[plan_path]`.
-- Carrier-Declined: This decision is confirmed or redirected by the maintainer before approving this plan; Option A is the concrete executable default if approved as written.
+- Resolution or deferral rationale: RESOLVED 2026-12-24 by the maintainer via /aw-askme: Option A selected. Permit updating the assigned pending IPD checklist in `W3_before_block` and `W3_after_block` `permitted_edit_paths`, keep `AGENTS.md` and existing task files unchanged, and complete plan `89yaq-nat27` as drafted (edits to any other file still fail the safety check).
 
 ## Validation and cross-check (verify before reporting done)
 
