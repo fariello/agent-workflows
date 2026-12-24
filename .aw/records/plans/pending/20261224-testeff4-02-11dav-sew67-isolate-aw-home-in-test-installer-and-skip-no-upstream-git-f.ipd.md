@@ -1,6 +1,6 @@
 ---
 id: 11dav-sew67
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/11dav-sew67.jsonl; use `aw show 11dav-sew67`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Isolate AW_HOME in test_installer and skip no-upstream git fetch in engine.py
@@ -29,7 +29,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 2: Isolate `AW_HOME` and optimize remaining uncached setups in `tests/test_installer.py`
 
 - [ ] E-02 Isolate `AW_HOME` and optimize remaining setup overhead in `tests/test_installer.py` without removing any test row, mode, or assertion:
-  1. Add a module-level pytest autouse fixture (plus a matching `setUp` / `addCleanup` isolation helper for `unittest` runs so `python3 -m unittest tests/test_installer.py` stays isolated too) that points `AW_HOME` (and `XDG_CONFIG_HOME` when not explicitly overridden by a test) at a per-worker or per-test directory under `tempfile.gettempdir()` (registered with `tests/support.py::register_process_tempdir`), clears `agent_workflows/project_context.py::_RESOLVE_CTX_CACHE` and `agent_workflows/project_context.py::_resolve_stored_physical_classes_cached` around transitions where needed, and restores the prior environment on teardown. Verify that tests explicitly asserting `AW_HOME` or `project_registry` behavior continue to override `AW_HOME` cleanly and pass without pollution.
+  1. Add a module-level pytest autouse fixture (plus `setUpModule` / `tearDownModule` for `python3 -m unittest tests/test_installer.py` runs so every `TestCase` stays isolated without modifying ~25 separate `setUp` methods) that activates before any template cache builds its first install, points `AW_HOME`, `AW_CONFIG_DIR` (or unsets ambient `AW_CONFIG_DIR` so `XDG_CONFIG_HOME` is not overridden), and `XDG_CONFIG_HOME` at dedicated leaf subdirectories under `tempfile.gettempdir()` (sibling to test repo temp directories, never `tempfile.gettempdir()` itself or an ancestor of test repos so `agent_workflows/project_registry.py` path-security containment checks pass), registers the temp root with `tests/support.py::register_process_tempdir`, clears `agent_workflows/project_context.py::_RESOLVE_CTX_CACHE.clear()` and `agent_workflows/project_context.py::_resolve_stored_physical_classes_cached.cache_clear()` on transitions where needed, and restores all three environment variables on teardown. Verify that tests explicitly asserting `AW_HOME`, `XDG_CONFIG_HOME`, or `project_registry` behavior continue to override them cleanly and pass without pollution.
   2. Register `_INSTALLED_ENGINE_TEMPLATES` and `_INSTALLED_GITIGNORE_TEMPLATES` temporary directories via `tests/support.py::register_process_tempdir` (with cache reset callbacks) instead of bare `atexit.register`.
   3. Audit the slowest remaining uncached setup loops in `tests/test_installer.py` (`InstallPreservationTests`, `UntrackedGitignoreInstallTests`, `InstallerEndToEndTests.test_native_agent_files_mirroring`, `OverwritePromptTests.test_every_prompt_answer_has_the_right_effect_and_exit_code`, `InstallCorrectnessTests.test_rollback_removes_create_setup_artifacts_files`, `TargetLayoutResolutionTests.test_every_repo_shape_resolves_and_installs_to_the_right_layout`, and `InstallLeftoverDefaultRemoveTests`) and reuse `_copy_installed_engine_repo` or `clone_template_git_repo` wherever identical pre-install states are rebuilt repeatedly, preserving every no-clobber, idempotence, rollback, and leftover-removal assertion.
   - Depends on: E-01
@@ -38,9 +38,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 3: Commit, verify timings and types, and run post-commit mutation probes
 
-- [ ] E-03 Commit the `E-01` and `E-02` edits across the two declared paths via `aw commit 11dav-sew67 -- agent_workflows/engine.py tests/test_installer.py` (required because `tools/mutation_probe.py::probe` checks out committed `HEAD` into an isolated worktree), run `python3 -m mypy agent_workflows`, `tests/test_cli.py`, `tests/test_repo_template.py`, and before-and-after `python3 -m pytest -m "" tests/test_installer.py` timings, and run the two post-commit `tools/mutation_probe.py` JavaScript Object Notation (JSON) checks specified in `V-03`.
+- [ ] E-03 Commit the `E-01` and `E-02` edits across the two declared paths via `aw commit 11dav-sew67 -- agent_workflows/engine.py tests/test_installer.py` (required because `tools/mutation_probe.py::probe` checks out committed `HEAD` into an isolated worktree), run `python3 -m mypy agent_workflows`, bare `python3 -m pytest` (core merge gate), `tests/test_cli.py`, `tests/test_repo_template.py`, and before-and-after `python3 -m pytest -m "" tests/test_installer.py` timings, and run the two post-commit `tools/mutation_probe.py` JavaScript Object Notation (JSON) checks specified in `V-03`.
   - Depends on: E-01, E-02
-  - Expected outcome: `python3 -m mypy agent_workflows` reports 0 issues, `tests/test_installer.py`, `tests/test_cli.py`, and `tests/test_repo_template.py` pass with 0 failures and a large measured wall-time reduction in `tests/test_installer.py`, and both post-commit `tools/mutation_probe.py` JSON outputs report `"head"` matching `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
+  - Expected outcome: `python3 -m mypy agent_workflows` reports 0 issues, bare `python3 -m pytest`, `tests/test_installer.py`, `tests/test_cli.py`, and `tests/test_repo_template.py` pass with 0 failures and a large measured wall-time reduction in `tests/test_installer.py`, and both post-commit `tools/mutation_probe.py` JSON outputs report `"head"` matching `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
@@ -78,7 +78,7 @@ flowchart TD
 ## Scope check
 
 - Over-scope: none. Declared `scope_paths` contain only `agent_workflows/engine.py` and `tests/test_installer.py`.
-- Under-scope: none. Covers backlog `93tuh-kah85` target file #4, its ambient `AW_HOME` leak, `engine.py::run_git_diagnostics`, and post-commit mutation probes.
+- Under-scope: none. Covers backlog `93tuh-kah85` target file #4, its ambient `AW_HOME` leak, `agent_workflows/engine.py::run_git_diagnostics`, and post-commit mutation probes.
 
 ## Required tests / validation
 
@@ -86,6 +86,7 @@ flowchart TD
 - Regression verification across `tests/test_cli.py` and `tests/test_repo_template.py`.
 - Verification that running `tests/test_installer.py` leaves the ambient `AW_HOME/config/registry.json` untouched.
 - `python3 -m mypy agent_workflows` (0 issues).
+- Bare `python3 -m pytest` (core merge gate, pasting the `N passed` summary line).
 - Two post-commit `tools/mutation_probe.py` JSON runs confirming `"head"` matches `git rev-parse HEAD`, `"baseline_failing": 0`, and `"verdict": "killed"`.
 
 ## Spec / documentation sync
@@ -111,7 +112,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: Paste `git rev-parse HEAD` for the post-`E-02` commit, `python3 -m mypy agent_workflows` (0 issues), and actual JSON outputs from both post-commit `python3 tools/mutation_probe.py <target> --op <op> --format json -- -n auto -m "" tests/test_installer.py` runs: (1) `agent_workflows/engine.py::install_into_repo` (`--op return-none`) and (2) `agent_workflows/engine.py::classify_git_state` (`--op return-none`), each showing `"head"` equal to `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
+  - Required evidence: Paste `git rev-parse HEAD` for the post-`E-02` commit, `python3 -m mypy agent_workflows` (0 issues), bare `python3 -m pytest` (including the `N passed` summary line), and actual JSON outputs from both post-commit `python3 tools/mutation_probe.py <target> --op <op> --format json -- -n auto -m "" tests/test_installer.py` runs: (1) `agent_workflows/engine.py::install_into_repo` (`--op return-none`) and (2) `agent_workflows/engine.py::classify_git_state` (`--op return-none`), each showing `"head"` equal to `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
   - Observed evidence:
   - Result: pending
 
