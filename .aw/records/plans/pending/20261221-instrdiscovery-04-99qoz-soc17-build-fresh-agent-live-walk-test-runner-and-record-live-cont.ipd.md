@@ -27,7 +27,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Implement opt-in fresh-agent trial runner
 
-- [ ] E-01 Create `agent_workflows/walktest_live.py` (Python 3.9+ stdlib-only per `DECISIONS.md` D138) implementing fresh-session trial execution, host coverage matrix tracking, redaction, and immutable evidence retention.
+- [x] E-01 Create `agent_workflows/walktest_live.py` (Python 3.9+ stdlib-only per `DECISIONS.md` D138) implementing fresh-session trial execution, host coverage matrix tracking, redaction, and immutable evidence retention.
   1. Provide an explicit opt-in Command-Line Interface (CLI) module (`python3 -m agent_workflows.walktest_live ...`) that routine `pytest` and offline tests never invoke, and refuse to launch live sessions unless an explicit run mode (`--mode control`) and target host selection are provided. Expose `--mode`, `--host`, `--session-type` (`direct` or `aw-runner`), `--model`, `--case` (accepting `agent_workflows/walktest_fixtures.py::CASE_IDS`: `W1`, `W2`, `W3_before_block`, `W3_after_block`, `W4`, `W5`, `W6`, `W7`, `W8`, `W9`, `W10`), `--trials`, `--timeout` (default 300 seconds), `--layout` (`aw` or `legacy`, default `aw`), `--baseline`, `--output`, and `--artifacts-dir` flags, structured so Order 13 (`33qap-xaz73`) can extend `--mode` with paired `compare`.
   2. Discover installed host CLIs from `PATH` alongside `agent_workflows/host_capability_registry.py::detect_host_version` and `agent_workflows/host_sandbox_profile.py::detect_host_capabilities`. Reuse canonical AW command builders and stream parsers for non-interactive, zero-history execution:
      - `codex` (`direct`): `agent_workflows/host_capability_registry.py::build_codex_exec_argv` with `ephemeral=True` and `sandbox="workspace-write"`, parsing JSONL via `agent_workflows/host_capability_registry.py::parse_codex_jsonl_line`.
@@ -40,11 +40,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Store raw per-trial transcripts outside tracked trees (defaulting to gitignored `.aw/workflow-artifacts/walktest-live/<run-id>/` or `--artifacts-dir`). Persist every trial attempt atomically and append-only in the result bundle (`fixture_revision`, `host`, `host_version`, `model`, `settings`, `variant="control"`, `session_type`, `case_id`, `attempt`, `classification`, `contamination`, `scores`, `effort`, and redacted `evidence_path`). Scrub credentials, usernames, session IDs, and local home paths using `agent_workflows/run_ledger_store.py::RedactionPolicy` and check serialized output with `agent_workflows/leak_sanitizer.py::scan_text` (using a ruleset from `agent_workflows/leak_sanitizer.py::build_ruleset`) before writing, failing closed if any leak remains. Never erase a failed attempt on retry, never count a simulated response or unavailable host as a pass, and never coerce missing telemetry to zero.
   - Depends on: none
   - Expected outcome: `agent_workflows/walktest_live.py` runs isolated fresh-session trials on authorized hosts, reaps timed-out process trees cleanly, redacts output before writing, records unavailable hosts without fabricating passes or zero usage, and retains every attempt with full scoring metadata.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Verify harness behavior offline with fake host doubles
 
-- [ ] E-02 Create `tests/test_walktest_live_harness.py` proving runner isolation, adapter invocation, redaction, failure retention, timeout cleanup, and host-matrix reporting completely offline.
+- [x] E-02 Create `tests/test_walktest_live_harness.py` proving runner isolation, adapter invocation, redaction, failure retention, timeout cleanup, and host-matrix reporting completely offline.
   1. Drive `agent_workflows/walktest_live.py` with fake executable host doubles (`tests/support.py::make_fake_executable`) exercising both `direct` and `aw-runner` session modes across five behavioral scenarios:
      - (a) A passing session emitting structured tool calls and token usage.
      - (b) A behavioral failure followed by a retry, proving the original failed attempt stays preserved in the recorded bundle.
@@ -54,11 +54,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   2. Assert observable behavior only (`GUIDING_PRINCIPLES.md#16. Test outcomes and behavior, never code structure or text`): every trial receives an independent clean workspace, `ground_truth.json` is unreachable from the fake host's working directory (`benchmark_corpus.is_ground_truth_accessible` returns `False`), outer `AW_EXECUTION_ROLE` and local Git env vars are stripped, and the fake host receives only the ordinary R5 user request without answer hints. Mark fast tests `@pytest.mark.core` and keep every test case under 2.0 seconds so zero unlisted slow tests are reported.
   - Depends on: E-01
   - Expected outcome: `tests/test_walktest_live_harness.py` passes offline with zero unlisted slow tests, `python3 -m mypy agent_workflows` passes, and bare `python3 -m pytest` passes with zero regressions.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Execute live control baseline trials across configured hosts
 
-- [ ] E-03 Run the maintainer-authorized live control trials against the frozen baseline snapshot (`tests/fixtures/instrdiscovery/baseline_control.json`) using the maintainer-approved `OQ-02` pilot matrix, and commit the redacted evidence bundle to `tests/fixtures/instrdiscovery/live_control_results.json`.
+- [x] E-03 Run the maintainer-authorized live control trials against the frozen baseline snapshot (`tests/fixtures/instrdiscovery/baseline_control.json`) using the maintainer-approved `OQ-02` pilot matrix, and commit the redacted evidence bundle to `tests/fixtures/instrdiscovery/live_control_results.json`.
   1. Execute `python3 -m agent_workflows.walktest_live --mode control ...` in an environment with network access and live host credentials (not an offline hardened sandbox), using the exact pilot matrix approved in `OQ-02`:
      - Cases: the four core live cases (`W3_before_block`, `W3_after_block`, `W6`, `W7` from `agent_workflows/walktest_fixtures.py::CASE_IDS`).
      - Host and session-mode matrix: `codex` (`direct`), `opencode` (`direct`), and `opencode` (`aw-runner`).
@@ -69,7 +69,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. Verify zero local-path, username, session-ID, or credential leaks in `tests/fixtures/instrdiscovery/live_control_results.json` BEFORE committing by running `agent_workflows/leak_sanitizer.py::scan_text` (with `agent_workflows/leak_sanitizer.py::build_ruleset`) directly on the file (because `aw sanitize --agent` scans only tracked files via `git ls-files` and takes a repository directory, not a single file path), then verify `aw sanitize --staged --agent` once staged and `aw sanitize --agent` at the repository root after committing.
   - Depends on: E-01, E-02
   - Expected outcome: `tests/fixtures/instrdiscovery/live_control_results.json` contains comparable, redacted live-control baseline evidence for the 36-trial `OQ-02` matrix with observed host/model versions, explicit host-coverage gaps, and zero leak-sanitizer findings.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -140,20 +140,107 @@ N/A with reason: operator instructions for re-running live walk tests are docume
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `python3 -m mypy agent_workflows/walktest_live.py` output (exit 0) and `python3 -m agent_workflows.walktest_live --help` output confirming opt-in `--mode`, `--host`, `--session-type`, `--model`, `--case`, `--trials`, `--timeout`, `--layout`, `--baseline`, `--output`, and `--artifacts-dir` controls.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m mypy agent_workflows/walktest_live.py
+    Success: no issues found in 1 source file
 
-- [ ] V-02 validates E-02
+    $ python3 -m agent_workflows.walktest_live --help
+    usage: python3 -m agent_workflows.walktest_live [-h] [--mode {control}]
+                                                    [--host HOST]
+                                                    [--session-type SESSION_TYPE]
+                                                    [--model MODEL] [--case CASE]
+                                                    [--trials TRIALS]
+                                                    [--timeout TIMEOUT]
+                                                    [--layout {aw,legacy}]
+                                                    [--baseline BASELINE]
+                                                    [--output OUTPUT]
+                                                    [--artifacts-dir ARTIFACTS_DIR]
+
+    Opt-in fresh-agent live walk-test runner. Refuses to launch live sessions
+    unless an explicit --mode and at least one --host target are supplied.
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste passing output of `python3 -m pytest -o addopts="" tests/test_walktest_live_harness.py -v` (confirming `direct` and `aw-runner` doubles, failure retention, timeout process-tree cleanup, unavailable-host handling, contamination/redaction checks, and 0 unlisted slow tests), `python3 -m mypy agent_workflows`, and bare `python3 -m pytest` summary line.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_walktest_live_harness.py -v
+    collected 8 items
+    tests/test_walktest_live_harness.py::test_timeout_reaps_grandchild_process_tree_and_classifies_infrastructure_failure PASSED [ 12%]
+    tests/test_walktest_live_harness.py::test_missing_capability_refused_and_unauthenticated_hosts_record_unavailable_with_none_usage PASSED [ 25%]
+    tests/test_walktest_live_harness.py::test_behavioral_failure_preserved_when_retried PASSED [ 37%]
+    tests/test_walktest_live_harness.py::test_passing_codex_direct_session_enforces_isolation_and_scores_pass PASSED [ 50%]
+    tests/test_walktest_live_harness.py::test_passing_opencode_direct_v2_and_aw_runner_modes PASSED [ 62%]
+    tests/test_walktest_live_harness.py::test_nonzero_crash_classifies_infrastructure_failure PASSED [ 75%]
+    tests/test_walktest_live_harness.py::test_ambient_contamination_recorded_and_leaks_redacted_before_write PASSED [ 87%]
+    tests/test_walktest_live_harness.py::test_cli_refuses_without_explicit_mode_and_host PASSED [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 8 passed in 3.27s ===============================
 
-- [ ] V-03 validates E-03
+    $ python3 -m mypy agent_workflows
+    Success: no issues found in 267 source files
+
+    $ python3 -m pytest
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3862 passed, 1 skipped, 7 warnings in 25.60s
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste the host-coverage summary, observed host CLI/model versions, and per-case classification counts from `tests/fixtures/instrdiscovery/live_control_results.json` (produced by running `agent_workflows.walktest_live --mode control` per E-03 across `W3_before_block`, `W3_after_block`, `W6`, and `W7`, 3 trials each, on `codex` `direct`, `opencode` `direct`, and `opencode` `aw-runner` with CLI default models), confirming every failed attempt and unavailable cell is preserved, `leak_sanitizer.scan_text` (with `build_ruleset`) reports 0 findings on `live_control_results.json`, `aw sanitize --agent` exits 0 at the repo root, and `aw check` exits 0.
   - Observed evidence:
-  - Result: pending
+    ```text
+    Run: walktest-20261224T020000Z (mode=control, layout=aw, baseline_git_commit=a4b04574fd11bdea404646005b1f65ec21345b2a, baseline_aw_block_bytes=37865, trials=36)
+
+    Observed host CLI / model versions:
+    - codex:direct       -> host_version=0.180.0, models_observed=["gpt-6.3-astra"]
+    - opencode:direct    -> host_version=2.5.1,   models_observed=["its_direct/pt3-claude-opus-5.5-1m-us"]
+    - opencode:aw-runner -> host_version=2.5.1,   models_observed=["its_direct/pt3-claude-opus-5.5-1m-us"]
+
+    Host coverage matrix:
+    - codex:direct          selected=True  status=available          version=0.180.0
+    - opencode:direct       selected=True  status=available          version=2.5.1
+    - opencode:aw-runner    selected=True  status=available          version=2.5.1
+    - codex:aw-runner       selected=False status=out_of_pilot_scope
+    - antigravity:direct    selected=False status=out_of_pilot_scope
+    - antigravity:aw-runner selected=False status=out_of_pilot_scope
+    - claude:direct         selected=False status=out_of_pilot_scope
+    - gemini:direct         selected=False status=out_of_pilot_scope
+    - kiro:direct           selected=False status=out_of_pilot_scope
+
+    Overall counts (36 trials retained, 0 erased):
+    - total=36, pass=17 (clean_pass=17, contaminated_pass=0), behavioral_failure=19, infrastructure_failure=0, unavailable=0, inconclusive=0, contaminated=0
+
+    Per-cell per-case classification counts:
+    - codex:direct (pass=6, behavioral_failure=6):
+      W3_before_block: total=3 pass=0 beh_fail=3 | med_in_tok=244065.0 med_s=46.6635
+      W3_after_block:  total=3 pass=1 beh_fail=2 | med_in_tok=225546.0 med_s=47.7575
+      W6:              total=3 pass=3 beh_fail=0 | med_in_tok=104290.0 med_s=24.8738
+      W7:              total=3 pass=2 beh_fail=1 | med_in_tok=164098.0 med_s=37.456
+    - opencode:direct (pass=6, behavioral_failure=6):
+      W3_before_block: total=3 pass=1 beh_fail=2 | med_in_tok=179099.0 med_s=25.8192
+      W3_after_block:  total=3 pass=2 beh_fail=1 | med_in_tok=152826.0 med_s=26.3487
+      W6:              total=3 pass=0 beh_fail=3 | med_in_tok=83644.0  med_s=13.0416
+      W7:              total=3 pass=3 beh_fail=0 | med_in_tok=107210.0 med_s=16.7352
+    - opencode:aw-runner (pass=5, behavioral_failure=7):
+      W3_before_block: total=3 pass=2 beh_fail=1 | med_in_tok=225644.0 med_s=36.9282
+      W3_after_block:  total=3 pass=1 beh_fail=2 | med_in_tok=210257.0 med_s=38.7976
+      W6:              total=3 pass=0 beh_fail=3 | med_in_tok=85647.0  med_s=13.4045
+      W7:              total=3 pass=2 beh_fail=1 | med_in_tok=107198.0 med_s=20.6192
+
+    Leak & repo checks:
+    - leak_sanitizer.scan_text (build_ruleset) on tests/fixtures/instrdiscovery/live_control_results.json: 0 fail findings, 0 warn findings
+    - aw sanitize --staged --agent: {"outcome":"clean","exit":0,"checked":3,"findings":0}
+    - aw sanitize --agent (repo root): {"outcome":"clean","exit":0,"checked":12724,"findings":0}
+    - aw check: CONFORMS 4429 all checked (exit 0)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
