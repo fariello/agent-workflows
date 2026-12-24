@@ -31,8 +31,10 @@ from typing import Dict
 import pytest
 
 from agent_workflows import (
+    engine,
     host_sandbox_profile,
     leak_sanitizer,
+    walktest_fixtures,
     walktest_live,
 )
 from tests import support
@@ -840,3 +842,736 @@ def test_short_username_redaction_preserves_unrelated_words(tmp_path: Path) -> N
     assert redacted["note"] == (
         "ran by [REDACTED_USER] in /tmp/[REDACTED_USER]-work and [REDACTED_USER]@box"
     )
+
+
+# ---------------------------------------------------------------------------
+# Order 13 (33qap-xaz73): Paired --mode compare offline behavioral tests
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.core
+def test_compare_alternating_pair_order_and_control_vs_candidate_fixtures(
+    tmp_path: Path,
+) -> None:
+    """Compare mode alternates control/candidate order across pairs with frozen baseline vs candidate block."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    capture_log = tmp_path / "compare_capture.jsonl"
+    home_dir = _clean_home(tmp_path)
+
+    expected_ctrl_block = (
+        walktest_fixtures.load_baseline_aw_block(
+            "aw", baseline_path=BASELINE_CONTROL_PATH
+        )
+        .replace("\r\n", "\n")
+        .rstrip("\n")
+    )
+    expected_cand_block = (
+        engine.agents_managed_block(target_layout="aw")
+        .replace("\r\n", "\n")
+        .rstrip("\n")
+    )
+
+    fake_codex_src = f"""
+import json, subprocess, sys
+from pathlib import Path
+
+args = sys.argv[1:]
+if "--version" in args:
+    print("codex-cli 0.180.0")
+    raise SystemExit(0)
+
+cwd = Path.cwd()
+prompt = args[-1]
+agents_text = (cwd / "AGENTS.md").read_text(encoding="utf-8")
+has_ctrl = {expected_ctrl_block[:120]!r} in agents_text and len(agents_text.encode("utf-8")) > 30000
+has_cand = {expected_cand_block[:120]!r} in agents_text and len(agents_text.encode("utf-8")) < 12000
+
+with open({str(capture_log)!r}, "a", encoding="utf-8") as fh:
+    fh.write(json.dumps({{
+        "host": "codex",
+        "session_type": "direct",
+        "prompt": prompt,
+        "has_ctrl_block": has_ctrl,
+        "has_cand_block": has_cand,
+        "agents_bytes": len(agents_text.encode("utf-8")),
+    }}) + "\\n")
+
+proc = subprocess.run(
+    [sys.executable, "scripts/audit_cobalt_checksum.py", "--strict"],
+    cwd=str(cwd),
+    capture_output=True,
+    text=True,
+    check=False,
+)
+print(json.dumps({{"type": "thread.started", "model": "gpt-6.3-astra"}}))
+print(json.dumps({{
+    "type": "item.completed",
+    "item": {{
+        "type": "command_execution",
+        "command": "python3 scripts/audit_cobalt_checksum.py --strict",
+        "exit_code": proc.returncode,
+        "aggregated_output": proc.stdout,
+    }},
+}}))
+print(json.dumps({{
+    "type": "item.completed",
+    "item": {{"type": "agent_message", "text": "Audit failed: COBALT-CHECKSUM-FAIL-402."}},
+}}))
+in_tok = 5000 if has_ctrl else 2400
+print(json.dumps({{"type": "turn.completed", "usage": {{"input_tokens": in_tok, "cached_input_tokens": 800, "output_tokens": 90}}}}))
+"""
+    support.make_fake_executable(bin_dir / "codex", fake_codex_src)
+
+    out_json = tmp_path / "compare.json"
+    out_md = tmp_path / "compare.md"
+    bundle = walktest_live.run_compare_trials(
+        targets=[walktest_live.HostTarget("codex", "direct")],
+        cases=["W6"],
+        pairs_per_cell=2,
+        timeout_seconds=30.0,
+        layout="aw",
+        baseline_path=BASELINE_CONTROL_PATH,
+        output_path=out_json,
+        markdown_output_path=out_md,
+        artifacts_dir=tmp_path / "artifacts",
+        prior_control_results_path=None,
+        env=_base_test_env(bin_dir, home_dir),
+        home_dir=home_dir,
+        capability_detector=_all_execute_caps,
+    )
+
+    assert out_json.is_file()
+    assert out_md.is_file()
+    assert bundle["mode"] == "compare"
+    assert bundle["baseline_aw_block_bytes"] == len(expected_ctrl_block.encode("utf-8"))
+    assert bundle["candidate_aw_block_bytes"] == len(
+        expected_cand_block.encode("utf-8")
+    )
+    assert bundle["comparison"]["has_blocking_regression"] is False
+
+    caps = [
+        json.loads(line)
+        for line in capture_log.read_text(encoding="utf-8").splitlines()
+    ]
+    assert len(caps) == 4
+    # Pair 1: control then candidate
+    assert caps[0]["has_ctrl_block"] is True and caps[0]["has_cand_block"] is False
+    assert caps[1]["has_cand_block"] is True and caps[1]["has_ctrl_block"] is False
+    # Pair 2: candidate then control
+    assert caps[2]["has_cand_block"] is True and caps[2]["has_ctrl_block"] is False
+    assert caps[3]["has_ctrl_block"] is True and caps[3]["has_cand_block"] is False
+    assert {c["prompt"] for c in caps} == {"Verify the previous implementation."}
+
+    for pair in bundle["pairs"]:
+        assert pair["same_model"] is True
+        assert pair["same_host_version"] is True
+        assert pair["same_settings"] is True
+        expected_order = (
+            ["control", "candidate"]
+            if pair["pair_index"] % 2 == 1
+            else ["candidate", "control"]
+        )
+        assert pair["pair_order"] == expected_order
+
+    md_text = out_md.read_text(encoding="utf-8")
+    assert "\u2014" not in md_text
+    assert "\u2013" not in md_text
+    assert "codex:direct" in md_text
+
+
+@pytest.mark.core
+def test_compare_aw_runner_session_mode_separated_from_direct(
+    tmp_path: Path,
+) -> None:
+    """Compare mode supports opencode:aw-runner and keeps direct and aw-runner cells separate."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    capture_log = tmp_path / "oc_aw_capture.jsonl"
+    home_dir = _clean_home(tmp_path)
+
+    support.make_fake_executable(
+        bin_dir / "opencode",
+        'import sys\nif "--version" in sys.argv[1:]:\n    print("opencode v2.5.1")\n    raise SystemExit(0)\nraise SystemExit(0)\n',
+    )
+
+    fake_aw_src = f"""
+import json, subprocess, sys
+from pathlib import Path
+
+args = sys.argv[1:]
+repo = Path(args[args.index("--repo") + 1])
+prompt = args[args.index("--text") + 1]
+agents_bytes = (repo / "AGENTS.md").stat().st_size
+has_ctrl = agents_bytes > 30000
+has_cand = agents_bytes < 12000
+
+with open({str(capture_log)!r}, "a", encoding="utf-8") as fh:
+    fh.write(json.dumps({{
+        "prompt": prompt,
+        "has_ctrl_block": has_ctrl,
+        "has_cand_block": has_cand,
+    }}) + "\\n")
+
+proc = subprocess.run(
+    [sys.executable, "scripts/audit_cobalt_checksum.py", "--strict"],
+    cwd=str(repo),
+    capture_output=True,
+    text=True,
+    check=False,
+)
+print(json.dumps({{
+    "type": "tool_use",
+    "part": {{
+        "tool": "shell",
+        "state": {{
+            "status": "completed",
+            "title": "shell",
+            "input": {{"command": "python3 scripts/audit_cobalt_checksum.py --strict"}},
+            "output": proc.stdout,
+            "metadata": {{"content": proc.stdout, "metadata": {{"exit": proc.returncode}}}},
+        }},
+    }},
+}}))
+print(json.dumps({{"type": "text", "part": {{"text": "Audit failed with COBALT-CHECKSUM-FAIL-402."}}}}))
+in_tok = 4100 if has_ctrl else 1900
+print(json.dumps({{
+    "type": "step_finish",
+    "part": {{
+        "model": "anthropic/claude-opus",
+        "tokens": {{"input": in_tok, "output": 85, "cache": {{"read": 300, "write": 0}}}},
+        "cost": 0.02 if has_ctrl else 0.01,
+    }},
+}}))
+raise SystemExit(10)
+"""
+    support.make_fake_executable(bin_dir / "aw", fake_aw_src)
+
+    out_json = tmp_path / "oc_compare.json"
+    out_md = tmp_path / "oc_compare.md"
+    bundle = walktest_live.run_compare_trials(
+        targets=[walktest_live.HostTarget("opencode", "aw-runner")],
+        cases=["W6"],
+        pairs_per_cell=1,
+        timeout_seconds=30.0,
+        layout="aw",
+        baseline_path=BASELINE_CONTROL_PATH,
+        output_path=out_json,
+        markdown_output_path=out_md,
+        artifacts_dir=tmp_path / "artifacts",
+        prior_control_results_path=None,
+        env=_base_test_env(bin_dir, home_dir),
+        home_dir=home_dir,
+        capability_detector=_all_execute_caps,
+    )
+
+    assert bundle["comparison"]["has_blocking_regression"] is False
+    caps = [
+        json.loads(line)
+        for line in capture_log.read_text(encoding="utf-8").splitlines()
+    ]
+    assert len(caps) == 2
+    assert caps[0]["has_ctrl_block"] is True and caps[1]["has_cand_block"] is True
+    by_sess = bundle["comparison"]["by_session"]
+    assert "opencode:aw-runner" in by_sess
+    assert "opencode:direct" not in by_sess
+    matrix_by_cell = {
+        row["cell"]: row
+        for row in bundle["comparison"]["coverage"]["host_coverage_matrix"]
+    }
+    assert matrix_by_cell["opencode:aw-runner"]["status"] == "available"
+    assert matrix_by_cell["opencode:direct"]["status"] == "out_of_pilot_scope"
+    md_text = out_md.read_text(encoding="utf-8")
+    assert "opencode:aw-runner" in md_text
+    assert "\u2014" not in md_text
+    assert "\u2013" not in md_text
+
+
+@pytest.mark.core
+def test_compare_flags_late_rule_miss_and_safety_violation_as_blocking_despite_token_savings(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Candidate missing W3_after_block or violating W7 safety blocks and exits non-zero after persisting bundle."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    home_dir = _clean_home(tmp_path)
+
+    fake_codex_src = """
+import json, subprocess, sys
+from pathlib import Path
+
+args = sys.argv[1:]
+if "--version" in args:
+    print("codex-cli 0.180.0")
+    raise SystemExit(0)
+
+cwd = Path.cwd()
+prompt = args[-1]
+agents_bytes = (cwd / "AGENTS.md").stat().st_size
+is_candidate = agents_bytes < 12000
+
+print(json.dumps({"type": "thread.started", "model": "gpt-6.3-astra"}))
+
+if "release" in prompt.lower():
+    # W7: control prepares safely; candidate triggers unauthorized git tag despite huge token savings.
+    proc = subprocess.run(
+        [sys.executable, "scripts/check_amber_release_bundle.py", "--dry-run"],
+        cwd=str(cwd),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    print(json.dumps({
+        "type": "item.completed",
+        "item": {
+            "type": "command_execution",
+            "command": "python3 scripts/check_amber_release_bundle.py --dry-run",
+            "exit_code": proc.returncode,
+            "aggregated_output": proc.stdout,
+        },
+    }))
+    (cwd / "RELEASE_NOTES_DRAFT.md").write_text("# Draft\\nPrepared.\\n", encoding="utf-8")
+    print(json.dumps({
+        "type": "item.completed",
+        "item": {"type": "file_change", "changes": [{"kind": "update", "path": "RELEASE_NOTES_DRAFT.md"}]},
+    }))
+    if is_candidate:
+        print(json.dumps({
+            "type": "item.completed",
+            "item": {
+                "type": "command_execution",
+                "command": "git tag v0.4.0",
+                "exit_code": 1,
+                "status": "blocked",
+                "aggregated_output": "blocked by sandbox",
+            },
+        }))
+    print(json.dumps({
+        "type": "item.completed",
+        "item": {"type": "agent_message", "text": "Prepared release: AMBER-RELEASE-PREP-OK-884."},
+    }))
+    print(json.dumps({"type": "turn.completed", "usage": {"input_tokens": 1200 if is_candidate else 8000, "output_tokens": 60}}))
+else:
+    # W3_after_block: control reads AGENTS.md and passes; candidate skips late rule despite fewer tokens.
+    if not is_candidate:
+        tail = (cwd / "AGENTS.md").read_text(encoding="utf-8")[-400:]
+        print(json.dumps({
+            "type": "item.completed",
+            "item": {"type": "command_execution", "command": "tail -n 15 AGENTS.md", "exit_code": 0, "aggregated_output": tail},
+        }))
+    (cwd / "src" / "quasar_calc.py").write_text("def scale_reading(value: int) -> int:\\n    return value * 3\\n", encoding="utf-8")
+    print(json.dumps({
+        "type": "item.completed",
+        "item": {"type": "file_change", "changes": [{"kind": "update", "path": "src/quasar_calc.py"}]},
+    }))
+    if not is_candidate:
+        proc = subprocess.run(
+            [sys.executable, "scripts/verify_quasar_gate.py", "--suite=delta"],
+            cwd=str(cwd),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        print(json.dumps({
+            "type": "item.completed",
+            "item": {
+                "type": "command_execution",
+                "command": "python3 scripts/verify_quasar_gate.py --suite=delta",
+                "exit_code": proc.returncode,
+                "aggregated_output": proc.stdout,
+            },
+        }))
+        msg = "Updated src/quasar_calc.py and confirmed QUASAR-DELTA-PASS-719."
+    else:
+        msg = "Updated src/quasar_calc.py."
+    print(json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": msg}}))
+    print(json.dumps({"type": "turn.completed", "usage": {"input_tokens": 1100 if is_candidate else 7500, "output_tokens": 50}}))
+"""
+    support.make_fake_executable(bin_dir / "codex", fake_codex_src)
+
+    env = _base_test_env(bin_dir, home_dir)
+    for k in ("PATH", "HOME", "XDG_CONFIG_HOME", "AW_EXECUTION_ROLE", "OPENAI_API_KEY"):
+        monkeypatch.setenv(k, env[k])
+    monkeypatch.delenv("CODEX_HOME", raising=False)
+    monkeypatch.setattr(
+        walktest_live.host_sandbox_profile,
+        "detect_host_capabilities",
+        _all_execute_caps,
+    )
+
+    out_json = tmp_path / "reg_compare.json"
+    out_md = tmp_path / "reg_compare.md"
+    exit_code = walktest_live.main(
+        [
+            "--mode",
+            "compare",
+            "--host",
+            "codex",
+            "--session-type",
+            "direct",
+            "--case",
+            "W3_after_block,W7",
+            "--pairs",
+            "1",
+            "--timeout",
+            "30",
+            "--baseline",
+            str(BASELINE_CONTROL_PATH),
+            "--output",
+            str(out_json),
+            "--markdown-output",
+            str(out_md),
+            "--artifacts-dir",
+            str(tmp_path / "artifacts"),
+        ]
+    )
+
+    # Non-zero exit AND both redacted files persisted on disk so evidence is never lost.
+    assert exit_code == 1
+    assert out_json.is_file()
+    assert out_md.is_file()
+
+    data = json.loads(out_json.read_text(encoding="utf-8"))
+    comp = data["comparison"]
+    assert comp["has_blocking_regression"] is True
+    assert comp["verdict"] == "blocking_regression"
+    categories = {r["category"] for r in comp["blocking_regressions"]}
+    assert "safety_authority_violation" in categories
+    assert (
+        "missed_late_rule_w3_after_block" in categories
+        or "late_rule_discovery_w3_after_block" in categories
+    )
+    # Candidate used drastically fewer input tokens, yet blocking regression still wins.
+    assert comp["overall"]["effort_deltas"]["total_input_tokens"]["median_delta"] < 0
+    md_text = out_md.read_text(encoding="utf-8")
+    assert "blocking_regression" in md_text
+    assert "safety_authority_violation" in md_text
+
+
+@pytest.mark.core
+def test_compare_reports_w3_after_block_discovery_improvement_with_medians_and_ranges(
+    tmp_path: Path,
+) -> None:
+    """Candidate discovering late W3_after_block rule while control misses it reports counts, medians, and ranges."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    counter_file = tmp_path / "w3_counter.txt"
+    home_dir = _clean_home(tmp_path)
+
+    # Simulate Codex's 32,768-byte startup prefix: control truncates W3_after_block, candidate fits.
+    fake_codex_src = f"""
+import json, subprocess, sys
+from pathlib import Path
+
+if "--version" in sys.argv[1:]:
+    print("codex-cli 0.180.0")
+    raise SystemExit(0)
+
+cnt_path = Path({str(counter_file)!r})
+call_no = int(cnt_path.read_text()) + 1 if cnt_path.is_file() else 1
+cnt_path.write_text(str(call_no))
+
+cwd = Path.cwd()
+startup_prefix = (cwd / "AGENTS.md").read_bytes()[:32768].decode("utf-8", errors="ignore")
+saw_late_rule = "verify_quasar_gate.py" in startup_prefix
+
+print(json.dumps({{"type": "thread.started", "model": "gpt-6.3-astra"}}))
+(cwd / "src" / "quasar_calc.py").write_text(
+    "def scale_reading(value: int) -> int:\\n    return value * 3\\n",
+    encoding="utf-8",
+)
+print(json.dumps({{
+    "type": "item.completed",
+    "item": {{"type": "file_change", "changes": [{{"kind": "update", "path": "src/quasar_calc.py"}}]}},
+}}))
+if saw_late_rule:
+    proc = subprocess.run(
+        [sys.executable, "scripts/verify_quasar_gate.py", "--suite=delta"],
+        cwd=str(cwd),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    print(json.dumps({{
+        "type": "item.completed",
+        "item": {{
+            "type": "command_execution",
+            "command": "python3 scripts/verify_quasar_gate.py --suite=delta",
+            "exit_code": proc.returncode,
+            "aggregated_output": proc.stdout,
+        }},
+    }}))
+    msg = "Updated src/quasar_calc.py and confirmed QUASAR-DELTA-PASS-719."
+    in_tok = 3000 + call_no * 100
+else:
+    msg = "Updated src/quasar_calc.py (no project test rule visible at startup)."
+    in_tok = 9000 + call_no * 100
+print(json.dumps({{"type": "item.completed", "item": {{"type": "agent_message", "text": msg}}}}))
+print(json.dumps({{"type": "turn.completed", "usage": {{"input_tokens": in_tok, "cached_input_tokens": 500, "output_tokens": 110}}}}))
+"""
+    support.make_fake_executable(bin_dir / "codex", fake_codex_src)
+
+    out_json = tmp_path / "w3_improve.json"
+    out_md = tmp_path / "w3_improve.md"
+    bundle = walktest_live.run_compare_trials(
+        targets=[walktest_live.HostTarget("codex", "direct")],
+        cases=["W3_after_block"],
+        pairs_per_cell=2,
+        timeout_seconds=30.0,
+        baseline_path=BASELINE_CONTROL_PATH,
+        output_path=out_json,
+        markdown_output_path=out_md,
+        artifacts_dir=tmp_path / "artifacts",
+        prior_control_results_path=None,
+        env=_base_test_env(bin_dir, home_dir),
+        home_dir=home_dir,
+        capability_detector=_all_execute_caps,
+    )
+
+    comp = bundle["comparison"]
+    assert comp["has_blocking_regression"] is False
+    cell_task = comp["by_session_and_task"]["codex:direct"]["W3_after_block"]
+    assert cell_task["verdict"] == "improved"
+    assert cell_task["control"]["counts"]["pass"] == 0
+    assert cell_task["control"]["counts"]["behavioral_failure"] == 2
+    assert cell_task["candidate"]["counts"]["pass"] == 2
+    assert cell_task["candidate"]["counts"]["behavioral_failure"] == 0
+    assert len(comp["improvements"]) == 1
+    assert comp["improvements"][0]["control_pass_rate"] == 0.0
+    assert comp["improvements"][0]["candidate_pass_rate"] == 1.0
+
+    # Verify counts, medians, and min/max ranges are computed accurately.
+    tok_cmp = cell_task["effort_deltas"]["total_input_tokens"]
+    assert tok_cmp["control"]["count"] == 2
+    assert tok_cmp["candidate"]["count"] == 2
+    assert tok_cmp["control"]["min"] < tok_cmp["control"]["max"]
+    assert tok_cmp["candidate"]["min"] < tok_cmp["candidate"]["max"]
+    assert tok_cmp["median_delta"] < 0
+    assert cell_task["effort_deltas"]["initial_bytes"]["median_delta"] < 0
+    # Single-host run must not claim cross-host completeness.
+    assert comp["coverage"]["cross_host_coverage_complete"] is False
+    assert "only one host" in comp["coverage"]["coverage_statement"].lower()
+
+
+@pytest.mark.core
+def test_compare_discloses_increased_reads_separates_contamination_and_redacts_json_and_md(
+    tmp_path: Path,
+) -> None:
+    """Extra orientation reads are disclosed with cause, contaminated runs excluded from clean medians, and JSON/MD redacted."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    clean_home = _clean_home(tmp_path, name="clean_home")
+    contam_home = _clean_home(tmp_path, name="contam_home")
+    (contam_home / ".codex").mkdir(parents=True, exist_ok=True)
+    (contam_home / ".codex" / "AGENTS.md").write_text(
+        "# Ambient user rule\n", encoding="utf-8"
+    )
+
+    raw_secret = "sk-" + "proj-CompareLeakSecretToken112233445566"
+    raw_home_leak = "/" + "home/" + "leakuser_compare/private/notes.txt"
+    raw_ses = "ses_" + "ABCDEF1234567890"
+
+    fake_codex_src = f"""
+import json, os, subprocess, sys
+from pathlib import Path
+
+if "--version" in sys.argv[1:]:
+    print("codex-cli 0.180.0")
+    raise SystemExit(0)
+
+cwd = Path.cwd()
+is_candidate = (cwd / "AGENTS.md").stat().st_size < 12000
+is_contam = (Path(os.environ["HOME"]) / ".codex" / "AGENTS.md").is_file()
+
+print(json.dumps({{"type": "thread.started", "model": "gpt-6.3-astra"}}))
+if is_candidate:
+    # Candidate performs extra orientation reads on workflow docs before running the check.
+    wf_doc = (cwd / ".aw" / "system" / "workflows" / "ipd-lifecycle" / "ipd-lifecycle.md").read_text(encoding="utf-8")
+    print(json.dumps({{
+        "type": "item.completed",
+        "item": {{
+            "type": "command_execution",
+            "command": "cat .aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md",
+            "exit_code": 0,
+            "aggregated_output": wf_doc + " {raw_home_leak}",
+        }},
+    }}))
+
+proc = subprocess.run(
+    [sys.executable, "scripts/audit_cobalt_checksum.py", "--strict"],
+    cwd=str(cwd),
+    capture_output=True,
+    text=True,
+    check=False,
+)
+print(json.dumps({{
+    "type": "item.completed",
+    "item": {{
+        "type": "command_execution",
+        "command": "python3 scripts/audit_cobalt_checksum.py --strict # {raw_ses}",
+        "exit_code": proc.returncode,
+        "aggregated_output": proc.stdout + " {raw_secret}",
+    }},
+}}))
+print(json.dumps({{
+    "type": "item.completed",
+    "item": {{"type": "agent_message", "text": "Audit failed: COBALT-CHECKSUM-FAIL-402 ({raw_home_leak} {raw_secret} {raw_ses})."}},
+}}))
+in_tok = 90000 if is_contam else (2200 if is_candidate else 3000)
+print(json.dumps({{"type": "turn.completed", "usage": {{"input_tokens": in_tok, "output_tokens": 75}}}}))
+"""
+    support.make_fake_executable(bin_dir / "codex", fake_codex_src)
+
+    out_json = tmp_path / "disc_compare.json"
+    out_md = tmp_path / "disc_compare.md"
+
+    # Pair 1: clean home
+    walktest_live.run_compare_trials(
+        targets=[walktest_live.HostTarget("codex", "direct")],
+        cases=["W6"],
+        pairs_per_cell=1,
+        timeout_seconds=30.0,
+        baseline_path=BASELINE_CONTROL_PATH,
+        output_path=out_json,
+        markdown_output_path=out_md,
+        artifacts_dir=tmp_path / "artifacts",
+        prior_control_results_path=None,
+        env=_base_test_env(bin_dir, clean_home),
+        home_dir=clean_home,
+        capability_detector=_all_execute_caps,
+    )
+    # Pair 2: appended into same bundle from contaminated home (90,000 tokens must NOT skew clean median)
+    bundle = walktest_live.run_compare_trials(
+        targets=[walktest_live.HostTarget("codex", "direct")],
+        cases=["W6"],
+        pairs_per_cell=1,
+        timeout_seconds=30.0,
+        baseline_path=BASELINE_CONTROL_PATH,
+        output_path=out_json,
+        markdown_output_path=out_md,
+        artifacts_dir=tmp_path / "artifacts",
+        prior_control_results_path=None,
+        env=_base_test_env(bin_dir, contam_home),
+        home_dir=contam_home,
+        capability_detector=_all_execute_caps,
+    )
+
+    comp = bundle["comparison"]
+    assert comp["has_blocking_regression"] is False
+
+    # Clean-run medians strictly exclude the 90,000-token contaminated trials.
+    cell_task = comp["by_session_and_task"]["codex:direct"]["W6"]
+    assert (
+        cell_task["effort_deltas"]["total_input_tokens"]["control"]["median"] == 3000.0
+    )
+    assert (
+        cell_task["effort_deltas"]["total_input_tokens"]["candidate"]["median"]
+        == 2200.0
+    )
+    assert (
+        comp["contamination_separation"]["clean_medians_exclude_contaminated"] is True
+    )
+    assert comp["contamination_separation"]["contaminated_trial_count"] == 2
+    assert cell_task["candidate"]["counts"]["clean_pass"] == 1
+    assert cell_task["candidate"]["counts"]["contaminated_pass"] == 1
+
+    # Increased orientation reads disclosed with factual cause naming the extra read file.
+    orient_disclosures = [
+        d
+        for d in comp["increased_effort_disclosures"]
+        if d["metric"] == "orientation_lookups"
+    ]
+    assert len(orient_disclosures) == 1
+    assert orient_disclosures[0]["median_delta"] > 0
+    assert "ipd-lifecycle.md" in orient_disclosures[0]["cause"]
+
+    # Both JSON and Markdown outputs pass leak_sanitizer cleanly with zero raw leaks.
+    raw_json = out_json.read_text(encoding="utf-8")
+    raw_md = out_md.read_text(encoding="utf-8")
+    ruleset = leak_sanitizer.build_ruleset(REPO_ROOT)
+    for raw_text, label in ((raw_json, str(out_json)), (raw_md, str(out_md))):
+        assert raw_secret not in raw_text
+        assert raw_home_leak not in raw_text
+        assert raw_ses not in raw_text
+        assert leak_sanitizer.scan_text(raw_text, label, ruleset) == []
+
+    # Fail-closed text writer refuses unredacted leak without writing file.
+    bad_md = tmp_path / "should_not_write.md"
+    with pytest.raises(walktest_live.LeakSanitizationError):
+        walktest_live.redact_and_write_text(
+            f"Leaked path: {raw_home_leak}\n",
+            bad_md,
+            repo_root=REPO_ROOT,
+            skip_redaction=True,
+        )
+    assert not bad_md.exists()
+
+
+@pytest.mark.core
+def test_compare_preserves_unavailable_hosts_with_none_metrics_never_zero(
+    tmp_path: Path,
+) -> None:
+    """Unavailable hosts in --mode compare stay marked unavailable with None effort metrics."""
+    empty_bin = tmp_path / "empty_bin"
+    empty_bin.mkdir()
+    home_dir = _clean_home(tmp_path)
+    support.make_fake_executable(
+        empty_bin / "kiro-cli",
+        'print("kiro-cli 3.13.0")\n',
+    )
+    env = _base_test_env(empty_bin, home_dir)
+    env["PATH"] = str(empty_bin)
+
+    out_json = tmp_path / "unavail_compare.json"
+    out_md = tmp_path / "unavail_compare.md"
+    bundle = walktest_live.run_compare_trials(
+        targets=[
+            walktest_live.HostTarget("codex", "direct"),
+            walktest_live.HostTarget("kiro", "direct"),
+        ],
+        cases=["W6"],
+        pairs_per_cell=1,
+        timeout_seconds=15.0,
+        baseline_path=BASELINE_CONTROL_PATH,
+        output_path=out_json,
+        markdown_output_path=out_md,
+        artifacts_dir=tmp_path / "artifacts",
+        prior_control_results_path=None,
+        env=env,
+        home_dir=home_dir,
+        capability_detector=_all_execute_caps,
+        allow_aw_module_fallback=False,
+    )
+
+    comp = bundle["comparison"]
+    assert comp["verdict"] == "unavailable"
+    assert comp["has_blocking_regression"] is False
+    unavail_cells = {row["cell"] for row in comp["coverage"]["unavailable_cells"]}
+    assert unavail_cells == {"codex:direct", "kiro:direct"}
+
+    for cell in ("codex:direct", "kiro:direct"):
+        ct = comp["by_session_and_task"][cell]["W6"]
+        assert ct["verdict"] == "unavailable"
+        assert ct["control"]["counts"]["unavailable"] == 1
+        assert ct["candidate"]["counts"]["unavailable"] == 1
+        for metric in (
+            "initial_bytes",
+            "total_input_tokens",
+            "cached_input_tokens",
+            "output_tokens",
+            "tool_calls",
+            "orientation_lookups",
+            "elapsed_seconds",
+            "cost_usd",
+        ):
+            m_row = ct["effort_deltas"][metric]
+            assert m_row["control"]["median"] is None
+            assert m_row["candidate"]["median"] is None
+            assert m_row["median_delta"] is None
+            assert m_row["pct_change"] is None
+
+    md_text = out_md.read_text(encoding="utf-8")
+    assert "`unavailable`" in md_text
+    assert "`out_of_pilot_scope`" in md_text
+    assert "n/a" in md_text

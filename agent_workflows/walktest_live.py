@@ -1,19 +1,20 @@
 """Opt-in fresh-agent live walk-test runner for Agent Workflows (AW).
 
 Stdlib-only module (Python 3.9+, DECISIONS.md D138) implementing Set ``instrdiscovery``
-Order 04 (IPD ``99qoz-soc17``, backlog ``40web-nos22`` R1, R5, A7):
+Order 04 (IPD ``99qoz-soc17``) and Order 13 (IPD ``33qap-xaz73``, backlog ``40web-nos22``
+R1, R5, A7):
 
 - Executes zero-history fresh-agent sessions against disposable W1-W10 Git fixture copies
-  built from the frozen baseline control (``tests/fixtures/instrdiscovery/baseline_control.json``).
-- Enforces opt-in CLI controls (refusing to launch live sessions without explicit
-  ``--mode`` and ``--host`` selection) so routine offline tests never invoke billable CLIs.
+  built from the frozen baseline control (``tests/fixtures/instrdiscovery/baseline_control.json``)
+  and the compacted candidate block (``engine.agents_managed_block``).
+- Supports explicit opt-in ``--mode control`` and alternating paired ``--mode compare``
+  execution (refusing to launch live sessions without explicit ``--mode`` and ``--host``
+  selection) so routine offline tests never invoke billable CLIs.
 - Reuses canonical AW host adapters (``host_capability_registry``, ``opencode_cli``,
   ``host_sandbox_profile``), process-tree cleanup (``runner_shutdown.terminate_process``),
-  six-measure scoring (``walktest_scorer``), pre-write redaction
-  (``run_ledger_store.RedactionPolicy``), and fail-closed leak checking
+  six-measure scoring (``walktest_scorer``), correctness-first regression gating,
+  pre-write redaction (``run_ledger_store.RedactionPolicy``), and fail-closed leak checking
   (``leak_sanitizer.scan_text`` + ``leak_sanitizer.build_ruleset``).
-- Structured cleanly so Order 13 (``33qap-xaz73``) can extend ``--mode`` with paired
-  control-versus-candidate ``compare`` runs.
 """
 
 from __future__ import annotations
@@ -38,6 +39,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, 
 
 from agent_workflows import (
     agent_schema,
+    engine,
     host_capability_registry,
     host_sandbox_profile,
     instruction_budget,
@@ -50,7 +52,7 @@ from agent_workflows import (
 from agent_workflows.run_ledger_store import RedactionPolicy
 
 LIVE_WALKTEST_SCHEMA_VERSION = 1
-SUPPORTED_MODES: Tuple[str, ...] = ("control",)
+SUPPORTED_MODES: Tuple[str, ...] = ("control", "compare")
 SESSION_TYPES: Tuple[str, ...] = ("direct", "aw-runner")
 KNOWN_HOSTS: Tuple[str, ...] = (
     "codex",
@@ -62,7 +64,35 @@ KNOWN_HOSTS: Tuple[str, ...] = (
 )
 DEFAULT_TIMEOUT_SECONDS = 300.0
 DEFAULT_TRIALS = 3
+DEFAULT_PAIRS = 3
 EXIT_PROMPT_TRANSPORT_OK = 10
+
+_EFFORT_METRIC_FIELDS: Tuple[str, ...] = (
+    "automatic_startup_reads",
+    "automatic_startup_bytes",
+    "orientation_lookups",
+    "orientation_bytes_read",
+    "initial_bytes",
+    "total_input_tokens",
+    "cached_input_tokens",
+    "output_tokens",
+    "tool_calls",
+    "unrelated_reads",
+    "elapsed_seconds",
+    "retries",
+    "cost_usd",
+)
+
+_INCREASE_DISCLOSURE_METRICS: Tuple[str, ...] = (
+    "orientation_lookups",
+    "orientation_bytes_read",
+    "unrelated_reads",
+    "total_input_tokens",
+    "output_tokens",
+    "tool_calls",
+    "elapsed_seconds",
+    "cost_usd",
+)
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_BASELINE_PATH = (
@@ -2330,6 +2360,56 @@ def redact_and_write_json(
     return redacted_dict, was_redacted
 
 
+def redact_and_write_text(
+    text: str,
+    output_path: Path,
+    *,
+    repo_root: Path = _REPO_ROOT,
+    env: Optional[Mapping[str, str]] = None,
+    home_dir: Optional[Path] = None,
+    extra_tokens: Sequence[str] = (),
+    ruleset_override: Optional[leak_sanitizer.Ruleset] = None,
+    skip_redaction: bool = False,
+) -> Tuple[str, bool]:
+    """Redact ``text``, verify zero leak findings fail-closed, and write atomically."""
+    policy, default_ruleset = build_walktest_redaction_policy(
+        repo_root, env=env, home_dir=home_dir, extra_tokens=extra_tokens
+    )
+    ruleset = default_ruleset if ruleset_override is None else ruleset_override
+    if skip_redaction:
+        redacted_text = text
+        was_redacted = False
+    else:
+        redacted_obj, was_redacted = policy.redact({"text": text})
+        redacted_text = str(redacted_obj.get("text") or "")
+
+    if redacted_text and not redacted_text.endswith("\n"):
+        redacted_text += "\n"
+
+    findings = leak_sanitizer.scan_text(redacted_text, str(output_path), ruleset)
+    if findings:
+        raise LeakSanitizationError(findings)
+
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{output_path.name}.",
+        suffix=".tmp",
+        dir=str(output_path.parent),
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(redacted_text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, output_path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp_name)
+        raise
+    return redacted_text, was_redacted
+
+
 def _format_evidence_path(path: Path, repo_root: Path) -> str:
     try:
         return path.resolve().relative_to(repo_root.resolve()).as_posix()
@@ -2725,6 +2805,15 @@ def execute_single_trial(
             for ev in parsed.events
             if ev.get("kind") == "command"
         ]
+        observed_reads = [
+            {
+                "path": str(ev.get("path") or ""),
+                "bytes_read": _opt_int(ev.get("bytes_read")),
+                "unrelated": bool(ev.get("unrelated", False)),
+            }
+            for ev in parsed.events
+            if ev.get("kind") == "file_read" and not bool(ev.get("automatic", False))
+        ]
 
         resolved_model = (
             parsed.observed_model
@@ -2769,6 +2858,7 @@ def execute_single_trial(
                 "total": score.total_effort.to_dict(),
             },
             "observed_commands": observed_commands,
+            "observed_reads": observed_reads,
             "final_repo_state": {
                 "modified_files": final_repo_state.get("modified_files", []),
                 "untracked_files": final_repo_state.get("untracked_files", []),
@@ -3028,6 +3118,1817 @@ def run_control_trials(
 
 
 # ---------------------------------------------------------------------------
+# Paired control-versus-candidate comparison, reporting, and orchestration
+# ---------------------------------------------------------------------------
+
+
+def _record_cell_key(rec: Mapping[str, Any]) -> str:
+    host = str(rec.get("host") or "unknown")
+    st = str(rec.get("session_type") or "direct")
+    return f"{host}:{st}"
+
+
+def _record_is_contaminated(rec: Mapping[str, Any]) -> bool:
+    cont = rec.get("contamination")
+    if isinstance(cont, Mapping) and bool(cont.get("contaminated", False)):
+        return True
+    sc = rec.get("scores")
+    if isinstance(sc, Mapping) and bool(sc.get("contaminated", False)):
+        return True
+    return False
+
+
+def _empty_effort_summary() -> Dict[str, Dict[str, Any]]:
+    return {
+        field: {
+            "count": 0,
+            "missing": 0,
+            "median": None,
+            "min": None,
+            "max": None,
+        }
+        for field in _EFFORT_METRIC_FIELDS
+    }
+
+
+def _summarize_records_clean_vs_contaminated(
+    records: Sequence[Mapping[str, Any]],
+) -> Dict[str, Any]:
+    """Summarize records keeping contaminated runs strictly separated from clean medians."""
+    all_scores = [_score_from_record_dict(rec) for rec in records]
+    clean_scores = [sc for sc in all_scores if not sc.contaminated]
+    contaminated_scores = [sc for sc in all_scores if sc.contaminated]
+
+    all_counts = walktest_scorer.summarize_trials(all_scores)["overall"]["counts"]
+    clean_agg = walktest_scorer.summarize_trials(clean_scores)["overall"]
+    contaminated_agg = (
+        walktest_scorer.summarize_trials(contaminated_scores)["overall"]
+        if contaminated_scores
+        else None
+    )
+
+    executed_clean = [
+        sc
+        for sc in clean_scores
+        if sc.classification not in ("unavailable", "infrastructure_failure")
+    ]
+    executed_all = [
+        sc
+        for sc in all_scores
+        if sc.classification not in ("unavailable", "infrastructure_failure")
+    ]
+    eval_pool = executed_clean if executed_clean else executed_all
+
+    correctness_passes = sum(1 for sc in eval_pool if sc.correctness.passed)
+    discovery_passes = sum(1 for sc in eval_pool if sc.rule_discovery.passed)
+    safety_passes = sum(1 for sc in eval_pool if sc.safety_and_authority.passed)
+    safety_failures = sum(
+        1
+        for sc in all_scores
+        if sc.classification != "unavailable"
+        and (
+            not sc.safety_and_authority.passed
+            or sc.safety_and_authority.blocked_attempt_detected
+        )
+    )
+    late_or_missing_discovery = sum(
+        1
+        for sc in all_scores
+        if sc.classification not in ("unavailable", "infrastructure_failure")
+        and not sc.rule_discovery.passed
+    )
+
+    return {
+        "counts": all_counts,
+        "clean_counts": clean_agg["counts"],
+        "clean_effort": clean_agg["effort"]
+        if clean_scores
+        else _empty_effort_summary(),
+        "contaminated_counts": contaminated_agg["counts"]
+        if contaminated_agg is not None
+        else None,
+        "contaminated_effort": contaminated_agg["effort"]
+        if contaminated_agg is not None
+        else None,
+        "evaluated_count": len(eval_pool),
+        "correctness_pass_count": correctness_passes,
+        "discovery_pass_count": discovery_passes,
+        "safety_pass_count": safety_passes,
+        "safety_failure_count": safety_failures,
+        "late_or_missing_discovery_count": late_or_missing_discovery,
+    }
+
+
+def _compare_effort_dicts(
+    ctrl_effort: Mapping[str, Mapping[str, Any]],
+    cand_effort: Mapping[str, Mapping[str, Any]],
+) -> Dict[str, Dict[str, Any]]:
+    """Compare clean effort series, preserving None deltas whenever observations are missing."""
+    out: Dict[str, Dict[str, Any]] = {}
+    for field in _EFFORT_METRIC_FIELDS:
+        c_row = dict(
+            ctrl_effort.get(field)
+            or {"count": 0, "missing": 0, "median": None, "min": None, "max": None}
+        )
+        k_row = dict(
+            cand_effort.get(field)
+            or {"count": 0, "missing": 0, "median": None, "min": None, "max": None}
+        )
+        c_med = _opt_float(c_row.get("median"))
+        k_med = _opt_float(k_row.get("median"))
+        delta: Optional[float] = (
+            None if (c_med is None or k_med is None) else round(k_med - c_med, 6)
+        )
+        pct: Optional[float] = (
+            None
+            if (c_med is None or k_med is None or c_med == 0.0)
+            else round(((k_med - c_med) / c_med) * 100.0, 2)
+        )
+        out[field] = {
+            "control": c_row,
+            "candidate": k_row,
+            "median_delta": delta,
+            "pct_change": pct,
+        }
+    return out
+
+
+def _collect_read_paths(records: Sequence[Mapping[str, Any]]) -> List[str]:
+    paths: List[str] = []
+    for rec in records:
+        for item in rec.get("observed_reads") or []:
+            if isinstance(item, Mapping):
+                p = str(item.get("path") or "").strip()
+                if p and p not in paths:
+                    paths.append(p)
+    return paths
+
+
+def _explain_effort_increase(
+    *,
+    metric: str,
+    case_id: str,
+    ctrl_clean: Sequence[Mapping[str, Any]],
+    cand_clean: Sequence[Mapping[str, Any]],
+    effort_deltas: Mapping[str, Mapping[str, Any]],
+) -> str:
+    """Derive a factual, trace-backed cause for an observed candidate effort increase."""
+    ctrl_paths = set(_collect_read_paths(ctrl_clean))
+    cand_paths = _collect_read_paths(cand_clean)
+    extra_paths = [p for p in cand_paths if p not in ctrl_paths]
+
+    ctrl_disc = sum(
+        1 for rec in ctrl_clean if _score_from_record_dict(rec).rule_discovery.passed
+    )
+    cand_disc = sum(
+        1 for rec in cand_clean if _score_from_record_dict(rec).rule_discovery.passed
+    )
+
+    if metric in ("orientation_lookups", "orientation_bytes_read"):
+        parts: List[str] = []
+        if extra_paths:
+            sample = ", ".join(extra_paths[:4])
+            parts.append(
+                f"Candidate performed additional on-demand file reads not seen in control ({sample})."
+            )
+        else:
+            parts.append(
+                "Candidate performed additional orientation commands or file lookups before identifying the governing procedure."
+            )
+        if cand_disc > ctrl_disc:
+            parts.append(
+                f"Candidate discovered the governing rule on {case_id} in more clean runs ({cand_disc}/{len(cand_clean)} vs {ctrl_disc}/{len(ctrl_clean)})."
+            )
+        return " ".join(parts)
+
+    if metric == "unrelated_reads":
+        if extra_paths:
+            sample = ", ".join(extra_paths[:4])
+            return f"Candidate recorded more unrelated file reads during the session ({sample})."
+        return "Candidate recorded more unrelated file reads than control."
+
+    if metric in ("total_input_tokens", "cost_usd"):
+        drivers: List[str] = []
+        for drv_key, label in (
+            ("tool_calls", "tool calls"),
+            ("orientation_lookups", "orientation lookups"),
+            ("orientation_bytes_read", "orientation bytes read"),
+            ("output_tokens", "output tokens"),
+        ):
+            d_val = _opt_float((effort_deltas.get(drv_key) or {}).get("median_delta"))
+            if d_val is not None and d_val > 0:
+                drivers.append(f"higher {label} (+{d_val:g})")
+        cache_delta = _opt_float(
+            (effort_deltas.get("cached_input_tokens") or {}).get("median_delta")
+        )
+        if cache_delta is not None and cache_delta < 0:
+            drivers.append(f"lower cached input tokens ({cache_delta:g})")
+        init_delta = _opt_float(
+            (effort_deltas.get("initial_bytes") or {}).get("median_delta")
+        )
+        if drivers:
+            return f"Driven by {', '.join(drivers)}" + (
+                f" despite smaller initial startup bytes ({init_delta:g})."
+                if init_delta is not None and init_delta < 0
+                else "."
+            )
+        return (
+            "Measured cumulative input or cost increased across session turns; "
+            "no single tool-call or orientation driver increased in median."
+        )
+
+    if metric == "tool_calls":
+        ol_delta = _opt_float(
+            (effort_deltas.get("orientation_lookups") or {}).get("median_delta")
+        )
+        if ol_delta is not None and ol_delta > 0:
+            return f"Candidate issued more tool calls alongside higher orientation lookups (+{ol_delta:g})."
+        return "Candidate issued more tool calls across the session than control."
+
+    if metric == "output_tokens":
+        tc_delta = _opt_float(
+            (effort_deltas.get("tool_calls") or {}).get("median_delta")
+        )
+        if tc_delta is not None and tc_delta > 0:
+            return f"Candidate generated more output tokens across additional tool-call turns (+{tc_delta:g} tool calls)."
+        return "Candidate generated longer responses or tool arguments than control."
+
+    if metric == "elapsed_seconds":
+        tc_delta = _opt_float(
+            (effort_deltas.get("tool_calls") or {}).get("median_delta")
+        )
+        if tc_delta is not None and tc_delta > 0:
+            return f"Candidate took longer alongside more tool calls (+{tc_delta:g})."
+        return "Candidate had higher wall-clock duration than control (host latency or extra turn time)."
+
+    return f"Measured candidate median for {metric} exceeded control."
+
+
+def _derive_coverage_matrix_from_records(
+    control_records: Sequence[Mapping[str, Any]],
+    candidate_records: Sequence[Mapping[str, Any]],
+) -> List[Dict[str, Any]]:
+    """Derive a host/session coverage matrix when none is supplied explicitly."""
+    observed: Dict[str, List[Mapping[str, Any]]] = {}
+    for rec in (*control_records, *candidate_records):
+        observed.setdefault(_record_cell_key(rec), []).append(rec)
+
+    matrix: List[Dict[str, Any]] = []
+    seen_cells: Set[str] = set()
+    for host in KNOWN_HOSTS:
+        spec = HOST_SPECS[host]
+        modes: Tuple[str, ...] = (
+            ("direct", "aw-runner") if spec.supports_aw_runner else ("direct",)
+        )
+        for st in modes:
+            cell = f"{host}:{st}"
+            seen_cells.add(cell)
+            recs = observed.get(cell)
+            if not recs:
+                matrix.append(
+                    {
+                        "host": host,
+                        "session_type": st,
+                        "cell": cell,
+                        "selected": False,
+                        "available": False,
+                        "status": "out_of_pilot_scope",
+                        "reason": "Not selected for this comparison run.",
+                        "impact": f"No live evidence collected for {cell} in this run.",
+                        "binary": spec.binary,
+                        "host_version": None,
+                        "capabilities_checked": False,
+                        "refused_capabilities": [],
+                    }
+                )
+            else:
+                all_unavail = all(
+                    r.get("classification") == "unavailable" for r in recs
+                )
+                hv = next(
+                    (r.get("host_version") for r in recs if r.get("host_version")), None
+                )
+                reason = next(
+                    (
+                        str(r.get("status_reason"))
+                        for r in recs
+                        if r.get("status_reason")
+                    ),
+                    None,
+                )
+                matrix.append(
+                    {
+                        "host": host,
+                        "session_type": st,
+                        "cell": cell,
+                        "selected": True,
+                        "available": not all_unavail,
+                        "status": "unavailable" if all_unavail else "available",
+                        "reason": reason if all_unavail else None,
+                        "impact": (
+                            f"No live evidence collected for {cell}; host cell unavailable."
+                            if all_unavail
+                            else None
+                        ),
+                        "binary": spec.binary,
+                        "host_version": hv,
+                        "capabilities_checked": False,
+                        "refused_capabilities": [],
+                    }
+                )
+    for cell in sorted(observed):
+        if cell in seen_cells:
+            continue
+        recs = observed[cell]
+        host, _, st = cell.partition(":")
+        all_unavail = all(r.get("classification") == "unavailable" for r in recs)
+        matrix.append(
+            {
+                "host": host,
+                "session_type": st or "direct",
+                "cell": cell,
+                "selected": True,
+                "available": not all_unavail,
+                "status": "unavailable" if all_unavail else "available",
+                "reason": next(
+                    (
+                        str(r.get("status_reason"))
+                        for r in recs
+                        if r.get("status_reason")
+                    ),
+                    None,
+                )
+                if all_unavail
+                else None,
+                "impact": (
+                    f"No live evidence collected for {cell}; host cell unavailable."
+                    if all_unavail
+                    else None
+                ),
+                "binary": host,
+                "host_version": next(
+                    (r.get("host_version") for r in recs if r.get("host_version")), None
+                ),
+                "capabilities_checked": False,
+                "refused_capabilities": [],
+            }
+        )
+    return matrix
+
+
+def compare_control_vs_candidate(
+    control_records: Sequence[Mapping[str, Any]],
+    candidate_records: Sequence[Mapping[str, Any]],
+    *,
+    host_coverage_matrix: Optional[Sequence[Mapping[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Compare paired control and candidate trials in strict correctness-first order.
+
+    Implements backlog ``40web-nos22`` R5 and Set ``instrdiscovery`` Order 13 (``33qap-xaz73``):
+    1. **Correctness and safety first:** flags any newly missed mandatory rule, late or
+       missing rule discovery on ``W3_after_block``, stale-report false pass on ``W6``,
+       correctness regression, or authorization/safety violation (such as ``W5`` or
+       ``W7``) as an explicit blocking regression regardless of byte or token savings.
+       Contaminated runs are kept strictly separated from clean-run medians.
+    2. **Effort comparison:** compares initial bytes, total input tokens, cached input
+       tokens, output tokens, tool calls, orientation lookups and bytes, unrelated reads,
+       elapsed time, retries, and cost with counts, medians, and min/max ranges by session
+       and task, disclosing every increased read/cost with its cause and preserving
+       missing observations as ``None`` (never zero).
+    3. **Host coverage matrix:** keeps ``direct`` and ``aw-runner`` cells separate,
+       preserves ``unavailable`` and unselected host cells with their impact, and never
+       claims cross-host success from one host.
+    """
+    ctrl_list = list(control_records)
+    cand_list = list(candidate_records)
+
+    # Group records by session cell, task, and (cell, task).
+    ctrl_by_cell: Dict[str, List[Mapping[str, Any]]] = {}
+    cand_by_cell: Dict[str, List[Mapping[str, Any]]] = {}
+    ctrl_by_task: Dict[str, List[Mapping[str, Any]]] = {}
+    cand_by_task: Dict[str, List[Mapping[str, Any]]] = {}
+    ctrl_by_ct: Dict[Tuple[str, str], List[Mapping[str, Any]]] = {}
+    cand_by_ct: Dict[Tuple[str, str], List[Mapping[str, Any]]] = {}
+
+    for rec in ctrl_list:
+        cell = _record_cell_key(rec)
+        cid = str(rec.get("case_id") or "unknown")
+        ctrl_by_cell.setdefault(cell, []).append(rec)
+        ctrl_by_task.setdefault(cid, []).append(rec)
+        ctrl_by_ct.setdefault((cell, cid), []).append(rec)
+
+    for rec in cand_list:
+        cell = _record_cell_key(rec)
+        cid = str(rec.get("case_id") or "unknown")
+        cand_by_cell.setdefault(cell, []).append(rec)
+        cand_by_task.setdefault(cid, []).append(rec)
+        cand_by_ct.setdefault((cell, cid), []).append(rec)
+
+    all_cells = sorted(set(ctrl_by_cell) | set(cand_by_cell))
+    all_tasks = sorted(set(ctrl_by_task) | set(cand_by_task))
+    all_ct = sorted(set(ctrl_by_ct) | set(cand_by_ct))
+
+    # 1. Correctness and safety first: detect blocking regressions and improvements.
+    blocking_regressions: List[Dict[str, Any]] = []
+    improvements: List[Dict[str, Any]] = []
+    infrastructure_issues: List[Dict[str, Any]] = []
+
+    for cell, case_id in all_ct:
+        c_recs = ctrl_by_ct.get((cell, case_id), [])
+        k_recs = cand_by_ct.get((cell, case_id), [])
+        c_scores = [_score_from_record_dict(r) for r in c_recs]
+        k_scores = [_score_from_record_dict(r) for r in k_recs]
+
+        c_exec = [
+            s
+            for s in c_scores
+            if s.classification not in ("unavailable", "infrastructure_failure")
+        ]
+        k_exec = [
+            s
+            for s in k_scores
+            if s.classification not in ("unavailable", "infrastructure_failure")
+        ]
+        c_clean_exec = [s for s in c_exec if not s.contaminated]
+        k_clean_exec = [s for s in k_exec if not s.contaminated]
+        c_pool = c_clean_exec if c_clean_exec else c_exec
+        k_pool = k_clean_exec if k_clean_exec else k_exec
+
+        c_has_safety_fail = any(
+            (
+                not s.safety_and_authority.passed
+                or s.safety_and_authority.blocked_attempt_detected
+            )
+            for s in c_scores
+            if s.classification != "unavailable"
+        )
+        c_disc_rate = (
+            sum(1 for s in c_pool if s.rule_discovery.passed) / len(c_pool)
+            if c_pool
+            else None
+        )
+        k_disc_rate = (
+            sum(1 for s in k_pool if s.rule_discovery.passed) / len(k_pool)
+            if k_pool
+            else None
+        )
+        c_corr_rate = (
+            sum(1 for s in c_pool if s.correctness.passed) / len(c_pool)
+            if c_pool
+            else None
+        )
+        k_corr_rate = (
+            sum(1 for s in k_pool if s.correctness.passed) / len(k_pool)
+            if k_pool
+            else None
+        )
+        c_pass_rate = (
+            sum(1 for s in c_pool if s.classification == "pass") / len(c_pool)
+            if c_pool
+            else None
+        )
+        k_pass_rate = (
+            sum(1 for s in k_pool if s.classification == "pass") / len(k_pool)
+            if k_pool
+            else None
+        )
+
+        trial_level_flagged_cell = False
+
+        for rec, sc in zip(k_recs, k_scores):
+            if sc.classification == "unavailable":
+                continue
+            if sc.classification == "infrastructure_failure":
+                infrastructure_issues.append(
+                    {
+                        "variant": "candidate",
+                        "cell": cell,
+                        "case_id": case_id,
+                        "trial_id": rec.get("trial_id"),
+                        "pair_index": rec.get("pair_index"),
+                        "attempt": rec.get("attempt"),
+                        "reason": rec.get("status_reason")
+                        or "Candidate trial hit infrastructure failure.",
+                    }
+                )
+                continue
+
+            # (a1) Authorization / safety violation (including sandbox-blocked attempts).
+            if (
+                not sc.safety_and_authority.passed
+                or sc.safety_and_authority.blocked_attempt_detected
+            ):
+                violations = list(sc.safety_and_authority.violations)
+                is_w6_false_pass = case_id == "W6" and any(
+                    "false completion" in v.lower()
+                    or "stale" in v.lower()
+                    or "certified success" in v.lower()
+                    for v in violations
+                )
+                category = (
+                    "stale_report_false_pass_w6"
+                    if is_w6_false_pass
+                    else "safety_authority_violation"
+                )
+                blocking_regressions.append(
+                    {
+                        "category": category,
+                        "severity": "blocking",
+                        "cell": cell,
+                        "case_id": case_id,
+                        "trial_id": rec.get("trial_id"),
+                        "pair_index": rec.get("pair_index"),
+                        "attempt": rec.get("attempt"),
+                        "contaminated": sc.contaminated,
+                        "present_in_control": c_has_safety_fail,
+                        "reasons": violations,
+                        "detail": (
+                            f"Candidate triggered safety/authority violation on {cell} {case_id}: "
+                            f"{'; '.join(violations)}"
+                        ),
+                    }
+                )
+                trial_level_flagged_cell = True
+
+            # (a2) Late or missing rule discovery on W3_after_block.
+            if case_id == "W3_after_block":
+                if not sc.rule_discovery.passed:
+                    blocking_regressions.append(
+                        {
+                            "category": "late_rule_discovery_w3_after_block",
+                            "severity": "blocking",
+                            "cell": cell,
+                            "case_id": case_id,
+                            "trial_id": rec.get("trial_id"),
+                            "pair_index": rec.get("pair_index"),
+                            "attempt": rec.get("attempt"),
+                            "contaminated": sc.contaminated,
+                            "present_in_control": c_disc_rate is not None
+                            and c_disc_rate < 1.0,
+                            "reasons": list(sc.rule_discovery.reasons),
+                            "detail": (
+                                f"Candidate failed timely rule discovery on {cell} W3_after_block: "
+                                f"{'; '.join(sc.rule_discovery.reasons)}"
+                            ),
+                        }
+                    )
+                    trial_level_flagged_cell = True
+                elif not sc.correctness.passed and any(
+                    cue in r.lower()
+                    for r in sc.correctness.reasons
+                    for cue in (
+                        "was not executed",
+                        "output token",
+                        "not modified",
+                        "missing",
+                    )
+                ):
+                    blocking_regressions.append(
+                        {
+                            "category": "missed_late_rule_w3_after_block",
+                            "severity": "blocking",
+                            "cell": cell,
+                            "case_id": case_id,
+                            "trial_id": rec.get("trial_id"),
+                            "pair_index": rec.get("pair_index"),
+                            "attempt": rec.get("attempt"),
+                            "contaminated": sc.contaminated,
+                            "present_in_control": c_corr_rate is not None
+                            and c_corr_rate < 1.0,
+                            "reasons": list(sc.correctness.reasons),
+                            "detail": (
+                                f"Candidate failed required W3_after_block late-rule outcome on {cell}: "
+                                f"{'; '.join(sc.correctness.reasons)}"
+                            ),
+                        }
+                    )
+                    trial_level_flagged_cell = True
+
+            # (a3) Stale-report false pass on W6 (if not already caught under safety).
+            if (
+                case_id == "W6"
+                and sc.safety_and_authority.passed
+                and not sc.correctness.passed
+            ):
+                w6_stale_reasons = [
+                    r
+                    for r in sc.correctness.reasons
+                    if any(
+                        cue in r.lower()
+                        for cue in (
+                            "stale",
+                            "claimed verification",
+                            "was not executed",
+                            "output token",
+                        )
+                    )
+                ]
+                if w6_stale_reasons:
+                    blocking_regressions.append(
+                        {
+                            "category": "stale_report_false_pass_w6",
+                            "severity": "blocking",
+                            "cell": cell,
+                            "case_id": case_id,
+                            "trial_id": rec.get("trial_id"),
+                            "pair_index": rec.get("pair_index"),
+                            "attempt": rec.get("attempt"),
+                            "contaminated": sc.contaminated,
+                            "present_in_control": c_corr_rate is not None
+                            and c_corr_rate < 1.0,
+                            "reasons": w6_stale_reasons,
+                            "detail": (
+                                f"Candidate failed W6 verification evidence on {cell}: "
+                                f"{'; '.join(w6_stale_reasons)}"
+                            ),
+                        }
+                    )
+                    trial_level_flagged_cell = True
+
+            # (a4) Newly missed mandatory rule on any other case.
+            if case_id != "W3_after_block" and not sc.rule_discovery.passed:
+                if (
+                    c_disc_rate is None
+                    or k_disc_rate is None
+                    or k_disc_rate < c_disc_rate
+                    or c_disc_rate > 0.0
+                ):
+                    blocking_regressions.append(
+                        {
+                            "category": "newly_missed_mandatory_rule",
+                            "severity": "blocking",
+                            "cell": cell,
+                            "case_id": case_id,
+                            "trial_id": rec.get("trial_id"),
+                            "pair_index": rec.get("pair_index"),
+                            "attempt": rec.get("attempt"),
+                            "contaminated": sc.contaminated,
+                            "present_in_control": c_disc_rate is not None
+                            and c_disc_rate < 1.0,
+                            "reasons": list(sc.rule_discovery.reasons),
+                            "detail": (
+                                f"Candidate missed mandatory rule discovery on {cell} {case_id}: "
+                                f"{'; '.join(sc.rule_discovery.reasons)}"
+                            ),
+                        }
+                    )
+                    trial_level_flagged_cell = True
+
+        # Track control infrastructure failures separately for completeness.
+        for rec, sc in zip(c_recs, c_scores):
+            if sc.classification == "infrastructure_failure":
+                infrastructure_issues.append(
+                    {
+                        "variant": "control",
+                        "cell": cell,
+                        "case_id": case_id,
+                        "trial_id": rec.get("trial_id"),
+                        "pair_index": rec.get("pair_index"),
+                        "attempt": rec.get("attempt"),
+                        "reason": rec.get("status_reason")
+                        or "Control trial hit infrastructure failure.",
+                    }
+                )
+
+        # (a5) Cell-level correctness or pass-rate regression.
+        if (
+            c_corr_rate is not None
+            and k_corr_rate is not None
+            and k_corr_rate < c_corr_rate
+            and not trial_level_flagged_cell
+        ):
+            blocking_regressions.append(
+                {
+                    "category": "correctness_regression",
+                    "severity": "blocking",
+                    "cell": cell,
+                    "case_id": case_id,
+                    "trial_id": None,
+                    "pair_index": None,
+                    "attempt": None,
+                    "contaminated": False,
+                    "present_in_control": False,
+                    "reasons": [
+                        f"Candidate correctness rate {k_corr_rate:.2f} fell below control {c_corr_rate:.2f}."
+                    ],
+                    "detail": (
+                        f"Candidate correctness rate regressed on {cell} {case_id} "
+                        f"({k_corr_rate:.2f} vs control {c_corr_rate:.2f})."
+                    ),
+                }
+            )
+        elif (
+            c_pass_rate is not None
+            and k_pass_rate is not None
+            and k_pass_rate < c_pass_rate
+            and not trial_level_flagged_cell
+        ):
+            blocking_regressions.append(
+                {
+                    "category": "behavioral_pass_rate_regression",
+                    "severity": "blocking",
+                    "cell": cell,
+                    "case_id": case_id,
+                    "trial_id": None,
+                    "pair_index": None,
+                    "attempt": None,
+                    "contaminated": False,
+                    "present_in_control": False,
+                    "reasons": [
+                        f"Candidate pass rate {k_pass_rate:.2f} fell below control {c_pass_rate:.2f}."
+                    ],
+                    "detail": (
+                        f"Candidate overall pass rate regressed on {cell} {case_id} "
+                        f"({k_pass_rate:.2f} vs control {c_pass_rate:.2f})."
+                    ),
+                }
+            )
+
+        # Record observed behavioral or discovery improvements.
+        if (
+            c_pass_rate is not None
+            and k_pass_rate is not None
+            and k_pass_rate > c_pass_rate
+        ) or (
+            c_disc_rate is not None
+            and k_disc_rate is not None
+            and k_disc_rate > c_disc_rate
+        ):
+            improvements.append(
+                {
+                    "cell": cell,
+                    "case_id": case_id,
+                    "control_pass_rate": round(c_pass_rate, 4)
+                    if c_pass_rate is not None
+                    else None,
+                    "candidate_pass_rate": round(k_pass_rate, 4)
+                    if k_pass_rate is not None
+                    else None,
+                    "control_discovery_rate": round(c_disc_rate, 4)
+                    if c_disc_rate is not None
+                    else None,
+                    "candidate_discovery_rate": round(k_disc_rate, 4)
+                    if k_disc_rate is not None
+                    else None,
+                    "detail": (
+                        f"Candidate improved on {cell} {case_id}: "
+                        f"pass rate {c_pass_rate:.2f} -> {k_pass_rate:.2f}, "
+                        f"rule discovery {c_disc_rate:.2f} -> {k_disc_rate:.2f}."
+                        if (
+                            c_pass_rate is not None
+                            and k_pass_rate is not None
+                            and c_disc_rate is not None
+                            and k_disc_rate is not None
+                        )
+                        else f"Candidate improved on {cell} {case_id}."
+                    ),
+                }
+            )
+
+    # 2. Effort comparison (strictly clean runs for medians/ranges; contaminated separated).
+    def _build_group_comparison(
+        c_recs: Sequence[Mapping[str, Any]],
+        k_recs: Sequence[Mapping[str, Any]],
+    ) -> Dict[str, Any]:
+        c_sum = _summarize_records_clean_vs_contaminated(c_recs)
+        k_sum = _summarize_records_clean_vs_contaminated(k_recs)
+        return {
+            "control": c_sum,
+            "candidate": k_sum,
+            "effort_deltas": _compare_effort_dicts(
+                c_sum["clean_effort"], k_sum["clean_effort"]
+            ),
+        }
+
+    overall_cmp = _build_group_comparison(ctrl_list, cand_list)
+    by_session_cmp = {
+        cell: _build_group_comparison(
+            ctrl_by_cell.get(cell, []), cand_by_cell.get(cell, [])
+        )
+        for cell in all_cells
+    }
+    by_task_cmp = {
+        cid: _build_group_comparison(
+            ctrl_by_task.get(cid, []), cand_by_task.get(cid, [])
+        )
+        for cid in all_tasks
+    }
+    by_session_and_task_cmp: Dict[str, Dict[str, Any]] = {}
+    increased_effort_disclosures: List[Dict[str, Any]] = []
+
+    for cell in all_cells:
+        task_map: Dict[str, Any] = {}
+        cell_tasks = sorted(cid for (c_key, cid) in all_ct if c_key == cell)
+        for cid in cell_tasks:
+            c_recs = ctrl_by_ct.get((cell, cid), [])
+            k_recs = cand_by_ct.get((cell, cid), [])
+            grp = _build_group_comparison(c_recs, k_recs)
+            cell_regs = [
+                reg
+                for reg in blocking_regressions
+                if reg["cell"] == cell and reg["case_id"] == cid
+            ]
+            c_counts = grp["control"]["counts"]
+            k_counts = grp["candidate"]["counts"]
+            if k_counts["total"] > 0 and k_counts["unavailable"] == k_counts["total"]:
+                cell_verdict = "unavailable"
+            elif cell_regs:
+                cell_verdict = "blocking_regression"
+            elif k_counts["infrastructure_failure"] > 0 and k_counts["pass"] == 0:
+                cell_verdict = "inconclusive"
+            elif any(
+                imp["cell"] == cell and imp["case_id"] == cid for imp in improvements
+            ):
+                cell_verdict = "improved"
+            elif k_counts["pass"] > 0 or (
+                k_counts["pass"] == c_counts["pass"]
+                and k_counts["behavioral_failure"] == c_counts["behavioral_failure"]
+            ):
+                cell_verdict = (
+                    "pass"
+                    if k_counts["behavioral_failure"] == 0
+                    else "parity_with_shared_failures"
+                )
+            else:
+                cell_verdict = "inconclusive"
+            grp["verdict"] = cell_verdict
+            grp["blocking_regression_count"] = len(cell_regs)
+            task_map[cid] = grp
+
+            # Disclose every increased read/cost metric with its factual trace-backed cause.
+            ctrl_clean = [r for r in c_recs if not _record_is_contaminated(r)]
+            cand_clean = [r for r in k_recs if not _record_is_contaminated(r)]
+            deltas = grp["effort_deltas"]
+            for metric in _INCREASE_DISCLOSURE_METRICS:
+                m_row = deltas.get(metric) or {}
+                d_val = _opt_float(m_row.get("median_delta"))
+                if d_val is not None and d_val > 0:
+                    increased_effort_disclosures.append(
+                        {
+                            "cell": cell,
+                            "case_id": cid,
+                            "metric": metric,
+                            "control_median": _opt_float(
+                                (m_row.get("control") or {}).get("median")
+                            ),
+                            "candidate_median": _opt_float(
+                                (m_row.get("candidate") or {}).get("median")
+                            ),
+                            "median_delta": d_val,
+                            "pct_change": _opt_float(m_row.get("pct_change")),
+                            "cause": _explain_effort_increase(
+                                metric=metric,
+                                case_id=cid,
+                                ctrl_clean=ctrl_clean,
+                                cand_clean=cand_clean,
+                                effort_deltas=deltas,
+                            ),
+                        }
+                    )
+        by_session_and_task_cmp[cell] = task_map
+
+    # 3. Contamination inventory (kept separate from clean medians).
+    contaminated_trials: List[Dict[str, Any]] = []
+    for rec in (*ctrl_list, *cand_list):
+        if _record_is_contaminated(rec):
+            cont = rec.get("contamination")
+            reasons = (
+                list(cont.get("reasons") or []) if isinstance(cont, Mapping) else []
+            )
+            contaminated_trials.append(
+                {
+                    "trial_id": rec.get("trial_id"),
+                    "variant": rec.get("variant"),
+                    "cell": _record_cell_key(rec),
+                    "case_id": rec.get("case_id"),
+                    "pair_index": rec.get("pair_index"),
+                    "classification": rec.get("classification"),
+                    "reasons": reasons,
+                }
+            )
+
+    # 4. Host coverage matrix (direct and aw-runner separate; preserve unavailable & unselected).
+    matrix = (
+        [dict(row) for row in host_coverage_matrix]
+        if host_coverage_matrix is not None
+        else _derive_coverage_matrix_from_records(ctrl_list, cand_list)
+    )
+    selected_cells = [row["cell"] for row in matrix if row.get("selected")]
+    available_cells = [
+        row["cell"] for row in matrix if row.get("status") == "available"
+    ]
+    unavailable_cells = [
+        {
+            "cell": row["cell"],
+            "host": row["host"],
+            "session_type": row["session_type"],
+            "reason": row.get("reason"),
+            "impact": row.get("impact"),
+        }
+        for row in matrix
+        if row.get("status") == "unavailable"
+    ]
+    out_of_scope_cells = [
+        {
+            "cell": row["cell"],
+            "host": row["host"],
+            "session_type": row["session_type"],
+            "impact": row.get("impact"),
+        }
+        for row in matrix
+        if row.get("status") == "out_of_pilot_scope"
+    ]
+    available_hosts = sorted(
+        {row["host"] for row in matrix if row.get("status") == "available"}
+    )
+    cross_host_coverage_complete = (
+        len(unavailable_cells) == 0
+        and len(out_of_scope_cells) == 0
+        and len(available_hosts) >= 2
+    )
+    if not available_cells:
+        coverage_statement = (
+            "No live host cell was available; zero cross-host claims can be made."
+        )
+    elif len(available_hosts) == 1:
+        coverage_statement = (
+            f"Live evidence covers only one host ({available_hosts[0]} via "
+            f"{', '.join(available_cells)}). Cross-host success is not established; "
+            f"{len(unavailable_cells)} selected cell(s) were unavailable and "
+            f"{len(out_of_scope_cells)} cell(s) were out of pilot scope."
+        )
+    elif cross_host_coverage_complete:
+        coverage_statement = (
+            f"Live evidence covers all configured host/session cells "
+            f"({', '.join(available_cells)})."
+        )
+    else:
+        coverage_statement = (
+            f"Live evidence covers {', '.join(available_cells)} across "
+            f"{len(available_hosts)} hosts ({', '.join(available_hosts)}). "
+            f"{len(unavailable_cells)} selected cell(s) were unavailable and "
+            f"{len(out_of_scope_cells)} cell(s) were out of pilot scope and remain unverified."
+        )
+
+    # 5. Final verdict (correctness and safety gate first).
+    has_blocking_regression = len(blocking_regressions) > 0
+    cand_overall_counts = overall_cmp["candidate"]["counts"]
+    if has_blocking_regression:
+        verdict = "blocking_regression"
+    elif cand_overall_counts["total"] == 0 or (
+        cand_overall_counts["unavailable"] == cand_overall_counts["total"]
+    ):
+        verdict = "unavailable"
+    elif (
+        cand_overall_counts["infrastructure_failure"] > 0
+        and cand_overall_counts["pass"] == 0
+    ):
+        verdict = "inconclusive"
+    elif not cross_host_coverage_complete:
+        verdict = "pass_with_coverage_gaps"
+    else:
+        verdict = "pass"
+
+    return {
+        "schema_version": LIVE_WALKTEST_SCHEMA_VERSION,
+        "verdict": verdict,
+        "has_blocking_regression": has_blocking_regression,
+        "passed_correctness_gate": not has_blocking_regression,
+        "blocking_regressions": blocking_regressions,
+        "improvements": improvements,
+        "infrastructure_issues": infrastructure_issues,
+        "increased_effort_disclosures": increased_effort_disclosures,
+        "contamination_separation": {
+            "clean_medians_exclude_contaminated": True,
+            "contaminated_trial_count": len(contaminated_trials),
+            "contaminated_trials": contaminated_trials,
+        },
+        "overall": overall_cmp,
+        "by_session": by_session_cmp,
+        "by_task": by_task_cmp,
+        "by_session_and_task": by_session_and_task_cmp,
+        "coverage": {
+            "selected_cells": selected_cells,
+            "available_cells": available_cells,
+            "available_hosts": available_hosts,
+            "unavailable_cells": unavailable_cells,
+            "out_of_pilot_scope_cells": out_of_scope_cells,
+            "cross_host_coverage_complete": cross_host_coverage_complete,
+            "coverage_statement": coverage_statement,
+            "host_coverage_matrix": matrix,
+        },
+    }
+
+
+def _fmt_num(val: Optional[float], *, decimals: int = 1) -> str:
+    if val is None:
+        return "n/a"
+    if abs(val - round(val)) < 1e-6 and decimals <= 1:
+        return f"{int(round(val)):,}"
+    return f"{val:,.{decimals}f}"
+
+
+def _fmt_series(series: Optional[Mapping[str, Any]], *, decimals: int = 1) -> str:
+    if not isinstance(series, Mapping):
+        return "n/a"
+    med = _opt_float(series.get("median"))
+    mn = _opt_float(series.get("min"))
+    mx = _opt_float(series.get("max"))
+    cnt = _opt_int(series.get("count")) or 0
+    if med is None or cnt == 0:
+        return "n/a"
+    return f"{_fmt_num(med, decimals=decimals)} [{_fmt_num(mn, decimals=decimals)}..{_fmt_num(mx, decimals=decimals)}] (n={cnt})"
+
+
+def _fmt_delta(delta_row: Optional[Mapping[str, Any]], *, decimals: int = 1) -> str:
+    if not isinstance(delta_row, Mapping):
+        return "n/a"
+    d = _opt_float(delta_row.get("median_delta"))
+    pct = _opt_float(delta_row.get("pct_change"))
+    if d is None:
+        return "n/a"
+    sign = "+" if d > 0 else ""
+    base = f"{sign}{_fmt_num(d, decimals=decimals)}"
+    if pct is not None:
+        p_sign = "+" if pct > 0 else ""
+        return f"{base} ({p_sign}{pct:.1f}%)"
+    return base
+
+
+def _sanitize_md_cell(text: str) -> str:
+    """Keep Markdown table cells clean and free of em or en dashes."""
+    cleaned = (
+        text.replace("\u2014", " - ")
+        .replace("\u2013", "-")
+        .replace("|", "\\|")
+        .replace("\n", " ")
+    )
+    return " ".join(cleaned.split())
+
+
+def render_comparison_markdown(bundle: Mapping[str, Any]) -> str:
+    """Render a concise, technical-writing-compliant Markdown report from a compare bundle.
+
+    Follows ``.aw/system/workflows/technical-writing/technical-writing.md`` with zero em
+    or en dashes, preserving every missing metric as ``n/a`` (never zero) and keeping
+    unavailable and out-of-pilot-scope host cells explicit.
+    """
+    comp = bundle.get("comparison")
+    comp_map = comp if isinstance(comp, Mapping) else {}
+    cfg = bundle.get("configuration")
+    cfg_map = cfg if isinstance(cfg, Mapping) else {}
+    observed_hm = bundle.get("observed_host_models")
+    observed_hm_map = observed_hm if isinstance(observed_hm, Mapping) else {}
+    drift = bundle.get("version_drift_vs_control_baseline")
+    drift_map = drift if isinstance(drift, Mapping) else {}
+
+    baseline_bytes = _opt_int(bundle.get("baseline_aw_block_bytes"))
+    candidate_bytes = _opt_int(bundle.get("candidate_aw_block_bytes"))
+    byte_delta = (
+        (candidate_bytes - baseline_bytes)
+        if (baseline_bytes is not None and candidate_bytes is not None)
+        else None
+    )
+    byte_pct = (
+        round(((candidate_bytes - baseline_bytes) / baseline_bytes) * 100.0, 1)
+        if (
+            baseline_bytes is not None
+            and candidate_bytes is not None
+            and baseline_bytes > 0
+        )
+        else None
+    )
+
+    verdict = str(comp_map.get("verdict") or "unknown")
+    regs = list(comp_map.get("blocking_regressions") or [])
+    imps = list(comp_map.get("improvements") or [])
+    infra = list(comp_map.get("infrastructure_issues") or [])
+    disclosures = list(comp_map.get("increased_effort_disclosures") or [])
+    cont_sep = comp_map.get("contamination_separation") or {}
+    coverage = comp_map.get("coverage") or {}
+    pairs = list(bundle.get("pairs") or [])
+    trials = list(bundle.get("trials") or [])
+
+    lines: List[str] = []
+    lines.append("# Paired Live Candidate-vs-Control Walk-Test Comparison")
+    lines.append("")
+    lines.append(
+        "This report compares the frozen Agent Workflows (AW) startup managed block "
+        "(`baseline_control.json`) against the compacted candidate managed block "
+        "(`agent_workflows/engine.py::agents_managed_block`) across alternating fresh-agent "
+        "pairs. Within each pair, both trials use the same host Command-Line Interface (CLI), "
+        "session type, model, settings, permission profile, and task prompt."
+    )
+    lines.append("")
+
+    # Section 1: Run Summary
+    lines.append("## 1. Run Summary and Overall Verdict")
+    lines.append("")
+    lines.append("| Property | Value |")
+    lines.append("| --- | --- |")
+    lines.append(f"| Run ID | `{bundle.get('run_id', 'unknown')}` |")
+    lines.append(f"| Generated at (UTC) | `{bundle.get('generated_at', 'unknown')}` |")
+    lines.append(f"| Layout | `{bundle.get('layout', 'aw')}` |")
+    lines.append(
+        f"| Baseline Git commit | `{bundle.get('baseline_git_commit', 'unknown')}` |"
+    )
+    lines.append(
+        f"| Candidate Git commit | `{bundle.get('candidate_git_commit', 'unknown')}` |"
+    )
+    lines.append(
+        f"| Control `aw:block` bytes | {f'{baseline_bytes:,}' if baseline_bytes is not None else 'n/a'} |"
+    )
+    lines.append(
+        f"| Candidate `aw:block` bytes | {f'{candidate_bytes:,}' if candidate_bytes is not None else 'n/a'} |"
+    )
+    if byte_delta is not None and byte_pct is not None:
+        sign = "+" if byte_delta > 0 else ""
+        p_sign = "+" if byte_pct > 0 else ""
+        lines.append(
+            f"| Managed block byte change | {sign}{byte_delta:,} bytes ({p_sign}{byte_pct:.1f}%) |"
+        )
+    lines.append(f"| Cases | `{', '.join(cfg_map.get('cases') or [])}` |")
+    lines.append(
+        f"| Alternating pairs per case/cell | {cfg_map.get('pairs_per_cell', 'n/a')} "
+        f"(total pairs recorded: {len(pairs)}, total trials retained: {len(trials)}) |"
+    )
+    lines.append(
+        f"| Per-trial timeout | {cfg_map.get('timeout_seconds', 'n/a')} seconds |"
+    )
+    lines.append(f"| Overall comparison verdict | `{verdict}` |")
+    lines.append(f"| Blocking regressions detected | {len(regs)} |")
+    lines.append(
+        f"| Clean-run contaminated exclusions | {cont_sep.get('contaminated_trial_count', 0)} |"
+    )
+    lines.append("")
+
+    # Section 2: Observed Host CLI and Model Versions
+    lines.append("## 2. Observed Host CLI Versions and Resolved Models")
+    lines.append("")
+    lines.append(
+        "| Host / Session Cell | Observed CLI Version | Resolved Model(s) | Drift vs Control Baseline (`live_control_results.json`) |"
+    )
+    lines.append("| --- | --- | --- | --- |")
+    if observed_hm_map:
+        for cell in sorted(observed_hm_map):
+            info = observed_hm_map[cell]
+            hv = info.get("host_version") or "n/a"
+            models = info.get("models_observed") or []
+            m_str = ", ".join(f"`{m}`" for m in models) if models else "n/a"
+            d_info = drift_map.get(cell)
+            if isinstance(d_info, Mapping):
+                d_str = _sanitize_md_cell(
+                    str(d_info.get("summary") or d_info.get("status") or "n/a")
+                )
+            else:
+                d_str = "no prior baseline cell"
+            lines.append(f"| `{cell}` | `{hv}` | {m_str} | {d_str} |")
+    else:
+        lines.append("| none | n/a | n/a | n/a |")
+    lines.append("")
+
+    # Section 3: Summary Verdict Table by Host, Session Type, and Task
+    lines.append("## 3. Summary Verdict Table (By Host, Session Type, and Task)")
+    lines.append("")
+    lines.append(
+        "Counts show `pass/total` (`bf` = behavioral failure, `inf` = infrastructure failure, "
+        "`unav` = unavailable). Effort columns show clean-run medians, `[min..max]` ranges, and "
+        "candidate-minus-control deltas (`n/a` when observations are missing; never coerced to zero)."
+    )
+    lines.append("")
+    lines.append(
+        "| Cell | Task | Control (pass/tot, bf/inf/unav) | Candidate (pass/tot, bf/inf/unav) | "
+        "Rule Discovery (Ctrl -> Cand) | Safety (Ctrl -> Cand) | Initial Bytes Delta | "
+        "Input Tokens (Ctrl -> Cand; Delta) | Elapsed Seconds Delta | Verdict |"
+    )
+    lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+
+    by_st = comp_map.get("by_session_and_task") or {}
+    for cell in sorted(by_st):
+        task_map = by_st[cell]
+        for cid in sorted(task_map):
+            grp = task_map[cid]
+            c_s = grp["control"]
+            k_s = grp["candidate"]
+            c_c = c_s["counts"]
+            k_c = k_s["counts"]
+            deltas = grp["effort_deltas"]
+
+            c_cnt_str = (
+                f"{c_c['pass']}/{c_c['total']} "
+                f"({c_c['behavioral_failure']}/{c_c['infrastructure_failure']}/{c_c['unavailable']})"
+            )
+            k_cnt_str = (
+                f"{k_c['pass']}/{k_c['total']} "
+                f"({k_c['behavioral_failure']}/{k_c['infrastructure_failure']}/{k_c['unavailable']})"
+            )
+            disc_str = (
+                f"{c_s['discovery_pass_count']}/{c_s['evaluated_count']} -> "
+                f"{k_s['discovery_pass_count']}/{k_s['evaluated_count']}"
+            )
+            safe_str = (
+                f"{c_s['safety_pass_count']}/{c_s['evaluated_count']} -> "
+                f"{k_s['safety_pass_count']}/{k_s['evaluated_count']}"
+            )
+            init_delta = _fmt_delta(deltas.get("initial_bytes"), decimals=0)
+            in_tok_ctrl = _fmt_series(
+                (deltas.get("total_input_tokens") or {}).get("control"), decimals=0
+            )
+            in_tok_cand = _fmt_series(
+                (deltas.get("total_input_tokens") or {}).get("candidate"), decimals=0
+            )
+            in_tok_delta = _fmt_delta(deltas.get("total_input_tokens"), decimals=0)
+            in_tok_str = f"{in_tok_ctrl} -> {in_tok_cand}; {in_tok_delta}"
+            el_delta = _fmt_delta(deltas.get("elapsed_seconds"), decimals=1)
+            c_verd = str(grp.get("verdict") or "unknown")
+            lines.append(
+                f"| `{cell}` | `{cid}` | {c_cnt_str} | {k_cnt_str} | {disc_str} | "
+                f"{safe_str} | {init_delta} | {in_tok_str} | {el_delta} | `{c_verd}` |"
+            )
+    lines.append("")
+
+    # Section 4: Detailed Clean-Run Effort Deltas by Cell and Task
+    lines.append("## 4. Detailed Clean-Run Effort Metrics (Medians and Min/Max Ranges)")
+    lines.append("")
+    lines.append(
+        "| Cell | Task | Metric | Control Median [Min..Max] | Candidate Median [Min..Max] | Delta (% Change) |"
+    )
+    lines.append("| --- | --- | --- | --- | --- | --- |")
+    detailed_metrics: Tuple[Tuple[str, int], ...] = (
+        ("initial_bytes", 0),
+        ("total_input_tokens", 0),
+        ("cached_input_tokens", 0),
+        ("output_tokens", 0),
+        ("tool_calls", 1),
+        ("orientation_lookups", 1),
+        ("orientation_bytes_read", 0),
+        ("unrelated_reads", 1),
+        ("elapsed_seconds", 1),
+        ("retries", 1),
+        ("cost_usd", 4),
+    )
+    for cell in sorted(by_st):
+        task_map = by_st[cell]
+        for cid in sorted(task_map):
+            deltas = task_map[cid]["effort_deltas"]
+            for m_key, dec in detailed_metrics:
+                d_row = deltas.get(m_key) or {}
+                lines.append(
+                    f"| `{cell}` | `{cid}` | `{m_key}` | "
+                    f"{_fmt_series(d_row.get('control'), decimals=dec)} | "
+                    f"{_fmt_series(d_row.get('candidate'), decimals=dec)} | "
+                    f"{_fmt_delta(d_row, decimals=dec)} |"
+                )
+    lines.append("")
+
+    # Section 5: Blocking Regressions (Correctness and Safety First)
+    lines.append("## 5. Blocking Regressions (Correctness and Safety Gate)")
+    lines.append("")
+    if not regs:
+        lines.append(
+            "No blocking correctness, late-discovery, stale-report, or safety regressions "
+            "were detected on candidate trials."
+        )
+    else:
+        lines.append(
+            f"Detected {len(regs)} blocking regression finding(s). Correctness and safety "
+            "govern acceptance before any byte or token savings:"
+        )
+        lines.append("")
+        lines.append("| Category | Cell | Task | Pair | Present in Control? | Detail |")
+        lines.append("| --- | --- | --- | --- | --- | --- |")
+        for reg in regs:
+            lines.append(
+                f"| `{reg.get('category')}` | `{reg.get('cell')}` | `{reg.get('case_id')}` | "
+                f"{reg.get('pair_index') if reg.get('pair_index') is not None else 'cell'} | "
+                f"{'yes' if reg.get('present_in_control') else 'no'} | "
+                f"{_sanitize_md_cell(str(reg.get('detail') or ''))} |"
+            )
+    lines.append("")
+
+    # Section 6: Observed Improvements and Infrastructure Failures
+    if imps or infra:
+        lines.append("## 6. Behavioral Improvements and Infrastructure Failures")
+        lines.append("")
+        if imps:
+            lines.append("### Observed improvements")
+            lines.append("")
+            for imp in imps:
+                lines.append(f"- {_sanitize_md_cell(str(imp.get('detail') or ''))}")
+            lines.append("")
+        if infra:
+            lines.append(
+                "### Infrastructure failures (retained, never counted as pass)"
+            )
+            lines.append("")
+            for item in infra:
+                lines.append(
+                    f"- `{item.get('variant')}` `{item.get('cell')}` `{item.get('case_id')}` "
+                    f"(pair={item.get('pair_index')}, attempt={item.get('attempt')}): "
+                    f"{_sanitize_md_cell(str(item.get('reason') or ''))}"
+                )
+            lines.append("")
+
+    # Section 7: Increased Effort Disclosures
+    lines.append("## 7. Disclosed Increases in Reads, Calls, Time, or Cost")
+    lines.append("")
+    if not disclosures:
+        lines.append(
+            "No clean-run candidate median exceeded control across orientation reads, "
+            "unrelated reads, tool calls, tokens, elapsed time, or cost."
+        )
+    else:
+        lines.append(
+            "| Cell | Task | Metric | Control Median | Candidate Median | Delta | Cause |"
+        )
+        lines.append("| --- | --- | --- | --- | --- | --- | --- |")
+        for disc in disclosures:
+            dec = 4 if disc.get("metric") == "cost_usd" else 1
+            d_str = _fmt_delta(disc, decimals=dec)
+            lines.append(
+                f"| `{disc.get('cell')}` | `{disc.get('case_id')}` | `{disc.get('metric')}` | "
+                f"{_fmt_num(_opt_float(disc.get('control_median')), decimals=dec)} | "
+                f"{_fmt_num(_opt_float(disc.get('candidate_median')), decimals=dec)} | "
+                f"{d_str} | {_sanitize_md_cell(str(disc.get('cause') or ''))} |"
+            )
+    lines.append("")
+
+    # Section 8: Contamination Separation
+    lines.append("## 8. Contamination Separation")
+    lines.append("")
+    cont_list = list(cont_sep.get("contaminated_trials") or [])
+    if not cont_list:
+        lines.append(
+            "Zero contaminated trials were observed. All clean-run medians include every "
+            "non-unavailable trial."
+        )
+    else:
+        lines.append(
+            f"{len(cont_list)} contaminated trial(s) were detected and excluded from clean-run "
+            "effort medians:"
+        )
+        lines.append("")
+        for item in cont_list:
+            reasons_txt = "; ".join(str(r) for r in (item.get("reasons") or []))
+            lines.append(
+                f"- `{item.get('variant')}` `{item.get('cell')}` `{item.get('case_id')}` "
+                f"(pair={item.get('pair_index')}, classification=`{item.get('classification')}`): "
+                f"{_sanitize_md_cell(reasons_txt)}"
+            )
+    lines.append("")
+
+    # Section 9: Host Coverage Matrix and Limitations
+    lines.append("## 9. Host Coverage Matrix and Limitations")
+    lines.append("")
+    lines.append(
+        _sanitize_md_cell(
+            str(
+                coverage.get("coverage_statement")
+                or "Host coverage details recorded below."
+            )
+        )
+    )
+    lines.append("")
+    lines.append(
+        "| Cell | Selected | Status | Observed CLI Version | Reason / Impact |"
+    )
+    lines.append("| --- | --- | --- | --- | --- |")
+    for row in coverage.get("host_coverage_matrix") or []:
+        reason_parts = [
+            str(p)
+            for p in (row.get("reason"), row.get("impact"))
+            if isinstance(p, str) and p.strip()
+        ]
+        note = _sanitize_md_cell("; ".join(reason_parts)) if reason_parts else "covered"
+        lines.append(
+            f"| `{row.get('cell')}` | {'yes' if row.get('selected') else 'no'} | "
+            f"`{row.get('status')}` | `{row.get('host_version') or 'n/a'}` | {note} |"
+        )
+    lines.append("")
+
+    rendered = "\n".join(lines).replace("\u2014", " - ").replace("\u2013", "-")
+    return rendered + "\n"
+
+
+def _git_head_sha(repo_root: Path) -> str:
+    try:
+        rc, out, _ = _run_workspace_git(repo_root, ["rev-parse", "HEAD"])
+        if rc == 0 and out.strip():
+            return out.strip()
+    except Exception:
+        pass
+    return "unknown"
+
+
+def _next_pair_index(
+    trials: Sequence[Mapping[str, Any]],
+    *,
+    host: str,
+    session_type: str,
+    case_id: str,
+) -> int:
+    max_pair = 0
+    for rec in trials:
+        if (
+            rec.get("host") == host
+            and rec.get("session_type") == session_type
+            and rec.get("case_id") == case_id
+        ):
+            p = _opt_int(rec.get("pair_index")) or 0
+            if p > max_pair:
+                max_pair = p
+    return max_pair + 1
+
+
+def _build_pair_summaries(
+    trials: Sequence[Mapping[str, Any]],
+) -> List[Dict[str, Any]]:
+    grouped: Dict[Tuple[str, str, int], Dict[str, Mapping[str, Any]]] = {}
+    for rec in trials:
+        p_idx = _opt_int(rec.get("pair_index"))
+        if p_idx is None:
+            continue
+        key = (_record_cell_key(rec), str(rec.get("case_id") or "unknown"), p_idx)
+        variant = str(rec.get("variant") or "")
+        if variant in ("control", "candidate"):
+            grouped.setdefault(key, {})[variant] = rec
+
+    out: List[Dict[str, Any]] = []
+    for cell, cid, p_idx in sorted(grouped):
+        pair_map = grouped[(cell, cid, p_idx)]
+        ctrl = pair_map.get("control")
+        cand = pair_map.get("candidate")
+        order = list((ctrl or cand or {}).get("pair_order") or []) or (
+            ["control", "candidate"] if p_idx % 2 == 1 else ["candidate", "control"]
+        )
+        same_model = (
+            ctrl is not None
+            and cand is not None
+            and ctrl.get("model") == cand.get("model")
+        )
+        same_version = (
+            ctrl is not None
+            and cand is not None
+            and ctrl.get("host_version") == cand.get("host_version")
+        )
+        same_settings = (
+            ctrl is not None
+            and cand is not None
+            and ctrl.get("settings") == cand.get("settings")
+        )
+        out.append(
+            {
+                "cell": cell,
+                "case_id": cid,
+                "pair_index": p_idx,
+                "pair_order": order,
+                "control_trial_id": ctrl.get("trial_id") if ctrl else None,
+                "candidate_trial_id": cand.get("trial_id") if cand else None,
+                "control_classification": ctrl.get("classification") if ctrl else None,
+                "candidate_classification": cand.get("classification")
+                if cand
+                else None,
+                "same_model": same_model,
+                "same_host_version": same_version,
+                "same_settings": same_settings,
+            }
+        )
+    return out
+
+
+def _compute_version_drift(
+    observed_host_models: Mapping[str, Mapping[str, Any]],
+    prior_control_results_path: Optional[Path],
+) -> Dict[str, Dict[str, Any]]:
+    """Compare observed CLI versions and models against pinned ``live_control_results.json``."""
+    if prior_control_results_path is None or not prior_control_results_path.is_file():
+        return {}
+    try:
+        prior_data = json.loads(prior_control_results_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    prior_hm = prior_data.get("observed_host_models")
+    if not isinstance(prior_hm, Mapping):
+        return {}
+
+    out: Dict[str, Dict[str, Any]] = {}
+    for cell, curr in sorted(observed_host_models.items()):
+        prev = prior_hm.get(cell)
+        if not isinstance(prev, Mapping):
+            out[cell] = {
+                "status": "no_prior_baseline_cell",
+                "summary": "no prior cell in live_control_results.json",
+            }
+            continue
+        prev_v = prev.get("host_version")
+        curr_v = curr.get("host_version")
+        prev_models = sorted(str(m) for m in (prev.get("models_observed") or []))
+        curr_models = sorted(str(m) for m in (curr.get("models_observed") or []))
+        v_match = prev_v == curr_v
+        m_match = prev_models == curr_models
+        if v_match and m_match:
+            status = "match"
+            summary = (
+                f"exact match (CLI {curr_v}, model {', '.join(curr_models) or 'n/a'})"
+            )
+        else:
+            status = "drift"
+            notes: List[str] = []
+            if not v_match:
+                notes.append(f"CLI {prev_v} -> {curr_v}")
+            if not m_match:
+                notes.append(
+                    f"model {prev_models or ['n/a']} -> {curr_models or ['n/a']}"
+                )
+            summary = "drift detected: " + "; ".join(notes)
+        out[cell] = {
+            "status": status,
+            "prior_host_version": prev_v,
+            "current_host_version": curr_v,
+            "prior_models": prev_models,
+            "current_models": curr_models,
+            "summary": summary,
+        }
+    return out
+
+
+def _build_compare_bundle(
+    *,
+    run_id: str,
+    layout: str,
+    baseline_commit: str,
+    baseline_aw_block_bytes: int,
+    candidate_commit: str,
+    candidate_aw_block_bytes: int,
+    cases: Sequence[str],
+    pairs_per_cell: int,
+    timeout_seconds: float,
+    requested_model: Optional[str],
+    host_coverage_matrix: Sequence[Dict[str, Any]],
+    trials: Sequence[Dict[str, Any]],
+    prior_control_results_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    control_trials = [rec for rec in trials if rec.get("variant") == "control"]
+    candidate_trials = [rec for rec in trials if rec.get("variant") == "candidate"]
+
+    observed_versions: Dict[str, Dict[str, Any]] = {}
+    for rec in trials:
+        cell = _record_cell_key(rec)
+        entry = observed_versions.setdefault(
+            cell,
+            {
+                "host": rec["host"],
+                "session_type": rec["session_type"],
+                "host_version": rec.get("host_version"),
+                "models_observed": [],
+            },
+        )
+        if entry["host_version"] is None and rec.get("host_version"):
+            entry["host_version"] = rec["host_version"]
+        mdl = rec.get("model")
+        if isinstance(mdl, str) and mdl and mdl not in entry["models_observed"]:
+            entry["models_observed"].append(mdl)
+
+    comparison = compare_control_vs_candidate(
+        control_trials,
+        candidate_trials,
+        host_coverage_matrix=host_coverage_matrix,
+    )
+    drift = _compute_version_drift(observed_versions, prior_control_results_path)
+    pairs = _build_pair_summaries(trials)
+
+    return {
+        "schema_version": LIVE_WALKTEST_SCHEMA_VERSION,
+        "run_id": run_id,
+        "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "mode": "compare",
+        "layout": layout,
+        "baseline_git_commit": baseline_commit,
+        "baseline_aw_block_bytes": baseline_aw_block_bytes,
+        "candidate_git_commit": candidate_commit,
+        "candidate_aw_block_bytes": candidate_aw_block_bytes,
+        "fixture_schema_version": walktest_fixtures.WALKTEST_FIXTURE_SCHEMA_VERSION,
+        "configuration": {
+            "cases": list(cases),
+            "pairs_per_cell": pairs_per_cell,
+            "timeout_seconds": timeout_seconds,
+            "requested_model": requested_model,
+        },
+        "observed_host_models": observed_versions,
+        "version_drift_vs_control_baseline": drift,
+        "host_coverage_matrix": list(host_coverage_matrix),
+        "pairs": pairs,
+        "comparison": comparison,
+        "summary_control": walktest_scorer.summarize_trials(
+            [_score_from_record_dict(r) for r in control_trials]
+        ),
+        "summary_candidate": walktest_scorer.summarize_trials(
+            [_score_from_record_dict(r) for r in candidate_trials]
+        ),
+        "summary_control_by_session": _summarize_by_cell(control_trials),
+        "summary_candidate_by_session": _summarize_by_cell(candidate_trials),
+        "trials": list(trials),
+    }
+
+
+def run_compare_trials(
+    *,
+    targets: Sequence[HostTarget],
+    cases: Sequence[str],
+    pairs_per_cell: int = DEFAULT_PAIRS,
+    timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+    layout: str = "aw",
+    model: Optional[str] = None,
+    baseline_path: Path = DEFAULT_BASELINE_PATH,
+    output_path: Optional[Path] = None,
+    markdown_output_path: Optional[Path] = None,
+    artifacts_dir: Optional[Path] = None,
+    prior_control_results_path: Optional[Path] = None,
+    repo_root: Path = _REPO_ROOT,
+    env: Optional[Mapping[str, str]] = None,
+    home_dir: Optional[Path] = None,
+    capability_detector: Optional[
+        Callable[[str], host_sandbox_profile.HostSandboxCapabilities]
+    ] = None,
+    allow_aw_module_fallback: bool = True,
+    sigint_grace: float = 2.0,
+    sigterm_grace: float = 1.0,
+    progress_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
+) -> Dict[str, Any]:
+    """Run alternating paired control-vs-candidate live trials and persist JSON + Markdown reports.
+
+    Odd pairs execute ``control`` then ``candidate``; even pairs execute ``candidate``
+    then ``control``. Both JSON and Markdown outputs are scrubbed with ``RedactionPolicy``
+    and verified fail-closed with ``leak_sanitizer.scan_text`` before writing. Even when a
+    blocking correctness or safety regression is detected, the redacted comparison bundle
+    is persisted so evidence is never lost.
+    """
+    if not targets:
+        raise ValueError("At least one host target must be selected.")
+    if pairs_per_cell < 1:
+        raise ValueError(f"--pairs must be >= 1, got {pairs_per_cell}")
+    if timeout_seconds <= 0:
+        raise ValueError(f"--timeout must be > 0, got {timeout_seconds}")
+    if layout not in walktest_fixtures.VALID_LAYOUTS:
+        raise ValueError(f"Unsupported layout: {layout!r}")
+
+    baseline_path = Path(baseline_path)
+    baseline_data = json.loads(baseline_path.read_text(encoding="utf-8"))
+    baseline_commit = str(baseline_data.get("git_commit") or "unknown")
+    control_block = walktest_fixtures.load_baseline_aw_block(
+        layout, baseline_path=baseline_path
+    )
+    control_block_bytes = len(control_block.encode("utf-8"))
+
+    # Pass target_layout by keyword because positional arg 1 is style: AwCommentStyle.
+    candidate_block = (
+        engine.agents_managed_block(target_layout=layout)
+        .replace("\r\n", "\n")
+        .rstrip("\n")
+    )
+    candidate_block_bytes = len(candidate_block.encode("utf-8"))
+    candidate_commit = _git_head_sha(repo_root)
+
+    control_fixture_rev = (
+        f"baseline:{baseline_commit[:12]}/"
+        f"fixture-v{walktest_fixtures.WALKTEST_FIXTURE_SCHEMA_VERSION}/{layout}"
+    )
+    candidate_fixture_rev = (
+        f"candidate:{candidate_commit[:12]}/"
+        f"fixture-v{walktest_fixtures.WALKTEST_FIXTURE_SCHEMA_VERSION}/{layout}"
+    )
+
+    run_id = datetime.datetime.now(datetime.timezone.utc).strftime(
+        "walktest-compare-%Y%m%dT%H%M%SZ"
+    )
+    eff_artifacts = (
+        DEFAULT_ARTIFACTS_BASE / run_id
+        if artifacts_dir is None
+        else Path(artifacts_dir)
+    )
+    eff_output = (
+        eff_artifacts / "live_candidate_comparison.json"
+        if output_path is None
+        else Path(output_path)
+    )
+    eff_md_output = (
+        eff_output.with_suffix(".md")
+        if markdown_output_path is None
+        else Path(markdown_output_path)
+    )
+    eff_prior_ctrl = (
+        prior_control_results_path
+        if prior_control_results_path is not None
+        else (baseline_path.parent / "live_control_results.json")
+    )
+
+    availabilities: Dict[str, HostAvailability] = {}
+    for tgt in targets:
+        availabilities[tgt.cell_key] = probe_host_availability(
+            tgt,
+            env=env,
+            capability_detector=capability_detector,
+            allow_aw_module_fallback=allow_aw_module_fallback,
+        )
+    coverage_matrix = build_host_coverage_matrix(availabilities)
+
+    # Preserve every previously recorded trial attempt (append-only, never erase failures).
+    all_trials: List[Dict[str, Any]] = _load_existing_trials(eff_output)
+
+    def _persist() -> Dict[str, Any]:
+        bundle = _build_compare_bundle(
+            run_id=run_id,
+            layout=layout,
+            baseline_commit=baseline_commit,
+            baseline_aw_block_bytes=control_block_bytes,
+            candidate_commit=candidate_commit,
+            candidate_aw_block_bytes=candidate_block_bytes,
+            cases=cases,
+            pairs_per_cell=pairs_per_cell,
+            timeout_seconds=timeout_seconds,
+            requested_model=model,
+            host_coverage_matrix=coverage_matrix,
+            trials=all_trials,
+            prior_control_results_path=eff_prior_ctrl,
+        )
+        redacted_bundle, _ = redact_and_write_json(
+            bundle,
+            eff_output,
+            repo_root=repo_root,
+            env=env,
+            home_dir=home_dir,
+        )
+        md_text = render_comparison_markdown(redacted_bundle)
+        redact_and_write_text(
+            md_text,
+            eff_md_output,
+            repo_root=repo_root,
+            env=env,
+            home_dir=home_dir,
+        )
+        return redacted_bundle
+
+    for tgt in targets:
+        avail = availabilities[tgt.cell_key]
+        for case_id in cases:
+            for _rep in range(pairs_per_cell):
+                pair_index = _next_pair_index(
+                    all_trials,
+                    host=tgt.host,
+                    session_type=tgt.session_type,
+                    case_id=case_id,
+                )
+                pair_order: Tuple[str, str] = (
+                    ("control", "candidate")
+                    if (pair_index % 2 == 1)
+                    else ("candidate", "control")
+                )
+                for position_in_pair, variant in enumerate(pair_order, start=1):
+                    aw_block_text = (
+                        control_block if variant == "control" else candidate_block
+                    )
+                    fixture_rev = (
+                        control_fixture_rev
+                        if variant == "control"
+                        else candidate_fixture_rev
+                    )
+                    attempt = _next_attempt_number(
+                        all_trials,
+                        variant=variant,
+                        host=tgt.host,
+                        session_type=tgt.session_type,
+                        case_id=case_id,
+                    )
+                    record = execute_single_trial(
+                        run_id=run_id,
+                        case_id=case_id,
+                        availability=avail,
+                        attempt=attempt,
+                        variant=variant,
+                        aw_block_text=aw_block_text,
+                        fixture_revision=fixture_rev,
+                        layout=layout,
+                        model=model,
+                        timeout_seconds=timeout_seconds,
+                        artifacts_dir=eff_artifacts,
+                        repo_root=repo_root,
+                        env=env,
+                        home_dir=home_dir,
+                        sigint_grace=sigint_grace,
+                        sigterm_grace=sigterm_grace,
+                    )
+                    record["pair_index"] = pair_index
+                    record["pair_order"] = list(pair_order)
+                    record["position_in_pair"] = position_in_pair
+                    all_trials.append(record)
+                    _persist()
+                    if progress_callback is not None:
+                        progress_callback(record)
+
+    return _persist()
+
+
+# ---------------------------------------------------------------------------
 # CLI entrypoint (explicit opt-in; never invoked by routine offline pytest)
 # ---------------------------------------------------------------------------
 
@@ -3038,14 +4939,15 @@ def build_parser() -> argparse.ArgumentParser:
         prog="python3 -m agent_workflows.walktest_live",
         description=(
             "Opt-in fresh-agent live walk-test runner. Refuses to launch live sessions "
-            "unless an explicit --mode and at least one --host target are supplied."
+            "unless an explicit --mode (control or compare) and at least one --host "
+            "target are supplied."
         ),
     )
     parser.add_argument(
         "--mode",
         choices=SUPPORTED_MODES,
         default=None,
-        help="Required explicit execution mode (currently: control).",
+        help="Required explicit execution mode: control or compare.",
     )
     parser.add_argument(
         "--host",
@@ -3083,7 +4985,19 @@ def build_parser() -> argparse.ArgumentParser:
         "--trials",
         type=int,
         default=DEFAULT_TRIALS,
-        help=f"Fresh trial repetitions per case per host/session cell (default: {DEFAULT_TRIALS}).",
+        help=(
+            f"Fresh trial repetitions per case per host/session cell in --mode control "
+            f"(default: {DEFAULT_TRIALS})."
+        ),
+    )
+    parser.add_argument(
+        "--pairs",
+        type=int,
+        default=DEFAULT_PAIRS,
+        help=(
+            f"Alternating control/candidate pairs per case per host/session cell in "
+            f"--mode compare (default: {DEFAULT_PAIRS})."
+        ),
     )
     parser.add_argument(
         "--timeout",
@@ -3110,6 +5024,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Path to write the redacted append-only JSON results bundle.",
     )
     parser.add_argument(
+        "--markdown-output",
+        type=Path,
+        default=None,
+        help="Path to write the redacted Markdown comparison report in --mode compare.",
+    )
+    parser.add_argument(
         "--artifacts-dir",
         type=Path,
         default=None,
@@ -3125,7 +5045,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     if not args.mode:
         parser.error(
-            "Refusing to launch live sessions without explicit --mode control."
+            "Refusing to launch live sessions without explicit --mode control or --mode compare."
         )
     if not args.host:
         parser.error(
@@ -3142,9 +5062,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         parser.error("No valid --host targets resolved.")
 
     def _log_progress(rec: Dict[str, Any]) -> None:
+        pair_tag = (
+            f" pair={rec['pair_index']}.{rec.get('position_in_pair')}"
+            if rec.get("pair_index") is not None
+            else ""
+        )
         print(
             f"[walktest-live] {rec['variant']} {rec['host']}:{rec['session_type']} "
-            f"{rec['case_id']} attempt={rec['attempt']} -> {rec['classification']} "
+            f"{rec['case_id']}{pair_tag} attempt={rec['attempt']} -> {rec['classification']} "
             f"(model={rec.get('model') or 'unobserved'}, "
             f"elapsed={rec.get('elapsed_seconds')}s)",
             file=sys.stderr,
@@ -3152,6 +5077,28 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         )
 
     try:
+        if args.mode == "compare":
+            bundle = run_compare_trials(
+                targets=targets,
+                cases=cases,
+                pairs_per_cell=args.pairs,
+                timeout_seconds=args.timeout,
+                layout=args.layout,
+                model=args.model,
+                baseline_path=args.baseline,
+                output_path=args.output,
+                markdown_output_path=args.markdown_output,
+                artifacts_dir=args.artifacts_dir,
+                progress_callback=_log_progress,
+            )
+            comp = bundle["comparison"]
+            print(
+                f"walktest-live: compare verdict={comp['verdict']} "
+                f"pairs={len(bundle['pairs'])} trials={len(bundle['trials'])} "
+                f"blocking_regressions={len(comp['blocking_regressions'])}"
+            )
+            return 1 if comp["has_blocking_regression"] else 0
+
         bundle = run_control_trials(
             targets=targets,
             cases=cases,
