@@ -1,6 +1,6 @@
 ---
 id: 83pem-tug85
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/83pem-tug85.jsonl; use `aw show 83pem-tug85`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add aw docs cleanup engine and guided setup-repo docs workflow
