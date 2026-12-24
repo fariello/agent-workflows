@@ -66,6 +66,7 @@ DEFAULT_TIMEOUT_SECONDS = 300.0
 DEFAULT_TRIALS = 3
 DEFAULT_PAIRS = 3
 EXIT_PROMPT_TRANSPORT_OK = 10
+_COMPACT_JSON_THRESHOLD_BYTES = 450_000
 
 _EFFORT_METRIC_FIELDS: Tuple[str, ...] = (
     "automatic_startup_reads",
@@ -2336,6 +2337,10 @@ def redact_and_write_json(
         redacted_dict, was_redacted = policy.redact(payload)
 
     serialized = json.dumps(redacted_dict, indent=2, sort_keys=False) + "\n"
+    if len(serialized.encode("utf-8")) > _COMPACT_JSON_THRESHOLD_BYTES:
+        serialized = (
+            json.dumps(redacted_dict, separators=(",", ":"), sort_keys=False) + "\n"
+        )
     findings = leak_sanitizer.scan_text(serialized, str(output_path), ruleset)
     if findings:
         raise LeakSanitizationError(findings)
@@ -3892,12 +3897,15 @@ def compare_control_vs_candidate(
     ) -> Dict[str, Any]:
         c_sum = _summarize_records_clean_vs_contaminated(c_recs)
         k_sum = _summarize_records_clean_vs_contaminated(k_recs)
+        effort_deltas = _compare_effort_dicts(
+            c_sum["clean_effort"], k_sum["clean_effort"]
+        )
+        c_public = {k: v for k, v in c_sum.items() if k != "clean_effort"}
+        k_public = {k: v for k, v in k_sum.items() if k != "clean_effort"}
         return {
-            "control": c_sum,
-            "candidate": k_sum,
-            "effort_deltas": _compare_effort_dicts(
-                c_sum["clean_effort"], k_sum["clean_effort"]
-            ),
+            "control": c_public,
+            "candidate": k_public,
+            "effort_deltas": effort_deltas,
         }
 
     overall_cmp = _build_group_comparison(ctrl_list, cand_list)
@@ -4507,7 +4515,7 @@ def render_comparison_markdown(bundle: Mapping[str, Any]) -> str:
     lines.append("")
 
     rendered = "\n".join(lines).replace("\u2014", " - ").replace("\u2013", "-")
-    return rendered + "\n"
+    return rendered.rstrip("\n") + "\n"
 
 
 def _git_head_sha(repo_root: Path) -> str:
@@ -4719,14 +4727,6 @@ def _build_compare_bundle(
         "host_coverage_matrix": list(host_coverage_matrix),
         "pairs": pairs,
         "comparison": comparison,
-        "summary_control": walktest_scorer.summarize_trials(
-            [_score_from_record_dict(r) for r in control_trials]
-        ),
-        "summary_candidate": walktest_scorer.summarize_trials(
-            [_score_from_record_dict(r) for r in candidate_trials]
-        ),
-        "summary_control_by_session": _summarize_by_cell(control_trials),
-        "summary_candidate_by_session": _summarize_by_cell(candidate_trials),
         "trials": list(trials),
     }
 
