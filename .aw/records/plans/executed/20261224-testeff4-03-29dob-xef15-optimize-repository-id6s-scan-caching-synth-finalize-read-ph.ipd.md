@@ -1,6 +1,6 @@
 ---
 id: 29dob-xef15
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/29dob-xef15.jsonl; use `aw show 29dob-xef15`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Optimize repository_id6s scan caching, synth_finalize read phases, and test_synth_finalize fixtures
