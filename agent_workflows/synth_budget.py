@@ -200,6 +200,8 @@ class DispatchPlan:
     minimum_dispatches: int  # M
     thorough_worst_case: Optional[int] = None
     warnings: Tuple[str, ...] = ()
+    synthesizer_count: int = 1
+    selector_dispatch: bool = False
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -221,6 +223,8 @@ class DispatchPlan:
             "effective_ceiling": self.effective_ceiling,
             "M": self.minimum_dispatches,
             "thorough_worst_case": self.thorough_worst_case,
+            "synthesizer_count": self.synthesizer_count,
+            "selector_dispatch": self.selector_dispatch,
             "warnings": list(self.warnings),
         }
 
@@ -770,7 +774,7 @@ def plan_participant_packet(
 
     - Keeps unsplit whenever the packet fits and either task_size != 'small' or
       obligation_count <= 12 (R-56).
-    - Never splits 'synthesize' or 'verify' (R-54).
+    - Never splits 'synthesize', 'select-synthesis', or 'verify' (R-54).
     """
     if (
         isinstance(obligation_count, bool)
@@ -793,7 +797,7 @@ def plan_participant_packet(
     usable = budget.usable_input_tokens
     fits = est <= usable
 
-    if stage in ("synthesize", "verify"):
+    if stage in ("synthesize", "select-synthesis", "verify"):
         return PacketEstimate(
             label=budget.label,
             stage=stage,
@@ -903,6 +907,31 @@ def validate_caps(
         ) from exc
 
 
+def _validate_synthesizer_count(
+    synthesizer_count: int,
+    participant_count: int,
+) -> int:
+    """Validate synthesizer_count fail-closed with exit 2 'invalid-cap'."""
+    if (
+        isinstance(synthesizer_count, bool)
+        or not isinstance(synthesizer_count, int)
+        or synthesizer_count < 1
+        or synthesizer_count > _synth_config.MAX_PARTICIPANTS
+    ):
+        raise SynthBudgetError(
+            "invalid-cap",
+            f"synthesizer_count must be an integer between 1 and "
+            f"{_synth_config.MAX_PARTICIPANTS}, got {synthesizer_count!r}",
+        )
+    if synthesizer_count >= 2 and synthesizer_count > participant_count:
+        raise SynthBudgetError(
+            "invalid-cap",
+            f"synthesizer_count ({synthesizer_count}) cannot exceed "
+            f"participant_count ({participant_count})",
+        )
+    return synthesizer_count
+
+
 def _compute_q_w_m(
     *,
     n: int,
@@ -914,13 +943,18 @@ def _compute_q_w_m(
     verify: bool,
     research: bool,
     has_hidden_incumbent: bool,
+    synthesizer_count: int = 1,
+    selector_dispatch: bool = False,
 ) -> Tuple[bool, int, int, int]:
     synthesis = (n >= 2) or (n == 1 and has_hidden_incumbent)
     gen_units = sum(unit_counts)
     split_quality = sum(2 if is_split else 0 for is_split in split_flags)
     split_min = sum(1 if is_split else 0 for is_split in split_flags)
     cand_refine = (n * refine_cap * 2) if n >= 2 else 0
-    synth_q = 1 if synthesis else 0
+    if synthesis and synthesizer_count >= 2:
+        synth_q = synthesizer_count + (1 if selector_dispatch else 0)
+    else:
+        synth_q = 1 if synthesis else 0
     synth_ref_q = 2 * synth_refine_cap
     synth_ref_m = 1 if synth_refine_cap > 0 else 0
     verify_q = 1 if verify else 0
@@ -954,6 +988,8 @@ def compute_dispatch_plan(
     has_hidden_incumbent: bool = False,
     unit_counts: Optional[Sequence[int]] = None,
     split_flags: Optional[Sequence[bool]] = None,
+    synthesizer_count: int = 1,
+    selector_dispatch: bool = False,
 ) -> DispatchPlan:
     """Compute exact Q, W, effective_ceiling, and M, enforcing R-38 and R-38a."""
     if (
@@ -978,6 +1014,13 @@ def compute_dispatch_plan(
     if kind not in ("spec", "research"):
         raise SynthBudgetError(
             "invalid-cap", f"kind must be 'spec' or 'research', got {kind!r}"
+        )
+
+    eff_syn_count = _validate_synthesizer_count(synthesizer_count, participant_count)
+    if not isinstance(selector_dispatch, bool):
+        raise SynthBudgetError(
+            "invalid-cap",
+            f"selector_dispatch must be a boolean, got {type(selector_dispatch).__name__}",
         )
 
     validate_caps(
@@ -1022,6 +1065,8 @@ def compute_dispatch_plan(
         verify=eff_verify,
         research=is_research,
         has_hidden_incumbent=has_hidden_incumbent,
+        synthesizer_count=eff_syn_count,
+        selector_dispatch=selector_dispatch,
     )
     effective_ceiling = min(w, max_dispatches)
 
@@ -1052,9 +1097,13 @@ def compute_dispatch_plan(
             verify=bool(thorough_defaults["verify"]),
             research=is_research,
             has_hidden_incumbent=has_hidden_incumbent,
+            synthesizer_count=eff_syn_count,
+            selector_dispatch=selector_dispatch,
         )
         if w >= thorough_w:
             warnings.append("quick-as-costly")
+
+    eff_selector = selector_dispatch if (synthesis and eff_syn_count >= 2) else False
 
     return DispatchPlan(
         mode=mode,
@@ -1076,6 +1125,8 @@ def compute_dispatch_plan(
         minimum_dispatches=m,
         thorough_worst_case=thorough_w,
         warnings=tuple(warnings),
+        synthesizer_count=eff_syn_count,
+        selector_dispatch=eff_selector,
     )
 
 
@@ -1088,10 +1139,13 @@ def max_records_for_run(
     participant_count: int,
     *,
     has_hidden_incumbent: bool = False,
+    synthesizer_count: int = 1,
 ) -> int:
     """Compute the R-93 / Section 6.9 upper bound on records a run can create.
 
-    - N >= 2: 6 * N + 7
+    - N >= 2, K <= 1: 6 * N + 7
+    - N >= 2, K >= 2: 6 * N + 7 + 3 * K + 3 (K alternative syntheses, selector assessment,
+      and up to two synthesis redos under R-44)
     - N == 1 without incumbent: 3
     - N == 1 with incumbent: 10 (worst-case including regenerations)
     Never subtracts reused candidates: reused copies receive fresh id6s and NNs (R-25b).
@@ -1110,8 +1164,12 @@ def max_records_for_run(
             f"participant_count must be between {_synth_config.MIN_PARTICIPANTS} and "
             f"{_synth_config.MAX_PARTICIPANTS}, got {participant_count!r}",
         )
+    eff_syn_count = _validate_synthesizer_count(synthesizer_count, participant_count)
     if participant_count >= 2:
-        return 6 * participant_count + 7
+        base = 6 * participant_count + 7
+        if eff_syn_count >= 2:
+            return base + 3 * eff_syn_count + 3
+        return base
     return 10 if has_hidden_incumbent else 3
 
 
@@ -1153,6 +1211,7 @@ def check_nn_capacity(
     repo_root: Optional[Path] = None,
     has_hidden_incumbent: bool = False,
     reused_candidates: int = 0,
+    synthesizer_count: int = 1,
 ) -> NNPlan:
     """Enforce the two-digit Set order (NN <= 99) bound (R-93, AC-51).
 
@@ -1160,7 +1219,9 @@ def check_nn_capacity(
     reused outputs into fresh records with new id6s and NNs (1-for-1 replacement).
     """
     max_records = max_records_for_run(
-        participant_count, has_hidden_incumbent=has_hidden_incumbent
+        participant_count,
+        has_hidden_incumbent=has_hidden_incumbent,
+        synthesizer_count=synthesizer_count,
     )
     existing = (
         highest_existing_nn
@@ -1422,6 +1483,16 @@ def build_synth_plan(
         unit_counts.append(pkt.planned_units)
         split_flags.append(pkt.should_split)
 
+    syn_count = (
+        len(resolved_config.synthesizers)
+        if len(resolved_config.synthesizers) >= 2
+        else 1
+    )
+    selector_dispatch = (
+        len(resolved_config.synthesizers) >= 2
+        and resolved_config.roles.select is not None
+    )
+
     dispatches = compute_dispatch_plan(
         participant_count=len(resolved_config.participants),
         mode=resolved_config.mode,
@@ -1435,6 +1506,8 @@ def build_synth_plan(
         has_hidden_incumbent=resolved_config.has_hidden_incumbent,
         unit_counts=unit_counts,
         split_flags=split_flags,
+        synthesizer_count=syn_count,
+        selector_dispatch=selector_dispatch,
     )
 
     nn_plan = check_nn_capacity(
@@ -1444,6 +1517,7 @@ def build_synth_plan(
         repo_root=repo_root,
         has_hidden_incumbent=resolved_config.has_hidden_incumbent,
         reused_candidates=reused_candidates,
+        synthesizer_count=syn_count,
     )
 
     fn_check = check_derived_filenames(
@@ -1492,8 +1566,17 @@ def format_plan_preview(plan: SynthExecutionPlan) -> str:
         f"  Mode        {cfg.mode} (assurance: {cfg.mode})  gates {cfg.gates}",
         f"  Providers   {', '.join(cfg.providers)}",
         f"  Diversity   model-diversity: {cfg.model_diversity}",
-        "  Roster:",
     ]
+    if len(cfg.synthesizers) >= 2:
+        selector_display = (
+            f"{cfg.roles.select} (blind selector)"
+            if cfg.roles.select is not None
+            else "human (aw synth decide)"
+        )
+        lines.append(
+            f"  Synthesizers {', '.join(cfg.synthesizers)}  selector {selector_display}"
+        )
+    lines.append("  Roster:")
     for p in cfg.participants:
         cap = p.capability
         b = plan.budgets[p.label]

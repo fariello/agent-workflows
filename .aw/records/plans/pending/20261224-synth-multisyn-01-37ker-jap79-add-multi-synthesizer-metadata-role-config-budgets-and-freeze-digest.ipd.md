@@ -18,12 +18,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Metadata role, config resolution, budget planning, and freeze digest
 
-- [ ] E-01 Register `alternative-synthesis` in `agent_workflows/artifact_meta.py::_SYNTH_RUN_ROLE_VALUES` so tracked research records produced by alternative synthesizers validate cleanly under `agent_workflows/artifact_meta.py::validate_event` and remain distinct from `candidate` and `imported-candidate` records (preventing `--from-run --reuse generate|refine` from ever reusing a synthesis as a candidate under `37jip-mej96` `R-44`).
+- [x] E-01 Register `alternative-synthesis` in `agent_workflows/artifact_meta.py::_SYNTH_RUN_ROLE_VALUES` so tracked research records produced by alternative synthesizers validate cleanly under `agent_workflows/artifact_meta.py::validate_event` and remain distinct from `candidate` and `imported-candidate` records (preventing `--from-run --reuse generate|refine` from ever reusing a synthesis as a candidate under `37jip-mej96` `R-44`).
   - Depends on: none
   - Expected outcome: `agent_workflows/artifact_meta.py::validate_event` accepts `run_role: "alternative-synthesis"` on `research` records while still rejecting unknown `run_role` strings, leaving `candidate` and `imported-candidate` filtering intact (verified for reuse in `E-04` / `V-04`).
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Replace the `deferred-feature` refusal in `agent_workflows/synth_config.py::resolve_synth_config` with multi-synthesizer configuration and role resolution:
+- [x] E-02 Replace the `deferred-feature` refusal in `agent_workflows/synth_config.py::resolve_synth_config` with multi-synthesizer configuration and role resolution:
   1. Add `"select"` to `agent_workflows/synth_config.py::STAGE_ROLES` so `--role select=<label>` and roster `roles.select` validate through `agent_workflows/synth_config.py::validate_stage_role_name` and `agent_workflows/synth_config.py::parse_role_overrides`; define `ALLOWED_SELECTION_MODES: Tuple[str, ...] = ("auto", "human")`; and add `"synthesizers"` and `"selection_mode"` to `agent_workflows/synth_config.py::ALLOWED_FROZEN_CONFIG_KEYS`.
   2. Add `parse_synthesizers(synthesizers)` (returning `()` when `synthesizers is None`; accepting a comma-separated string or sequence of strings; exiting 2 `invalid-synthesizers` on empty non-`None` input, invalid participant labels against `PARTICIPANT_LABEL_RE`, duplicates, or fewer than 2 labels, pointing single-label callers to `--role synthesize=<label>`). In `resolve_synth_config`, enforce multi-synthesizer validation in this exact fail-closed order so every refusal code is reachable:
      (a) `parse_synthesizers` syntax, count `>= 2`, and uniqueness (`invalid-synthesizers`);
@@ -36,25 +36,25 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Round-trip `synthesizers`, `selection_mode`, and `roles.select` cleanly in `agent_workflows/synth_config.py::export_frozen_config` (omitting `synthesizers`, `selection_mode`, and `roles.select` when `resolved.synthesizers` is empty so single-synthesizer exports remain backward-compatible) and `agent_workflows/synth_config.py::load_frozen_config` (validating `synthesizers`, `selection_mode`, and rejecting frozen configs that set both `synthesizers` and `roles.synthesize`).
   - Depends on: none
   - Expected outcome: `resolve_synth_config` resolves multi-synthesizer runs and selector roles deterministically across CLI flags, saved rosters, and `--config` exports, enforces all five reachable fail-closed error codes (`invalid-synthesizers`, `conflicting-synthesizer-flags`, `synthesizers-requires-multiple-sources`, `invalid-selection-mode`, `conflicting-selection-flags`), preserves single-synthesizer resolution unchanged, and round-trips frozen configs through `export_frozen_config` and `load_frozen_config`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Update multi-synthesizer dispatch arithmetic, two-digit Set order (`NN`) capacity, unsplit selector packet handling, and plan preview formatting in `agent_workflows/synth_budget.py`:
+- [x] E-03 Update multi-synthesizer dispatch arithmetic, two-digit Set order (`NN`) capacity, unsplit selector packet handling, and plan preview formatting in `agent_workflows/synth_budget.py`:
   1. Extend `agent_workflows/synth_budget.py::_compute_q_w_m`, `compute_dispatch_plan`, and `DispatchPlan` (including `DispatchPlan.to_dict`) with `synthesizer_count: int = 1` and `selector_dispatch: bool = False`. Validate `synthesizer_count` fail-closed (`invalid-cap` for bool, `< 1`, `> MAX_PARTICIPANTS`, or `> participant_count` when `synthesizer_count >= 2`). When `synthesis` is true and `synthesizer_count >= 2`, count `synth_q = synthesizer_count + (1 if selector_dispatch else 0)` and `synth_m = synth_q`; when `synthesizer_count <= 1`, preserve existing `Q`, `W`, and `M` formulas unchanged. Propagate `synthesizer_count` and `selector_dispatch` into the `quick-as-costly` thorough baseline `_compute_q_w_m` call inside `compute_dispatch_plan`.
   2. Extend `agent_workflows/synth_budget.py::max_records_for_run` and `check_nn_capacity` with `synthesizer_count: int = 1` (validating `synthesizer_count` fail-closed with `invalid-cap`). When `participant_count >= 2` and `synthesizer_count >= 2`, compute `6 * participant_count + 7 + 3 * synthesizer_count + 3` (accounting for `K` alternative syntheses, selector assessment, and up to two synthesis redos under `R-44`); when `synthesizer_count <= 1`, preserve `6 * participant_count + 7` (or `10` / `3` for `N == 1`). Also add `"select-synthesis"` alongside `"synthesize"` and `"verify"` in `agent_workflows/synth_budget.py::plan_participant_packet` so blind selector packets are never split (`37jip-mej96` `R-54`).
   3. Pass `synthesizer_count` (and `selector_dispatch` for `compute_dispatch_plan`) from `agent_workflows/synth_budget.py::build_synth_plan` into both `compute_dispatch_plan` and `check_nn_capacity` (reading `resolved_config.synthesizers` and `resolved_config.roles.select`), and render the resolved synthesizer labels and selector mode (`<label> (blind selector)` or `human (aw synth decide)`) in `agent_workflows/synth_budget.py::format_plan_preview` when `len(cfg.synthesizers) >= 2`.
   - Depends on: E-02
   - Expected outcome: `compute_dispatch_plan`, `check_nn_capacity`, `plan_participant_packet`, `build_synth_plan`, and `format_plan_preview` compute accurate `Q`/`W`/`M` (including `quick-as-costly` comparison) and `NN` bounds for `K >= 2` synthesizers, keep `select-synthesis` unsplit, refuse invalid `synthesizer_count` (`invalid-cap`), ceilings below `M` (`ceiling-below-minimum`), and Set capacities above `NN 99` (`nn-exhausted`), and leave single-synthesizer numbers unchanged.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Update `agent_workflows/synth_freeze.py::_canonicalize_config_for_digest` so multi-synthesizer runs bind `synthesizers` (ordered list), `selection_mode`, and `roles.select` into the canonical config and request digests whenever `synthesizers` is non-empty (leaving single-synthesizer digests byte-identical to prior runs and preserving `export_frozen_config` -> `--config` digest identity under `37jip-mej96` `AC-59`), and verify `agent_workflows/synth_freeze.py::_copy_reused_candidates` excludes `run_role == "alternative-synthesis"` records during `--from-run --reuse generate|refine`.
+- [x] E-04 Update `agent_workflows/synth_freeze.py::_canonicalize_config_for_digest` so multi-synthesizer runs bind `synthesizers` (ordered list), `selection_mode`, and `roles.select` into the canonical config and request digests whenever `synthesizers` is non-empty (leaving single-synthesizer digests byte-identical to prior runs and preserving `export_frozen_config` -> `--config` digest identity under `37jip-mej96` `AC-59`), and verify `agent_workflows/synth_freeze.py::_copy_reused_candidates` excludes `run_role == "alternative-synthesis"` records during `--from-run --reuse generate|refine`.
   - Depends on: E-01, E-02
   - Expected outcome: Changing `--synthesizers` (including order), `--selection-mode`, or `--role select` produces a distinct `compute_config_digest` / `request_digest` (enforcing `request-id-conflict` and `config-changed`), replaying a frozen multi-synthesizer export via `--config` produces the exact same digest, single-synthesizer digests remain byte-identical, and `--from-run --reuse generate|refine` never copies `alternative-synthesis` records as candidates.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Add and update behavioral unit tests in `tests/test_synth_metastore_amendment.py`, `tests/test_synth_config.py`, `tests/test_synth_budget_and_planning.py`, `tests/test_synth_freeze_and_reuse.py`, and update the superseded release-1 `deferred-feature` assertion in `tests/test_synth_cli_and_protocol.py` (where `aw synth spec --with opus=... --synthesizers opus,sol` has only one participant and no hidden incumbent, so it now fails closed with `synthesizers-requires-multiple-sources`) so the repository merge gate stays green.
+- [x] E-05 Add and update behavioral unit tests in `tests/test_synth_metastore_amendment.py`, `tests/test_synth_config.py`, `tests/test_synth_budget_and_planning.py`, `tests/test_synth_freeze_and_reuse.py`, and update the superseded release-1 `deferred-feature` assertion in `tests/test_synth_cli_and_protocol.py` (where `aw synth spec --with opus=... --synthesizers opus,sol` has only one participant and no hidden incumbent, so it now fails closed with `synthesizers-requires-multiple-sources`) so the repository merge gate stays green.
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: All targeted test files and bare `python3 -m pytest` pass with zero failures and zero mypy errors across the modified modules.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -129,30 +129,30 @@ No open questions. Every error code, role resolution precedence rule, dispatch f
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction) name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: pasted `python3 -m pytest -o addopts="" tests/test_synth_metastore_amendment.py` output confirming `artifact_meta.validate_event` accepts `run_role: "alternative-synthesis"` on `research` records while still rejecting invalid `run_role` values.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Actual `python3 -m pytest -o addopts="" tests/test_synth_metastore_amendment.py` output (exit 0, `--randomly-seed=382209074`): `collected 33 items`, `tests/test_synth_metastore_amendment.py ................................ [ 96%] . [100%]`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `33 passed in 1.00s`.
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: pasted `python3 -m pytest -o addopts="" tests/test_synth_config.py` output confirming `resolve_synth_config` accepts `--synthesizers a,b`, resolves `roles.select` across `auto` (explicit `--role select`, roster `roles.select`, non-synthesizer default, all-synthesizer human fallback) and `human` / `--gates each`, supersedes saved roster `roles.synthesize` cleanly while refusing `invalid-synthesizers` (empty, single label, duplicate, invalid label, unknown/post-`--only` label), `conflicting-synthesizer-flags`, `synthesizers-requires-multiple-sources`, `invalid-selection-mode`, and `conflicting-selection-flags` with exit 2, and round-trips `synthesizers`, `selection_mode`, and `roles.select` through `export_frozen_config`, `load_frozen_config`, and `resolve_synth_config(..., config_file=...)` with CLI override precedence.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Actual `python3 -m pytest -o addopts="" tests/test_synth_config.py` output (exit 0, `--randomly-seed=1340462045`): `collected 23 items`, `tests/test_synth_config.py ....................... [100%]`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `23 passed in 0.50s`.
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: pasted `python3 -m pytest -o addopts="" tests/test_synth_budget_and_planning.py` output confirming `compute_dispatch_plan` computes `Q`, `W`, `M`, and `quick-as-costly` baseline with `K` syntheses plus optional selector dispatch (and unchanged single-synthesizer arithmetic), refuses invalid `synthesizer_count` with `invalid-cap`, `check_nn_capacity` and `build_synth_plan` enforce `6*N + 7 + 3*K + 3` for `K >= 2`, `plan_participant_packet` keeps `select-synthesis` unsplit, and `format_plan_preview` renders the synthesizer list and selector assignment.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Actual `python3 -m pytest -o addopts="" tests/test_synth_budget_and_planning.py` output (exit 0, `--randomly-seed=3943880205`): `collected 8 items`, `tests/test_synth_budget_and_planning.py ........ [100%]`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `8 passed in 0.35s`.
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: pasted `python3 -m pytest -o addopts="" tests/test_synth_freeze_and_reuse.py` output confirming `compute_config_digest` changes when `synthesizers` (including order), `selection_mode`, or `roles.select` changes, matches identically across `export_frozen_config` -> `load_frozen_config` -> `resolve_synth_config` (`AC-59`), stays byte-identical for single-synthesizer configs, and `_copy_reused_candidates` excludes `run_role == "alternative-synthesis"` records under `--from-run --reuse generate|refine`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Actual `python3 -m pytest -o addopts="" tests/test_synth_freeze_and_reuse.py` output (exit 0, `--randomly-seed=1394559021`): `collected 8 items`, `tests/test_synth_freeze_and_reuse.py ........ [100%]`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `8 passed in 3.87s`.
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: pasted output from `python3 -m pytest -o addopts="" tests/test_synth_cli_and_protocol.py`, `python3 -m mypy agent_workflows/artifact_meta.py agent_workflows/synth_config.py agent_workflows/synth_budget.py agent_workflows/synth_freeze.py`, and bare `python3 -m pytest` (including the `N passed` summary line).
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Actual `python3 -m pytest -o addopts="" tests/test_synth_cli_and_protocol.py` output (exit 0, `--randomly-seed=3635614881`): `collected 8 items`, `tests/test_synth_cli_and_protocol.py ........ [100%]`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `8 passed in 3.12s`. Actual `python3 -m mypy agent_workflows/artifact_meta.py agent_workflows/synth_config.py agent_workflows/synth_budget.py agent_workflows/synth_freeze.py` output (exit 0): `Success: no issues found in 4 source files`. Actual bare `python3 -m pytest` output (exit 0): `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `3881 passed, 1 skipped, 7 warnings in 26.44s`.
+  - Result: pass
 
 ## Approval and execution gate
 

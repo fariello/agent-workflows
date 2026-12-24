@@ -578,3 +578,243 @@ def test_cap_bounds_budget_bounds_and_companion_excluded_from_nn_scan(
         "# inside companion\n", encoding="utf-8"
     )
     assert sb.find_highest_existing_nn(repo, "myset") == 10
+
+
+# --------------------------------------------------------------------------------------------------
+# Multi-synthesizer dispatch arithmetic, NN bounds, unsplit select-synthesis, and preview (37ker-jap79)
+# --------------------------------------------------------------------------------------------------
+
+
+def test_multi_synthesizer_dispatch_arithmetic_nn_bounds_packet_and_preview(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 1. Dispatch arithmetic for K=2 with and without selector dispatch (N=3 thorough spec)
+    # Single-synth baseline: Q=29, W=87, M=6
+    d_auto = sb.compute_dispatch_plan(
+        participant_count=3,
+        mode="thorough",
+        kind="spec",
+        refine_cap=3,
+        synth_refine_cap=3,
+        max_dispatches=40,
+        retry_budget=2,
+        verify=True,
+        synthesizer_count=2,
+        selector_dispatch=True,
+    )
+    assert (
+        d_auto.quality_dispatches,
+        d_auto.worst_case_dispatches,
+        d_auto.effective_ceiling,
+        d_auto.minimum_dispatches,
+    ) == (31, 93, 40, 8)
+    assert d_auto.synthesizer_count == 2
+    assert d_auto.selector_dispatch is True
+    assert d_auto.to_dict()["synthesizer_count"] == 2
+    assert d_auto.to_dict()["selector_dispatch"] is True
+
+    d_human = sb.compute_dispatch_plan(
+        participant_count=3,
+        mode="thorough",
+        kind="spec",
+        refine_cap=3,
+        synth_refine_cap=3,
+        max_dispatches=40,
+        retry_budget=2,
+        verify=True,
+        synthesizer_count=2,
+        selector_dispatch=False,
+    )
+    assert (
+        d_human.quality_dispatches,
+        d_human.worst_case_dispatches,
+        d_human.effective_ceiling,
+        d_human.minimum_dispatches,
+    ) == (30, 90, 40, 7)
+    assert d_human.synthesizer_count == 2
+    assert d_human.selector_dispatch is False
+
+    # quick-as-costly propagates synthesizer_count & selector_dispatch into thorough baseline (93)
+    d_quick_under = sb.compute_dispatch_plan(
+        participant_count=3,
+        mode="quick",
+        kind="spec",
+        refine_cap=3,
+        synth_refine_cap=3,
+        max_dispatches=100,
+        retry_budget=2,
+        verify=False,
+        synthesizer_count=2,
+        selector_dispatch=True,
+    )
+    assert d_quick_under.worst_case_dispatches == 90  # Q=30 * 3
+    assert d_quick_under.thorough_worst_case == 93  # Q_thorough=31 * 3
+    assert "quick-as-costly" not in d_quick_under.warnings
+
+    d_quick_costly = sb.compute_dispatch_plan(
+        participant_count=3,
+        mode="quick",
+        kind="spec",
+        refine_cap=3,
+        synth_refine_cap=4,
+        max_dispatches=100,
+        retry_budget=2,
+        verify=False,
+        synthesizer_count=2,
+        selector_dispatch=True,
+    )
+    assert d_quick_costly.worst_case_dispatches == 96
+    assert d_quick_costly.thorough_worst_case == 93
+    assert "quick-as-costly" in d_quick_costly.warnings
+
+    # Ceiling below multi-synth M=8 refused with ceiling-below-minimum
+    with pytest.raises(sb.SynthBudgetError) as exc_ceil:
+        sb.compute_dispatch_plan(
+            participant_count=3,
+            mode="thorough",
+            kind="spec",
+            refine_cap=3,
+            synth_refine_cap=3,
+            max_dispatches=7,
+            retry_budget=2,
+            verify=True,
+            synthesizer_count=2,
+            selector_dispatch=True,
+        )
+    assert exc_ceil.value.exit_code == 2
+    assert exc_ceil.value.code == "ceiling-below-minimum"
+
+    # Invalid synthesizer_count refused fail-closed with invalid-cap
+    for bad_k in (True, False, 0, -1, 13, 4):
+        with pytest.raises(sb.SynthBudgetError) as exc_k:
+            sb.compute_dispatch_plan(
+                participant_count=3,
+                mode="thorough",
+                kind="spec",
+                refine_cap=3,
+                synth_refine_cap=3,
+                max_dispatches=40,
+                retry_budget=2,
+                verify=True,
+                synthesizer_count=bad_k,  # type: ignore[arg-type]
+            )
+        assert exc_k.value.exit_code == 2
+        assert exc_k.value.code == "invalid-cap"
+
+        with pytest.raises(sb.SynthBudgetError) as exc_nn_k:
+            sb.max_records_for_run(3, synthesizer_count=bad_k)  # type: ignore[arg-type]
+        assert exc_nn_k.value.exit_code == 2
+        assert exc_nn_k.value.code == "invalid-cap"
+
+    # 2. NN capacity formula: 6*N + 7 + 3*K + 3 for K >= 2
+    assert sb.max_records_for_run(3, synthesizer_count=1) == 25
+    assert sb.max_records_for_run(3, synthesizer_count=2) == 34  # 18 + 7 + 6 + 3
+    assert sb.max_records_for_run(3, synthesizer_count=3) == 37  # 18 + 7 + 9 + 3
+
+    # Existing NN=70: K=1 fits (95 <= 99), K=2 exceeds 99 (70 + 34 = 104 > 99 -> nn-exhausted)
+    nn_ok = sb.check_nn_capacity(
+        3, set_id="bigset", highest_existing_nn=70, synthesizer_count=1
+    )
+    assert nn_ok.end_nn == 95
+    with pytest.raises(sb.SynthBudgetError) as exc_nn:
+        sb.check_nn_capacity(
+            3, set_id="bigset", highest_existing_nn=70, synthesizer_count=2
+        )
+    assert exc_nn.value.exit_code == 2
+    assert exc_nn.value.code == "nn-exhausted"
+
+    # 3. select-synthesis packet is never split (R-54)
+    small_budget = sb.ParticipantBudget(
+        label="gem",
+        max_input_tokens=32000,
+        max_output_tokens=8000,
+        reserve_fraction=0.5,
+        task_size="small",
+        sources={
+            "max_input_tokens": "fallback",
+            "max_output_tokens": "fallback",
+            "reserve_fraction": "builtin",
+            "task_size": "flag",
+        },
+    )
+    pkt_sel = sb.plan_participant_packet(
+        small_budget,
+        stage="select-synthesis",
+        prompt_bytes=120000,
+        obligation_count=25,
+    )
+    assert pkt_sel.fits is False
+    assert pkt_sel.should_split is False
+    assert pkt_sel.planned_units == 1
+
+    # 4. build_synth_plan & format_plan_preview for auto selector and human mode
+    cfg_dir = tmp_path / "xdg-cfg-multi"
+    monkeypatch.setenv("AW_CONFIG_DIR", str(cfg_dir))
+    profiles_path = _write_trio_profiles(cfg_dir / "runner-profiles.json")
+    repo = tmp_path / "repo-multi"
+    (repo / ".aw" / "records" / "research").mkdir(parents=True, exist_ok=True)
+    (repo / ".aw" / "records" / "specs" / "draft").mkdir(parents=True, exist_ok=True)
+
+    resolved_auto = sc.resolve_synth_config(
+        repo_root=repo,
+        with_participants=[
+            "opus=opus-high:opus55high",
+            "gem=agy-gem:gemini38flashhigh",
+            "sol=sol-med:gpt61solmedium",
+        ],
+        synthesizers="opus,sol",
+        prefs_path=cfg_dir / "synth-preferences.json",
+        profiles_path=profiles_path,
+        oc_catalog_probe=lambda: ("anthropic/claude-opus-5.5", "openai/gpt-6.1-sol"),
+        agy_catalog_probe=lambda: ("gemini-3.8-flash-high",),
+        host_capability_checker=_ok_ro_checker,
+    )
+    plan_auto = sb.build_synth_plan(
+        resolved_auto,
+        set_id="multiset",
+        slug="multi-synth",
+        date_str="20261224",
+        repo_root=repo,
+        opencode_limits_probe=lambda _m: sb.DiscoveredLimits(None, None, "fallback"),
+    )
+    assert plan_auto.dispatches.quality_dispatches == 31
+    assert plan_auto.dispatches.worst_case_dispatches == 93
+    assert plan_auto.dispatches.minimum_dispatches == 8
+    assert plan_auto.dispatches.synthesizer_count == 2
+    assert plan_auto.dispatches.selector_dispatch is True
+    assert plan_auto.nn_plan.max_records == 34
+    preview_auto = sb.format_plan_preview(plan_auto)
+    assert "Synthesizers opus, sol" in preview_auto
+    assert "gem (blind selector)" in preview_auto
+
+    resolved_human = sc.resolve_synth_config(
+        repo_root=repo,
+        with_participants=[
+            "opus=opus-high:opus55high",
+            "gem=agy-gem:gemini38flashhigh",
+            "sol=sol-med:gpt61solmedium",
+        ],
+        synthesizers="opus,sol",
+        selection_mode="human",
+        prefs_path=cfg_dir / "synth-preferences.json",
+        profiles_path=profiles_path,
+        oc_catalog_probe=lambda: ("anthropic/claude-opus-5.5", "openai/gpt-6.1-sol"),
+        agy_catalog_probe=lambda: ("gemini-3.8-flash-high",),
+        host_capability_checker=_ok_ro_checker,
+    )
+    plan_human = sb.build_synth_plan(
+        resolved_human,
+        set_id="multiset",
+        slug="multi-synth",
+        date_str="20261224",
+        repo_root=repo,
+        opencode_limits_probe=lambda _m: sb.DiscoveredLimits(None, None, "fallback"),
+    )
+    assert plan_human.dispatches.quality_dispatches == 30
+    assert plan_human.dispatches.worst_case_dispatches == 90
+    assert plan_human.dispatches.minimum_dispatches == 7
+    assert plan_human.dispatches.selector_dispatch is False
+    assert plan_human.nn_plan.max_records == 34
+    preview_human = sb.format_plan_preview(plan_human)
+    assert "Synthesizers opus, sol" in preview_human
+    assert "human (aw synth decide)" in preview_human

@@ -437,7 +437,7 @@ def test_agent_protocol_outcomes_fields_json_progress_and_empty_reads(
     assert js_obj["outcome"] == "preview"
     assert js_obj["applied"] is False
 
-    # Refusal: --synthesizers -> deferred-feature (R-45, AC-64)
+    # Refusal: --synthesizers with a single participant and no incumbent -> synthesizers-requires-multiple-sources
     rc_syn, out_syn, _ = _run_aw(
         [
             "synth",
@@ -455,7 +455,7 @@ def test_agent_protocol_outcomes_fields_json_progress_and_empty_reads(
     rec_syn = _parse_single_agent_line(out_syn)
     assert rec_syn["kind"] == "error"
     assert rec_syn["outcome"] == "cannot-run"
-    assert rec_syn["code"] == "deferred-feature"
+    assert rec_syn["code"] == "synthesizers-requires-multiple-sources"
     assert rec_syn["complete"] is False
 
     # Capped run + --progress jsonl emits valid item JSONL on stderr and single result on stdout

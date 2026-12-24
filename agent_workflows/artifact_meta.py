@@ -154,6 +154,7 @@ _SYNTH_RUN_ROLE_VALUES: FrozenSet[str] = frozenset(
         "brief",
         "candidate",
         "imported-candidate",
+        "alternative-synthesis",
         "assessment",
         "reconciliation",
         "final",

@@ -75,8 +75,15 @@ ALLOWED_MODE_KEYS: frozenset[str] = frozenset(
 ALLOWED_MODES: Tuple[str, ...] = ("quick", "thorough")
 ALLOWED_GATES: Tuple[str, ...] = ("exceptions", "each")
 ALLOWED_REVIEW_MODES: Tuple[str, ...] = ("self", "cross")
+ALLOWED_SELECTION_MODES: Tuple[str, ...] = ("auto", "human")
 ALLOWED_TASK_SIZES: Tuple[str, ...] = ("small", "normal", "large")
-STAGE_ROLES: Tuple[str, ...] = ("synthesize", "verify", "refine", "synth-refine")
+STAGE_ROLES: Tuple[str, ...] = (
+    "synthesize",
+    "select",
+    "verify",
+    "refine",
+    "synth-refine",
+)
 
 SUPPORTED_RUNNERS: frozenset[str] = frozenset(("oc", "agy"))
 RUNNER_TO_HOST: Mapping[str, str] = MappingProxyType(
@@ -123,6 +130,8 @@ ALLOWED_FROZEN_CONFIG_KEYS: frozenset[str] = frozenset(
         "roles",
         "allow_uncataloged",
         "roster_name",
+        "synthesizers",
+        "selection_mode",
     )
 )
 
@@ -427,6 +436,7 @@ class ResolvedStageRoles:
     refine_reviewers: Mapping[str, str]
     explicit_refine_role: Optional[str] = None
     sources: Mapping[str, str] = field(default_factory=dict)
+    select: Optional[str] = None
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -437,6 +447,7 @@ class ResolvedStageRoles:
     def to_dict(self) -> Dict[str, Any]:
         return {
             "synthesize": self.synthesize,
+            "select": self.select,
             "synth-refine": self.synth_refine,
             "verify": self.verify,
             "refine_reviewers": dict(self.refine_reviewers),
@@ -473,6 +484,8 @@ class ResolvedSynthConfig:
     from_frozen_config: bool = False
     has_hidden_incumbent: bool = False
     warnings: Tuple[str, ...] = ()
+    synthesizers: Tuple[str, ...] = ()
+    selection_mode: str = "auto"
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -500,6 +513,8 @@ class ResolvedSynthConfig:
             "model_diversity": self.model_diversity,
             "providers": list(self.providers),
             "allow_uncataloged": list(self.allow_uncataloged),
+            "synthesizers": list(self.synthesizers),
+            "selection_mode": self.selection_mode,
             "participants": [p.to_dict() for p in self.participants],
             "roles": self.roles.to_dict(),
             "value_sources": dict(self.value_sources),
@@ -1718,6 +1733,88 @@ def parse_only_labels(only: Optional[str | Sequence[str]]) -> Optional[List[str]
     return deduped
 
 
+def parse_synthesizers(
+    synthesizers: Optional[str | Sequence[str]],
+) -> Tuple[str, ...]:
+    """Parse '--synthesizers <label>,<label>[,...]' into an ordered tuple of unique labels.
+
+    Returns () when synthesizers is None. Refuses empty non-None input, invalid participant
+    labels, duplicates, or fewer than 2 labels with exit 2 'invalid-synthesizers'.
+    """
+    if synthesizers is None:
+        return ()
+    raw_items: List[str] = []
+    if isinstance(synthesizers, str):
+        if not synthesizers.strip():
+            raise SynthConfigError(
+                "invalid-synthesizers",
+                "--synthesizers must specify at least 2 distinct participant labels",
+            )
+        for part in synthesizers.split(","):
+            tok = part.strip()
+            if not tok:
+                raise SynthConfigError(
+                    "invalid-synthesizers",
+                    f"--synthesizers {synthesizers!r} contains an empty participant label",
+                )
+            raw_items.append(tok)
+    elif isinstance(synthesizers, Sequence) and not isinstance(
+        synthesizers, (bytes, bytearray)
+    ):
+        for chunk in synthesizers:
+            if not isinstance(chunk, str) or not chunk.strip():
+                raise SynthConfigError(
+                    "invalid-synthesizers",
+                    f"--synthesizers contains invalid participant entry {chunk!r}",
+                )
+            for part in chunk.split(","):
+                tok = part.strip()
+                if not tok:
+                    raise SynthConfigError(
+                        "invalid-synthesizers",
+                        f"--synthesizers contains an empty participant label in {chunk!r}",
+                    )
+                raw_items.append(tok)
+    else:
+        raise SynthConfigError(
+            "invalid-synthesizers",
+            f"--synthesizers must be a comma-separated string or list of labels, "
+            f"got {type(synthesizers).__name__}",
+        )
+
+    if not raw_items:
+        raise SynthConfigError(
+            "invalid-synthesizers",
+            "--synthesizers must specify at least 2 distinct participant labels",
+        )
+
+    labels: List[str] = []
+    seen: set[str] = set()
+    for item in raw_items:
+        if not PARTICIPANT_LABEL_RE.match(item):
+            raise SynthConfigError(
+                "invalid-synthesizers",
+                f"--synthesizers contains invalid participant label {item!r} "
+                "(must match [a-z][a-z0-9]{0,11})",
+            )
+        if item in seen:
+            raise SynthConfigError(
+                "invalid-synthesizers",
+                f"--synthesizers contains duplicate participant label {item!r}",
+            )
+        seen.add(item)
+        labels.append(item)
+
+    if len(labels) < 2:
+        raise SynthConfigError(
+            "invalid-synthesizers",
+            f"--synthesizers requires at least 2 distinct participant labels "
+            f"(got {len(labels)}: {labels}); for a single synthesizer, use "
+            f"'--role synthesize={labels[0]}' (or '--role synthesize=<label>') instead",
+        )
+    return tuple(labels)
+
+
 # ==================================================================================================
 # Stage role resolution (Section 5.3)
 # ==================================================================================================
@@ -1733,11 +1830,17 @@ def resolve_stage_roles(
     explicit_roles: Mapping[str, str],
     review_flag_explicit: bool = False,
     has_hidden_incumbent: bool = False,
+    synthesizers: Sequence[str] = (),
+    selection_mode: str = "auto",
+    gates: str = "exceptions",
 ) -> ResolvedStageRoles:
-    """Resolve synthesize, synth-refine, verify, and refine roles per 37jip-mej96 Section 5.3."""
+    """Resolve synthesize, select, synth-refine, verify, and refine roles per 37jip-mej96 Section 5.3."""
     labels = [p.label for p in participants]
     label_set = set(labels)
     n = len(labels)
+    syn_tuple = tuple(synthesizers)
+    syn_set = set(syn_tuple)
+    multi_synth = len(syn_tuple) >= 2
 
     # Explicit --role flags MUST name labels present in the active (post---only) subset.
     for role_name, target in explicit_roles.items():
@@ -1754,7 +1857,9 @@ def resolve_stage_roles(
 
     # synthesize
     synthesize: Optional[str] = None
-    if sources_count >= 2:
+    if multi_synth:
+        sources["roles.synthesize"] = "builtin"
+    elif sources_count >= 2:
         if "synthesize" in explicit_roles:
             synthesize = explicit_roles["synthesize"]
             sources["roles.synthesize"] = "flag"
@@ -1767,6 +1872,24 @@ def resolve_stage_roles(
     else:
         sources["roles.synthesize"] = "builtin"
 
+    # select (multi-synthesizer mode only)
+    select_role: Optional[str] = None
+    if multi_synth:
+        if selection_mode == "human" or gates == "each":
+            select_role = None
+            sources["roles.select"] = "builtin"
+        elif "select" in explicit_roles:
+            select_role = explicit_roles["select"]
+            sources["roles.select"] = "flag"
+        elif roster_roles.get("select") in label_set:
+            select_role = roster_roles["select"]
+            sources["roles.select"] = roster_role_source
+        else:
+            select_role = next((lbl for lbl in labels if lbl not in syn_set), None)
+            sources["roles.select"] = "builtin"
+    else:
+        sources["roles.select"] = "builtin"
+
     # synth-refine
     if "synth-refine" in explicit_roles:
         synth_refine = explicit_roles["synth-refine"]
@@ -1775,7 +1898,10 @@ def resolve_stage_roles(
         synth_refine = roster_roles["synth-refine"]
         sources["roles.synth-refine"] = roster_role_source
     else:
-        if synthesize is not None and n >= 2:
+        if multi_synth:
+            other = next((lbl for lbl in labels if lbl not in syn_set), labels[0])
+            synth_refine = other
+        elif synthesize is not None and n >= 2:
             other = next((lbl for lbl in labels if lbl != synthesize), labels[0])
             synth_refine = other
         else:
@@ -1837,6 +1963,7 @@ def resolve_stage_roles(
         refine_reviewers=refine_reviewers,
         explicit_refine_role=explicit_refine,
         sources=sources,
+        select=select_role,
     )
 
 
@@ -1874,6 +2001,8 @@ def export_frozen_config(
     roles_out: Dict[str, str] = {}
     if resolved.roles.synthesize is not None:
         roles_out["synthesize"] = resolved.roles.synthesize
+    if resolved.synthesizers and resolved.roles.select is not None:
+        roles_out["select"] = resolved.roles.select
     roles_out["synth-refine"] = resolved.roles.synth_refine
     if resolved.roles.verify is not None:
         roles_out["verify"] = resolved.roles.verify
@@ -1897,6 +2026,9 @@ def export_frozen_config(
         "roles": roles_out,
         "allow_uncataloged": list(resolved.allow_uncataloged),
     }
+    if resolved.synthesizers:
+        doc["synthesizers"] = list(resolved.synthesizers)
+        doc["selection_mode"] = resolved.selection_mode
     if resolved.roster_name is not None:
         doc["roster_name"] = resolved.roster_name
     return doc
@@ -2015,6 +2147,38 @@ def load_frozen_config(
         out["allow_uncataloged"] = tuple(validate_participant_label(x) for x in raw_au)
     if "roster_name" in raw and raw["roster_name"] is not None:
         out["roster_name"] = validate_roster_name(raw["roster_name"])
+    if "synthesizers" in raw and raw["synthesizers"] is not None:
+        raw_syn = raw["synthesizers"]
+        if not isinstance(raw_syn, list):
+            raise SynthConfigError(
+                "invalid-synthesizers",
+                "frozen config synthesizers must be a list of participant labels",
+            )
+        parsed_syn = parse_synthesizers(raw_syn)
+        if "synthesize" in roster.roles:
+            raise SynthConfigError(
+                "conflicting-synthesizer-flags",
+                "frozen config cannot set both 'synthesizers' and 'roles.synthesize'",
+            )
+        if len(roster.participants) >= 2:
+            roster_labels = {p.label for p in roster.participants}
+            unknown_syn = [lbl for lbl in parsed_syn if lbl not in roster_labels]
+            if unknown_syn:
+                raise SynthConfigError(
+                    "invalid-synthesizers",
+                    f"frozen config synthesizers names unknown participant(s) {unknown_syn} "
+                    f"(participants: {[p.label for p in roster.participants]})",
+                )
+        out["synthesizers"] = parsed_syn
+    if "selection_mode" in raw and raw["selection_mode"] is not None:
+        val_sm = raw["selection_mode"]
+        if not isinstance(val_sm, str) or val_sm not in ALLOWED_SELECTION_MODES:
+            raise SynthConfigError(
+                "invalid-selection-mode",
+                f"frozen config selection_mode must be one of {list(ALLOWED_SELECTION_MODES)}, "
+                f"got {val_sm!r}",
+            )
+        out["selection_mode"] = val_sm
     return out
 
 
@@ -2043,6 +2207,7 @@ def resolve_synth_config(
     review: Optional[str] = None,
     allow_uncataloged: Optional[Sequence[str]] = None,
     synthesizers: Optional[str | Sequence[str]] = None,
+    selection_mode: Optional[str] = None,
     config_file: Optional[Path] = None,
     has_hidden_incumbent: bool = False,
     apply: bool = False,
@@ -2058,17 +2223,6 @@ def resolve_synth_config(
     subprocess_runner: Optional[Callable[..., Any]] = None,
 ) -> ResolvedSynthConfig:
     """Resolve synth configuration across all layers, profiles, capabilities, and policy ceilings."""
-    # R-45: --synthesizers is deferred outside release 1.
-    if synthesizers is not None and (
-        (isinstance(synthesizers, str) and synthesizers.strip())
-        or (not isinstance(synthesizers, str) and len(list(synthesizers)) > 0)
-    ):
-        raise SynthConfigError(
-            "deferred-feature",
-            "Multi-synthesizer selection (--synthesizers) is deferred outside release 1 "
-            "(37jip-mej96 R-45).",
-        )
-
     if kind not in ("spec", "research"):
         raise SynthConfigError(
             "invalid-config", f"kind must be 'spec' or 'research', got {kind!r}"
@@ -2101,6 +2255,15 @@ def resolve_synth_config(
             "invalid-config",
             f"--review must be one of {list(ALLOWED_REVIEW_MODES)}, got {review!r}",
         )
+    if selection_mode is not None and (
+        not isinstance(selection_mode, str)
+        or selection_mode not in ALLOWED_SELECTION_MODES
+    ):
+        raise SynthConfigError(
+            "invalid-selection-mode",
+            f"--selection-mode must be one of {list(ALLOWED_SELECTION_MODES)}, "
+            f"got {selection_mode!r}",
+        )
     if commit is not None:
         _check_bool("--commit", commit)
     if allow_reduced is not None:
@@ -2118,6 +2281,8 @@ def resolve_synth_config(
     if retry_budget is not None:
         _check_int_range("--retry-budget", retry_budget, RETRY_BUDGET_BOUNDS)
 
+    # Multi-synthesizer step (a): syntax, count >= 2, uniqueness
+    flag_synthesizers = parse_synthesizers(synthesizers)
     explicit_roles = parse_role_overrides(roles)
     only_labels = parse_only_labels(only)
 
@@ -2333,6 +2498,62 @@ def resolve_synth_config(
     )
     resolved_verify = bool(mode_defaults["verify"])
 
+    # Resolve multi-synthesizer settings (flag > config > builtin)
+    if flag_synthesizers:
+        resolved_synthesizers: Tuple[str, ...] = flag_synthesizers
+        value_sources["synthesizers"] = "flag"
+    elif frozen is not None and frozen.get("synthesizers"):
+        resolved_synthesizers = tuple(frozen["synthesizers"])
+        value_sources["synthesizers"] = "config"
+    else:
+        resolved_synthesizers = ()
+        value_sources["synthesizers"] = "builtin"
+
+    resolved_selection_mode: str = pick_setting(
+        "selection_mode",
+        selection_mode,
+        frozen_key="selection_mode",
+        builtin_val="auto",
+    )
+
+    # Multi-synthesizer validation in strict fail-closed order (b) -> (c) -> (d) -> (e):
+    # (b) active synthesizers vs explicit --role synthesize=<label>
+    if resolved_synthesizers and "synthesize" in explicit_roles:
+        raise SynthConfigError(
+            "conflicting-synthesizer-flags",
+            "cannot combine --synthesizers with explicit '--role synthesize=<label>'; "
+            "use either --synthesizers for multiple alternative syntheses or "
+            "'--role synthesize=<label>' for a single synthesizer",
+        )
+    # (c) resolved selection_mode == "human" vs explicit --role select=<label>
+    if resolved_selection_mode == "human" and "select" in explicit_roles:
+        raise SynthConfigError(
+            "conflicting-selection-flags",
+            "cannot combine '--selection-mode human' with explicit '--role select=<label>'; "
+            "human selection pauses for 'aw synth decide' instead of dispatching a selector",
+        )
+    # (d) at least 2 synthesis sources (N >= 2 or N == 1 with hidden incumbent)
+    sources_count = n_participants + (1 if has_hidden_incumbent else 0)
+    if resolved_synthesizers and sources_count < 2:
+        raise SynthConfigError(
+            "synthesizers-requires-multiple-sources",
+            "--synthesizers requires at least 2 synthesis sources "
+            f"(got {n_participants} participant(s) and "
+            f"{'a' if has_hidden_incumbent else 'no'} hidden incumbent)",
+        )
+    # (e) every synthesizer label present in the active post---only roster
+    if resolved_synthesizers:
+        active_label_set = {p.label for p in active_participants}
+        unknown_syn = [
+            lbl for lbl in resolved_synthesizers if lbl not in active_label_set
+        ]
+        if unknown_syn:
+            raise SynthConfigError(
+                "invalid-synthesizers",
+                f"--synthesizers names participant(s) not in the active roster: "
+                f"{unknown_syn} (active roster: {[p.label for p in active_participants]})",
+            )
+
     # allow_uncataloged merge (flag overrides/extends frozen config)
     au_set: List[str] = []
     if frozen is not None and "allow_uncataloged" in frozen:
@@ -2356,6 +2577,9 @@ def resolve_synth_config(
         explicit_roles=explicit_roles,
         review_flag_explicit=(review is not None),
         has_hidden_incumbent=has_hidden_incumbent,
+        synthesizers=resolved_synthesizers,
+        selection_mode=resolved_selection_mode,
+        gates=resolved_gates,
     )
     value_sources.update(resolved_roles.sources)
 
@@ -2462,6 +2686,8 @@ def resolve_synth_config(
         from_frozen_config=(frozen is not None),
         has_hidden_incumbent=has_hidden_incumbent,
         warnings=tuple(warnings),
+        synthesizers=resolved_synthesizers,
+        selection_mode=resolved_selection_mode,
     )
 
 

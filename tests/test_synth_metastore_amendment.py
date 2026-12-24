@@ -283,6 +283,7 @@ def test_synth_fields_and_lineage_round_trip_through_cache_rebuild(
         ("research", {"run_kind": "plan"}, "invalid run_kind"),
         ("research", {"run_kind": 1}, "invalid run_kind"),
         ("research", {"run_role": "draft"}, "invalid run_role"),
+        ("research", {"run_role": "multi-synthesis"}, "invalid run_role"),
         ("research", {"identity_class": "verified"}, "invalid identity_class"),
         ("research", {"isolation": "sandboxed"}, "invalid isolation"),
         ("research", {"assurance": "deep"}, "invalid assurance"),
@@ -322,6 +323,7 @@ def test_synth_field_validation_accepts_every_allowed_enum_and_valid_formats() -
         "brief",
         "candidate",
         "imported-candidate",
+        "alternative-synthesis",
         "assessment",
         "reconciliation",
         "final",
@@ -373,6 +375,44 @@ def test_synth_field_validation_accepts_every_allowed_enum_and_valid_formats() -
         ),
         artifact_type="research",
     )
+
+
+def test_alternative_synthesis_run_role_round_trips_through_cache_rebuild(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _init_migrated_repo(tmp_path, monkeypatch)
+    ctx = meta_cli.meta_context(repo)
+
+    alt_id = "61vuk-nar28"
+    _create_record(
+        repo,
+        alt_id,
+        "research",
+        {
+            "set": "awsyn",
+            "order": 5,
+            "status": "active",
+            "research_kind": "source-draft",
+            "title": "Alternative synthesis from opus",
+            "run_kind": "spec",
+            "run_role": "alternative-synthesis",
+            "participant": "opus",
+            "revision": 0,
+            "identity_class": "confirmed",
+            "isolation": "enforced",
+            "assurance": "thorough",
+        },
+        f"research/20261222-awsyn-05-{alt_id}-alt-synth.opencode.opus55high.source-draft.md",
+    )
+
+    db_path = ctx.state_root / "index.db"
+    if db_path.exists():
+        db_path.unlink()
+
+    st = meta.read(alt_id, project_context=ctx)
+    assert st.fields["run_role"] == "alternative-synthesis"
+    assert st.fields["participant"] == "opus"
+    assert st.fields["run_role"] not in ("candidate", "imported-candidate")
 
 
 # --------------------------------------------------------------------------------------

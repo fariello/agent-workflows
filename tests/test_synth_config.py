@@ -948,30 +948,460 @@ def test_with_missing_token_refused_without_deriving() -> None:
     assert exc_info.value.code == "token-unknown"
 
 
-def test_synthesizers_flag_refused_as_deferred_feature_r45(
+def test_parse_synthesizers_and_multi_synthesizer_resolution(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     cfg_dir = tmp_path / "xdg-cfg"
     monkeypatch.setenv("AW_CONFIG_DIR", str(cfg_dir))
     profiles_path = _write_profiles(cfg_dir / "runner-profiles.json")
+    prefs_path = cfg_dir / "synth-preferences.json"
     repo = _make_repo(tmp_path)
 
-    with pytest.raises(sc.SynthConfigError) as exc_info:
+    # parse_synthesizers happy paths
+    assert sc.parse_synthesizers(None) == ()
+    assert sc.parse_synthesizers("opus,sol") == ("opus", "sol")
+    assert sc.parse_synthesizers(" sol , opus ") == ("sol", "opus")
+    assert sc.parse_synthesizers(["opus", "sol"]) == ("opus", "sol")
+    assert sc.parse_synthesizers(["opus,gem", "sol"]) == ("opus", "gem", "sol")
+
+    # parse_synthesizers refusals -> exit 2 invalid-synthesizers
+    for bad_syn in (
+        "",
+        "   ",
+        [],
+        [""],
+        "opus,,sol",
+        "opus,opus",
+        "BAD!,sol",
+        "1bad,sol",
+    ):
+        with pytest.raises(sc.SynthConfigError) as exc_bad:
+            sc.parse_synthesizers(bad_syn)
+        assert exc_bad.value.exit_code == 2
+        assert exc_bad.value.code == "invalid-synthesizers"
+
+    # Single label points caller to --role synthesize=<label>
+    with pytest.raises(sc.SynthConfigError) as exc_one:
+        sc.parse_synthesizers("opus")
+    assert exc_one.value.exit_code == 2
+    assert exc_one.value.code == "invalid-synthesizers"
+    assert "--role synthesize=" in exc_one.value.message
+
+    trio = [
+        "opus=opus-high:opus55high",
+        "gem=agy-gem:gemini38flashhigh",
+        "sol=sol-med:gpt61solmedium",
+    ]
+
+    # 1. Auto selection mode defaults select and synth-refine to first non-synthesizer ('gem')
+    res_auto = sc.resolve_synth_config(
+        repo_root=repo,
+        with_participants=trio,
+        synthesizers="opus,sol",
+        prefs_path=prefs_path,
+        profiles_path=profiles_path,
+        oc_catalog_probe=_default_oc_catalog,
+        agy_catalog_probe=_default_agy_catalog,
+        host_capability_checker=_ok_ro_checker,
+    )
+    assert res_auto.synthesizers == ("opus", "sol")
+    assert res_auto.selection_mode == "auto"
+    assert res_auto.value_sources["synthesizers"] == "flag"
+    assert res_auto.value_sources["selection_mode"] == "builtin"
+    assert res_auto.roles.synthesize is None
+    assert res_auto.roles.select == "gem"
+    assert res_auto.value_sources["roles.select"] == "builtin"
+    assert res_auto.roles.synth_refine == "gem"
+    assert res_auto.roles.verify == "gem"
+    as_dict = res_auto.to_dict()
+    assert as_dict["synthesizers"] == ["opus", "sol"]
+    assert as_dict["selection_mode"] == "auto"
+    assert as_dict["roles"]["select"] == "gem"
+
+    # 2. Explicit --role select=<label> overrides default selector (even if in synthesizers)
+    res_exp_sel = sc.resolve_synth_config(
+        repo_root=repo,
+        with_participants=trio,
+        synthesizers="opus,sol",
+        roles=["select=opus"],
+        prefs_path=prefs_path,
+        profiles_path=profiles_path,
+        oc_catalog_probe=_default_oc_catalog,
+        agy_catalog_probe=_default_agy_catalog,
+        host_capability_checker=_ok_ro_checker,
+    )
+    assert res_exp_sel.roles.select == "opus"
+    assert res_exp_sel.value_sources["roles.select"] == "flag"
+
+    # 3. All active participants in synthesizers (2-participant roster) -> select=None human fallback
+    res_all_syn = sc.resolve_synth_config(
+        repo_root=repo,
+        with_participants=[
+            "opus=opus-high:opus55high",
+            "sol=sol-med:gpt61solmedium",
+        ],
+        synthesizers="opus,sol",
+        prefs_path=prefs_path,
+        profiles_path=profiles_path,
+        oc_catalog_probe=_default_oc_catalog,
+        host_capability_checker=_ok_ro_checker,
+    )
+    assert res_all_syn.synthesizers == ("opus", "sol")
+    assert res_all_syn.selection_mode == "auto"
+    assert res_all_syn.roles.synthesize is None
+    assert res_all_syn.roles.select is None
+    assert res_all_syn.roles.synth_refine == "opus"
+
+    # 4. --selection-mode human and --gates each leave roles.select=None
+    res_human = sc.resolve_synth_config(
+        repo_root=repo,
+        with_participants=trio,
+        synthesizers="opus,sol",
+        selection_mode="human",
+        prefs_path=prefs_path,
+        profiles_path=profiles_path,
+        oc_catalog_probe=_default_oc_catalog,
+        agy_catalog_probe=_default_agy_catalog,
+        host_capability_checker=_ok_ro_checker,
+    )
+    assert res_human.selection_mode == "human"
+    assert res_human.value_sources["selection_mode"] == "flag"
+    assert res_human.roles.select is None
+
+    res_each = sc.resolve_synth_config(
+        repo_root=repo,
+        with_participants=trio,
+        synthesizers="opus,sol",
+        gates="each",
+        prefs_path=prefs_path,
+        profiles_path=profiles_path,
+        oc_catalog_probe=_default_oc_catalog,
+        agy_catalog_probe=_default_agy_catalog,
+        host_capability_checker=_ok_ro_checker,
+    )
+    assert res_each.selection_mode == "auto"
+    assert res_each.roles.select is None
+
+    # 5. Saved preferences roster roles.synthesize is superseded cleanly; roster roles.select applies
+    sc.config_roster_set(
+        "trio-roles",
+        trio,
+        roles={"synthesize": "opus", "select": "sol"},
+        set_default=True,
+        prefs_path=prefs_path,
+        profiles_path=profiles_path,
+        repo_root=repo,
+        oc_catalog_probe=_default_oc_catalog,
+        agy_catalog_probe=_default_agy_catalog,
+        host_capability_checker=_ok_ro_checker,
+        apply=True,
+    )
+    res_from_roster = sc.resolve_synth_config(
+        repo_root=repo,
+        roster="trio-roles",
+        synthesizers="opus,gem",
+        prefs_path=prefs_path,
+        profiles_path=profiles_path,
+        oc_catalog_probe=_default_oc_catalog,
+        agy_catalog_probe=_default_agy_catalog,
+        host_capability_checker=_ok_ro_checker,
+    )
+    assert res_from_roster.roles.synthesize is None
+    assert res_from_roster.roles.select == "sol"
+    assert res_from_roster.value_sources["roles.select"] == "roster:trio-roles"
+
+    # CLI --selection-mode human or --gates each ignores saved roster roles.select
+    res_roster_human = sc.resolve_synth_config(
+        repo_root=repo,
+        roster="trio-roles",
+        synthesizers="opus,gem",
+        selection_mode="human",
+        prefs_path=prefs_path,
+        profiles_path=profiles_path,
+        oc_catalog_probe=_default_oc_catalog,
+        agy_catalog_probe=_default_agy_catalog,
+        host_capability_checker=_ok_ro_checker,
+    )
+    assert res_roster_human.roles.select is None
+
+    res_roster_each = sc.resolve_synth_config(
+        repo_root=repo,
+        roster="trio-roles",
+        synthesizers="opus,gem",
+        gates="each",
+        prefs_path=prefs_path,
+        profiles_path=profiles_path,
+        oc_catalog_probe=_default_oc_catalog,
+        agy_catalog_probe=_default_agy_catalog,
+        host_capability_checker=_ok_ro_checker,
+    )
+    assert res_roster_each.roles.select is None
+
+    # Single-synthesizer resolution with saved roster remains unchanged
+    res_single = sc.resolve_synth_config(
+        repo_root=repo,
+        roster="trio-roles",
+        prefs_path=prefs_path,
+        profiles_path=profiles_path,
+        oc_catalog_probe=_default_oc_catalog,
+        agy_catalog_probe=_default_agy_catalog,
+        host_capability_checker=_ok_ro_checker,
+    )
+    assert res_single.synthesizers == ()
+    assert res_single.selection_mode == "auto"
+    assert res_single.roles.synthesize == "opus"
+    assert res_single.roles.select is None
+
+
+def test_multi_synthesizer_validation_order_refusals_and_frozen_round_trip(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg_dir = tmp_path / "xdg-cfg"
+    monkeypatch.setenv("AW_CONFIG_DIR", str(cfg_dir))
+    profiles_path = _write_profiles(cfg_dir / "runner-profiles.json")
+    prefs_path = cfg_dir / "synth-preferences.json"
+    repo = _make_repo(tmp_path)
+
+    trio = [
+        "opus=opus-high:opus55high",
+        "gem=agy-gem:gemini38flashhigh",
+        "sol=sol-med:gpt61solmedium",
+    ]
+    solo = ["opus=opus-high:opus55high"]
+
+    # Invalid selection_mode -> exit 2 invalid-selection-mode
+    with pytest.raises(sc.SynthConfigError) as exc_sm:
         sc.resolve_synth_config(
             repo_root=repo,
-            with_participants=[
-                "opus=opus-high:opus55high",
-                "sol=sol-med:gpt61solmedium",
-            ],
+            with_participants=trio,
             synthesizers="opus,sol",
-            prefs_path=cfg_dir / "synth-preferences.json",
+            selection_mode="majority",
+            prefs_path=prefs_path,
+            profiles_path=profiles_path,
+            oc_catalog_probe=_default_oc_catalog,
+            agy_catalog_probe=_default_agy_catalog,
+            host_capability_checker=_ok_ro_checker,
+        )
+    assert exc_sm.value.exit_code == 2
+    assert exc_sm.value.code == "invalid-selection-mode"
+
+    # (b) Active synthesizers + explicit --role synthesize -> conflicting-synthesizer-flags
+    # Even with solo participant, (b) fires before (d)
+    with pytest.raises(sc.SynthConfigError) as exc_conf_syn:
+        sc.resolve_synth_config(
+            repo_root=repo,
+            with_participants=solo,
+            synthesizers="opus,sol",
+            roles=["synthesize=opus"],
+            prefs_path=prefs_path,
             profiles_path=profiles_path,
             oc_catalog_probe=_default_oc_catalog,
             host_capability_checker=_ok_ro_checker,
         )
-    assert exc_info.value.exit_code == 2
-    assert exc_info.value.code == "deferred-feature"
-    assert "R-45" in exc_info.value.message
+    assert exc_conf_syn.value.exit_code == 2
+    assert exc_conf_syn.value.code == "conflicting-synthesizer-flags"
+
+    # (c) selection_mode == "human" + explicit --role select -> conflicting-selection-flags
+    with pytest.raises(sc.SynthConfigError) as exc_conf_sel:
+        sc.resolve_synth_config(
+            repo_root=repo,
+            with_participants=trio,
+            synthesizers="opus,sol",
+            selection_mode="human",
+            roles=["select=gem"],
+            prefs_path=prefs_path,
+            profiles_path=profiles_path,
+            oc_catalog_probe=_default_oc_catalog,
+            agy_catalog_probe=_default_agy_catalog,
+            host_capability_checker=_ok_ro_checker,
+        )
+    assert exc_conf_sel.value.exit_code == 2
+    assert exc_conf_sel.value.code == "conflicting-selection-flags"
+
+    # (d) N == 1 without hidden incumbent -> synthesizers-requires-multiple-sources (before (e))
+    with pytest.raises(sc.SynthConfigError) as exc_src:
+        sc.resolve_synth_config(
+            repo_root=repo,
+            with_participants=solo,
+            synthesizers="opus,sol",
+            has_hidden_incumbent=False,
+            prefs_path=prefs_path,
+            profiles_path=profiles_path,
+            oc_catalog_probe=_default_oc_catalog,
+            host_capability_checker=_ok_ro_checker,
+        )
+    assert exc_src.value.exit_code == 2
+    assert exc_src.value.code == "synthesizers-requires-multiple-sources"
+
+    # (e) With hidden incumbent (2 sources) on solo roster, (d) passes and (e) refuses unknown 'sol'
+    with pytest.raises(sc.SynthConfigError) as exc_inc_unk:
+        sc.resolve_synth_config(
+            repo_root=repo,
+            with_participants=solo,
+            synthesizers="opus,sol",
+            has_hidden_incumbent=True,
+            prefs_path=prefs_path,
+            profiles_path=profiles_path,
+            oc_catalog_probe=_default_oc_catalog,
+            host_capability_checker=_ok_ro_checker,
+        )
+    assert exc_inc_unk.value.exit_code == 2
+    assert exc_inc_unk.value.code == "invalid-synthesizers"
+
+    # (e) Unknown label or label excluded by --only -> invalid-synthesizers
+    with pytest.raises(sc.SynthConfigError) as exc_only_miss:
+        sc.resolve_synth_config(
+            repo_root=repo,
+            with_participants=trio,
+            only="opus,gem",
+            synthesizers="opus,sol",
+            prefs_path=prefs_path,
+            profiles_path=profiles_path,
+            oc_catalog_probe=_default_oc_catalog,
+            agy_catalog_probe=_default_agy_catalog,
+            host_capability_checker=_ok_ro_checker,
+        )
+    assert exc_only_miss.value.exit_code == 2
+    assert exc_only_miss.value.code == "invalid-synthesizers"
+
+    # Frozen config round-trip: single-synthesizer export omits synthesizers/selection_mode/roles.select
+    res_single = sc.resolve_synth_config(
+        repo_root=repo,
+        with_participants=trio,
+        prefs_path=prefs_path,
+        profiles_path=profiles_path,
+        oc_catalog_probe=_default_oc_catalog,
+        agy_catalog_probe=_default_agy_catalog,
+        host_capability_checker=_ok_ro_checker,
+    )
+    exp_single = sc.export_frozen_config(res_single)
+    assert "synthesizers" not in exp_single
+    assert "selection_mode" not in exp_single
+    assert "select" not in exp_single["roles"]
+
+    # Multi-synthesizer frozen config round-trip + CLI override precedence
+    res_multi = sc.resolve_synth_config(
+        repo_root=repo,
+        with_participants=trio,
+        synthesizers="opus,sol",
+        selection_mode="auto",
+        roles=["select=gem"],
+        prefs_path=prefs_path,
+        profiles_path=profiles_path,
+        oc_catalog_probe=_default_oc_catalog,
+        agy_catalog_probe=_default_agy_catalog,
+        host_capability_checker=_ok_ro_checker,
+    )
+    exp_multi = sc.export_frozen_config(res_multi)
+    assert exp_multi["synthesizers"] == ["opus", "sol"]
+    assert exp_multi["selection_mode"] == "auto"
+    assert exp_multi["roles"]["select"] == "gem"
+    assert "synthesize" not in exp_multi["roles"]
+
+    frozen_path = tmp_path / "frozen-multi.json"
+    frozen_path.write_text(json.dumps(exp_multi, indent=2) + "\n", encoding="utf-8")
+    loaded = sc.load_frozen_config(frozen_path, repo_root=repo)
+    assert loaded["synthesizers"] == ("opus", "sol")
+    assert loaded["selection_mode"] == "auto"
+    assert loaded["roster"].roles["select"] == "gem"
+
+    re_resolved = sc.resolve_synth_config(
+        repo_root=repo,
+        config_file=frozen_path,
+        prefs_path=prefs_path,
+        profiles_path=profiles_path,
+        oc_catalog_probe=_default_oc_catalog,
+        agy_catalog_probe=_default_agy_catalog,
+        host_capability_checker=_ok_ro_checker,
+    )
+    assert re_resolved.synthesizers == ("opus", "sol")
+    assert re_resolved.selection_mode == "auto"
+    assert re_resolved.roles.select == "gem"
+    assert re_resolved.value_sources["synthesizers"] == "config"
+    assert re_resolved.value_sources["selection_mode"] == "config"
+    assert re_resolved.value_sources["roles.select"] == "config"
+
+    # CLI overrides on frozen config: --selection-mode human ignores frozen roles.select
+    re_human = sc.resolve_synth_config(
+        repo_root=repo,
+        config_file=frozen_path,
+        selection_mode="human",
+        prefs_path=prefs_path,
+        profiles_path=profiles_path,
+        oc_catalog_probe=_default_oc_catalog,
+        agy_catalog_probe=_default_agy_catalog,
+        host_capability_checker=_ok_ro_checker,
+    )
+    assert re_human.selection_mode == "human"
+    assert re_human.value_sources["selection_mode"] == "flag"
+    assert re_human.roles.select is None
+
+    # CLI --gates each ignores frozen roles.select
+    re_each = sc.resolve_synth_config(
+        repo_root=repo,
+        config_file=frozen_path,
+        gates="each",
+        prefs_path=prefs_path,
+        profiles_path=profiles_path,
+        oc_catalog_probe=_default_oc_catalog,
+        agy_catalog_probe=_default_agy_catalog,
+        host_capability_checker=_ok_ro_checker,
+    )
+    assert re_each.roles.select is None
+
+    # CLI --role synthesize against frozen multi-synth config refused
+    with pytest.raises(sc.SynthConfigError) as exc_frz_syn:
+        sc.resolve_synth_config(
+            repo_root=repo,
+            config_file=frozen_path,
+            roles=["synthesize=opus"],
+            prefs_path=prefs_path,
+            profiles_path=profiles_path,
+            oc_catalog_probe=_default_oc_catalog,
+            agy_catalog_probe=_default_agy_catalog,
+            host_capability_checker=_ok_ro_checker,
+        )
+    assert exc_frz_syn.value.exit_code == 2
+    assert exc_frz_syn.value.code == "conflicting-synthesizer-flags"
+
+    # Frozen config containing BOTH synthesizers and roles.synthesize refused on load
+    bad_both_path = tmp_path / "frozen-conflict.json"
+    bad_both_doc = dict(exp_multi)
+    bad_both_doc["roles"] = dict(exp_multi["roles"], synthesize="opus")
+    bad_both_path.write_text(json.dumps(bad_both_doc), encoding="utf-8")
+    with pytest.raises(sc.SynthConfigError) as exc_bad_both:
+        sc.load_frozen_config(bad_both_path, repo_root=repo)
+    assert exc_bad_both.value.exit_code == 2
+    assert exc_bad_both.value.code == "conflicting-synthesizer-flags"
+
+    # Frozen config with invalid selection_mode refused on load
+    bad_sm_path = tmp_path / "frozen-bad-sm.json"
+    bad_sm_doc = dict(exp_multi, selection_mode="bogus")
+    bad_sm_path.write_text(json.dumps(bad_sm_doc), encoding="utf-8")
+    with pytest.raises(sc.SynthConfigError) as exc_bad_sm:
+        sc.load_frozen_config(bad_sm_path, repo_root=repo)
+    assert exc_bad_sm.value.exit_code == 2
+    assert exc_bad_sm.value.code == "invalid-selection-mode"
+
+    # Frozen config with selection_mode: human + CLI --role select -> conflicting-selection-flags
+    exp_human = sc.export_frozen_config(re_human)
+    assert exp_human["selection_mode"] == "human"
+    assert "select" not in exp_human["roles"]
+    frozen_human_path = tmp_path / "frozen-human.json"
+    frozen_human_path.write_text(json.dumps(exp_human), encoding="utf-8")
+    with pytest.raises(sc.SynthConfigError) as exc_frz_sel:
+        sc.resolve_synth_config(
+            repo_root=repo,
+            config_file=frozen_human_path,
+            roles=["select=gem"],
+            prefs_path=prefs_path,
+            profiles_path=profiles_path,
+            oc_catalog_probe=_default_oc_catalog,
+            agy_catalog_probe=_default_agy_catalog,
+            host_capability_checker=_ok_ro_checker,
+        )
+    assert exc_frz_sel.value.exit_code == 2
+    assert exc_frz_sel.value.code == "conflicting-selection-flags"
 
 
 def test_precedence_rotation_roster_bounds_config_show_and_kiro_refusal(

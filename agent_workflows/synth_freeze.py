@@ -1069,6 +1069,11 @@ def _canonicalize_config_for_digest(
             }
         )
 
+    raw_synthesizers = raw.get("synthesizers")
+    canon_synthesizers: List[str] = []
+    if isinstance(raw_synthesizers, (list, tuple)):
+        canon_synthesizers = [str(x) for x in raw_synthesizers if str(x)]
+
     roles_raw = raw.get("roles") if isinstance(raw.get("roles"), Mapping) else {}
     canon_roles: Dict[str, Any] = {
         "synthesize": roles_raw.get("synthesize"),
@@ -1077,8 +1082,10 @@ def _canonicalize_config_for_digest(
         "refine_reviewers": dict(roles_raw.get("refine_reviewers") or {}),
         "explicit_refine_role": roles_raw.get("explicit_refine_role"),
     }
+    if canon_synthesizers:
+        canon_roles["select"] = roles_raw.get("select")
 
-    return {
+    out: Dict[str, Any] = {
         "kind": raw.get("kind"),
         "mode": raw.get("mode"),
         "gates": raw.get("gates"),
@@ -1101,6 +1108,10 @@ def _canonicalize_config_for_digest(
         "participants": canon_participants,
         "roles": canon_roles,
     }
+    if canon_synthesizers:
+        out["synthesizers"] = canon_synthesizers
+        out["selection_mode"] = str(raw.get("selection_mode") or "auto")
+    return out
 
 
 def compute_config_digest(

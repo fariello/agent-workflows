@@ -950,3 +950,271 @@ def test_from_run_on_capped_running_and_terminal_with_reuse_refine(
         )
     assert still_busy.value.code == "set-busy"
     assert still_busy.value.exit_code == 2
+
+
+def test_multi_synthesizer_config_digest_round_trip_and_reuse_exclusion(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Multi-synthesizer digest binding, AC-59 export->config identity, and alternative-synthesis reuse exclusion."""
+    from agent_workflows import host_sandbox_profile as hsp
+    from agent_workflows import synth_config as sc
+
+    # 1. Single-synthesizer config digest is byte-identical with or without empty multi-synth fields
+    base_single = _sample_config(
+        roles={
+            "synthesize": "opus",
+            "synth-refine": "gem",
+            "verify": "gem",
+            "refine_reviewers": {"opus": "gem", "gem": "opus"},
+            "explicit_refine_role": None,
+        }
+    )
+    with_empty_multi = _sample_config(
+        synthesizers=[],
+        selection_mode="auto",
+        roles={
+            "synthesize": "opus",
+            "select": None,
+            "synth-refine": "gem",
+            "verify": "gem",
+            "refine_reviewers": {"opus": "gem", "gem": "opus"},
+            "explicit_refine_role": None,
+        },
+    )
+    assert synth_freeze.compute_config_digest(
+        base_single
+    ) == synth_freeze.compute_config_digest(with_empty_multi)
+
+    # 2. Multi-synthesizer digest changes on synthesizers (including order), selection_mode, and roles.select
+    cfg_ab_auto_gem = _sample_config(
+        synthesizers=["opus", "sol"],
+        selection_mode="auto",
+        roles={
+            "synthesize": None,
+            "select": "gem",
+            "synth-refine": "gem",
+            "verify": "gem",
+            "refine_reviewers": {},
+            "explicit_refine_role": None,
+        },
+    )
+    cfg_ba_auto_gem = _sample_config(
+        synthesizers=["sol", "opus"],
+        selection_mode="auto",
+        roles={
+            "synthesize": None,
+            "select": "gem",
+            "synth-refine": "gem",
+            "verify": "gem",
+            "refine_reviewers": {},
+            "explicit_refine_role": None,
+        },
+    )
+    cfg_ab_human = _sample_config(
+        synthesizers=["opus", "sol"],
+        selection_mode="human",
+        roles={
+            "synthesize": None,
+            "select": None,
+            "synth-refine": "gem",
+            "verify": "gem",
+            "refine_reviewers": {},
+            "explicit_refine_role": None,
+        },
+    )
+    cfg_ab_auto_opus = _sample_config(
+        synthesizers=["opus", "sol"],
+        selection_mode="auto",
+        roles={
+            "synthesize": None,
+            "select": "opus",
+            "synth-refine": "gem",
+            "verify": "gem",
+            "refine_reviewers": {},
+            "explicit_refine_role": None,
+        },
+    )
+    digests = {
+        synth_freeze.compute_config_digest(cfg_ab_auto_gem),
+        synth_freeze.compute_config_digest(cfg_ba_auto_gem),
+        synth_freeze.compute_config_digest(cfg_ab_human),
+        synth_freeze.compute_config_digest(cfg_ab_auto_opus),
+        synth_freeze.compute_config_digest(base_single),
+    }
+    assert len(digests) == 5
+
+    # 3. AC-59: export_frozen_config -> load_frozen_config -> resolve_synth_config yields identical digest
+    repo = _init_repo(tmp_path, monkeypatch)
+    cfg_dir = tmp_path / "xdg-cfg"
+    monkeypatch.setenv("AW_CONFIG_DIR", str(cfg_dir))
+    profiles_path = cfg_dir / "runner-profiles.json"
+    profiles_path.parent.mkdir(parents=True, exist_ok=True)
+    profiles_path.write_text(
+        json.dumps(
+            {
+                "schema_version": 3,
+                "profiles": {
+                    "opus-high": {
+                        "runner": "oc",
+                        "model": "anthropic/claude-opus-5.5",
+                        "variant": "high",
+                    },
+                    "agy-gem": {
+                        "runner": "agy",
+                        "model": "gemini-3.8-flash-high",
+                        "variant": "high",
+                    },
+                    "sol-med": {
+                        "runner": "oc",
+                        "model": "openai/gpt-6.1-sol",
+                        "variant": "medium",
+                    },
+                },
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    def _ok_ro(runner: str) -> hsp.ActionCapabilityVerdict:
+        return hsp.ActionCapabilityVerdict(
+            host=sc.RUNNER_TO_HOST.get(runner, runner),
+            action=hsp.ACTION_READ_ONLY,
+            satisfied=True,
+            missing=(),
+            unrepresented=(),
+        )
+
+    for sm_mode in ("auto", "human"):
+        res_orig = sc.resolve_synth_config(
+            repo_root=repo,
+            with_participants=[
+                "opus=opus-high:opus55high",
+                "gem=agy-gem:gemini38flashhigh",
+                "sol=sol-med:gpt61solmedium",
+            ],
+            synthesizers="opus,sol",
+            selection_mode=sm_mode,
+            prefs_path=cfg_dir / "synth-preferences.json",
+            profiles_path=profiles_path,
+            oc_catalog_probe=lambda: (
+                "anthropic/claude-opus-5.5",
+                "openai/gpt-6.1-sol",
+            ),
+            agy_catalog_probe=lambda: ("gemini-3.8-flash-high",),
+            host_capability_checker=_ok_ro,
+        )
+        exported = sc.export_frozen_config(res_orig)
+        frozen_p = tmp_path / f"frozen-{sm_mode}.json"
+        frozen_p.write_text(json.dumps(exported, indent=2) + "\n", encoding="utf-8")
+        res_replayed = sc.resolve_synth_config(
+            repo_root=repo,
+            config_file=frozen_p,
+            prefs_path=cfg_dir / "synth-preferences.json",
+            profiles_path=profiles_path,
+            oc_catalog_probe=lambda: (
+                "anthropic/claude-opus-5.5",
+                "openai/gpt-6.1-sol",
+            ),
+            agy_catalog_probe=lambda: ("gemini-3.8-flash-high",),
+            host_capability_checker=_ok_ro,
+        )
+        assert synth_freeze.compute_config_digest(
+            res_orig
+        ) == synth_freeze.compute_config_digest(res_replayed)
+
+    # 4. request-id-conflict and verify_resume_digests enforce multi-synth digest binding
+    brief = "# Multi Synth Freeze\n\n## Objectives\n- Verify digest binding\n"
+    r1 = synth_freeze.freeze_run(
+        repo_root=repo,
+        resolved_config=cfg_ab_auto_gem,
+        brief_text=brief,
+        set_id="msdig",
+        request_id="req-ms-1",
+        prepare_only=True,
+    )
+    with pytest.raises(synth_freeze.SynthFreezeError) as exc_req_conf:
+        synth_freeze.freeze_run(
+            repo_root=repo,
+            resolved_config=cfg_ba_auto_gem,
+            brief_text=brief,
+            set_id="msdig",
+            request_id="req-ms-1",
+            prepare_only=True,
+        )
+    assert exc_req_conf.value.code == "request-id-conflict"
+    assert exc_req_conf.value.exit_code == 2
+
+    with pytest.raises(synth_freeze.SynthFreezeError) as exc_cfg_chg:
+        synth_freeze.verify_resume_digests(r1.run_dir, resolved_config=cfg_ab_human)
+    assert exc_cfg_chg.value.code == "config-changed"
+    assert exc_cfg_chg.value.exit_code == 2
+
+    # 5. _copy_reused_candidates excludes run_role == 'alternative-synthesis' under --reuse generate & refine
+    cand = synth_state.publish_research_record(
+        repo,
+        r1.run_dir,
+        set_id="msdig",
+        kind="source-draft",
+        slug="multi-synth-freeze",
+        summary="Real candidate",
+        body="# Real Candidate r00\n",
+        run_role="candidate",
+        run_kind="spec",
+        participant="opus",
+        ace="opencode",
+        model="opus55high",
+        identity_class="confirmed",
+        isolation="enforced",
+        assurance="thorough",
+        companion_dir=r1.companion_dir,
+    )
+    alt = synth_state.publish_research_record(
+        repo,
+        r1.run_dir,
+        set_id="msdig",
+        kind="source-draft",
+        slug="multi-synth-freeze-alt",
+        summary="Alternative synthesis",
+        body="# Alternative Synthesis r00\nMust NEVER be reused as candidate.\n",
+        run_role="alternative-synthesis",
+        run_kind="spec",
+        participant="sol",
+        ace="opencode",
+        model="gpt61solmedium",
+        identity_class="confirmed",
+        isolation="enforced",
+        assurance="thorough",
+        companion_dir=r1.companion_dir,
+    )
+    synth_state.atomic_write_json(
+        r1.companion_dir / "findings.json",
+        {
+            "synth_schema": 1,
+            "run_id": r1.run_id,
+            "findings": [
+                {
+                    "id": f"{alt.id6}.F01",
+                    "doc_id6": alt.id6,
+                    "severity": "high",
+                    "class": "contract",
+                    "disposition": "open",
+                    "evidence": "Alt finding that must not copy",
+                }
+            ],
+        },
+    )
+    synth_state.update_run_state_status(r1.run_dir, "finalized-clean")
+
+    for reuse_mode in ("generate", "refine"):
+        r_next = synth_freeze.freeze_run(
+            repo_root=repo,
+            resolved_config=cfg_ab_auto_gem,
+            brief_text=brief,
+            set_id=f"ms{reuse_mode[:4]}",
+            from_run=r1.run_id,
+            reuse=reuse_mode,
+            prepare_only=True,
+        )
+        assert [rc.old_id6 for rc in r_next.reused_candidates] == [cand.id6]
+        assert not (r_next.companion_dir / "findings.json").exists()
