@@ -1,6 +1,6 @@
 ---
 id: 46ter-bib29
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/46ter-bib29.jsonl; use `aw show 46ter-bib29`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Align aw synth finalize Next hint to /aw-spec-review per Decision D178
