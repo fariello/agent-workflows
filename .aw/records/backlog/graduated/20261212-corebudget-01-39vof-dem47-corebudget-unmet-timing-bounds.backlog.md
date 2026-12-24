@@ -1,6 +1,6 @@
 ---
 id: 39vof-dem47
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/39vof-dem47.jsonl; use `aw show 39vof-dem47`; agents read .aw/AGENT_QUICKSTART.md -->
 
