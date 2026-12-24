@@ -816,3 +816,27 @@ print(json.dumps({{"type": "turn.completed", "usage": {{"input_tokens": 2100, "o
             skip_redaction=True,
         )
     assert not leaked_target.exists()
+
+
+@pytest.mark.core
+def test_short_username_redaction_preserves_unrelated_words(tmp_path: Path) -> None:
+    """Token-bounded username scrubbing redacts standalone local usernames without corrupting enums."""
+    fake_home = _clean_home(tmp_path, name="home_con")
+    policy, _ = walktest_live.build_walktest_redaction_policy(
+        REPO_ROOT,
+        env={"USER": "con", "LOGNAME": "dir", "HOME": str(fake_home)},
+        home_dir=fake_home,
+    )
+    redacted, modified = policy.redact(
+        {
+            "variant": "control",
+            "session_type": "direct",
+            "note": "ran by con in /tmp/con-work and dir@box",
+        }
+    )
+    assert modified is True
+    assert redacted["variant"] == "control"
+    assert redacted["session_type"] == "direct"
+    assert redacted["note"] == (
+        "ran by [REDACTED_USER] in /tmp/[REDACTED_USER]-work and [REDACTED_USER]@box"
+    )

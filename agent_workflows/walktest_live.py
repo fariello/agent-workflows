@@ -2157,6 +2157,11 @@ def build_walktest_redaction_policy(
             ):
                 usernames.append(u)
 
+    username_patterns: List[re.Pattern[str]] = [
+        re.compile(r"(?<![A-Za-z0-9])" + re.escape(uname) + r"(?![A-Za-z0-9])")
+        for uname in usernames
+    ]
+
     secret_literals: List[str] = []
     for key in _SECRET_ENV_VARS:
         val = str(eff_env.get(key) or "").strip()
@@ -2199,11 +2204,33 @@ def build_walktest_redaction_policy(
                 curr = pat.sub("$HOME/repo/", curr)
             else:
                 curr = pat.sub("[REDACTED]", curr)
-        # 5. Active local usernames not already caught by ruleset
-        for uname in usernames:
-            u_pat = re.compile(re.escape(uname) + r"(?!@fariel\.com)")
-            if u_pat.search(curr):
-                curr = u_pat.sub("[REDACTED_USER]", curr)
+        # 5. Active local usernames not already caught by ruleset (token-bounded so short
+        # usernames cannot corrupt unrelated words such as 'control' or 'direct', while
+        # preserving spans inside ruleset-allowed public identifiers).
+        for u_pat in username_patterns:
+            if not u_pat.search(curr):
+                continue
+            allowed_spans: List[Tuple[int, int]] = []
+            for allowed in ruleset.allow_line_substrings:
+                if not allowed or allowed not in curr:
+                    continue
+                start_idx = 0
+                while True:
+                    pos = curr.find(allowed, start_idx)
+                    if pos == -1:
+                        break
+                    allowed_spans.append((pos, pos + len(allowed)))
+                    start_idx = pos + len(allowed)
+
+            def _replace_unallowed(
+                match: re.Match[str],
+                spans: Sequence[Tuple[int, int]] = allowed_spans,
+            ) -> str:
+                if any(s <= match.start() and match.end() <= e for s, e in spans):
+                    return match.group(0)
+                return "[REDACTED_USER]"
+
+            curr = u_pat.sub(_replace_unallowed, curr)
         return curr, (curr != orig)
 
     def _walk_scrub(obj: Any) -> Tuple[Any, bool]:

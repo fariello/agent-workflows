@@ -169,18 +169,19 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
     ```text
     $ python3 -m pytest -o addopts="" tests/test_walktest_live_harness.py -v
-    collected 8 items
-    tests/test_walktest_live_harness.py::test_timeout_reaps_grandchild_process_tree_and_classifies_infrastructure_failure PASSED [ 12%]
-    tests/test_walktest_live_harness.py::test_missing_capability_refused_and_unauthenticated_hosts_record_unavailable_with_none_usage PASSED [ 25%]
-    tests/test_walktest_live_harness.py::test_behavioral_failure_preserved_when_retried PASSED [ 37%]
-    tests/test_walktest_live_harness.py::test_passing_codex_direct_session_enforces_isolation_and_scores_pass PASSED [ 50%]
-    tests/test_walktest_live_harness.py::test_passing_opencode_direct_v2_and_aw_runner_modes PASSED [ 62%]
-    tests/test_walktest_live_harness.py::test_nonzero_crash_classifies_infrastructure_failure PASSED [ 75%]
-    tests/test_walktest_live_harness.py::test_ambient_contamination_recorded_and_leaks_redacted_before_write PASSED [ 87%]
-    tests/test_walktest_live_harness.py::test_cli_refuses_without_explicit_mode_and_host PASSED [100%]
+    collected 9 items
+    tests/test_walktest_live_harness.py::test_short_username_redaction_preserves_unrelated_words PASSED [ 11%]
+    tests/test_walktest_live_harness.py::test_passing_codex_direct_session_enforces_isolation_and_scores_pass PASSED [ 22%]
+    tests/test_walktest_live_harness.py::test_behavioral_failure_preserved_when_retried PASSED [ 33%]
+    tests/test_walktest_live_harness.py::test_nonzero_crash_classifies_infrastructure_failure PASSED [ 44%]
+    tests/test_walktest_live_harness.py::test_missing_capability_refused_and_unauthenticated_hosts_record_unavailable_with_none_usage PASSED [ 55%]
+    tests/test_walktest_live_harness.py::test_cli_refuses_without_explicit_mode_and_host PASSED [ 66%]
+    tests/test_walktest_live_harness.py::test_ambient_contamination_recorded_and_leaks_redacted_before_write PASSED [ 77%]
+    tests/test_walktest_live_harness.py::test_passing_opencode_direct_v2_and_aw_runner_modes PASSED [ 88%]
+    tests/test_walktest_live_harness.py::test_timeout_reaps_grandchild_process_tree_and_classifies_infrastructure_failure PASSED [100%]
     ============================== SLOW TESTS REPORT ===============================
     0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
-    ============================== 8 passed in 3.27s ===============================
+    ============================== 9 passed in 3.10s ===============================
 
     $ python3 -m mypy agent_workflows
     Success: no issues found in 267 source files
@@ -188,7 +189,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     $ python3 -m pytest
     ============================== SLOW TESTS REPORT ===============================
     0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
-    3862 passed, 1 skipped, 7 warnings in 25.60s
+    3863 passed, 1 skipped, 7 warnings in 27.71s
     ```
   - Result: pass
 
