@@ -1,6 +1,6 @@
 ---
 id: 16fiz-ven11
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/16fiz-ven11.jsonl; use `aw show 16fiz-ven11`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Rewrite workflow path prefixes in legacy-layout index.md installs
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Fix legacy-layout installations (`target_layout="legacy"`, where workflow files live under `.agents/workflows/` instead of `.aw/system/workflows/`) so the installed workflow index at `.agents/workflows/index.md` rewrites `.aw/system/workflows/` workflow path prefixes to `.agents/workflows/`. Keep install writes, install diff previews (`aw install --diff`), and manifest parsing (`agent_workflows/engine.py::parse_manifest`) in lockstep, and enforce zero missing legacy workflow procedures in offline walk-test checks.
+Implement graduated backlog item `74rox-hiv77` (legacy-layout installs copy `workflows/index.md` with `.aw/system/workflows/` paths instead of `.agents/workflows/`). Fix legacy-layout installations (`target_layout="legacy"`, where workflow files live under `.agents/workflows/` instead of `.aw/system/workflows/`) so the installed workflow index at `.agents/workflows/index.md` rewrites `.aw/system/workflows/` workflow path prefixes to `.agents/workflows/`. Keep install writes, install diff previews (`aw install --diff`), and manifest parsing (`agent_workflows/engine.py::parse_manifest`) in lockstep, and enforce zero missing legacy workflow procedures in offline walk-test checks.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -29,7 +29,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: `tests/test_installer.py` proves that installing into a legacy-layout repository writes zero `.aw/system/workflows/` paths in `.agents/workflows/index.md`, stamps the resolved version matching `.agents/workflows/VERSION`, parses cleanly via `agent_workflows/engine.py::parse_manifest` with every body and lens file present on disk, matches `aw install --diff` before and after install, remains byte-identical on re-install, preserves non-UTF-8 bytes safely, and keeps `aw`-layout installs byte-identical to source paths.
   - Execution state: pending
 
-- [ ] E-03 Remove the `74rox-hiv77` workaround branch in `tests/test_walktest_offline.py::test_fresh_install_live_8kib_block_resolves_all_relocated_links` so fresh installs in both `aw` and `legacy` layouts unconditionally assert `report.passed is True` and `report.missing_procedures == ()`.
+- [ ] E-03 Remove the backlog `74rox-hiv77` workaround branch in `tests/test_walktest_offline.py::test_fresh_install_live_8kib_block_resolves_all_relocated_links` so fresh installs in both `aw` and `legacy` layouts unconditionally assert `report.passed is True` and `report.missing_procedures == ()`.
   - Depends on: E-01
   - Expected outcome: `tests/test_walktest_offline.py::test_fresh_install_live_8kib_block_resolves_all_relocated_links` runs `agent_workflows/walktest_scorer.py::run_offline_checks` on both `aw` and `legacy` fresh installs without filtering `missing_procedures` failures, and both parametrizations pass.
   - Execution state: pending
@@ -85,7 +85,7 @@ flowchart TD
    - Add `LegacyIndexPathRewriteTests` (modeled on `tests/test_installer.py::ResolvedIndexStampTests`) testing:
      - Fresh legacy install from the live canonical source and from a tagged git source whose resolved version differs from the baked `VERSION` file: `.agents/workflows/index.md` contains zero `.aw/system/workflows/` occurrences, rewrites manifest rows and universal-fallback examples to `.agents/workflows/`, and stamps the resolved version matching `.agents/workflows/VERSION`.
      - Manifest parsing lockstep: `agent_workflows/engine.py::parse_manifest(target / ".agents/workflows")` returns the same command set, descriptions, and argument hints as `parse_manifest(source_root)`, every `body` and non-empty `lens` starts with `.agents/workflows/`, and every referenced file exists under `target`.
-     - Diff preview lockstep: running the installer with `--diff` against a legacy repository before install prints `.agents/workflows/` additions (and zero `.aw/system/workflows/` additions) for `.agents/workflows/index.md`, writes nothing, and after install reports `"No changes (everything is already current)."`.
+     - Diff preview lockstep: seed a legacy target repository with `.agents/workflows/` present and no `.aw/system/` directory so `agent_workflows/engine.py::resolve_target_layout` selects `"legacy"`, then run the installer with `--diff --no-color` before install and verify that the `Diff: .agents/workflows/index.md` section prints `.agents/workflows/` additions (and zero `.aw/system/workflows/` additions) while writing nothing to disk; after running `install_into_repo`, run `--diff --no-color` again and verify it reports `"No changes (everything is already current)."`.
      - Re-install idempotency: a second `install_into_repo` into the legacy repository leaves `.agents/workflows/index.md` byte-identical and omits it from `result["installed"]`.
      - Non-UTF-8 guard: `_rewrite_index_paths` returns non-UTF-8 bytes unchanged without raising.
      - Canonical `aw`-layout preservation: installing the same source into an `aw`-layout repository retains `.aw/system/workflows/` paths unchanged.
@@ -95,10 +95,10 @@ flowchart TD
 
 ## Deferred / out of scope (with reason)
 
-- Rewriting body paths inside generated slash-command shims (`agent_workflows/engine.py::shim_body`) and skill routers (`agent_workflows/host_adapters.py::_render_skill_main_file`) for legacy installs is out of scope because `74rox-hiv77` addresses installed `index.md` path prefixes only and `tests/test_askme_command_delivery.py::AskmeCommandDeliveryTests` currently asserts that `shim_body` emits `@{workflow.body}` for both layouts.
-  - Carrier-Declined: Out of scope for `74rox-hiv77`; changing shim path resolution would alter an unrelated tested contract (`tests/test_askme_command_delivery.py::AskmeCommandDeliveryTests`) and requires its own decision if legacy shim rewriting is ever desired.
-- Rewriting non-workflow `.aw/` prose mentions in `index.md` (such as `.aw/system/VERSION`, `.aw/records/`, and `.aw/workflow-artifacts/`) is out of scope because `74rox-hiv77` specifies rewriting workflow path prefixes (`.aw/system/workflows/` to `.agents/workflows/`), and neither `agent_workflows/engine.py::parse_manifest` nor `agent_workflows/walktest_scorer.py::run_offline_checks` consumes those prose references.
-  - Carrier-Declined: Out of scope for `74rox-hiv77`; only workflow path prefixes cause broken procedure links in legacy-layout `index.md` installs.
+- Rewriting body paths inside generated slash-command shims (`agent_workflows/engine.py::shim_body`) and skill routers (`agent_workflows/host_adapters.py::_render_skill_main_file`) for legacy installs is out of scope because backlog item `74rox-hiv77` addresses installed `index.md` path prefixes only and `tests/test_askme_command_delivery.py::AskmeCommandDeliveryTests` currently asserts that `shim_body` emits `@{workflow.body}` for both layouts.
+  - Carrier-Declined: Out of scope for backlog item `74rox-hiv77`; changing shim path resolution would alter an unrelated tested contract (`tests/test_askme_command_delivery.py::AskmeCommandDeliveryTests`) and requires its own decision if legacy shim rewriting is ever desired.
+- Rewriting non-workflow `.aw/` prose mentions in `index.md` (such as `.aw/system/VERSION`, `.aw/records/`, and `.aw/workflow-artifacts/`) is out of scope because backlog item `74rox-hiv77` specifies rewriting workflow path prefixes (`.aw/system/workflows/` to `.agents/workflows/`), and neither `agent_workflows/engine.py::parse_manifest` nor `agent_workflows/walktest_scorer.py::run_offline_checks` consumes those prose references.
+  - Carrier-Declined: Out of scope for backlog item `74rox-hiv77`; only workflow path prefixes cause broken procedure links in legacy-layout `index.md` installs.
 
 ## Scope check
 
@@ -153,4 +153,4 @@ Execution contract (applies when an approved plan is executed):
 2. **Scope fence:** Declared work paths are `agent_workflows/engine.py`, `tests/test_installer.py`, and `tests/test_walktest_offline.py`. Do not expand scope casually; if the work genuinely requires a file outside the fence, make the edit and justify it in the two-way scope reconciliation at finalize. Stop and report only for a genuinely unsafe condition, such as an unresolvable conflict with a concurrent edit or a missing prerequisite whose symbols do not exist.
 3. **Honesty and verification:** Run every command in `## Required tests / validation` and paste the actual runner output into `Observed evidence`. Never claim un-run tests passed. Test observable behavior and outcomes only (no `inspect`, `ast`, regex, substring, caller-count, symbol-census, line-count, or banner code-pinning tests).
 4. **Path-scoped commits:** Commit only this plan's changed files via `aw commit 16fiz-ven11 -- <paths>`. Never run `git add -A`, bare `git add`, or `git commit -a`, and never push without an explicit human request or directive.
-5. **Post-gate lifecycle transition:** After all `E-*` items are `performed` and all `V-*` items are `pass` with pasted evidence, run `aw ipd finalize 16fiz-ven11 --actor <agent/model> --message "<summary>" --apply` to pass the pre-transition and post-transition gates, reconcile scope, move the plan to `.aw/records/plans/executed/`, and create the path-scoped lifecycle commit.
+5. **Post-gate lifecycle transition:** After all `E-*` items are `performed` and all `V-*` items are `pass` with pasted evidence and `aw ipd lint --phase pre-transition` conforms, the plan must finalize through `aw ipd finalize` (never use raw `git mv` to `.aw/records/plans/executed/`): under a managed runner (`aw oc run` / `aw agy run`), the runner owns `aw ipd finalize` and the executor leaves the plan unfinalized in `pending/` after committing its path-scoped changes; outside a managed runner (executed by hand), the executor runs `aw ipd finalize 16fiz-ven11 --actor <agent/model> --message "<summary>" --apply` to pass the pre-transition and post-transition gates, reconcile scope, move the plan to `.aw/records/plans/executed/`, and create the path-scoped lifecycle commit.
