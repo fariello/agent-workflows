@@ -1,6 +1,6 @@
 ---
 id: 93tuh-kah85
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/93tuh-kah85.jsonl; use `aw show 93tuh-kah85`; agents read .aw/AGENT_QUICKSTART.md -->
 
