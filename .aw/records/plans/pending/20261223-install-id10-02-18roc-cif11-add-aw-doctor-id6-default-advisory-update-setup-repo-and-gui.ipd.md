@@ -95,7 +95,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - Policy schema (`ProjectPolicySchema`), `persist_project_policy`, `engine.py` fresh-install stamping and `--diff` parity, `placement_switch.py` forwarding, and pause compatibility tests: performed by prerequisite sibling child plan `93puz-kup32`.
   - Carrier: 93puz-kup32
-  - (Note for executor: because `18roc-cif11` depends on `executed:93puz-kup32`, before finalizing `18roc-cif11`, discharge `- Carrier: 93puz-kup32` to `- Carrier-Evidence: .aw/records/plans/executed/<93puz-kup32-filename>` per `.aw/records/plans/README.md#Discharged carriers and the Carrier-Evidence remedy`.)
+  - Carrier-Evidence: .aw/records/plans/executed/20261223-install-id10-01-93puz-kup32-harden-project-schema-fresh-install-id10-default-existing-re.ipd.md
 - Modifying `agent_workflows/checkup.py` or creating a nonexistent `agent_workflows/setup_wizard.py`: backlog item `81cav-zok56` Requirement 5 scopes advisory reporting to `aw doctor` and `.aw/system/workflows/setup-repo/setup-repo.md`.
   - Carrier-Declined: backlog 81cav-zok56 Requirement 5 specifies aw doctor and setup-repo.md; checkup.py tracks CI/slow checks and setup_wizard.py does not exist in this repository.
 
