@@ -38,29 +38,29 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Policy schema, installer stamping, and placement-switch preservation
 
-- [ ] E-01 Declare `artifact_ids: Optional[Dict[str, Any]] = None` on `agent_workflows/project_schema.py::ProjectPolicySchema` (`agent_workflows/project_schema.py::ProjectPolicySchema.to_dict`) and parse `"artifact_ids"` in `agent_workflows/project_schema.py::parse_portable_policy`.
+- [x] E-01 Declare `artifact_ids: Optional[Dict[str, Any]] = None` on `agent_workflows/project_schema.py::ProjectPolicySchema` (`agent_workflows/project_schema.py::ProjectPolicySchema.to_dict`) and parse `"artifact_ids"` in `agent_workflows/project_schema.py::parse_portable_policy`.
   - Depends on: none
   - Expected outcome: `agent_workflows/project_schema.py::ProjectPolicySchema` exposes `artifact_ids`. In `agent_workflows/project_schema.py::ProjectPolicySchema.to_dict`, it emits `res["artifact_ids"] = dict(self.artifact_ids)` whenever `self.artifact_ids is not None` (preserving empty `{}` and extra keys such as `custom`, and omitting the key when `None`). In `agent_workflows/project_schema.py::parse_portable_policy`, `"artifact_ids"` is added to `known_keys` and parsed as `dict(artifact_ids_val)` when `isinstance(artifact_ids_val, dict)` else `None`, matching `cutovers` and `setids` so malformed values do not crash parsing.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Update `agent_workflows/install_wizard.py::persist_project_policy` to preserve `artifact_ids` on existing `project.json` files and stamp `artifact_ids={"issuance_mode": "id10"}` on fresh creation when no legacy records exist.
+- [x] E-02 Update `agent_workflows/install_wizard.py::persist_project_policy` to preserve `artifact_ids` on existing `project.json` files and stamp `artifact_ids={"issuance_mode": "id10"}` on fresh creation when no legacy records exist.
   - Depends on: E-01
   - Expected outcome: Before reading or writing `proj_json`, `agent_workflows/install_wizard.py::persist_project_policy` records `proj_existed = proj_json.is_file()` and keeps the local lazy `from agent_workflows import config as _config` import inside the function body above `ProjectPolicySchema(...)` to avoid circular imports. On existing files (`not replace_config and proj_existed`), it extracts `existing_artifact_ids` in both the `parse_portable_policy` path and the `except ValueError` fallback path (adding `"artifact_ids"` to `known_proj_keys` and copying `dict(raw_proj["artifact_ids"])` when it is a `dict`), preserving absent (`None`), empty `{}`, `"id6"`, and `"id10"` without flipping absent, empty, malformed, or `"id6"` values to `"id10"`. When `replace_config` is true on an existing file (`proj_existed`), `artifact_ids` stays `None` (resetting to the safe `"id6"` fallback consistent with `cutovers` and `setids`). When `not proj_existed` and `agent_workflows/migrations/chain.py::repo_has_legacy_records(repo_path, records_root=Path(ctx.physical_classes["records"]))` is false, it passes `artifact_ids={"issuance_mode": _config.ARTIFACT_ID_ISSUANCE_MODE_INSTALL_DEFAULT}` to `ProjectPolicySchema`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Gate `artifact_ids` install stamping in `agent_workflows/engine.py::_install_into_repo_impl` and `agent_workflows/engine.py::plan_project_json_update` so `artifact_ids` is stamped only when `project.json` did not already exist.
+- [x] E-03 Gate `artifact_ids` install stamping in `agent_workflows/engine.py::_install_into_repo_impl` and `agent_workflows/engine.py::plan_project_json_update` so `artifact_ids` is stamped only when `project.json` did not already exist.
   - Depends on: E-02
   - Expected outcome: In `agent_workflows/engine.py::_install_into_repo_impl`, record `proj_json_existed = _mig_chain._resolve_project_json(plan.repo_root).is_file()` before writing `metadata_schema`, and call `_config.stamp_artifact_ids_mode_on_install(plan.repo_root)` only when `not proj_json_existed` (while still writing `CURRENT_METADATA_SCHEMA` when `metadata_schema` is absent and no legacy records exist). In `agent_workflows/engine.py::plan_project_json_update`, call `_config.plan_artifact_ids_install_default(data)` only when `not file_exists` inside the fresh-metadata-schema branch. That guarantees `agent_workflows/engine.py::plan_project_json_update` and `agent_workflows/engine.py::run` (`--diff`) match `agent_workflows/engine.py::install_into_repo` byte-for-byte for both fresh non-wizard installs and existing `project.json` repositories. Keep `agent_workflows/config.py::ARTIFACT_ID_ISSUANCE_MODE_DEFAULT` equal to `"id6"`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Forward `metadata_schema` and `artifact_ids` in `agent_workflows/placement_switch.py::_run_transaction` (used by `agent_workflows/placement_switch.py::execute_placement_switch` and `agent_workflows/placement_switch.py::resume_placement_switch`) when rewriting `project.json`.
+- [x] E-04 Forward `metadata_schema` and `artifact_ids` in `agent_workflows/placement_switch.py::_run_transaction` (used by `agent_workflows/placement_switch.py::execute_placement_switch` and `agent_workflows/placement_switch.py::resume_placement_switch`) when rewriting `project.json`.
   - Depends on: E-01
   - Expected outcome: In `agent_workflows/placement_switch.py::_run_transaction`, extract `existing_metadata_schema` and `existing_artifact_ids` from `parsed_proj` in the `parse_portable_policy` branch and from `raw_proj` in the `except ValueError` fallback branch (adding `"metadata_schema"` and `"artifact_ids"` to `known_proj_keys`, validating `metadata_schema` as an integer `>= 1` and not `bool`, and copying `dict(raw_proj["artifact_ids"])` when it is a `dict`). Pass both `metadata_schema=existing_metadata_schema` and `artifact_ids=existing_artifact_ids` to `ProjectPolicySchema(...)`. Switching or resuming a preset relocation preserves both fields identically.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Behavioral test coverage and verification
 
-- [ ] E-05 Expand behavioral tests in `tests/test_install_id10_default.py` and `tests/test_reinstall_preserves_config.py` covering all presets, first-artifact minting, existing-repo backward compatibility, pause compatibility, schema round-trips, and placement-switch preservation.
+- [x] E-05 Expand behavioral tests in `tests/test_install_id10_default.py` and `tests/test_reinstall_preserves_config.py` covering all presets, first-artifact minting, existing-repo backward compatibility, pause compatibility, schema round-trips, and placement-switch preservation.
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: Behavioral tests pass for all six coverage areas:
     (a) `agent_workflows/project_schema.py::ProjectPolicySchema` and `agent_workflows/project_schema.py::parse_portable_policy` round-trip `artifact_ids` for populated dicts with custom keys, empty `{}`, `None`, and malformed non-dict values.
@@ -69,7 +69,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     (d) Re-running `aw install` (or `persist_project_policy` and `install_into_repo`) on existing repositories whose `project.json` omits `artifact_ids` (with `metadata_schema: 2` or without `metadata_schema`), sets empty `"artifact_ids": {}`, explicitly sets `artifact_ids.issuance_mode` to `"id6"`, uses `replace_config=True`, or contains legacy records leaves issuance mode unchanged and never silently flips to `"id10"`.
     (e) Running `aw migrate artifact-ids --pause` (`tools/migrations/artifact_ids.py::pause_issuance`) on a freshly installed `id10` repository sets `artifact_ids.issuance_mode` to `"id6"`. Subsequent artifact creations mint `id6`, mnemonic `<setid>` rules stay active, and existing `id10` records remain readable and pass `aw check`.
     (f) `agent_workflows/placement_switch.py::execute_placement_switch` (through `agent_workflows/placement_switch.py::_run_transaction`) preserves both `artifact_ids` and `metadata_schema` across preset relocation.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -129,30 +129,30 @@ No open questions. Backlog item `81cav-zok56` specifies the schema field, fresh-
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_reinstall_preserves_config.py` output showing passing `agent_workflows/project_schema.py::ProjectPolicySchema` and `agent_workflows/project_schema.py::parse_portable_policy` round-trip tests for `artifact_ids` (populated dict with custom keys, empty `{}`, `None`, and malformed non-dict), plus `python3 -m mypy agent_workflows` clean output.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: On commit `6f6248185`: `python3 -m pytest -o addopts="" tests/test_reinstall_preserves_config.py` exited 0 (`collected 19 items`, `tests/test_reinstall_preserves_config.py ................... [100%]`, `0 unlisted slow tests`, `19 passed in 7.14s`), covering `TestProjectPolicySchemaSerialization::test_artifact_ids_round_trip_populated_empty_none_and_malformed`. Also updated `tests/test_artifact_id_allocator.py::TestE02ConfigIssuanceModeAndCutover::test_project_schema_round_trips_artifact_ids_and_absent_from_xdg_schema` (`1 passed, 46 deselected in 0.28s`) from `unknown_fields["artifact_ids"]` to first-class `parsed.artifact_ids`. `python3 -m mypy agent_workflows` exited 0 (`Success: no issues found in 266 source files`).
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_install_id10_default.py tests/test_reinstall_preserves_config.py` output confirming fresh `aw install` stamps `artifact_ids.issuance_mode == "id10"` across `private-target`, `public-target-private-companion`, home-backed clean presets (`completely-clean-target`/`local-only`), and `private-target` with `--records-backend repository-untracked`, while reinstall over existing `project.json` (absent `artifact_ids`, empty `{}`, explicit `"id6"`, `replace_config=True`, or legacy records) preserves existing issuance mode without flipping to `"id10"`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: On commit `6f6248185`: `python3 -m pytest -o addopts="" tests/test_install_id10_default.py tests/test_reinstall_preserves_config.py` exited 0 (`collected 36 items`, `tests/test_reinstall_preserves_config.py ................... [ 52%]`, `tests/test_install_id10_default.py ................. [100%]`, `0 unlisted slow tests`, `36 passed in 17.42s`), covering all 5 preset configurations (`test_aw_install_fresh_repo_stamps_id10_across_all_presets`), reinstall preservation (`explicit_id6`, `absent_with_meta2`, `absent_without_meta`, `empty_artifact_ids`, malformed fallback, `replace_config=True`), byte-identical reinstall idempotence, and legacy-record preservation.
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_install_id10_default.py tests/test_installer_scaffold_preview_parity.py` output confirming fresh direct `agent_workflows/engine.py::install_into_repo` stamps `id10` and matches `agent_workflows/engine.py::plan_project_json_update` (and `agent_workflows/engine.py::run` `--diff`) byte-for-byte, while an existing `project.json` omitting both `metadata_schema` and `artifact_ids` receives `metadata_schema: 2` and `cutovers` without flipping `artifact_ids` to `id10` in both `plan_project_json_update` and `install_into_repo`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: On commit `6f6248185`: `python3 -m pytest -o addopts="" tests/test_install_id10_default.py tests/test_installer_scaffold_preview_parity.py` exited 0 (`collected 28 items`, `tests/test_install_id10_default.py ................. [ 60%]`, `tests/test_installer_scaffold_preview_parity.py ........... [100%]`, `0 unlisted slow tests`, `28 passed in 14.67s`), confirming `ARTIFACT_ID_ISSUANCE_MODE_DEFAULT == "id6"`, byte-for-byte parity between `plan_project_json_update`, `engine.run --diff`, and `install_into_repo` on fresh installs, and preservation of absent `artifact_ids` (`id6` fallback) when existing `project.json` lacks both `metadata_schema` and `artifact_ids`.
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_install_id10_default.py tests/test_placement_switch_execute.py tests/test_placement_switch_companion_execute.py` output confirming `agent_workflows/placement_switch.py::execute_placement_switch` (through `agent_workflows/placement_switch.py::_run_transaction`) preserves both `artifact_ids` and `metadata_schema` in `project.json` across preset relocation.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: On commit `6f6248185`: `python3 -m pytest -o addopts="" tests/test_install_id10_default.py tests/test_placement_switch_execute.py tests/test_placement_switch_companion_execute.py` exited 0 (`collected 43 items`, `tests/test_placement_switch_execute.py ......... [ 20%]`, `tests/test_placement_switch_companion_execute.py ................. [ 60%]`, `tests/test_install_id10_default.py ................. [100%]`, `0 unlisted slow tests`, `43 passed in 40.44s`), confirming `test_placement_switch_preserves_artifact_ids_and_metadata_schema` preserves both `metadata_schema: 2` and `artifact_ids: {"issuance_mode": "id10", "custom": "keep"}` across `private-target` -> `local-only` relocation.
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Pasted outputs from (a) `python3 -m pytest -o addopts="" tests/test_install_id10_default.py` verifying first `aw specs new`, `aw research new`, `aw backlog new`, and `aw ipd scaffold` calls mint canonical `id10` and `aw migrate artifact-ids --pause` reverts subsequent mints to `id6` while keeping existing `id10` records readable and passing `aw check`, (b) `python3 -m mypy agent_workflows`, (c) bare `python3 -m pytest`, and (d) `aw check --agent`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: On commit `6f6248185`: (a) `python3 -m pytest -o addopts="" tests/test_install_id10_default.py` exited 0 (`collected 17 items`, `tests/test_install_id10_default.py ................. [100%]`, `0 unlisted slow tests`, `17 passed in 10.17s`) and the 5-file combined targeted suite exited 0 (`collected 73 items`, `73 passed in 49.52s`); (b) `python3 -m mypy agent_workflows` exited 0 (`Success: no issues found in 266 source files`); (c) bare `python3 -m pytest` exited 0 (`0 unlisted slow tests`, `3854 passed, 1 skipped, 7 warnings in 25.76s`); (d) `aw check --agent` exited 0 (`{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":48,"findings_by_severity":{"error":0,"warning":0,"info":48},"evidence":["inventory","rules"]}`).
+  - Result: pass
 
 ## Approval and execution gate
 
