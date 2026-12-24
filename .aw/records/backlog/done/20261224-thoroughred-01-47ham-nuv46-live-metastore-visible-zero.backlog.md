@@ -1,6 +1,6 @@
 ---
 id: 47ham-nuv46
-status: open
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/47ham-nuv46.jsonl; use `aw show 47ham-nuv46`; agents read .aw/AGENT_QUICKSTART.md -->
 
