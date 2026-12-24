@@ -1,6 +1,6 @@
 ---
 id: 12sej-sef30
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/12sej-sef30.jsonl; use `aw show 12sej-sef30`; agents read .aw/AGENT_QUICKSTART.md -->
 
