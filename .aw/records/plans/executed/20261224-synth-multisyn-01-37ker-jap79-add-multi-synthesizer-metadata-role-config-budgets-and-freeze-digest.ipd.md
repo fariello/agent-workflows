@@ -1,6 +1,6 @@
 ---
 id: 37ker-jap79
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/37ker-jap79.jsonl; use `aw show 37ker-jap79`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add multi-synthesizer metadata role, config, budgets, and freeze digest
