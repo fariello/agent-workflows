@@ -1,6 +1,6 @@
 ---
 id: 18roc-cif11
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/18roc-cif11.jsonl; use `aw show 18roc-cif11`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add aw doctor id6 default advisory, update setup-repo and guide text, and reconcile spec 76yeh-wib20
