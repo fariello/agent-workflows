@@ -1,6 +1,6 @@
 ---
 id: 91xuc-mud68
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/91xuc-mud68.jsonl; use `aw show 91xuc-mud68`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Optimize spec_citations stale_spec_anchors, open_questions double parse, test_runfresh_end_to_end, and test_ipd_lint
