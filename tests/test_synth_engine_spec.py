@@ -353,12 +353,17 @@ def _make_scripted_launcher(
     *,
     kind: str = "spec",
     fail_participants: Sequence[str] = (),
+    fail_synthesizers: Sequence[str] = (),
     add_conflict: bool = False,
+    selector_choice: Optional[str] = "S-A",
+    selector_needs: str = "none",
+    selector_recommendation: Optional[str] = None,
     captured_prompts: Optional[List[Dict[str, Any]]] = None,
     citation_verdict_value: str = "verified",
 ) -> Callable[..., Any]:
     """Build a deterministic in-process subprocess_launcher for spec and research stage graphs."""
     fail_set = set(fail_participants)
+    fail_synth_set = set(fail_synthesizers)
 
     def _launcher(
         argv: Sequence[str],
@@ -391,6 +396,8 @@ def _make_scripted_launcher(
         is_synth = stage in ("synthesize", "synthesize-spec", "synthesize-research")
         if is_gen and participant in fail_set:
             return _FakeProc(rc=1, stdout="simulated failure\n")
+        if is_synth and participant in fail_synth_set:
+            return _FakeProc(rc=1, stdout="simulated synthesizer failure\n")
 
         if is_gen:
             if kind == "spec":
@@ -511,15 +518,18 @@ def _make_scripted_launcher(
             if kind == "spec":
                 merged_body = (
                     "\n".join(merged_sections)
-                    + "\n\n## Acceptance criteria\n\n- AC-01: Verified.\n"
+                    + f"\n- R-99: Distinct framing from {participant}.\n\n"
+                    + "## Acceptance criteria\n\n- AC-01: Verified.\n"
                 )
             else:
                 merged_body = _make_valid_research_body(
-                    "Merged Research Findings",
+                    f"Merged Research Findings ({participant})",
                     "Service latency stays under 50ms across verified measurements",
                 )
                 # Ensure overview anchor also exists for matrix target validation
-                merged_body = "## Overview\n\nSummary.\n\n" + merged_body
+                merged_body = (
+                    f"## Overview\n\nSummary framing ({participant}).\n\n" + merged_body
+                )
 
             conflicts: List[Dict[str, Any]] = []
             if add_conflict:
@@ -590,6 +600,60 @@ def _make_scripted_launcher(
                 doc_name="merged.md",
                 doc_body=merged_body,
                 extra=extra_s,
+            )
+        elif stage == "select-synthesis":
+            inputs_dir = cwd / ".aw" / "state" / "synth-inputs" / did
+            manifest = json.loads(
+                (inputs_dir / "manifest.json").read_text(encoding="utf-8")
+            )
+            alt_entries = list(manifest.get("alternatives") or [])
+            labels = [str(e["label"]) for e in alt_entries]
+            chosen = selector_choice if selector_needs != "maintainer" else None
+            if chosen is not None and chosen not in labels and labels:
+                chosen = labels[0]
+            unselected_notes: List[Dict[str, Any]] = []
+            for entry in alt_entries:
+                lbl = str(entry["label"])
+                if chosen is not None and lbl == chosen:
+                    continue
+                alt_txt = (inputs_dir / str(entry["file"])).read_text(encoding="utf-8")
+                quote_line = next(
+                    (
+                        ln.strip()
+                        for ln in alt_txt.splitlines()
+                        if ln.strip()
+                        and not ln.strip().startswith("#")
+                        and "[REDACTED]" not in ln
+                    ),
+                    "Summary.",
+                )[:180]
+                unselected_notes.append(
+                    {
+                        "label": lbl,
+                        "topic": "Synthesis comparison",
+                        "quote": quote_line,
+                        "anchor": "#overview",
+                        "rationale": f"Alternative {lbl} was less thorough than the chosen synthesis.",
+                    }
+                )
+            sel_payload = {
+                "selected": chosen,
+                "rationale": (
+                    f"Selected {chosen} on brief obligation coverage and clarity."
+                    if chosen is not None
+                    else "Evidence is balanced; deferring final choice to maintainer."
+                ),
+                "needs": selector_needs,
+                "recommendation": selector_recommendation,
+                "unselected_notes": unselected_notes,
+            }
+            _write_outbox(
+                outbox,
+                run_id=run_id,
+                did=did,
+                stage="select-synthesis",
+                input_digest=input_digest,
+                extra={"selection": sel_payload},
             )
         elif stage == "verify":
             extra_v: Dict[str, Any] = {"findings": []}
@@ -2093,3 +2157,574 @@ def test_finalized_spec_next_actions_status_and_findings(
     assert fnd.state == "finalized-clean"
     assert fnd.next == f"/aw-spec-review {wdoc_id}"
     assert fnd.next_actions == (f"/aw-spec-review {wdoc_id}",)
+
+
+# ==================================================================================================
+# Multi-synthesizer selection: auto selector, human decide, import, export-config, and Stage-7 author
+# ==================================================================================================
+
+
+def test_multisyn_auto_selector_spec_and_research_import_and_export_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """V-02 (a, f): auto selector completes spec (thorough + verify) and research runs,
+    resolves Stage 7 synth-refine author from winning synthesizer avoiding self-review,
+    freezes select-synthesis in templates, supports run_import_candidates with synthesizers
+    and selection_mode, and preserves synthesizers/selection_mode/roles.select in --export-config."""
+    repo, _commit, prof_cfg = _init_repo(tmp_path, monkeypatch)
+    spec_brief = repo / "msyn_spec.md"
+    spec_brief.write_text(
+        "# Multi-Synthesizer Spec\n\n## Objectives\n- Select the strongest synthesis.\n",
+        encoding="utf-8",
+    )
+    res_brief = repo / "msyn_res.md"
+    res_brief.write_text(
+        "# Multi-Synthesizer Research\n\n## Questions\n- Measure latency under load.\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", "msyn_spec.md", "msyn_res.md")
+    _git(repo, "commit", "-q", "-m", "add multisyn briefs")
+
+    # 1. Spec run in thorough mode (exercises Stage 7 author/reviewer + Stage 8 verify blind scrubbing)
+    captured_spec: List[Dict[str, Any]] = []
+    r_spec = synth_engine.run_start(
+        repo,
+        kind="spec",
+        brief_path=spec_brief,
+        set_id="msynsp",
+        mode="thorough",
+        refine_cap=0,
+        synth_refine_cap=1,
+        with_participants=[
+            "opus=opus-high:opus55high",
+            "sol=sol-med:gpt61solmedium",
+            "gem=agy-gem:gemini38flashhigh",
+        ],
+        synthesizers=["opus", "sol"],
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(
+            kind="spec",
+            selector_choice="S-B",
+            captured_prompts=captured_spec,
+        ),
+        install_signals=False,
+        **_catalog_probes(),
+    )
+    assert r_spec.state == "ready-to-finalize"
+    assert r_spec.exit_code == 0
+    spec_run_id = r_spec.run_id or ""
+    rdir = synth_state.resolve_run_selector(repo, spec_run_id, mutating=False).run_dir
+    rdoc = json.loads((rdir / "run.json").read_text(encoding="utf-8"))
+
+    # select-synthesis template was frozen in templates manifest (R-23)
+    tmpl_entries = rdoc.get("templates") or []
+    assert any(
+        isinstance(t, dict)
+        and (
+            t.get("stage") == "select-synthesis"
+            or str(t.get("id") or "").startswith("select-synthesis")
+        )
+        for t in tmpl_entries
+    )
+
+    # Two alternative syntheses published; selector ran on gem; matrix has rejected alternative-synthesis row
+    alt_map = rdoc.get("alternative_syntheses") or {}
+    assert set(alt_map.keys()) == {"opus", "sol"}
+    sel = rdoc.get("synthesis_selection") or {}
+    assert sel["mode"] == "selector"
+    assert sel["selector_label"] == "gem"
+    selected_part = sel["selected_participant"]
+    unselected_part = "sol" if selected_part == "opus" else "opus"
+    assert selected_part in ("opus", "sol")
+
+    alt_rows = [
+        row
+        for row in rdoc["restored_matrix"]
+        if row.get("origin") == "alternative-synthesis"
+    ]
+    assert len(alt_rows) == 1
+    assert alt_rows[0]["disposition"] == "rejected"
+    assert alt_rows[0]["target"] is None
+    assert alt_rows[0]["sources"][0]["ref"].startswith(
+        f"{alt_map[unselected_part]['id6']}@r0"
+    )
+
+    # Working spec body comes strictly from selected synthesis, never containing unselected framing
+    wdoc_path = repo / rdoc["records"][rdoc["working_doc_id6"]]["path"]
+    wdoc_text = wdoc_path.read_text(encoding="utf-8")
+    assert f"Distinct framing from {selected_part}" in wdoc_text
+    assert f"Distinct framing from {unselected_part}" not in wdoc_text
+
+    # Stage 7 synth-refine reviewer avoided self-review against selected synthesizer
+    review_stages = [c for c in captured_spec if c["stage"] == "review"]
+    assert review_stages
+    assert all(c["participant"] != selected_part for c in review_stages)
+    # Thorough-mode verify also succeeded with extended matrix scrubbing
+    assert any(c["stage"] == "verify" for c in captured_spec)
+
+    # run_status --export-config and --explicit preserve synthesizers, selection_mode, and roles.select
+    st = synth_engine.run_status(repo, spec_run_id, explicit=True, export_config=True)
+    assert "alternative_syntheses" in st.data
+    assert "synthesis_selection" in st.data
+    assert "--synthesizers opus,sol" in st.data["explicit_command"]
+    assert "--role select=gem" in st.data["explicit_command"]
+    exported = st.data["exported_config"]
+    assert exported["synthesizers"] == ["opus", "sol"]
+    assert exported["selection_mode"] == "auto"
+    assert exported["roles"]["select"] == "gem"
+
+    exported_file = tmp_path / "multisyn-exported.json"
+    exported_file.write_text(json.dumps(exported, indent=2), encoding="utf-8")
+    prev_cfg = synth_engine.run_preview(
+        repo,
+        kind="spec",
+        brief_path=spec_brief,
+        set_id="msynsp2",
+        config_file=exported_file,
+        profile_config=prof_cfg,
+        **_catalog_probes(),
+    )
+    assert prev_cfg.exit_code == 0
+    assert prev_cfg.data["plan"]["config"]["synthesizers"] == ["opus", "sol"]
+    assert prev_cfg.data["plan"]["config"]["roles"]["select"] == "gem"
+
+
+def test_multisyn_research_auto_selector_and_import_candidates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """V-02 (a, f): auto selector completes a research run cleanly and run_import_candidates
+    accepts synthesizers and selection_mode."""
+    repo, _commit, prof_cfg = _init_repo(tmp_path, monkeypatch)
+    spec_brief = repo / "msyn_spec2.md"
+    spec_brief.write_text(
+        "# Multi-Synthesizer Spec\n\n## Objectives\n- Select the strongest synthesis.\n",
+        encoding="utf-8",
+    )
+    res_brief = repo / "msyn_res2.md"
+    res_brief.write_text(
+        "# Multi-Synthesizer Research\n\n## Questions\n- Measure latency under load.\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", "msyn_spec2.md", "msyn_res2.md")
+    _git(repo, "commit", "-q", "-m", "add multisyn briefs 2")
+
+    # 2. Research run with automatic selector dispatch
+    r_res = synth_engine.run_start(
+        repo,
+        kind="research",
+        brief_path=res_brief,
+        set_id="msynrs",
+        mode="quick",
+        with_participants=[
+            "opus=opus-high:opus55high",
+            "sol=sol-med:gpt61solmedium",
+            "gem=agy-gem:gemini38flashhigh",
+        ],
+        synthesizers=["opus", "sol"],
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(
+            kind="research", selector_choice="S-A"
+        ),
+        install_signals=False,
+        **_catalog_probes(),
+    )
+    assert r_res.state == "ready-to-finalize"
+    assert r_res.data["synthesis_selection"]["mode"] == "selector"
+
+
+def test_multisyn_import_candidates_synthesizers_and_selection_mode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """V-02 (f): run_import_candidates accepts synthesizers and selection_mode."""
+    repo, _commit, prof_cfg = _init_repo(tmp_path, monkeypatch)
+    spec_brief = repo / "msyn_imp_brief.md"
+    spec_brief.write_text(
+        "# Multi-Synthesizer Import Spec\n\n## Objectives\n- Select from imported candidates.\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", "msyn_imp_brief.md")
+    _git(repo, "commit", "-q", "-m", "add multisyn import brief")
+
+    cand1 = tmp_path / "imp1.md"
+    cand2 = tmp_path / "imp2.md"
+    cand1.write_text(_make_valid_spec_body("Imported 1", "R-11"), encoding="utf-8")
+    cand2.write_text(_make_valid_spec_body("Imported 2", "R-12"), encoding="utf-8")
+    r_imp = synth_engine.run_import_candidates(
+        repo,
+        kind="spec",
+        candidates=[
+            f"opus={cand1}@opencode/opus55high",
+            f"sol={cand2}@opencode/gpt61solmedium",
+        ],
+        brief_path=spec_brief,
+        set_id="msynimp",
+        from_stage="synthesize",
+        mode="quick",
+        with_participants=[
+            "opus=opus-high:opus55high",
+            "sol=sol-med:gpt61solmedium",
+            "gem=agy-gem:gemini38flashhigh",
+        ],
+        synthesizers=["opus", "sol"],
+        selection_mode="human",
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(kind="spec"),
+        install_signals=False,
+        **_catalog_probes(),
+    )
+    assert r_imp.state == "waiting-for-human"
+    assert r_imp.reason == "synthesis-selection-needed"
+    assert len(r_imp.data["alternative_syntheses"]) == 2
+
+
+def test_multisyn_human_selection_pauses_decide_and_cross_process_resume(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """V-02 (b, c): selection_mode=human, all-synthesizer roster default, --gates each, and
+    selector needs: maintainer escalation each pause in synthesis-selection-needed; run_resume
+    refuses selection-pending; run_decide validates options/states (including S-A and
+    recommendation only when selector ran) and enables cross-process resume without redispatch."""
+    repo, _commit, prof_cfg = _init_repo(tmp_path, monkeypatch)
+    brief = repo / "msyn_hum.md"
+    brief.write_text(
+        "# Human Selection Spec\n\n## Objectives\n- Let maintainer choose.\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", "msyn_hum.md")
+    _git(repo, "commit", "-q", "-m", "add human selection brief")
+
+    # Case 1: selection_mode="human" with 3 participants
+    captured_h: List[Dict[str, Any]] = []
+    r_hum = synth_engine.run_start(
+        repo,
+        kind="spec",
+        brief_path=brief,
+        set_id="mhum01",
+        mode="quick",
+        with_participants=[
+            "opus=opus-high:opus55high",
+            "sol=sol-med:gpt61solmedium",
+            "gem=agy-gem:gemini38flashhigh",
+        ],
+        synthesizers=["opus", "sol"],
+        selection_mode="human",
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(
+            kind="spec", captured_prompts=captured_h
+        ),
+        install_signals=False,
+        **_catalog_probes(),
+    )
+    assert r_hum.state == "waiting-for-human"
+    assert r_hum.reason == "synthesis-selection-needed"
+    run_id = r_hum.run_id or ""
+    assert any(
+        f"aw synth decide {run_id} selection --choose " in a for a in r_hum.next_actions
+    )
+
+    # Bare resume refuses with exit 2 selection-pending
+    with pytest.raises(synth_engine.SynthEngineError) as exc_sp:
+        synth_engine.run_resume(repo, run_id, apply=True, profile_config=prof_cfg)
+    assert exc_sp.value.code == "selection-pending"
+    assert exc_sp.value.exit_code == 2
+
+    # Selector did NOT run -> S-A and recommendation MUST be refused with unknown-option
+    for bad_opt in ("S-A", "recommendation", "bogus"):
+        with pytest.raises(synth_engine.SynthEngineError) as exc_opt:
+            synth_engine.run_decide(
+                repo,
+                run_id,
+                "selection",
+                choose=bad_opt,
+                message="trying invalid opt",
+                by_human=True,
+            )
+        assert exc_opt.value.code == "unknown-option"
+        assert exc_opt.value.exit_code == 2
+
+    # Missing --by-human and empty --message refused
+    alt_opus_id6 = r_hum.data["alternative_syntheses"]["opus"]["id6"]
+    with pytest.raises(synth_engine.SynthEngineError) as exc_bh:
+        synth_engine.run_decide(
+            repo, run_id, "selection", choose=alt_opus_id6, message="ok", by_human=False
+        )
+    assert exc_bh.value.code == "human-attestation-required"
+    with pytest.raises(synth_engine.SynthEngineError) as exc_msg:
+        synth_engine.run_decide(
+            repo, run_id, "selection", choose=alt_opus_id6, message="   ", by_human=True
+        )
+    assert exc_msg.value.code == "message-required"
+
+    # Decide by alt id6 succeeds, writes decisions.json without creating matrix.md
+    dec = synth_engine.run_decide(
+        repo,
+        run_id,
+        "selection",
+        choose=alt_opus_id6,
+        message="Opus alternative fits brief best.",
+        by_human=True,
+    )
+    assert dec.exit_code == 0
+    assert dec.data["selected_id6"] == alt_opus_id6
+    rdir = synth_state.resolve_run_selector(repo, run_id, mutating=False).run_dir
+    rdoc = json.loads((rdir / "run.json").read_text(encoding="utf-8"))
+    comp = research_contract.companion_dir_for(repo / rdoc["brief"]["path"])
+    assert (comp / "decisions.json").is_file()
+    assert not (comp / "matrix.md").exists()
+
+    # Second decide refuses with selection-already-decided
+    with pytest.raises(synth_engine.SynthEngineError) as exc_dup:
+        synth_engine.run_decide(
+            repo,
+            run_id,
+            "selection",
+            choose="sol",
+            message="change mind",
+            by_human=True,
+        )
+    assert exc_dup.value.code == "selection-already-decided"
+
+    # Cross-process resume reloads from <C>/alternatives/<id6>-matrix.json and promotes WITHOUT redispatching synthesis
+    captured_resume: List[Dict[str, Any]] = []
+    r_resumed = synth_engine.run_resume(
+        repo,
+        run_id,
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(
+            kind="spec", captured_prompts=captured_resume
+        ),
+        install_signals=False,
+    )
+    assert r_resumed.state == "ready-to-finalize"
+    assert not any(
+        c["stage"] in ("synthesize-spec", "select-synthesis") for c in captured_resume
+    )
+
+
+def test_multisyn_all_synthesizers_default_and_gates_each_selection_pauses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """V-02 (b, c): all-synthesizer roster default (with Stage-7 non-self-review) and
+    --gates each pause in synthesis-selection-needed."""
+    repo, _commit, prof_cfg = _init_repo(tmp_path, monkeypatch)
+    brief = repo / "msyn_hum2.md"
+    brief.write_text(
+        "# Human Selection Spec 2\n\n## Objectives\n- Let maintainer choose.\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", "msyn_hum2.md")
+    _git(repo, "commit", "-q", "-m", "add human selection brief 2")
+
+    # Case 2: All-synthesizer 2-participant roster default (roles.select is None) pauses in synthesis-selection-needed
+    r_all_syn = synth_engine.run_start(
+        repo,
+        kind="spec",
+        brief_path=brief,
+        set_id="mhum02",
+        mode="quick",
+        with_participants=[
+            "opus=opus-high:opus55high",
+            "sol=sol-med:gpt61solmedium",
+        ],
+        synthesizers=["opus", "sol"],
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(kind="spec"),
+        install_signals=False,
+        **_catalog_probes(),
+    )
+    assert r_all_syn.state == "waiting-for-human"
+    assert r_all_syn.reason == "synthesis-selection-needed"
+    # Decide by participant label works
+    dec_lbl = synth_engine.run_decide(
+        repo,
+        r_all_syn.run_id or "",
+        "selection",
+        choose="sol",
+        message="Chose sol by label.",
+        by_human=True,
+    )
+    assert dec_lbl.data["selected_participant"] == "sol"
+    # Verify Stage 7 avoids self-review even on 2-participant all-synthesizer roster!
+    captured_2p: List[Dict[str, Any]] = []
+    r_2p_done = synth_engine.run_resume(
+        repo,
+        r_all_syn.run_id or "",
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(
+            kind="spec", captured_prompts=captured_2p
+        ),
+        install_signals=False,
+    )
+    assert r_2p_done.state == "ready-to-finalize"
+    rev_2p = [c for c in captured_2p if c["stage"] == "review"]
+    assert rev_2p and all(c["participant"] == "opus" for c in rev_2p)
+
+
+def test_multisyn_gates_each_pauses_in_selection_needed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """V-02 (b): --gates each pauses in synthesis-selection-needed after before-synthesize gate."""
+    repo, _commit, prof_cfg = _init_repo(tmp_path, monkeypatch)
+    brief = repo / "msyn_gates.md"
+    brief.write_text(
+        "# Gates Each Selection Spec\n\n## Objectives\n- Pause after candidate gate.\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", "msyn_gates.md")
+    _git(repo, "commit", "-q", "-m", "add gates selection brief")
+
+    r_gates = synth_engine.run_start(
+        repo,
+        kind="spec",
+        brief_path=brief,
+        set_id="mhum03",
+        mode="quick",
+        gates="each",
+        with_participants=[
+            "opus=opus-high:opus55high",
+            "sol=sol-med:gpt61solmedium",
+            "gem=agy-gem:gemini38flashhigh",
+        ],
+        synthesizers=["opus", "sol"],
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(kind="spec"),
+        install_signals=False,
+        **_catalog_probes(),
+    )
+    assert r_gates.state == "waiting-for-human"
+    assert r_gates.reason == "stage-gate"
+    for cid in r_gates.data["stage_gate"]["pending_docs"]:
+        synth_engine.run_accept(
+            repo, r_gates.run_id or "", cid, by_human=True, message="accepted"
+        )
+    r_gates_sel = synth_engine.run_resume(
+        repo,
+        r_gates.run_id or "",
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(kind="spec"),
+        install_signals=False,
+    )
+    assert r_gates_sel.state == "waiting-for-human"
+    assert r_gates_sel.reason == "synthesis-selection-needed"
+
+
+def test_multisyn_selector_escalation_recommendation_and_decide_refusals(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """V-02 (b, c): selector needs: maintainer escalation emits --choose recommendation,
+    resolves recommendation/S-A via selector-label-map.json, and decide refuses non-pending/terminal runs."""
+    repo, _commit, prof_cfg = _init_repo(tmp_path, monkeypatch)
+    brief = repo / "msyn_hum3.md"
+    brief.write_text(
+        "# Escalation Selection Spec\n\n## Objectives\n- Escalate balanced choices.\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", "msyn_hum3.md")
+    _git(repo, "commit", "-q", "-m", "add human selection brief 3")
+
+    # Case 4: Selector escalates (selected: null, needs: maintainer, recommendation: "S-B")
+    r_esc = synth_engine.run_start(
+        repo,
+        kind="spec",
+        brief_path=brief,
+        set_id="mhum04",
+        mode="quick",
+        with_participants=[
+            "opus=opus-high:opus55high",
+            "sol=sol-med:gpt61solmedium",
+            "gem=agy-gem:gemini38flashhigh",
+        ],
+        synthesizers=["opus", "sol"],
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(
+            kind="spec",
+            selector_choice=None,
+            selector_needs="maintainer",
+            selector_recommendation="S-B",
+        ),
+        install_signals=False,
+        **_catalog_probes(),
+    )
+    assert r_esc.state == "waiting-for-human"
+    assert r_esc.reason == "synthesis-selection-needed"
+    esc_id = r_esc.run_id or ""
+    assert any("--choose recommendation" in a for a in r_esc.next_actions)
+    dec_rec = synth_engine.run_decide(
+        repo,
+        esc_id,
+        "selection",
+        choose="recommendation",
+        message="Accepting selector recommendation.",
+        by_human=True,
+    )
+    assert dec_rec.exit_code == 0
+    assert dec_rec.data["selected_blind_label"] == "S-B"
+    r_esc_done = synth_engine.run_resume(
+        repo,
+        esc_id,
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(kind="spec"),
+        install_signals=False,
+    )
+    assert r_esc_done.state == "ready-to-finalize"
+
+
+def test_multisyn_decide_selection_refuses_non_pending_and_terminal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """V-02 (c): decide selection refuses selection-not-pending and run-terminal runs."""
+    repo, _commit, prof_cfg = _init_repo(tmp_path, monkeypatch)
+    brief = repo / "msyn_ref.md"
+    brief.write_text(
+        "# Selection Refusal Spec\n\n## Objectives\n- Enforce refusal codes.\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", "msyn_ref.md")
+    _git(repo, "commit", "-q", "-m", "add refusal brief")
+
+    r_single = synth_engine.run_start(
+        repo,
+        kind="spec",
+        brief_path=brief,
+        set_id="mhum05",
+        mode="quick",
+        with_participants=["opus=opus-high:opus55high"],
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(kind="spec"),
+        install_signals=False,
+        **_catalog_probes(),
+    )
+    with pytest.raises(synth_engine.SynthEngineError) as exc_np:
+        synth_engine.run_decide(
+            repo,
+            r_single.run_id or "",
+            "selection",
+            choose="opus",
+            message="not pending",
+            by_human=True,
+        )
+    assert exc_np.value.code == "selection-not-pending"
+
+    synth_engine.run_cancel(repo, r_single.run_id or "", reason="done", apply=True)
+    with pytest.raises(synth_engine.SynthEngineError) as exc_term:
+        synth_engine.run_decide(
+            repo,
+            r_single.run_id or "",
+            "selection",
+            choose="opus",
+            message="terminal",
+            by_human=True,
+        )
+    assert exc_term.value.code == "run-terminal"

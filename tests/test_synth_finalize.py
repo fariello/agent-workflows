@@ -2540,3 +2540,379 @@ def test_multi_backend_repository_companion_and_home_ac105(
     assert not [
         f for f in leaks if f.severity == "fail"
     ], f"{backend}: leaks found: {leaks}"
+
+
+# ==================================================================================================
+# Multi-synthesizer finalization: classification, <C>/alternatives/ leak scan, provenance, and R-64
+# ==================================================================================================
+
+
+def test_finalize_multisyn_spec_research_leak_scan_provenance_and_r64(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """V-03: finalize promotes selected (adopted in spec) and unselected (informational +
+    consumed-by in spec, empty consumed-by in research) alternative syntheses plus selector
+    assessments to reference/YYYYMM/, deletes zero records, scans <C>/alternatives/ for leaks
+    during R-63, renders multi-synthesizer and selector/maintainer lineage in ## Synthesis
+    provenance, and does not inflate R-64 distinct-model counts with alternative syntheses."""
+    # 1. Spec run with 2 alternative syntheses (1 selected, 1 unselected) + selector assessment
+    repo, commit = _init_repo(tmp_path, monkeypatch, name="msyn-spec-fin")
+    fx = _seed_spec_run(repo, commit, set_id="msfin1")
+    run_id = fx["run_id"]
+    run_dir = fx["run_dir"]
+    comp = fx["comp"]
+    rdoc = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+
+    alt_sel = synth_state.publish_research_record(
+        repo,
+        run_dir,
+        set_id="msfin1",
+        kind="source-draft",
+        slug="cache-layer",
+        summary="Selected alternative synthesis by opus",
+        body=_valid_spec_body("Opus Alternative"),
+        run_role="alternative-synthesis",
+        run_kind="spec",
+        participant="opus",
+        ace="opencode",
+        model="opus55high",
+        identity_class="confirmed",
+        isolation="enforced",
+        assurance="thorough",
+        date_str="20261222",
+        companion_dir=comp,
+        target_status="active",
+        run_id=run_id,
+    )
+    alt_unsel = synth_state.publish_research_record(
+        repo,
+        run_dir,
+        set_id="msfin1",
+        kind="source-draft",
+        slug="cache-layer",
+        summary="Unselected alternative synthesis by sol",
+        body=_valid_spec_body("Sol Alternative"),
+        run_role="alternative-synthesis",
+        run_kind="spec",
+        participant="sol",
+        ace="opencode",
+        model="gpt61solmedium",
+        identity_class="confirmed",
+        isolation="enforced",
+        assurance="thorough",
+        date_str="20261222",
+        companion_dir=comp,
+        target_status="active",
+        run_id=run_id,
+    )
+    sel_ass = synth_state.publish_research_record(
+        repo,
+        run_dir,
+        set_id="msfin1",
+        kind="assessment",
+        slug="cache-layer-select",
+        summary="Blind selector assessment by gem",
+        body="# Selection Assessment\n\nSelected opus over sol.\n",
+        run_role="assessment",
+        run_kind="spec",
+        participant="gem",
+        ace="agy",
+        model="gemini38flashhigh",
+        identity_class="echoed",
+        isolation="instruction-only",
+        assurance="thorough",
+        assessment_subject=alt_sel.id6,
+        date_str="20261222",
+        companion_dir=comp,
+        target_status="active",
+        run_id=run_id,
+    )
+
+    rdoc["records"][alt_sel.id6] = alt_sel.to_dict()
+    rdoc["records"][alt_unsel.id6] = alt_unsel.to_dict()
+    rdoc["records"][sel_ass.id6] = sel_ass.to_dict()
+    rdoc["alternative_syntheses"] = {
+        "opus": {
+            "id6": alt_sel.id6,
+            "participant": "opus",
+            "ace": "opencode",
+            "model_token": "opus55high",
+            "identity_class": "confirmed",
+            "isolation": "enforced",
+            "rejected": False,
+            "failed": False,
+        },
+        "sol": {
+            "id6": alt_unsel.id6,
+            "participant": "sol",
+            "ace": "opencode",
+            "model_token": alt_unsel.model,
+            "identity_class": "confirmed",
+            "isolation": "enforced",
+            "rejected": False,
+            "failed": False,
+        },
+    }
+    rdoc["synthesis_selection"] = {
+        "selected_id6": alt_sel.id6,
+        "selected_participant": "opus",
+        "mode": "selector",
+        "selector_label": "gem",
+        "selector_ace": "agy",
+        "selector_model_token": "gemini38flashhigh",
+        "selector_identity_class": "echoed",
+        "selector_isolation": "instruction-only",
+        "assessment_id6": sel_ass.id6,
+        "rationale": "Opus satisfied all obligations cleanly.",
+    }
+    rdoc["restored_matrix"].append(
+        {
+            "id": "M-99",
+            "topic": "Unselected alternative",
+            "sources": [
+                {"ref": f"{alt_unsel.id6}@r0#overview", "quote": "Sol Alternative"}
+            ],
+            "relation": "conflict",
+            "disposition": "rejected",
+            "target": None,
+            "origin": "alternative-synthesis",
+            "rationale": "Candidate-level source only.",
+            "conflict": None,
+        }
+    )
+    synth_state.atomic_write_json(run_dir / "run.json", rdoc)
+    synth_state.atomic_write_json(comp / "run.json", rdoc)
+
+    # Leak scan covers <C>/alternatives/ during R-63!
+    alt_dir = comp / "alternatives"
+    alt_dir.mkdir(parents=True, exist_ok=True)
+    leaked_file = alt_dir / f"{alt_unsel.id6}-matrix.md"
+    leaked_file.write_text(
+        f"# Draft Matrix\n\nLeaked home path: {Path.home()}/secret/token\n",
+        encoding="utf-8",
+    )
+    r63_leak = synth_finalize.run_r63_checks(
+        repo,
+        rdoc,
+        companion_dir=comp,
+        prepared_body=_valid_spec_body(),
+    )
+    assert "leak-detected" in r63_leak.blocking_codes
+
+    # Scrub <C>/alternatives/ and finalize cleanly
+    leaked_file.write_text("# Draft Matrix\n\nClean draft matrix.\n", encoding="utf-8")
+    synth_state.atomic_write_json(
+        alt_dir / f"{alt_unsel.id6}-matrix.json",
+        {"id6": alt_unsel.id6, "participant": "sol", "restored_matrix": []},
+    )
+    fin_spec = synth_finalize.run_finalize(repo, run_id, apply=True)
+    assert fin_spec.exit_code == 0, fin_spec.message
+    assert fin_spec.state == "finalized-clean"
+    assert fin_spec.data["auto_advance"] == "multi-model"
+
+    ctx = artifact_meta.legacy_context(repo)
+    st_sel = artifact_meta.read(alt_sel.id6, project_context=ctx)
+    st_unsel = artifact_meta.read(alt_unsel.id6, project_context=ctx)
+    st_ass = artifact_meta.read(sel_ass.id6, project_context=ctx)
+    assert st_sel.status == "reference"
+    assert st_sel.fields.get("outcome") == "adopted"
+    assert st_sel.fields.get("consumed_by") == [fx["working_doc_id6"]]
+    assert st_unsel.status == "reference"
+    assert st_unsel.fields.get("outcome") == "informational"
+    assert st_unsel.fields.get("consumed_by") == [fx["working_doc_id6"]]
+    assert st_ass.status == "reference"
+    assert st_ass.fields.get("outcome") == "adopted"
+    assert st_ass.fields.get("consumed_by") == [fx["working_doc_id6"]]
+    for rid in (alt_sel.id6, alt_unsel.id6, sel_ass.id6):
+        rpath = synth_finalize.resolve_record_path(repo, rid)
+        assert rpath is not None and rpath.is_file()
+
+    spec_path = synth_finalize.resolve_record_path(repo, fx["working_doc_id6"])
+    assert spec_path is not None
+    spec_text = spec_path.read_text(encoding="utf-8")
+    assert "### Alternative syntheses and selection" in spec_text
+    assert (
+        "selector dispatch (gem, agy/gemini38flashhigh, echoed, instruction-only)"
+        in spec_text
+    )
+    assert sel_ass.id6 in spec_text
+    assert alt_sel.id6 in spec_text
+    assert alt_unsel.id6 in spec_text
+    assert "unselected (candidate-level source for matrix only)" in spec_text
+
+
+def test_finalize_multisyn_research_classification_and_maintainer_provenance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """V-03: research finalize promotes alternative syntheses with informational outcome and
+    empty consumed_by, and renders maintainer selection mode in ## Synthesis provenance."""
+    repo_r, commit_r = _init_repo(tmp_path, monkeypatch, name="msyn-res-fin")
+    fx_r = _seed_research_run(repo_r, commit_r, set_id="msfin2")
+    rrun_id = fx_r["run_id"]
+    rrun_dir = fx_r["run_dir"]
+    rcomp = fx_r["comp"]
+    rrdoc = json.loads((rrun_dir / "run.json").read_text(encoding="utf-8"))
+
+    ralt1 = synth_state.publish_research_record(
+        repo_r,
+        rrun_dir,
+        set_id="msfin2",
+        kind="source-draft",
+        slug="cache-research",
+        summary="Selected research alternative",
+        body=_valid_research_body("Opus Research Alt"),
+        run_role="alternative-synthesis",
+        run_kind="research",
+        participant="opus",
+        ace="opencode",
+        model="opus55high",
+        identity_class="confirmed",
+        isolation="enforced",
+        assurance="thorough",
+        date_str="20261222",
+        companion_dir=rcomp,
+        target_status="active",
+        run_id=rrun_id,
+    )
+    ralt2 = synth_state.publish_research_record(
+        repo_r,
+        rrun_dir,
+        set_id="msfin2",
+        kind="source-draft",
+        slug="cache-research",
+        summary="Unselected research alternative",
+        body=_valid_research_body("Sol Research Alt"),
+        run_role="alternative-synthesis",
+        run_kind="research",
+        participant="sol",
+        ace="opencode",
+        model="gpt61solmedium",
+        identity_class="confirmed",
+        isolation="enforced",
+        assurance="thorough",
+        date_str="20261222",
+        companion_dir=rcomp,
+        target_status="active",
+        run_id=rrun_id,
+    )
+    rrdoc["records"][ralt1.id6] = ralt1.to_dict()
+    rrdoc["records"][ralt2.id6] = ralt2.to_dict()
+    rrdoc["alternative_syntheses"] = {
+        "opus": {
+            "id6": ralt1.id6,
+            "participant": "opus",
+            "ace": "opencode",
+            "model_token": "opus55high",
+            "identity_class": "confirmed",
+            "isolation": "enforced",
+            "rejected": False,
+            "failed": False,
+        },
+        "sol": {
+            "id6": ralt2.id6,
+            "participant": "sol",
+            "ace": "opencode",
+            "model_token": ralt2.model,
+            "identity_class": "confirmed",
+            "isolation": "enforced",
+            "rejected": False,
+            "failed": False,
+        },
+    }
+    rrdoc["synthesis_selection"] = {
+        "selected_id6": ralt1.id6,
+        "selected_participant": "opus",
+        "mode": "maintainer",
+        "rationale": "Maintainer chose opus.",
+    }
+    synth_state.atomic_write_json(rrun_dir / "run.json", rrdoc)
+    synth_state.atomic_write_json(rcomp / "run.json", rrdoc)
+
+    fin_res = synth_finalize.run_finalize(repo_r, rrun_id, apply=True)
+    assert fin_res.exit_code == 0, fin_res.message
+    assert fin_res.state == "finalized-clean"
+    rctx = artifact_meta.legacy_context(repo_r)
+    for rid in (ralt1.id6, ralt2.id6):
+        rst = artifact_meta.read(rid, project_context=rctx)
+        assert rst.status == "reference"
+        assert rst.fields.get("outcome") == "informational"
+        assert not rst.fields.get("consumed_by")
+    r_final_path = synth_finalize.resolve_record_path(repo_r, fx_r["working_doc_id6"])
+    assert r_final_path is not None
+    r_final_text = r_final_path.read_text(encoding="utf-8")
+    assert "### Alternative syntheses and selection" in r_final_text
+    assert "maintainer (aw synth decide)" in r_final_text
+
+
+def test_finalize_multisyn_r64_distinct_models_not_inflated(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """V-03: R-64 distinct-model count counts original candidates only and is never inflated
+    by alternative syntheses carrying different models."""
+    repo_m, commit_m = _init_repo(tmp_path, monkeypatch, name="msyn-r64-same")
+    same_model_parts = [
+        {
+            "label": "opus1",
+            "ace": "opencode",
+            "model_name": "opus55high",
+            "model_id": "anthropic/claude-opus-5-5",
+            "variant": "high",
+            "identity_class": "confirmed",
+            "isolation": "enforced",
+            "independence": "independent",
+        },
+        {
+            "label": "opus2",
+            "ace": "opencode",
+            "model_name": "opus55high",
+            "model_id": "anthropic/claude-opus-5-5",
+            "variant": "low",
+            "identity_class": "confirmed",
+            "isolation": "enforced",
+            "independence": "independent",
+        },
+    ]
+    fx_m = _seed_spec_run(
+        repo_m, commit_m, set_id="msfin3", participants=same_model_parts
+    )
+    mrdoc = json.loads((fx_m["run_dir"] / "run.json").read_text(encoding="utf-8"))
+    # Even if alternative_syntheses carries two different model_ids, R-64 (b) counts candidates ONLY
+    mrdoc["alternative_syntheses"] = {
+        "opus1": {
+            "id6": "81alt-aaa11",
+            "participant": "opus1",
+            "ace": "opencode",
+            "model_token": "opus55high",
+            "model_id": "anthropic/claude-opus-5-5",
+            "identity_class": "confirmed",
+            "isolation": "enforced",
+            "rejected": False,
+            "failed": False,
+        },
+        "sol_extra": {
+            "id6": "82alt-bbb22",
+            "participant": "sol_extra",
+            "ace": "opencode",
+            "model": "gpt61solmedium",
+            "model_id": "openai/gpt-6.1-sol",
+            "identity_class": "confirmed",
+            "isolation": "enforced",
+            "rejected": False,
+            "failed": False,
+        },
+    }
+    mrdoc["synthesis_selection"] = {
+        "selected_id6": "81alt-aaa11",
+        "selected_participant": "opus1",
+        "mode": "maintainer",
+        "rationale": "Maintainer choice.",
+    }
+    synth_state.atomic_write_json(fx_m["run_dir"] / "run.json", mrdoc)
+    synth_state.atomic_write_json(fx_m["comp"] / "run.json", mrdoc)
+
+    fin_same = synth_finalize.run_finalize(repo_m, fx_m["run_id"], apply=True)
+    assert fin_same.exit_code == 0
+    assert fin_same.state == "finalized-clean"
+    assert fin_same.data["auto_advance"] == "not-multi-model"
+    assert fin_same.data["r64"]["b_distinct_models"] is False
+    assert len(fin_same.data["r64"]["distinct_model_ids"]) == 1

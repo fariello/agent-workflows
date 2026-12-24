@@ -557,6 +557,7 @@ def test_all_eleven_waiting_reasons_next_actions_and_refusal_codes(
         "stage-failed": "retry-stage-required",
         "context-overflow": "use-from-run",
         "stage-rejected-cap": "use-from-run",
+        "synthesis-selection-needed": "selection-pending",
     }
     assert set(synth_engine.WAITING_REASONS.keys()) == set(expected_reasons.keys())
 
@@ -623,6 +624,18 @@ def test_all_eleven_waiting_reasons_next_actions_and_refusal_codes(
     assert (
         synth_engine.is_waiting_reason_hard_block(
             "stage-failed", has_earlier_working_revision=True
+        )
+        is False
+    )
+    assert (
+        synth_engine.is_waiting_reason_hard_block(
+            "synthesis-selection-needed", has_working_doc=False
+        )
+        is True
+    )
+    assert (
+        synth_engine.is_waiting_reason_hard_block(
+            "synthesis-selection-needed", has_working_doc=True
         )
         is False
     )
@@ -1060,3 +1073,323 @@ def test_verify_failure_not_marked_completed_and_retries_on_resume(
     assert verify_calls["count"] == 2
     rdoc2 = json.loads((rdir / "run.json").read_text(encoding="utf-8"))
     assert rdoc2.get("verify_completed") is True
+
+
+# ==================================================================================================
+# Multi-synthesizer recovery: interrupt resume, reduced-participation, reject, and cancel
+# ==================================================================================================
+
+
+def test_multisyn_interrupt_resume_reduced_reject_and_cancel(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """V-02 (d, e): interruption after 1 of 2 alternatives recovers without redispatching the
+    published alternative; single-survivor synthesizer failure pauses in reduced-participation
+    until --continue-reduced; run_reject handles alternative syntheses and multi-synthesizer
+    matrix/working-doc rejection under MAX_SYNTHESIS_REJECTIONS without deleting files; and
+    run_cancel archives all published alternative syntheses and selector assessments."""
+    repo, _commit, prof_cfg = _init_repo(tmp_path, monkeypatch)
+    brief = repo / "mrec.md"
+    brief.write_text(
+        "# Multi-Syn Recovery Spec\n\n## Objectives\n- Recover cleanly.\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", "mrec.md")
+    _git(repo, "commit", "-q", "-m", "add mrec brief")
+
+    # 1. Interrupt after 1 of 2 alternative syntheses -> resume finishes WITHOUT redispatching opus
+    r_int = synth_engine.run_start(
+        repo,
+        kind="spec",
+        brief_path=brief,
+        set_id="mrec01",
+        mode="quick",
+        with_participants=[
+            "opus=opus-high:opus55high",
+            "sol=sol-med:gpt61solmedium",
+            "gem=agy-gem:gemini38flashhigh",
+        ],
+        synthesizers=["opus", "sol"],
+        selection_mode="human",
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(kind="spec"),
+        install_signals=False,
+        **_catalog_probes(),
+    )
+    assert r_int.state == "waiting-for-human"
+    assert r_int.reason == "synthesis-selection-needed"
+    int_id = r_int.run_id or ""
+    int_dir = synth_state.resolve_run_selector(repo, int_id, mutating=False).run_dir
+    int_doc = json.loads((int_dir / "run.json").read_text(encoding="utf-8"))
+    comp_int = research_contract.companion_dir_for(repo / int_doc["brief"]["path"])
+    opus_alt_id = int_doc["alternative_syntheses"]["opus"]["id6"]
+    sol_alt_id = int_doc["alternative_syntheses"]["sol"]["id6"]
+
+    # Simulate crash after only opus published (remove sol from alternative_syntheses and events state)
+    int_doc["alternative_syntheses"] = {
+        "opus": int_doc["alternative_syntheses"]["opus"]
+    }
+    int_doc["records"][sol_alt_id]["status"] = "archive"
+    int_doc["records"][sol_alt_id]["outcome"] = "rejected"
+    int_doc["synthesis_selection"] = None
+    int_doc["state"] = "interrupted"
+    int_doc["waiting_reason"] = None
+    synth_state.append_event(
+        int_dir,
+        "state-changed",
+        {"to": "interrupted", "state": "interrupted", "reason": "sigint"},
+        run_id=int_id,
+        companion_dir=comp_int,
+        repo_root=repo,
+    )
+    synth_state.update_run_state_status(int_dir, "interrupted", reason="sigint")
+    synth_state.atomic_write_json(int_dir / "run.json", int_doc)
+
+    resumed_prompts: List[Dict[str, Any]] = []
+    r_after_int = synth_engine.run_resume(
+        repo,
+        int_id,
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(
+            kind="spec", captured_prompts=resumed_prompts
+        ),
+        install_signals=False,
+    )
+    assert r_after_int.state == "waiting-for-human"
+    assert r_after_int.reason == "synthesis-selection-needed"
+    synth_dispatches = [
+        c["participant"] for c in resumed_prompts if c["stage"] == "synthesize-spec"
+    ]
+    assert synth_dispatches == ["sol"]  # opus was NOT redispatched!
+    assert r_after_int.data["alternative_syntheses"]["opus"]["id6"] == opus_alt_id
+
+    # 2. run_reject on an alternative synthesis archives it (no delete) and regenerates with supersedes
+    new_sol_alt_id = r_after_int.data["alternative_syntheses"]["sol"]["id6"]
+    rej_alt = synth_engine.run_reject(
+        repo,
+        int_id,
+        new_sol_alt_id,
+        reason="sol draft missed edge cases",
+        apply=True,
+    )
+    assert rej_alt.exit_code == 0
+    assert rej_alt.state == "interrupted"
+    ctx = artifact_meta.legacy_context(repo)
+    st_rej = artifact_meta.read(new_sol_alt_id, project_context=ctx)
+    assert st_rej.status == "archive"
+    assert st_rej.fields.get("outcome") == "rejected"
+    assert (
+        Path(ctx.logical_roots["records"]) / st_rej.path
+    ).is_file()  # zero deletion!
+
+    regen_prompts: List[Dict[str, Any]] = []
+    r_regen = synth_engine.run_resume(
+        repo,
+        int_id,
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(
+            kind="spec", captured_prompts=regen_prompts
+        ),
+        install_signals=False,
+    )
+    assert r_regen.state == "waiting-for-human"
+    assert r_regen.reason == "synthesis-selection-needed"
+    assert [
+        c["participant"] for c in regen_prompts if c["stage"] == "synthesize-spec"
+    ] == ["sol"]
+    regen_sol_id = r_regen.data["alternative_syntheses"]["sol"]["id6"]
+    assert regen_sol_id != new_sol_alt_id
+    st_regen = artifact_meta.read(regen_sol_id, project_context=ctx)
+    assert st_regen.fields.get("supersedes") == new_sol_alt_id
+
+
+def test_multisyn_reduced_participation_sole_survivor_resume(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """V-02 (d): single-survivor synthesizer failure pauses in reduced-participation until
+    --continue-reduced, then selects the sole survivor without redispatching the failed one."""
+    repo, _commit, prof_cfg = _init_repo(tmp_path, monkeypatch)
+    brief = repo / "mrec_red.md"
+    brief.write_text(
+        "# Multi-Syn Reduced Spec\n\n## Objectives\n- Handle synthesizer drop.\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", "mrec_red.md")
+    _git(repo, "commit", "-q", "-m", "add mrec_red brief")
+
+    r_red = synth_engine.run_start(
+        repo,
+        kind="spec",
+        brief_path=brief,
+        set_id="mrec02",
+        mode="quick",
+        retry_budget=0,
+        with_participants=[
+            "opus=opus-high:opus55high",
+            "sol=sol-med:gpt61solmedium",
+            "gem=agy-gem:gemini38flashhigh",
+        ],
+        synthesizers=["opus", "sol"],
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(
+            kind="spec", fail_synthesizers=["sol"]
+        ),
+        install_signals=False,
+        **_catalog_probes(),
+    )
+    assert r_red.state == "waiting-for-human"
+    assert r_red.reason == "reduced-participation"
+    red_id = r_red.run_id or ""
+
+    # Bare resume refuses with reduced-participation-unconfirmed
+    with pytest.raises(synth_engine.SynthEngineError) as exc_rp:
+        synth_engine.run_resume(repo, red_id, apply=True, profile_config=prof_cfg)
+    assert exc_rp.value.code == "reduced-participation-unconfirmed"
+
+    # Resume with --continue-reduced selects sole survivor directly without redispatching failed sol
+    red_prompts: List[Dict[str, Any]] = []
+    r_red_done = synth_engine.run_resume(
+        repo,
+        red_id,
+        continue_reduced=True,
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(
+            kind="spec", fail_synthesizers=["sol"], captured_prompts=red_prompts
+        ),
+        install_signals=False,
+    )
+    assert r_red_done.state == "ready-to-finalize"
+    assert not any(
+        c["stage"] in ("synthesize-spec", "select-synthesis") for c in red_prompts
+    )
+    assert r_red_done.data["synthesis_selection"]["mode"] == "sole-survivor"
+
+
+def test_multisyn_matrix_rejection_cap_and_cancel_archive(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """V-02 (e): matrix rejection in multi-synthesizer run archives matrix, all active
+    alternatives, and selector assessment under MAX_SYNTHESIS_REJECTIONS without deleting
+    records, and run_cancel archives all remaining hot alternatives and selector assessments."""
+    repo, _commit, prof_cfg = _init_repo(tmp_path, monkeypatch)
+    brief = repo / "mrec_mat.md"
+    brief.write_text(
+        "# Multi-Syn Reject Spec\n\n## Objectives\n- Test reject and cancel.\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", "mrec_mat.md")
+    _git(repo, "commit", "-q", "-m", "add mrec_mat brief")
+    ctx = artifact_meta.legacy_context(repo)
+
+    r_mat = synth_engine.run_start(
+        repo,
+        kind="spec",
+        brief_path=brief,
+        set_id="mrec03",
+        mode="quick",
+        with_participants=[
+            "opus=opus-high:opus55high",
+            "sol=sol-med:gpt61solmedium",
+            "gem=agy-gem:gemini38flashhigh",
+        ],
+        synthesizers=["opus", "sol"],
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(kind="spec", add_conflict=True),
+        install_signals=False,
+        **_catalog_probes(),
+    )
+    assert r_mat.state == "waiting-for-human"
+    assert r_mat.reason == "decision-needed"  # before synth_refine_started!
+    mat_run_id = r_mat.run_id or ""
+    mat_dir = synth_state.resolve_run_selector(repo, mat_run_id, mutating=False).run_dir
+    mat_doc = json.loads((mat_dir / "run.json").read_text(encoding="utf-8"))
+    old_mid = mat_doc["matrix_id6"]
+    old_alt_ids = [
+        v["id6"] for v in mat_doc["alternative_syntheses"].values() if v.get("id6")
+    ]
+    old_sel_ass_id = mat_doc["synthesis_selection"]["assessment_id6"]
+
+    rej_mat = synth_engine.run_reject(
+        repo, mat_run_id, old_mid, reason="redo entire synthesis", apply=True
+    )
+    assert rej_mat.exit_code == 0
+    for archived_id in [old_mid, *old_alt_ids, old_sel_ass_id]:
+        st_a = artifact_meta.read(archived_id, project_context=ctx)
+        assert st_a.status == "archive"
+        assert st_a.fields.get("outcome") == "rejected"
+        assert (Path(ctx.logical_roots["records"]) / st_a.path).is_file()
+
+    # Reaching MAX_SYNTHESIS_REJECTIONS hits stage-rejected-cap without deleting files
+    mat_doc2 = json.loads((mat_dir / "run.json").read_text(encoding="utf-8"))
+    mat_doc2["synthesis_rejections"] = synth_engine.MAX_SYNTHESIS_REJECTIONS
+    synth_state.atomic_write_json(mat_dir / "run.json", mat_doc2)
+
+    rej_cap = synth_engine.run_reject(
+        repo, mat_run_id, old_mid, reason="redo 3 hits cap", apply=True
+    )
+    assert rej_cap.state == "waiting-for-human"
+    assert rej_cap.reason == "stage-rejected-cap"
+
+
+def test_multisyn_cancel_archives_alternatives_and_selector_assessment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """V-02 (e): run_cancel archives all hot alternative syntheses and selector assessments
+    with outcome='rejected' and deletes zero files."""
+    repo, _commit, prof_cfg = _init_repo(tmp_path, monkeypatch)
+    brief = repo / "mrec_can.md"
+    brief.write_text(
+        "# Multi-Syn Cancel Spec\n\n## Objectives\n- Archive on cancel.\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", "mrec_can.md")
+    _git(repo, "commit", "-q", "-m", "add mrec_can brief")
+    ctx = artifact_meta.legacy_context(repo)
+
+    r_can = synth_engine.run_start(
+        repo,
+        kind="spec",
+        brief_path=brief,
+        set_id="mrec04",
+        mode="quick",
+        with_participants=[
+            "opus=opus-high:opus55high",
+            "sol=sol-med:gpt61solmedium",
+            "gem=agy-gem:gemini38flashhigh",
+        ],
+        synthesizers=["opus", "sol"],
+        apply=True,
+        profile_config=prof_cfg,
+        subprocess_launcher=_make_scripted_launcher(
+            kind="spec",
+            selector_choice=None,
+            selector_needs="maintainer",
+            selector_recommendation="S-A",
+        ),
+        install_signals=False,
+        **_catalog_probes(),
+    )
+    assert r_can.state == "waiting-for-human"
+    assert r_can.reason == "synthesis-selection-needed"
+    can_id = r_can.run_id or ""
+    can_dir = synth_state.resolve_run_selector(repo, can_id, mutating=False).run_dir
+    r_can_doc = json.loads((can_dir / "run.json").read_text(encoding="utf-8"))
+    hot_alt_ids = [
+        v["id6"] for v in r_can_doc["alternative_syntheses"].values() if v.get("id6")
+    ]
+    hot_sel_id = r_can_doc["synthesis_selection"]["assessment_id6"]
+    assert len(hot_alt_ids) == 2 and hot_sel_id
+
+    can_res = synth_engine.run_cancel(repo, can_id, reason="operator abort", apply=True)
+    assert can_res.state == "cancelled"
+    for aid in [*hot_alt_ids, hot_sel_id]:
+        st_c = artifact_meta.read(aid, project_context=ctx)
+        assert st_c.status == "archive"
+        assert st_c.fields.get("outcome") == "rejected"
+        assert (Path(ctx.logical_roots["records"]) / st_c.path).is_file()

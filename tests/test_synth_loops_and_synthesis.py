@@ -3176,3 +3176,623 @@ def test_verification_edge_cases_dp_split_blank_status_blind_id_leak_and_verify_
     assert vres.run_state == "capped"
     assert vres.stop_reason == "max-seconds"
     assert synth_state.load_run_state(run_dir)["state"] == "capped"
+
+
+# ==================================================================================================
+# Multi-synthesizer alternative syntheses, blind selector, and candidate-level matrix attachment
+# ==================================================================================================
+
+
+def test_run_alternative_syntheses_blind_isolation_resume_and_archive(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """V-01: run_alternative_syntheses publishes isolated alternative-synthesis records,
+    archives draft matrices in <C>/alternatives/, skips existing alternatives on resume,
+    and reconstructs full state via load_alternative_synthesis_from_disk."""
+    repo, commit = _init_migrated_repo(tmp_path, monkeypatch)
+    run_id, run_dir = synth_state.create_run_dir(
+        repo, set_id="msyn01", kind="spec", state="running"
+    )
+    comp = repo / ".aw" / "records" / "research" / "active" / "msyn01.data"
+    obs = [synth_freeze.BriefObligation("B-1", "Core", "Enforce isolation", 1)]
+    _bootstrap_companion(
+        comp,
+        run_id=run_id,
+        set_id="msyn01",
+        kind="spec",
+        commit=commit,
+        obligations=obs,
+    )
+
+    body_a = "# Candidate A\n\n## Core\n\n- R-10: Isolate each dispatch cleanly.\n"
+    body_b = "# Candidate B\n\n## Core\n\n- R-20: Bound retry counts strictly.\n"
+    src_a = synth_synthesis.SynthesisSource(
+        doc_id6="11aaa-aaa11",
+        source_kind="candidate",
+        revision=0,
+        body=body_a,
+        rev0_sha256=synth_state.sha256_text(body_a),
+        participant_label="alpha",
+        ace="opencode",
+        model_token="opus55high",
+        model_id="anthropic/claude-opus-4-6",
+        identity_class="confirmed",
+        filename="cand-alpha.md",
+    )
+    src_b = synth_synthesis.SynthesisSource(
+        doc_id6="22bbb-bbb22",
+        source_kind="candidate",
+        revision=0,
+        body=body_b,
+        rev0_sha256=synth_state.sha256_text(body_b),
+        participant_label="beta",
+        ace="opencode",
+        model_token=_SOL_VOCAB,
+        model_id="openai/gpt-6.1-sol",
+        identity_class="confirmed",
+        filename="cand-beta.md",
+    )
+
+    alpha = _make_participant(
+        "alpha", model_id="anthropic/claude-opus-4-6", model_token="opus55high"
+    )
+    beta = _make_participant(
+        "beta", model_id="openai/gpt-6.1-sol", model_token=_SOL_VOCAB
+    )
+
+    launched_dids: List[Tuple[str, str]] = []
+    published_callbacks: List[str] = []
+
+    def _launcher(
+        argv: Sequence[str], *, cwd: Path, env: Mapping[str, str]
+    ) -> _ScriptedPopen:
+        prompt_text = ""
+        if "--file" in argv:
+            prompt_text = (cwd / argv[argv.index("--file") + 1]).read_text(
+                encoding="utf-8"
+            )
+        meta = _extract_prompt_metadata(prompt_text)
+        did = meta["dispatch"]
+        part = cwd.name[len(f"synth-{run_id}-") :].split("-")[0]
+        launched_dids.append((part, did))
+
+        inputs_dir = cwd / ".aw" / "state" / "synth-inputs" / did
+        manifest = json.loads(
+            (inputs_dir / "manifest.json").read_text(encoding="utf-8")
+        )
+        # Neither synthesizer sees another synthesizer's output (only candidates A, B)
+        assert sorted(c["label"] for c in manifest["candidates"]) == ["A", "B"]
+
+        rows: List[Dict[str, Any]] = []
+        idx = 1
+        for entry in manifest["candidates"]:
+            lbl = entry["label"]
+            txt = (inputs_dir / entry["file"]).read_text(encoding="utf-8")
+            for line in txt.splitlines():
+                s = line.strip()
+                if s.startswith("## ") or "- R-" in s:
+                    rows.append(
+                        {
+                            "id": f"M-{idx}",
+                            "topic": f"Row {idx}",
+                            "sources": [{"ref": f"{lbl}@r0#core", "quote": s}],
+                            "relation": "same",
+                            "disposition": "adopted",
+                            "target": "#core",
+                            "origin": "candidate",
+                            "rationale": f"Synthesized by {part} variant.",
+                        }
+                    )
+                    idx += 1
+        merged = (
+            f"# Synthesis Proposal ({part})\n\n"
+            "## Core\n\n"
+            f"- R-10: Isolate each dispatch cleanly ({part} framing).\n"
+            "- R-20: Bound retry counts strictly.\n"
+        )
+        outbox = cwd / meta["outbox_rel"]
+        _write_outbox_response(
+            outbox,
+            meta=meta,
+            stage="synthesize-spec",
+            doc_filename="merged.md",
+            doc_body=merged,
+            coverage={"B-1": ["#core"]},
+            matrix=rows,
+            conflicts=[],
+        )
+        return _ScriptedPopen()
+
+    res = synth_synthesis.run_alternative_syntheses(
+        repo,
+        run_dir,
+        companion_dir=comp,
+        set_id="msyn01",
+        base_slug="iso-spec",
+        kind="spec",
+        sources=[src_a, src_b],
+        synthesizers=[alpha, beta],
+        all_participants=[alpha, beta],
+        brief_text="# Brief\n- B-1: Enforce isolation\n",
+        obligations=obs,
+        source_commit=commit,
+        concurrency=2,
+        on_alternative_published=lambda alt: published_callbacks.append(alt.id6),
+        subprocess_launcher=_launcher,
+        sleep_fn=lambda _s: None,
+        run_id=run_id,
+    )
+
+    assert len(res.alternatives) == 2
+    assert [a.participant for a in res.alternatives] == ["alpha", "beta"]
+    assert sorted(d for _, d in launched_dids) == ["d001", "d002"]
+    assert len(published_callbacks) == 2
+    assert (run_dir / synth_synthesis.BLIND_LABEL_MAP_FILENAME).is_file()
+    assert not (comp / synth_synthesis.BLIND_LABEL_MAP_FILENAME).exists()
+
+    ctx = artifact_meta.legacy_context(repo)
+    for alt in res.alternatives:
+        st = artifact_meta.read(alt.id6, project_context=ctx)
+        assert st.fields.get("run_role") == "alternative-synthesis"
+        assert st.fields.get("participant") == alt.participant
+        assert (comp / "revisions" / f"{alt.id6}-r00.md").is_file()
+        mat_json = comp / "alternatives" / f"{alt.id6}-matrix.json"
+        mat_md = comp / "alternatives" / f"{alt.id6}-matrix.md"
+        assert mat_json.is_file()
+        assert mat_md.is_file()
+        saved = json.loads(mat_json.read_text(encoding="utf-8"))
+        for key in (
+            "id6",
+            "participant",
+            "dispatch_id",
+            "ace",
+            "model_token",
+            "identity_class",
+            "isolation",
+            "restored_matrix",
+            "coverage",
+            "conflicts",
+            "maintainer_conflicts",
+            "same_model_warnings",
+            "model_diversity",
+        ):
+            assert key in saved
+
+        reloaded = synth_synthesis.load_alternative_synthesis_from_disk(comp, alt.id6)
+        assert reloaded is not None
+        assert reloaded.id6 == alt.id6
+        assert reloaded.participant == alt.participant
+        assert reloaded.restored_matrix == alt.restored_matrix
+        assert reloaded.merged_body.strip() == alt.merged_body.strip()
+
+    # No competing reconciliation-report record was published
+    replayed = synth_state.replay_run_state(run_dir)
+    assert not any(
+        r.get("kind") == "reconciliation-report" for r in replayed.records.values()
+    )
+
+    # Resume with existing_alternatives=[alpha] skips alpha and dispatches ONLY beta
+    launched_dids.clear()
+    res_resume = synth_synthesis.run_alternative_syntheses(
+        repo,
+        run_dir,
+        companion_dir=comp,
+        set_id="msyn01",
+        base_slug="iso-spec",
+        kind="spec",
+        sources=[src_a, src_b],
+        synthesizers=[alpha, beta],
+        all_participants=[alpha, beta],
+        brief_text="# Brief\n- B-1: Enforce isolation\n",
+        obligations=obs,
+        source_commit=commit,
+        existing_alternatives=[res.alternatives[0]],
+        dispatch_id_seq=synth_loops.DispatchIdSequence(3),
+        subprocess_launcher=_launcher,
+        sleep_fn=lambda _s: None,
+        run_id=run_id,
+    )
+    assert [p for p, _ in launched_dids] == ["beta"]
+    assert res_resume.alternatives[0].id6 == res.alternatives[0].id6
+    assert res_resume.alternatives[1].id6 != res.alternatives[1].id6
+
+
+def test_run_synthesis_selector_blind_scrubbing_agy_and_provenance_retry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """V-01: run_synthesis_selector scrubs all synthesizer identities, filenames, and alt id6s
+    (for oc and agy), retries provenance-invalid unselected_notes/quotes/anchors, and publishes
+    the selector's rationale as a tracked assessment record."""
+    repo, commit = _init_migrated_repo(tmp_path, monkeypatch)
+    run_id, run_dir = synth_state.create_run_dir(
+        repo, set_id="msel01", kind="spec", state="running"
+    )
+    comp = repo / ".aw" / "records" / "research" / "active" / "msel01.data"
+    obs = [synth_freeze.BriefObligation("B-1", "Core", "Pick best synthesis", 1)]
+    _bootstrap_companion(
+        comp,
+        run_id=run_id,
+        set_id="msel01",
+        kind="spec",
+        commit=commit,
+        obligations=obs,
+    )
+
+    alt1 = synth_synthesis.AlternativeSynthesis(
+        id6="ab12cd",
+        participant="alpha",
+        dispatch_id="d001",
+        merged_body=(
+            "# Alpha Draft\n\n"
+            "## Architecture\n\n"
+            "Use bounded worker pools with explicit lease ownership.\n"
+        ),
+        coverage={"B-1": ["#architecture"]},
+        matrix=(),
+        restored_matrix=(),
+        conflicts=(),
+        maintainer_conflicts=(),
+        same_model_warnings=(),
+        model_diversity="2 of 2",
+        distinct_models=2,
+        total_candidates=2,
+        ace="opencode",
+        model_token="opus55high",
+        model_id="anthropic/claude-opus-4-6",
+        identity_class="confirmed",
+        isolation="enforced",
+        filename="20261224-msel01-01-ab12cd-spec.opencode.opus55high.source-draft.md",
+    )
+    alt2 = synth_synthesis.AlternativeSynthesis(
+        id6="ef34gh",
+        participant="beta",
+        dispatch_id="d002",
+        merged_body=(
+            "# Beta Draft\n\n"
+            "## Architecture\n\n"
+            "Use single-threaded serial dispatch without leasing.\n"
+        ),
+        coverage={"B-1": ["#architecture"]},
+        matrix=(),
+        restored_matrix=(),
+        conflicts=(),
+        maintainer_conflicts=(),
+        same_model_warnings=(),
+        model_diversity="2 of 2",
+        distinct_models=2,
+        total_candidates=2,
+        ace="opencode",
+        model_token=_SOL_VOCAB,
+        model_id="openai/gpt-6.1-sol",
+        identity_class="confirmed",
+        isolation="enforced",
+        filename="20261224-msel01-02-ef34gh-spec.opencode.gpt61solmedium.source-draft.md",
+    )
+
+    alpha = _make_participant(
+        "alpha", model_id="anthropic/claude-opus-4-6", model_token="opus55high"
+    )
+    beta = _make_participant(
+        "beta", model_id="openai/gpt-6.1-sol", model_token=_SOL_VOCAB
+    )
+    selector_agy = _make_participant(
+        "gamma",
+        runner="agy",
+        model_id="gemini-3.8-flash-high",
+        model_token="gemini38flashhigh",
+    )
+
+    attempt_counter = {"n": 0}
+    captured_prompt: List[str] = []
+
+    def _selector_launcher(
+        argv: Sequence[str], *, cwd: Path, env: Mapping[str, str]
+    ) -> _ScriptedPopen:
+        attempt_counter["n"] += 1
+        prompt_text = argv[argv.index("-p") + 1] if "-p" in argv else ""
+        captured_prompt.append(prompt_text)
+        meta = _extract_prompt_metadata(prompt_text)
+        did = meta["dispatch"]
+
+        # Verify agy staged input paths are worktree-relative under .aw/state/synth-inputs/<did>/
+        assert f".aw/state/synth-inputs/{did}/brief.md" in prompt_text
+        assert f".aw/state/synth-inputs/{did}/obligations.md" in prompt_text
+        assert f".aw/state/synth-inputs/{did}/alternatives.md" in prompt_text
+
+        # Verify zero sensitive tokens leaked into staged selector inputs
+        inputs_dir = cwd / ".aw" / "state" / "synth-inputs" / did
+        combined_inputs = "\n".join(
+            p.read_text(encoding="utf-8")
+            for p in sorted(inputs_dir.rglob("*"))
+            if p.is_file()
+        )
+        for forbidden in (
+            "alpha",
+            "beta",
+            "opencode",
+            "opus55high",
+            _SOL_VOCAB,
+            "ab12cd",
+            "ef34gh",
+            "claude-opus-4-6",
+            "gpt-6.1-sol",
+        ):
+            assert forbidden not in combined_inputs
+
+        outbox = cwd / meta["outbox_rel"]
+        outbox.mkdir(parents=True, exist_ok=True)
+        # Attempt 1: bad unselected_notes (names selected label + bad anchor + non-verbatim quote) -> provenance-invalid retry!
+        if attempt_counter["n"] == 1:
+            sel_payload = {
+                "selected": "S-A",
+                "rationale": "S-A has stronger leasing semantics.",
+                "needs": "none",
+                "recommendation": None,
+                "unselected_notes": [
+                    {
+                        "label": "S-B",
+                        "topic": "Leasing",
+                        "quote": "This fabricated quote does not exist anywhere.",
+                        "anchor": "#nonexistent-heading",
+                        "rationale": "Omitted lease semantics.",
+                    }
+                ],
+            }
+        else:
+            # Read actual S-B body to emit a valid verbatim quote and valid anchor
+            sb_body = (inputs_dir / "alternative-S-B.md").read_text(encoding="utf-8")
+            sb_quote = (
+                "Use single-threaded serial dispatch without leasing."
+                if "single-threaded" in sb_body
+                else "Use bounded worker pools with explicit lease ownership."
+            )
+            sel_payload = {
+                "selected": "S-A",
+                "rationale": "S-A satisfies the concurrency and leasing requirements.",
+                "needs": "none",
+                "recommendation": None,
+                "unselected_notes": [
+                    {
+                        "label": "S-B",
+                        "topic": "Concurrency design",
+                        "quote": sb_quote,
+                        "anchor": "#architecture",
+                        "rationale": "Less suitable architecture for parallel workers.",
+                    }
+                ],
+            }
+        envelope = {
+            "synth_outcome": 1,
+            "run": meta["run"],
+            "dispatch": did,
+            "stage": "select-synthesis",
+            "input_digest": meta["input_digest"],
+            "documents": [],
+            "findings": [],
+            "selection": sel_payload,
+        }
+        (outbox / "outcome.json").write_text(
+            json.dumps(envelope, indent=2), encoding="utf-8"
+        )
+        return _ScriptedPopen()
+
+    sel_dec = synth_synthesis.run_synthesis_selector(
+        repo,
+        run_dir,
+        companion_dir=comp,
+        set_id="msel01",
+        base_slug="iso-spec",
+        kind="spec",
+        alternatives=[alt1, alt2],
+        selector=selector_agy,
+        all_participants=[alpha, beta, selector_agy],
+        brief_text="# Brief\n- B-1: Pick best synthesis\n",
+        obligations=obs,
+        source_commit=commit,
+        retry_budget=2,
+        subprocess_launcher=_selector_launcher,
+        sleep_fn=lambda _s: None,
+        run_id=run_id,
+    )
+
+    assert attempt_counter["n"] == 2  # Retried once on provenance-invalid!
+    assert sel_dec.selected_blind_label == "S-A"
+    assert sel_dec.selected_id6 in ("ab12cd", "ef34gh")
+    assert sel_dec.assessment_record is not None
+    assert (run_dir / synth_synthesis.SELECTOR_LABEL_MAP_FILENAME).is_file()
+    assert not (comp / synth_synthesis.SELECTOR_LABEL_MAP_FILENAME).exists()
+
+    ctx = artifact_meta.legacy_context(repo)
+    ass_st = artifact_meta.read(sel_dec.assessment_record.id6, project_context=ctx)
+    assert ass_st.fields.get("research_kind") == "assessment"
+    assert ass_st.fields.get("ace") == "agy"
+    assert ass_st.fields.get("model") == "gemini38flashhigh"
+
+
+def test_attach_unselected_syntheses_to_matrix_and_verify_scrubbing(
+    tmp_path: Path,
+) -> None:
+    """V-01: POST_SELECTION_MATRIX_ORIGINS vs raw MATRIX_ORIGINS, non-colliding M-<n>
+    candidate-level rows with deterministic quote/anchor fallbacks, extended matrix rendering,
+    and leak-free thorough verify blind scrubbing."""
+    assert "alternative-synthesis" in synth_synthesis.POST_SELECTION_MATRIX_ORIGINS
+    assert "alternative-synthesis" not in synth_synthesis.MATRIX_ORIGINS
+
+    # Raw synthesizer provenance MUST still reject origin='alternative-synthesis'
+    src_a = synth_synthesis.SynthesisSource(
+        doc_id6="11aaa-aaa11",
+        source_kind="candidate",
+        revision=0,
+        body="# A\n\n## Core\n\n- R-01: Alpha rule.\n",
+        rev0_sha256="a" * 64,
+        participant_label="alpha",
+        ace="opencode",
+        model_token="opus55high",
+        model_id="anthropic/claude-opus-4-6",
+        identity_class="confirmed",
+    )
+    src_b = synth_synthesis.SynthesisSource(
+        doc_id6="22bbb-bbb22",
+        source_kind="candidate",
+        revision=0,
+        body="# B\n\n## Core\n\n- R-02: Beta rule.\n",
+        rev0_sha256="b" * 64,
+        participant_label="beta",
+        ace="opencode",
+        model_token=_SOL_VOCAB,
+        model_id="openai/gpt-6.1-sol",
+        identity_class="confirmed",
+    )
+    lmap = synth_synthesis.assign_blind_labels([src_a, src_b], run_id="run-mat01")
+    with pytest.raises(synth_synthesis.SynthSynthesisError) as raw_exc:
+        synth_synthesis.validate_synthesis_provenance(
+            matrix=[
+                {
+                    "id": "M-1",
+                    "topic": "Disallowed raw origin",
+                    "sources": [{"ref": "A@r0#core", "quote": "- R-01: Alpha rule."}],
+                    "relation": "conflict",
+                    "disposition": "rejected",
+                    "target": None,
+                    "origin": "alternative-synthesis",
+                    "rationale": "Should not be allowed in raw synthesizer output.",
+                }
+            ],
+            merged_text="# Merged\n\n## Core\n\n- R-01: Alpha rule.\n",
+            coverage={"B-1": ["#core"]},
+            label_map=lmap,
+            obligation_ids=["B-1"],
+        )
+    assert raw_exc.value.code == "provenance-invalid"
+
+    # Attach unselected synthesis with NO unselected_notes (maintainer decide fallback)
+    sel_body = "# Selected Spec\n\n## Core\n\n- R-01: Selected rule only.\n"
+    unsel_body = (
+        "# Unselected Spec\n\n"
+        "## Fallback Section\n\n"
+        "Unselected synthesis proposed an alternate storage engine.\n"
+    )
+    sel_alt = synth_synthesis.AlternativeSynthesis(
+        id6="41sel-aaa11",
+        participant="alpha",
+        dispatch_id="d001",
+        merged_body=sel_body,
+        coverage={"B-1": ["#core"]},
+        matrix=(),
+        restored_matrix=(
+            {
+                "id": "M-3",
+                "topic": "Core rule",
+                "sources": [
+                    {"ref": "11aaa-aaa11@r0#core", "quote": "- R-01: Alpha rule."}
+                ],
+                "relation": "same",
+                "disposition": "adopted",
+                "target": "#core",
+                "origin": "candidate",
+                "rationale": "Adopted from candidate A.",
+            },
+        ),
+        conflicts=(),
+        maintainer_conflicts=(),
+        same_model_warnings=(),
+        model_diversity="2 of 2",
+        distinct_models=2,
+        total_candidates=2,
+        ace="opencode",
+        model_token="opus55high",
+        identity_class="confirmed",
+        isolation="enforced",
+    )
+    unsel_alt = synth_synthesis.AlternativeSynthesis(
+        id6="42uns-bbb22",
+        participant="beta",
+        dispatch_id="d002",
+        merged_body=unsel_body,
+        coverage={"B-1": ["#fallback-section"]},
+        matrix=(),
+        restored_matrix=(),
+        conflicts=(),
+        maintainer_conflicts=(),
+        same_model_warnings=(),
+        model_diversity="2 of 2",
+        distinct_models=2,
+        total_candidates=2,
+        ace="opencode",
+        model_token=_SOL_VOCAB,
+        identity_class="confirmed",
+        isolation="enforced",
+    )
+
+    attached = synth_synthesis.attach_unselected_syntheses_to_matrix(
+        sel_alt.restored_matrix,
+        selected=sel_alt,
+        unselected=[unsel_alt],
+        selection_decision=None,
+        fallback_rationale="Maintainer preferred alpha's leasing model.",
+    )
+    assert len(attached) == 2
+    alt_row = attached[1]
+    assert alt_row["id"] == "M-4"  # Strictly above existing M-3
+    assert alt_row["origin"] == "alternative-synthesis"
+    assert alt_row["relation"] == "conflict"
+    assert alt_row["disposition"] == "rejected"
+    assert alt_row["target"] is None
+    assert alt_row["rationale"] == "Maintainer preferred alpha's leasing model."
+    assert len(alt_row["sources"]) == 1
+    assert alt_row["sources"][0]["ref"] == "42uns-bbb22@r0#fallback-section"
+    q_text = alt_row["sources"][0]["quote"]
+    assert len(q_text) <= synth_synthesis.MAX_QUOTE_CHARS
+    assert q_text in synth_synthesis.normalize_quote(unsel_body)
+    # Selected body untouched by unselected text
+    assert "alternate storage engine" not in sel_alt.merged_body
+
+    # Extended matrix rendering includes Alternative syntheses table; single-synthesizer omits it
+    single_md = synth_synthesis.render_matrix_markdown(
+        restored_matrix=sel_alt.restored_matrix,
+        conflicts=(),
+        label_map=lmap,
+        coverage=sel_alt.coverage,
+        obligation_ids=["B-1"],
+        run_id="run-mat01",
+        model_diversity="2 of 2",
+    )
+    assert "## Alternative syntheses (candidate-level sources)" not in single_md
+
+    multi_md = synth_synthesis.render_matrix_markdown(
+        restored_matrix=attached,
+        conflicts=(),
+        label_map=lmap,
+        coverage=sel_alt.coverage,
+        obligation_ids=["B-1"],
+        run_id="run-mat01",
+        model_diversity="2 of 2",
+        alternative_syntheses=[
+            sel_alt.to_metadata_dict(),
+            unsel_alt.to_metadata_dict(),
+        ],
+        selected_alternative_id6=sel_alt.id6,
+    )
+    assert "## Alternative syntheses (candidate-level sources)" in multi_md
+    assert "selected" in multi_md
+    assert "unselected (candidate-level source)" in multi_md
+
+    # Thorough-mode verify blind scrubbing on extended matrix succeeds with ZERO blind-packet-leak!
+    alpha_h = _make_participant(
+        "alpha", model_id="anthropic/claude-opus-4-6", model_token="opus55high"
+    )
+    beta_h = _make_participant(
+        "beta", model_id="openai/gpt-6.1-sol", model_token=_SOL_VOCAB
+    )
+    pkt = synth_synthesis.build_blind_input_packet(
+        tmp_path / "verify-blind",
+        label_map=lmap,
+        brief_text="# Brief\n- B-1: Core.\n",
+        obligations_text="- B-1: Core.\n",
+        participants=[alpha_h, beta_h],
+        matrix_text=multi_md,
+        working_doc_text=sel_body,
+    )
+    assert "matrix.md" in pkt.files
+    assert "opus55high" not in pkt.files["matrix.md"]
+    assert _SOL_VOCAB not in pkt.files["matrix.md"]

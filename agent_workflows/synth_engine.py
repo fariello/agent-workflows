@@ -269,6 +269,14 @@ WAITING_REASONS: Dict[str, WaitingReasonSpec] = {
         can_continue_in_same_run=False,
         summary="Rejection retry limit reached; start a new run with --from-run.",
     ),
+    "synthesis-selection-needed": WaitingReasonSpec(
+        reason="synthesis-selection-needed",
+        hard_block_rule="when-no-working-doc",
+        refusal_code="selection-pending",
+        required_resume_flag=None,
+        can_continue_in_same_run=True,
+        summary="Multiple alternative syntheses await selection via aw synth decide <run> selection --choose <alt-id6|label> --message <text> --by-human.",
+    ),
 }
 
 
@@ -299,6 +307,49 @@ def is_waiting_reason_hard_block(
     return True
 
 
+def _pending_alternatives_for_actions(
+    run_doc: Mapping[str, Any],
+) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+    """Extract active pending alternative syntheses and optional selector recommendation from run_doc."""
+    raw_alts = run_doc.get("alternative_syntheses")
+    pending: List[Dict[str, Any]] = []
+    if isinstance(raw_alts, Mapping):
+        for lbl, info in raw_alts.items():
+            if not isinstance(info, Mapping):
+                continue
+            if info.get("rejected") or info.get("failed"):
+                continue
+            aid = info.get("id6")
+            if isinstance(aid, str) and aid.strip():
+                pending.append(
+                    {
+                        "id6": aid.strip(),
+                        "participant": str(info.get("participant") or lbl),
+                    }
+                )
+    elif isinstance(raw_alts, Sequence) and not isinstance(raw_alts, (str, bytes)):
+        for info in raw_alts:
+            if not isinstance(info, Mapping):
+                continue
+            if info.get("rejected") or info.get("failed"):
+                continue
+            aid = info.get("id6")
+            if isinstance(aid, str) and aid.strip():
+                pending.append(
+                    {
+                        "id6": aid.strip(),
+                        "participant": str(info.get("participant") or ""),
+                    }
+                )
+    sel = run_doc.get("synthesis_selection")
+    rec: Optional[str] = None
+    if isinstance(sel, Mapping):
+        raw_rec = sel.get("recommendation") or sel.get("recommendation_blind_label")
+        if isinstance(raw_rec, str) and raw_rec.strip():
+            rec = raw_rec.strip()
+    return pending, rec
+
+
 def build_next_actions(
     run_id: str,
     *,
@@ -309,6 +360,8 @@ def build_next_actions(
     working_doc_id6: Optional[str] = None,
     open_conflicts: Sequence[str] = (),
     pending_gate_docs: Sequence[str] = (),
+    pending_alternatives: Sequence[Any] = (),
+    selector_recommendation: Optional[str] = None,
     unknown_dispatches: Sequence[str] = (),
     modified_docs: Sequence[str] = (),
     has_candidates: bool = True,
@@ -428,6 +481,31 @@ def build_next_actions(
             actions.append(cancel_cmd)
         elif waiting_reason == "stage-rejected-cap":
             actions.append(from_run_refine)
+            if has_working_doc:
+                actions.append(finalize_cmd)
+            actions.append(cancel_cmd)
+        elif waiting_reason == "synthesis-selection-needed":
+            if selector_recommendation:
+                actions.append(
+                    f"aw synth decide {run_id} selection --choose recommendation --message <text> --by-human"
+                )
+            if pending_alternatives:
+                for alt in pending_alternatives:
+                    if isinstance(alt, Mapping):
+                        alt_id = str(
+                            alt.get("id6") or alt.get("participant") or ""
+                        ).strip()
+                    else:
+                        alt_id = str(alt or "").strip()
+                    if alt_id:
+                        actions.append(
+                            f"aw synth decide {run_id} selection --choose {alt_id} --message <text> --by-human"
+                        )
+            elif not selector_recommendation:
+                actions.append(
+                    f"aw synth decide {run_id} selection --choose <alt-id6|label> --message <text> --by-human"
+                )
+            actions.append(f"aw synth resume {run_id} --apply")
             if has_working_doc:
                 actions.append(finalize_cmd)
             actions.append(cancel_cmd)
@@ -1140,10 +1218,22 @@ def format_explicit_start_command(
         if lbl and prof and tok:
             parts.extend(["--with", f"{lbl}={prof}:{tok}"])
 
+    synthesizers_list = [
+        str(s).strip()
+        for s in (resolved_config.get("synthesizers") or ())
+        if str(s).strip()
+    ]
+    if synthesizers_list:
+        parts.extend(["--synthesizers", ",".join(synthesizers_list)])
+        sel_mode = str(resolved_config.get("selection_mode") or "auto").strip().lower()
+        if sel_mode != "auto":
+            parts.extend(["--selection-mode", sel_mode])
+
     roles = resolved_config.get("roles")
     if isinstance(roles, Mapping):
         for role_keys, cli_name in (
             (("synthesize",), "synthesize"),
+            (("select",), "select"),
             (("synth-refine", "synth_refine"), "synth-refine"),
             (("verify",), "verify"),
             (("explicit_refine_role", "refine"), "refine"),
@@ -1650,6 +1740,36 @@ def _perform_cancel_teardown(
         for rid, rinfo in run_doc["records"].items():
             if rid not in all_records and isinstance(rinfo, Mapping):
                 all_records[rid] = dict(rinfo)
+    raw_alts = run_doc.get("alternative_syntheses")
+    alt_iter = (
+        raw_alts.values()
+        if isinstance(raw_alts, Mapping)
+        else (
+            raw_alts
+            if isinstance(raw_alts, Sequence) and not isinstance(raw_alts, (str, bytes))
+            else ()
+        )
+    )
+    for ainfo in alt_iter:
+        if isinstance(ainfo, Mapping) and ainfo.get("id6"):
+            aid = str(ainfo["id6"])
+            if aid not in all_records:
+                all_records[aid] = {
+                    "id6": aid,
+                    "record_type": "research",
+                    "kind": "source-draft",
+                    "run_role": "alternative-synthesis",
+                }
+    sel_info = run_doc.get("synthesis_selection")
+    if isinstance(sel_info, Mapping) and sel_info.get("assessment_id6"):
+        sel_aid = str(sel_info["assessment_id6"])
+        if sel_aid not in all_records:
+            all_records[sel_aid] = {
+                "id6": sel_aid,
+                "record_type": "research",
+                "kind": "assessment",
+                "run_role": "assessment",
+            }
 
     meta_ctx = _artifact_meta.legacy_context(repo)
     archived_records: List[str] = []
@@ -2515,6 +2635,7 @@ def _execute_stage_machine(
             if dinfo.get("status") == "unknown-outcome"
         ]
 
+        pending_alts, sel_rec = _pending_alternatives_for_actions(run_doc)
         nxt, nxt_acts = build_next_actions(
             run_id,
             state=state,
@@ -2524,6 +2645,8 @@ def _execute_stage_machine(
             working_doc_id6=wdoc_id,
             open_conflicts=summary["open_maintainer_conflicts"],
             pending_gate_docs=pending_gate,
+            pending_alternatives=pending_alts,
+            selector_recommendation=sel_rec,
             unknown_dispatches=unknown_dids,
             modified_docs=modified_docs,
             has_candidates=has_candidates,
@@ -2560,6 +2683,12 @@ def _execute_stage_machine(
             "brief_id6": brief_id6,
             "elapsed_active_seconds": run_doc.get("elapsed_active_seconds", 0.0),
         }
+        if run_doc.get("alternative_syntheses"):
+            data["alternative_syntheses"] = copy.deepcopy(
+                run_doc["alternative_syntheses"]
+            )
+        if run_doc.get("synthesis_selection") is not None:
+            data["synthesis_selection"] = copy.deepcopy(run_doc["synthesis_selection"])
         if extra_data:
             data.update(dict(extra_data))
 
@@ -4001,9 +4130,9 @@ def _execute_stage_machine(
             )
 
         roles_cfg = cfg.get("roles") or {}
-        synth_lbl = str(roles_cfg.get("synthesize") or surviving_labels[0])
-        synthesizer_h = handles_by_label.get(synth_lbl) or handles[0]
-
+        synthesizers_cfg = tuple(
+            str(s).strip() for s in (cfg.get("synthesizers") or ()) if str(s).strip()
+        )
         claims_text_for_synth: Optional[str] = None
         cand_ledgers: List[_synth_research.ValidatedCandidateLedger] = []
         if kind == "research":
@@ -4033,88 +4162,587 @@ def _execute_stage_machine(
 
         run_doc["synthesize_launched"] = True
         _save_run_doc(rdir, run_doc, repo_root=repo, companion_dir=comp)
-        _emit_progress(
-            progress_fn,
-            run_id=run_id,
-            stage="synthesize",
-            participant=synthesizer_h.label,
-            event="started",
-        )
 
-        try:
-            sres = _synth_synthesis.run_synthesis(
-                repo,
-                rdir,
-                companion_dir=comp,
-                set_id=set_id,
-                base_slug=base_slug,
-                kind=kind,
-                sources=sources_list,
-                synthesizer=synthesizer_h,
-                permitted_budgets=permitted_budgets,
-                all_participants=handles,
-                brief_text=brief_body,
-                obligations=obligations,
-                source_commit=source_commit,
-                as_of=as_of,
-                mode=mode,
-                claims_text=claims_text_for_synth,
-                dispatch_counter=dispatch_counter,
-                wall_clock=wall_clock,
-                dispatch_id_seq=dispatch_id_seq,
-                retry_budget=retry_budget,
-                delimiter_token=delimiter_token,
-                template_dir=template_dir,
-                subprocess_launcher=subprocess_launcher,
-                oc_export_launcher=oc_export_launcher,
-                clock_fn=clock_fn,
-                sleep_fn=sleep_fn,
-                start_token_fn=start_token_fn,
-                interrupt_controller=guard.interrupt_controller,
-                install_sigint_handler=False,
-                run_id=run_id,
+        if len(synthesizers_cfg) >= 2:
+            # ---- Multi-synthesizer path (backlog 12sej-sef30) ----
+            synth_handles = [
+                handles_by_label[lbl]
+                for lbl in synthesizers_cfg
+                if lbl in handles_by_label
+            ]
+            pending_alt_regens: Dict[str, str] = dict(
+                run_doc.get("pending_alt_regenerations") or {}
             )
-        except _synth_loops.SynthLoopError as exc:
-            if exc.code == "context-overflow":
+
+            # Reconstruct already-published non-rejected alternatives from run_doc and replayed events
+            existing_alts: Dict[str, _synth_synthesis.AlternativeSynthesis] = {}
+            replayed_now, _ = _replay_effective_state(rdir, fail_closed_state=False)
+            alt_candidates_meta: Dict[str, Dict[str, Any]] = {}
+            raw_alt_map = run_doc.get("alternative_syntheses")
+            if isinstance(raw_alt_map, Mapping):
+                for lbl, ainfo in raw_alt_map.items():
+                    if isinstance(ainfo, Mapping):
+                        alt_candidates_meta[str(lbl)] = dict(ainfo)
+            elif isinstance(raw_alt_map, Sequence) and not isinstance(
+                raw_alt_map, (str, bytes)
+            ):
+                for ainfo in raw_alt_map:
+                    if isinstance(ainfo, Mapping) and ainfo.get("participant"):
+                        alt_candidates_meta[str(ainfo["participant"])] = dict(ainfo)
+
+            # Also pick up alternatives recorded in events.jsonl if crash occurred before run.json save
+            if replayed_now.valid:
+                for rid, rinfo in replayed_now.records.items():
+                    if rinfo.get("run_role") != "alternative-synthesis":
+                        continue
+                    if (
+                        rinfo.get("status") == "archive"
+                        or rinfo.get("outcome") == "rejected"
+                    ):
+                        continue
+                    part = str(rinfo.get("participant") or "")
+                    if not part or part not in synthesizers_cfg:
+                        continue
+                    if part not in alt_candidates_meta or not alt_candidates_meta[
+                        part
+                    ].get("id6"):
+                        alt_candidates_meta[part] = {
+                            "id6": rid,
+                            "participant": part,
+                            "rejected": False,
+                            "failed": False,
+                        }
+
+            failed_skip_synths: List[str] = []
+            for lbl in synthesizers_cfg:
+                if lbl in pending_alt_regens:
+                    continue
+                ainfo = alt_candidates_meta.get(lbl)
+                if not isinstance(ainfo, Mapping):
+                    continue
+                if ainfo.get("rejected"):
+                    continue
+                if ainfo.get("failed"):
+                    if not retry_stage_budget:
+                        failed_skip_synths.append(lbl)
+                    continue
+                aid6 = str(ainfo.get("id6") or "").strip()
+                if not aid6:
+                    continue
+                rec_entry = (run_doc.get("records") or {}).get(aid6)
+                if isinstance(rec_entry, Mapping) and (
+                    rec_entry.get("status") == "archive"
+                    or rec_entry.get("outcome") == "rejected"
+                ):
+                    continue
+                fallback_body = _read_record_current_body(repo, aid6, comp)
+                loaded_alt = _synth_synthesis.load_alternative_synthesis_from_disk(
+                    comp, aid6, fallback_body=fallback_body
+                )
+                if loaded_alt is not None:
+                    existing_alts[lbl] = loaded_alt
+                    run_doc.setdefault("alternative_syntheses", {})[lbl] = (
+                        loaded_alt.to_metadata_dict()
+                    )
+
+            def _on_alt_published(alt: _synth_synthesis.AlternativeSynthesis) -> None:
+                alt_dict = run_doc.setdefault("alternative_syntheses", {})
+                if isinstance(alt_dict, dict):
+                    alt_dict[alt.participant] = alt.to_metadata_dict()
+                if alt.record is not None:
+                    run_doc.setdefault("records", {})[alt.id6] = alt.record.to_dict()
+                pending_alt_regens.pop(alt.participant, None)
+                run_doc["pending_alt_regenerations"] = dict(pending_alt_regens)
+                _save_run_doc(rdir, run_doc, repo_root=repo, companion_dir=comp)
+                _emit_progress(
+                    progress_fn,
+                    run_id=run_id,
+                    stage="synthesize",
+                    doc=alt.id6,
+                    participant=alt.participant,
+                    event="alternative-published",
+                )
+
+            _emit_progress(
+                progress_fn,
+                run_id=run_id,
+                stage="synthesize",
+                event="started",
+                detail={"synthesizers": list(synthesizers_cfg)},
+            )
+            try:
+                mres = _synth_synthesis.run_alternative_syntheses(
+                    repo,
+                    rdir,
+                    companion_dir=comp,
+                    set_id=set_id,
+                    base_slug=base_slug,
+                    kind=kind,
+                    sources=sources_list,
+                    synthesizers=synth_handles,
+                    permitted_budgets=permitted_budgets,
+                    all_participants=handles,
+                    brief_text=brief_body,
+                    obligations=obligations,
+                    source_commit=source_commit,
+                    as_of=as_of,
+                    mode=mode,
+                    date_str=date_str,
+                    claims_text=claims_text_for_synth,
+                    concurrency=concurrency,
+                    existing_alternatives=existing_alts,
+                    skip_participants=failed_skip_synths,
+                    supersedes_by_participant=pending_alt_regens,
+                    on_alternative_published=_on_alt_published,
+                    dispatch_counter=dispatch_counter,
+                    wall_clock=wall_clock,
+                    dispatch_id_seq=dispatch_id_seq,
+                    retry_budget=retry_budget,
+                    delimiter_token=delimiter_token,
+                    template_dir=template_dir,
+                    subprocess_launcher=subprocess_launcher,
+                    oc_export_launcher=oc_export_launcher,
+                    clock_fn=clock_fn,
+                    sleep_fn=sleep_fn,
+                    start_token_fn=start_token_fn,
+                    interrupt_controller=guard.interrupt_controller,
+                    install_sigint_handler=False,
+                    run_id=run_id,
+                )
+            except _synth_loops.SynthLoopError as exc:
+                _synth_dispatch.cleanup_run_worktrees(repo, run_id)
+                if exc.code == "context-overflow":
+                    return _stop_result(
+                        "waiting-for-human",
+                        reason="context-overflow",
+                        extra_event=exc.detail,
+                        message=exc.message,
+                    )
+                raise
+            except _synth_synthesis.SynthSynthesisError as exc:
+                _synth_dispatch.cleanup_run_worktrees(repo, run_id)
+                if exc.code == "max-seconds":
+                    return _stop_result(
+                        "capped", reason="max-seconds", message=exc.message
+                    )
+                if exc.code == "max-dispatches":
+                    return _stop_result(
+                        "capped", reason="max-dispatches", message=exc.message
+                    )
+                if exc.code in ("leak-detected", "identity-mismatch"):
+                    return _stop_result(
+                        "waiting-for-human", reason=exc.code, message=exc.message
+                    )
                 return _stop_result(
                     "waiting-for-human",
-                    reason="context-overflow",
-                    extra_event=exc.detail,
+                    reason="stage-failed",
+                    extra_event={"stage": "synthesize", "error": exc.code},
                     message=exc.message,
                 )
-            raise
-        except _synth_synthesis.SynthSynthesisError as exc:
-            if exc.code == "max-seconds":
-                return _stop_result("capped", reason="max-seconds", message=exc.message)
-            if exc.code == "max-dispatches":
+
+            _synth_dispatch.cleanup_run_worktrees(repo, run_id)
+            early = _check_interrupt_or_cancel()
+            if early is not None:
+                return early
+
+            if mres.interrupted:
                 return _stop_result(
-                    "capped", reason="max-dispatches", message=exc.message
+                    "interrupted",
+                    reason="sigint",
+                    message=f"Run {run_id} interrupted during multi-synthesizer execution.",
                 )
-            if exc.code in ("leak-detected", "identity-mismatch"):
+            if mres.capped:
                 return _stop_result(
-                    "waiting-for-human", reason=exc.code, message=exc.message
+                    "capped",
+                    reason=mres.waiting_reason or "max-dispatches",
+                    message=f"Run {run_id} reached cap during multi-synthesizer execution.",
                 )
-            return _stop_result(
-                "waiting-for-human",
-                reason="stage-failed",
-                extra_event={"stage": "synthesize", "error": exc.code},
-                message=exc.message,
+            if mres.waiting_reason in ("leak-detected", "identity-mismatch"):
+                return _stop_result(
+                    "waiting-for-human",
+                    reason=mres.waiting_reason,
+                    message=f"Alternative synthesis stopped with {mres.waiting_reason}.",
+                )
+
+            # Record any synthesizer failures into alternative_syntheses metadata
+            for flbl, finfo in mres.failed_synthesizers.items():
+                run_doc.setdefault("alternative_syntheses", {})[flbl] = {
+                    "participant": flbl,
+                    "failed": True,
+                    "rejected": False,
+                    **dict(finfo),
+                }
+            _save_run_doc(rdir, run_doc, repo_root=repo, companion_dir=comp)
+
+            surviving_alts = list(mres.alternatives)
+            expected_synth_count = len(synthesizers_cfg)
+            if len(surviving_alts) == 0:
+                return _stop_result(
+                    "waiting-for-human",
+                    reason="stage-failed",
+                    extra_event={
+                        "stage": "synthesize",
+                        "failed_synthesizers": dict(mres.failed_synthesizers),
+                    },
+                    message="All named synthesizers failed to produce a valid alternative synthesis.",
+                )
+
+            if len(surviving_alts) < expected_synth_count:
+                red_warn = f"reduced-synthesizers:{len(surviving_alts)}-of-{expected_synth_count}"
+                if red_warn not in run_doc["warnings"]:
+                    run_doc["warnings"].append(red_warn)
+                if not (
+                    allow_reduced or bool(run_doc.get("continue_reduced_confirmed"))
+                ):
+                    return _stop_result(
+                        "waiting-for-human",
+                        reason="reduced-participation",
+                        extra_event={
+                            "stage": "synthesize",
+                            "surviving_synthesizers": [
+                                a.participant for a in surviving_alts
+                            ],
+                            "expected_synthesizers": list(synthesizers_cfg),
+                        },
+                        message=(
+                            f"Reduced synthesizer participation ({len(surviving_alts)} of "
+                            f"{expected_synth_count} alternative syntheses succeeded); "
+                            "confirm with resume --continue-reduced."
+                        ),
+                    )
+
+            # Determine selection decision (sole survivor, existing decision, auto selector, or human pause)
+            sel_decision: Optional[_synth_synthesis.SelectionDecision] = None
+            selected_alt: Optional[_synth_synthesis.AlternativeSynthesis] = None
+            surv_by_id6 = {a.id6: a for a in surviving_alts}
+
+            if len(surviving_alts) == 1:
+                selected_alt = surviving_alts[0]
+                sel_decision = _synth_synthesis.SelectionDecision(
+                    selected_id6=selected_alt.id6,
+                    selected_participant=selected_alt.participant,
+                    selected_blind_label=None,
+                    rationale=(
+                        f"Sole surviving alternative synthesis ({selected_alt.participant}) "
+                        "selected under reduced participation."
+                    ),
+                    mode="sole-survivor",
+                    needs="none",
+                )
+                run_doc["synthesis_selection"] = sel_decision.to_dict()
+                _save_run_doc(rdir, run_doc, repo_root=repo, companion_dir=comp)
+            else:
+                existing_sel = run_doc.get("synthesis_selection")
+                if (
+                    isinstance(existing_sel, Mapping)
+                    and existing_sel.get("selected_id6")
+                    and str(existing_sel["selected_id6"]) in surv_by_id6
+                ):
+                    selected_alt = surv_by_id6[str(existing_sel["selected_id6"])]
+                    sel_decision = _synth_synthesis.SelectionDecision(
+                        selected_id6=selected_alt.id6,
+                        selected_participant=selected_alt.participant,
+                        selected_blind_label=(
+                            str(existing_sel["selected_blind_label"])
+                            if existing_sel.get("selected_blind_label")
+                            else None
+                        ),
+                        rationale=str(existing_sel.get("rationale") or ""),
+                        mode=str(existing_sel.get("mode") or "maintainer"),
+                        needs="none",
+                        recommendation_blind_label=(
+                            str(existing_sel["recommendation_blind_label"])
+                            if existing_sel.get("recommendation_blind_label")
+                            else None
+                        ),
+                        recommendation_id6=(
+                            str(existing_sel["recommendation_id6"])
+                            if existing_sel.get("recommendation_id6")
+                            else None
+                        ),
+                        unselected_notes=tuple(
+                            dict(n)
+                            for n in (existing_sel.get("unselected_notes") or ())
+                            if isinstance(n, Mapping)
+                        ),
+                        selector_label=(
+                            str(existing_sel["selector_label"])
+                            if existing_sel.get("selector_label")
+                            else None
+                        ),
+                        selector_ace=(
+                            str(existing_sel["selector_ace"])
+                            if existing_sel.get("selector_ace")
+                            else None
+                        ),
+                        selector_model_token=(
+                            str(existing_sel["selector_model_token"])
+                            if existing_sel.get("selector_model_token")
+                            else None
+                        ),
+                        selector_identity_class=(
+                            str(existing_sel["selector_identity_class"])
+                            if existing_sel.get("selector_identity_class")
+                            else None
+                        ),
+                        selector_isolation=(
+                            str(existing_sel["selector_isolation"])
+                            if existing_sel.get("selector_isolation")
+                            else None
+                        ),
+                        assessment_id6=(
+                            str(existing_sel["assessment_id6"])
+                            if existing_sel.get("assessment_id6")
+                            else None
+                        ),
+                        dispatch_id=(
+                            str(existing_sel["dispatch_id"])
+                            if existing_sel.get("dispatch_id")
+                            else None
+                        ),
+                    )
+                else:
+                    selection_mode = str(cfg.get("selection_mode") or "auto")
+                    select_lbl_raw = roles_cfg.get("select")
+                    select_lbl = (
+                        str(select_lbl_raw).strip()
+                        if isinstance(select_lbl_raw, str) and select_lbl_raw.strip()
+                        else None
+                    )
+                    selector_h = (
+                        handles_by_label.get(select_lbl) if select_lbl else None
+                    )
+                    already_escalated = (
+                        isinstance(existing_sel, Mapping)
+                        and existing_sel.get("assessment_id6")
+                        and existing_sel.get("needs") == "maintainer"
+                    )
+
+                    if (
+                        selection_mode == "auto"
+                        and selector_h is not None
+                        and gates != "each"
+                        and not already_escalated
+                    ):
+                        _emit_progress(
+                            progress_fn,
+                            run_id=run_id,
+                            stage="select-synthesis",
+                            participant=selector_h.label,
+                            event="started",
+                        )
+                        try:
+                            sel_decision = _synth_synthesis.run_synthesis_selector(
+                                repo,
+                                rdir,
+                                companion_dir=comp,
+                                set_id=set_id,
+                                base_slug=base_slug,
+                                kind=kind,
+                                alternatives=surviving_alts,
+                                selector=selector_h,
+                                permitted_budgets=permitted_budgets,
+                                all_participants=handles,
+                                brief_text=brief_body,
+                                obligations=obligations,
+                                source_commit=source_commit,
+                                mode=mode,
+                                date_str=date_str,
+                                dispatch_counter=dispatch_counter,
+                                wall_clock=wall_clock,
+                                dispatch_id_seq=dispatch_id_seq,
+                                retry_budget=retry_budget,
+                                delimiter_token=delimiter_token,
+                                template_dir=template_dir,
+                                subprocess_launcher=subprocess_launcher,
+                                oc_export_launcher=oc_export_launcher,
+                                clock_fn=clock_fn,
+                                sleep_fn=sleep_fn,
+                                start_token_fn=start_token_fn,
+                                interrupt_controller=guard.interrupt_controller,
+                                install_sigint_handler=False,
+                                run_id=run_id,
+                            )
+                        except _synth_loops.SynthLoopError as exc:
+                            _synth_dispatch.cleanup_run_worktrees(repo, run_id)
+                            if exc.code == "context-overflow":
+                                return _stop_result(
+                                    "waiting-for-human",
+                                    reason="context-overflow",
+                                    extra_event=exc.detail,
+                                    message=exc.message,
+                                )
+                            raise
+                        except _synth_synthesis.SynthSynthesisError as exc:
+                            _synth_dispatch.cleanup_run_worktrees(repo, run_id)
+                            if exc.code == "max-seconds":
+                                return _stop_result(
+                                    "capped", reason="max-seconds", message=exc.message
+                                )
+                            if exc.code == "max-dispatches":
+                                return _stop_result(
+                                    "capped",
+                                    reason="max-dispatches",
+                                    message=exc.message,
+                                )
+                            if exc.code in ("interrupted", "sigint"):
+                                return _stop_result(
+                                    "interrupted", reason="sigint", message=exc.message
+                                )
+                            if exc.code in ("leak-detected", "identity-mismatch"):
+                                return _stop_result(
+                                    "waiting-for-human",
+                                    reason=exc.code,
+                                    message=exc.message,
+                                )
+                            return _stop_result(
+                                "waiting-for-human",
+                                reason="stage-failed",
+                                extra_event={
+                                    "stage": "select-synthesis",
+                                    "error": exc.code,
+                                },
+                                message=exc.message,
+                            )
+
+                        _synth_dispatch.cleanup_run_worktrees(repo, run_id)
+                        early = _check_interrupt_or_cancel()
+                        if early is not None:
+                            return early
+
+                        if sel_decision.assessment_record is not None:
+                            run_doc.setdefault("records", {})[
+                                sel_decision.assessment_record.id6
+                            ] = sel_decision.assessment_record.to_dict()
+                        run_doc["synthesis_selection"] = sel_decision.to_dict()
+                        _save_run_doc(rdir, run_doc, repo_root=repo, companion_dir=comp)
+
+                        if sel_decision.selected_id6 is None:
+                            alt_summary_str = ", ".join(
+                                f"{a.id6} ({a.participant})" for a in surviving_alts
+                            )
+                            return _stop_result(
+                                "waiting-for-human",
+                                reason="synthesis-selection-needed",
+                                extra_event={
+                                    "alternatives": [
+                                        {"id6": a.id6, "participant": a.participant}
+                                        for a in surviving_alts
+                                    ],
+                                    "assessment_id6": sel_decision.assessment_id6,
+                                    "recommendation": sel_decision.recommendation_blind_label,
+                                },
+                                extra_data={
+                                    "pending_alternatives": [
+                                        {"id6": a.id6, "participant": a.participant}
+                                        for a in surviving_alts
+                                    ],
+                                    "selector_recommendation": sel_decision.recommendation_blind_label,
+                                },
+                                message=(
+                                    f"Blind selector escalated synthesis selection to maintainer "
+                                    f"(alternatives: {alt_summary_str})."
+                                ),
+                            )
+                        selected_alt = surv_by_id6[sel_decision.selected_id6]
+                    else:
+                        if not already_escalated:
+                            run_doc["synthesis_selection"] = {
+                                "selected_id6": None,
+                                "selected_participant": None,
+                                "selected_blind_label": None,
+                                "rationale": None,
+                                "mode": "maintainer",
+                                "needs": "maintainer",
+                                "recommendation": None,
+                                "recommendation_blind_label": None,
+                                "recommendation_id6": None,
+                                "unselected_notes": [],
+                                "assessment_id6": None,
+                                "pending_alternatives": [
+                                    {"id6": a.id6, "participant": a.participant}
+                                    for a in surviving_alts
+                                ],
+                            }
+                            _save_run_doc(
+                                rdir, run_doc, repo_root=repo, companion_dir=comp
+                            )
+                        alt_summary_str = ", ".join(
+                            f"{a.id6} ({a.participant})" for a in surviving_alts
+                        )
+                        return _stop_result(
+                            "waiting-for-human",
+                            reason="synthesis-selection-needed",
+                            extra_event={
+                                "alternatives": [
+                                    {"id6": a.id6, "participant": a.participant}
+                                    for a in surviving_alts
+                                ],
+                            },
+                            extra_data={
+                                "pending_alternatives": [
+                                    {"id6": a.id6, "participant": a.participant}
+                                    for a in surviving_alts
+                                ],
+                            },
+                            message=(
+                                f"Alternative syntheses ready for maintainer selection: {alt_summary_str}."
+                            ),
+                        )
+
+            assert selected_alt is not None and sel_decision is not None
+            unselected_alts = [a for a in surviving_alts if a.id6 != selected_alt.id6]
+            selected_synth_h = (
+                handles_by_label.get(selected_alt.participant) or handles[0]
+            )
+            synth_result_label_map = mres.label_map
+
+            base_restored = list(selected_alt.restored_matrix)
+            if kind == "research" and q_partition is not None:
+                ss_questions = q_partition.single_source_for_survivors(surviving_labels)
+                if ss_questions:
+                    base_restored = _synth_research.annotate_single_source_matrix(
+                        base_restored, ss_questions, coverage=selected_alt.coverage
+                    )
+
+            restored_matrix_rows = (
+                _synth_synthesis.attach_unselected_syntheses_to_matrix(
+                    base_restored,
+                    selected=selected_alt,
+                    unselected=unselected_alts,
+                    selection_decision=sel_decision,
+                    fallback_rationale=sel_decision.rationale,
+                )
+            )
+            alt_meta_list = [a.to_metadata_dict() for a in surviving_alts]
+            matrix_body_text = _synth_synthesis.render_matrix_markdown(
+                restored_matrix=restored_matrix_rows,
+                conflicts=selected_alt.conflicts,
+                label_map=mres.label_map,
+                coverage=selected_alt.coverage,
+                obligation_ids=obligation_ids,
+                run_id=run_id,
+                model_diversity=selected_alt.model_diversity,
+                same_model_warnings=selected_alt.same_model_warnings,
+                alternative_syntheses=alt_meta_list,
+                selected_alternative_id6=selected_alt.id6,
+            )
+            matrix_pub = _synth_synthesis.publish_reconciliation_matrix(
+                repo,
+                rdir,
+                set_id=set_id,
+                base_slug=base_slug,
+                companion_dir=comp,
+                matrix_body=matrix_body_text,
+                assurance=mode,
+                run_id=run_id,
             )
 
-        early = _check_interrupt_or_cancel()
-        if early is not None:
-            return early
+            run_doc["restored_matrix"] = restored_matrix_rows
+            run_doc["model_diversity"] = selected_alt.model_diversity
 
-        synth_result_label_map = sres.label_map
-        restored_matrix_rows = list(sres.restored_matrix)
-        matrix_body_text = sres.matrix_body
-        run_doc["restored_matrix"] = restored_matrix_rows
-        run_doc["model_diversity"] = sres.model_diversity
-
-        # If this synthesis redid a rejected matrix, attach supersedes relation on the new matrix (R-76)
-        prior_rejected_matrix = run_doc.pop("supersedes_matrix_id6", None)
-        if sres.matrix_record is not None:
-            mid6 = sres.matrix_record.id6
+            prior_rejected_matrix = run_doc.pop("supersedes_matrix_id6", None)
+            mid6 = matrix_pub.id6
             if prior_rejected_matrix:
                 meta_ctx = _artifact_meta.legacy_context(repo)
                 with contextlib.suppress(Exception):
@@ -4130,182 +4758,457 @@ def _execute_stage_machine(
                         actor={"tool": "aw-synth", "run_id": run_id},
                     )
             run_doc["matrix_id6"] = mid6
-            run_doc.setdefault("records", {})[mid6] = sres.matrix_record.to_dict()
+            run_doc.setdefault("records", {})[mid6] = matrix_pub.to_dict()
 
-        # Single-source annotation for research split partition (R-111)
-        if kind == "research" and q_partition is not None:
-            ss_questions = q_partition.single_source_for_survivors(surviving_labels)
-            if ss_questions:
-                annotated = _synth_research.annotate_single_source_matrix(
-                    restored_matrix_rows, ss_questions, coverage=sres.coverage
-                )
-                restored_matrix_rows = annotated
-                run_doc["restored_matrix"] = restored_matrix_rows
-
-        # Create or revise working document in place (R-44, R-60, R-118)
-        existing_wdoc = run_doc.get("working_doc_id6")
-        if existing_wdoc:
-            # Synthesis redo after reject: revise working doc IN PLACE with SAME id6 (R-44, R-75)
-            rev_rec = _synth_state.update_revision(
-                repo,
-                rdir,
-                id6=str(existing_wdoc),
-                new_body=sres.merged_body,
-                companion_dir=comp,
-                run_id=run_id,
-            )
-            if str(existing_wdoc) in run_doc.get("records", {}):
-                run_doc["records"][str(existing_wdoc)]["revision"] = rev_rec.revision
-                run_doc["records"][str(existing_wdoc)]["body_sha256"] = (
-                    rev_rec.body_sha256
-                )
-            if str(existing_wdoc) in run_doc.get("loops", {}):
-                run_doc["loops"][str(existing_wdoc)]["stale"] = True
-            run_doc["verify_completed"] = False
-            wdoc_id6 = str(existing_wdoc)
-        else:
-            if kind == "spec":
-                wpub = _synth_state.publish_working_spec(
+            # Create or revise working document in place strictly from selected_alt.merged_body
+            existing_wdoc = run_doc.get("working_doc_id6")
+            if existing_wdoc:
+                rev_rec = _synth_state.update_revision(
                     repo,
                     rdir,
-                    set_id=set_id,
-                    slug=base_slug,
-                    title=brief_title,
-                    body=sres.merged_body,
-                    summary=f"Synthesized working spec for {set_id}",
+                    id6=str(existing_wdoc),
+                    new_body=selected_alt.merged_body,
                     companion_dir=comp,
-                    date_str=date_str,
-                    assurance=mode,
-                    from_spec=(str(from_spec_info["id6"]) if from_spec_info else None),
-                    actor_model=synthesizer_h.model_id,
-                    actor_variant=synthesizer_h.variant,
                     run_id=run_id,
                 )
+                if str(existing_wdoc) in run_doc.get("records", {}):
+                    run_doc["records"][str(existing_wdoc)]["revision"] = (
+                        rev_rec.revision
+                    )
+                    run_doc["records"][str(existing_wdoc)]["body_sha256"] = (
+                        rev_rec.body_sha256
+                    )
+                if str(existing_wdoc) in run_doc.get("loops", {}):
+                    run_doc["loops"][str(existing_wdoc)]["stale"] = True
+                run_doc["verify_completed"] = False
+                wdoc_id6 = str(existing_wdoc)
             else:
-                wpub = _synth_research.stage_research_findings(
-                    repo,
-                    rdir,
-                    set_id=set_id,
-                    slug=base_slug,
-                    summary=f"Synthesized research findings for {set_id}",
-                    body=sres.merged_body,
-                    companion_dir=comp,
-                    stage="synthesize",
-                    participant_count=len(surviving_labels),
-                    has_incumbent=has_hidden_incumbent,
-                    ace=None,
-                    model="reconciliation",
-                    isolation=synthesizer_h.effective_isolation,
-                    assurance=mode,
-                    date_str=date_str,
-                    actor_model=synthesizer_h.model_id,
-                    actor_variant=synthesizer_h.variant,
+                if kind == "spec":
+                    wpub = _synth_state.publish_working_spec(
+                        repo,
+                        rdir,
+                        set_id=set_id,
+                        slug=base_slug,
+                        title=brief_title,
+                        body=selected_alt.merged_body,
+                        summary=f"Synthesized working spec for {set_id} (selected {selected_alt.id6})",
+                        companion_dir=comp,
+                        date_str=date_str,
+                        assurance=mode,
+                        from_spec=(
+                            str(from_spec_info["id6"]) if from_spec_info else None
+                        ),
+                        actor_model=selected_synth_h.model_id,
+                        actor_variant=selected_synth_h.variant,
+                        run_id=run_id,
+                    )
+                else:
+                    wpub = _synth_research.stage_research_findings(
+                        repo,
+                        rdir,
+                        set_id=set_id,
+                        slug=base_slug,
+                        summary=f"Synthesized research findings for {set_id} (selected {selected_alt.id6})",
+                        body=selected_alt.merged_body,
+                        companion_dir=comp,
+                        stage="synthesize",
+                        participant_count=len(surviving_labels),
+                        has_incumbent=has_hidden_incumbent,
+                        ace=None,
+                        model="reconciliation",
+                        isolation=selected_synth_h.effective_isolation,
+                        assurance=mode,
+                        date_str=date_str,
+                        actor_model=selected_synth_h.model_id,
+                        actor_variant=selected_synth_h.variant,
+                        run_id=run_id,
+                    )
+                wdoc_id6 = wpub.id6
+                run_doc["working_doc_id6"] = wdoc_id6
+                run_doc["working_doc_type"] = wpub.record_type
+                run_doc.setdefault("records", {})[wdoc_id6] = wpub.to_dict()
+
+            run_doc["working_doc_coverage"] = selected_alt.coverage
+            run_doc["conflicts"] = [
+                {**dict(c), "decided": False, "chosen": None}
+                for c in selected_alt.conflicts
+            ]
+
+            if kind == "research" and cand_ledgers:
+                merged_ledger = _synth_research.merge_claims_ledger(
+                    {cl.candidate: cl for cl in cand_ledgers},
+                    as_of=as_of,
+                    citation_verdicts=citation_verdicts,
                     run_id=run_id,
                 )
-            wdoc_id6 = wpub.id6
-            run_doc["working_doc_id6"] = wdoc_id6
-            run_doc["working_doc_type"] = wpub.record_type
-            run_doc.setdefault("records", {})[wdoc_id6] = wpub.to_dict()
+                verify_lbl = str(
+                    roles_cfg.get("verify")
+                    or roles_cfg.get("synth-refine")
+                    or roles_cfg.get("synth_refine")
+                    or surviving_labels[0]
+                )
+                verify_handle = handles_by_label.get(verify_lbl) or handles[0]
+                citation_verdicts, stop_pair = _run_research_citation_check(
+                    repo_root=repo,
+                    run_dir=rdir,
+                    run_doc=run_doc,
+                    companion_dir=comp,
+                    phase="post-reconciliation",
+                    claims=merged_ledger.get("claims") or [],
+                    sources=merged_ledger.get("sources") or [],
+                    verify_handle=verify_handle,
+                    brief_body=brief_body,
+                    obligations=obligations,
+                    source_commit=source_commit,
+                    mode=mode,
+                    has_web_access=has_web_access,
+                    existing_verdicts=citation_verdicts,
+                    dispatch_counter=dispatch_counter,
+                    wall_clock=wall_clock,
+                    dispatch_id_seq=dispatch_id_seq,
+                    retry_budget=retry_budget,
+                    delimiter_token=delimiter_token,
+                    template_dir=template_dir,
+                    subprocess_launcher=subprocess_launcher,
+                    oc_export_launcher=oc_export_launcher,
+                    clock_fn=clock_fn,
+                    sleep_fn=sleep_fn,
+                    start_token_fn=start_token_fn,
+                    interrupt_controller=guard.interrupt_controller,
+                    progress_fn=progress_fn,
+                )
+                if stop_pair is not None:
+                    return _stop_result(stop_pair[0], reason=stop_pair[1])
+                run_doc["citation_verdicts"] = citation_verdicts
 
-        run_doc["working_doc_coverage"] = sres.coverage
-        run_doc["conflicts"] = [
-            {**dict(c), "decided": False, "chosen": None} for c in sres.conflicts
-        ]
+                cand_max_multi_alt: Dict[str, str] = {}
+                rank_map_alt = {"low": 1, "medium": 2, "high": 3}
+                for cl in cand_ledgers:
+                    for c in cl.claims:
+                        cid = str(c.get("id") or "")
+                        conf = str(c.get("confidence") or "low")
+                        if cid and rank_map_alt.get(conf, 1) > rank_map_alt.get(
+                            cand_max_multi_alt.get(cid, "low"), 0
+                        ):
+                            cand_max_multi_alt[cid] = conf
+                snapshot = _synth_research.capture_last_checked_snapshot(
+                    merged_ledger, citation_verdicts
+                )
+                cap_res = _synth_research.enforce_confidence_caps(
+                    merged_ledger, citation_verdicts, cand_max_multi_alt, snapshot
+                )
+                _synth_research.write_claims_ledger(comp, cap_res.claims_ledger)
+                run_doc["candidate_max_confidence"] = cand_max_multi_alt
+                run_doc["last_checked_snapshot"] = snapshot
+                run_doc["claims_merged"] = True
 
-        # Research post-reconciliation ledger merge, citation check, snapshot, and confidence caps
-        if kind == "research" and cand_ledgers:
-            merged_ledger = _synth_research.merge_claims_ledger(
-                {cl.candidate: cl for cl in cand_ledgers},
-                as_of=as_of,
-                citation_verdicts=citation_verdicts,
-                run_id=run_id,
-            )
-            roles_cfg = cfg.get("roles") or {}
-            verify_lbl = str(
-                roles_cfg.get("verify")
-                or roles_cfg.get("synth-refine")
-                or roles_cfg.get("synth_refine")
-                or surviving_labels[0]
-            )
-            verify_handle = handles_by_label.get(verify_lbl) or handles[0]
-            citation_verdicts, stop_pair = _run_research_citation_check(
-                repo_root=repo,
-                run_dir=rdir,
-                run_doc=run_doc,
+            run_doc["synthesis_completed"] = True
+            run_doc["synthesis_stale"] = False
+            _save_run_doc(rdir, run_doc, repo_root=repo, companion_dir=comp)
+            _synth_dispatch.cleanup_run_worktrees(repo, run_id)
+
+            stage_ids = [wdoc_id6, mid6] + [a.id6 for a in surviving_alts]
+            if sel_decision.assessment_id6:
+                stage_ids.append(sel_decision.assessment_id6)
+            _commit_stage_if_enabled(
+                repo,
+                commit_enabled=commit_enabled,
+                set_id=set_id,
+                stage="synthesize",
+                record_ids=stage_ids,
                 companion_dir=comp,
-                phase="post-reconciliation",
-                claims=merged_ledger.get("claims") or [],
-                sources=merged_ledger.get("sources") or [],
-                verify_handle=verify_handle,
-                brief_body=brief_body,
-                obligations=obligations,
-                source_commit=source_commit,
-                mode=mode,
-                has_web_access=has_web_access,
-                existing_verdicts=citation_verdicts,
-                dispatch_counter=dispatch_counter,
-                wall_clock=wall_clock,
-                dispatch_id_seq=dispatch_id_seq,
-                retry_budget=retry_budget,
-                delimiter_token=delimiter_token,
-                template_dir=template_dir,
-                subprocess_launcher=subprocess_launcher,
-                oc_export_launcher=oc_export_launcher,
-                clock_fn=clock_fn,
-                sleep_fn=sleep_fn,
-                start_token_fn=start_token_fn,
-                interrupt_controller=guard.interrupt_controller,
-                progress_fn=progress_fn,
             )
-            if stop_pair is not None:
-                return _stop_result(stop_pair[0], reason=stop_pair[1])
-            run_doc["citation_verdicts"] = citation_verdicts
-
-            cand_max_multi: Dict[str, str] = {}
-            rank_map = {"low": 1, "medium": 2, "high": 3}
-            for cl in cand_ledgers:
-                for c in cl.claims:
-                    cid = str(c.get("id") or "")
-                    conf = str(c.get("confidence") or "low")
-                    if cid and rank_map.get(conf, 1) > rank_map.get(
-                        cand_max_multi.get(cid, "low"), 0
-                    ):
-                        cand_max_multi[cid] = conf
-            snapshot = _synth_research.capture_last_checked_snapshot(
-                merged_ledger, citation_verdicts
+            _emit_progress(
+                progress_fn,
+                run_id=run_id,
+                stage="synthesize",
+                doc=wdoc_id6,
+                participant=selected_synth_h.label,
+                event="finished",
             )
-            cap_res = _synth_research.enforce_confidence_caps(
-                merged_ledger, citation_verdicts, cand_max_multi, snapshot
+        else:
+            # ---- Single-synthesizer path ----
+            synth_lbl = str(roles_cfg.get("synthesize") or surviving_labels[0])
+            synthesizer_h = handles_by_label.get(synth_lbl) or handles[0]
+            _emit_progress(
+                progress_fn,
+                run_id=run_id,
+                stage="synthesize",
+                participant=synthesizer_h.label,
+                event="started",
             )
-            _synth_research.write_claims_ledger(comp, cap_res.claims_ledger)
-            run_doc["candidate_max_confidence"] = cand_max_multi
-            run_doc["last_checked_snapshot"] = snapshot
-            run_doc["claims_merged"] = True
 
-        run_doc["synthesis_completed"] = True
-        run_doc["synthesis_stale"] = False
-        _save_run_doc(rdir, run_doc, repo_root=repo, companion_dir=comp)
-        _synth_dispatch.cleanup_run_worktrees(repo, run_id)
+            try:
+                sres = _synth_synthesis.run_synthesis(
+                    repo,
+                    rdir,
+                    companion_dir=comp,
+                    set_id=set_id,
+                    base_slug=base_slug,
+                    kind=kind,
+                    sources=sources_list,
+                    synthesizer=synthesizer_h,
+                    permitted_budgets=permitted_budgets,
+                    all_participants=handles,
+                    brief_text=brief_body,
+                    obligations=obligations,
+                    source_commit=source_commit,
+                    as_of=as_of,
+                    mode=mode,
+                    claims_text=claims_text_for_synth,
+                    dispatch_counter=dispatch_counter,
+                    wall_clock=wall_clock,
+                    dispatch_id_seq=dispatch_id_seq,
+                    retry_budget=retry_budget,
+                    delimiter_token=delimiter_token,
+                    template_dir=template_dir,
+                    subprocess_launcher=subprocess_launcher,
+                    oc_export_launcher=oc_export_launcher,
+                    clock_fn=clock_fn,
+                    sleep_fn=sleep_fn,
+                    start_token_fn=start_token_fn,
+                    interrupt_controller=guard.interrupt_controller,
+                    install_sigint_handler=False,
+                    run_id=run_id,
+                )
+            except _synth_loops.SynthLoopError as exc:
+                if exc.code == "context-overflow":
+                    return _stop_result(
+                        "waiting-for-human",
+                        reason="context-overflow",
+                        extra_event=exc.detail,
+                        message=exc.message,
+                    )
+                raise
+            except _synth_synthesis.SynthSynthesisError as exc:
+                if exc.code == "max-seconds":
+                    return _stop_result(
+                        "capped", reason="max-seconds", message=exc.message
+                    )
+                if exc.code == "max-dispatches":
+                    return _stop_result(
+                        "capped", reason="max-dispatches", message=exc.message
+                    )
+                if exc.code in ("leak-detected", "identity-mismatch"):
+                    return _stop_result(
+                        "waiting-for-human", reason=exc.code, message=exc.message
+                    )
+                return _stop_result(
+                    "waiting-for-human",
+                    reason="stage-failed",
+                    extra_event={"stage": "synthesize", "error": exc.code},
+                    message=exc.message,
+                )
 
-        stage_ids = [wdoc_id6]
-        if sres.matrix_record is not None:
-            stage_ids.append(sres.matrix_record.id6)
-        _commit_stage_if_enabled(
-            repo,
-            commit_enabled=commit_enabled,
-            set_id=set_id,
-            stage="synthesize",
-            record_ids=stage_ids,
-            companion_dir=comp,
-        )
-        _emit_progress(
-            progress_fn,
-            run_id=run_id,
-            stage="synthesize",
-            doc=wdoc_id6,
-            participant=synthesizer_h.label,
-            event="finished",
-        )
+            early = _check_interrupt_or_cancel()
+            if early is not None:
+                return early
+
+            synth_result_label_map = sres.label_map
+            restored_matrix_rows = list(sres.restored_matrix)
+            matrix_body_text = sres.matrix_body
+            run_doc["restored_matrix"] = restored_matrix_rows
+            run_doc["model_diversity"] = sres.model_diversity
+
+            # If this synthesis redid a rejected matrix, attach supersedes relation on the new matrix (R-76)
+            prior_rejected_matrix = run_doc.pop("supersedes_matrix_id6", None)
+            if sres.matrix_record is not None:
+                mid6 = sres.matrix_record.id6
+                if prior_rejected_matrix:
+                    meta_ctx = _artifact_meta.legacy_context(repo)
+                    with contextlib.suppress(Exception):
+                        _artifact_meta.append(
+                            mid6,
+                            [
+                                {
+                                    "op": "set",
+                                    "fields": {"supersedes": prior_rejected_matrix},
+                                }
+                            ],
+                            project_context=meta_ctx,
+                            actor={"tool": "aw-synth", "run_id": run_id},
+                        )
+                run_doc["matrix_id6"] = mid6
+                run_doc.setdefault("records", {})[mid6] = sres.matrix_record.to_dict()
+
+            # Single-source annotation for research split partition (R-111)
+            if kind == "research" and q_partition is not None:
+                ss_questions = q_partition.single_source_for_survivors(surviving_labels)
+                if ss_questions:
+                    annotated = _synth_research.annotate_single_source_matrix(
+                        restored_matrix_rows, ss_questions, coverage=sres.coverage
+                    )
+                    restored_matrix_rows = annotated
+                    run_doc["restored_matrix"] = restored_matrix_rows
+
+            # Create or revise working document in place (R-44, R-60, R-118)
+            existing_wdoc = run_doc.get("working_doc_id6")
+            if existing_wdoc:
+                # Synthesis redo after reject: revise working doc IN PLACE with SAME id6 (R-44, R-75)
+                rev_rec = _synth_state.update_revision(
+                    repo,
+                    rdir,
+                    id6=str(existing_wdoc),
+                    new_body=sres.merged_body,
+                    companion_dir=comp,
+                    run_id=run_id,
+                )
+                if str(existing_wdoc) in run_doc.get("records", {}):
+                    run_doc["records"][str(existing_wdoc)]["revision"] = (
+                        rev_rec.revision
+                    )
+                    run_doc["records"][str(existing_wdoc)]["body_sha256"] = (
+                        rev_rec.body_sha256
+                    )
+                if str(existing_wdoc) in run_doc.get("loops", {}):
+                    run_doc["loops"][str(existing_wdoc)]["stale"] = True
+                run_doc["verify_completed"] = False
+                wdoc_id6 = str(existing_wdoc)
+            else:
+                if kind == "spec":
+                    wpub = _synth_state.publish_working_spec(
+                        repo,
+                        rdir,
+                        set_id=set_id,
+                        slug=base_slug,
+                        title=brief_title,
+                        body=sres.merged_body,
+                        summary=f"Synthesized working spec for {set_id}",
+                        companion_dir=comp,
+                        date_str=date_str,
+                        assurance=mode,
+                        from_spec=(
+                            str(from_spec_info["id6"]) if from_spec_info else None
+                        ),
+                        actor_model=synthesizer_h.model_id,
+                        actor_variant=synthesizer_h.variant,
+                        run_id=run_id,
+                    )
+                else:
+                    wpub = _synth_research.stage_research_findings(
+                        repo,
+                        rdir,
+                        set_id=set_id,
+                        slug=base_slug,
+                        summary=f"Synthesized research findings for {set_id}",
+                        body=sres.merged_body,
+                        companion_dir=comp,
+                        stage="synthesize",
+                        participant_count=len(surviving_labels),
+                        has_incumbent=has_hidden_incumbent,
+                        ace=None,
+                        model="reconciliation",
+                        isolation=synthesizer_h.effective_isolation,
+                        assurance=mode,
+                        date_str=date_str,
+                        actor_model=synthesizer_h.model_id,
+                        actor_variant=synthesizer_h.variant,
+                        run_id=run_id,
+                    )
+                wdoc_id6 = wpub.id6
+                run_doc["working_doc_id6"] = wdoc_id6
+                run_doc["working_doc_type"] = wpub.record_type
+                run_doc.setdefault("records", {})[wdoc_id6] = wpub.to_dict()
+
+            run_doc["working_doc_coverage"] = sres.coverage
+            run_doc["conflicts"] = [
+                {**dict(c), "decided": False, "chosen": None} for c in sres.conflicts
+            ]
+
+            # Research post-reconciliation ledger merge, citation check, snapshot, and confidence caps
+            if kind == "research" and cand_ledgers:
+                merged_ledger = _synth_research.merge_claims_ledger(
+                    {cl.candidate: cl for cl in cand_ledgers},
+                    as_of=as_of,
+                    citation_verdicts=citation_verdicts,
+                    run_id=run_id,
+                )
+                roles_cfg = cfg.get("roles") or {}
+                verify_lbl = str(
+                    roles_cfg.get("verify")
+                    or roles_cfg.get("synth-refine")
+                    or roles_cfg.get("synth_refine")
+                    or surviving_labels[0]
+                )
+                verify_handle = handles_by_label.get(verify_lbl) or handles[0]
+                citation_verdicts, stop_pair = _run_research_citation_check(
+                    repo_root=repo,
+                    run_dir=rdir,
+                    run_doc=run_doc,
+                    companion_dir=comp,
+                    phase="post-reconciliation",
+                    claims=merged_ledger.get("claims") or [],
+                    sources=merged_ledger.get("sources") or [],
+                    verify_handle=verify_handle,
+                    brief_body=brief_body,
+                    obligations=obligations,
+                    source_commit=source_commit,
+                    mode=mode,
+                    has_web_access=has_web_access,
+                    existing_verdicts=citation_verdicts,
+                    dispatch_counter=dispatch_counter,
+                    wall_clock=wall_clock,
+                    dispatch_id_seq=dispatch_id_seq,
+                    retry_budget=retry_budget,
+                    delimiter_token=delimiter_token,
+                    template_dir=template_dir,
+                    subprocess_launcher=subprocess_launcher,
+                    oc_export_launcher=oc_export_launcher,
+                    clock_fn=clock_fn,
+                    sleep_fn=sleep_fn,
+                    start_token_fn=start_token_fn,
+                    interrupt_controller=guard.interrupt_controller,
+                    progress_fn=progress_fn,
+                )
+                if stop_pair is not None:
+                    return _stop_result(stop_pair[0], reason=stop_pair[1])
+                run_doc["citation_verdicts"] = citation_verdicts
+
+                cand_max_multi: Dict[str, str] = {}
+                rank_map = {"low": 1, "medium": 2, "high": 3}
+                for cl in cand_ledgers:
+                    for c in cl.claims:
+                        cid = str(c.get("id") or "")
+                        conf = str(c.get("confidence") or "low")
+                        if cid and rank_map.get(conf, 1) > rank_map.get(
+                            cand_max_multi.get(cid, "low"), 0
+                        ):
+                            cand_max_multi[cid] = conf
+                snapshot = _synth_research.capture_last_checked_snapshot(
+                    merged_ledger, citation_verdicts
+                )
+                cap_res = _synth_research.enforce_confidence_caps(
+                    merged_ledger, citation_verdicts, cand_max_multi, snapshot
+                )
+                _synth_research.write_claims_ledger(comp, cap_res.claims_ledger)
+                run_doc["candidate_max_confidence"] = cand_max_multi
+                run_doc["last_checked_snapshot"] = snapshot
+                run_doc["claims_merged"] = True
+
+            run_doc["synthesis_completed"] = True
+            run_doc["synthesis_stale"] = False
+            _save_run_doc(rdir, run_doc, repo_root=repo, companion_dir=comp)
+            _synth_dispatch.cleanup_run_worktrees(repo, run_id)
+
+            stage_ids = [wdoc_id6]
+            if sres.matrix_record is not None:
+                stage_ids.append(sres.matrix_record.id6)
+            _commit_stage_if_enabled(
+                repo,
+                commit_enabled=commit_enabled,
+                set_id=set_id,
+                stage="synthesize",
+                record_ids=stage_ids,
+                companion_dir=comp,
+            )
+            _emit_progress(
+                progress_fn,
+                run_id=run_id,
+                stage="synthesize",
+                doc=wdoc_id6,
+                participant=synthesizer_h.label,
+                event="finished",
+            )
 
     # ==============================================================================================
     # STAGE 6: DECISION-WAIT (R-46)
@@ -4358,18 +5261,38 @@ def _execute_stage_machine(
         )
 
     roles_cfg = cfg.get("roles") or {}
-    synth_lbl = str(roles_cfg.get("synthesize") or surviving_labels[0])
+    sel_info = run_doc.get("synthesis_selection")
+    selected_part = (
+        str(sel_info.get("selected_participant") or "").strip()
+        if isinstance(sel_info, Mapping)
+        else ""
+    )
+    synth_lbl = selected_part or str(roles_cfg.get("synthesize") or surviving_labels[0])
     author_wdoc_h = (
         handles_by_label.get(synth_lbl)
         or handles_by_label.get(surviving_labels[0])
         or handles[0]
     )
     sr_role_val = roles_cfg.get("synth-refine") or roles_cfg.get("synth_refine")
+    roles_sources = (
+        roles_cfg.get("sources")
+        if isinstance(roles_cfg.get("sources"), Mapping)
+        else {}
+    )
+    sr_role_source = str(roles_sources.get("roles.synth-refine") or "")
+    eff_sr_role: Optional[str] = str(sr_role_val) if sr_role_val else None
+    if (
+        selected_part
+        and eff_sr_role == author_wdoc_h.label
+        and sr_role_source in ("", "default")
+        and len(surviving_labels) > 1
+    ):
+        eff_sr_role = None
     sr_reviewer_lbl = _synth_loops.select_synth_refine_reviewer(
         author_wdoc_h.label,
         roster_labels,
         available_labels=surviving_labels,
-        synth_refine_role=str(sr_role_val) if sr_role_val else None,
+        synth_refine_role=eff_sr_role,
     )
     sr_reviewer_h = handles_by_label.get(sr_reviewer_lbl) or author_wdoc_h
 
@@ -4807,6 +5730,7 @@ def _validate_and_plan_start(
     review: Optional[str] = None,
     allow_uncataloged: Optional[Sequence[str]] = None,
     synthesizers: Optional[Sequence[str]] = None,
+    selection_mode: Optional[str] = None,
     config_file: Optional[Union[str, Path]] = None,
     from_run: Optional[str] = None,
     reuse: str = "none",
@@ -4999,6 +5923,7 @@ def _validate_and_plan_start(
         review=review,
         allow_uncataloged=allow_uncataloged,
         synthesizers=synthesizers,
+        selection_mode=selection_mode,
         config_file=config_file,
         has_hidden_incumbent=has_hidden_incumbent,
         apply=apply,
@@ -5013,25 +5938,28 @@ def _validate_and_plan_start(
     )
 
     # Template manifest validation (R-23)
-    stages_needed = (
-        (
+    stages_needed_list: List[str] = (
+        [
             "generate-spec",
             "review",
             "revise",
             "integrate-review",
             "synthesize-spec",
             "verify",
-        )
+        ]
         if kind == "spec"
-        else (
+        else [
             "generate-research",
             "review",
             "revise",
             "integrate-review",
             "synthesize-research",
             "verify",
-        )
+        ]
     )
+    if len(resolved_cfg.synthesizers) >= 2 and resolved_cfg.roles.select is not None:
+        stages_needed_list.append("select-synthesis")
+    stages_needed = tuple(stages_needed_list)
     template_manifest = _synth_templates.collect_template_manifest(
         stages_needed,
         repo_root=repo,
@@ -5125,6 +6053,7 @@ def run_preview(
     review: Optional[str] = None,
     allow_uncataloged: Optional[Sequence[str]] = None,
     synthesizers: Optional[Sequence[str]] = None,
+    selection_mode: Optional[str] = None,
     config_file: Optional[Union[str, Path]] = None,
     from_run: Optional[str] = None,
     reuse: str = "none",
@@ -5179,6 +6108,7 @@ def run_preview(
         review=review,
         allow_uncataloged=allow_uncataloged,
         synthesizers=synthesizers,
+        selection_mode=selection_mode,
         config_file=config_file,
         from_run=from_run,
         reuse=reuse,
@@ -5327,6 +6257,7 @@ def run_start(
     review: Optional[str] = None,
     allow_uncataloged: Optional[Sequence[str]] = None,
     synthesizers: Optional[Sequence[str]] = None,
+    selection_mode: Optional[str] = None,
     config_file: Optional[Union[str, Path]] = None,
     from_run: Optional[str] = None,
     reuse: str = "none",
@@ -5393,6 +6324,7 @@ def run_start(
             review=review,
             allow_uncataloged=allow_uncataloged,
             synthesizers=synthesizers,
+            selection_mode=selection_mode,
             config_file=config_file,
             from_run=from_run,
             reuse=reuse,
@@ -5447,6 +6379,7 @@ def run_start(
         review=review,
         allow_uncataloged=allow_uncataloged,
         synthesizers=synthesizers,
+        selection_mode=selection_mode,
         config_file=config_file,
         from_run=from_run,
         reuse=reuse,
@@ -6209,10 +7142,15 @@ def run_reject(
             and rkind == "source-draft"
             and run_role in ("candidate", "imported-candidate")
         )
+        is_alt_synthesis = (
+            rec_type == "research"
+            and rkind == "source-draft"
+            and run_role == "alternative-synthesis"
+        )
         is_matrix = rec_type == "research" and rkind == "reconciliation-report"
         is_working = doc_id6 == run_doc.get("working_doc_id6")
 
-        if not (is_candidate or is_matrix or is_working):
+        if not (is_candidate or is_alt_synthesis or is_matrix or is_working):
             raise SynthEngineError(
                 "cannot-reject-record",
                 f"record {doc_id6} ({rkind or rec_type}) cannot be rejected",
@@ -6400,6 +7338,220 @@ def run_reject(
                 ),
             )
 
+        # ---- Alternative synthesis rejection (12sej-sef30, R-44, R-68) ----
+        if is_alt_synthesis:
+            if run_doc.get("synth_refine_started"):
+                raise SynthEngineError(
+                    "use-from-run",
+                    f"cannot reject alternative synthesis {doc_id6} after synth-refine has started; "
+                    f"start a new run with --from-run {run_id} --reuse refine",
+                    exit_code=2,
+                    detail={
+                        "run_id": run_id,
+                        "doc_id6": doc_id6,
+                        "next": f"aw synth {kind} {brief_path_rel} --from-run {run_id} --reuse refine --apply",
+                    },
+                )
+
+            alt_participant = str(doc_rec.get("participant") or "")
+            if not alt_participant and isinstance(
+                run_doc.get("alternative_syntheses"), Mapping
+            ):
+                for lbl, ainfo in run_doc["alternative_syntheses"].items():
+                    if isinstance(ainfo, Mapping) and ainfo.get("id6") == doc_id6:
+                        alt_participant = str(ainfo.get("participant") or lbl)
+                        break
+
+            synth_rej_count = int(run_doc.get("synthesis_rejections", 0))
+            will_hit_cap = synth_rej_count >= MAX_SYNTHESIS_REJECTIONS
+
+            if not apply:
+                return EngineResult(
+                    cmd="synth reject",
+                    exit_code=0,
+                    outcome="preview",
+                    state=str(run_doc["state"]),
+                    applied=False,
+                    verified=True,
+                    complete=False,
+                    run_id=run_id,
+                    set_id=str(run_doc["set_id"]),
+                    next=f"aw synth reject {run_id} {doc_id6} --reason {shlex.quote(clean_reason)} --apply",
+                    next_actions=(
+                        f"aw synth reject {run_id} {doc_id6} --reason {shlex.quote(clean_reason)} --apply",
+                    ),
+                    message=(
+                        f"Preview: rejecting alternative synthesis {doc_id6} ({alt_participant}) will "
+                        + (
+                            "hit stage-rejected-cap."
+                            if will_hit_cap
+                            else "archive it with outcome rejected and regenerate on resume."
+                        )
+                    ),
+                    data=_redact_payload(
+                        repo,
+                        {
+                            "doc_id6": doc_id6,
+                            "participant": alt_participant,
+                            "synthesis_rejections": synth_rej_count,
+                            "will_hit_cap": will_hit_cap,
+                            "reason": clean_reason,
+                        },
+                    ),
+                )
+
+            if will_hit_cap:
+                _synth_state.append_event(
+                    run_dir,
+                    "human-decision",
+                    {
+                        "kind": "reject-alternative-synthesis",
+                        "doc_id6": doc_id6,
+                        "participant": alt_participant,
+                        "reason": clean_reason,
+                        "cap_reached": True,
+                    },
+                    run_id=run_id,
+                    companion_dir=comp,
+                    repo_root=repo,
+                )
+                _record_state_transition(
+                    run_dir,
+                    run_doc,
+                    "waiting-for-human",
+                    repo_root=repo,
+                    companion_dir=comp,
+                    reason="stage-rejected-cap",
+                    extra_event={
+                        "doc_id6": doc_id6,
+                        "synthesis_rejections": synth_rej_count,
+                    },
+                )
+                nxt, nxt_acts = build_next_actions(
+                    run_id,
+                    state="waiting-for-human",
+                    waiting_reason="stage-rejected-cap",
+                    kind=kind,
+                    brief_path=brief_path_rel,
+                    has_working_doc=bool(run_doc.get("working_doc_id6")),
+                )
+                return EngineResult(
+                    cmd="synth reject",
+                    exit_code=1,
+                    outcome="partial",
+                    state="waiting-for-human",
+                    reason="stage-rejected-cap",
+                    applied=True,
+                    verified=True,
+                    complete=False,
+                    run_id=run_id,
+                    set_id=str(run_doc["set_id"]),
+                    next=nxt,
+                    next_actions=nxt_acts,
+                    message="Alternative synthesis rejection reached stage-rejected-cap.",
+                    data=_redact_payload(
+                        repo,
+                        {
+                            "doc_id6": doc_id6,
+                            "participant": alt_participant,
+                            "synthesis_rejections": synth_rej_count,
+                            "cap_reached": True,
+                        },
+                    ),
+                )
+
+            _synth_state.transition_research_record(
+                repo, doc_id6, "archive", outcome="rejected"
+            )
+            if doc_id6 in run_doc.get("records", {}):
+                run_doc["records"][doc_id6]["status"] = "archive"
+                run_doc["records"][doc_id6]["outcome"] = "rejected"
+            if isinstance(run_doc.get("alternative_syntheses"), dict):
+                if alt_participant in run_doc["alternative_syntheses"]:
+                    run_doc["alternative_syntheses"][alt_participant]["rejected"] = True
+                else:
+                    for ainfo in run_doc["alternative_syntheses"].values():
+                        if isinstance(ainfo, dict) and ainfo.get("id6") == doc_id6:
+                            ainfo["rejected"] = True
+            if alt_participant:
+                run_doc.setdefault("pending_alt_regenerations", {})[alt_participant] = (
+                    doc_id6
+                )
+
+            # Archive any pending selector assessment record and clear pending selection
+            prior_sel = run_doc.get("synthesis_selection")
+            if isinstance(prior_sel, Mapping) and prior_sel.get("assessment_id6"):
+                sel_aid = str(prior_sel["assessment_id6"])
+                with contextlib.suppress(Exception):
+                    _synth_state.transition_research_record(
+                        repo, sel_aid, "archive", outcome="rejected"
+                    )
+                if sel_aid in run_doc.get("records", {}):
+                    run_doc["records"][sel_aid]["status"] = "archive"
+                    run_doc["records"][sel_aid]["outcome"] = "rejected"
+            run_doc["synthesis_selection"] = None
+            sel_map_file = run_dir / _synth_synthesis.SELECTOR_LABEL_MAP_FILENAME
+            if sel_map_file.is_file():
+                with contextlib.suppress(OSError):
+                    sel_map_file.unlink()
+
+            run_doc["synthesis_rejections"] = synth_rej_count + 1
+            run_doc["synthesis_completed"] = False
+            run_doc["synthesis_stale"] = True
+            run_doc["conflicts"] = []
+            run_doc["active_stage_gate"] = None
+
+            _synth_state.append_event(
+                run_dir,
+                "human-decision",
+                {
+                    "kind": "reject-alternative-synthesis",
+                    "doc_id6": doc_id6,
+                    "participant": alt_participant,
+                    "reason": clean_reason,
+                    "redo_number": synth_rej_count + 1,
+                },
+                run_id=run_id,
+                companion_dir=comp,
+                repo_root=repo,
+            )
+            _record_state_transition(
+                run_dir,
+                run_doc,
+                "interrupted",
+                repo_root=repo,
+                companion_dir=comp,
+                reason="alternative-synthesis-rejected-requeued",
+            )
+            nxt = f"aw synth resume {run_id} --apply"
+            return EngineResult(
+                cmd="synth reject",
+                exit_code=0,
+                outcome="ok",
+                state="interrupted",
+                applied=True,
+                verified=True,
+                complete=True,
+                run_id=run_id,
+                set_id=str(run_doc["set_id"]),
+                next=nxt,
+                next_actions=(nxt, f"aw synth cancel {run_id} --reason <text> --apply"),
+                message=(
+                    f"Rejected alternative synthesis {doc_id6} ({alt_participant}); "
+                    f"archived as rejected and requeued regeneration."
+                ),
+                data=_redact_payload(
+                    repo,
+                    {
+                        "doc_id6": doc_id6,
+                        "participant": alt_participant,
+                        "supersedes_pending": doc_id6,
+                        "synthesis_rejections": synth_rej_count + 1,
+                        "requeued": True,
+                    },
+                ),
+            )
+
         # ---- Matrix or Working Document rejection (R-44, AC-29, AC-29b) ----
         if run_doc.get("synth_refine_started"):
             raise SynthEngineError(
@@ -6524,6 +7676,52 @@ def run_reject(
                 run_doc["records"][str(matrix_id6)]["outcome"] = "rejected"
             run_doc["supersedes_matrix_id6"] = str(matrix_id6)
 
+        # In multi-synthesizer runs, also archive all active alternative syntheses and selector assessment
+        raw_alts_rej = run_doc.get("alternative_syntheses")
+        alt_vals_rej = (
+            list(raw_alts_rej.values())
+            if isinstance(raw_alts_rej, Mapping)
+            else (
+                list(raw_alts_rej)
+                if isinstance(raw_alts_rej, Sequence)
+                and not isinstance(raw_alts_rej, (str, bytes))
+                else []
+            )
+        )
+        for ainfo in alt_vals_rej:
+            if not isinstance(ainfo, Mapping):
+                continue
+            if ainfo.get("rejected") or ainfo.get("failed"):
+                continue
+            aid6 = str(ainfo.get("id6") or "").strip()
+            if not aid6:
+                continue
+            with contextlib.suppress(Exception):
+                _synth_state.transition_research_record(
+                    repo, aid6, "archive", outcome="rejected"
+                )
+            if aid6 in run_doc.get("records", {}):
+                run_doc["records"][aid6]["status"] = "archive"
+                run_doc["records"][aid6]["outcome"] = "rejected"
+        prior_sel_rej = run_doc.get("synthesis_selection")
+        if isinstance(prior_sel_rej, Mapping) and prior_sel_rej.get("assessment_id6"):
+            sel_aid = str(prior_sel_rej["assessment_id6"])
+            with contextlib.suppress(Exception):
+                _synth_state.transition_research_record(
+                    repo, sel_aid, "archive", outcome="rejected"
+                )
+            if sel_aid in run_doc.get("records", {}):
+                run_doc["records"][sel_aid]["status"] = "archive"
+                run_doc["records"][sel_aid]["outcome"] = "rejected"
+        if raw_alts_rej:
+            run_doc["alternative_syntheses"] = {}
+        run_doc["pending_alt_regenerations"] = {}
+        run_doc["synthesis_selection"] = None
+        sel_map_file = run_dir / _synth_synthesis.SELECTOR_LABEL_MAP_FILENAME
+        if sel_map_file.is_file():
+            with contextlib.suppress(OSError):
+                sel_map_file.unlink()
+
         run_doc["synthesis_rejections"] = synth_rej_count + 1
         run_doc["synthesis_completed"] = False
         run_doc["synthesis_stale"] = True
@@ -6623,8 +7821,220 @@ def run_decide(
                 exit_code=2,
             )
 
-        # ---- Mode 1: Conflict resolution --choose (immediate without --apply, Section 3.6) ----
+        # ---- Mode 1: Conflict or synthesis selection resolution --choose (immediate without --apply, Section 3.6) ----
         if choose is not None:
+            if target_id.strip().lower() == "selection":
+                if _check_receipt_exists(run_dir, run_doc, repo) or entry.state in (
+                    "finalized-clean",
+                    "finalized-with-limitations",
+                ):
+                    raise SynthEngineError(
+                        "already-finalized",
+                        f"cannot record synthesis selection for already-finalized run {run_id}",
+                        exit_code=2,
+                    )
+                if entry.is_terminal:
+                    raise SynthEngineError(
+                        "run-terminal",
+                        f"cannot record synthesis selection for terminal run {run_id} (state: {entry.state})",
+                        exit_code=2,
+                    )
+                if not by_human:
+                    raise SynthEngineError(
+                        "human-attestation-required",
+                        "aw synth decide selection --choose requires --by-human",
+                        exit_code=2,
+                    )
+                clean_msg = (message or "").strip()
+                if not clean_msg:
+                    raise SynthEngineError(
+                        "message-required",
+                        "aw synth decide selection --choose requires a non-empty --message",
+                        exit_code=2,
+                    )
+
+                existing_sel = run_doc.get("synthesis_selection")
+                if isinstance(existing_sel, Mapping) and existing_sel.get(
+                    "selected_id6"
+                ):
+                    raise SynthEngineError(
+                        "selection-already-decided",
+                        f"synthesis selection is already decided in run {run_id} "
+                        f"(selected {existing_sel['selected_id6']})",
+                        exit_code=2,
+                    )
+
+                pending_alts, _sel_rec = _pending_alternatives_for_actions(run_doc)
+                if not pending_alts:
+                    raise SynthEngineError(
+                        "selection-not-pending",
+                        f"run {run_id} has no pending alternative syntheses awaiting selection",
+                        exit_code=2,
+                    )
+
+                # Load private selector label map ONLY when selector ran and wrote it
+                sel_map_path = run_dir / _synth_synthesis.SELECTOR_LABEL_MAP_FILENAME
+                blind_to_id6: Dict[str, str] = {}
+                if sel_map_path.is_file():
+                    with contextlib.suppress(OSError, ValueError):
+                        raw_smap = json.loads(sel_map_path.read_text(encoding="utf-8"))
+                        if isinstance(raw_smap, Mapping) and isinstance(
+                            raw_smap.get("entries"), Mapping
+                        ):
+                            for blbl, bentry in raw_smap["entries"].items():
+                                if isinstance(bentry, Mapping) and bentry.get(
+                                    "doc_id6"
+                                ):
+                                    blind_to_id6[str(blbl)] = str(bentry["doc_id6"])
+
+                alt_by_id6 = {a["id6"]: a for a in pending_alts}
+                alts_by_part: Dict[str, List[Dict[str, Any]]] = {}
+                for a in pending_alts:
+                    alts_by_part.setdefault(a["participant"], []).append(a)
+
+                chosen_raw = choose.strip()
+                matched_alt: Optional[Dict[str, Any]] = None
+                matched_blind: Optional[str] = None
+
+                if chosen_raw == "recommendation":
+                    rec_lbl = (
+                        str(
+                            existing_sel.get("recommendation")
+                            or existing_sel.get("recommendation_blind_label")
+                            or ""
+                        ).strip()
+                        if isinstance(existing_sel, Mapping)
+                        else ""
+                    )
+                    rec_id6 = blind_to_id6.get(rec_lbl) if rec_lbl else None
+                    if rec_id6 and rec_id6 in alt_by_id6:
+                        matched_alt = alt_by_id6[rec_id6]
+                        matched_blind = rec_lbl
+                elif chosen_raw in alt_by_id6:
+                    matched_alt = alt_by_id6[chosen_raw]
+                elif chosen_raw in alts_by_part and len(alts_by_part[chosen_raw]) == 1:
+                    matched_alt = alts_by_part[chosen_raw][0]
+                elif (
+                    chosen_raw in blind_to_id6
+                    and blind_to_id6[chosen_raw] in alt_by_id6
+                ):
+                    matched_alt = alt_by_id6[blind_to_id6[chosen_raw]]
+                    matched_blind = chosen_raw
+
+                if matched_alt is None:
+                    allowed = [a["id6"] for a in pending_alts] + [
+                        a["participant"] for a in pending_alts
+                    ]
+                    if blind_to_id6:
+                        allowed.extend(sorted(blind_to_id6.keys()))
+                        if isinstance(existing_sel, Mapping) and (
+                            existing_sel.get("recommendation")
+                            or existing_sel.get("recommendation_blind_label")
+                        ):
+                            allowed.append("recommendation")
+                    raise SynthEngineError(
+                        "unknown-option",
+                        f"option {chosen_raw!r} does not match any pending alternative synthesis "
+                        f"(allowed: {', '.join(dict.fromkeys(allowed))})",
+                        exit_code=2,
+                        detail={"allowed_options": list(dict.fromkeys(allowed))},
+                    )
+
+                decided_at = _synth_state.utc_now_iso()
+                sel_entry: Dict[str, Any] = {
+                    "kind": "synthesis-selection",
+                    "selected_id6": matched_alt["id6"],
+                    "selected_participant": matched_alt["participant"],
+                    "selected_blind_label": matched_blind,
+                    "chosen_input": chosen_raw,
+                    "message": clean_msg,
+                    "by_human": True,
+                    "at": decided_at,
+                }
+                _synth_state.append_event(
+                    run_dir,
+                    "human-decision",
+                    sel_entry,
+                    run_id=run_id,
+                    companion_dir=comp,
+                    repo_root=repo,
+                )
+
+                # Persist <C>/decisions.json (do NOT touch <C>/matrix.md or call note_working_spec)
+                sel_dec_path = comp / "decisions.json"
+                existing_sel_dec_list: List[Dict[str, Any]] = []
+                if sel_dec_path.is_file():
+                    with contextlib.suppress(OSError, ValueError):
+                        loaded = json.loads(sel_dec_path.read_text(encoding="utf-8"))
+                        if isinstance(loaded, dict) and isinstance(
+                            loaded.get("decisions"), list
+                        ):
+                            existing_sel_dec_list = list(loaded["decisions"])
+                existing_sel_dec_list.append(sel_entry)
+                _synth_state.mirror_companion_provenance(
+                    run_dir,
+                    comp,
+                    repo_root=repo,
+                    decisions={
+                        "synth_schema": _synth_state.SYNTH_SCHEMA_VERSION,
+                        "run_id": run_id,
+                        "decisions": existing_sel_dec_list,
+                    },
+                )
+
+                updated_sel = (
+                    copy.deepcopy(dict(existing_sel))
+                    if isinstance(existing_sel, Mapping)
+                    else {}
+                )
+                updated_sel.update(
+                    {
+                        "selected_id6": matched_alt["id6"],
+                        "selected_participant": matched_alt["participant"],
+                        "selected_blind_label": matched_blind,
+                        "rationale": clean_msg,
+                        "mode": "maintainer",
+                        "needs": "none",
+                        "chosen_input": chosen_raw,
+                        "decided_at": decided_at,
+                        "decided_by": "human",
+                    }
+                )
+                run_doc["synthesis_selection"] = updated_sel
+                _save_run_doc(run_dir, run_doc, repo_root=repo, companion_dir=comp)
+
+                nxt = f"aw synth resume {run_id} --apply"
+                return EngineResult(
+                    cmd="synth decide",
+                    exit_code=0,
+                    outcome="ok",
+                    state=str(run_doc["state"]),
+                    applied=True,
+                    verified=True,
+                    complete=True,
+                    run_id=run_id,
+                    set_id=str(run_doc["set_id"]),
+                    next=nxt,
+                    next_actions=(
+                        nxt,
+                        f"aw synth cancel {run_id} --reason <text> --apply",
+                    ),
+                    message=(
+                        f"Recorded synthesis selection: chose {matched_alt['id6']} "
+                        f"({matched_alt['participant']})."
+                    ),
+                    data=_redact_payload(
+                        repo,
+                        {
+                            "selected_id6": matched_alt["id6"],
+                            "selected_participant": matched_alt["participant"],
+                            "selected_blind_label": matched_blind,
+                            "chosen_input": chosen_raw,
+                            "mode": "maintainer",
+                        },
+                    ),
+                )
+
             if not by_human:
                 raise SynthEngineError(
                     "human-attestation-required",
@@ -7046,6 +8456,8 @@ def run_import_candidates(
     retry_budget: Optional[int] = None,
     review: Optional[str] = None,
     allow_uncataloged: Optional[Sequence[str]] = None,
+    synthesizers: Optional[Sequence[str]] = None,
+    selection_mode: Optional[str] = None,
     config_file: Optional[Union[str, Path]] = None,
     source_commit: Optional[str] = None,
     freeze_worktree: bool = False,
@@ -7152,6 +8564,8 @@ def run_import_candidates(
         retry_budget=retry_budget,
         review=review,
         allow_uncataloged=allow_uncataloged,
+        synthesizers=synthesizers,
+        selection_mode=selection_mode,
         config_file=config_file,
         source_commit=source_commit,
         freeze_worktree=freeze_worktree,
@@ -8161,6 +9575,18 @@ def run_resume(
                     exit_code=2,
                     detail={"waiting_reason": cur_reason},
                 )
+            elif cur_reason == "synthesis-selection-needed":
+                sel_info = run_doc.get("synthesis_selection")
+                if not (isinstance(sel_info, Mapping) and sel_info.get("selected_id6")):
+                    pending_alts, _rec = _pending_alternatives_for_actions(run_doc)
+                    raise SynthEngineError(
+                        "selection-pending",
+                        f"run {run_id} awaits synthesis selection; run "
+                        f"'aw synth decide {run_id} selection --choose <alt-id6|label> --message <text> --by-human' "
+                        "before resuming",
+                        exit_code=2,
+                        detail={"pending_alternatives": pending_alts},
+                    )
             else:
                 spec = WAITING_REASONS.get(cur_reason)
                 code = spec.refusal_code if spec else "waiting-unresolved"
@@ -8606,6 +10032,7 @@ def run_status(
         if dinfo.get("status") == "unknown-outcome"
     ]
     wdoc_id6 = run_doc.get("working_doc_id6")
+    pending_alts, sel_rec = _pending_alternatives_for_actions(run_doc)
     nxt, nxt_acts = build_next_actions(
         run_id,
         state=cur_state,
@@ -8615,6 +10042,8 @@ def run_status(
         working_doc_id6=wdoc_id6,
         open_conflicts=summary["open_maintainer_conflicts"],
         pending_gate_docs=pending_gate_docs,
+        pending_alternatives=pending_alts,
+        selector_recommendation=sel_rec,
         unknown_dispatches=unknown_dids,
         modified_docs=modified_docs,
         has_candidates=summary["surviving_count"] > 0,
@@ -8672,6 +10101,10 @@ def run_status(
         "request_digest": run_doc.get("request_digest"),
         "config_digest": run_doc.get("config_digest"),
     }
+    if run_doc.get("alternative_syntheses"):
+        data["alternative_syntheses"] = copy.deepcopy(run_doc["alternative_syntheses"])
+    if run_doc.get("synthesis_selection") is not None:
+        data["synthesis_selection"] = copy.deepcopy(run_doc["synthesis_selection"])
     if plan:
         data["plan"] = run_doc.get("plan")
     if explicit_cmd is not None:
@@ -8808,6 +10241,7 @@ def _export_frozen_config_from_run_doc(run_doc: Mapping[str, Any]) -> Dict[str, 
         explicit_refine_role=roles_d.get("explicit_refine_role")
         or roles_d.get("refine"),
         sources=dict(roles_d.get("sources") or {}),
+        select=roles_d.get("select"),
     )
     pol_d = dict(cfg.get("policy") or {})
     policy = _synth_config.ProjectSynthPolicy(
@@ -8850,6 +10284,8 @@ def _export_frozen_config_from_run_doc(run_doc: Mapping[str, Any]) -> Dict[str, 
         from_frozen_config=bool(cfg.get("from_frozen_config", False)),
         has_hidden_incumbent=bool(cfg.get("has_hidden_incumbent", False)),
         warnings=tuple(cfg.get("warnings") or ()),
+        synthesizers=tuple(cfg.get("synthesizers") or ()),
+        selection_mode=str(cfg.get("selection_mode") or "auto"),
     )
     return _synth_config.export_frozen_config(resolved_obj, resolved_budgets=budgets)
 

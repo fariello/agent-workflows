@@ -20,11 +20,14 @@ Reuses existing ``agent_workflows`` seams exclusively:
 
 from __future__ import annotations
 
+import concurrent.futures
+import contextlib
 import copy
 import hashlib
 import json
 import random
 import re
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import (
@@ -61,9 +64,13 @@ MATRIX_DISPOSITIONS: frozenset[str] = frozenset(
     {"adopted", "adapted", "deduplicated", "rejected", "unresolved"}
 )
 MATRIX_ORIGINS: frozenset[str] = frozenset({"candidate", "incumbent", "new"})
+POST_SELECTION_MATRIX_ORIGINS: frozenset[str] = MATRIX_ORIGINS | frozenset(
+    {"alternative-synthesis"}
+)
 
 MAX_QUOTE_CHARS = 200
 BLIND_LABEL_MAP_FILENAME = "blind-label-map.json"
+SELECTOR_LABEL_MAP_FILENAME = "selector-label-map.json"
 
 _MATRIX_ID_RE = re.compile(r"^M-[1-9][0-9]*$")
 _CONFLICT_ID_RE = re.compile(r"^X-[1-9][0-9]*$")
@@ -367,6 +374,172 @@ class VerifyResult:
         if self.warning_block is not None:
             out["warning_block"] = self.warning_block
         return out
+
+
+@dataclass(frozen=True)
+class AlternativeSynthesis:
+    """One validated independent synthesis produced by a named synthesizer participant."""
+
+    id6: str
+    participant: str
+    dispatch_id: Optional[str]
+    merged_body: str
+    coverage: Optional[Dict[str, Any]]
+    matrix: Tuple[Dict[str, Any], ...]
+    restored_matrix: Tuple[Dict[str, Any], ...]
+    conflicts: Tuple[Dict[str, Any], ...]
+    maintainer_conflicts: Tuple[Dict[str, Any], ...]
+    same_model_warnings: Tuple[Dict[str, Any], ...]
+    model_diversity: str
+    distinct_models: int
+    total_candidates: int
+    ace: Optional[str] = None
+    model_token: Optional[str] = None
+    model_id: Optional[str] = None
+    identity_class: str = "unobservable"
+    isolation: str = _synth_dispatch.ISOLATION_ENFORCED
+    record: Optional[_synth_state.PublishedRecord] = None
+    matrix_json_path: Optional[Path] = None
+    matrix_md_path: Optional[Path] = None
+    filename: Optional[str] = None
+    dispatch_attempts: int = 0
+
+    def to_metadata_dict(self) -> Dict[str, Any]:
+        """Serialize durable run metadata for run.json and provenance rendering."""
+        return {
+            "id6": self.id6,
+            "participant": self.participant,
+            "dispatch_id": self.dispatch_id,
+            "ace": self.ace,
+            "model_token": self.model_token,
+            "model_id": self.model_id,
+            "identity_class": self.identity_class,
+            "isolation": self.isolation,
+            "filename": self.filename,
+            "model_diversity": self.model_diversity,
+            "distinct_models": self.distinct_models,
+            "total_candidates": self.total_candidates,
+            "conflict_count": len(self.conflicts),
+            "maintainer_conflict_count": len(self.maintainer_conflicts),
+            "rejected": False,
+            "failed": False,
+        }
+
+    def to_archive_matrix_dict(self) -> Dict[str, Any]:
+        """Serialize full draft matrix state for <C>/alternatives/<alt-id6>-matrix.json."""
+        return {
+            "synth_schema": _synth_state.SYNTH_SCHEMA_VERSION,
+            "id6": self.id6,
+            "participant": self.participant,
+            "dispatch_id": self.dispatch_id,
+            "ace": self.ace,
+            "model_token": self.model_token,
+            "model_id": self.model_id,
+            "identity_class": self.identity_class,
+            "isolation": self.isolation,
+            "filename": self.filename,
+            "restored_matrix": [copy.deepcopy(r) for r in self.restored_matrix],
+            "coverage": copy.deepcopy(self.coverage)
+            if self.coverage is not None
+            else None,
+            "conflicts": [copy.deepcopy(c) for c in self.conflicts],
+            "maintainer_conflicts": [
+                copy.deepcopy(c) for c in self.maintainer_conflicts
+            ],
+            "same_model_warnings": [copy.deepcopy(w) for w in self.same_model_warnings],
+            "model_diversity": self.model_diversity,
+            "distinct_models": self.distinct_models,
+            "total_candidates": self.total_candidates,
+        }
+
+
+@dataclass(frozen=True)
+class SelectionDecision:
+    """Selection outcome choosing one alternative synthesis (or escalating to maintainer)."""
+
+    selected_id6: Optional[str]
+    selected_participant: Optional[str]
+    selected_blind_label: Optional[str]
+    rationale: str
+    mode: str  # "selector" | "maintainer" | "sole-survivor"
+    needs: Optional[str] = None
+    recommendation_blind_label: Optional[str] = None
+    recommendation_id6: Optional[str] = None
+    unselected_notes: Tuple[Dict[str, Any], ...] = ()
+    selector_label: Optional[str] = None
+    selector_ace: Optional[str] = None
+    selector_model_token: Optional[str] = None
+    selector_identity_class: Optional[str] = None
+    selector_isolation: Optional[str] = None
+    assessment_record: Optional[_synth_state.PublishedRecord] = None
+    assessment_id6: Optional[str] = None
+    dispatch_id: Optional[str] = None
+    dispatch_attempts: int = 0
+    selector_label_map_path: Optional[Path] = None
+    blind_packet_dir: Optional[Path] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        eff_assessment_id6 = (
+            self.assessment_record.id6
+            if self.assessment_record is not None
+            else self.assessment_id6
+        )
+        return {
+            "selected_id6": self.selected_id6,
+            "selected_participant": self.selected_participant,
+            "selected_blind_label": self.selected_blind_label,
+            "rationale": self.rationale,
+            "mode": self.mode,
+            "needs": self.needs,
+            "recommendation": self.recommendation_blind_label,
+            "recommendation_blind_label": self.recommendation_blind_label,
+            "recommendation_id6": self.recommendation_id6,
+            "unselected_notes": [copy.deepcopy(n) for n in self.unselected_notes],
+            "selector_label": self.selector_label,
+            "selector_ace": self.selector_ace,
+            "selector_model_token": self.selector_model_token,
+            "selector_identity_class": self.selector_identity_class,
+            "selector_isolation": self.selector_isolation,
+            "assessment_id6": eff_assessment_id6,
+            "dispatch_id": self.dispatch_id,
+            "dispatch_attempts": self.dispatch_attempts,
+        }
+
+
+@dataclass(frozen=True)
+class MultiSynthesisResult:
+    """Result of executing independent alternative syntheses across named synthesizers."""
+
+    alternatives: Tuple[AlternativeSynthesis, ...]
+    failed_synthesizers: Mapping[str, Dict[str, Any]]
+    label_map: BlindLabelMap
+    blind_packet_dir: Path
+    model_diversity: str
+    distinct_models: int
+    total_candidates: int
+    selection: Optional[SelectionDecision] = None
+    interrupted: bool = False
+    capped: bool = False
+    waiting_reason: Optional[str] = None
+    run_state: Optional[str] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "alternatives": [a.to_metadata_dict() for a in self.alternatives],
+            "failed_synthesizers": {
+                k: copy.deepcopy(v) for k, v in self.failed_synthesizers.items()
+            },
+            "model_diversity": self.model_diversity,
+            "distinct_models": self.distinct_models,
+            "total_candidates": self.total_candidates,
+            "selection": self.selection.to_dict()
+            if self.selection is not None
+            else None,
+            "interrupted": self.interrupted,
+            "capped": self.capped,
+            "waiting_reason": self.waiting_reason,
+            "run_state": self.run_state,
+        }
 
 
 # ==================================================================================================
@@ -1738,6 +1911,8 @@ def render_matrix_markdown(
     run_id: str,
     model_diversity: str,
     same_model_warnings: Sequence[Mapping[str, Any]] = (),
+    alternative_syntheses: Sequence[Mapping[str, Any]] = (),
+    selected_alternative_id6: Optional[str] = None,
 ) -> str:
     """Render the reconciliation matrix Markdown body with restored identities and R-29a labels."""
     lines: List[str] = [
@@ -1761,6 +1936,33 @@ def render_matrix_markdown(
             f"{src.model_token or '-'} | {src.identity_class} | "
             f"{src.isolation} | {ind_label} | r{src.revision} | `{src.rev0_sha256}` |"
         )
+
+    if alternative_syntheses:
+        lines.extend(
+            [
+                "",
+                "## Alternative syntheses (candidate-level sources)",
+                "",
+                "| Record ID | Participant | ACE | Model token | Identity class | Isolation | Role |",
+                "| --- | --- | --- | --- | --- | --- | --- |",
+            ]
+        )
+        for alt in alternative_syntheses:
+            alt_id6 = str(alt.get("id6") or "-")
+            alt_part = str(alt.get("participant") or "-")
+            alt_ace = str(alt.get("ace") or "-")
+            alt_tok = str(alt.get("model_token") or alt.get("model") or "-")
+            alt_id_cls = str(alt.get("identity_class") or "unobservable")
+            alt_iso = str(alt.get("isolation") or _synth_dispatch.ISOLATION_ENFORCED)
+            is_sel = bool(
+                selected_alternative_id6 is not None
+                and alt_id6 == selected_alternative_id6
+            )
+            role_txt = "selected" if is_sel else "unselected (candidate-level source)"
+            lines.append(
+                f"| {alt_id6} | {alt_part} | {alt_ace} | {alt_tok} | "
+                f"{alt_id_cls} | {alt_iso} | {role_txt} |"
+            )
 
     lines.extend(["", "## Obligation Coverage", ""])
     cov_map = coverage if isinstance(coverage, Mapping) else {}
@@ -2287,6 +2489,1445 @@ def run_synthesis(
         run_state=run_state_after,
         waiting_reason=waiting_reason_after,
     )
+
+
+# ==================================================================================================
+# 5b. Multi-synthesizer alternative syntheses, blind selector, and matrix attachment (12sej-sef30)
+# ==================================================================================================
+
+
+def _first_markdown_heading_anchor(markdown_text: str) -> str:
+    """Return the first L2 heading anchor, else first H1..H6 heading anchor, else '#top'."""
+    l2_headings = extract_markdown_l2_headings(markdown_text)
+    if l2_headings:
+        return l2_headings[0][1]
+
+    in_fence = False
+    fence_char = ""
+    fence_len = 0
+    for raw_line in markdown_text.splitlines():
+        m_fence = _FENCE_RE.match(raw_line)
+        if m_fence:
+            marker = m_fence.group(2)
+            if not in_fence:
+                in_fence = True
+                fence_char = marker[0]
+                fence_len = len(marker)
+            elif marker[0] == fence_char and len(marker) >= fence_len:
+                in_fence = False
+            continue
+        if in_fence:
+            continue
+        m_head = _ANY_HEADING_RE.match(raw_line)
+        if m_head:
+            anchor = slugify_heading_anchor(m_head.group(2).strip())
+            if anchor and anchor != "#":
+                return anchor
+    return "#top"
+
+
+def _deterministic_verbatim_quote(markdown_text: str) -> str:
+    """Return a deterministic verbatim <=200-char whitespace-normalized excerpt."""
+    norm_body = normalize_quote(strip_yaml_frontmatter(markdown_text))
+    if not norm_body:
+        return ""
+    if len(norm_body) <= MAX_QUOTE_CHARS:
+        return norm_body
+    return norm_body[:MAX_QUOTE_CHARS].rstrip()
+
+
+def load_alternative_synthesis_from_disk(
+    companion_dir: Path,
+    alt_id6: str,
+    *,
+    fallback_body: Optional[str] = None,
+) -> Optional[AlternativeSynthesis]:
+    """Reconstruct an AlternativeSynthesis from <C>/alternatives/<id6>-matrix.json and <C>/revisions/<id6>-r00.md."""
+    comp = Path(companion_dir)
+    mat_json_path = comp / "alternatives" / f"{alt_id6}-matrix.json"
+    mat_md_path = comp / "alternatives" / f"{alt_id6}-matrix.md"
+    if not mat_json_path.is_file():
+        return None
+    try:
+        raw = json.loads(mat_json_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(raw, Mapping):
+        return None
+
+    rev0_path = comp / "revisions" / f"{alt_id6}-r00.md"
+    body = ""
+    if rev0_path.is_file():
+        with contextlib.suppress(OSError, UnicodeDecodeError):
+            body = strip_yaml_frontmatter(rev0_path.read_text(encoding="utf-8"))
+    if not body and fallback_body:
+        body = strip_yaml_frontmatter(fallback_body)
+
+    restored_rows = tuple(
+        copy.deepcopy(dict(r))
+        for r in (raw.get("restored_matrix") or ())
+        if isinstance(r, Mapping)
+    )
+    conflicts = tuple(
+        copy.deepcopy(dict(c))
+        for c in (raw.get("conflicts") or ())
+        if isinstance(c, Mapping)
+    )
+    maintainer_conflicts = tuple(
+        copy.deepcopy(dict(c))
+        for c in (raw.get("maintainer_conflicts") or ())
+        if isinstance(c, Mapping)
+    )
+    same_model_warnings = tuple(
+        copy.deepcopy(dict(w))
+        for w in (raw.get("same_model_warnings") or ())
+        if isinstance(w, Mapping)
+    )
+    raw_cov = raw.get("coverage")
+    coverage = copy.deepcopy(dict(raw_cov)) if isinstance(raw_cov, Mapping) else None
+
+    return AlternativeSynthesis(
+        id6=str(raw.get("id6") or alt_id6),
+        participant=str(raw.get("participant") or ""),
+        dispatch_id=(
+            str(raw["dispatch_id"]) if raw.get("dispatch_id") is not None else None
+        ),
+        merged_body=body,
+        coverage=coverage,
+        matrix=restored_rows,
+        restored_matrix=restored_rows,
+        conflicts=conflicts,
+        maintainer_conflicts=maintainer_conflicts,
+        same_model_warnings=same_model_warnings,
+        model_diversity=str(raw.get("model_diversity") or "0 of 0"),
+        distinct_models=int(raw.get("distinct_models") or 0),
+        total_candidates=int(raw.get("total_candidates") or 0),
+        ace=str(raw["ace"]) if raw.get("ace") is not None else None,
+        model_token=(
+            str(raw["model_token"]) if raw.get("model_token") is not None else None
+        ),
+        model_id=str(raw["model_id"]) if raw.get("model_id") is not None else None,
+        identity_class=str(raw.get("identity_class") or "unobservable"),
+        isolation=str(raw.get("isolation") or _synth_dispatch.ISOLATION_ENFORCED),
+        record=None,
+        matrix_json_path=mat_json_path,
+        matrix_md_path=mat_md_path if mat_md_path.is_file() else None,
+        filename=str(raw["filename"]) if raw.get("filename") is not None else None,
+    )
+
+
+def run_alternative_syntheses(
+    repo_root: Path,
+    run_dir: Path,
+    *,
+    companion_dir: Path,
+    set_id: str,
+    base_slug: str,
+    kind: str,  # "spec" | "research"
+    sources: Sequence[SynthesisSource],
+    synthesizers: Sequence[_synth_loops.ParticipantHandle],
+    permitted_budgets: Optional[Mapping[str, _synth_budget.ParticipantBudget]] = None,
+    all_participants: Sequence[_synth_loops.ParticipantHandle] = (),
+    brief_text: str,
+    obligations: Sequence[Any],
+    source_commit: str,
+    as_of: str = "2026-01-01",
+    mode: str = "thorough",
+    date_str: Optional[str] = None,
+    claims_text: Optional[str] = None,
+    concurrency: int = 1,
+    existing_alternatives: Optional[
+        Union[Sequence[AlternativeSynthesis], Mapping[str, AlternativeSynthesis]]
+    ] = None,
+    skip_participants: Sequence[str] = (),
+    supersedes_by_participant: Optional[Mapping[str, str]] = None,
+    on_alternative_published: Optional[Callable[[AlternativeSynthesis], None]] = None,
+    dispatch_counter: Optional[_synth_dispatch.DispatchCounter] = None,
+    wall_clock: Optional[_synth_loops.ActiveWallClock] = None,
+    dispatch_id_seq: Optional[_synth_loops.DispatchIdSequence] = None,
+    retry_budget: int = 2,
+    delimiter_token: Optional[str] = None,
+    template_dir: Optional[Union[str, Path]] = None,
+    subprocess_launcher: Optional[_synth_dispatch.ProcessLauncher] = None,
+    oc_export_launcher: Optional[Callable[..., Any]] = None,
+    clock_fn: Optional[_synth_dispatch.ClockFn] = None,
+    sleep_fn: Optional[_synth_dispatch.SleepFn] = None,
+    start_token_fn: Optional[_synth_dispatch.StartTokenFn] = None,
+    interrupt_controller: Optional[_synth_dispatch.InterruptController] = None,
+    install_sigint_handler: bool = False,
+    run_id: Optional[str] = None,
+) -> MultiSynthesisResult:
+    """Execute independent blind-labeled syntheses for each named synthesizer (12sej-sef30).
+
+    - Assigns the run-seeded candidate BlindLabelMap once (<run_dir>/blind-label-map.json) and
+      builds a single verified blind input packet directory so no synthesizer sees another's output;
+    - Pre-allocates sequential dispatch_ids before concurrent worker launch bounded by concurrency;
+    - Publishes each validated alternative as a tracked source-draft (run_role='alternative-synthesis')
+      and archives its draft matrix in <C>/alternatives/<alt-id6>-matrix.{json,md};
+    - Invokes on_alternative_published immediately after each publication and skips already-published
+      alternatives supplied in existing_alternatives on resume.
+    """
+    repo = Path(repo_root)
+    rdir = Path(run_dir)
+    comp = Path(companion_dir)
+    eff_run_id = run_id or rdir.name
+
+    if kind not in ("spec", "research"):
+        raise SynthSynthesisError(
+            "invalid-config",
+            f"synthesis kind must be 'spec' or 'research', got {kind!r}",
+            exit_code=2,
+        )
+    if len(sources) < 2:
+        raise SynthSynthesisError(
+            "synthesizers-requires-multiple-sources",
+            "multi-synthesizer execution requires at least 2 sources",
+            exit_code=2,
+        )
+    if len(synthesizers) < 2:
+        raise SynthSynthesisError(
+            "invalid-synthesizers",
+            "run_alternative_syntheses requires at least 2 synthesizer participants",
+            exit_code=2,
+        )
+    if (
+        isinstance(concurrency, bool)
+        or not isinstance(concurrency, int)
+        or concurrency < _synth_dispatch.CONCURRENCY_MIN
+        or concurrency > _synth_dispatch.CONCURRENCY_MAX
+    ):
+        raise SynthSynthesisError(
+            "invalid-concurrency",
+            f"concurrency must be between {_synth_dispatch.CONCURRENCY_MIN} and "
+            f"{_synth_dispatch.CONCURRENCY_MAX} (got {concurrency!r})",
+            exit_code=2,
+        )
+
+    distinct_models, total_candidates, diversity_str = compute_model_diversity(sources)
+    eff_seq = (
+        dispatch_id_seq
+        if dispatch_id_seq is not None
+        else _synth_loops.DispatchIdSequence(1)
+    )
+    eff_token = delimiter_token or _synth_templates.generate_delimiter_token()
+    ob_ids = _synth_loops._extract_obligation_ids(obligations)
+    ob_text = _synth_loops._format_obligations_block(obligations)
+
+    existing_by_label: Dict[str, AlternativeSynthesis] = {}
+    if isinstance(existing_alternatives, Mapping):
+        for k, v in existing_alternatives.items():
+            if isinstance(v, AlternativeSynthesis):
+                existing_by_label[str(k)] = v
+    elif existing_alternatives is not None:
+        for alt in existing_alternatives:
+            existing_by_label[alt.participant] = alt
+
+    # Assign run-seeded candidate blind labels once and persist privately in <run_dir>
+    label_map = assign_blind_labels(sources, run_id=eff_run_id)
+    _synth_state.atomic_write_json(
+        rdir / BLIND_LABEL_MAP_FILENAME, label_map.to_private_json()
+    )
+
+    skip_set = {str(p).strip() for p in skip_participants if str(p).strip()}
+    pending_synths = [
+        s
+        for s in synthesizers
+        if s.label not in existing_by_label and s.label not in skip_set
+    ]
+
+    # Pre-allocate sequential dispatch_ids BEFORE concurrent worker launch
+    allocated_dids: Dict[str, str] = {}
+    for s in pending_synths:
+        allocated_dids[s.label] = eff_seq.next_id()
+
+    packet_suffix = (
+        allocated_dids[pending_synths[0].label] if pending_synths else "reuse"
+    )
+    blind_dir = rdir / "blind-packets" / f"alternatives-{packet_suffix}"
+    participants_for_scrub: List[_synth_loops.ParticipantHandle] = list(
+        all_participants
+    ) or list(synthesizers)
+    blind_packet = build_blind_input_packet(
+        blind_dir,
+        label_map=label_map,
+        brief_text=brief_text,
+        obligations_text=ob_text,
+        participants=participants_for_scrub,
+        claims_text=claims_text,
+    )
+
+    if not pending_synths:
+        ordered_existing = tuple(
+            existing_by_label[s.label]
+            for s in synthesizers
+            if s.label in existing_by_label
+        )
+        return MultiSynthesisResult(
+            alternatives=ordered_existing,
+            failed_synthesizers={},
+            label_map=label_map,
+            blind_packet_dir=blind_dir,
+            model_diversity=diversity_str,
+            distinct_models=distinct_models,
+            total_candidates=total_candidates,
+        )
+
+    stage_name = "synthesize-spec" if kind == "spec" else "synthesize-research"
+    budgets_map: Dict[str, _synth_budget.ParticipantBudget] = {}
+    if permitted_budgets:
+        budgets_map.update(permitted_budgets)
+    else:
+        for s in synthesizers:
+            if s.budget is not None:
+                budgets_map[s.label] = s.budget
+
+    combined_inline_bytes = sum(
+        len(v.encode("utf-8")) for v in blind_packet.files.values()
+    )
+    if budgets_map:
+        _synth_loops.check_stage_context_budget(
+            stage_name,
+            document_name=f"synthesis:{set_id}",
+            prompt_bytes=len(brief_text.encode("utf-8")) + len(ob_text.encode("utf-8")),
+            inline_bytes=combined_inline_bytes,
+            permitted_budgets=budgets_map,
+            run_dir=rdir,
+            companion_dir=comp,
+            repo_root=repo,
+            run_id=eff_run_id,
+        )
+
+    if wall_clock is not None and wall_clock.is_exceeded():
+        _synth_state.append_event(
+            rdir,
+            "run-state-changed",
+            {"state": "capped", "reason": "max-seconds", "stage": stage_name},
+            run_id=eff_run_id,
+            companion_dir=comp,
+            repo_root=repo,
+        )
+        if (rdir / _synth_state.STATE_FILENAME).is_file():
+            _synth_state.update_run_state_status(rdir, "capped", reason="max-seconds")
+        raise SynthSynthesisError(
+            "max-seconds",
+            "active wall-clock limit reached before alternative synthesis dispatches",
+            exit_code=1,
+        )
+
+    synth_input_digest = _synth_loops._compute_input_digest(
+        {
+            "stage": stage_name,
+            "manifest": blind_packet.manifest,
+            "brief_sha256": _synth_state.sha256_text(blind_packet.files["brief.md"]),
+            "obligations_sha256": _synth_state.sha256_text(ob_text),
+        }
+    )
+
+    data_blocks: Dict[str, Optional[str]] = {
+        "brief": blind_packet.files["brief.md"],
+        "obligations": blind_packet.files["obligations.md"],
+        "candidates": blind_packet.candidates_text,
+        "assessments": blind_packet.assessments_text,
+    }
+    if kind == "spec":
+        data_blocks["incumbent"] = blind_packet.incumbent_text
+    else:
+        data_blocks["claims"] = blind_packet.files.get("claims.json") or "(none)"
+
+    # Build DispatchRequest per pending synthesizer using its pre-allocated dispatch_id
+    pending_requests: List[
+        Tuple[_synth_loops.ParticipantHandle, _synth_dispatch.DispatchRequest]
+    ] = []
+    for synth in pending_synths:
+        did = allocated_dids[synth.label]
+        staged_paths: Optional[Dict[str, str]] = None
+        if _synth_dispatch.normalize_runner_name(synth.runner) == "agy":
+            prefix = _synth_templates.synth_inputs_dir_for(did)
+            staged_paths = {
+                "brief": f"{prefix}brief.md",
+                "obligations": f"{prefix}obligations.md",
+                "candidates": f"{prefix}manifest.json",
+                "assessments": f"{prefix}manifest.json",
+            }
+            if kind == "spec":
+                staged_paths["incumbent"] = (
+                    f"{prefix}incumbent.md"
+                    if "incumbent.md" in blind_packet.files
+                    else f"{prefix}manifest.json"
+                )
+            else:
+                staged_paths["claims"] = (
+                    f"{prefix}claims.json"
+                    if "claims.json" in blind_packet.files
+                    else f"{prefix}manifest.json"
+                )
+
+        rendered = _synth_templates.render_prompt(
+            stage_name,
+            run_id=eff_run_id,
+            dispatch_id=did,
+            input_digest=synth_input_digest,
+            source_commit=source_commit,
+            delimiter_token=eff_token,
+            data_blocks=data_blocks,
+            staged_input_paths=staged_paths,
+            variables={
+                "as_of": as_of,
+                "budget_summary": synth.budget_summary_text(),
+            },
+            runner=synth.runner,
+            repo_root=repo,
+            template_dir=template_dir,
+            budget=synth.budget,
+        )
+        pfname = f"{did}-{stage_name}-{synth.label}.md"
+        _synth_state.atomic_write_text(comp / "prompts" / pfname, rendered.text)
+
+        synth_timeout: Optional[float] = None
+        if wall_clock is not None:
+            rem_s = wall_clock.remaining_seconds()
+            if rem_s is not None:
+                synth_timeout = max(0.05, rem_s)
+
+        req = _synth_dispatch.DispatchRequest(
+            run_id=eff_run_id,
+            dispatch_id=did,
+            stage=stage_name,
+            participant=synth.label,
+            runner=synth.runner,
+            model=synth.model_id,
+            source_commit=source_commit,
+            input_digest=synth_input_digest,
+            prompt_text=rendered.text,
+            input_files=dict(blind_packet.files),
+            profile=synth.profile,
+            variant=synth.variant,
+            agent=synth.agent,
+            prompt_filename=pfname,
+            retry_budget=retry_budget,
+            dispatch_timeout=synth_timeout,
+        )
+        pending_requests.append((synth, req))
+
+    state_lock = threading.Lock()
+    stop_queuing = threading.Event()
+    published_by_label: Dict[str, AlternativeSynthesis] = dict(existing_by_label)
+    failed_synthesizers: Dict[str, Dict[str, Any]] = {}
+    interrupted_flag = False
+    capped_flag = False
+    stop_waiting_reason: Optional[str] = None
+    stop_run_state: Optional[str] = None
+    sup_map = dict(supersedes_by_participant or {})
+
+    def _run_one(
+        synth: _synth_loops.ParticipantHandle,
+        req: _synth_dispatch.DispatchRequest,
+    ) -> None:
+        nonlocal interrupted_flag, capped_flag, stop_waiting_reason, stop_run_state
+        if stop_queuing.is_set() or (
+            interrupt_controller is not None and interrupt_controller.interrupted
+        ):
+            with state_lock:
+                if (
+                    interrupt_controller is not None
+                    and interrupt_controller.interrupted
+                ):
+                    interrupted_flag = True
+                    stop_run_state = stop_run_state or "interrupted"
+            return
+        if _synth_state.read_cancel_request(rdir) is not None:
+            stop_queuing.set()
+            return
+        if wall_clock is not None and wall_clock.is_exceeded():
+            stop_queuing.set()
+            with state_lock:
+                capped_flag = True
+                stop_run_state = "capped"
+                stop_waiting_reason = "max-seconds"
+            return
+
+        last_prov_result: List[ProvenanceCheckResult] = []
+        last_prov_error: List[SynthSynthesisError] = []
+
+        def _prov_validator(
+            outcome: _synth_outcome.ValidatedOutcome,
+            _req: _synth_dispatch.DispatchRequest,
+            _outbox: Path,
+        ) -> None:
+            merged_doc = (
+                outcome.documents[0].publishable_text if outcome.documents else ""
+            )
+            try:
+                res = validate_synthesis_provenance(
+                    matrix=outcome.matrix or (),
+                    merged_text=merged_doc,
+                    coverage=outcome.coverage,
+                    label_map=label_map,
+                    obligation_ids=ob_ids,
+                    conflicts=outcome.conflicts,
+                    kind=kind,
+                    distinct_models=distinct_models,
+                    total_candidates=total_candidates,
+                    raise_on_error=True,
+                )
+            except SynthSynthesisError as exc:
+                last_prov_error.clear()
+                last_prov_error.append(exc)
+                raise
+            last_prov_result.clear()
+            last_prov_result.append(res)
+
+        dres = _synth_dispatch.run_dispatch(
+            repo,
+            rdir,
+            req,
+            companion_dir=comp,
+            dispatch_counter=dispatch_counter,
+            subprocess_launcher=subprocess_launcher,
+            oc_export_launcher=oc_export_launcher,
+            clock_fn=clock_fn,
+            sleep_fn=sleep_fn,
+            start_token_fn=start_token_fn,
+            post_outcome_validator=_prov_validator,
+            interrupt_controller=interrupt_controller,
+            install_sigint_handler=False,
+            state_lock=state_lock,
+        )
+
+        if dres.status == "interrupted" or (
+            interrupt_controller is not None and interrupt_controller.interrupted
+        ):
+            stop_queuing.set()
+            with state_lock:
+                interrupted_flag = True
+                stop_run_state = "interrupted"
+                stop_waiting_reason = "sigint"
+            return
+
+        if dres.status == "capped" or dres.run_state == "capped":
+            stop_queuing.set()
+            with state_lock:
+                capped_flag = True
+                stop_run_state = "capped"
+                stop_waiting_reason = dres.waiting_reason or "max-dispatches"
+            return
+
+        if dres.waiting_reason in ("leak-detected", "identity-mismatch"):
+            stop_queuing.set()
+            with state_lock:
+                stop_run_state = "waiting-for-human"
+                stop_waiting_reason = dres.waiting_reason
+                failed_synthesizers[synth.label] = {
+                    "participant": synth.label,
+                    "dispatch_id": req.dispatch_id,
+                    "status": dres.status,
+                    "failure_class": dres.failure_class or dres.waiting_reason,
+                    "waiting_reason": dres.waiting_reason,
+                }
+            return
+
+        if not dres.ok or dres.outcome is None or not dres.outcome.documents:
+            err_msg = (
+                last_prov_error[0].message
+                if (dres.failure_class == "provenance-invalid" and last_prov_error)
+                else f"alternative synthesis dispatch {req.dispatch_id} failed ({dres.status}/{dres.failure_class})"
+            )
+            with state_lock:
+                failed_synthesizers[synth.label] = {
+                    "participant": synth.label,
+                    "dispatch_id": req.dispatch_id,
+                    "status": dres.status,
+                    "failure_class": dres.failure_class
+                    or dres.status
+                    or "stage-failed",
+                    "error": err_msg,
+                    "attempts": dres.attempts,
+                }
+            return
+
+        outcome = dres.outcome
+        merged_body = outcome.documents[0].publishable_text
+        raw_matrix = list(outcome.matrix or [])
+        prov_result = (
+            last_prov_result[0]
+            if last_prov_result
+            else validate_synthesis_provenance(
+                matrix=raw_matrix,
+                merged_text=merged_body,
+                coverage=outcome.coverage,
+                label_map=label_map,
+                obligation_ids=ob_ids,
+                conflicts=outcome.conflicts,
+                kind=kind,
+                distinct_models=distinct_models,
+                total_candidates=total_candidates,
+                raise_on_error=True,
+            )
+        )
+        restored_matrix = restore_matrix_identities(raw_matrix, label_map)
+        draft_matrix_md = render_matrix_markdown(
+            restored_matrix=restored_matrix,
+            conflicts=prov_result.all_conflicts,
+            label_map=label_map,
+            coverage=outcome.coverage,
+            obligation_ids=ob_ids,
+            run_id=eff_run_id,
+            model_diversity=diversity_str,
+            same_model_warnings=prov_result.same_model_warnings,
+        )
+
+        obs_model = (
+            dres.observed.get("model") if isinstance(dres.observed, Mapping) else None
+        )
+        obs_variant = (
+            dres.observed.get("variant") if isinstance(dres.observed, Mapping) else None
+        )
+        eff_id_class = dres.identity_class or synth.identity_class
+        alt_slug = base_slug[:48].rstrip("-")
+
+        with state_lock:
+            try:
+                alt_pub = _synth_state.publish_research_record(
+                    repo,
+                    rdir,
+                    set_id=set_id,
+                    kind="source-draft",
+                    slug=alt_slug,
+                    summary=f"Alternative synthesis by {synth.label}",
+                    body=merged_body,
+                    run_role="alternative-synthesis",
+                    run_kind=kind,
+                    participant=synth.label,
+                    ace=synth.effective_ace,
+                    model=synth.model_token,
+                    identity_class=eff_id_class,
+                    isolation=synth.effective_isolation,
+                    assurance=mode,
+                    supersedes=sup_map.get(synth.label),
+                    date_str=date_str,
+                    companion_dir=comp,
+                    target_status="active",
+                    actor_model=obs_model or synth.model_id,
+                    actor_variant=obs_variant or synth.variant,
+                    run_id=eff_run_id,
+                )
+            except _synth_state.SynthStateError as exc:
+                if exc.code == "leak-detected":
+                    stop_queuing.set()
+                    stop_run_state = "waiting-for-human"
+                    stop_waiting_reason = "leak-detected"
+                    failed_synthesizers[synth.label] = {
+                        "participant": synth.label,
+                        "dispatch_id": req.dispatch_id,
+                        "status": "failed",
+                        "failure_class": "leak-detected",
+                        "waiting_reason": "leak-detected",
+                        "error": exc.message,
+                    }
+                    return
+                raise
+
+            alt_dir = comp / "alternatives"
+            alt_dir.mkdir(parents=True, exist_ok=True)
+            mat_json_path = alt_dir / f"{alt_pub.id6}-matrix.json"
+            mat_md_path = alt_dir / f"{alt_pub.id6}-matrix.md"
+
+            alt_obj = AlternativeSynthesis(
+                id6=alt_pub.id6,
+                participant=synth.label,
+                dispatch_id=req.dispatch_id,
+                merged_body=merged_body,
+                coverage=dict(outcome.coverage)
+                if outcome.coverage is not None
+                else None,
+                matrix=tuple(raw_matrix),
+                restored_matrix=tuple(restored_matrix),
+                conflicts=prov_result.all_conflicts,
+                maintainer_conflicts=prov_result.maintainer_conflicts,
+                same_model_warnings=prov_result.same_model_warnings,
+                model_diversity=diversity_str,
+                distinct_models=distinct_models,
+                total_candidates=total_candidates,
+                ace=synth.effective_ace,
+                model_token=synth.model_token,
+                model_id=synth.model_id,
+                identity_class=eff_id_class,
+                isolation=synth.effective_isolation,
+                record=alt_pub,
+                matrix_json_path=mat_json_path,
+                matrix_md_path=mat_md_path,
+                filename=Path(alt_pub.rel_path).name,
+                dispatch_attempts=dres.attempts,
+            )
+            _synth_state.atomic_write_json(
+                mat_json_path, alt_obj.to_archive_matrix_dict()
+            )
+            _synth_state.atomic_write_text(mat_md_path, draft_matrix_md)
+            published_by_label[synth.label] = alt_obj
+            if on_alternative_published is not None:
+                on_alternative_published(alt_obj)
+
+    if concurrency == 1:
+        for synth, req in pending_requests:
+            if stop_queuing.is_set() or (
+                interrupt_controller is not None and interrupt_controller.interrupted
+            ):
+                break
+            _run_one(synth, req)
+    else:
+        with concurrent.futures.ThreadPoolExecutor(
+            max_workers=concurrency, thread_name_prefix="aw-synth-altsyn"
+        ) as pool:
+            futs = [
+                pool.submit(_run_one, synth, req) for synth, req in pending_requests
+            ]
+            for fut in concurrent.futures.as_completed(futs):
+                fut.result()
+
+    ordered_alts = tuple(
+        published_by_label[s.label]
+        for s in synthesizers
+        if s.label in published_by_label
+    )
+    return MultiSynthesisResult(
+        alternatives=ordered_alts,
+        failed_synthesizers=failed_synthesizers,
+        label_map=label_map,
+        blind_packet_dir=blind_dir,
+        model_diversity=diversity_str,
+        distinct_models=distinct_models,
+        total_candidates=total_candidates,
+        interrupted=interrupted_flag,
+        capped=capped_flag,
+        waiting_reason=stop_waiting_reason,
+        run_state=stop_run_state,
+    )
+
+
+def assign_selector_blind_labels(
+    alternatives: Sequence[AlternativeSynthesis],
+    *,
+    run_id: str,
+) -> BlindLabelMap:
+    """Assign run-seeded deterministic random blind labels S-A, S-B, ... to alternative syntheses."""
+    if len(alternatives) < 2:
+        raise SynthSynthesisError(
+            "invalid-sources",
+            "selector blind labeling requires at least 2 alternative syntheses",
+            exit_code=2,
+        )
+    seed = hashlib.sha256(
+        f"aw-synth-selector-blind:{run_id}".encode("utf-8")
+    ).hexdigest()
+    rng = random.Random(seed)
+    shuffled = list(alternatives)
+    rng.shuffle(shuffled)
+
+    ordered_labels: List[str] = []
+    label_to_source: Dict[str, SynthesisSource] = {}
+    doc_id_to_label: Dict[str, str] = {}
+    rev0_digests: Dict[str, str] = {}
+
+    for idx, alt in enumerate(shuffled):
+        lbl = f"S-{_blind_letter_for_index(idx)}"
+        body_sha = _synth_state.sha256_text(alt.merged_body)
+        src = SynthesisSource(
+            doc_id6=alt.id6,
+            source_kind="candidate",
+            revision=0,
+            body=alt.merged_body,
+            rev0_sha256=body_sha,
+            participant_label=alt.participant,
+            ace=alt.ace,
+            model_token=alt.model_token,
+            model_id=alt.model_id,
+            identity_class=alt.identity_class,
+            isolation=alt.isolation,
+            independence="independent",
+            filename=alt.filename,
+        )
+        ordered_labels.append(lbl)
+        label_to_source[lbl] = src
+        doc_id_to_label[alt.id6] = lbl
+        rev0_digests[lbl] = body_sha
+
+    return BlindLabelMap(
+        run_id=run_id,
+        seed=seed,
+        ordered_labels=tuple(ordered_labels),
+        label_to_source=label_to_source,
+        doc_id_to_label=doc_id_to_label,
+        rev0_digests=rev0_digests,
+    )
+
+
+def run_synthesis_selector(
+    repo_root: Path,
+    run_dir: Path,
+    *,
+    companion_dir: Path,
+    set_id: str,
+    base_slug: str,
+    kind: str,  # "spec" | "research"
+    alternatives: Sequence[AlternativeSynthesis],
+    selector: _synth_loops.ParticipantHandle,
+    permitted_budgets: Optional[Mapping[str, _synth_budget.ParticipantBudget]] = None,
+    all_participants: Sequence[_synth_loops.ParticipantHandle] = (),
+    brief_text: str,
+    obligations: Sequence[Any],
+    source_commit: str,
+    mode: str = "thorough",
+    date_str: Optional[str] = None,
+    dispatch_counter: Optional[_synth_dispatch.DispatchCounter] = None,
+    wall_clock: Optional[_synth_loops.ActiveWallClock] = None,
+    dispatch_id_seq: Optional[_synth_loops.DispatchIdSequence] = None,
+    retry_budget: int = 2,
+    delimiter_token: Optional[str] = None,
+    template_dir: Optional[Union[str, Path]] = None,
+    subprocess_launcher: Optional[_synth_dispatch.ProcessLauncher] = None,
+    oc_export_launcher: Optional[Callable[..., Any]] = None,
+    clock_fn: Optional[_synth_dispatch.ClockFn] = None,
+    sleep_fn: Optional[_synth_dispatch.SleepFn] = None,
+    start_token_fn: Optional[_synth_dispatch.StartTokenFn] = None,
+    interrupt_controller: Optional[_synth_dispatch.InterruptController] = None,
+    install_sigint_handler: bool = False,
+    run_id: Optional[str] = None,
+) -> SelectionDecision:
+    """Dispatch the blind select-synthesis selector over blind-labeled alternative syntheses (S-A, S-B, ...)."""
+    repo = Path(repo_root)
+    rdir = Path(run_dir)
+    comp = Path(companion_dir)
+    eff_run_id = run_id or rdir.name
+
+    if len(alternatives) < 2:
+        raise SynthSynthesisError(
+            "invalid-sources",
+            "run_synthesis_selector requires at least 2 alternative syntheses",
+            exit_code=2,
+        )
+
+    eff_seq = (
+        dispatch_id_seq
+        if dispatch_id_seq is not None
+        else _synth_loops.DispatchIdSequence(1)
+    )
+    eff_token = delimiter_token or _synth_templates.generate_delimiter_token()
+    ob_text = _synth_loops._format_obligations_block(obligations)
+
+    sel_label_map = assign_selector_blind_labels(alternatives, run_id=eff_run_id)
+    sel_map_path = rdir / SELECTOR_LABEL_MAP_FILENAME
+    _synth_state.atomic_write_json(sel_map_path, sel_label_map.to_private_json())
+
+    alt_by_id6: Dict[str, AlternativeSynthesis] = {a.id6: a for a in alternatives}
+    alt_by_blind: Dict[str, AlternativeSynthesis] = {
+        lbl: alt_by_id6[sel_label_map.label_to_source[lbl].doc_id6]
+        for lbl in sel_label_map.ordered_labels
+    }
+    alt_sources = [
+        sel_label_map.label_to_source[lbl] for lbl in sel_label_map.ordered_labels
+    ]
+    participants_for_scrub = list(all_participants) or [selector]
+
+    sel_did = eff_seq.next_id()
+    blind_dir = rdir / "blind-packets" / sel_did
+    blind_dir.mkdir(parents=True, exist_ok=True)
+
+    files: Dict[str, str] = {}
+    files["brief.md"] = scrub_blind_body(
+        brief_text,
+        sources=alt_sources,
+        participants=participants_for_scrub,
+        doc_id6_replacements=sel_label_map.doc_id_to_label,
+    )
+    files["obligations.md"] = scrub_blind_body(
+        ob_text,
+        sources=alt_sources,
+        participants=participants_for_scrub,
+        doc_id6_replacements=sel_label_map.doc_id_to_label,
+    )
+
+    alt_sections: List[str] = []
+    manifest_entries: List[Dict[str, Any]] = []
+    for s_lbl in sel_label_map.ordered_labels:
+        src = sel_label_map.label_to_source[s_lbl]
+        clean_alt_body = scrub_blind_body(
+            src.body,
+            sources=alt_sources,
+            participants=participants_for_scrub,
+            doc_id6_replacements=sel_label_map.doc_id_to_label,
+        )
+        afname = f"alternative-{s_lbl}.md"
+        files[afname] = clean_alt_body
+        alt_sections.append(f"#### Alternative {s_lbl}\n\n{clean_alt_body}")
+        manifest_entries.append(
+            {
+                "label": s_lbl,
+                "file": afname,
+                "rev0_sha256": src.rev0_sha256,
+            }
+        )
+
+    manifest = {
+        "synth_schema": _synth_state.SYNTH_SCHEMA_VERSION,
+        "alternatives": manifest_entries,
+    }
+    files["manifest.json"] = json.dumps(manifest, indent=2, sort_keys=True) + "\n"
+    alternatives_text = "\n\n".join(alt_sections)
+    files["alternatives.md"] = alternatives_text
+
+    for rel_name, content in sorted(files.items()):
+        _synth_state.atomic_write_text(blind_dir / rel_name, content)
+
+    verify_blind_input_directory(
+        blind_dir, sources=alt_sources, participants=participants_for_scrub
+    )
+
+    # Enforce unsplit context budget (37jip-mej96 R-54)
+    budgets_map: Dict[str, _synth_budget.ParticipantBudget] = {}
+    if permitted_budgets:
+        budgets_map.update(permitted_budgets)
+    elif selector.budget is not None:
+        budgets_map[selector.label] = selector.budget
+
+    combined_inline_bytes = sum(len(v.encode("utf-8")) for v in files.values())
+    if budgets_map:
+        _synth_loops.check_stage_context_budget(
+            "select-synthesis",
+            document_name=f"select-synthesis:{set_id}",
+            prompt_bytes=len(files["brief.md"].encode("utf-8"))
+            + len(files["obligations.md"].encode("utf-8")),
+            inline_bytes=combined_inline_bytes,
+            permitted_budgets=budgets_map,
+            run_dir=rdir,
+            companion_dir=comp,
+            repo_root=repo,
+            run_id=eff_run_id,
+        )
+
+    if wall_clock is not None and wall_clock.is_exceeded():
+        _synth_state.append_event(
+            rdir,
+            "run-state-changed",
+            {"state": "capped", "reason": "max-seconds", "stage": "select-synthesis"},
+            run_id=eff_run_id,
+            companion_dir=comp,
+            repo_root=repo,
+        )
+        if (rdir / _synth_state.STATE_FILENAME).is_file():
+            _synth_state.update_run_state_status(rdir, "capped", reason="max-seconds")
+        raise SynthSynthesisError(
+            "max-seconds",
+            "active wall-clock limit reached before select-synthesis dispatch",
+            exit_code=1,
+        )
+
+    sel_input_digest = _synth_loops._compute_input_digest(
+        {
+            "stage": "select-synthesis",
+            "manifest": manifest,
+            "brief_sha256": _synth_state.sha256_text(files["brief.md"]),
+            "obligations_sha256": _synth_state.sha256_text(files["obligations.md"]),
+        }
+    )
+
+    staged_paths: Optional[Dict[str, str]] = None
+    if _synth_dispatch.normalize_runner_name(selector.runner) == "agy":
+        prefix = _synth_templates.synth_inputs_dir_for(sel_did)
+        staged_paths = {
+            "brief": f"{prefix}brief.md",
+            "obligations": f"{prefix}obligations.md",
+            "alternatives": f"{prefix}alternatives.md",
+        }
+
+    rendered_sel = _synth_templates.render_prompt(
+        "select-synthesis",
+        run_id=eff_run_id,
+        dispatch_id=sel_did,
+        input_digest=sel_input_digest,
+        source_commit=source_commit,
+        delimiter_token=eff_token,
+        data_blocks={
+            "brief": files["brief.md"],
+            "obligations": files["obligations.md"],
+            "alternatives": alternatives_text,
+        },
+        staged_input_paths=staged_paths,
+        variables={
+            "budget_summary": selector.budget_summary_text(),
+        },
+        runner=selector.runner,
+        repo_root=repo,
+        template_dir=template_dir,
+        budget=selector.budget,
+    )
+    pfname = f"{sel_did}-select-synthesis-{selector.label}.md"
+    _synth_state.atomic_write_text(comp / "prompts" / pfname, rendered_sel.text)
+
+    valid_labels: Set[str] = set(sel_label_map.ordered_labels)
+    alt_anchors_by_blind: Dict[str, Set[str]] = {
+        lbl: extract_markdown_anchors(alt.merged_body)
+        for lbl, alt in alt_by_blind.items()
+    }
+    alt_norm_bodies_by_blind: Dict[str, str] = {
+        lbl: normalize_quote(strip_yaml_frontmatter(alt.merged_body))
+        for lbl, alt in alt_by_blind.items()
+    }
+    last_sel_error: List[SynthSynthesisError] = []
+
+    def _selector_post_validator(
+        outcome: _synth_outcome.ValidatedOutcome,
+        _req: _synth_dispatch.DispatchRequest,
+        _outbox: Path,
+    ) -> None:
+        sel_payload = outcome.selection
+        defects: List[ProvenanceDefect] = []
+        if not isinstance(sel_payload, Mapping):
+            defects.append(
+                ProvenanceDefect(
+                    code="selection-missing",
+                    message="select-synthesis outcome is missing 'selection' payload",
+                )
+            )
+        else:
+            chosen_lbl = sel_payload.get("selected")
+            needs_val = sel_payload.get("needs")
+            if chosen_lbl is None:
+                if needs_val != "maintainer":
+                    defects.append(
+                        ProvenanceDefect(
+                            code="selection-invalid",
+                            message="selection.selected is null without needs == 'maintainer'",
+                        )
+                    )
+            elif str(chosen_lbl) not in valid_labels:
+                defects.append(
+                    ProvenanceDefect(
+                        code="selection-unknown-label",
+                        message=(
+                            f"selection.selected {chosen_lbl!r} is not a valid blind label "
+                            f"(expected one of {sorted(valid_labels)})"
+                        ),
+                    )
+                )
+
+            rec_lbl = sel_payload.get("recommendation")
+            if rec_lbl is not None and str(rec_lbl) not in valid_labels:
+                defects.append(
+                    ProvenanceDefect(
+                        code="recommendation-unknown-label",
+                        message=(
+                            f"selection.recommendation {rec_lbl!r} is not a valid blind label "
+                            f"(expected one of {sorted(valid_labels)})"
+                        ),
+                    )
+                )
+
+            raw_notes = sel_payload.get("unselected_notes") or []
+            for n_idx, note in enumerate(raw_notes):
+                if not isinstance(note, Mapping):
+                    continue
+                n_lbl = str(note.get("label") or "").strip()
+                if n_lbl not in valid_labels:
+                    defects.append(
+                        ProvenanceDefect(
+                            code="unselected-note-unknown-label",
+                            message=(
+                                f"unselected_notes[{n_idx}].label {n_lbl!r} is not a valid blind label"
+                            ),
+                            source=n_lbl,
+                        )
+                    )
+                    continue
+                if chosen_lbl is not None and n_lbl == str(chosen_lbl):
+                    defects.append(
+                        ProvenanceDefect(
+                            code="unselected-note-names-selected",
+                            message=(
+                                f"unselected_notes[{n_idx}].label {n_lbl!r} names the selected "
+                                "alternative rather than an unselected alternative"
+                            ),
+                            source=n_lbl,
+                        )
+                    )
+                    continue
+                raw_anc = note.get("anchor")
+                if raw_anc is not None:
+                    norm_anc = normalize_anchor(str(raw_anc))
+                    if norm_anc not in alt_anchors_by_blind.get(n_lbl, set()):
+                        defects.append(
+                            ProvenanceDefect(
+                                code="unselected-note-anchor-not-found",
+                                message=(
+                                    f"unselected_notes[{n_idx}].anchor {raw_anc!r} does not exist "
+                                    f"in alternative {n_lbl}"
+                                ),
+                                source=n_lbl,
+                            )
+                        )
+                raw_q = note.get("quote")
+                if raw_q is not None:
+                    norm_q = normalize_quote(str(raw_q))
+                    if len(norm_q) > MAX_QUOTE_CHARS:
+                        defects.append(
+                            ProvenanceDefect(
+                                code="unselected-note-quote-too-long",
+                                message=(
+                                    f"unselected_notes[{n_idx}].quote is {len(norm_q)} chars "
+                                    f"(max {MAX_QUOTE_CHARS})"
+                                ),
+                                source=n_lbl,
+                            )
+                        )
+                    elif norm_q not in alt_norm_bodies_by_blind.get(n_lbl, ""):
+                        defects.append(
+                            ProvenanceDefect(
+                                code="unselected-note-quote-not-found",
+                                message=(
+                                    f"unselected_notes[{n_idx}].quote {norm_q!r} does not occur "
+                                    f"verbatim in alternative {n_lbl}"
+                                ),
+                                source=n_lbl,
+                            )
+                        )
+
+        if defects:
+            summary = "; ".join(f"[{d.code}] {d.message}" for d in defects)
+            err = SynthSynthesisError(
+                "provenance-invalid",
+                f"select-synthesis provenance failed with {len(defects)} defect(s): {summary}",
+                exit_code=2,
+                detail={
+                    "defect_count": len(defects),
+                    "defects": [d.to_dict() for d in defects],
+                },
+            )
+            last_sel_error.clear()
+            last_sel_error.append(err)
+            raise err
+
+    sel_timeout: Optional[float] = None
+    if wall_clock is not None:
+        rem_s = wall_clock.remaining_seconds()
+        if rem_s is not None:
+            sel_timeout = max(0.05, rem_s)
+
+    sel_req = _synth_dispatch.DispatchRequest(
+        run_id=eff_run_id,
+        dispatch_id=sel_did,
+        stage="select-synthesis",
+        participant=selector.label,
+        runner=selector.runner,
+        model=selector.model_id,
+        source_commit=source_commit,
+        input_digest=sel_input_digest,
+        prompt_text=rendered_sel.text,
+        input_files=dict(files),
+        profile=selector.profile,
+        variant=selector.variant,
+        agent=selector.agent,
+        prompt_filename=pfname,
+        retry_budget=retry_budget,
+        dispatch_timeout=sel_timeout,
+    )
+    sel_res = _synth_dispatch.run_dispatch(
+        repo,
+        rdir,
+        sel_req,
+        companion_dir=comp,
+        dispatch_counter=dispatch_counter,
+        subprocess_launcher=subprocess_launcher,
+        oc_export_launcher=oc_export_launcher,
+        clock_fn=clock_fn,
+        sleep_fn=sleep_fn,
+        start_token_fn=start_token_fn,
+        post_outcome_validator=_selector_post_validator,
+        interrupt_controller=interrupt_controller,
+        install_sigint_handler=install_sigint_handler,
+    )
+
+    if not sel_res.ok or sel_res.outcome is None or sel_res.outcome.selection is None:
+        if sel_res.failure_class == "provenance-invalid" and last_sel_error:
+            raise last_sel_error[0]
+        if sel_res.status == "interrupted" or (
+            interrupt_controller is not None and interrupt_controller.interrupted
+        ):
+            raise SynthSynthesisError(
+                "interrupted",
+                f"select-synthesis dispatch {sel_did} interrupted",
+                exit_code=1,
+            )
+        if sel_res.status == "capped" or sel_res.run_state == "capped":
+            raise SynthSynthesisError(
+                sel_res.waiting_reason or "max-dispatches",
+                f"select-synthesis dispatch {sel_did} reached cap",
+                exit_code=1,
+            )
+        if sel_res.waiting_reason in ("leak-detected", "identity-mismatch"):
+            raise SynthSynthesisError(
+                sel_res.waiting_reason,
+                f"select-synthesis dispatch {sel_did} stopped with {sel_res.waiting_reason}",
+                exit_code=1,
+            )
+        if wall_clock is not None and wall_clock.is_exceeded():
+            _synth_state.append_event(
+                rdir,
+                "run-state-changed",
+                {
+                    "state": "capped",
+                    "reason": "max-seconds",
+                    "stage": "select-synthesis",
+                },
+                run_id=eff_run_id,
+                companion_dir=comp,
+                repo_root=repo,
+            )
+            if (rdir / _synth_state.STATE_FILENAME).is_file():
+                _synth_state.update_run_state_status(
+                    rdir, "capped", reason="max-seconds"
+                )
+            raise SynthSynthesisError(
+                "max-seconds",
+                f"active wall-clock limit reached during select-synthesis dispatch {sel_did}",
+                exit_code=1,
+            )
+        raise SynthSynthesisError(
+            sel_res.failure_class or sel_res.status or "selector-failed",
+            f"select-synthesis dispatch {sel_did} failed ({sel_res.status}/{sel_res.failure_class})",
+            exit_code=1,
+            detail={
+                "dispatch_id": sel_did,
+                "attempts": sel_res.attempts,
+                "failure_class": sel_res.failure_class,
+                "status": sel_res.status,
+            },
+        )
+
+    sel_payload = sel_res.outcome.selection
+    chosen_blind = sel_payload.get("selected")
+    chosen_alt: Optional[AlternativeSynthesis] = (
+        alt_by_blind.get(str(chosen_blind)) if chosen_blind is not None else None
+    )
+    rec_blind = sel_payload.get("recommendation")
+    rec_alt: Optional[AlternativeSynthesis] = (
+        alt_by_blind.get(str(rec_blind)) if rec_blind is not None else None
+    )
+    rationale = str(sel_payload.get("rationale") or "").strip()
+    needs_val = sel_payload.get("needs")
+
+    translated_notes: List[Dict[str, Any]] = []
+    for raw_note in sel_payload.get("unselected_notes") or ():
+        if not isinstance(raw_note, Mapping):
+            continue
+        n_lbl = str(raw_note.get("label") or "").strip()
+        n_alt = alt_by_blind.get(n_lbl)
+        translated_notes.append(
+            {
+                "blind_label": n_lbl,
+                "id6": n_alt.id6 if n_alt is not None else None,
+                "participant": n_alt.participant if n_alt is not None else None,
+                "topic": raw_note.get("topic"),
+                "quote": raw_note.get("quote"),
+                "anchor": raw_note.get("anchor"),
+                "rationale": raw_note.get("rationale"),
+            }
+        )
+
+    # Render and publish the selector's rationale as a tracked assessment record
+    ass_lines: List[str] = [
+        f"# Synthesis Selection Assessment ({eff_run_id})",
+        "",
+        f"- Selector participant: `{selector.label}`",
+        f"- Dispatch: `{sel_did}`",
+    ]
+    if chosen_alt is not None:
+        ass_lines.append(
+            f"- Selected alternative: `{chosen_alt.id6}` (participant `{chosen_alt.participant}`, blind label `{chosen_blind}`)"
+        )
+    else:
+        ass_lines.append("- Selected alternative: none (escalated to maintainer)")
+    if rec_alt is not None:
+        ass_lines.append(
+            f"- Recommendation: `{rec_alt.id6}` (participant `{rec_alt.participant}`, blind label `{rec_blind}`)"
+        )
+    ass_lines.extend(["", "## Selection Rationale", "", rationale, ""])
+    if translated_notes:
+        ass_lines.extend(["## Unselected Alternative Notes", ""])
+        for tn in translated_notes:
+            ass_lines.append(
+                f"- `{tn.get('id6') or tn.get('blind_label')}` "
+                f"({tn.get('participant') or '-'}, blind `{tn.get('blind_label')}`): "
+                f"{tn.get('rationale') or ''}"
+            )
+        ass_lines.append("")
+
+    obs_model = (
+        sel_res.observed.get("model") if isinstance(sel_res.observed, Mapping) else None
+    )
+    obs_variant = (
+        sel_res.observed.get("variant")
+        if isinstance(sel_res.observed, Mapping)
+        else None
+    )
+    eff_sel_id_class = sel_res.identity_class or selector.identity_class
+    sel_slug = f"{base_slug}-select"
+    if len(sel_slug) > 48:
+        sel_slug = sel_slug[:48].rstrip("-")
+
+    ass_pub = _synth_state.publish_research_record(
+        repo,
+        rdir,
+        set_id=set_id,
+        kind="assessment",
+        slug=sel_slug,
+        summary=f"Blind synthesis selection assessment by {selector.label}",
+        body="\n".join(ass_lines).rstrip() + "\n",
+        run_role="assessment",
+        run_kind=kind,
+        participant=selector.label,
+        ace=selector.effective_ace,
+        model=selector.model_token,
+        identity_class=eff_sel_id_class,
+        isolation=selector.effective_isolation,
+        assurance=mode,
+        assessment_subject=chosen_alt.id6 if chosen_alt is not None else None,
+        date_str=date_str,
+        companion_dir=comp,
+        target_status="active",
+        actor_model=obs_model or selector.model_id,
+        actor_variant=obs_variant or selector.variant,
+        run_id=eff_run_id,
+    )
+
+    return SelectionDecision(
+        selected_id6=chosen_alt.id6 if chosen_alt is not None else None,
+        selected_participant=(
+            chosen_alt.participant if chosen_alt is not None else None
+        ),
+        selected_blind_label=str(chosen_blind) if chosen_blind is not None else None,
+        rationale=rationale,
+        mode="selector",
+        needs=str(needs_val) if needs_val is not None else None,
+        recommendation_blind_label=str(rec_blind) if rec_blind is not None else None,
+        recommendation_id6=rec_alt.id6 if rec_alt is not None else None,
+        unselected_notes=tuple(translated_notes),
+        selector_label=selector.label,
+        selector_ace=selector.effective_ace,
+        selector_model_token=selector.model_token,
+        selector_identity_class=eff_sel_id_class,
+        selector_isolation=selector.effective_isolation,
+        assessment_record=ass_pub,
+        assessment_id6=ass_pub.id6,
+        dispatch_id=sel_did,
+        dispatch_attempts=sel_res.attempts,
+        selector_label_map_path=sel_map_path,
+        blind_packet_dir=blind_dir,
+    )
+
+
+def attach_unselected_syntheses_to_matrix(
+    restored_matrix: Sequence[Mapping[str, Any]],
+    *,
+    selected: AlternativeSynthesis,
+    unselected: Sequence[AlternativeSynthesis],
+    selection_decision: Optional[SelectionDecision] = None,
+    fallback_rationale: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """Deterministically attach every unselected synthesis as a candidate-level source row.
+
+    Enforces 37jip-mej96 R-44 and backlog 12sej-sef30 invariants:
+    - Allocates non-colliding M-<n> row IDs strictly above the highest existing row ID;
+    - Records every unselected synthesis strictly with origin='alternative-synthesis',
+      relation='conflict', disposition='rejected', and target=None;
+    - Never merges unselected synthesis text into the selected synthesis body;
+    - Falls back deterministically to the first heading anchor and a verbatim <=200-char
+      whitespace-normalized quote when unselected_notes omits an alternative or quote/anchor.
+    """
+    rows: List[Dict[str, Any]] = [copy.deepcopy(dict(r)) for r in restored_matrix]
+    max_num = 0
+    for row in rows:
+        rid = str(row.get("id") or "").strip()
+        m = re.match(r"^M-([1-9][0-9]*)$", rid)
+        if m:
+            max_num = max(max_num, int(m.group(1)))
+
+    notes_by_id6: Dict[str, Mapping[str, Any]] = {}
+    notes_by_participant: Dict[str, Mapping[str, Any]] = {}
+    if selection_decision is not None:
+        for note in selection_decision.unselected_notes:
+            if not isinstance(note, Mapping):
+                continue
+            nid = note.get("id6")
+            if isinstance(nid, str) and nid.strip():
+                notes_by_id6[nid.strip()] = note
+            npart = note.get("participant")
+            if isinstance(npart, str) and npart.strip():
+                notes_by_participant[npart.strip()] = note
+
+    overall_rationale = (
+        selection_decision.rationale.strip()
+        if (selection_decision is not None and selection_decision.rationale.strip())
+        else ""
+    )
+    clean_fallback = (fallback_rationale or "").strip()
+
+    for alt in unselected:
+        if alt.id6 == selected.id6:
+            continue
+        max_num += 1
+        row_id = f"M-{max_num}"
+        note = notes_by_id6.get(alt.id6) or notes_by_participant.get(alt.participant)
+
+        alt_anchors = extract_markdown_anchors(alt.merged_body)
+        alt_norm_body = normalize_quote(strip_yaml_frontmatter(alt.merged_body))
+
+        anchor = ""
+        if note is not None and isinstance(note.get("anchor"), str):
+            cand_anc = normalize_anchor(str(note["anchor"]))
+            if cand_anc and cand_anc in alt_anchors:
+                anchor = cand_anc
+        if not anchor:
+            anchor = _first_markdown_heading_anchor(alt.merged_body)
+
+        quote = ""
+        if note is not None and isinstance(note.get("quote"), str):
+            cand_q = normalize_quote(str(note["quote"]))
+            if cand_q and len(cand_q) <= MAX_QUOTE_CHARS and cand_q in alt_norm_body:
+                quote = cand_q
+        if not quote:
+            quote = _deterministic_verbatim_quote(alt.merged_body) or alt.id6
+
+        note_rationale = (
+            str(note.get("rationale") or "").strip() if note is not None else ""
+        )
+        rationale = (
+            note_rationale
+            or overall_rationale
+            or clean_fallback
+            or f"Alternative synthesis {alt.id6} ({alt.participant}) was not selected."
+        )
+        note_topic = str(note.get("topic") or "").strip() if note is not None else ""
+        topic = note_topic or f"Alternative synthesis {alt.id6} ({alt.participant})"
+
+        rows.append(
+            {
+                "id": row_id,
+                "topic": topic,
+                "sources": [
+                    {
+                        "ref": f"{alt.id6}@r0{anchor}",
+                        "quote": quote,
+                    }
+                ],
+                "relation": "conflict",
+                "disposition": "rejected",
+                "target": None,
+                "origin": "alternative-synthesis",
+                "rationale": rationale,
+                "conflict": None,
+            }
+        )
+
+    return rows
 
 
 # ==================================================================================================

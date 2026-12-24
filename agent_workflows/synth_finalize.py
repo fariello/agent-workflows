@@ -652,6 +652,8 @@ def _surviving_candidates(
             continue
         if info.get("incumbent"):
             continue
+        if info.get("run_role") == "alternative-synthesis":
+            continue
         if info.get("failed") or info.get("rejected"):
             continue
         if not info.get("id6"):
@@ -738,6 +740,9 @@ def _extract_matrix_adopted_candidate_ids(run_doc: Mapping[str, Any]) -> Set[str
     if isinstance(rows, Sequence) and not isinstance(rows, (str, bytes)):
         for row in rows:
             if not isinstance(row, Mapping):
+                continue
+            origin = str(row.get("origin") or "").strip().lower()
+            if origin == "alternative-synthesis":
                 continue
             disp = str(row.get("disposition") or "").strip().lower()
             if disp not in ("adopted", "adapted"):
@@ -855,6 +860,80 @@ def render_synthesis_provenance(
                 f"`isolation: {raw_iso}` | `{formatted_ind}` | `r{rev_num:02d}` |"
             )
     lines.append("")
+
+    # Alternative syntheses and selection subsection (12sej-sef30; omitted in single-synthesizer runs)
+    raw_alts = run_doc.get("alternative_syntheses")
+    alt_entries: List[Dict[str, Any]] = []
+    if isinstance(raw_alts, Mapping):
+        for lbl, ainfo in raw_alts.items():
+            if not isinstance(ainfo, Mapping):
+                continue
+            if ainfo.get("rejected") or ainfo.get("failed"):
+                continue
+            if not ainfo.get("id6"):
+                continue
+            entry = dict(ainfo)
+            entry.setdefault("participant", str(lbl))
+            alt_entries.append(entry)
+    elif isinstance(raw_alts, Sequence) and not isinstance(raw_alts, (str, bytes)):
+        for ainfo in raw_alts:
+            if not isinstance(ainfo, Mapping):
+                continue
+            if ainfo.get("rejected") or ainfo.get("failed"):
+                continue
+            if not ainfo.get("id6"):
+                continue
+            alt_entries.append(dict(ainfo))
+
+    if alt_entries:
+        sel_info = (
+            run_doc.get("synthesis_selection")
+            if isinstance(run_doc.get("synthesis_selection"), Mapping)
+            else {}
+        )
+        sel_id6 = str(sel_info.get("selected_id6") or "").strip()
+        sel_mode = str(sel_info.get("mode") or "maintainer").strip()
+        sel_ass_id6 = str(sel_info.get("assessment_id6") or "").strip()
+
+        lines.append("### Alternative syntheses and selection")
+        lines.append("")
+        if sel_mode == "selector":
+            s_lbl = str(sel_info.get("selector_label") or "unknown")
+            s_ace = str(sel_info.get("selector_ace") or "none")
+            s_tok = str(sel_info.get("selector_model_token") or "none")
+            s_cls = str(sel_info.get("selector_identity_class") or "unobservable")
+            s_iso = str(sel_info.get("selector_isolation") or "instruction-only")
+            lines.append(
+                f"- Selection mode: selector dispatch ({s_lbl}, {s_ace}/{s_tok}, {s_cls}, {s_iso})"
+            )
+        elif sel_mode == "sole-survivor":
+            lines.append("- Selection mode: sole-survivor (reduced participation)")
+        else:
+            lines.append("- Selection mode: maintainer (aw synth decide)")
+        if sel_ass_id6:
+            lines.append(f"- Selector assessment: `{sel_ass_id6}`")
+        lines.append("")
+        lines.append(
+            "| Record ID | Participant | ACE | Model token | Identity class | Isolation | Selection status |"
+        )
+        lines.append("| --- | --- | --- | --- | --- | --- | --- |")
+        for ainfo in alt_entries:
+            aid6 = str(ainfo.get("id6") or "")
+            apart = str(ainfo.get("participant") or "unknown")
+            aace = str(ainfo.get("ace") or "none")
+            atok = str(ainfo.get("model_token") or ainfo.get("model") or "none")
+            acls = str(ainfo.get("identity_class") or "unobservable")
+            aiso = str(ainfo.get("isolation") or "instruction-only")
+            status_lbl = (
+                "selected"
+                if (sel_id6 and aid6 == sel_id6)
+                else "unselected (candidate-level source for matrix only)"
+            )
+            lines.append(
+                f"| `{aid6}` | `{apart}` | `{aace}` | `{atok}` | `{acls}` | "
+                f"`isolation: {aiso}` | `{status_lbl}` |"
+            )
+        lines.append("")
 
     # Assessments list (all non-rejected assessments retained by the run)
     records_map = (
@@ -1106,7 +1185,7 @@ def _collect_all_published_texts_for_leak_scan(
                 loc = _portable_record_rel_path(rpath, repo, rec_root)
                 targets.append((loc, rpath.read_text(encoding="utf-8")))
 
-    # Include live matrix.md when deferred
+    # Include live matrix.md and tracked <C>/alternatives/ draft matrices when present
     if companion_dir is not None:
         mpath = companion_dir / "matrix.md"
         if mpath.is_file():
@@ -1114,6 +1193,19 @@ def _collect_all_published_texts_for_leak_scan(
                 targets.append(
                     ("companion:matrix.md", mpath.read_text(encoding="utf-8"))
                 )
+        alt_dir = companion_dir / "alternatives"
+        if alt_dir.is_dir():
+            for apath in sorted(alt_dir.rglob("*")):
+                if not apath.is_file():
+                    continue
+                with contextlib.suppress(OSError, UnicodeDecodeError):
+                    rel_alt = apath.relative_to(alt_dir).as_posix()
+                    targets.append(
+                        (
+                            f"companion:alternatives/{rel_alt}",
+                            apath.read_text(encoding="utf-8"),
+                        )
+                    )
 
     return targets
 
@@ -1943,12 +2035,17 @@ def _validate_eligibility_and_hard_blocks(
             has_working_doc=has_working_doc,
             has_earlier_working_revision=has_earlier_working_revision,
         ):
+            pending_alts, sel_rec = _synth_engine._pending_alternatives_for_actions(
+                run_doc
+            )
             nxt, acts = _synth_engine.build_next_actions(
                 run_id,
                 state="waiting-for-human",
                 waiting_reason=wr,
                 kind=kind,
                 brief_path=brief_path,
+                pending_alternatives=pending_alts,
+                selector_recommendation=sel_rec,
                 has_candidates=has_candidates,
                 has_working_doc=has_working_doc,
                 has_earlier_working_revision=has_earlier_working_revision,
@@ -2066,9 +2163,33 @@ def _classify_run_research_records(
         ):
             if cinfo.get("id6"):
                 rejected_cand_ids.add(str(cinfo["id6"]))
+    raw_alts_cls = run_doc.get("alternative_syntheses")
+    alt_vals_cls = (
+        raw_alts_cls.values()
+        if isinstance(raw_alts_cls, Mapping)
+        else (
+            raw_alts_cls
+            if isinstance(raw_alts_cls, Sequence)
+            and not isinstance(raw_alts_cls, (str, bytes))
+            else ()
+        )
+    )
+    for ainfo in alt_vals_cls:
+        if isinstance(ainfo, Mapping) and (
+            ainfo.get("rejected") or ainfo.get("failed")
+        ):
+            if ainfo.get("id6"):
+                rejected_cand_ids.add(str(ainfo["id6"]))
     for rid in run_doc.get("rejected_records") or ():
         if isinstance(rid, str) and rid.strip():
             rejected_cand_ids.add(rid.strip())
+
+    sel_info_cls = run_doc.get("synthesis_selection")
+    selected_alt_id6 = (
+        str(sel_info_cls.get("selected_id6") or "").strip()
+        if isinstance(sel_info_cls, Mapping)
+        else ""
+    )
 
     intermediates: List[Dict[str, Any]] = []
     rejected: List[str] = []
@@ -2089,12 +2210,15 @@ def _classify_run_research_records(
 
         cur_status = str(rinfo.get("status") or "")
         cur_outcome = str(rinfo.get("outcome") or "")
+        run_role = str(rinfo.get("run_role") or "")
         with contextlib.suppress(Exception):
             st = _artifact_meta.read(rid, project_context=ctx)
             if st.status:
                 cur_status = str(st.status)
             if st.fields.get("outcome"):
                 cur_outcome = str(st.fields["outcome"])
+            if not run_role and st.fields.get("run_role"):
+                run_role = str(st.fields["run_role"])
 
         rkind = str(rinfo.get("kind") or "")
         is_rejected = (
@@ -2108,7 +2232,13 @@ def _classify_run_research_records(
             continue
 
         if kind == "spec":
-            if rkind in ("assessment", "reconciliation-report"):
+            if run_role == "alternative-synthesis":
+                outcome = (
+                    "adopted"
+                    if (selected_alt_id6 and rid == selected_alt_id6)
+                    else "informational"
+                )
+            elif rkind in ("assessment", "reconciliation-report"):
                 outcome = "adopted"
             elif rid in adopted_candidates:
                 outcome = "adopted"
