@@ -3,3 +3,6 @@
 {"actor":{"tool":"aw set"},"append":2,"at":"2026-12-24T09:05:51.872880+00:00","message":"status unchanged (draft)","op":"note","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-24T09:06:10.017817+00:00","fields":{"item_dependencies":"none"},"op":"set","seq":4,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-24T09:06:10.017817+00:00","message":"set Item-Dependencies to none","op":"note","seq":5,"v":1}
+{"actor":{"tool":"aw ipd sync"},"append":6,"at":"2026-12-24T09:10:38.299388+00:00","fields":{"highest_e_allocated":"04"},"op":"set","seq":6,"v":1}
+{"actor":{"model":"uri/its_direct/pt3-claude-opus-5.5-1m-us","tool":"aw oc run"},"append":7,"at":"2026-12-24T09:11:36.186941+00:00","coverage":"pass","coverage_fingerprint":"590863805a57e3ce789afecdbf96979071324fa409799d39657046ecacc2ae63","message":"fingerprint 590863805a57, model uri/its_direct/pt3-claude-opus-5.5-1m-us","op":"coverage","seq":7,"v":1}
+{"actor":{"tool":"aw set"},"append":8,"at":"2026-12-24T09:11:46.016921+00:00","from":"draft","message":"status set to to-review","op":"transition","seq":8,"to":"to-review","v":1}
