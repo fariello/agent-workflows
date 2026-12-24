@@ -1,0 +1,159 @@
+---
+id: 18roc-cif11
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/18roc-cif11.jsonl; use `aw show 18roc-cif11`; agents read .aw/AGENT_QUICKSTART.md -->
+# IPD: Add aw doctor id6 default advisory, update setup-repo and guide text, and reconcile spec 76yeh-wib20
+
+> Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
+
+## Goal
+
+Complete Requirements 5 and 6 and Acceptance Criteria 6 and 7 of backlog item `81cav-zok56` after child plan `93puz-kup32` merges. This plan adds a non-failing advisory diagnostic to `aw doctor` for existing metadata-v2 repositories that omit `artifact_ids.issuance_mode`, documents the check in `.aw/system/workflows/setup-repo/setup-repo.md`, updates the generated repository guide text in `agent_workflows/engine.py::_QUICKSTART_TEMPLATE` and `.aw/QUICKSTART.md`, reconciles implemented specification `76yeh-wib20`, and runs whole-Set verification on combined HEAD.
+
+### Doctor advisory decision flow
+
+```mermaid
+flowchart TD
+    A["Run aw doctor probe_environment"] --> B{"metadata_schema >= 2?"}
+    B -->|No| C["No artifact_ids advisory"]
+    B -->|Yes| D{"Inspect project.json artifact_ids.issuance_mode"}
+    D -->|Explicit id10| E["Report id10; no advisory"]
+    D -->|Explicit id6| F["Report id6 (explicit/paused); no advisory"]
+    D -->|Absent or null| G["Report id6 (default) and emit non-failing advisory pointing to aw migrate artifact-ids"]
+    D -->|Malformed| H["Report malformed fallback to id6; point to aw migrate artifact-ids without breaking CI"]
+    G --> I["Exit code stays 0 and run_doctor drift list stays unchanged"]
+```
+
+## Detailed Implementation Checklist (TODO)
+
+Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
+
+### Task group 1: Doctor advisory, setup-repo workflow, guide text, and spec reconciliation
+
+- [ ] E-01 Add non-failing `artifact_ids.issuance_mode` inspection and advisory reporting to `agent_workflows/doctor.py`.
+  - Depends on: none
+  - Expected outcome: `agent_workflows/doctor.py::EnvironmentProbeResult` carries structured fields (`artifact_id_issuance_mode`, `artifact_id_issuance_source`, and `artifact_id_advisory`) included in `to_dict()` and mirrored into `agent_workflows/doctor.py::inspect_repo`'s `env` `Evidence` payload for `--agent` and `--json` fact parity. `agent_workflows/doctor.py::probe_environment` inspects `project.json` (when `metadata_schema >= 2`) and distinguishes four states: explicit `"id10"` (no advisory), explicit `"id6"` (paused; no advisory), absent or `null` (emits a non-failing advisory string pointing to `aw migrate artifact-ids`), and malformed (reports malformed fallback to `id6` without emitting an error or warning drift). `agent_workflows/doctor.py::render_human_report` renders the `Artifact IDs:` status and `Advisory:` line under `Environment & Framework` when applicable. Because the advisory lives on `EnvironmentProbeResult` rather than `all_drift`, `run_doctor` returns `[]` on healthy repositories, `aw doctor` exits `0` with `status: "clean"`, CI never fails, and `tests/test_doctor.py::DoctorTests` (`test_untracked_dir_excluded_by_default`) stays green.
+  - Execution state: pending
+
+- [ ] E-02 Document the `artifact_ids.issuance_mode` advisory check in `.aw/system/workflows/setup-repo/setup-repo.md`.
+  - Depends on: E-01
+  - Expected outcome: `.aw/system/workflows/setup-repo/setup-repo.md` documents checking existing metadata-v2 repositories whose `.aw/config/project.json` omits `artifact_ids.issuance_mode` (defaulting to legacy `id6`), distinguishing explicitly paused `"id6"` (leave alone), noting that fresh `aw install` defaults to `"id10"`, and pointing operators to `aw migrate artifact-ids` (preview first, then `--apply --preview-token <token>`) as an optional opt-in step.
+  - Execution state: pending
+
+- [ ] E-03 Update the generated repository guide text in `agent_workflows/engine.py::_QUICKSTART_TEMPLATE` and synchronize `.aw/QUICKSTART.md`.
+  - Depends on: none
+  - Expected outcome: The `Enable human-scannable artifact IDs` bullet in `agent_workflows/engine.py::_QUICKSTART_TEMPLATE` and the matching bullet in tracked `.aw/QUICKSTART.md` state clearly that fresh `aw install` repositories default to `id10` (`artifact_ids.issuance_mode = "id10"`), while existing repositories remain on `id6` unless operators explicitly opt in via `aw migrate artifact-ids` (preview by default, `--apply --preview-token <token>` to enable, bare `aw migrate` never enables `id10`, and `aw migrate artifact-ids --pause` reverts future mints to `id6` while keeping existing `id10` records readable and mnemonic set ID rules active). No em or en dashes appear in the updated user-facing prose.
+  - Execution state: pending
+
+- [ ] E-04 Amend implemented specification `76yeh-wib20` (`.aw/records/specs/implemented/20261127-humanidset-01-76yeh-wib20-human-scannable-artifact-ids-and-mnemonic-setids.spec.md`) sections `Non-goals`, `R6.2`, `D-6`, `Open questions`, and `AC-6`.
+  - Depends on: none
+  - Expected outcome: Spec `76yeh-wib20` removes the deferred fresh-install bullet from `Non-goals` (retaining that bare `aw migrate` and `CURRENT_METADATA_SCHEMA` never enable `id10`), updates `R6.2` and `D-6` to record that fresh `aw install` repositories without existing `project.json` or legacy records default to `artifact_ids.issuance_mode = "id10"` while existing repositories remain opt-in via `aw migrate artifact-ids` and absent or malformed configuration continues to fall back safely to `"id6"`, updates `Open questions` to record that the post-soak fresh-install default decision was resolved by backlog item `81cav-zok56`, and updates `AC-6` to cover fresh-install defaulting alongside opt-in enablement, existing-repo preservation, stale-preview refusal, and pause safety. The spec stays at status `implemented` and passes `aw check citations`.
+  - Execution state: pending
+
+### Task group 2: Behavioral tests and combined-HEAD whole-Set verification
+
+- [ ] E-05 Add behavioral tests in `tests/test_doctor_artifact_ids.py` and run full combined-HEAD verification for Set `install-id10`.
+  - Depends on: E-01, E-02, E-03, E-04
+  - Expected outcome: `tests/test_doctor_artifact_ids.py` verifies `aw doctor` across human, `--agent`, and `--json` surfaces for: (a) an existing metadata-v2 repository omitting `artifact_ids.issuance_mode` emits the advisory pointing to `aw migrate artifact-ids` while returning exit code `0`, `status: "clean"`, and `run_doctor(repo) == []`; (b) a repository with explicit `artifact_ids.issuance_mode == "id6"` (paused) emits no upgrade advisory and reports explicit `id6`; (c) a repository with explicit `artifact_ids.issuance_mode == "id10"` emits no advisory; (d) a pre-v2 or unconfigured repository without `metadata_schema: 2` emits no `id10` advisory; and (e) fresh `engine.install_into_repo` generates `.aw/QUICKSTART.md` containing the updated fresh-install `id10` default wording matching tracked `.aw/QUICKSTART.md`. Combined-HEAD verification passes bare `python3 -m pytest`, `python3 -m mypy agent_workflows`, `aw check --agent`, and `aw check citations` with zero failures.
+  - Execution state: pending
+
+## Project conventions discovered (Step 0)
+
+- `tests/test_doctor.py::DoctorTests` (`test_untracked_dir_excluded_by_default`) writes `{"metadata_schema": 2}` (omitting `artifact_ids`) and asserts `doctor.run_doctor(self.root) == []`. Recording the `artifact_ids` advisory on `EnvironmentProbeResult` (rendered in `render_human_report` and exported in `inspect_repo`'s `env` `Evidence` payload, parallel to `pypi_checked`/`pypi_latest` and `completion_checks`) satisfies Requirement 5 cleanly without polluting `all_drift`, inflating finding counts, or breaking existing tests or CI.
+- `agent_workflows/setup_wizard.py` (listed in backlog item `81cav-zok56`'s exploratory "Code paths identified") does not exist in this repository; `agent_workflows/checkup.py` owns periodic CI and slow-check health reporting rather than `artifact_ids` configuration advice. Requirement 5 specifically requires `aw doctor` and `.aw/system/workflows/setup-repo/setup-repo.md`.
+- `.aw/QUICKSTART.md` is tracked in this repository and generated from `agent_workflows/engine.py::_QUICKSTART_TEMPLATE`; updating both keeps tracked repository docs and freshly installed target repos aligned.
+- User-facing prose (`.aw/QUICKSTART.md`, `.aw/system/workflows/setup-repo/setup-repo.md`, and `agent_workflows/engine.py::_QUICKSTART_TEMPLATE`) must contain zero em or en dashes (`AGENTS.md` execution contract).
+- Before executing `E-01`..`E-05`, child plan `93puz-kup32` must already be `executed` (enforced via `Item-Dependencies: executed:93puz-kup32`).
+
+## Findings
+
+| ID | Location | Defect | Fix |
+| --- | --- | --- | --- |
+| F-01 | `agent_workflows/doctor.py::probe_environment`, `EnvironmentProbeResult`, `render_human_report`, `inspect_repo` | Does not report or advise when an existing metadata-v2 repository omits `artifact_ids.issuance_mode`. | Inspect `project.json`, distinguish explicit `"id6"` / `"id10"` / absent / malformed, and surface a non-failing advisory across human, `--agent`, and `--json` outputs (`E-01`). |
+| F-02 | `.aw/system/workflows/setup-repo/setup-repo.md` | Does not mention checking legacy `id6` issuance mode on existing metadata-v2 repositories. | Document the advisory check and `aw migrate artifact-ids` guidance (`E-02`). |
+| F-03 | `agent_workflows/engine.py::_QUICKSTART_TEMPLATE`, `.aw/QUICKSTART.md` | Still describes `id10` exclusively as opt-in without stating that fresh `aw install` defaults to `id10`. | Update both texts to state fresh `aw install` defaults to `id10` while existing repos opt in via `aw migrate artifact-ids` (`E-03`). |
+| F-04 | `.aw/records/specs/implemented/20261127-humanidset-01-76yeh-wib20-human-scannable-artifact-ids-and-mnemonic-setids.spec.md` | `Non-goals`, `R6.2`, `D-6`, `Open questions`, and `AC-6` still defer fresh-install `id10` defaulting as a future non-goal. | Reconcile all five sections to match the new fresh-install default while keeping existing repos opt-in and fallback default `"id6"` (`E-04`). |
+
+## Proposed changes (ordered, validatable)
+
+1. **`agent_workflows/doctor.py` (`E-01`)**: Add `artifact_id_issuance_mode: Optional[str] = None`, `artifact_id_issuance_source: str = "unknown"` (`"explicit"`, `"absent"`, `"malformed"`, or `"unapplicable"`), and `artifact_id_advisory: Optional[str] = None` to `EnvironmentProbeResult` and its `to_dict()`. Populate them in `probe_environment` using `agent_workflows/migrations/chain.py::read_metadata_schema` and `agent_workflows/migrations/chain.py::_resolve_project_json` (without mutating `res.drift`). Render the status and advisory in `render_human_report` under `Environment & Framework`, and include the three fields in `inspect_repo`'s `env` `Evidence` payload.
+2. **`.aw/system/workflows/setup-repo/setup-repo.md` (`E-02`)**: Add a concise advisory subsection under `### 1b. Plan / IPD lifecycle` (or `## Step 0: Discover the repo` + Step `1b`) instructing agents to note when an existing metadata-v2 repository omits `artifact_ids.issuance_mode`, skip explicitly paused `"id6"` or `"id10"` repositories, and point operators to `aw migrate artifact-ids`.
+3. **`agent_workflows/engine.py` and `.aw/QUICKSTART.md` (`E-03`)**: Update the `Enable human-scannable artifact IDs` bullet in `agent_workflows/engine.py::_QUICKSTART_TEMPLATE` and `.aw/QUICKSTART.md` using plain hyphens only (no em or en dashes).
+4. **`.aw/records/specs/implemented/20261127-humanidset-01-76yeh-wib20-human-scannable-artifact-ids-and-mnemonic-setids.spec.md` (`E-04`)**: Reconcile `Non-goals`, `R6.2`, `D-6`, `Open questions`, and `AC-6` per Requirement 6 of backlog item `81cav-zok56`, preserving requirement and acceptance-criterion IDs and keeping the technical writing standard intact.
+5. **`tests/test_doctor_artifact_ids.py` (`E-05`)**: Add behavioral tests for `aw doctor` advisory reporting and `.aw/QUICKSTART.md` guide text parity, then execute full combined-HEAD verification.
+
+## Deferred / out of scope (with reason)
+
+- Policy schema (`ProjectPolicySchema`), `persist_project_policy`, `engine.py` fresh-install stamping and `--diff` parity, `placement_switch.py` forwarding, and pause compatibility tests: performed by prerequisite sibling child plan `93puz-kup32`.
+  - Carrier: 93puz-kup32
+  - (Note for executor: because `18roc-cif11` depends on `executed:93puz-kup32`, before finalizing `18roc-cif11`, discharge `- Carrier: 93puz-kup32` to `- Carrier-Evidence: .aw/records/plans/executed/<93puz-kup32-filename>` per `.aw/records/plans/README.md#Discharged carriers and the Carrier-Evidence remedy`.)
+- Modifying `agent_workflows/checkup.py` or creating a nonexistent `agent_workflows/setup_wizard.py`: backlog item `81cav-zok56` Requirement 5 scopes advisory reporting to `aw doctor` and `.aw/system/workflows/setup-repo/setup-repo.md`.
+  - Carrier-Declined: backlog 81cav-zok56 Requirement 5 specifies aw doctor and setup-repo.md; checkup.py tracks CI/slow checks and setup_wizard.py does not exist in this repository.
+
+## Scope check
+
+- Over-scope: none. Every declared file maps directly to Requirement 5, Requirement 6, or Acceptance Criteria 6 and 7 of backlog item `81cav-zok56`.
+- Under-scope: none. Together with prerequisite sibling `93puz-kup32`, all six requirements and all seven acceptance criteria of `81cav-zok56` are covered.
+
+## Required tests / validation
+
+Run and paste actual command output on combined HEAD for:
+1. `python3 -m pytest -o addopts="" tests/test_doctor_artifact_ids.py tests/test_doctor.py tests/test_doctor_diagnostic_severity.py tests/test_install_id10_default.py`
+2. Bare `python3 -m pytest`
+3. `python3 -m mypy agent_workflows`
+4. `aw check --agent`
+5. `aw check citations`
+
+## Spec / documentation sync
+
+- Updates `.aw/records/specs/implemented/20261127-humanidset-01-76yeh-wib20-human-scannable-artifact-ids-and-mnemonic-setids.spec.md` (`E-04`, declared in `Scope-Paths`).
+- Updates `.aw/system/workflows/setup-repo/setup-repo.md` (`E-02`).
+- Updates `agent_workflows/engine.py::_QUICKSTART_TEMPLATE` and tracked `.aw/QUICKSTART.md` (`E-03`).
+
+## Open questions
+
+No open questions. Backlog item `81cav-zok56` authorizes the `aw doctor` advisory behavior, `setup-repo.md` update, generated guide text update, and reconciliation of implemented spec `76yeh-wib20`.
+
+## Validation and cross-check (verify before reporting done)
+
+Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
+
+- [ ] V-01 validates E-01
+  - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_doctor_artifact_ids.py tests/test_doctor.py tests/test_doctor_diagnostic_severity.py` output confirming `aw doctor` (human, `--agent`, and `--json`) emits the advisory pointing to `aw migrate artifact-ids` for metadata-v2 repos omitting `artifact_ids.issuance_mode` with exit code `0`, `status: "clean"`, and `run_doctor(repo) == []`, while omitting the advisory for explicit `"id6"` (paused), `"id10"`, and pre-v2 repos.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-02 validates E-02
+  - Required evidence: Pasted diff of `.aw/system/workflows/setup-repo/setup-repo.md` confirming the `artifact_ids.issuance_mode` advisory check, paused-`"id6"` distinction, and `aw migrate artifact-ids` guidance are documented with zero em or en dashes.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-03 validates E-03
+  - Required evidence: Pasted diff of `agent_workflows/engine.py::_QUICKSTART_TEMPLATE` and `.aw/QUICKSTART.md` plus passing test output from `tests/test_doctor_artifact_ids.py` confirming fresh `engine.install_into_repo` generates `.aw/QUICKSTART.md` stating that fresh `aw install` defaults to `id10` while existing repos opt in via `aw migrate artifact-ids`, matching tracked `.aw/QUICKSTART.md` with zero em or en dashes.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-04 validates E-04
+  - Required evidence: Pasted diff of `.aw/records/specs/implemented/20261127-humanidset-01-76yeh-wib20-human-scannable-artifact-ids-and-mnemonic-setids.spec.md` confirming `Non-goals`, `R6.2`, `D-6`, `Open questions`, and `AC-6` are reconciled, plus pasted `aw check citations` output passing with zero errors.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-05 validates E-05
+  - Required evidence: Pasted outputs with zero failures from: (a) `python3 -m pytest -o addopts="" tests/test_doctor_artifact_ids.py` confirming each unit check (metadata-v2 absent `artifact_ids.issuance_mode` advisory with exit 0 / `status: "clean"` / empty `run_doctor` drift across human, `--agent`, and `--json`; explicit `"id6"` paused suppression; explicit `"id10"` suppression; pre-v2 suppression; and generated `.aw/QUICKSTART.md` guide-text parity with tracked `.aw/QUICKSTART.md`), (b) combined-HEAD bare `python3 -m pytest`, (c) `python3 -m mypy agent_workflows`, (d) `aw check --agent`, and (e) `aw check citations`, plus confirmation that `- Carrier: 93puz-kup32` was discharged to `- Carrier-Evidence:` before finalize.
+  - Observed evidence:
+  - Result: pending
+
+## Approval and execution gate
+
+- Size assessment: standard
+- Cohesion rationale: not required
+
+Human review and explicit approval (`aw ipd set approved 18roc-cif11 --by-human --message ...`) are required before execution.
+
+Execution contract:
+1. Open questions: none.
+2. Scope fence: this plan covers `agent_workflows/doctor.py`, `agent_workflows/engine.py`, `.aw/QUICKSTART.md`, `.aw/system/workflows/setup-repo/setup-repo.md`, `.aw/records/specs/**/20261127-humanidset-01-76yeh-wib20-human-scannable-artifact-ids-and-mnemonic-setids.spec.md`, and `tests/test_doctor_artifact_ids.py`. Do not expand scope casually; if the work genuinely requires a file outside the fence, make the edit and justify it with `--scope-reason` at finalize; acknowledge any unmodified declared path with `--scope-ack`.
+3. Honesty rule: paste actual runner output when reporting tests or validation passed; never claim un-run checks passed.
+4. Commit and push: commit only path-scoped changes through `aw commit 18roc-cif11 -- <paths>`; never run `git add -A`, bare `git add`, or `git commit -a`; never push without explicit human instruction.
+5. Lifecycle transition on completion: discharge `- Carrier: 93puz-kup32` to `- Carrier-Evidence:` once `93puz-kup32` is in `executed/`, then run `aw ipd finalize 18roc-cif11 --actor <agent/model> --message "<summary>" --apply` to pass pre/post-transition gates, reconcile scope, update metadata logs, move this plan to `executed/`, and make the path-scoped lifecycle commit (never hand-run `git mv` to `executed/`).

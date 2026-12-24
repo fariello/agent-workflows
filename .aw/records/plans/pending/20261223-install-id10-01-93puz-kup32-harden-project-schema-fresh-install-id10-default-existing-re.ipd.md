@@ -1,0 +1,162 @@
+---
+id: 93puz-kup32
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/93puz-kup32.jsonl; use `aw show 93puz-kup32`; agents read .aw/AGENT_QUICKSTART.md -->
+# IPD: Harden project_schema, fresh-install id10 default, existing-repo preservation, and placement-switch forwarding
+
+> Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
+
+## Goal
+
+Complete Requirements 1 through 4 and Acceptance Criteria 1 through 5 of backlog item `81cav-zok56` so newly installed repositories default to ten-character human-scannable artifact identifiers (`id10`, shape `MNCuVCu-CuVCuMN`) across every supported install preset while existing repositories preserve their current six-character (`id6`) or configured issuance mode without silent upgrades.
+
+Commit `e0b00564a` already added `agent_workflows/config.py::plan_artifact_ids_install_default` and `agent_workflows/config.py::stamp_artifact_ids_mode_on_install` and wired both into `agent_workflows/engine.py`. Four concrete defects remain on HEAD:
+1. `agent_workflows/project_schema.py::ProjectPolicySchema` and `agent_workflows/project_schema.py::parse_portable_policy` omit `artifact_ids`, so the field survives round-trips only via `unknown_fields`.
+2. `agent_workflows/install_wizard.py::persist_project_policy` does not explicitly forward `artifact_ids` on reinstall and does not stamp `artifact_ids: {"issuance_mode": "id10"}` when creating a fresh `project.json`.
+3. `agent_workflows/engine.py::_install_into_repo_impl` and `agent_workflows/engine.py::plan_project_json_update` stamp `artifact_ids` whenever `metadata_schema` is absent and `repo_has_legacy_records` is false, even when `project.json` already exists on disk without `artifact_ids`, which silently flips an existing repository from `id6` to `id10`.
+4. `agent_workflows/placement_switch.py::execute_placement_switch` rebuilds `ProjectPolicySchema` without forwarding `metadata_schema` or `artifact_ids`, stripping `metadata_schema` today and stripping `artifact_ids` once it becomes a declared schema field.
+
+### Install and preservation flow
+
+```mermaid
+flowchart TD
+    A["Start aw install or engine.install_into_repo"] --> B{"project.json exists before write?"}
+    B -->|Yes| C["Preserve existing artifact_ids unchanged (absent stays absent; id6 stays id6; id10 stays id10)"]
+    B -->|No| D{"repo_has_legacy_records is true?"}
+    D -->|Yes| E["Do not stamp artifact_ids; stay on id6 fallback"]
+    D -->|No| F["Stamp artifact_ids.issuance_mode = id10"]
+    F --> G["First artifact mints canonical id10"]
+    G --> H{"Operator runs aw migrate artifact-ids --pause?"}
+    H -->|Yes| I["Set artifact_ids.issuance_mode = id6; keep existing id10 readable"]
+    H -->|No| G
+```
+
+## Detailed Implementation Checklist (TODO)
+
+Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
+
+### Task group 1: Policy schema, installer stamping, and placement-switch preservation
+
+- [ ] E-01 Declare `artifact_ids: Optional[Dict[str, Any]] = None` on `agent_workflows/project_schema.py::ProjectPolicySchema` (`to_dict`) and parse `"artifact_ids"` in `agent_workflows/project_schema.py::parse_portable_policy`.
+  - Depends on: none
+  - Expected outcome: `ProjectPolicySchema` exposes `artifact_ids`, serializes `res["artifact_ids"] = dict(self.artifact_ids)` when `self.artifact_ids is not None` (preserving empty `{}` and extra keys such as `custom`, and omitting the key when `None`), and `parse_portable_policy` adds `"artifact_ids"` to `known_keys` and stores `dict(artifact_ids_val)` when `isinstance(artifact_ids_val, dict)` else `None` (matching `cutovers` and `setids` so malformed values do not crash parsing).
+  - Execution state: pending
+
+- [ ] E-02 Update `agent_workflows/install_wizard.py::persist_project_policy` to preserve `artifact_ids` on existing `project.json` files and stamp `artifact_ids={"issuance_mode": "id10"}` on fresh creation when no legacy records exist.
+  - Depends on: E-01
+  - Expected outcome: Before writing `proj_json`, `persist_project_policy` records `proj_existed = proj_json.exists()`. On existing files (`not replace_config and proj_existed`), it extracts `existing_artifact_ids` in both the `parse_portable_policy` path and the `except ValueError` fallback path (adding `"artifact_ids"` to `known_proj_keys`). When `not proj_existed` and `agent_workflows/migrations/chain.py::repo_has_legacy_records(repo_path, records_root=Path(ctx.physical_classes["records"]))` is false, it sets `artifact_ids = {"issuance_mode": config.ARTIFACT_ID_ISSUANCE_MODE_INSTALL_DEFAULT}` on `ProjectPolicySchema`. When `proj_existed` is true (including `replace_config=False` on a `project.json` omitting `artifact_ids` or setting `"id6"`), it preserves `existing_artifact_ids` unchanged without flipping absent or `"id6"` to `"id10"`.
+  - Execution state: pending
+
+- [ ] E-03 Gate `artifact_ids` install stamping in `agent_workflows/engine.py::_install_into_repo_impl` and `agent_workflows/engine.py::plan_project_json_update` so `artifact_ids` is stamped only when `project.json` did not already exist.
+  - Depends on: E-02
+  - Expected outcome: In `_install_into_repo_impl`, record `proj_json_existed = _mig_chain._resolve_project_json(plan.repo_root).is_file()` before writing `metadata_schema`, and call `_config.stamp_artifact_ids_mode_on_install(plan.repo_root)` only when `not proj_json_existed` (while still writing `CURRENT_METADATA_SCHEMA` when `metadata_schema` is absent and no legacy records exist). In `plan_project_json_update`, call `_config.plan_artifact_ids_install_default(data)` only when `not file_exists` inside the fresh-metadata-schema branch so `aw install --diff` matches `install_into_repo` byte-for-byte for both fresh non-wizard installs and existing `project.json` repositories. Keep `agent_workflows/config.py::ARTIFACT_ID_ISSUANCE_MODE_DEFAULT` equal to `"id6"`.
+  - Execution state: pending
+
+- [ ] E-04 Forward `metadata_schema` and `artifact_ids` in `agent_workflows/placement_switch.py::execute_placement_switch` when rewriting `project.json`.
+  - Depends on: E-01
+  - Expected outcome: In `execute_placement_switch`, extract `existing_metadata_schema` and `existing_artifact_ids` from `parsed_proj` in the `parse_portable_policy` branch and from `raw_proj` in the `except ValueError` fallback branch (adding `"metadata_schema"` and `"artifact_ids"` to `known_proj_keys` and validating `metadata_schema` as an integer `>= 1` and not `bool`), then pass both `metadata_schema=existing_metadata_schema` and `artifact_ids=existing_artifact_ids` to `ProjectPolicySchema(...)`. Switching presets preserves both fields identically.
+  - Execution state: pending
+
+### Task group 2: Behavioral test coverage and verification
+
+- [ ] E-05 Expand behavioral tests in `tests/test_install_id10_default.py` and `tests/test_reinstall_preserves_config.py` covering all presets, first-artifact minting, existing-repo backward compatibility, pause compatibility, schema round-trips, and placement-switch preservation.
+  - Depends on: E-01, E-02, E-03, E-04
+  - Expected outcome: Behavioral tests pass for: (a) `ProjectPolicySchema` and `parse_portable_policy` round-tripping `artifact_ids` (populated, empty `{}`, `None`, non-dict fallback); (b) fresh `aw install` across `private-target`, `public-target-private-companion`, home-backed clean presets (`completely-clean-target` / `local-only`), `private-target` with `--records-backend repository-untracked`, and direct non-wizard `engine.install_into_repo`, plus `aw install --diff` byte parity; (c) immediately after fresh `aw install`, the first `aw specs new`, `aw research new`, `aw backlog new`, and `aw ipd scaffold` calls each mint a canonical `id10` (`artifact_core.is_valid_id10`); (d) re-running `aw install` on existing repositories whose `project.json` omits `artifact_ids` (both with `metadata_schema: 2` and without `metadata_schema`), explicitly sets `artifact_ids.issuance_mode` to `"id6"`, or contains legacy records leaves issuance mode unchanged; (e) running `aw migrate artifact-ids --pause` (`tools/migrations/artifact_ids.py::pause_issuance`) on a freshly installed `id10` repository sets `artifact_ids.issuance_mode` to `"id6"`, subsequent artifact creations mint `id6`, mnemonic `<setid>` rules stay active, and existing `id10` records remain readable and pass `aw check`; (f) `placement_switch.execute_placement_switch` preserves both `artifact_ids` and `metadata_schema`.
+  - Execution state: pending
+
+## Project conventions discovered (Step 0)
+
+- Commit `e0b00564a` introduced `agent_workflows/config.py::ARTIFACT_ID_ISSUANCE_MODE_INSTALL_DEFAULT = "id10"`, `agent_workflows/config.py::plan_artifact_ids_install_default`, and `agent_workflows/config.py::stamp_artifact_ids_mode_on_install`, and added initial tests in `tests/test_install_id10_default.py`.
+- Supported presets in `agent_workflows/project_schema.py::Preset` are `private-target`, `public-target-private-companion`, `completely-clean-target` (alias `clean-target`), and `local-only`, and records backends in `agent_workflows/project_schema.py::RecordsBackend` include `repository`, `companion`, `home`, and `repository-untracked`. The backlog item's shorthand labels `public-target-home` and `private-target-untracked` map to `completely-clean-target` (or `local-only`, home backend) and `private-target` with `--records-backend repository-untracked`.
+- `agent_workflows/cli.py` calls `agent_workflows/install_wizard.py::persist_project_policy` before `agent_workflows/engine.py::install_into_repo`. Because `persist_project_policy` creates `project.json` on a fresh CLI install, `persist_project_policy` must stamp `artifact_ids` on fresh creation while `agent_workflows/engine.py::_install_into_repo_impl` and `agent_workflows/engine.py::plan_project_json_update` must stamp `artifact_ids` only when `project.json` did not exist beforehand.
+- `agent_workflows/placement_switch.py::execute_records_root_switch` copies `dict(raw_proj)` directly and therefore already preserves `metadata_schema` and `artifact_ids`; `execute_placement_switch` rebuilds `ProjectPolicySchema` and currently drops `metadata_schema` (and would drop `artifact_ids`).
+- Tests must exercise real behavior, exit codes, and disk side effects (never `inspect`, `ast`, regex, or source-text pinning). Run bare `python3 -m pytest` (no extra `-q`, no `-n0`, no `-p no:randomly`).
+
+## Findings
+
+| ID | Location | Defect | Fix |
+| --- | --- | --- | --- |
+| F-01 | `agent_workflows/project_schema.py::ProjectPolicySchema`, `parse_portable_policy` | `artifact_ids` is not a first-class schema field and survives only via `unknown_fields`. | Add `artifact_ids: Optional[Dict[str, Any]] = None` to `ProjectPolicySchema`, serialize in `to_dict`, and parse in `parse_portable_policy` (`E-01`). |
+| F-02 | `agent_workflows/install_wizard.py::persist_project_policy` | Does not forward `artifact_ids` explicitly or stamp `id10` on fresh `project.json` creation. | Forward `existing_artifact_ids` on existing files and stamp `{"issuance_mode": "id10"}` when `not proj_json.exists()` and `repo_has_legacy_records` is false (`E-02`). |
+| F-03 | `agent_workflows/engine.py::_install_into_repo_impl`, `plan_project_json_update` | Stamps `artifact_ids.issuance_mode = "id10"` on any repository missing `metadata_schema` without legacy records, even if `project.json` already exists without `artifact_ids`. | Stamp `artifact_ids` only when `project.json` did not already exist before install/preview (`E-03`). |
+| F-04 | `agent_workflows/placement_switch.py::execute_placement_switch` | Rebuilds `ProjectPolicySchema` without forwarding `metadata_schema` or `artifact_ids`. | Parse and pass `metadata_schema` and `artifact_ids` in both primary and fallback paths (`E-04`). |
+
+## Proposed changes (ordered, validatable)
+
+1. **`agent_workflows/project_schema.py` (`E-01`)**: Add `artifact_ids: Optional[Dict[str, Any]] = None` to `ProjectPolicySchema`, emit `res["artifact_ids"] = dict(self.artifact_ids)` in `to_dict()` when not `None`, and parse `"artifact_ids"` in `parse_portable_policy` using `dict(artifact_ids_val) if isinstance(artifact_ids_val, dict) else None`.
+2. **`agent_workflows/install_wizard.py` (`E-02`)**: In `persist_project_policy`, record `proj_existed = proj_json.exists()` prior to reading/writing. Preserve `existing_artifact_ids` when `not replace_config and proj_existed` in both the `parse_portable_policy` and `ValueError` fallback paths. When `not proj_existed` and `not repo_has_legacy_records(repo_path, records_root=Path(ctx.physical_classes["records"]))`, set `artifact_ids = {"issuance_mode": config.ARTIFACT_ID_ISSUANCE_MODE_INSTALL_DEFAULT}`.
+3. **`agent_workflows/engine.py` (`E-03`)**: In `_install_into_repo_impl`, check `proj_json_existed = _mig_chain._resolve_project_json(plan.repo_root).is_file()` before `write_metadata_schema`, and call `_config.stamp_artifact_ids_mode_on_install(plan.repo_root)` only when `not proj_json_existed`. In `plan_project_json_update`, call `_config.plan_artifact_ids_install_default(data)` only when `not file_exists`.
+4. **`agent_workflows/placement_switch.py` (`E-04`)**: In `execute_placement_switch`, extract `existing_metadata_schema` and `existing_artifact_ids` in both `parse_portable_policy` and `except ValueError` paths and pass both to `ProjectPolicySchema(...)`.
+5. **`tests/test_install_id10_default.py` and `tests/test_reinstall_preserves_config.py` (`E-05`)**: Add behavioral tests covering all six verification groups listed in `E-05`.
+
+## Deferred / out of scope (with reason)
+
+- Advisory diagnostics in `aw doctor`, documentation in `.aw/system/workflows/setup-repo/setup-repo.md`, generated repository guide text in `agent_workflows/engine.py::_QUICKSTART_TEMPLATE` / `.aw/QUICKSTART.md`, and specification amendment of `76yeh-wib20`: owned by sibling child plan `18roc-cif11` in this Set.
+  - Carrier: 18roc-cif11
+- Changing `agent_workflows/config.py::ARTIFACT_ID_ISSUANCE_MODE_DEFAULT` from `"id6"` to `"id10"`: backlog item `81cav-zok56` Requirement 3 explicitly prohibits changing the fallback default so absent or malformed `artifact_ids.issuance_mode` continues to fall back safely to `"id6"`.
+  - Carrier-Declined: backlog 81cav-zok56 Requirement 3 explicitly mandates keeping ARTIFACT_ID_ISSUANCE_MODE_DEFAULT as "id6".
+
+## Scope check
+
+- Over-scope: none. Every declared path directly implements or tests Requirements 1 through 4 of backlog item `81cav-zok56`.
+- Under-scope: none. Requirements 5 and 6 (doctor advisory, setup-repo workflow docs, generated QUICKSTART text, and spec `76yeh-wib20` reconciliation) are explicitly carried by sibling child plan `18roc-cif11`.
+
+## Required tests / validation
+
+Run and paste actual command output for:
+1. `python3 -m pytest -o addopts="" tests/test_install_id10_default.py tests/test_reinstall_preserves_config.py tests/test_installer_scaffold_preview_parity.py tests/test_placement_switch_execute.py tests/test_placement_switch_companion_execute.py`
+2. `python3 -m mypy agent_workflows`
+3. Bare `python3 -m pytest`
+4. `aw check --agent`
+
+## Spec / documentation sync
+
+Specification `76yeh-wib20` and generated repository guide text (`.aw/QUICKSTART.md` / `agent_workflows/engine.py::_QUICKSTART_TEMPLATE`) are reconciled by sibling child plan `18roc-cif11` (Order 02), which depends on `executed:93puz-kup32`.
+
+## Open questions
+
+No open questions. Backlog item `81cav-zok56` specifies the schema field, fresh-install default, backward-compatibility rules, pause behavior, and placement-switch preservation requirements in full.
+
+## Validation and cross-check (verify before reporting done)
+
+Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
+
+- [ ] V-01 validates E-01
+  - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_reinstall_preserves_config.py` output showing passing `ProjectPolicySchema` and `parse_portable_policy` round-trip tests for `artifact_ids` (populated dict with custom keys, empty `{}`, `None`, and malformed non-dict), plus `python3 -m mypy agent_workflows` clean output.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-02 validates E-02
+  - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_install_id10_default.py tests/test_reinstall_preserves_config.py` output confirming fresh `aw install` stamps `artifact_ids.issuance_mode == "id10"` across `private-target`, `public-target-private-companion`, home-backed clean presets (`completely-clean-target`/`local-only`), and `private-target` with `--records-backend repository-untracked`, while reinstall over existing `project.json` (absent `artifact_ids`, explicit `"id6"`, or legacy records) preserves existing issuance mode.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-03 validates E-03
+  - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_install_id10_default.py tests/test_installer_scaffold_preview_parity.py` output confirming fresh direct `engine.install_into_repo` stamps `id10` and matches `engine.plan_project_json_update` (`aw install --diff`) byte-for-byte, while an existing `project.json` omitting both `metadata_schema` and `artifact_ids` receives `metadata_schema: 2` and `cutovers` without flipping `artifact_ids` to `id10` in both `plan_project_json_update` and `install_into_repo`.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-04 validates E-04
+  - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_install_id10_default.py tests/test_placement_switch_execute.py tests/test_placement_switch_companion_execute.py` output confirming `placement_switch.execute_placement_switch` preserves both `artifact_ids` and `metadata_schema` in `project.json` across preset relocation.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-05 validates E-05
+  - Required evidence: Pasted outputs from (a) `python3 -m pytest -o addopts="" tests/test_install_id10_default.py` verifying first `aw specs new`, `aw research new`, `aw backlog new`, and `aw ipd scaffold` calls mint canonical `id10` and `aw migrate artifact-ids --pause` reverts subsequent mints to `id6` while keeping existing `id10` records readable and passing `aw check`, (b) `python3 -m mypy agent_workflows`, (c) bare `python3 -m pytest`, and (d) `aw check --agent`.
+  - Observed evidence:
+  - Result: pending
+
+## Approval and execution gate
+
+- Size assessment: standard
+- Cohesion rationale: not required
+
+Human review and explicit approval (`aw ipd set approved 93puz-kup32 --by-human --message ...`) are required before execution.
+
+Execution contract:
+1. Open questions: none.
+2. Scope fence: this plan covers `agent_workflows/project_schema.py`, `agent_workflows/install_wizard.py`, `agent_workflows/engine.py`, `agent_workflows/placement_switch.py`, `tests/test_install_id10_default.py`, and `tests/test_reinstall_preserves_config.py`. Do not expand scope casually; if the work genuinely requires a file outside the fence, make the edit and justify it with `--scope-reason` at finalize; acknowledge any unmodified declared path with `--scope-ack`.
+3. Honesty rule: paste actual runner output when reporting tests or validation passed; never claim un-run checks passed.
+4. Commit and push: commit only path-scoped changes through `aw commit 93puz-kup32 -- <paths>`; never run `git add -A`, bare `git add`, or `git commit -a`; never push without explicit human instruction.
+5. Lifecycle transition on completion: run `aw ipd finalize 93puz-kup32 --actor <agent/model> --message "<summary>" --apply` to pass pre/post-transition gates, reconcile scope, update metadata logs, move this plan to `executed/`, and make the path-scoped lifecycle commit (never hand-run `git mv` to `executed/`).
