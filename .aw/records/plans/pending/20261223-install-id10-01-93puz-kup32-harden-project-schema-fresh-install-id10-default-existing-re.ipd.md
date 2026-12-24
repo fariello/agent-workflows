@@ -1,6 +1,6 @@
 ---
 id: 93puz-kup32
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/93puz-kup32.jsonl; use `aw show 93puz-kup32`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Harden project_schema, fresh-install id10 default, existing-repo preservation, and placement-switch forwarding
