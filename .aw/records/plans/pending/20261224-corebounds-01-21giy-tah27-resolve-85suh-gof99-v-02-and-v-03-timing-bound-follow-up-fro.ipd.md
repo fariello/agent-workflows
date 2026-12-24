@@ -1,6 +1,6 @@
 ---
 id: 21giy-tah27
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/21giy-tah27.jsonl; use `aw show 21giy-tah27`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Resolve 85suh-gof99 V-02 and V-03 timing-bound follow-up from backlog 39vof-dem47
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Resolve open backlog item `39vof-dem47` (timing-bound follow-up from executed Implementation Plan Document (IPD) `85suh-gof99`, Set `corebudget` Order 01) by completing the remaining Kiro command-line interface (CLI) parser split in `tests/test_kiro_runipd.py`, aligning that file's stale tier-split docstring with the actual `pytest.mark.core` selection left by executed plan `69xih-roh83`, and capturing repeated warm serial timing evidence for both `85suh-gof99` `V-02` and `V-03` without deleting tests or narrowing rule coverage. Surface the maintainer choice between accepting the relaxed `V-02` in-process floor (default Option A, matching the 2026-12-19 maintainer ruling in commit `86089923a`) and enforcing the original strict `< 0.25s` cold-import `V-02` bound (Option B) in `OQ-01`.
+Resolve graduated backlog item `39vof-dem47` (timing-bound follow-up from executed Implementation Plan Document (IPD) `85suh-gof99`, Set `corebudget` Order 01) by completing the remaining Kiro command-line interface (CLI) parser split in `tests/test_kiro_runipd.py`, aligning that file's stale tier-split docstring with the actual `pytest.mark.core` selection left by executed plan `69xih-roh83`, and capturing repeated warm serial timing evidence for both `85suh-gof99` `V-02` and `V-03` without deleting tests or narrowing rule coverage. `OQ-01` is resolved to Option A (accept the relaxed `V-02` in-process floor of `>= 70%` reduction or `<= 0.45s`) under the maintainer's 2026-12-19 `/askme` ruling recorded in commit `86089923a`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -29,9 +29,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 2: Capture empirical timing verification for V-02, V-03, and core-tier health
 
-- [ ] E-03 Run repeated warm serial timing measurements for both targets tracked by backlog `39vof-dem47` alongside the host load average and CPU count, plus the repository core-tier test gate: (1) five consecutive warm serial runs of `python3 -m pytest -m core tests/test_kiro_runipd.py tests/test_runner_queue_binding.py -o addopts="" -p no:xdist --durations=10` (target `V-03`); (2) five consecutive warm serial runs of `python3 -m pytest -m "" tests/test_check_engine.py -k test_identity_slot_cli_json_and_agent_verbose_emit_normalized_paths --durations=5 -o addopts="" -p no:xdist` and one run of `python3 -m pytest -m core tests/test_check_engine.py -o addopts="" -p no:xdist --durations=5` (target `V-02`, confirming no edits to `tests/test_check_engine.py` are needed under Option A); and (3) bare `python3 -m pytest` confirming the repository core-tier gate remains green.
+- [ ] E-03 Run repeated warm serial timing measurements for both targets tracked by backlog `39vof-dem47` alongside the host load average and CPU count, plus the repository core-tier test gate: (1) five consecutive warm serial runs of `python3 -m pytest -m core tests/test_kiro_runipd.py tests/test_runner_queue_binding.py -o addopts="" -p no:xdist --durations=0` (target `V-03`); (2) five consecutive warm serial runs of `python3 -m pytest -m "" tests/test_check_engine.py -k test_identity_slot_cli_json_and_agent_verbose_emit_normalized_paths --durations=5 -o addopts="" -p no:xdist` and one run of `python3 -m pytest -m core tests/test_check_engine.py -o addopts="" -p no:xdist --durations=5` (target `V-02`, confirming no edits to `tests/test_check_engine.py` are needed under resolved `OQ-01` Option A); and (3) bare `python3 -m pytest` confirming the repository core-tier gate remains green.
   - Depends on: E-01, E-02
-  - Expected outcome: All five `V-03` samples pass with 0 failures and a median serial wall time `< 2.5s` (satisfying both the original `< 2.5s` target and the relaxed `<= 3.5s` / `>= 80%` target from commit `86089923a`), all five `V-02` targeted samples pass under the maintainer-relaxed `>= 70%` reduction / `<= 0.45s` bound without narrowing `aw check all` coverage, `tests/test_check_engine.py` core tests pass cleanly, and bare `python3 -m pytest` passes with 0 failures.
+  - Expected outcome: All five `V-03` samples pass with 0 failures, `test_parser_subcommands_parse_all_kiro_cli_verbs` call `< 0.05s` shown in `--durations=0` output, and a median serial wall time `< 2.5s` (satisfying both the original `< 2.5s` target and the relaxed `<= 3.5s` / `>= 80%` target from commit `86089923a`), all five `V-02` targeted samples pass under the maintainer-relaxed `>= 70%` reduction / `<= 0.45s` bound without narrowing `aw check all` coverage, `tests/test_check_engine.py` core tests pass cleanly, and bare `python3 -m pytest` passes with 0 failures.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
@@ -55,13 +55,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Proposed changes (ordered, validatable)
 
-The flowchart below shows how this plan resolves both targets from backlog `39vof-dem47` across `tests/test_kiro_runipd.py`, `tests/test_runner_queue_binding.py`, and `tests/test_check_engine.py`, including the `OQ-01` branch before approval.
+The flowchart below shows how this plan resolves both targets from backlog `39vof-dem47` across `tests/test_kiro_runipd.py`, `tests/test_runner_queue_binding.py`, and `tests/test_check_engine.py` under resolved `OQ-01` (Option A).
 
 ```mermaid
 flowchart TD
-    Backlog["Backlog 39vof-dem47: 85suh-gof99 V-02 and V-03 timing bounds"] --> BranchV2{"OQ-01: Accept relaxed V-02 floor (Option A) or enforce < 0.25s cold-import (Option B)?"}
-    BranchV2 -->|Option A default| KeepV2["Keep test_identity_slot_cli_json_and_agent_verbose_emit_normalized_paths unchanged in thorough tier"]
-    BranchV2 -->|Option B pre-approval redirect| RedirectV2["Revise plan before approval to narrow aw check all or optimize check_types imports"]
+    Backlog["Backlog 39vof-dem47: 85suh-gof99 V-02 and V-03 timing bounds"] --> Decision["OQ-01 resolved (commit 86089923a): Option A (accept relaxed V-02 floor)"]
+    Decision --> KeepV2["Keep test_identity_slot_cli_json_and_agent_verbose_emit_normalized_paths unchanged in thorough tier"]
     Backlog --> E1["E-01: Split test_parser_subcommands_stop_and_interruption_helpers in tests/test_kiro_runipd.py"]
     E1 --> CoreParser["@pytest.mark.core: test_parser_subcommands_parse_all_kiro_cli_verbs (< 0.05s)"]
     E1 --> ThoroughStop["Thorough tier: test_stop_and_interruption_helpers_reconcile_and_requeue"]
@@ -83,7 +82,7 @@ flowchart TD
 
 3. **Empirically verify V-02, V-03, and repository core-tier health (`E-03`):**
    - Record host load (`cat /proc/loadavg`) and CPU count (`nproc`).
-   - Run five consecutive warm serial samples of `V-03` (`python3 -m pytest -m core tests/test_kiro_runipd.py tests/test_runner_queue_binding.py -o addopts="" -p no:xdist --durations=10`) and confirm median wall time `< 2.5s` with 0 failures (`pre-edit core count + 1`; 22 core tests at authoring: 5 in `tests/test_kiro_runipd.py` and 17 in `tests/test_runner_queue_binding.py`).
+   - Run five consecutive warm serial samples of `V-03` (`python3 -m pytest -m core tests/test_kiro_runipd.py tests/test_runner_queue_binding.py -o addopts="" -p no:xdist --durations=0`) and confirm median wall time `< 2.5s` with 0 failures (`pre-edit core count + 1`; 22 core tests at authoring: 5 in `tests/test_kiro_runipd.py` and 17 in `tests/test_runner_queue_binding.py`) and `test_parser_subcommands_parse_all_kiro_cli_verbs` call `< 0.05s`.
    - Run five consecutive warm serial samples of `V-02` (`python3 -m pytest -m "" tests/test_check_engine.py -k test_identity_slot_cli_json_and_agent_verbose_emit_normalized_paths --durations=5 -o addopts="" -p no:xdist`) plus `python3 -m pytest -m core tests/test_check_engine.py -o addopts="" -p no:xdist --durations=5`, confirming `V-02` satisfies the maintainer-relaxed `>= 70%` / `<= 0.45s` bound without modifying `tests/test_check_engine.py`.
    - Run bare `python3 -m pytest` to verify the repository core-tier suite remains green.
 
@@ -91,8 +90,8 @@ flowchart TD
 
 - Modifying executed plan `85suh-gof99` (`.aw/records/plans/executed/20261211-corebudget-01-85suh-gof99-speed-up-and-rebalance-the-six-named-slow-core-test-files-fr.ipd.md`): executed plans are immutable per `AGENTS.md`, and `85suh-gof99` already records the 2026-12-19 relaxed bounds (`86089923a`) and passing verification evidence (`80ad99c75`).
   - Carrier-Declined: Executed plan records are immutable and `85suh-gof99` already contains the relaxed timing bounds and passing evidence.
-- Optimizing `agent_workflows/check_engine.py::check_types` or lazy CLI imports in `agent_workflows/cli.py` to push a single cold-import targeted run of `test_identity_slot_cli_json_and_agent_verbose_emit_normalized_paths` from 0.30s to `< 0.25s`: out of scope under Option A because the test already runs in 0.235s with warm imports, sits in the thorough tier since `69xih-roh83`, and meets the relaxed `>= 70%` / `<= 0.45s` bound.
-  - Carrier-Declined: Not a user-perceptible defect under `AGENTS.md` (0.05s difference in a thorough-tier test); only required if the maintainer selects Option B under `OQ-01` before approval.
+- Optimizing `agent_workflows/check_engine.py::check_types` or lazy CLI imports in `agent_workflows/cli.py` to push a single cold-import targeted run of `test_identity_slot_cli_json_and_agent_verbose_emit_normalized_paths` from 0.30s to `< 0.25s`: out of scope under resolved `OQ-01` (Option A) because the test already runs in 0.235s with warm imports, sits in the thorough tier since `69xih-roh83`, and meets the relaxed `>= 70%` / `<= 0.45s` bound from commit `86089923a`.
+  - Carrier-Declined: Not a user-perceptible defect under `AGENTS.md` (0.05s difference in a thorough-tier test) and declined under the 2026-12-19 maintainer ruling (`86089923a`).
 - Whole-suite core-tier wall-time headroom beyond `V-02` and `V-03` (for example cold-worktree `.pyc` overhead): tracked separately by `tests/tools/core_measure.py` and the core-tier headroom backlog items (`62qah-jes27` done, `15gez-jaw54` graduated).
   - Carrier-Declined: Outside backlog item `39vof-dem47`, which is scoped strictly to `85suh-gof99` `V-02` and `V-03`.
 
@@ -108,7 +107,7 @@ flowchart TD
 2. Core collection check on `tests/test_kiro_runipd.py`:
    `python3 -m pytest -m core tests/test_kiro_runipd.py --collect-only -q -o addopts=""`
 3. Host load capture and five consecutive warm serial `V-03` runs:
-   `cat /proc/loadavg && nproc` and five runs of `python3 -m pytest -m core tests/test_kiro_runipd.py tests/test_runner_queue_binding.py -o addopts="" -p no:xdist --durations=10`
+   `cat /proc/loadavg && nproc` and five runs of `python3 -m pytest -m core tests/test_kiro_runipd.py tests/test_runner_queue_binding.py -o addopts="" -p no:xdist --durations=0`
 4. Five consecutive warm serial `V-02` targeted runs and `tests/test_check_engine.py` core run:
    five runs of `python3 -m pytest -m "" tests/test_check_engine.py -k test_identity_slot_cli_json_and_agent_verbose_emit_normalized_paths --durations=5 -o addopts="" -p no:xdist` and one run of `python3 -m pytest -m core tests/test_check_engine.py -o addopts="" -p no:xdist --durations=5`
 5. Bare repository core-tier suite:
@@ -124,10 +123,9 @@ N/A: this follow-up splits one test and corrects the inline module docstring in 
 ### OQ-01: Confirm Option A (accept relaxed V-02 in-process floor and complete the Kiro parser split) versus Option B (enforce original `< 0.25s` cold-import V-02 bound)
 
 - Blocking: no
-- Status: open
-- Owner: maintainer
-- Resolution or deferral rationale: Backlog item `39vof-dem47` offered three choices: relax both bounds to relative targets, measure on an idle host, or split `test_parser_subcommands_stop_and_interruption_helpers`'s `initialize_run` half to thorough. On 2026-12-19 (commit `86089923a`), the maintainer relaxed `85suh-gof99` `V-02` to `>= 70%` / `<= 0.45s` and `V-03` to `>= 80%` / `<= 3.5s` while keeping backlog `39vof-dem47` open without stating a further requirement, and on 2026-12-20 executed plan `69xih-roh83` moved both `test_identity_slot_cli_json_and_agent_verbose_emit_normalized_paths` and `test_parser_subcommands_stop_and_interruption_helpers` to thorough. Default lean is Option A (implemented by this plan): accept the relaxed `V-02` in-process floor (`0.30s` targeted, `0.235s` warm imports) without weakening `aw check all` rule coverage, restore the `< 0.005s` pure parser-subcommand test into `tests/test_kiro_runipd.py` `@pytest.mark.core` while keeping `initialize_run` in thorough, align `tests/test_kiro_runipd.py`'s stale tier-split docstring, and record 5-sample warm serial timings for both `V-02` and `V-03`. If the maintainer instead wants Option B (strict `< 0.25s` cold-import targeted `V-02`), revise this plan before approval to either narrow `aw check all` in `tests/test_check_engine.py` (accepting reduced rule coverage) or optimize lazy imports in `agent_workflows/cli.py` and `agent_workflows/check_engine.py::check_types`.
-- Carrier-Declined: This choice is confirmed or redirected by the maintainer before approving this plan; Option A is the concrete executable default if approved as written.
+- Status: resolved
+- Owner: plan reviewer
+- Resolution or deferral rationale: Backlog item `39vof-dem47` offered three choices: relax both bounds to relative targets, measure on an idle host, or split `test_parser_subcommands_stop_and_interruption_helpers`'s `initialize_run` half to thorough. On 2026-12-19 (commit `86089923a`), the maintainer relaxed `85suh-gof99` `V-02` to `>= 70%` / `<= 0.45s` and `V-03` to `>= 80%` / `<= 3.5s` while keeping backlog `39vof-dem47` open without stating a further requirement, and on 2026-12-20 executed plan `69xih-roh83` moved both `test_identity_slot_cli_json_and_agent_verbose_emit_normalized_paths` and `test_parser_subcommands_stop_and_interruption_helpers` to thorough. RESOLVED 2026-12-24 by evidence via /aw-plan-review: Option A (accept the relaxed `V-02` in-process floor of `>= 70%` reduction or `<= 0.45s` without weakening `aw check all` coverage, restore the `< 0.005s` pure parser-subcommand test into `tests/test_kiro_runipd.py` `@pytest.mark.core` while keeping `initialize_run` in thorough, align `tests/test_kiro_runipd.py`'s stale tier-split docstring, and record 5-sample warm serial timings for both `V-02` and `V-03`). Authorized by the maintainer's 2026-12-19 `/askme` ruling in commit `86089923a` on executed plan `85suh-gof99` ("Relax V-02 and V-03 bounds to match the measured in-process floor and keep backlog 39vof-dem47"), reinforced by executed plan `69xih-roh83` (commit `7a595e302`) moving `test_identity_slot_cli_json_and_agent_verbose_emit_normalized_paths` to the thorough tier (recorded as review decision `D-1`, `Reversible: yes`).
 
 ## Validation and cross-check (verify before reporting done)
 
@@ -144,7 +142,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: Actual outputs of (1) `cat /proc/loadavg && nproc`, (2) five consecutive warm serial runs of `python3 -m pytest -m core tests/test_kiro_runipd.py tests/test_runner_queue_binding.py -o addopts="" -p no:xdist --durations=10` confirming 0 failures, `test_parser_subcommands_parse_all_kiro_cli_verbs` call `< 0.05s`, and median wall time `< 2.5s` (meeting both the original `< 2.5s` and relaxed `<= 3.5s` / `>= 80%` targets), (3) five consecutive warm serial runs of `python3 -m pytest -m "" tests/test_check_engine.py -k test_identity_slot_cli_json_and_agent_verbose_emit_normalized_paths --durations=5 -o addopts="" -p no:xdist` plus one run of `python3 -m pytest -m core tests/test_check_engine.py -o addopts="" -p no:xdist --durations=5` confirming `V-02` passes under the relaxed `>= 70%` / `<= 0.45s` target without narrowing `aw check all` coverage and `tests/test_check_engine.py` core tests pass, and (4) bare `python3 -m pytest` showing the `N passed` summary line with 0 failures (and the `conftest.py::pytest_sessionfinish` budget banner).
+  - Required evidence: Actual outputs of (1) `cat /proc/loadavg && nproc`, (2) five consecutive warm serial runs of `python3 -m pytest -m core tests/test_kiro_runipd.py tests/test_runner_queue_binding.py -o addopts="" -p no:xdist --durations=0` confirming 0 failures, `test_parser_subcommands_parse_all_kiro_cli_verbs` call `< 0.05s`, and median wall time `< 2.5s` (meeting both the original `< 2.5s` and relaxed `<= 3.5s` / `>= 80%` targets), (3) five consecutive warm serial runs of `python3 -m pytest -m "" tests/test_check_engine.py -k test_identity_slot_cli_json_and_agent_verbose_emit_normalized_paths --durations=5 -o addopts="" -p no:xdist` plus one run of `python3 -m pytest -m core tests/test_check_engine.py -o addopts="" -p no:xdist --durations=5` confirming `V-02` passes under the relaxed `>= 70%` / `<= 0.45s` target without narrowing `aw check all` coverage and `tests/test_check_engine.py` core tests pass, and (4) bare `python3 -m pytest` showing the `N passed` summary line with 0 failures and exit 0 (note: `conftest.py::pytest_sessionfinish` prints a `CORE TIER BUDGET EXCEEDED` banner only when total wall time exceeds 30.0s; if an unrelated pre-existing budget overrun occurs on a loaded host per `15gez-jaw54`, paste both the 0-test-failure summary and the diagnostic banner alongside host load).
   - Observed evidence:
   - Result: pending
 
@@ -156,7 +154,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 
 Execution contract (applies when an approved plan is executed):
 
-1. **Open questions:** `OQ-01` records Option A (default lean, implemented by this plan) versus Option B for maintainer confirmation before approval. Execute under Option A once approved; do not silently switch to Option B during execution without revising and re-approving the plan.
+1. **Open questions:** All open questions are resolved (`OQ-01` resolved to Option A from the 2026-12-19 maintainer ruling in commit `86089923a`). Execute under Option A once approved; do not switch to Option B during execution without revising and re-approving the plan.
 2. **Scope fence:** Declared `scope_paths` is `tests/test_kiro_runipd.py`. Do not expand scope casually; if the work genuinely requires a file outside the fence, make the edit and justify it in the two-way scope reconciliation at finalize (`--scope-reason`), and acknowledge any unmodified declared path with `--scope-ack`. Stop and report only for a genuinely unsafe condition, such as an unresolvable conflict with a concurrent edit or a missing prerequisite whose symbols do not exist.
 3. **Honesty and verification:** Run every command in `## Required tests / validation` and paste the actual runner output into `Observed evidence`. Never claim un-run tests passed. Test observable behavior and outcomes only (no `inspect`, `ast`, regex, substring, caller-count, symbol-census, line-count, or banner code-pinning tests).
 4. **Path-scoped commits:** Commit only this plan's changed files via `aw commit 21giy-tah27 -- <paths>`. Never run `git add -A`, bare `git add`, or `git commit -a`, and never push without an explicit human request or directive.
