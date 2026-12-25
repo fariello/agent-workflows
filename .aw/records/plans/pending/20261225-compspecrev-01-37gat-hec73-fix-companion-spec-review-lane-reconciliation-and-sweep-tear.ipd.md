@@ -1,6 +1,6 @@
 ---
 id: 37gat-hec73
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/37gat-hec73.jsonl; use `aw show 37gat-hec73`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix companion spec review lane reconciliation and sweep teardown
@@ -11,10 +11,10 @@ status: to-review
 
 Fix two defects in the isolated review-sweep pipeline for repositories configured with `records_backend: companion` (`public-target-private-companion`, where durable records live in an external companion repository rather than the target repository):
 
-1. Resolve relocated specifications and their metadata logs inside the staged lane worktree by 6-character artifact identifier (`id6`) during `agent_workflows/runner_shared.py::reconcile_disposition`. Successful companion spec reviews then return `reviewed` instead of reading the untouched pre-move companion file and failing with `spec-review-refused`.
-2. Preserve review-sweep lane worktrees in `agent_workflows/lane_containment.py::inventory_lane` and `agent_workflows/lane_containment.py::teardown_review_sweep_lane` when any participating item recorded `preserved_retention_reasons`, or when gitignored `<lane>/.aw/records/` holds unintegrated companion-staged modifications or deletions.
+1. Resolve relocated specifications and their metadata logs inside the staged lane worktree by artifact identifier (`id6`, covering both 6-character and hyphenated 10-character IDs) during `agent_workflows/runner_shared.py::reconcile_disposition`. Successful companion spec reviews then return `reviewed` instead of reading the untouched pre-move companion file and failing with `spec-review-refused`.
+2. Preserve review-sweep lane worktrees in `agent_workflows/lane_containment.py::inventory_lane` and `agent_workflows/lane_containment.py::teardown_review_sweep_lane` when any participating item preserved the sweep lane itself (`preserved_retention_reasons` targeting that sweep lane rather than a separate parked branch), or when gitignored `<lane>/.aw/records/` holds unintegrated companion-staged modifications, symlinks, corrupt baseline data, or deletions.
 
-This plan graduates backlog item `31buw-sig98` (`.aw/records/backlog/open/20261223-compspecrev-01-31buw-sig98-companion-spec-review-lane-reconcile-and-teardown.backlog.md`) and inherits its `Blocks-Release: next` release gate.
+This plan graduates backlog item `31buw-sig98` (`.aw/records/backlog/graduated/20261223-compspecrev-01-31buw-sig98-companion-spec-review-lane-reconcile-and-teardown.backlog.md`) and inherits its `Blocks-Release: next` release gate.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -22,28 +22,28 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Companion spec lane reconciliation
 
-- [ ] E-01 Update `agent_workflows/runner_shared.py::reconcile_disposition` (and add `_resolve_staged_companion_spec_path`) so spec review reconciliation resolves relocated specs by `id6` inside `<lane>/.aw/records/` when `source` is a companion-staged lane.
+- [ ] E-01 Update `agent_workflows/runner_shared.py::reconcile_disposition` and add `_resolve_staged_companion_spec_path` (proposed) so spec review reconciliation resolves relocated specs by `id6` inside `<lane>/.aw/records/` when `source` is a companion-staged lane.
   - Depends on: none
-  - Expected outcome: When `agent_workflows/lane_containment.py::companion_staged_records_root` returns `<lane>/.aw/records` for `source`, `reconcile_disposition` locates the spec by `id6` inside `<lane>/.aw/records/` via staged `meta/<id6>.jsonl` and a non-symlink scan of `<lane>/.aw/records/specs/`, then reads its status through `agent_workflows/runner_shared.py::_read_state_for_path`. It returns `("reviewed", None)` when the spec moved to `specs/reviewed/` with a conforming gate review under `<lane>/.aw/records/reviews/`, and fails closed (`status = None`, `fail-gate`) instead of reading the external companion file if the staged spec was deleted without relocation or matches multiple files.
+  - Expected outcome: When `agent_workflows/lane_containment.py::companion_staged_records_root` returns `<lane>/.aw/records` for `source`, `reconcile_disposition` locates the spec by `id6` inside `<lane>/.aw/records/` via staged `meta/<id6>.jsonl` (using a staged context derived from `agent_workflows/runner_shared.py::_meta_context_for_repo`, checking `st.type == "spec"`, and resolving `st.path` via `agent_workflows/runner_shared.py::_resolve_meta_abs_path`) and a non-symlink scan of `<lane>/.aw/records/specs/`, then reads its status through `agent_workflows/runner_shared.py::_read_state_for_path`. It returns `("reviewed", None)` when the spec moved to `specs/reviewed/` with a conforming gate review under `<lane>/.aw/records/reviews/`, and fails closed (`status = None`, `fail-gate`) without falling back to the external companion file if the staged spec was deleted without relocation or matches multiple files.
   - Execution state: pending
 
 ### Task group 2: Companion-staged inventory and review-sweep lane teardown preservation
 
-- [ ] E-02 Update `agent_workflows/lane_containment.py::inventory_lane` to classify unintegrated companion-staged modifications, additions, symlinks, and missing baseline entries under `<lane>/.aw/records/` as `unknown_untracked` even when `.aw/records/` is gitignored.
+- [ ] E-02 Update `agent_workflows/lane_containment.py::inventory_lane` to classify unintegrated companion-staged modifications, additions, symlinks, corrupt or invalid baseline entries, and missing baseline entries under `<lane>/.aw/records/` as `unknown_untracked` even when `.aw/records/` is gitignored.
   - Depends on: none
-  - Expected outcome: In a companion-staged lane whose `.aw/.gitignore` ignores `/records/`, `inventory_lane` places any unaccounted entry under `.aw/records/` (modified staged files, newly created files such as `specs/reviewed/...` or `reviews/*.review.md`, symlinks, and baseline entries in `.aw/state/companion-staged-baseline.json` missing from `<lane>/.aw/records/`) in `unknown_untracked`, sets `classified = False`, and emits `RETENTION_UNKNOWN_UNTRACKED`. Untouched or routed baseline-matching files stay in `discardable` so clean lanes still tear down.
+  - Expected outcome: In a companion-staged or external-records lane whose `.aw/.gitignore` ignores `/records/`, `inventory_lane` places any unaccounted entry under `.aw/records/` (modified staged files, newly created files such as `specs/reviewed/...` or `reviews/*.review.md`, symlinks including a symlinked `.aw/records` directory itself, invalid or missing entries in `.aw/state/companion-staged-baseline.json`, and an unparseable baseline manifest) in `unknown_untracked`, sets `classified = False`, and emits `RETENTION_UNKNOWN_UNTRACKED`. Untouched or routed baseline-matching files stay in `discardable` so clean lanes still tear down.
   - Execution state: pending
 
-- [ ] E-03 Update `agent_workflows/lane_containment.py::LaneInventory` and `agent_workflows/lane_containment.py::teardown_review_sweep_lane` to refuse sweep-lane teardown when any participating item recorded `preserved_retention_reasons` and to pass `repo=repo` into `inventory_lane`.
+- [ ] E-03 Update `agent_workflows/lane_containment.py::LaneInventory` and `agent_workflows/lane_containment.py::teardown_review_sweep_lane` to refuse sweep-lane teardown when any participating item preserved that sweep lane with `preserved_retention_reasons` (excluding items parked off onto a separate `aw/parked/...` branch) and to pass `repo=repo` into `inventory_lane`.
   - Depends on: E-02
-  - Expected outcome: `LaneInventory` carries optional trailing fields `item_retention_reasons: tuple[str, ...] = ()` and `item_retention_detail: str | None = None`. `teardown_review_sweep_lane` collects non-empty `preserved_retention_reasons` from participating items (items with a recorded attempt in `handle` or whose `preserved_*` handle fields target `handle`), attaches them to the returned `LaneInventory`, and returns `LaneTeardownDecision(torn_down=False, inventory=resolved)` with those codes in `reason_codes` without calling `remove(repo, handle)`. Clean sweeps whose participating items integrated and cleared `preserved_retention_reasons` continue to tear down.
+  - Expected outcome: `LaneInventory` carries optional trailing fields `item_retention_reasons: tuple[str, ...] = ()` and `item_retention_detail: str | None = None`. `teardown_review_sweep_lane` collects non-empty `preserved_retention_reasons` in a pre-pass across participating items that preserved `handle` itself (excluding items with `review_parked_off_sweep_lane` or with `preserved_branch`/`preserved_lane_id` targeting another branch or lane), attaches them to every returned `LaneInventory` (including early-return refusals and `resolved`), and returns `LaneTeardownDecision(torn_down=False, inventory=...)` with those codes in `reason_codes` without calling `remove(repo, handle)`. Clean sweeps whose participating items integrated or cleanly parked commits off the sweep lane continue to tear down.
   - Execution state: pending
 
 ### Task group 3: Regression verification
 
-- [ ] E-04 Add behavioral regression tests in `tests/test_companion_spec_review_reconcile_and_teardown.py` covering relocated companion spec reconciliation, clean companion integration and teardown, fail-closed negative cases, and sweep-lane teardown refusal for both `preserved_retention_reasons` and unintegrated gitignored `.aw/records/` edits.
+- [ ] E-04 Add behavioral regression tests in `tests/test_companion_spec_review_reconcile_and_teardown.py` (proposed) covering relocated companion spec reconciliation, clean companion integration and teardown, fail-closed negative cases (stale status, deleted staged spec, duplicate-`id6` ambiguity, symlinked `.aw/records`, corrupt baseline), and sweep-lane teardown refusal versus clean parked-off teardown.
   - Depends on: E-01, E-03
-  - Expected outcome: `tests/test_companion_spec_review_reconcile_and_teardown.py` passes under `python3 -m pytest` and verifies every acceptance criterion of backlog item `31buw-sig98` using real git repositories configured with `records_backend: companion` and `/records/` in `.aw/.gitignore`.
+  - Expected outcome: `tests/test_companion_spec_review_reconcile_and_teardown.py` passes under `python3 -m pytest` and verifies every acceptance criterion of backlog item `31buw-sig98` (plus parked-off sweep teardown and symlink/corrupt-baseline fail-closed behavior) using real git repositories configured with `records_backend: companion` and `/records/` in `.aw/.gitignore`.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
@@ -67,50 +67,54 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ```mermaid
 flowchart TD
-    Start[Spec review turn exits 0 in companion lane] --> Reconcile[reconcile_disposition checks companion_staged_records_root]
-    Reconcile --> Lookup[_resolve_staged_companion_spec_path searches lane .aw/records/ by id6]
-    Lookup --> Found{Unique regular non-symlink spec found in lane?}
-    Found -->|Yes| ReadState[Read lane status via _read_state_for_path and gate review in lane]
-    Found -->|No| Blocked{Ambiguous or removed from companion baseline?}
-    Blocked -->|Yes| FailClosed[Fail closed: status is None -> fail-gate]
-    Blocked -->|No| Fallback[Resolve via queue_artifact_path and resolve_companion_lane_path]
-    ReadState --> Gate{Status reviewed and gate review present?}
-    Gate -->|Yes| Route[route_companion_lane_records lands edits and updates baseline]
-    Gate -->|No| FailPreserve[record_lane_preserved sets preserved_retention_reasons]
+    Start["Spec review turn exits 0 in companion lane"] --> Reconcile["reconcile_disposition checks companion_staged_records_root"]
+    Reconcile --> Lookup["_resolve_staged_companion_spec_path searches lane .aw/records/ by id6"]
+    Lookup --> Found{"Unique regular non-symlink spec found in lane?"}
+    Found -->|Yes| ReadState["Read lane status via _read_state_for_path and gate review in lane"]
+    Found -->|No| Blocked{"Ambiguous match or removed from companion baseline?"}
+    Blocked -->|Yes| FailClosed["Fail closed: status is None (fail-gate)"]
+    Blocked -->|No| Fallback["Resolve via queue_artifact_path and resolve_companion_lane_path"]
+    ReadState --> Gate{"Status reviewed and gate review present?"}
+    Gate -->|Yes| Route["route_companion_lane_records lands edits and updates baseline"]
+    Gate -->|No| FailPreserve["record_lane_preserved sets preserved_retention_reasons on sweep lane"]
     FailClosed --> FailPreserve
-    Route --> SweepTeardown[retire_review_sweep_lane calls teardown_review_sweep_lane]
+    Route --> SweepTeardown["retire_review_sweep_lane calls teardown_review_sweep_lane"]
     FailPreserve --> SweepTeardown
-    SweepTeardown --> InvCheck[inventory_lane checks git status and companion baseline]
-    InvCheck --> ItemCheck{Unintegrated .aw/records/ edits or item preserved_retention_reasons?}
-    ItemCheck -->|Yes| Preserve[Return torn_down=False and emit review-sweep-lane-preserved]
-    ItemCheck -->|No| Retire[Remove worktree and emit review-sweep-lane-retired]
+    SweepTeardown --> InvCheck["inventory_lane checks git status and companion baseline"]
+    InvCheck --> ItemCheck{"Unintegrated .aw/records/ edits or item preserves this sweep lane?"}
+    ItemCheck -->|Yes| Preserve["Return torn_down=False and emit review-sweep-lane-preserved"]
+    ItemCheck -->|No| Retire["Remove worktree and emit review-sweep-lane-retired"]
 ```
 
 ### 1. Lane-local companion spec resolution in `agent_workflows/runner_shared.py` (`E-01`)
 
-Add a helper `_resolve_staged_companion_spec_path(source: Path, id6: str) -> tuple[Path | None, bool]` returning `(resolved_path, ambiguous)` and call it in the `atype == "spec"` branch of `agent_workflows/runner_shared.py::reconcile_disposition`:
+Add a helper `_resolve_staged_companion_spec_path(source: Path, id6: str) -> tuple[Path | None, bool]` (proposed) returning `(resolved_path, ambiguous)` and call it in the `atype == "spec"` branch of `agent_workflows/runner_shared.py::reconcile_disposition`:
 
 1. Check `staged_root = _lc.companion_staged_records_root(source)`.
 2. When `staged_root is not None` and `id6` is non-empty:
-   - Resolve `staged_res = staged_root.resolve()` and `specs_dir = staged_res / "specs"`.
-   - **Metadata-first lookup**: If `(staged_res / "meta" / f"{id6}.jsonl").is_file()` and not a symlink, build a synthetic staged context with `logical_roots["records"] = str(staged_res)` (matching `_read_state_for_path`) and call `artifact_meta.read(id6, project_context=staged_ctx)` inside `with artifact_meta.ephemeral_if_uninitialized(), artifact_meta.force_in_memory_cache():`. If `st.path` resolves to a regular non-symlink file strictly inside `specs_dir.resolve()` with no symlink components (verified via `lane_containment._assert_no_symlink_components`), select that path.
-   - **Filesystem scan fallback inside `staged_root / "specs"`**: If metadata lookup did not find a regular file under `specs_dir` (for example, legacy specs without a JSONL log or stale log paths), walk `specs_dir` using `os.walk(specs_dir, followlinks=False)`, pruning symlinks and escaping directories, skipping `README.md`, and inspecting regular non-symlink `*.spec.md` files strictly inside `specs_dir.resolve()`. Match a file when its `id6` equals `id6` (case-insensitive) via `artifact_meta.read_mirror_id6`, `selectors.declared_id6`, or `artifact_naming.identity_parts(fname)[3]` (only when neither front matter nor legacy `- Id:` declares a different `id6`). Select the file if exactly one match exists; if multiple files claim the same `id6`, fail closed (`spec_path = None`, `status = None`) rather than picking arbitrarily.
-   - **No fallback to untouched companion file after lane deletion**: If no staged spec file exists under `specs_dir`, check whether `resolve_companion_lane_path(source, queue_artifact_path(source, item), repo=repo, overwrite=False)` returns a path that does not exist (`staged_spec is not None and not staged_spec.is_file()`). In that case, the spec was staged in `.aw/state/companion-staged-baseline.json` and removed in the lane, so keep `status = None` and do not read the external companion file. If `staged_spec` exists (for example, a spec that had never been staged yet), read `staged_spec`.
+   - Resolve `source_res = source.resolve()`, `staged_res = staged_root.resolve()`, and `specs_dir = staged_res / "specs"`.
+   - **Metadata-first lookup**: If `(staged_res / "meta" / f"{id6}.jsonl").is_file()` and not a symlink, derive a synthetic staged context from `agent_workflows/runner_shared.py::_meta_context_for_repo(source, _meta, _proj_ctx)` overriding `logical_roots["records"] = str(staged_res)` (matching `_read_state_for_path` so `logical_roots["state"]`, `physical_classes`, `repo_root`, and `target_repo` stay intact) and call `artifact_meta.read(id6, project_context=staged_ctx)` inside `with artifact_meta.ephemeral_if_uninitialized(), artifact_meta.force_in_memory_cache():`. When `st.type == "spec"` and `st.path` resolves through `agent_workflows/runner_shared.py::_resolve_meta_abs_path(st.path, staged_res, scan_repo_res, _meta)` to a regular non-symlink file strictly inside `specs_dir.resolve()` with no symlink components from `source_res` (verified via `agent_workflows/lane_containment.py::_assert_no_symlink_components`), select that path.
+   - **Filesystem scan fallback inside `staged_root / "specs"`**: If metadata lookup did not find a regular file under `specs_dir` (for example, legacy specs without a JSONL log or stale log paths), walk `specs_dir` using `os.walk(specs_dir, followlinks=False)`, pruning symlinks and escaping directories, skipping `README.md`, and inspecting regular non-symlink `*.spec.md` files strictly inside `specs_dir.resolve()` with no symlink components from `source_res`. Match a file when its `id6` equals `id6` (case-insensitive) via `artifact_meta.read_mirror_id6`, `selectors.declared_id6`, or `artifact_naming.identity_parts(fname)[3]` (only when neither front matter nor legacy `- Id:` declares a different `id6`). Select the file if exactly one match exists; if multiple files claim the same `id6`, return `(None, True)`.
+   - **Immediate fail-closed on ambiguity**: When `ambiguous` is `True`, skip the fallback path completely and keep `spec_path = None` and `status = None` (`fail-gate`) rather than picking arbitrarily or reading the external companion file.
+   - **No fallback to untouched companion file after lane deletion**: When `ambiguous` is `False` and no staged spec file exists under `specs_dir`, resolve `staged_spec = resolve_companion_lane_path(source, queue_artifact_path(source, item), repo=repo, overwrite=False)`. If `staged_spec is not None and not staged_spec.is_file()`, the spec was recorded in `.aw/state/companion-staged-baseline.json` and removed in the lane, so keep `status = None` and do not read the external companion file. If `staged_spec` exists as a regular file (for example, a spec that had never been staged yet), read `staged_spec`.
 3. When a lane-local `spec_path` is selected, call `agent_workflows/runner_shared.py::_read_state_for_path(source, spec_path, record_type="spec", id6=id6 or None)` and `agent_workflows/runner_shared.py::_non_plan_status_from_state(spec_state)`. Because `spec_path` is inside `staged_root`, `_read_state_for_path` automatically reads `<lane>/.aw/records/meta/<id6>.jsonl` using `force_in_memory_cache()`.
 4. Keep `_review_attestation_missing_in_tree(repo, source, id6, "spec")` and the non-companion code path unchanged.
 
 ### 2. Companion-staged inventory classification in `agent_workflows/lane_containment.py::inventory_lane` (`E-02`)
 
-1. Determine whether `lane` holds companion-staged records:
-   - `has_companion_baseline = (lane / COMPANION_STAGED_BASELINE_REL).is_file() and not (lane / COMPANION_STAGED_BASELINE_REL).is_symlink()`.
-   - Also treat `lane` as companion-staged when `companion_staged_records_root(lane)` is non-`None`, OR when `(lane / ".aw" / "records").is_dir()` (non-symlink) and `project_context.resolve_project_context(target_repo=str(repo or lane))` satisfies `is_external_records_backend(ctx)` with canonical `records` root distinct from `(lane / ".aw" / "records").resolve()`.
+1. Determine whether `lane` holds companion-staged or external-backend records:
+   - `baseline_path = lane / COMPANION_STAGED_BASELINE_REL`; `has_companion_baseline = baseline_path.is_file() and not baseline_path.is_symlink()`.
+   - `wt_records = lane / ".aw" / "records"`.
+   - Treat `lane` as `has_companion_staged` when `has_companion_baseline` is true, OR `companion_staged_records_root(lane)` is non-`None`, OR (`(wt_records.exists() or wt_records.is_symlink())` and `project_context.resolve_project_context(target_repo=str(repo or lane))` satisfies `is_external_records_backend(ctx)` with canonical `records` root distinct from `wt_records.resolve()` when `wt_records` is not a symlink, or unconditionally when `wt_records.is_symlink()`).
    - Do not treat normal `records_backend: repository` lanes as companion-staged so existing gitignored paths (such as `.aw/records/runs/` or `.aw/records/comms/untracked/`) keep their current behavior.
 2. In the `parse_porcelain_entries(out)` loop of `inventory_lane`:
    - Keep the existing earlier branches intact so digest-verified baseline files (`_is_within(path, accounted)`), `.aw/state/locks/meta-*.lock`, and `.aw/records/history.jsonl` continue to classify as `discardable`.
-   - In the `unknown_untracked` branch (alongside `local_inputs_manifest_keys` and `SET_BASELINES_REL_PREFIX`), include `has_companion_staged and (norm_path.rstrip("/") == ".aw/records" or norm_path.startswith(".aw/records/"))`. Any modified, newly created, or symlinked file under `.aw/records/` not in `accounted` therefore lands in `unknown_untracked` even when git reports `PORCELAIN_IGNORED` (`!!`).
-3. After the porcelain loop, when `has_companion_baseline` is true, iterate over `read_companion_staged_baseline(lane)`:
-   - For each valid relative path `norm_rel` in the baseline, verify that `(lane / ".aw" / "records" / norm_rel)` exists as a regular non-symlink file strictly inside `(lane / ".aw" / "records").resolve()` with no symlink components.
-   - If it is missing or a symlink (meaning the lane deleted or moved a staged companion record that `route_companion_lane_records` has not yet routed and popped from the baseline), append `f".aw/records/{norm_rel}"` to `unknown_untracked`.
+   - In the `unknown_untracked` branch (alongside `local_inputs_manifest_keys` and `SET_BASELINES_REL_PREFIX`), include `has_companion_staged and (norm_path.rstrip("/") == ".aw/records" or norm_path.startswith(".aw/records/"))`. Any modified, newly created, or symlinked file under `.aw/records/` (or a symlinked `.aw/records` directory itself) not in `accounted` therefore lands in `unknown_untracked` even when git reports `PORCELAIN_IGNORED` (`!!`).
+3. After the porcelain loop:
+   - If `has_companion_staged` and `wt_records.is_symlink()`, append `".aw/records"` to `unknown_untracked` even if git omitted a porcelain entry for it.
+   - When `has_companion_baseline` is true (or `baseline_path.is_symlink()`), parse `.aw/state/companion-staged-baseline.json` strictly:
+     - If `baseline_path` is a symlink, unreadable, or malformed JSON (not a JSON object with a valid `entries` dict of non-empty string keys and values), append `COMPANION_STAGED_BASELINE_REL` to `unknown_untracked` so a corrupt or tampered baseline fails closed.
+     - For each key `rel_posix` in the baseline, reject empty, absolute, or `..`-traversing keys by appending `f".aw/records/{rel_posix}"` (or `COMPANION_STAGED_BASELINE_REL`) to `unknown_untracked`. For each valid relative path `norm_rel`, verify that `(lane / ".aw" / "records" / norm_rel)` exists as a regular non-symlink file strictly inside `wt_records.resolve()` with no symlink components from `lane.resolve()`. If it is missing or a symlink (meaning the lane deleted or moved a staged companion record that `route_companion_lane_records` has not yet routed and popped from the baseline), append `f".aw/records/{norm_rel}"` to `unknown_untracked`.
 4. Leave `inventory_lane` independent of `item["preserved_retention_reasons"]` so per-item execute teardown callers that clear `preserved_*` state after `teardown_lane_if_classified` succeeds remain unaffected.
 
 ### 3. Participating-item preservation check in `agent_workflows/lane_containment.py::teardown_review_sweep_lane` (`E-03`)
@@ -119,17 +123,20 @@ Add a helper `_resolve_staged_companion_spec_path(source: Path, id6: str) -> tup
    - `item_retention_reasons: tuple[str, ...] = ()`
    - `item_retention_detail: str | None = None`
    Update `LaneInventory.classified` to also require `not self.item_retention_reasons`. Update `LaneInventory.reason_codes` to append deduplicated non-empty codes from `self.item_retention_reasons` (skipping codes already present). Update `LaneInventory.reason` to append a clear clause citing `self.item_retention_detail` (or the reason codes) when `self.item_retention_reasons` is non-empty. Include `"item_retention_reasons"` and `"item_retention_detail"` in `LaneInventory.as_dict()`.
-2. Add a small helper `_item_preserves_handle(item: Mapping[str, Any], handle: Any) -> bool` checking whether any of `item.get("preserved_lane_id")`, `item.get("preserved_branch")`, or `item.get("preserved_worktree")` matches `handle` (`lane_id`, `branch`, or resolved `path`).
+2. Add two small helpers in `agent_workflows/lane_containment.py`:
+   - `_item_parked_off_sweep_lane(item: Mapping[str, Any], handle: Any) -> bool` (proposed): returns `True` when `item.get("review_parked_off_sweep_lane")` is non-empty, OR `item.get("preserved_branch")` is a non-empty string different from `handle.branch` (such as `aw/parked/<run_id>/<id6>`), OR `item.get("preserved_lane_id")` is a non-empty string different from `handle.lane_id` (such as `parked-<id6>`). These items moved their preservation onto a separate parked branch and reset the shared sweep lane, so their `preserved_retention_reasons` belong to the parked branch rather than `handle` (any leftover unintegrated companion edits on disk under `<lane>/.aw/records/` are independently caught by `inventory_lane` in `E-02`).
+   - `_item_preserves_handle(item: Mapping[str, Any], handle: Any) -> bool` (proposed): returns `False` when `_item_parked_off_sweep_lane(item, handle)` is `True`; otherwise returns `True` when any of `item.get("preserved_lane_id")`, `item.get("preserved_branch")`, or `item.get("preserved_worktree")` matches `handle` (`lane_id`, `branch`, or resolved `path`).
 3. In `teardown_review_sweep_lane`:
    - Pass `repo=repo` to every `inventory_lane(...)` call inside `teardown_review_sweep_lane`.
-   - For each `item` in `items`:
+   - Run a **pre-pass** over `items` BEFORE the per-item probe loop so early returns never drop item-level retention reasons:
      - Extract non-empty stripped reason strings from `item.get("preserved_retention_reasons") or ()`.
-     - Treat the item as participating when `item_recorded_attempt_in_lane(item, handle)` is true OR (`item_reasons` is non-empty and `_item_preserves_handle(item, handle)` is true). Keep the existing zero-attempt empty-submission exemption for items that neither recorded an attempt in `handle` nor preserve `handle`.
-     - For every participating item with non-empty `item_reasons`, record its codes into `preserved_item_codes` (order-preserving deduplication) and append `f"{item.get('id6') or '<unknown>'} ({', '.join(item_reasons)})"` to `preserved_item_entries`.
-   - When returning any `LaneTeardownDecision(torn_down=False, ...)` or building `resolved`, attach `item_retention_reasons=tuple(preserved_item_codes)` and `item_retention_detail` (naming the preserved participating item(s) and their codes) whenever `preserved_item_codes` is non-empty.
+     - Treat `item` as preserving this sweep lane when `item_reasons` is non-empty, `not _item_parked_off_sweep_lane(item, handle)`, AND (`item_recorded_attempt_in_lane(item, handle)` OR `_item_preserves_handle(item, handle)`).
+     - Record matching codes into `preserved_item_codes` (order-preserving deduplication) and append `f"{item.get('id6') or '<unknown>'} ({', '.join(item_reasons)})"` to `preserved_item_entries`.
+   - Define a helper closure `_attach_item_retention(inv: LaneInventory) -> LaneInventory` that returns `inv._replace(item_retention_reasons=tuple(preserved_item_codes), item_retention_detail=...)` whenever `preserved_item_codes` is non-empty.
+   - In the per-item probe loop, keep the existing zero-attempt empty-submission exemption for items that neither recorded an attempt in `handle` nor preserve `handle` (via `_item_preserves_handle(item, handle)` with non-empty `item_reasons`). Apply `_attach_item_retention(...)` to every returned `LaneInventory` (both early-return refusals inside the loop and `resolved`).
    - Because `resolved.classified` is `False` whenever `item_retention_reasons` is non-empty or `unknown_untracked` is non-empty, `teardown_review_sweep_lane` refuses teardown without calling `remove(repo, handle)` and surfaces all active retention codes through `decision.reason_codes` and `decision.reason`.
 
-### 4. Behavioral regression tests in `tests/test_companion_spec_review_reconcile_and_teardown.py` (`E-04`)
+### 4. Behavioral regression tests in `tests/test_companion_spec_review_reconcile_and_teardown.py` (proposed) (`E-04`)
 
 Add an isolated pytest test module covering:
 
@@ -141,11 +148,14 @@ Add an isolated pytest test module covering:
 2. **Companion spec reconciliation fail-closed negative cases**:
    - Staged spec left in `to-review` inside `<lane>/.aw/records/` returns `("fail-gate", None)` with `SPEC_REVIEW_REFUSAL_CODE`.
    - Staged spec deleted from `<lane>/.aw/records/specs/` without relocation fails closed (`("fail-gate", None)` with `spec status still None`) and does not read the untouched external companion spec.
-3. **Review-sweep teardown refusal on participating item `preserved_retention_reasons`**:
-   - A participating review item marked `worktree-preserved` with `preserved_retention_reasons = ["review-turn-failed"]` blocks `teardown_review_sweep_lane` (`torn_down=False`, `"review-turn-failed"` in `decision.reason_codes`) and keeps the worktree on disk even when the lane has zero dirty or unintegrated files.
+   - Duplicate staged specs claiming the same `id6` under `<lane>/.aw/records/specs/` (without a valid single metadata target) fail closed (`("fail-gate", None)`, `spec status still None`) rather than picking arbitrarily or reading the external companion spec.
+3. **Review-sweep teardown refusal versus parked-off cleanup**:
+   - A participating review item marked `worktree-preserved` on `handle` itself with `preserved_retention_reasons = ["review-turn-failed"]` blocks `teardown_review_sweep_lane` (`torn_down=False`, `"review-turn-failed"` in `decision.reason_codes`) and keeps the worktree on disk even when the lane has zero dirty or unintegrated files.
    - `runner_shared.retire_review_sweep_lane` records `retired = False`, writes `preserved_worktree`, and emits `review-sweep-lane-preserved` with `"review-turn-failed"` in `reason_codes`.
-4. **Companion baseline deletion detection under gitignored `/records/`**:
+   - A participating review item whose commits were parked off onto `aw/parked/<run_id>/<id6>` (`review_parked_off_sweep_lane` or `preserved_branch != handle.branch`, `preserved_lane_id = "parked-<id6>"`) with a clean reset sweep lane does NOT block `teardown_review_sweep_lane` (`torn_down=True`), while the same parked item WITH unintegrated edits remaining in `<lane>/.aw/records/` still refuses teardown with `RETENTION_UNKNOWN_UNTRACKED`.
+4. **Companion baseline deletion, symlink, and corrupt-baseline detection under gitignored `/records/`**:
    - Deleting a staged companion file from `<lane>/.aw/records/` without writing any replacement file causes `inventory_lane` to report the missing baseline path in `unknown_untracked` (`classified=False`, `RETENTION_UNKNOWN_UNTRACKED`) and blocks `teardown_review_sweep_lane`.
+   - Replacing `<lane>/.aw/records` with a symlink in an external-records lane (even without a baseline manifest) or corrupting `.aw/state/companion-staged-baseline.json` fails closed (`classified=False`, `RETENTION_UNKNOWN_UNTRACKED`).
 
 ## Deferred / out of scope (with reason)
 
@@ -159,7 +169,7 @@ None.
 ## Required tests / validation
 
 1. Run the new targeted regression module and closely related existing suites:
-   - `python3 -m pytest -o addopts="" tests/test_companion_spec_review_reconcile_and_teardown.py tests/test_companion_review_attestation_kind.py tests/test_lane_submission_retention_narrowing.py tests/test_review_failure_reason.py tests/test_superseded_lane_teardown.py tests/test_companion_runner_integration.py`
+   - `python3 -m pytest -o addopts="" tests/test_companion_spec_review_reconcile_and_teardown.py tests/test_companion_review_attestation_kind.py tests/test_lane_submission_retention_narrowing.py tests/test_review_failure_reason.py tests/test_review_sweep_lane_refusal_isolation.py tests/test_superseded_lane_teardown.py tests/test_companion_runner_integration.py`
 2. Run the repository core test gate bare:
    - `python3 -m pytest`
 3. Verify no regressions in companion isolation tests (`tests/test_home_isolation.py`, `tests/test_companion_ipd_lifecycle.py`) if affected, and paste actual runner output for every test command executed.
@@ -177,17 +187,17 @@ No open questions.
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: `python3 -m pytest -o addopts="" tests/test_companion_spec_review_reconcile_and_teardown.py tests/test_companion_review_attestation_kind.py` passes, demonstrating through `runner_shared.reconcile_disposition` and `runner_shared.route_companion_lane_records` (created by E-01 and E-04) that a companion-staged spec moved to `<lane>/.aw/records/specs/reviewed/` with lane-local `meta/<id6>.jsonl` and gate `.review.md` returns `("reviewed", None)` and routes cleanly into `<companion>/records/`, while a deleted staged spec fails closed without falling back to the companion file.
+  - Required evidence: `python3 -m pytest -o addopts="" tests/test_companion_spec_review_reconcile_and_teardown.py tests/test_companion_review_attestation_kind.py` passes, demonstrating through `runner_shared.reconcile_disposition` and `runner_shared.route_companion_lane_records` (updated/created by E-01 and E-04) that a companion-staged spec moved to `<lane>/.aw/records/specs/reviewed/` with lane-local `meta/<id6>.jsonl` and gate `.review.md` returns `("reviewed", None)` and routes cleanly into `<companion>/records/`, while a deleted staged spec or duplicate-`id6` staged specs fail closed without falling back to the companion file.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: `python3 -m pytest -o addopts="" tests/test_companion_spec_review_reconcile_and_teardown.py tests/test_companion_runner_integration.py tests/test_home_isolation.py` passes, demonstrating through `lane_containment.inventory_lane` (updated in E-02 and exercised by E-04) that unintegrated modifications, additions, and baseline deletions under gitignored `<lane>/.aw/records/` classify as `unknown_untracked` (`classified=False`, `RETENTION_UNKNOWN_UNTRACKED`), while post-routing baseline-matching files classify as `discardable` (`classified=True`).
+  - Required evidence: `python3 -m pytest -o addopts="" tests/test_companion_spec_review_reconcile_and_teardown.py tests/test_companion_runner_integration.py tests/test_home_isolation.py` passes, demonstrating through `lane_containment.inventory_lane` (updated in E-02 and exercised by E-04) that unintegrated modifications, additions, symlinks (including a symlinked `.aw/records` directory), corrupt baseline files, and baseline deletions under gitignored `<lane>/.aw/records/` classify as `unknown_untracked` (`classified=False`, `RETENTION_UNKNOWN_UNTRACKED`), while post-routing baseline-matching files classify as `discardable` (`classified=True`).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: `python3 -m pytest -o addopts="" tests/test_companion_spec_review_reconcile_and_teardown.py tests/test_lane_submission_retention_narrowing.py tests/test_review_failure_reason.py tests/test_superseded_lane_teardown.py` passes, demonstrating through `lane_containment.teardown_review_sweep_lane` and `runner_shared.retire_review_sweep_lane` (updated in E-03 and exercised by E-04) that a review-sweep worktree is preserved with `review-turn-failed` in `reason_codes` and `review-sweep-lane-preserved` emitted when a participating item carries `preserved_retention_reasons`, while clean integrated sweeps and superseded per-item lanes tear down normally.
+  - Required evidence: `python3 -m pytest -o addopts="" tests/test_companion_spec_review_reconcile_and_teardown.py tests/test_lane_submission_retention_narrowing.py tests/test_review_failure_reason.py tests/test_review_sweep_lane_refusal_isolation.py tests/test_superseded_lane_teardown.py` passes, demonstrating through `lane_containment.teardown_review_sweep_lane` and `runner_shared.retire_review_sweep_lane` (updated in E-03 and exercised by E-04) that a review-sweep worktree is preserved with `review-turn-failed` in `reason_codes` and `review-sweep-lane-preserved` emitted when a participating item preserved the sweep lane itself, while clean integrated sweeps, cleanly parked-off reviews (`aw/parked/...`), and superseded per-item lanes tear down normally.
   - Observed evidence:
   - Result: pending
 
@@ -207,4 +217,4 @@ Execution contract (binding on any executor running this plan):
 2. **Scope fence**: Declared `Scope-Paths` are `agent_workflows/runner_shared.py`, `agent_workflows/lane_containment.py`, and `tests/test_companion_spec_review_reconcile_and_teardown.py`. Do not expand scope casually; if the work genuinely requires editing a file outside the fence, make the edit and justify it in the two-way scope reconciliation at finalize (`--scope-reason` for out-of-scope edits, `--scope-ack` for declared-but-unmodified paths). Stop only for a genuinely unsafe condition such as an unresolvable concurrent edit conflict or missing prerequisites.
 3. **Verification honesty**: Run the required validation commands and paste the actual runner output in `Observed evidence` and the execution report; never claim un-run tests passed.
 4. **Path-scoped commits**: Commit only this plan's changed files via `aw commit 37gat-hec73 -- <paths>`. Never run `git add -A`, bare `git add`, or `git commit -a`, and never push, tag, or publish without explicit human instruction.
-5. **Lifecycle transition**: Upon completing all `E-*` and `V-*` items with passing evidence, run `aw ipd finalize 37gat-hec73 --actor <agent/model> --message "<summary>" --apply` to verify scope reconciliation, transition the plan to `executed/`, and make the lifecycle commit.
+5. **Lifecycle transition**: Every execution MUST complete through `aw ipd finalize` (never a hand-rolled `git mv` to `executed/`). Ownership depends on how the run is invoked: interactively or when `--self-finalize` is active, after completing all `E-*` and `V-*` items with passing evidence, the executor runs `aw ipd finalize 37gat-hec73 --actor <agent/model> --message "<summary>" --apply` to verify scope reconciliation, transition the plan to `executed/`, and make the lifecycle commit; under an isolated runner with driver-owned finalize (`--no-self-finalize`), the executor updates all `E-*` and `V-*` items with observed evidence, commits the plan's code and plan edits via `aw commit 37gat-hec73 -- <paths>`, and leaves `aw ipd finalize` to the driver.
