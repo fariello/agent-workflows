@@ -1,6 +1,6 @@
 ---
 id: 58wik-kec59
-status: blocked
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/58wik-kec59.jsonl; use `aw show 58wik-kec59`; agents read .aw/AGENT_QUICKSTART.md -->
 
