@@ -632,6 +632,60 @@ def _atomic_write_bytes(path: Path, payload: bytes) -> None:
 COMPANION_STAGED_BASELINE_REL = ".aw/state/companion-staged-baseline.json"
 
 
+def _parse_companion_staged_baseline_strict(
+    lane_root: Path,
+) -> tuple[dict[str, str] | None, str | None]:
+    """Strictly parse `.aw/state/companion-staged-baseline.json`, failing closed on corruption or symlinks.
+
+    Returns ``(entries_map, None)`` when the baseline is a regular non-symlink JSON object whose
+    ``entries`` value is a dict of non-empty string keys and non-empty string values; otherwise
+    returns ``(None, error_reason)``.
+    """
+    root = Path(lane_root)
+    baseline_path = root / COMPANION_STAGED_BASELINE_REL
+    if baseline_path.is_symlink():
+        return None, "baseline manifest is a symlink"
+    try:
+        root_res = root.resolve()
+        _assert_no_symlink_components(root_res, Path(COMPANION_STAGED_BASELINE_REL))
+        baseline_path.resolve().relative_to(root_res)
+    except (OSError, ValueError):
+        return None, "baseline manifest escapes lane or traverses a symlink"
+    if not baseline_path.is_file():
+        return None, "baseline manifest is not a regular file"
+    try:
+        raw = json.loads(baseline_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, "baseline manifest is unreadable or malformed JSON"
+    if not isinstance(raw, dict):
+        return None, "baseline manifest is not a JSON object"
+    entries = raw.get("entries")
+    if not isinstance(entries, dict):
+        return None, "baseline manifest lacks a valid entries object"
+    parsed: dict[str, str] = {}
+    for key, value in entries.items():
+        if (
+            not isinstance(key, str)
+            or not isinstance(value, str)
+            or not key.strip()
+            or not value.strip()
+        ):
+            return None, "baseline manifest contains an invalid entry"
+        parsed[key] = value
+    return parsed, None
+
+
+def _is_valid_companion_baseline_rel(rel_posix: str) -> str | None:
+    """Return normalized relative POSIX path under `.aw/records/`, or None if invalid/escaping."""
+    raw_key = rel_posix.replace("\\", "/")
+    if not raw_key or not raw_key.strip() or raw_key.startswith("/"):
+        return None
+    rel_path = Path(raw_key)
+    if rel_path.is_absolute() or ".." in rel_path.parts or not rel_path.parts:
+        return None
+    return rel_path.as_posix()
+
+
 def read_companion_staged_baseline(lane_root: Path) -> dict[str, str]:
     """Return `{rel_under_records: sha256}` recorded when companion artifacts were staged."""
     path = Path(lane_root) / COMPANION_STAGED_BASELINE_REL
@@ -5171,6 +5225,8 @@ class LaneInventory(NamedTuple):
     unlanded_commits: bool = False
     superseded_verified: bool = False
     promoted_verified: bool = False
+    item_retention_reasons: tuple[str, ...] = ()
+    item_retention_detail: str | None = None
 
     @property
     def unknown(self) -> tuple[str, ...]:
@@ -5188,14 +5244,16 @@ class LaneInventory(NamedTuple):
 
         R5.5 AS AMENDED 2026-09-18 (`laneign` `78vig-nof54`) and 2026-09-30 (`97guk-cox12`): the blocking
         conditions are an unreadable inventory, a dirty TRACKED file, an unknown UNTRACKED file, an
-        uncollected submission, and unlanded lane commits (spec R5.7). Gitignored files are disposable
-        upon lane destruction and do not block teardown.
+        uncollected submission, unlanded lane commits (spec R5.7), and any participating item that
+        preserved this lane (`item_retention_reasons`). Gitignored files are disposable upon lane
+        destruction and do not block teardown.
         """
         return (
             self.readable
             and not self.unknown
             and not self.uncollected_submission
             and not self.unlanded_commits
+            and not self.item_retention_reasons
         )
 
     @property
@@ -5214,6 +5272,10 @@ class LaneInventory(NamedTuple):
             codes.append(RETENTION_UNCOLLECTED_SUBMISSION)
         if self.unlanded_commits:
             codes.append(RETENTION_UNLANDED_LANE_COMMITS)
+        for code in self.item_retention_reasons:
+            cleaned = str(code).strip()
+            if cleaned and cleaned not in codes:
+                codes.append(cleaned)
         return tuple(codes)
 
     @property
@@ -5258,6 +5320,12 @@ class LaneInventory(NamedTuple):
             parts.append(
                 "unlanded lane commits (commits on the lane branch have not reached the integration target)"
             )
+        if self.item_retention_reasons:
+            parts.append(
+                "participating item(s) preserved this lane ({0})".format(
+                    self.item_retention_detail or ", ".join(self.item_retention_reasons)
+                )
+            )
         return "the lane holds content the driver cannot account for: " + "; ".join(
             parts
         )
@@ -5277,6 +5345,8 @@ class LaneInventory(NamedTuple):
             "unlanded_commits": self.unlanded_commits,
             "superseded_verified": self.superseded_verified,
             "promoted_verified": self.promoted_verified,
+            "item_retention_reasons": list(self.item_retention_reasons),
+            "item_retention_detail": self.item_retention_detail,
             "retention_reasons": list(self.reason_codes),
         }
 
@@ -5362,51 +5432,48 @@ def driver_written_lane_paths(lane_root: Path | str) -> set[str]:
     # unrouted file remains unknown so spec 50wuq-buw14 R5.5 fail-toward-preservation holds.
     baseline_file = root / COMPANION_STAGED_BASELINE_REL
     if baseline_file.is_file() and not baseline_file.is_symlink():
-        try:
-            root_res = root.resolve()
-            _assert_no_symlink_components(root_res, Path(COMPANION_STAGED_BASELINE_REL))
-            baseline_file.resolve().relative_to(root_res)
-            paths.add(COMPANION_STAGED_BASELINE_REL)
-        except (OSError, ValueError):
-            root_res = None
-
-        if root_res is not None:
-            baseline_entries = read_companion_staged_baseline(root)
-            records_root = root / ".aw" / "records"
-            if (
-                baseline_entries
-                and records_root.is_dir()
-                and not records_root.is_symlink()
-            ):
-                try:
-                    records_root_res = records_root.resolve()
-                    records_root_res.relative_to(root_res)
-                except (OSError, ValueError):
-                    records_root_res = None
-                if records_root_res is not None:
-                    for rel_posix, expected_sha in baseline_entries.items():
-                        norm_rel = rel_posix.replace("\\", "/").lstrip("/")
-                        rel_path = Path(norm_rel)
-                        if (
-                            not norm_rel
-                            or rel_path.is_absolute()
-                            or ".." in rel_path.parts
-                            or not rel_path.parts
-                        ):
-                            continue
-                        try:
-                            _assert_no_symlink_components(
-                                root_res, Path(".aw") / "records" / rel_path
-                            )
-                            candidate = records_root / rel_path
-                            if not candidate.is_file() or candidate.is_symlink():
+        strict_entries, strict_err = _parse_companion_staged_baseline_strict(root)
+        if strict_err is None and strict_entries is not None:
+            all_keys_valid = all(
+                _is_valid_companion_baseline_rel(k) is not None for k in strict_entries
+            )
+            try:
+                root_res = root.resolve()
+            except OSError:
+                root_res = None
+            if root_res is not None and all_keys_valid:
+                paths.add(COMPANION_STAGED_BASELINE_REL)
+            if root_res is not None:
+                records_root = root / ".aw" / "records"
+                if (
+                    strict_entries
+                    and records_root.is_dir()
+                    and not records_root.is_symlink()
+                ):
+                    try:
+                        records_root_res = records_root.resolve()
+                        records_root_res.relative_to(root_res)
+                    except (OSError, ValueError):
+                        records_root_res = None
+                    if records_root_res is not None:
+                        for rel_posix, expected_sha in strict_entries.items():
+                            norm_rel = _is_valid_companion_baseline_rel(rel_posix)
+                            if norm_rel is None:
                                 continue
-                            candidate_res = candidate.resolve()
-                            candidate_res.relative_to(records_root_res)
-                            if _sha256_file(candidate_res) == expected_sha:
-                                paths.add(f".aw/records/{norm_rel}")
-                        except (OSError, ValueError):
-                            continue
+                            rel_path = Path(norm_rel)
+                            try:
+                                _assert_no_symlink_components(
+                                    root_res, Path(".aw") / "records" / rel_path
+                                )
+                                candidate = records_root / rel_path
+                                if not candidate.is_file() or candidate.is_symlink():
+                                    continue
+                                candidate_res = candidate.resolve()
+                                candidate_res.relative_to(records_root_res)
+                                if _sha256_file(candidate_res) == expected_sha:
+                                    paths.add(f".aw/records/{norm_rel}")
+                            except (OSError, ValueError):
+                                continue
 
     # Account for staged local_inputs manifest and digest-verified untouched staged copies so
     # clean lanes tear down while any worker-modified staged file remains unknown and preserved.
@@ -5864,6 +5931,43 @@ def inventory_lane(
     _sb_promoted_map, _sb_conflict_tuple = read_set_baselines_promoted_manifest(lane)
     set_baselines_conflict_keys = set(_sb_conflict_tuple)
 
+    baseline_path = lane / COMPANION_STAGED_BASELINE_REL
+    baseline_is_symlink = baseline_path.is_symlink()
+    has_companion_baseline = baseline_path.is_file() and not baseline_is_symlink
+    wt_records = lane / ".aw" / "records"
+    has_companion_staged = (
+        has_companion_baseline
+        or baseline_is_symlink
+        or companion_staged_records_root(lane) is not None
+    )
+    if not has_companion_staged and (wt_records.exists() or wt_records.is_symlink()):
+        try:
+            from agent_workflows import project_context
+
+            ctx = None
+            for probe_repo in (repo, lane) if repo is not None else (lane,):
+                try:
+                    ctx = project_context.resolve_project_context(
+                        target_repo=str(probe_repo)
+                    )
+                    break
+                except Exception:
+                    continue
+            if is_external_records_backend(ctx):
+                if wt_records.is_symlink():
+                    has_companion_staged = True
+                else:
+                    records_raw = (getattr(ctx, "logical_roots", None) or {}).get(
+                        "records"
+                    )
+                    if (
+                        records_raw
+                        and Path(records_raw).resolve() != wt_records.resolve()
+                    ):
+                        has_companion_staged = True
+        except Exception:
+            pass
+
     effective_target = target or runner_shared.LANE_INTEGRATION_TARGET_FALLBACK
     superseded_verified = False
     promoted_verified = False
@@ -5975,14 +6079,72 @@ def inventory_lane(
             or norm_path.startswith(SET_BASELINES_REL_PREFIX + "/")
             or norm_path in set_baselines_manifest_keys
             or norm_path in set_baselines_conflict_keys
+            or (
+                has_companion_staged
+                and (
+                    norm_path.rstrip("/") == ".aw/records"
+                    or norm_path.startswith(".aw/records/")
+                )
+            )
         ):
-            # A staged `local_inputs` file or any Set baseline file absent from `accounted`
-            # (unpromoted, modified after staging, or conflicting) is preserved like an unknown
-            # untracked file even when its path is gitignored under `.aw/state/`, while leaving
-            # unrelated gitignored residue under `unknown_ignored`.
+            # A staged `local_inputs` file, any Set baseline file, or any unaccounted companion-staged
+            # record under `.aw/records/` (unrouted edit, newly created record, or symlink) is
+            # preserved like an unknown untracked file even when its path is gitignored, while
+            # leaving unrelated gitignored residue under `unknown_ignored`.
             unknown_untracked.append(path)
         else:
             unknown_ignored.append(path)
+
+    if has_companion_staged and wt_records.is_symlink():
+        unknown_untracked.append(".aw/records")
+
+    if has_companion_baseline or baseline_is_symlink:
+        strict_entries, strict_err = _parse_companion_staged_baseline_strict(lane)
+        if strict_err is not None or strict_entries is None:
+            unknown_untracked.append(COMPANION_STAGED_BASELINE_REL)
+        else:
+            try:
+                lane_res: Path | None = lane.resolve()
+            except OSError:
+                lane_res = None
+            wt_records_res: Path | None = None
+            if (
+                lane_res is not None
+                and wt_records.is_dir()
+                and not wt_records.is_symlink()
+                and not _has_symlink_component(lane_res, Path(".aw") / "records")
+            ):
+                try:
+                    cand_rec_res = wt_records.resolve()
+                    cand_rec_res.relative_to(lane_res)
+                    wt_records_res = cand_rec_res
+                except (OSError, ValueError):
+                    wt_records_res = None
+            for rel_posix in strict_entries:
+                norm_rel = _is_valid_companion_baseline_rel(rel_posix)
+                if norm_rel is None:
+                    raw_key = rel_posix.replace("\\", "/")
+                    unknown_untracked.append(
+                        f".aw/records/{raw_key}"
+                        if raw_key
+                        else COMPANION_STAGED_BASELINE_REL
+                    )
+                    continue
+                if lane_res is None or wt_records_res is None:
+                    unknown_untracked.append(f".aw/records/{norm_rel}")
+                    continue
+                try:
+                    rel_p = Path(norm_rel)
+                    _assert_no_symlink_components(
+                        lane_res, Path(".aw") / "records" / rel_p
+                    )
+                    cand = wt_records / rel_p
+                    if not cand.is_file() or cand.is_symlink():
+                        unknown_untracked.append(f".aw/records/{norm_rel}")
+                        continue
+                    cand.resolve().relative_to(wt_records_res)
+                except (OSError, ValueError):
+                    unknown_untracked.append(f".aw/records/{norm_rel}")
 
     return LaneInventory(
         lane_root=str(lane),
@@ -6174,6 +6336,46 @@ def _lane_submission_root_is_empty(sub_root: Path | None) -> bool:
     return True
 
 
+def _item_parked_off_sweep_lane(item: Mapping[str, Any], handle: Any) -> bool:
+    """True when `item` parked its preserved work onto a branch/lane distinct from `handle`."""
+    if str(item.get("review_parked_off_sweep_lane") or "").strip():
+        return True
+    p_branch = str(item.get("preserved_branch") or "").strip()
+    h_branch = str(getattr(handle, "branch", "") or "").strip()
+    if p_branch and p_branch != h_branch:
+        return True
+    p_lane_id = str(item.get("preserved_lane_id") or "").strip()
+    h_lane_id = str(getattr(handle, "lane_id", "") or "").strip()
+    if p_lane_id and p_lane_id != h_lane_id:
+        return True
+    return False
+
+
+def _item_preserves_handle(item: Mapping[str, Any], handle: Any) -> bool:
+    """True when `item`'s `preserved_*` fields target `handle` itself (not a parked branch/other lane)."""
+    if _item_parked_off_sweep_lane(item, handle):
+        return False
+    h_lane_id = str(getattr(handle, "lane_id", "") or "").strip()
+    p_lane_id = str(item.get("preserved_lane_id") or "").strip()
+    if h_lane_id and p_lane_id and p_lane_id == h_lane_id:
+        return True
+    h_branch = str(getattr(handle, "branch", "") or "").strip()
+    p_branch = str(item.get("preserved_branch") or "").strip()
+    if h_branch and p_branch and p_branch == h_branch:
+        return True
+    h_path = str(getattr(handle, "path", "") or "").strip()
+    p_path = str(item.get("preserved_worktree") or "").strip()
+    if h_path and p_path:
+        if p_path == h_path:
+            return True
+        try:
+            if Path(p_path).resolve() == Path(h_path).resolve():
+                return True
+        except Exception:
+            pass
+    return False
+
+
 def teardown_review_sweep_lane(
     *,
     repo: Path,
@@ -6227,20 +6429,61 @@ def teardown_review_sweep_lane(
             git_runner=git_runner,
         )
 
+    # Pre-pass: collect item-level preservation reasons targeting `handle` itself so early-return
+    # refusals inside the probe loop never drop them, while excluding items parked off onto a
+    # separate `aw/parked/...` branch or another lane.
+    preserved_item_codes: list[str] = []
+    preserved_item_entries: list[str] = []
+    item_preserves_this_lane: list[bool] = []
+    for item in items:
+        raw_reasons = item.get("preserved_retention_reasons") or ()
+        item_reasons = [
+            str(r).strip() for r in raw_reasons if isinstance(r, str) and r.strip()
+        ]
+        preserves_this = (
+            bool(item_reasons)
+            and not _item_parked_off_sweep_lane(item, handle)
+            and (
+                item_recorded_attempt_in_lane(item, handle)
+                or _item_preserves_handle(item, handle)
+            )
+        )
+        item_preserves_this_lane.append(preserves_this)
+        if preserves_this:
+            for code in item_reasons:
+                if code not in preserved_item_codes:
+                    preserved_item_codes.append(code)
+            preserved_item_entries.append(
+                f"{item.get('id6') or '<unknown>'} ({', '.join(item_reasons)})"
+            )
+
+    item_retention_reasons_tuple = tuple(preserved_item_codes)
+    item_retention_detail = (
+        "; ".join(preserved_item_entries) if preserved_item_entries else None
+    )
+
+    def _attach_item_retention(inv: LaneInventory) -> LaneInventory:
+        if not item_retention_reasons_tuple:
+            return inv
+        return inv._replace(
+            item_retention_reasons=item_retention_reasons_tuple,
+            item_retention_detail=item_retention_detail,
+        )
+
     # PROBE FIRST, DESTROY LAST. Every item's inventory must classify before anything is removed, so a
     # lane is never half-torn-down because item 3 turned out to hold something.
     lane_path = Path(getattr(handle, "path", ""))
     worst: LaneInventory | None = None
     accounted: set[str] = set()
     participating_items: list[dict[str, Any]] = []
-    for item in items:
+    for item, preserves_this in zip(items, item_preserves_this_lane):
         recorded_attempt = item_recorded_attempt_in_lane(item, handle)
         sub_root = (
             lane_submission_root(lane_path, run_dir.name, item, 1)
             if run_dir and lane_path
             else None
         )
-        if not recorded_attempt:
+        if not recorded_attempt and not preserves_this:
             if _lane_submission_root_is_empty(sub_root):
                 # Exempt (spec 50wuq-buw14 R2.5 amended): recorded no attempt in the sweep lane
                 # and has no submission under its lane submission root -> nothing to collect.
@@ -6252,6 +6495,7 @@ def teardown_review_sweep_lane(
                 item=item,
                 git_runner=git_runner,
                 branch=getattr(handle, "branch", None),
+                repo=repo,
             )
             if not probe.uncollected_submission:
                 probe = probe._replace(
@@ -6260,7 +6504,9 @@ def teardown_review_sweep_lane(
                         f"zero-attempt item {item.get('id6')} has uncollected files under submission root"
                     ),
                 )
-            return LaneTeardownDecision(torn_down=False, inventory=probe)
+            return LaneTeardownDecision(
+                torn_down=False, inventory=_attach_item_retention(probe)
+            )
 
         probe = inventory_lane(
             lane_root=lane_path,
@@ -6268,11 +6514,14 @@ def teardown_review_sweep_lane(
             item=item,
             git_runner=git_runner,
             branch=getattr(handle, "branch", None),
+            repo=repo,
         )
         if not probe.readable or probe.uncollected_submission or probe.unlanded_commits:
             # An unreadable lane, an uncollected submission, or unlanded commits is a REFUSAL for the whole lane:
             # none is something another item's receipt can explain away.
-            return LaneTeardownDecision(torn_down=False, inventory=probe)
+            return LaneTeardownDecision(
+                torn_down=False, inventory=_attach_item_retention(probe)
+            )
         accounted.update(probe.discardable)
         worst = probe if worst is None else worst
         participating_items.append(item)
@@ -6286,6 +6535,7 @@ def teardown_review_sweep_lane(
         item=final_item,
         git_runner=git_runner,
         branch=getattr(handle, "branch", None),
+        repo=repo,
     )
     if not participating_items:
         final = final._replace(
@@ -6297,10 +6547,12 @@ def teardown_review_sweep_lane(
     )
     remaining_ignored = tuple(p for p in final.unknown_ignored if p not in accounted)
     remaining_tracked = tuple(p for p in final.dirty_tracked if p not in accounted)
-    resolved = final._replace(
-        dirty_tracked=remaining_tracked,
-        unknown_untracked=remaining_untracked,
-        unknown_ignored=remaining_ignored,
+    resolved = _attach_item_retention(
+        final._replace(
+            dirty_tracked=remaining_tracked,
+            unknown_untracked=remaining_untracked,
+            unknown_ignored=remaining_ignored,
+        )
     )
     if not resolved.classified:
         return LaneTeardownDecision(torn_down=False, inventory=resolved)

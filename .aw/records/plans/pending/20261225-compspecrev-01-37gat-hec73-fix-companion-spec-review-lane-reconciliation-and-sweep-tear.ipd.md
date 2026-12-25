@@ -22,29 +22,29 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Companion spec lane reconciliation
 
-- [ ] E-01 Update `agent_workflows/runner_shared.py::reconcile_disposition` and add `_resolve_staged_companion_spec_path` (proposed) so spec review reconciliation resolves relocated specs by `id6` inside `<lane>/.aw/records/` when `source` is a companion-staged lane.
+- [x] E-01 Update `agent_workflows/runner_shared.py::reconcile_disposition` and add `_resolve_staged_companion_spec_path` (proposed) so spec review reconciliation resolves relocated specs by `id6` inside `<lane>/.aw/records/` when `source` is a companion-staged lane.
   - Depends on: none
   - Expected outcome: When `agent_workflows/lane_containment.py::companion_staged_records_root` returns `<lane>/.aw/records` for `source`, `reconcile_disposition` locates the spec by `id6` inside `<lane>/.aw/records/` via staged `meta/<id6>.jsonl` (using a staged context derived from `agent_workflows/runner_shared.py::_meta_context_for_repo`, checking `st.type == "spec"`, and resolving `st.path` via `agent_workflows/runner_shared.py::_resolve_meta_abs_path`) and a non-symlink scan of `<lane>/.aw/records/specs/`, then reads its status through `agent_workflows/runner_shared.py::_read_state_for_path`. It returns `("reviewed", None)` when the spec moved to `specs/reviewed/` with a conforming gate review under `<lane>/.aw/records/reviews/`, and fails closed (`status = None`, `fail-gate`) without falling back to the external companion file if the staged spec was deleted without relocation or matches multiple files.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Companion-staged inventory and review-sweep lane teardown preservation
 
-- [ ] E-02 Update `agent_workflows/lane_containment.py::inventory_lane` to classify unintegrated companion-staged modifications, additions, symlinks, corrupt or invalid baseline entries, and missing baseline entries under `<lane>/.aw/records/` as `unknown_untracked` even when `.aw/records/` is gitignored.
+- [x] E-02 Update `agent_workflows/lane_containment.py::inventory_lane` to classify unintegrated companion-staged modifications, additions, symlinks, corrupt or invalid baseline entries, and missing baseline entries under `<lane>/.aw/records/` as `unknown_untracked` even when `.aw/records/` is gitignored.
   - Depends on: none
   - Expected outcome: In a companion-staged or external-records lane whose `.aw/.gitignore` ignores `/records/`, `inventory_lane` places any unaccounted entry under `.aw/records/` (modified staged files, newly created files such as `specs/reviewed/...` or `reviews/*.review.md`, symlinks including a symlinked `.aw/records` directory itself, invalid or missing entries in `.aw/state/companion-staged-baseline.json`, and an unparseable baseline manifest) in `unknown_untracked`, sets `classified = False`, and emits `RETENTION_UNKNOWN_UNTRACKED`. Untouched or routed baseline-matching files stay in `discardable` so clean lanes still tear down.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Update `agent_workflows/lane_containment.py::LaneInventory` and `agent_workflows/lane_containment.py::teardown_review_sweep_lane` to refuse sweep-lane teardown when any participating item preserved that sweep lane with `preserved_retention_reasons` (excluding items parked off onto a separate `aw/parked/...` branch) and to pass `repo=repo` into `inventory_lane`.
+- [x] E-03 Update `agent_workflows/lane_containment.py::LaneInventory` and `agent_workflows/lane_containment.py::teardown_review_sweep_lane` to refuse sweep-lane teardown when any participating item preserved that sweep lane with `preserved_retention_reasons` (excluding items parked off onto a separate `aw/parked/...` branch) and to pass `repo=repo` into `inventory_lane`.
   - Depends on: E-02
   - Expected outcome: `LaneInventory` carries optional trailing fields `item_retention_reasons: tuple[str, ...] = ()` and `item_retention_detail: str | None = None`. `teardown_review_sweep_lane` collects non-empty `preserved_retention_reasons` in a pre-pass across participating items that preserved `handle` itself (excluding items with `review_parked_off_sweep_lane` or with `preserved_branch`/`preserved_lane_id` targeting another branch or lane), attaches them to every returned `LaneInventory` (including early-return refusals and `resolved`), and returns `LaneTeardownDecision(torn_down=False, inventory=...)` with those codes in `reason_codes` without calling `remove(repo, handle)`. Clean sweeps whose participating items integrated or cleanly parked commits off the sweep lane continue to tear down.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Regression verification
 
-- [ ] E-04 Add behavioral regression tests in `tests/test_companion_spec_review_reconcile_and_teardown.py` (proposed) covering relocated companion spec reconciliation, clean companion integration and teardown, fail-closed negative cases (stale status, deleted staged spec, duplicate-`id6` ambiguity, symlinked `.aw/records`, corrupt baseline), and sweep-lane teardown refusal versus clean parked-off teardown.
+- [x] E-04 Add behavioral regression tests in `tests/test_companion_spec_review_reconcile_and_teardown.py` (proposed) covering relocated companion spec reconciliation, clean companion integration and teardown, fail-closed negative cases (stale status, deleted staged spec, duplicate-`id6` ambiguity, symlinked `.aw/records`, corrupt baseline), and sweep-lane teardown refusal versus clean parked-off teardown.
   - Depends on: E-01, E-03
   - Expected outcome: `tests/test_companion_spec_review_reconcile_and_teardown.py` passes under `python3 -m pytest` and verifies every acceptance criterion of backlog item `31buw-sig98` (plus parked-off sweep teardown and symlink/corrupt-baseline fail-closed behavior) using real git repositories configured with `records_backend: companion` and `/records/` in `.aw/.gitignore`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -186,25 +186,25 @@ No open questions.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: `python3 -m pytest -o addopts="" tests/test_companion_spec_review_reconcile_and_teardown.py tests/test_companion_review_attestation_kind.py` passes, demonstrating through `runner_shared.reconcile_disposition` and `runner_shared.route_companion_lane_records` (updated/created by E-01 and E-04) that a companion-staged spec moved to `<lane>/.aw/records/specs/reviewed/` with lane-local `meta/<id6>.jsonl` and gate `.review.md` returns `("reviewed", None)` and routes cleanly into `<companion>/records/`, while a deleted staged spec or duplicate-`id6` staged specs fail closed without falling back to the companion file.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" tests/test_companion_spec_review_reconcile_and_teardown.py tests/test_companion_review_attestation_kind.py`: `13 passed in 2.40s` (exit 0; 0 unlisted slow tests). Verified relocated 6-char (`spc701`) and 10-char (`37sap-rev29`) companion specs reconcile as `("reviewed", None)` without mutating `<companion>/records/`, route cleanly into `<companion>/records/`, fall back to non-symlink filesystem scan when meta is absent, and fail closed (`fail-gate`, `spec status still None`) on deleted staged spec and duplicate-`id6` staged specs.
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: `python3 -m pytest -o addopts="" tests/test_companion_spec_review_reconcile_and_teardown.py tests/test_companion_runner_integration.py tests/test_home_isolation.py` passes, demonstrating through `lane_containment.inventory_lane` (updated in E-02 and exercised by E-04) that unintegrated modifications, additions, symlinks (including a symlinked `.aw/records` directory), corrupt baseline files, and baseline deletions under gitignored `<lane>/.aw/records/` classify as `unknown_untracked` (`classified=False`, `RETENTION_UNKNOWN_UNTRACKED`), while post-routing baseline-matching files classify as `discardable` (`classified=True`).
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" tests/test_companion_spec_review_reconcile_and_teardown.py tests/test_companion_runner_integration.py tests/test_home_isolation.py`: `55 passed in 16.22s` (exit 0; 0 unlisted slow tests). Verified unintegrated edits, additions, deleted baseline entries, symlinked `.aw/records`, and corrupt/traversal baseline manifests under gitignored `/records/` classify as `unknown_untracked` (`classified=False`, `RETENTION_UNKNOWN_UNTRACKED`), while post-routing baseline-matching files classify as `discardable` (`classified=True`).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: `python3 -m pytest -o addopts="" tests/test_companion_spec_review_reconcile_and_teardown.py tests/test_lane_submission_retention_narrowing.py tests/test_review_failure_reason.py tests/test_review_sweep_lane_refusal_isolation.py tests/test_superseded_lane_teardown.py` passes, demonstrating through `lane_containment.teardown_review_sweep_lane` and `runner_shared.retire_review_sweep_lane` (updated in E-03 and exercised by E-04) that a review-sweep worktree is preserved with `review-turn-failed` in `reason_codes` and `review-sweep-lane-preserved` emitted when a participating item preserved the sweep lane itself, while clean integrated sweeps, cleanly parked-off reviews (`aw/parked/...`), and superseded per-item lanes tear down normally.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" tests/test_companion_spec_review_reconcile_and_teardown.py tests/test_lane_submission_retention_narrowing.py tests/test_review_failure_reason.py tests/test_review_sweep_lane_refusal_isolation.py tests/test_superseded_lane_teardown.py`: `61 passed in 17.97s` (exit 0; 0 unlisted slow tests). Verified participating item preservation (`review-turn-failed`) refuses sweep teardown and emits `review-sweep-lane-preserved`, while clean integrated sweeps, cleanly parked-off reviews (`aw/parked/...`), and superseded per-item lanes tear down cleanly.
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Bare repository core test suite `python3 -m pytest` completes with zero failures (pasting the actual runner summary line) and `git diff --stat` confirms changes stay within the declared `Scope-Paths`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran bare `python3 -m pytest`: `3891 passed, 1 skipped, 7 warnings in 25.46s` (exit 0; 0 unlisted slow tests; core wall-time budget satisfied). `git diff --stat` and `git status --short` confirm all product/test edits are strictly within declared `Scope-Paths` (`agent_workflows/lane_containment.py`, `agent_workflows/runner_shared.py`, `tests/test_companion_spec_review_reconcile_and_teardown.py`, plus this plan file).
+  - Result: pass
 
 ## Approval and execution gate
 

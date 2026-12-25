@@ -57786,6 +57786,168 @@ def _review_attestation_missing_in_tree(
     return missing
 
 
+def _resolve_staged_companion_spec_path(
+    source: Path, id6: str
+) -> tuple[Path | None, bool]:
+    """Locate a companion-staged spec inside ``source/.aw/records/specs/`` by ``id6``.
+
+    Returns ``(resolved_path, ambiguous)``. When ``source`` is not an active companion-staged
+    lane (per ``lane_containment.companion_staged_records_root``) or ``id6`` is empty, returns
+    ``(None, False)``. Otherwise checks staged ``meta/<id6>.jsonl`` first (using a synthetic
+    staged context and in-memory cache), then falls back to a non-symlink walk of
+    ``<lane>/.aw/records/specs/`` matching ``*.spec.md`` files by ``id6``. Returns
+    ``(None, True)`` when multiple staged spec files claim ``id6`` so the caller fails closed
+    without falling back to the external companion repository.
+    """
+    id6_clean = (id6 or "").strip()
+    if not id6_clean:
+        return None, False
+
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import artifact_naming as _naming
+    from agent_workflows import lane_containment as _lc
+    from agent_workflows import project_context as _proj_ctx
+    from agent_workflows import selectors as _selectors
+
+    staged_root = _lc.companion_staged_records_root(source)
+    if staged_root is None:
+        return None, False
+
+    try:
+        source_res = source.resolve()
+        staged_res = staged_root.resolve()
+        _lc._assert_no_symlink_components(
+            source_res, staged_res.relative_to(source_res)
+        )
+    except (OSError, ValueError):
+        return None, False
+
+    specs_dir = staged_res / "specs"
+    if not specs_dir.is_dir() or specs_dir.is_symlink():
+        return None, False
+    try:
+        specs_dir_res = specs_dir.resolve()
+        specs_dir_res.relative_to(staged_res)
+        _lc._assert_no_symlink_components(source_res, specs_dir.relative_to(source_res))
+    except (OSError, ValueError):
+        return None, False
+
+    def _valid_staged_spec(cand: Path | None) -> Path | None:
+        if cand is None or cand.is_symlink() or not cand.is_file():
+            return None
+        try:
+            _lc._assert_no_symlink_components(source_res, cand.relative_to(source_res))
+            cand_res = cand.resolve()
+            rel_specs = cand_res.relative_to(specs_dir_res)
+            if not rel_specs.parts:
+                return None
+            _lc._assert_no_symlink_components(
+                source_res, cand_res.relative_to(source_res)
+            )
+        except (OSError, ValueError):
+            return None
+        return cand_res
+
+    # 1. Metadata-first lookup via staged `<lane>/.aw/records/meta/<id6>.jsonl`.
+    if "/" not in id6_clean and "\\" not in id6_clean and ".." not in id6_clean:
+        meta_dir = staged_res / "meta"
+        meta_candidates = [id6_clean]
+        if id6_clean.lower() != id6_clean:
+            meta_candidates.append(id6_clean.lower())
+        for meta_id in meta_candidates:
+            meta_log = meta_dir / f"{meta_id}.jsonl"
+            if not meta_log.is_file() or meta_log.is_symlink():
+                continue
+            try:
+                _lc._assert_no_symlink_components(
+                    source_res, meta_log.relative_to(source_res)
+                )
+                meta_log.resolve().relative_to(staged_res)
+                base_ctx = _meta_context_for_repo(source, _meta, _proj_ctx)
+                staged_ctx = type(
+                    "_StagedCompanionSpecCtx",
+                    (),
+                    {
+                        "logical_roots": {
+                            **base_ctx.logical_roots,
+                            "records": str(staged_res),
+                        },
+                        "physical_classes": getattr(base_ctx, "physical_classes", {}),
+                        "repo_root": getattr(base_ctx, "repo_root", source_res),
+                        "target_repo": getattr(base_ctx, "target_repo", None),
+                    },
+                )()
+                scan_repo = _meta._scan_repo_root(staged_ctx, staged_res)
+                scan_repo_res = scan_repo.resolve() if scan_repo is not None else None
+                with _meta.ephemeral_if_uninitialized(), _meta.force_in_memory_cache():
+                    st = _meta.read(meta_id, project_context=staged_ctx)
+                if (
+                    st is not None
+                    and (getattr(st, "type", None) or "").strip().lower() == "spec"
+                ):
+                    st_abs = _resolve_meta_abs_path(
+                        getattr(st, "path", None) or "",
+                        staged_res,
+                        scan_repo_res,
+                        _meta,
+                    )
+                    valid = _valid_staged_spec(st_abs)
+                    if valid is not None:
+                        return valid, False
+            except Exception:
+                continue
+
+    # 2. Non-symlink filesystem scan fallback inside `<lane>/.aw/records/specs/`.
+    id6_lower = id6_clean.lower()
+    matches: list[Path] = []
+    for dirpath, dirnames, filenames in os.walk(specs_dir, followlinks=False):
+        dir_p = Path(dirpath)
+        try:
+            dir_res = dir_p.resolve()
+            dir_res.relative_to(specs_dir_res)
+            _lc._assert_no_symlink_components(source_res, dir_p.relative_to(source_res))
+        except (OSError, ValueError):
+            dirnames[:] = []
+            continue
+        kept_dirs: list[str] = []
+        for d in sorted(dirnames):
+            sub = dir_p / d
+            if sub.is_symlink():
+                continue
+            try:
+                sub.resolve().relative_to(specs_dir_res)
+                kept_dirs.append(d)
+            except (OSError, ValueError):
+                continue
+        dirnames[:] = kept_dirs
+
+        for fname in sorted(filenames):
+            if fname == "README.md" or not fname.endswith(".spec.md"):
+                continue
+            valid = _valid_staged_spec(dir_p / fname)
+            if valid is None:
+                continue
+            try:
+                text = valid.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            mirror_id = (_meta.read_mirror_id6(text) or "").strip()
+            decl_id = (_selectors.declared_id6(valid) or "").strip()
+            if mirror_id or decl_id:
+                matched = (mirror_id or decl_id).lower() == id6_lower
+            else:
+                parts = _naming.identity_parts(fname)
+                matched = bool(parts and parts[3].strip().lower() == id6_lower)
+            if matched:
+                matches.append(valid)
+
+    if len(matches) == 1:
+        return matches[0], False
+    if len(matches) > 1:
+        return None, True
+    return None, False
+
+
 def reconcile_disposition(
     repo: Path,
     item: dict[str, Any],
@@ -57836,20 +57998,40 @@ def reconcile_disposition(
             # repo / item["configured_file"] read would produce a spurious fail-gate on
             # exactly the successful path.
             id6 = str(item.get("id6") or "").strip()
-            spec_path = None
+            spec_path: Path | None = None
+            status: str | None = None
             try:
-                spec_path = queue_artifact_path(source, item)
                 from agent_workflows import lane_containment as _lc
 
-                staged_spec = _lc.resolve_companion_lane_path(
-                    source, spec_path, repo=repo, overwrite=False
-                )
-                if staged_spec is not None and staged_spec.is_file():
-                    spec_path = staged_spec
-                spec_state, _spec_raw = _read_state_for_path(
-                    source, spec_path, record_type="spec", id6=id6 or None
-                )
-                status = _non_plan_status_from_state(spec_state)
+                staged_root = _lc.companion_staged_records_root(source)
+                ambiguous = False
+                if staged_root is not None and id6:
+                    spec_path, ambiguous = _resolve_staged_companion_spec_path(
+                        source, id6
+                    )
+                if ambiguous:
+                    spec_path = None
+                    status = None
+                else:
+                    if spec_path is None:
+                        candidate = queue_artifact_path(source, item)
+                        staged_spec = _lc.resolve_companion_lane_path(
+                            source, candidate, repo=repo, overwrite=False
+                        )
+                        if staged_spec is not None:
+                            if staged_spec.is_file():
+                                spec_path = staged_spec
+                            else:
+                                # Recorded in companion-staged-baseline.json and deleted in lane
+                                # without relocation: fail closed without reading the companion file.
+                                spec_path = None
+                        else:
+                            spec_path = candidate
+                    if spec_path is not None:
+                        spec_state, _spec_raw = _read_state_for_path(
+                            source, spec_path, record_type="spec", id6=id6 or None
+                        )
+                        status = _non_plan_status_from_state(spec_state)
             except Exception:
                 status = None
 
