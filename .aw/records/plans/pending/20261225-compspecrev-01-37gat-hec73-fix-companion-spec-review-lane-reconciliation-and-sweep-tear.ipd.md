@@ -1,6 +1,6 @@
 ---
 id: 37gat-hec73
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/37gat-hec73.jsonl; use `aw show 37gat-hec73`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix companion spec review lane reconciliation and sweep teardown
