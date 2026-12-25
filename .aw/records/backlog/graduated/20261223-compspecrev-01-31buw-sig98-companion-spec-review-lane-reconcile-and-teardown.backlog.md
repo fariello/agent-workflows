@@ -1,6 +1,6 @@
 ---
 id: 31buw-sig98
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/31buw-sig98.jsonl; use `aw show 31buw-sig98`; agents read .aw/AGENT_QUICKSTART.md -->
 
