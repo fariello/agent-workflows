@@ -379,6 +379,131 @@ class TestSpecReviewAndRereviewDispatch(unittest.TestCase):
             self.assertEqual(item["status"], "reviewed")
             self.assertTrue(spec_path.is_file())
 
+    def test_bare_review_sweep_includes_to_review_ipds_and_specs_all_hosts(
+        self,
+    ) -> None:
+        for host_name, mod in _HOSTS:
+            with self.subTest(host=host_name):
+                with tempfile.TemporaryDirectory() as td:
+                    repo = _init_repo(Path(td))
+                    rb = RecordBuilder(repo)
+                    rb.plan(
+                        id6="pltor1",
+                        title="Plan awaiting review",
+                        set="planset",
+                        order=1,
+                        status="to-review",
+                    )
+                    _make_spec(repo, id6="sptor2", status="to-review")
+                    _make_spec(
+                        repo,
+                        id6="sprev3",
+                        status="reviewed",
+                        order=2,
+                        with_round_one_review=True,
+                    )
+
+                    # Bare `reviews` (no --type, no --allow-mixed) sweeps BOTH to-review IPD and to-review spec
+                    args = mod.build_parser().parse_args(
+                        [
+                            "start",
+                            "reviews",
+                            "--action",
+                            "review",
+                            "--repo",
+                            str(repo),
+                            "--prepare-only",
+                        ]
+                    )
+                    buf = io.StringIO()
+                    with (
+                        contextlib.redirect_stdout(buf),
+                        contextlib.redirect_stderr(buf),
+                        (
+                            mock.patch.object(
+                                kiro_runipd,
+                                "preflight_kiro_qualification",
+                                return_value=(mock.Mock(to_dict=lambda: {}), None),
+                            )
+                            if host_name == "kiro"
+                            else contextlib.nullcontext()
+                        ),
+                    ):
+                        run_dir = Path(mod.initialize_run(args))
+                    state = json.loads((run_dir / "state.json").read_text("utf-8"))
+                    self.assertEqual(
+                        [e["id6"] for e in state["queue"]],
+                        ["pltor1", "sptor2"],
+                    )
+                    self.assertEqual(
+                        [e["artifact_type"] for e in state["queue"]],
+                        ["ipd", "spec"],
+                    )
+
+                    # Explicit --type ipd narrows to IPD only
+                    args_ipd = mod.build_parser().parse_args(
+                        [
+                            "start",
+                            "reviews",
+                            "--type",
+                            "ipd",
+                            "--action",
+                            "review",
+                            "--repo",
+                            str(repo),
+                            "--prepare-only",
+                        ]
+                    )
+                    buf_ipd = io.StringIO()
+                    with (
+                        contextlib.redirect_stdout(buf_ipd),
+                        contextlib.redirect_stderr(buf_ipd),
+                        (
+                            mock.patch.object(
+                                kiro_runipd,
+                                "preflight_kiro_qualification",
+                                return_value=(mock.Mock(to_dict=lambda: {}), None),
+                            )
+                            if host_name == "kiro"
+                            else contextlib.nullcontext()
+                        ),
+                    ):
+                        run_dir_ipd = Path(mod.initialize_run(args_ipd))
+                    state_ipd = json.loads(
+                        (run_dir_ipd / "state.json").read_text("utf-8")
+                    )
+                    self.assertEqual([e["id6"] for e in state_ipd["queue"]], ["pltor1"])
+
+                    # `all` with no --type remains IPD-only
+                    args_all = mod.build_parser().parse_args(
+                        [
+                            "start",
+                            "all",
+                            "--repo",
+                            str(repo),
+                            "--prepare-only",
+                        ]
+                    )
+                    buf_all = io.StringIO()
+                    with (
+                        contextlib.redirect_stdout(buf_all),
+                        contextlib.redirect_stderr(buf_all),
+                        (
+                            mock.patch.object(
+                                kiro_runipd,
+                                "preflight_kiro_qualification",
+                                return_value=(mock.Mock(to_dict=lambda: {}), None),
+                            )
+                            if host_name == "kiro"
+                            else contextlib.nullcontext()
+                        ),
+                    ):
+                        run_dir_all = Path(mod.initialize_run(args_all))
+                    state_all = json.loads(
+                        (run_dir_all / "state.json").read_text("utf-8")
+                    )
+                    self.assertEqual([e["id6"] for e in state_all["queue"]], ["pltor1"])
+
 
 if __name__ == "__main__":
     unittest.main()

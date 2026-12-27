@@ -3716,13 +3716,13 @@ SELECTOR TYPES:
   - id6:      6-character unique ID (e.g. '20kok-nis49', '76fow-gej87')
   - setid:    IPD Set identifier (e.g. 'ipdrunner', 'execset')
   - filename: Path or filename of an IPD file (e.g. '.aw/records/plans/pending/...ipd.md')
-  - reviews:  Every IPD whose next legal action is review, swept in one shared session
-              and one shared isolated worktree (so the sweep never writes to the shared
-              checkout; each review lands as one merge).
-              Spelled 'reviews', 'review', or 'to-review'. Selects IPDs only; specs and
-              backlog items are not reachable by any selector yet. Matching nothing is a
-              success and exits 0, because a repository with nothing awaiting review is
-              the healthy state. 'aw agy review' is the spelled form of this sweep.
+  - reviews:  Every reviewable IPD and spec whose next legal action is review, swept
+              in one shared session and one shared isolated worktree (so the sweep
+              never writes to the shared checkout; each review lands as one merge).
+              Spelled 'reviews', 'review', or 'to-review'. Pass --type ipd or
+              --type spec to narrow to one type. Matching nothing is a success and
+              exits 0, because a repository with nothing awaiting review is the
+              healthy state. 'aw agy review' is the spelled form of this sweep.
               A COMPLETE 'draft' is in this sweep only with --allow-drafts (the draft
               admission gate); an INCOMPLETE draft is never admitted, by any flag.
   - all:      All actionable pending IPDs in the repository

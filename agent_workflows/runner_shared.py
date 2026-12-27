@@ -19761,7 +19761,7 @@ class SpecRecord(NamedTuple):
     path: Path
 
 
-def discover_specs(repo: Path) -> dict[str, SpecRecord]:
+def discover_specs(repo: Path | None) -> dict[str, SpecRecord]:
     """Scan the repository's specs tree(s) via one ``artifact_meta.query()``, returning id6 -> :class:`SpecRecord`.
 
     A spec with no declared `- Id:` (`id_derived=True`) is skipped rather than keyed under a
@@ -19769,6 +19769,8 @@ def discover_specs(repo: Path) -> dict[str, SpecRecord]:
     Never raises: an absent or unreadable specs tree yields an empty dict.
     """
     specs: dict[str, SpecRecord] = {}
+    if repo is None:
+        return specs
     try:
         from agent_workflows import artifact_meta as _meta
         from agent_workflows import project_context as _proj_ctx
@@ -19858,6 +19860,8 @@ def sweep_review_candidates_for_type(
         # function from becoming the place a new type is quietly admitted without amending the
         # dispatch table it must agree with.
         return []
+    if repo is None:
+        return []
 
     out: list[str] = []
     for id6, rec in sorted(discover_specs(repo).items(), key=lambda kv: kv[1].file):
@@ -19898,7 +19902,7 @@ def sweep_review_candidates_for_types(
 
     out: list[str] = []
     seen: set[str] = set()
-    for spec_type in resolve_run_types(types):
+    for spec_type in resolve_review_run_types(types):
         for id6 in sweep_review_candidates_for_type(repo, spec_type, manifest=manifest):
             if id6 in seen:
                 continue
@@ -19959,6 +19963,35 @@ RUN_TYPE_DEFAULT: tuple[str, ...] = ("ipd",)
 #: later plan teaching the sweep a third tree MUST add that type here, or the flag will refuse a
 #: capability the package has.
 RUN_TYPE_SWEEPABLE: frozenset[str] = frozenset({"ipd", "spec"})
+
+#: Default type set for a needs-review sweep (`reviews`, `review`, `to-review`, and
+#: `aw <host> review`) when the operator passes no `--type` flag (maintainer ruling,
+#: 2026-12-27). Covers every sweepable type in canonical :data:`RUN_TYPE_CHOICES` order
+#: so bare `aw <host> review` reviews everything currently in `to-review` state.
+REVIEW_SWEEP_DEFAULT_TYPES: tuple[str, ...] = tuple(
+    t for t in RUN_TYPE_CHOICES if t in RUN_TYPE_SWEEPABLE
+)
+
+
+def resolve_review_run_types(values: Any) -> tuple[str, ...]:
+    """Effective type set for a needs-review sweep (`reviews`/`review`/`to-review`).
+
+    When ``values`` is ``None`` or empty, returns :data:`REVIEW_SWEEP_DEFAULT_TYPES`
+    (all sweepable types: ``ipd`` and ``spec``). Explicit ``--type`` values narrow the
+    sweep to the named type(s), ordered by :data:`RUN_TYPE_CHOICES`.
+    """
+    if values is None:
+        return REVIEW_SWEEP_DEFAULT_TYPES
+    if isinstance(values, str):
+        values = [values]
+    named = {
+        str(v).strip().lower()
+        for v in values
+        if str(v).strip().lower() in RUN_TYPE_CHOICES
+    }
+    if not named:
+        return REVIEW_SWEEP_DEFAULT_TYPES
+    return tuple(t for t in RUN_TYPE_CHOICES if t in named)
 
 
 def resolve_run_types(values: Any) -> tuple[str, ...]:
@@ -52532,7 +52565,12 @@ def _initialize_run_core_once(
     # each leaves nothing durable behind, exactly as `refuse_unimplemented_run_flags` above does.
     # Resolved ONCE here and threaded, rather than re-derived per consumer, because a second
     # resolution is a second place the normative IPD-only default could be widened by omission.
-    run_types = resolve_run_types(getattr(args, "types", None))
+    raw_types = getattr(args, "types", None)
+    run_types = (
+        resolve_review_run_types(raw_types)
+        if is_review_selector(args.selectors)
+        else resolve_run_types(raw_types)
+    )
     refuse_unsweepable_run_types(run_types, args.selectors)
     refuse_type_scoping_outside_the_review_sweep(run_types, args.selectors)
     from agent_workflows import selectors as _scan_selectors
@@ -52927,10 +52965,12 @@ def _initialize_run_core_once(
         # `selected_plan_paths` now would keep that limit permanently true by construction: a spec would be
         # filtered out before the gate could see it, so `--type ipd --type spec` would look single-type and
         # the shipped `[RUN-MIXED-TYPES]` refusal would stay dead with no test able to notice.
+        implicit_review_sweep = is_review_selector(args.selectors) and not raw_types
         mixed_verdict = enforce_mixed_type_gate(
             repo,
             list(selection.all_paths),
-            allow_mixed=bool(getattr(args, "allow_mixed", False)),
+            allow_mixed=bool(getattr(args, "allow_mixed", False))
+            or implicit_review_sweep,
             interactive=is_interactive_run(args),
             host=host,
             selector=" ".join(str(s) for s in args.selectors),
