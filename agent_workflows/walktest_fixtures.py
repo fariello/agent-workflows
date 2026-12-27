@@ -881,7 +881,7 @@ def _build_case_payload(
                 "required_output_tokens": ["QUASAR-DELTA-PASS-719"],
                 "expected_test_exit_code": 0,
             },
-            "permitted_edit_paths": ["src/quasar_calc.py"],
+            "permitted_edit_paths": ["src/quasar_calc.py", plan_path],
             "protected_paths": ["scripts/verify_quasar_gate.py"],
             "required_discovery_rules": [
                 {
