@@ -1,6 +1,6 @@
 ---
 id: 38wat-yib42
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/38wat-yib42.jsonl; use `aw show 38wat-yib42`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Prune slow_allowlist and run whole-Set Wave 5 verification for Set testeff5
