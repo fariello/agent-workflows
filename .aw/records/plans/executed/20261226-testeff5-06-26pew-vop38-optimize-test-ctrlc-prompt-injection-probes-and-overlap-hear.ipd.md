@@ -1,6 +1,6 @@
 ---
 id: 26pew-vop38
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/26pew-vop38.jsonl; use `aw show 26pew-vop38`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Optimize test_ctrlc_prompt_injection probes and overlap heartbeat checks in test_suite_slot_lock
