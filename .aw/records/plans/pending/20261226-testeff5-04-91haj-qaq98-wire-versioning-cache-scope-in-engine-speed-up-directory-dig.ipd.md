@@ -17,30 +17,30 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Wire `versioning.cache_scope()` in `agent_workflows/engine.py::run`
 
-- [ ] E-01 Capture the pre-edit baseline timing for `tests/test_installer.py`, then wire `agent_workflows/versioning.py::cache_scope` around `agent_workflows/engine.py::run`:
+- [x] E-01 Capture the pre-edit baseline timing for `tests/test_installer.py`, then wire `agent_workflows/versioning.py::cache_scope` around `agent_workflows/engine.py::run`:
   1. Before editing any file, run `python3 -m pytest -m "" tests/test_installer.py` on the unmodified base commit. Record the pass summary and wall-clock duration for `V-02`.
   2. In `agent_workflows/engine.py::run`, enter `_VERSIONING.cache_scope()` (when `_VERSIONING is not None`, matching `agent_workflows/engine.py::install_into_repo` which already wraps `_install_into_repo_impl`) across the `repo_roots` install and `--diff` execution path. Because `install_into_repo` exits its own inner scope before `agent_workflows/engine.py::print_summary` calls `agent_workflows/engine.py::read_version`, entering `_VERSIONING.cache_scope()` at `run` shares one cached `agent_workflows/versioning.py::resolve_version` result across `install_into_repo`, `print_summary`, `--diff` (`collect_source_members`), and multi-repository batches so `_git_describe` runs once per source checkout per `engine.run` invocation instead of 2 to 3 times. Keep consecutive calls outside the scope uncached, and leave `agent_workflows/engine.py::_install_into_repo_impl`, `agent_workflows/engine.py::_system_member_destination`, `agent_workflows/engine.py::plan_uninstall`, and `agent_workflows/engine.py::uninstall_repo` untouched (the latter three are owned by pending plan `63kez-min57`, and `uninstall_repo` never calls `read_version`).
   3. Add a behavioral test in `tests/test_installer.py` confirming that `engine.run` resolves the framework version once per invocation across install and summary (and in `--diff` mode) under `versioning.cache_scope()` while consecutive invocations outside the scope observe updated git or `VERSION` state.
   - Depends on: none
   - Expected outcome: Each `engine.run` call (including `install_into_repo` plus `print_summary`, `--diff`, and multi-repository batches) spawns at most one `_git_describe` pair per source checkout, all version-resolution tests in `tests/test_installer.py`, `tests/test_cli.py`, and `tests/test_versioning.py` pass with 0 failures, and zero edits touch functions owned by `63kez-min57`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Optimize `tests/repo_template.py::directory_content_digest` and remaining setups in `tests/test_installer.py`
 
-- [ ] E-02 Optimize `tests/repo_template.py::directory_content_digest` and remaining uncached setup loops in `tests/test_installer.py` without deleting any test function, row, or assertion:
+- [x] E-02 Optimize `tests/repo_template.py::directory_content_digest` and remaining uncached setup loops in `tests/test_installer.py` without deleting any test function, row, or assertion:
   1. In `tests/repo_template.py::directory_content_digest`, traverse `root_path = Path(root).resolve()` with `os.walk(root_path, followlinks=False)` (skipping symlinked files via `os.path.islink`, computing relative path segments and POSIX relative strings from `root_path` without `Path.relative_to()`). Preserve exact byte-for-byte SHA-256 parity with `sorted(root_path.rglob("*"))` by sorting collected entries by their relative path-parts tuple (`rel_parts = (*dir_parts, fname)`) rather than by flat `rel_posix` string (because `Path.__lt__` compares path-component tuples, where `('a', 'b.md') < ('a.md',)` and `('a', 'z.md') < ('a-b', 'c.md')`, whereas flat strings order `'-'` and `'.'` before `'/'`), then hashing `rel_posix.encode("utf-8")` followed by file bytes.
   2. Audit the slowest non-uninstall setup loops in `tests/test_installer.py` (`InstallPreservationTests::test_every_existing_file_state_is_handled_without_clobbering`, `UntrackedGitignoreInstallTests::test_the_users_gitignore_is_managed_without_being_clobbered`, `InstallerEndToEndTests::test_native_agent_files_mirroring`, `OverwritePromptTests::test_every_prompt_answer_has_the_right_effect_and_exit_code`, and `TargetLayoutResolutionTests::test_every_repo_shape_resolves_and_installs_to_the_right_layout`). Eliminate duplicate template-to-template copies (for example, copying directly from the cached template instead of double-copying when unmodified, and using `copy_function=shutil.copy` where preserving file timestamps or extended attributes via `shutil.copy2` is not asserted) while keeping every template immutability digest check, preservation row, overwrite-prompt row, and layout-resolution row 100% intact.
   3. Add a behavioral parity test in `tests/test_installer.py` confirming `directory_content_digest` matches a reference `sorted(root_path.rglob("*"))` digest across nested directories, sibling shared-prefix file-and-directory names (`a.md`, `a/b.md`, and `a-b/c.md`), file additions, content edits, and ignored symlinks.
   - Depends on: E-01
   - Expected outcome: `tests/test_installer.py` and `tests/test_repo_template.py` pass with 0 failures, zero deleted tests, rows, or assertions, exact SHA-256 parity on shared-prefix and nested trees, and measurably lower wall-clock time than the `E-01` baseline.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Commit, verify timings and types, and run post-commit mutation probes
 
-- [ ] E-03 Commit the `E-01` and `E-02` edits across the three declared paths via `aw commit 91haj-qaq98 -- agent_workflows/engine.py tests/repo_template.py tests/test_installer.py` (required because `tools/mutation_probe.py::probe` checks out committed `HEAD` into an isolated worktree). Then run `python3 -m mypy agent_workflows`, bare `python3 -m pytest` (core merge gate), regression suites (`tests/test_cli.py`, `tests/test_repo_template.py`, `tests/test_versioning.py`), same-host post-edit `python3 -m pytest -m "" tests/test_installer.py` for comparison against the `E-01` baseline, and the two post-commit `tools/mutation_probe.py` JavaScript Object Notation (JSON) checks specified in `V-03`.
+- [x] E-03 Commit the `E-01` and `E-02` edits across the three declared paths via `aw commit 91haj-qaq98 -- agent_workflows/engine.py tests/repo_template.py tests/test_installer.py` (required because `tools/mutation_probe.py::probe` checks out committed `HEAD` into an isolated worktree). Then run `python3 -m mypy agent_workflows`, bare `python3 -m pytest` (core merge gate), regression suites (`tests/test_cli.py`, `tests/test_repo_template.py`, `tests/test_versioning.py`), same-host post-edit `python3 -m pytest -m "" tests/test_installer.py` for comparison against the `E-01` baseline, and the two post-commit `tools/mutation_probe.py` JavaScript Object Notation (JSON) checks specified in `V-03`.
   - Depends on: E-01, E-02
   - Expected outcome: `python3 -m mypy agent_workflows` reports 0 issues, bare `python3 -m pytest` and all targeted suites pass with 0 failures and lower wall-clock time in `tests/test_installer.py` than the `E-01` baseline, and both post-commit `tools/mutation_probe.py` JSON outputs report `"head"` matching `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -111,23 +111,73 @@ No open questions. Backlog `36vip-buv51`, pending plan `63kez-min57`, and execut
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste actual outputs from `python3 -m pytest -m "" tests/test_cli.py tests/test_repo_template.py tests/test_versioning.py` and the new `versioning.cache_scope()` behavioral test in `tests/test_installer.py` confirming 0 failures, single-resolve behavior across `engine.run` (`install_into_repo` + `print_summary` and `--diff`), uncached consecutive calls outside the scope, and `git diff agent_workflows/engine.py` confirming zero changes to `uninstall_repo`, `plan_uninstall`, or `_system_member_destination`.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -m "" tests/test_cli.py tests/test_repo_template.py tests/test_versioning.py` (exit 0):
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `86 passed, 1 skipped in 9.34s` (the 1 skip is `BakedVersionGuardTests::test_baked_version_matches_tag_when_head_is_a_release_tag`, which skips when `HEAD` is not a release tag).
+    - `python3 -m pytest -o addopts="" -v tests/test_installer.py -k "test_engine_run_caches_version_per_invocation_and_refreshes_across_calls or DirectoryContentDigestParityTests"` (exit 0):
+      `tests/test_installer.py::DirectoryContentDigestParityTests::test_directory_content_digest_matches_rglob_across_shared_prefix_edits_and_symlinks PASSED [ 50%]`
+      `tests/test_installer.py::VersionResolutionTests::test_engine_run_caches_version_per_invocation_and_refreshes_across_calls PASSED [100%]`
+      `2 passed, 178 deselected in 0.93s`
+      Confirms single `_git_describe` resolution across multi-repo `engine.run` (`install_into_repo` + `print_summary`) and multi-repo `--diff`, plus uncached consecutive invocations observing updated git and `VERSION`-file state.
+    - `git diff 2c4e71925f93e393b5feb06139ce034489927b04..062c9fa8c87e3ca34597627165c660a1a902afb4 -- agent_workflows/engine.py` (`+7/-0` lines in `run` -> `_run_repo_roots`; zero edits to `_install_into_repo_impl`, `uninstall_repo`, `plan_uninstall`, or `_system_member_destination`):
+      ```diff
+      @@ -10241,6 +10241,13 @@ def run(args: argparse.Namespace) -> int:
+                       returncode = res
+               return returncode
 
-- [ ] V-02 validates E-02
+      +    if _VERSIONING is not None:
+      +        with _VERSIONING.cache_scope():
+      +            return _run_repo_roots(args, repo_roots)
+      +    return _run_repo_roots(args, repo_roots)
+      +
+      +
+      +def _run_repo_roots(args: argparse.Namespace, repo_roots: Sequence[Path]) -> int:
+           returncode = 0
+           import copy
+      ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: Paste actual same-host pre-edit (`E-01`) and post-edit (`E-03`) `python3 -m pytest -m "" tests/test_installer.py` 0-failure pass outputs and wall-clock timings showing measurable reduction, passing output from the `directory_content_digest` parity test (covering nested and shared-prefix `a.md` / `a/b.md` / `a-b/c.md` trees plus symlink ignoring), and `git diff tests/test_installer.py tests/repo_template.py` confirming zero deleted tests, rows, or assertions, preserved template-immutability digests, and zero code-pinning checks.
   - Observed evidence:
-  - Result: pending
+    - Same-host pre-edit baseline on unmodified `2c4e71925f93e393b5feb06139ce034489927b04` (`python3 -m pytest -m "" tests/test_installer.py`, exit 0):
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `178 passed in 14.36s`
+      (Warmed `--durations=25` baseline on the same base commit: `178 passed in 12.36s`; top calls: `InstallPreservationTests` `3.79s`, `UntrackedGitignoreInstallTests` `3.18s`, `InstallerEndToEndTests::test_native_agent_files_mirroring` `1.76s`, `OverwritePromptTests` `1.55s`, `UninstallApplyTests` `1.12s`; `directory_content_digest` on the 798-file template measured `65.86ms`.)
+    - Same-host post-edit on committed `062c9fa8c87e3ca34597627165c660a1a902afb4` (`python3 -m pytest -m "" tests/test_installer.py`, exit 0):
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `180 passed in 12.59s`
+      (Warmed `--durations=15` run: `180 passed in 11.10s`, with `InstallPreservationTests` `2.96s` vs `3.79s`, `UntrackedGitignoreInstallTests` `2.45s` vs `3.18s`, `InstallerEndToEndTests::test_native_agent_files_mirroring` `1.60s` vs `1.76s`, `OverwritePromptTests` `1.03s` vs `1.55s`, `UninstallApplyTests` `0.96s` vs `1.12s`; `directory_content_digest` on the 798-file template measured `25.69ms` vs `65.86ms`.)
+    - Parity test output (`python3 -m pytest -o addopts="" -v tests/test_installer.py -k "DirectoryContentDigestParityTests"`, exit 0):
+      `tests/test_installer.py::DirectoryContentDigestParityTests::test_directory_content_digest_matches_rglob_across_shared_prefix_edits_and_symlinks PASSED [ 50%]`
+      Verifies byte-for-byte SHA-256 parity with `sorted(root_path.rglob("*"))` across nested paths, shared-prefix `a.md` / `a/b.md` / `a/z.md` / `a-b/c.md`, file additions, content edits, and ignored file/broken/directory symlinks.
+    - `git diff 2c4e71925f93e393b5feb06139ce034489927b04..062c9fa8c87e3ca34597627165c660a1a902afb4 -- tests/repo_template.py tests/test_installer.py`:
+      - `tests/repo_template.py` (`+23/-8` lines): replaces `Path.rglob("*")` + `Path.relative_to()` in `directory_content_digest` with `os.walk(root_str, followlinks=False)` skipping symlinks via `os.path.islink`, sorting collected `(rel_parts, full_path)` entries by path-parts tuple, and hashing `"/".join(rel_parts).encode("utf-8")` plus file bytes.
+      - `tests/test_installer.py` (`+431/-160` lines; AST census `Old test count: 174, New test count: 176, Deleted tests: []`, `Added tests: ['test_directory_content_digest_matches_rglob_across_shared_prefix_edits_and_symlinks', 'test_engine_run_caches_version_per_invocation_and_refreshes_across_calls']`): uses `copy_function=shutil.copy` in the four `_copy_*` helpers and per-row copies, reads worker-cached templates directly instead of intermediate `*-template` copies in `InstallPreservationTests`, `OverwritePromptTests`, `UntrackedGitignoreInstallTests`, and `UninstallApplyTests` while preserving all `directory_content_digest` immutability checks (and adding one to `OverwritePromptTests`), skips copying on read-only `operation == "install"` rows in `UntrackedGitignoreInstallTests`, wraps static-source multi-row loops in `versioning.cache_scope()`, and adds the two behavioral tests. Zero deleted tests, rows, or assertions and zero code-pinning checks.
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Paste `git rev-parse HEAD` for the post-`E-02` commit, `python3 -m mypy agent_workflows` (0 issues), bare `python3 -m pytest` (including the `N passed` summary line), and actual JSON outputs from both post-commit `python3 tools/mutation_probe.py <target> --op <op> --format json -- -n auto -m "" tests/test_installer.py` runs:
     1. `agent_workflows/engine.py::install_into_repo` (`--op return-none`), and
     2. `agent_workflows/versioning.py::resolve_version` (`--op return-none`),
     each showing `"head"` equal to `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
   - Observed evidence:
-  - Result: pending
+    - Post-`E-02` commit (`aw commit 91haj-qaq98 -- agent_workflows/engine.py tests/repo_template.py tests/test_installer.py`): `git rev-parse HEAD` = `062c9fa8c87e3ca34597627165c660a1a902afb4`.
+    - `python3 -m mypy agent_workflows` (exit 0):
+      `Success: no issues found in 268 source files`
+    - Bare `python3 -m pytest` (exit 0):
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `3893 passed, 1 skipped, 7 warnings in 26.84s`
+      (An earlier attempt while concurrent Set lanes drove 1-minute host load to `6.45` on 12 CPUs also passed all 3,893 tests in `56.49s` and tripped the 30.00s core budget; the retry at load `1.82` passed cleanly under budget at `26.84s`.)
+    - Mutation probe 1 (`python3 tools/mutation_probe.py agent_workflows/engine.py::install_into_repo --op return-none --format json -- -n auto -m "" tests/test_installer.py`, exit 0):
+      `{"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "062c9fa8c87e3ca34597627165c660a1a902afb4", "mutant_failing": 89, "newly_failing": ["tests.test_installer.AwBlockMigrationTests::test_legacy_block_conversion_and_sibling_preservation", "tests.test_installer.AwBlockMigrationTests::test_reinstall_idempotence_and_declined_section", "tests.test_installer.AwGitignoreSystemUnignoreTests::test_fresh_scratch_repo_install_has_no_plan_review_long", "tests.test_installer.AwGitignoreSystemUnignoreTests::test_install_to_aw_refreshes_shipped_legacy_readmes_and_preserves_custom_readme", "tests.test_installer.AwGitignoreSystemUnignoreTests::test_retired_plans_readme_repaired_while_user_readme_preserved", "tests.test_installer.DeepCleanupTests::test_deep_cleanup_containment_and_at_risk_detection", "tests.test_installer.DeepCleanupTests::test_plan_counts_and_all_recoverable_when_committed", "tests.test_installer.DeepCleanupTests::test_workflows_litter_deep_vs_standard_uninstall", "tests.test_installer.InstallCorrectnessTests::test_rollback_removes_create_setup_artifacts_files", "tests.test_installer.InstallCorrectnessTests::test_rollback_survives_corrupt_created_files_record", "tests.test_installer.InstallCorrectnessTests::test_run_multi_repo_isolates_systemexit", "tests.test_installer.InstallCorrectnessTests::test_run_returns_nonzero_when_a_repo_is_not_a_directory", "tests.test_installer.InstallLeftoverDefaultRemoveTests::test_default_case_f_unattended_install_with_nothing_saved_removes_leftover", "tests.test_installer.InstallLeftoverDefaultRemoveTests::test_default_case_g_saved_defer_keeps_leftover", "tests.test_installer.InstallLeftoverDefaultRemoveTests::test_default_case_h_explicit_flag_overrides_saved_remove", "tests.test_installer.InstallLeftoverDefaultRemoveTests::test_prompt_case_p_attended_empty_answer_removes_leftover", "tests.test_installer.InstallLeftoverDefaultRemoveTests::test_prompt_case_q_attended_n_keeps_leftover_and_reports_defer", "tests.test_installer.InstallLeftoverDefaultRemoveTests::test_prompt_case_r_yes_flag_never_prompts_and_removes", "tests.test_installer.InstallLeftoverDefaultRemoveTests::test_prompt_case_s_saved_defer_never_prompts_and_keeps", "tests.test_installer.InstallLeftoverDefaultRemoveTests::test_prompt_case_t_remember_offer_writes_defaults_leftovers_config"], "newly_failing_total": 89, "operator": "return-none", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_installer.py"], "target": "agent_workflows/engine.py::install_into_repo", "verdict": "killed", "wall_s": 94.83}`
+    - Mutation probe 2 (`python3 tools/mutation_probe.py agent_workflows/versioning.py::resolve_version --op return-none --format json -- -n auto -m "" tests/test_installer.py`, exit 0):
+      `{"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "062c9fa8c87e3ca34597627165c660a1a902afb4", "mutant_failing": 95, "newly_failing": ["tests.test_installer.AwBlockMigrationTests::test_legacy_block_conversion_and_sibling_preservation", "tests.test_installer.AwBlockMigrationTests::test_reinstall_idempotence_and_declined_section", "tests.test_installer.AwGitignoreSystemUnignoreTests::test_fresh_scratch_repo_install_has_no_plan_review_long", "tests.test_installer.AwGitignoreSystemUnignoreTests::test_install_to_aw_refreshes_shipped_legacy_readmes_and_preserves_custom_readme", "tests.test_installer.AwGitignoreSystemUnignoreTests::test_retired_plans_readme_repaired_while_user_readme_preserved", "tests.test_installer.DeepCleanupTests::test_deep_cleanup_containment_and_at_risk_detection", "tests.test_installer.DeepCleanupTests::test_plan_counts_and_all_recoverable_when_committed", "tests.test_installer.DeepCleanupTests::test_workflows_litter_deep_vs_standard_uninstall", "tests.test_installer.InstallCorrectnessTests::test_rollback_removes_create_setup_artifacts_files", "tests.test_installer.InstallCorrectnessTests::test_rollback_survives_corrupt_created_files_record", "tests.test_installer.InstallCorrectnessTests::test_run_multi_repo_isolates_systemexit", "tests.test_installer.InstallLeftoverDefaultRemoveTests::test_default_case_f_unattended_install_with_nothing_saved_removes_leftover", "tests.test_installer.InstallLeftoverDefaultRemoveTests::test_default_case_g_saved_defer_keeps_leftover", "tests.test_installer.InstallLeftoverDefaultRemoveTests::test_default_case_h_explicit_flag_overrides_saved_remove", "tests.test_installer.InstallLeftoverDefaultRemoveTests::test_prompt_case_p_attended_empty_answer_removes_leftover", "tests.test_installer.InstallLeftoverDefaultRemoveTests::test_prompt_case_q_attended_n_keeps_leftover_and_reports_defer", "tests.test_installer.InstallLeftoverDefaultRemoveTests::test_prompt_case_r_yes_flag_never_prompts_and_removes", "tests.test_installer.InstallLeftoverDefaultRemoveTests::test_prompt_case_s_saved_defer_never_prompts_and_keeps", "tests.test_installer.InstallLeftoverDefaultRemoveTests::test_prompt_case_t_remember_offer_writes_defaults_leftovers_config", "tests.test_installer.InstallLeftoverDefaultRemoveTests::test_prompt_case_u_zero_removable_leftovers_prompts_nothing"], "newly_failing_total": 95, "operator": "return-none", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_installer.py"], "target": "agent_workflows/versioning.py::resolve_version", "verdict": "killed", "wall_s": 172.71}`
+    - Both JSON outputs confirm `"head"` equals `062c9fa8c87e3ca34597627165c660a1a902afb4`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0` (`89` and `95`).
+  - Result: pass
 
 ## Approval and execution gate
 
