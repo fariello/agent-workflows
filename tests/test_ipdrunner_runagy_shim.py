@@ -11,9 +11,10 @@ import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
-from agent_workflows import render_stream, runner_shared
+from agent_workflows import host_sandbox_profile, render_stream, runner_shared
 from agent_workflows.runners import agy as agy_runner
 from tests import support
 from tests.record_builder import RecordBuilder
@@ -514,6 +515,37 @@ class AgyParserAndDiscoveryTests(unittest.TestCase):
 
 
 _AGY_MOCK_REPO_TEMPLATE: Path | None = None
+_ORIG_DETECT_HOST_CAPABILITIES = host_sandbox_profile.detect_host_capabilities
+_WORKER_HOST_CAPABILITIES_CACHE: dict[
+    tuple[str, str | None], host_sandbox_profile.HostSandboxCapabilities
+] = {}
+_NON_QUEUE_SUBCOMMANDS = frozenset({"status", "report", "stop", "integrate", "audit"})
+_OUTPUT_MODE_FLAGS = frozenset({"--quiet", "-q", "--raw", "--output-mode"})
+
+
+def _cached_detect_host_capabilities(
+    host: str,
+    platform_name: str | None = None,
+    *,
+    kiro_registry: Any = None,
+    kiro_version_runner: Any = None,
+    now: Any = None,
+) -> host_sandbox_profile.HostSandboxCapabilities:
+    """Memoize real OS sandbox capability probes once per worker, returning a fresh copy."""
+    if kiro_registry is not None or kiro_version_runner is not None or now is not None:
+        return _ORIG_DETECT_HOST_CAPABILITIES(
+            host,
+            platform_name,
+            kiro_registry=kiro_registry,
+            kiro_version_runner=kiro_version_runner,
+            now=now,
+        )
+    key = (host, platform_name)
+    cached = _WORKER_HOST_CAPABILITIES_CACHE.get(key)
+    if cached is None:
+        cached = _ORIG_DETECT_HOST_CAPABILITIES(host, platform_name)
+        _WORKER_HOST_CAPABILITIES_CACHE[key] = cached
+    return host_sandbox_profile.HostSandboxCapabilities.from_dict(cached.to_dict())
 
 
 def _reset_agy_mock_repo_template() -> None:
@@ -603,6 +635,17 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
 
     def _run_driver_inproc(self, argv: list[str], *, cwd: Path) -> support.RunResult:
         """Drive `driver.main(argv)` in-process through the `runagy.py` re-export shim."""
+        effective_argv = list(argv)
+        if (
+            effective_argv
+            and effective_argv[0] not in _NON_QUEUE_SUBCOMMANDS
+            and not any(
+                tok in _OUTPUT_MODE_FLAGS or tok.startswith("--output-mode=")
+                for tok in effective_argv
+            )
+        ):
+            effective_argv.append("--quiet")
+
         old_cwd = os.getcwd()
         old_env = dict(os.environ)
         old_argv = list(sys.argv)
@@ -616,9 +659,14 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
             os.environ["PYTHONPATH"] = os.fspath(REPO_ROOT)
             os.environ.pop("AW_EXECUTION_ROLE", None)
             os.chdir(cwd)
-            sys.argv = [os.fspath(Path(driver.__file__).resolve()), *argv]
+            sys.argv = [os.fspath(Path(driver.__file__).resolve()), *effective_argv]
             with (
                 support.inproc_pinned_cli(),
+                mock.patch.object(
+                    host_sandbox_profile,
+                    "detect_host_capabilities",
+                    _cached_detect_host_capabilities,
+                ),
                 mock.patch.object(
                     runner_shared,
                     "start_suite_baseline",
@@ -638,7 +686,7 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
                 contextlib.redirect_stderr(err),
             ):
                 try:
-                    code: object = driver.main(list(argv))
+                    code: object = driver.main(list(effective_argv))
                 except SystemExit as exc:
                     code = exc.code
                     if code is not None and not isinstance(code, int):
@@ -659,7 +707,7 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
         else:
             returncode = 1
         return support.RunResult(
-            argv=list(argv),
+            argv=list(effective_argv),
             returncode=returncode,
             stdout=out.getvalue(),
             stderr=err.getvalue(),
@@ -844,6 +892,7 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
                     os.fspath(repo),
                     "--agy",
                     os.fspath(fake_agy),
+                    "--prepare-only",
                 ],
                 cwd=repo,
                 env=self._subprocess_env(root),

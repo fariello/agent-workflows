@@ -12,8 +12,10 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, Iterator
 from unittest import mock
@@ -28,12 +30,17 @@ from agent_workflows import (
     runner_shared,
 )
 from agent_workflows.runners import codex as codex_runner
+from tests import support
 from tests.fake_codex_cli import (
     codex_qualified_scenario,
     install_fake_codex_cli,
 )
 from tests.record_builder import RecordBuilder
-from tests.support import clone_template_git_repo
+from tests.support import (
+    clone_template_git_repo,
+    inproc_pinned_cli,
+    register_process_tempdir,
+)
 
 # Core marks are applied per test: fast host-label, parser, profile, event-rendering,
 # capability/hardened-profile refusal, and redaction invariants stay in `core`, while
@@ -51,13 +58,134 @@ def _synthetic_codex_token(tag: str) -> str:
     return "_".join(("codex", "access", "runner", tag))
 
 
-def _init_git_repo(repo_root: Path) -> None:
-    clone_template_git_repo(repo_root, with_commit=False, branch="main")
-    (repo_root / ".gitignore").write_text(
+_CODEX_BASE_REPO_TEMPLATE: Path | None = None
+_CODEX_CDX302_REPO_TEMPLATE: Path | None = None
+_ORIG_DETECT_HOST_CAPABILITIES = hsp.detect_host_capabilities
+_WORKER_HOST_CAPABILITIES_CACHE: dict[
+    tuple[str, str | None], hsp.HostSandboxCapabilities
+] = {}
+
+
+def _reset_codex_base_repo_template() -> None:
+    global _CODEX_BASE_REPO_TEMPLATE
+    _CODEX_BASE_REPO_TEMPLATE = None
+
+
+def _reset_codex_cdx302_repo_template() -> None:
+    global _CODEX_CDX302_REPO_TEMPLATE
+    _CODEX_CDX302_REPO_TEMPLATE = None
+
+
+def _cached_detect_host_capabilities(
+    host: str,
+    platform_name: str | None = None,
+    *,
+    kiro_registry: Any = None,
+    kiro_version_runner: Any = None,
+    now: Any = None,
+) -> hsp.HostSandboxCapabilities:
+    """Memoize real OS sandbox capability probes once per worker, returning a fresh copy."""
+    if kiro_registry is not None or kiro_version_runner is not None or now is not None:
+        return _ORIG_DETECT_HOST_CAPABILITIES(
+            host,
+            platform_name,
+            kiro_registry=kiro_registry,
+            kiro_version_runner=kiro_version_runner,
+            now=now,
+        )
+    key = (host, platform_name)
+    cached = _WORKER_HOST_CAPABILITIES_CACHE.get(key)
+    if cached is None:
+        cached = _ORIG_DETECT_HOST_CAPABILITIES(host, platform_name)
+        _WORKER_HOST_CAPABILITIES_CACHE[key] = cached
+    return hsp.HostSandboxCapabilities.from_dict(cached.to_dict())
+
+
+@contextlib.contextmanager
+def _codex_inproc_and_cached_caps() -> Iterator[None]:
+    """Enable inproc_pinned_cli, skip suite baseline, and memoize host capability probes."""
+    with (
+        inproc_pinned_cli(),
+        mock.patch.object(
+            runner_shared,
+            "start_suite_baseline",
+            return_value=(
+                None,
+                runner_shared.suite_baseline_absent(
+                    "disabled in unit fixture", base_commit=""
+                ),
+            ),
+        ),
+        mock.patch.object(
+            hsp,
+            "detect_host_capabilities",
+            _cached_detect_host_capabilities,
+        ),
+        mock.patch.object(
+            codex_runner,
+            "detect_host_capabilities",
+            _cached_detect_host_capabilities,
+        ),
+    ):
+        yield
+
+
+def _get_codex_base_repo_template() -> Path:
+    """Build one per-worker committed base git repo template on `clone_template_git_repo`."""
+    global _CODEX_BASE_REPO_TEMPLATE
+    if (
+        _CODEX_BASE_REPO_TEMPLATE is not None
+        and (_CODEX_BASE_REPO_TEMPLATE / ".git").is_dir()
+    ):
+        return _CODEX_BASE_REPO_TEMPLATE
+
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw-codex-base-tpl-"))
+    register_process_tempdir(tmp_root, reset=_reset_codex_base_repo_template)
+    tpl = clone_template_git_repo(tmp_root / "repo", with_commit=False, branch="main")
+    (tpl / ".gitignore").write_text(
         ".aw/state/\n.aw/runs/\n.aw/worktrees/\n", encoding="utf-8"
     )
-    subprocess.run(["git", "add", ".gitignore"], cwd=repo_root, check=True)
-    subprocess.run(["git", "commit", "-qm", "init"], cwd=repo_root, check=True)
+    c_env = support.clean_git_env()
+    subprocess.run(["git", "add", ".gitignore"], cwd=tpl, env=c_env, check=True)
+    subprocess.run(["git", "commit", "-qm", "init"], cwd=tpl, env=c_env, check=True)
+    _CODEX_BASE_REPO_TEMPLATE = tpl
+    return tpl
+
+
+def _init_git_repo(repo_root: Path) -> None:
+    tpl = _get_codex_base_repo_template()
+    repo_root.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        tpl,
+        repo_root,
+        symlinks=True,
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
+    )
+
+
+def _clone_cdx302_plan_repo(repo_root: Path) -> None:
+    """Clone a worker-cached committed repo pre-populated with approved plan `cdx302`."""
+    global _CODEX_CDX302_REPO_TEMPLATE
+    if (
+        _CODEX_CDX302_REPO_TEMPLATE is None
+        or not (_CODEX_CDX302_REPO_TEMPLATE / ".git").is_dir()
+    ):
+        tmp_root = Path(tempfile.mkdtemp(prefix="aw-codex-cdx302-tpl-"))
+        register_process_tempdir(tmp_root, reset=_reset_codex_cdx302_repo_template)
+        tpl = tmp_root / "repo"
+        _init_git_repo(tpl)
+        _add_approved_plan(tpl, id6="cdx302", order=1, slug="fault-mode")
+        _CODEX_CDX302_REPO_TEMPLATE = tpl
+
+    repo_root.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        _CODEX_CDX302_REPO_TEMPLATE,
+        repo_root,
+        symlinks=True,
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
+    )
 
 
 def _add_approved_plan(
@@ -116,9 +244,13 @@ def _add_approved_plan(
             ),
         )
     )
-    subprocess.run(["git", "add", ".aw/records"], cwd=repo_root, check=True)
+    c_env = support.clean_git_env()
+    subprocess.run(["git", "add", ".aw/records"], cwd=repo_root, env=c_env, check=True)
     subprocess.run(
-        ["git", "commit", "-qm", f"add plan {id6}"], cwd=repo_root, check=True
+        ["git", "commit", "-qm", f"add plan {id6}"],
+        cwd=repo_root,
+        env=c_env,
+        check=True,
     )
     return plan_path
 
@@ -557,6 +689,11 @@ class TestCodexHostLabelsParserAndProfileResolution:
 class TestCodexTwoLaneEndToEndQueueAndPromptParity:
     """(2) Two-lane isolated queue execution, fresh-session verification, integration, and prompt audit."""
 
+    @pytest.fixture(autouse=True)
+    def _fast_inproc_and_cached_caps(self) -> Iterator[None]:
+        with _codex_inproc_and_cached_caps():
+            yield
+
     def test_two_lane_offline_fake_codex_queue_executes_verifies_and_integrates(
         self, tmp_path: Path
     ) -> None:
@@ -584,7 +721,7 @@ class TestCodexTwoLaneEndToEndQueueAndPromptParity:
             ["codextest"],
             codex_executable=install.executable,
             run_id=run_id,
-            extra_flags=["--model", "gpt-5.3-codex", "--effort", "high"],
+            extra_flags=["--model", "gpt-5.3-codex", "--effort", "high", "--quiet"],
         )
 
         env = _clean_codex_env(home=user_home, codex_home=codex_home)
@@ -853,6 +990,11 @@ class TestCodexTwoLaneEndToEndQueueAndPromptParity:
 class TestCodexTerminalFailuresStreamingModelObservationAndPromptBounding:
     """(3) 64 KiB prompt bounding, streaming renderer, fail-closed outcomes, stall, model observation."""
 
+    @pytest.fixture(autouse=True)
+    def _fast_inproc_and_cached_caps(self) -> Iterator[None]:
+        with _codex_inproc_and_cached_caps():
+            yield
+
     def test_over_200kib_prompt_is_bounded_under_64kib_and_cleaned_up_in_finally(
         self, tmp_path: Path
     ) -> None:
@@ -1041,8 +1183,7 @@ class TestCodexTerminalFailuresStreamingModelObservationAndPromptBounding:
         self, tmp_path: Path, fault_mode: str, expected_cls: str
     ) -> None:
         repo = tmp_path / "repo"
-        _init_git_repo(repo)
-        _add_approved_plan(repo, id6="cdx302", order=1, slug=f"fault-{fault_mode}")
+        _clone_cdx302_plan_repo(repo)
 
         install = install_fake_codex_cli(
             tmp_path / "fake-codex",
@@ -1053,7 +1194,7 @@ class TestCodexTerminalFailuresStreamingModelObservationAndPromptBounding:
             ["cdx302"],
             codex_executable=install.executable,
             run_id=f"run-fault-{fault_mode}",
-            extra_flags=["--no-verify"],
+            extra_flags=["--no-verify", "--retry-budget", "0", "--quiet"],
         )
         run_dir = codex_runner.initialize_run(args)
 

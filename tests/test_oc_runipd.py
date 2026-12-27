@@ -30,6 +30,7 @@ import pytest
 from agent_workflows.runners import agy as agy_runipd
 from agent_workflows import artifact_core as core
 from agent_workflows import artifact_meta
+from agent_workflows import host_sandbox_profile
 from agent_workflows import oc_models
 from agent_workflows.runners import oc as driver
 from agent_workflows import runner_shared
@@ -87,8 +88,58 @@ def _clone_base_driver_repo(dest: Path) -> Path:
     return dest
 
 
+_ORIG_DETECT_HOST_CAPABILITIES = host_sandbox_profile.detect_host_capabilities
+_WORKER_HOST_CAPABILITIES_CACHE: dict[
+    tuple[str, str | None], host_sandbox_profile.HostSandboxCapabilities
+] = {}
+
+
+def _cached_detect_host_capabilities(
+    host: str,
+    platform_name: str | None = None,
+    *,
+    kiro_registry: Any = None,
+    kiro_version_runner: Any = None,
+    now: Any = None,
+) -> host_sandbox_profile.HostSandboxCapabilities:
+    """Memoize real OS sandbox capability probes once per worker, returning a fresh copy."""
+    if kiro_registry is not None or kiro_version_runner is not None or now is not None:
+        return _ORIG_DETECT_HOST_CAPABILITIES(
+            host,
+            platform_name,
+            kiro_registry=kiro_registry,
+            kiro_version_runner=kiro_version_runner,
+            now=now,
+        )
+    key = (host, platform_name)
+    cached = _WORKER_HOST_CAPABILITIES_CACHE.get(key)
+    if cached is None:
+        cached = _ORIG_DETECT_HOST_CAPABILITIES(host, platform_name)
+        _WORKER_HOST_CAPABILITIES_CACHE[key] = cached
+    return host_sandbox_profile.HostSandboxCapabilities.from_dict(cached.to_dict())
+
+
+def _cache_host_capabilities(case: unittest.TestCase) -> None:
+    """Memoize real OS sandbox capability probes once per worker for non-sandbox classes."""
+    hsp_caps_patcher = mock.patch.object(
+        host_sandbox_profile,
+        "detect_host_capabilities",
+        _cached_detect_host_capabilities,
+    )
+    hsp_caps_patcher.start()
+    case.addCleanup(hsp_caps_patcher.stop)
+
+    oc_caps_patcher = mock.patch.object(
+        driver,
+        "detect_host_capabilities",
+        _cached_detect_host_capabilities,
+    )
+    oc_caps_patcher.start()
+    case.addCleanup(oc_caps_patcher.stop)
+
+
 def _enable_inproc_pinned_and_skip_baseline(case: unittest.TestCase) -> None:
-    """Enter opt-in in-process pinned CLI dispatch and skip background suite baseline."""
+    """Enter opt-in in-process pinned CLI dispatch, cache host probes, and skip suite baseline."""
     baseline_patcher = mock.patch.object(
         runner_shared,
         "start_suite_baseline",
@@ -101,6 +152,8 @@ def _enable_inproc_pinned_and_skip_baseline(case: unittest.TestCase) -> None:
     )
     baseline_patcher.start()
     case.addCleanup(baseline_patcher.stop)
+
+    _cache_host_capabilities(case)
 
     inproc_cm = support.inproc_pinned_cli()
     inproc_cm.__enter__()
@@ -289,6 +342,7 @@ class DriverTests(unittest.TestCase):
                     os.fspath(runbook),
                     "--opencode",
                     os.fspath(fake),
+                    "--quiet",
                 ],
                 cwd=repo,
                 env=_DRIVER_INPROC_ENV,
@@ -426,6 +480,7 @@ class ReviewPlanRoutingTests(unittest.TestCase):
                     ses_test_val,
                     "--opencode",
                     os.fspath(fake),
+                    "--quiet",
                 ],
                 cwd=repo,
                 env=_DRIVER_INPROC_ENV,
@@ -463,6 +518,9 @@ class ReviewPlanRoutingTests(unittest.TestCase):
 
 
 class SelectorResolutionTests(unittest.TestCase):
+    def setUp(self) -> None:
+        _cache_host_capabilities(self)
+
     def test_dynamic_plan_discovery_without_manifest(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -2193,6 +2251,7 @@ class AllSelectorAndFullAutoTests(unittest.TestCase):
                     "--full-auto",
                     "--opencode",
                     os.fspath(fake),
+                    "--quiet",
                 ],
                 cwd=repo,
                 env=_DRIVER_INPROC_ENV,
@@ -2308,6 +2367,7 @@ class AllSelectorAndFullAutoTests(unittest.TestCase):
                     "--no-full-auto",
                     "--opencode",
                     os.fspath(fake),
+                    "--quiet",
                 ],
                 cwd=repo,
                 env=_DRIVER_INPROC_ENV,
@@ -3321,6 +3381,7 @@ class SelfFinalizeWiringTests(unittest.TestCase):
                 # These 66daj-moq38 wiring tests exercise the begin/finalize wiring in the MAIN tree;
                 # the driverfin-02 worktree isolation is covered by WorktreeIsolationTests below.
                 "isolate_worktree": False,
+                "output_mode": "quiet",
             },
         }
         return state, item
@@ -3766,6 +3827,7 @@ class SpecEditReportBehavioralTests(unittest.TestCase):
                 "self_finalize": True,
                 "no_audit": True,
                 "isolate_worktree": False,
+                "output_mode": "quiet",
             },
         }
         return state, item
@@ -3934,6 +3996,7 @@ class WorktreeIsolationTests(unittest.TestCase):
                 "self_finalize": True,
                 "isolate_worktree": True,
                 "no_audit": False,  # exercise the verify->finalize->integrate path
+                "output_mode": "quiet",
             },
         }
         return state, item
@@ -4353,6 +4416,7 @@ class FailClosedIntegrationGuardTests(unittest.TestCase):
                 "self_finalize": True,
                 "isolate_worktree": True,
                 "no_audit": False,
+                "output_mode": "quiet",
             },
         }
         return state, item
@@ -5906,6 +5970,9 @@ class EmptyReviewSweepExitsZeroTests(unittest.TestCase):
     exits 2; only the status selectors are exempt."
     """
 
+    def setUp(self) -> None:
+        _cache_host_capabilities(self)
+
     def test_empty_review_sweep_selection_semantics(self):
         self.assertTrue(issubclass(driver.EmptyStatusSelection, driver.DriverError))
 
@@ -6280,6 +6347,9 @@ class LaunchProfileResolutionTests(unittest.TestCase):
 class LaunchProfileDurableStateTests(unittest.TestCase):
     """E-03: the frozen provenance snapshot and the surfaces that render it."""
 
+    def setUp(self) -> None:
+        _cache_host_capabilities(self)
+
     def _start(self, root: Path, extra_argv: list, store_doc: dict) -> Path:
         repo = root / "repo"
         _init_repo_with_conforming_plan(repo, "prof02")
@@ -6390,6 +6460,9 @@ class LaunchProfileDurableStateTests(unittest.TestCase):
 
 class LaunchProfileFrozenTurnArgvTests(unittest.TestCase):
     """E-04: EVERY turn type uses the frozen identity, and resume never re-resolves it."""
+
+    def setUp(self) -> None:
+        _cache_host_capabilities(self)
 
     def _state(self, options: dict) -> dict:
         return {
@@ -6641,6 +6714,9 @@ _VERIFY_ROUTING_STORE = {
 
 class VerifierLaunchFreezeTests(unittest.TestCase):
     """E-02: BOTH launches frozen at creation, before any durable side effect, and never re-resolved."""
+
+    def setUp(self) -> None:
+        _cache_host_capabilities(self)
 
     def _prepare(self, root: Path, extra_argv: list, store_doc: dict | None) -> Path:
         repo = root / "repo"
@@ -7145,6 +7221,9 @@ class OcTelemetryWiringTests(unittest.TestCase):
 
 class VerifierGateAndRunnerBugTests(unittest.TestCase):
     """Regression tests for runner correctness bug fixes (53yaj-bem32 E-01, E-09, E-11)."""
+
+    def setUp(self) -> None:
+        _cache_host_capabilities(self)
 
     def test_verifier_gate(self):
         """E-01: Verifier output with CORRECTION_REQUIRED results in unverified, partial disposition, and no finalize."""
@@ -8194,6 +8273,9 @@ class AgyCardIsNotResolvableTests(unittest.TestCase):
 
 class StartupAttentionIntegrityReportTests(unittest.TestCase):
     """E-03 & E-04: Test the startup report for an invalid cross-tree attention view."""
+
+    def setUp(self) -> None:
+        _cache_host_capabilities(self)
 
     def test_startup_attention_integrity_report(self):
         # 1. Invalid board is reported at run start
