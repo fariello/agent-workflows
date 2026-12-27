@@ -2,3 +2,4 @@
 {"actor":{"tool":"aw ipd sync"},"append":2,"at":"2026-12-27T03:01:40.122186+00:00","fields":{"highest_e_allocated":"03"},"op":"set","seq":2,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-27T03:03:08.324827+00:00","fields":{"item_dependencies":"executed:25tod-qab19, executed:26pew-vop38, executed:32qur-neq89, executed:74sew-dob12, executed:90quv-qem55, executed:91haj-qaq98"},"op":"set","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-27T03:03:08.324827+00:00","message":"set Item-Dependencies to executed:25tod-qab19, executed:26pew-vop38, executed:32qur-neq89, executed:74sew-dob12, executed:90quv-qem55, executed:91haj-qaq98","op":"note","seq":4,"v":1}
+{"actor":{"tool":"aw set"},"append":5,"at":"2026-12-27T03:04:11.553821+00:00","from":"draft","message":"Ready for plan-review: Set testeff5 child graduating 36vip-buv51","op":"transition","seq":5,"to":"to-review","v":1}

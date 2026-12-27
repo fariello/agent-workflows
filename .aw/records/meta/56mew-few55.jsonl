@@ -4,3 +4,5 @@
 {"actor":{"tool":"aw ipd sync"},"append":4,"at":"2026-12-27T03:01:21.781737+00:00","fields":{"highest_e_allocated":"07"},"op":"set","seq":4,"v":1}
 {"actor":{"tool":"aw set"},"append":5,"at":"2026-12-27T03:01:43.764426+00:00","fields":{"item_dependencies":"none"},"op":"set","seq":5,"v":1}
 {"actor":{"tool":"aw set"},"append":5,"at":"2026-12-27T03:01:43.764426+00:00","message":"set Item-Dependencies to none","op":"note","seq":6,"v":1}
+{"actor":{"model":"uri/its_direct/pt3-claude-opus-5.5-1m-us","tool":"aw oc run"},"append":7,"at":"2026-12-27T03:03:58.780740+00:00","coverage":"pass","coverage_fingerprint":"78b1d615a47e6bd28e1d3a4a7746b335aaaa4c73dcf1643ff64a127320258638","message":"fingerprint 78b1d615a47e, model uri/its_direct/pt3-claude-opus-5.5-1m-us","op":"coverage","seq":7,"v":1}
+{"actor":{"tool":"aw set"},"append":8,"at":"2026-12-27T03:04:15.106952+00:00","from":"draft","message":"Ready for plan-review: Set testeff5 orchestrator graduating 36vip-buv51","op":"transition","seq":8,"to":"to-review","v":1}
