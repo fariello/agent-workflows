@@ -106,6 +106,7 @@ flowchart TD
 
 - Pre-resolving destination context in `agent_workflows/engine.py::plan_uninstall`, `agent_workflows/engine.py::uninstall_repo`, and `agent_workflows/engine.py::_system_member_destination`: owned by pending bug plan `63kez-min57` (graduating backlog item `42gaw-xak57`), complementary to child `91haj-qaq98`.
   - Carrier: 63kez-min57
+  - Carrier-Evidence: .aw/records/plans/executed/20261226-uninstperf-01-63kez-min57-pre-resolve-system-destination-context-in-uninstall-and-enab.ipd.md
 - Wave 6 speedup for any remaining slow test files outside the 10 files named in backlog `36vip-buv51`: evaluated conditionally by child `38wat-yib42` (`E-03`) after measuring combined HEAD, which files a tracked Wave 6 follow-up backlog item via `aw backlog new --apply` if `make test-all` still exceeds 120s.
   - Carrier-Declined: conditional on child 38wat-yib42 E-03 combined thorough-tier measurement; 38wat-yib42 creates a tracked Wave 6 follow-up backlog item via aw backlog new --apply if make test-all exceeds 120s, otherwise no Wave 6 speedup is needed.
 

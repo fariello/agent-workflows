@@ -82,6 +82,7 @@ flowchart TD
 
 - Pre-resolving destination context in `agent_workflows/engine.py::plan_uninstall`, `agent_workflows/engine.py::uninstall_repo`, and `agent_workflows/engine.py::_system_member_destination`: owned by pending bug plan `63kez-min57` (graduating `42gaw-xak57`).
   - Carrier: 63kez-min57
+  - Carrier-Evidence: .aw/records/plans/executed/20261226-uninstperf-01-63kez-min57-pre-resolve-system-destination-context-in-uninstall-and-enab.ipd.md
 - `tests/slow_allowlist.txt` pruning and whole-Set `make test-all` verification: owned by Set `testeff5` Order 07 (`38wat-yib42`).
   - Carrier: 38wat-yib42
 
