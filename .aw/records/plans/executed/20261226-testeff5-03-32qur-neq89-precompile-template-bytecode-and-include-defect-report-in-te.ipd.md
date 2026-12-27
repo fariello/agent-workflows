@@ -1,6 +1,6 @@
 ---
 id: 32qur-neq89
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/32qur-neq89.jsonl; use `aw show 32qur-neq89`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Precompile template bytecode and include defect report in test_runfresh_end_to_end
