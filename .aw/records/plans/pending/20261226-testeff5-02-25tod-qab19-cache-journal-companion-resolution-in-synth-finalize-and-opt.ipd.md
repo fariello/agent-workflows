@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Cache non-moving companion and metadata resolution in `agent_workflows/synth_finalize.py`
 
-- [ ] E-01 Capture the pre-edit baseline timing for `tests/test_synth_finalize.py`, then eliminate redundant per-step `resolve_brief_companion_dir`, `resolve_research_root`, and `_meta_context` churn inside `agent_workflows/synth_finalize.py::run_finalize`:
+- [x] E-01 Capture the pre-edit baseline timing for `tests/test_synth_finalize.py`, then eliminate redundant per-step `resolve_brief_companion_dir`, `resolve_research_root`, and `_meta_context` churn inside `agent_workflows/synth_finalize.py::run_finalize`:
   1. Before editing any file, run `python3 -m pytest -m "" tests/test_synth_finalize.py` on the unmodified base commit and record the pass summary and wall-clock duration for `V-02`.
   2. In `agent_workflows/synth_finalize.py::run_finalize`, keep `comp` updated dynamically across the journal step loop without calling `agent_workflows/synth_finalize.py::resolve_brief_companion_dir` unconditionally on steps where the brief did not move:
      - Guard every non-moving companion refresh site inside and immediately after the journal step loop — pre-step, `record-terminal-state`, `commit-finalized`, `write-receipt`, post-step before `agent_workflows/synth_finalize.py::_persist_journal`, and post-loop before `_load_existing_receipt` / `_run_finalize_commit` — so `comp = resolve_brief_companion_dir(repo, run_doc, project_context=ctx)` runs only when `comp is None` or `not comp.is_dir()` (handling fresh runs, crash resumptions, and external moves safely).
@@ -28,24 +28,24 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. Accept an optional keyword argument `project_context: Any = None` (default `None`) on `agent_workflows/synth_finalize.py::resolve_record_path`, `agent_workflows/synth_finalize.py::resolve_brief_path`, and `agent_workflows/synth_finalize.py::resolve_brief_companion_dir`, reusing `project_context` when passed and forwarding it from `run_finalize` across every remaining `resolve_record_path`, `resolve_brief_path`, and `resolve_brief_companion_dir` call inside the journal loop.
   - Depends on: none
   - Expected outcome: `run_finalize` cuts per-finalize `resolve_brief_companion_dir`, `resolve_record_path`, `resolve_research_root`, and `legacy_context` calls sharply (to entry + post-`research-promote-brief` refresh on non-moving steps) while keeping `R-63a` crash recovery across brief-companion moves and all three storage backends (`repository`, `companion`, `home`) 100% intact.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Optimize remaining repeated fixtures in `tests/test_synth_finalize.py`
 
-- [ ] E-02 Optimize remaining repeated setups in `tests/test_synth_finalize.py` without removing or weakening any scenario, bucket, or assertion:
+- [x] E-02 Optimize remaining repeated setups in `tests/test_synth_finalize.py` without removing or weakening any scenario, bucket, or assertion:
   1. Audit `tests/test_synth_finalize.py::test_all_five_not_multi_model_cases_stay_draft_exit_0` (5.24s) and `tests/test_synth_finalize.py::test_research_finalize_flush_caps_structure_completeness_and_refusals` (3.75s): where multiple subcases share an identical base seeded repository shape (for example, the four 2-participant subcases of `test_research_finalize_flush_caps_structure_completeness_and_refusals` sharing a worker-cached seeded research-run template registered via `tests/support.py::register_process_tempdir`, or `case5-two-imported-unknown-identity` and `imported-identified` sharing a 2-participant imported `include_matrix=True` template, or keyed worker-cached templates matching each distinct structural shape), clone from the matching cached template and apply targeted in-place JSON/file overrides instead of rebuilding every subcase from scratch. Preserve every subcase's exact structural shape (including `include_matrix=False` and `surviving_indices=[0]` on `case2-one-survivor-of-three`, participant counts, imported flags, and `has_hidden_incumbent`).
   2. In `tests/test_synth_finalize.py::test_fault_injection_after_every_journal_step_and_cancel_after_receipt` (4 buckets totaling 16.89s), confirm every step-fault assertion, receipt-cancel assertion, and `R-63a` brief-companion move recovery check remains completely intact while benefiting from `E-01` (and reusing the worker-cached `include_rejected_candidate=True` template).
   3. Add a focused behavioral assertion (within an existing test or a new test function in `tests/test_synth_finalize.py`, zero deleted test functions) confirming that when `<C>` moves during `research-promote-brief`, all post-move journal steps and receipt writes land in the post-move companion directory rather than a stale pre-move path.
   - Depends on: E-01
   - Expected outcome: All tests in `tests/test_synth_finalize.py` pass with 0 failures, zero deleted test functions, cases, or assertions (verified in `git diff tests/test_synth_finalize.py`), preserved coverage across all 4 fault-injection buckets, all 3 storage backends, and all 5 not-multi-model cases, and substantially lower wall-clock time than the `E-01` baseline.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Commit, verify timings and types, and run post-commit mutation probes
 
-- [ ] E-03 Commit the `E-01` and `E-02` edits across the two declared paths via `aw commit 25tod-qab19 -- agent_workflows/synth_finalize.py tests/test_synth_finalize.py` (required because `tools/mutation_probe.py::probe` checks out committed `HEAD` into an isolated worktree), run `python3 -m mypy agent_workflows`, bare `python3 -m pytest` (core merge gate), same-host post-edit `python3 -m pytest -m "" tests/test_synth_finalize.py`, and the two post-commit `tools/mutation_probe.py` JavaScript Object Notation (JSON) checks specified in `V-03`.
+- [x] E-03 Commit the `E-01` and `E-02` edits across the two declared paths via `aw commit 25tod-qab19 -- agent_workflows/synth_finalize.py tests/test_synth_finalize.py` (required because `tools/mutation_probe.py::probe` checks out committed `HEAD` into an isolated worktree), run `python3 -m mypy agent_workflows`, bare `python3 -m pytest` (core merge gate), same-host post-edit `python3 -m pytest -m "" tests/test_synth_finalize.py`, and the two post-commit `tools/mutation_probe.py` JavaScript Object Notation (JSON) checks specified in `V-03`.
   - Depends on: E-01, E-02
   - Expected outcome: `python3 -m mypy agent_workflows` reports 0 issues, bare `python3 -m pytest` and `tests/test_synth_finalize.py` pass with 0 failures and lower wall-clock time than the `E-01` baseline, and both post-commit `tools/mutation_probe.py` JSON outputs report `"head"` matching `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -113,23 +113,60 @@ No open questions. Backlog `36vip-buv51`, specification `37jip-mej96`, and execu
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste actual outputs from running the crash-recovery fault-injection, multi-backend, not-multi-model, research-finalize, and post-move companion-write behavioral tests in `tests/test_synth_finalize.py` (non-binding selector pointer: `python3 -m pytest -m "" -v tests/test_synth_finalize.py -k "fault_injection or multi_backend or not_multi_model or research_finalize"`, extended to include any new standalone post-move companion test function added in `E-02` step 3) confirming all 4 crash-recovery fault-injection buckets (`0..3`), all 3 storage backends (`repository`, `companion`, `home`), post-move companion writes after `research-promote-brief`, and all research/not-multi-model checks pass with 0 failures.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -m "" -vv tests/test_synth_finalize.py -k "fault_injection or multi_backend or not_multi_model or research_finalize or post_move_companion"` on committed `cf9b94dc2171a5d8f2d8d6c214193f997f25b5e2` (exit 0):
+      `[gw5] [ 10%] PASSED tests/test_synth_finalize.py::test_post_move_companion_writes_after_research_promote_brief`
+      `[gw4] [ 20%] PASSED tests/test_synth_finalize.py::test_research_finalize_flush_caps_structure_completeness_and_refusals`
+      `[gw5] [ 30%] PASSED tests/test_synth_finalize.py::test_multi_backend_repository_companion_and_home_ac105[repository]`
+      `[gw2] [ 40%] PASSED tests/test_synth_finalize.py::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[1]`
+      `[gw0] [ 50%] PASSED tests/test_synth_finalize.py::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[2]`
+      `[gw3] [ 60%] PASSED tests/test_synth_finalize.py::test_all_five_not_multi_model_cases_stay_draft_exit_0`
+      `[gw1] [ 70%] PASSED tests/test_synth_finalize.py::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[3]`
+      `[gw4] [ 80%] PASSED tests/test_synth_finalize.py::test_multi_backend_repository_companion_and_home_ac105[home]`
+      `[gw3] [ 90%] PASSED tests/test_synth_finalize.py::test_multi_backend_repository_companion_and_home_ac105[companion]`
+      `[gw2] [100%] PASSED tests/test_synth_finalize.py::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[0]`
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `10 passed in 8.06s`
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Paste actual same-host before (from `E-01`) and after `python3 -m pytest -m "" tests/test_synth_finalize.py` outputs confirming 0 failures and measurable wall-clock reduction, plus `git diff tests/test_synth_finalize.py` confirming zero deleted test functions, cases, or assertions across all 4 fault-injection buckets, all 3 storage backends, all 5 not-multi-model cases, and research finalize checks, preserved structural shapes per subcase, the explicit post-move companion-write behavioral assertion, and zero code-pinning checks (`inspect`, `ast`, regex, or line-count checks).
   - Observed evidence:
-  - Result: pending
+    - Pre-edit baseline (`E-01`, base commit `62306d643be1310fd9d6a8c7e1bf6d956e8ae33d`, exit 0):
+      `python3 -m pytest -m "" tests/test_synth_finalize.py`
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `22 passed in 11.88s`
+      (Same-host `--durations=15` baseline: `test_soft_limitations_and_accept_limitations_rules` 4.49s, `test_all_five_not_multi_model_cases_stay_draft_exit_0` 4.15s, `test_fault_injection...[0..3]` 4.10s / 3.92s / 4.11s / 3.28s = 15.41s, `test_research_finalize_flush_caps_structure_completeness_and_refusals` 3.44s.)
+    - Post-edit timing (`E-03`, commit `cf9b94dc2171a5d8f2d8d6c214193f997f25b5e2`, exit 0):
+      `python3 -m pytest -m "" tests/test_synth_finalize.py`
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `23 passed in 10.52s` (-1.36s / -11.4% wall-clock reduction with +1 added behavioral test; same-host `--durations=15` post-edit: `test_research_finalize_flush_caps_structure_completeness_and_refusals` 1.89s [-45%], `test_soft_limitations_and_accept_limitations_rules` 3.43s [-24%], `test_all_five_not_multi_model_cases_stay_draft_exit_0` 3.32s [-20%], `test_fault_injection...[0..3]` 3.51s / 2.99s / 3.34s / 2.52s = 12.36s [-20%].)
+    - `git diff 62306d643be1310fd9d6a8c7e1bf6d956e8ae33d..cf9b94dc2171a5d8f2d8d6c214193f997f25b5e2 --stat tests/test_synth_finalize.py`:
+      `tests/test_synth_finalize.py | 616 +++++++++++++++++++++++++++++++------------`
+      `1 file changed, 442 insertions(+), 174 deletions(-)`
+      Verified diff deletes 0 test functions (`del_defs: []`), deletes 0 assertions (`del_asserts: []`), preserves all 4 fault-injection buckets (`0..3`), all 3 storage backends (`repository`, `companion`, `home`), all 5 not-multi-model cases plus `imported-identified` with exact per-subcase structural shapes (including `include_matrix=False` and `surviving_indices=[0]` on `case2-one-survivor-of-three`, `has_hidden_incumbent=True` on `case4-one-participant-hidden-incumbent`, and 1-survivor vs 2-survivor research templates registered via `tests/support.py::register_process_tempdir`), adds `test_post_move_companion_writes_after_research_promote_brief` confirming post-move journal/state/receipt writes land in post-move `<C>` rather than pre-move `<C>`, and introduces 0 code-pinning checks (`add_pin: []`).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Paste `git rev-parse HEAD` for the post-`E-02` commit, `python3 -m mypy agent_workflows` (0 issues), bare `python3 -m pytest` (including the `N passed` summary line), and actual JSON outputs from both post-commit `python3 tools/mutation_probe.py <target> --op <op> --format json -- -n auto -m "" tests/test_synth_finalize.py` runs:
     1. `agent_workflows/synth_finalize.py::resolve_brief_companion_dir` (`--op return-none`), and
     2. `agent_workflows/synth_finalize.py::run_finalize` (`--op raise`),
     each showing `"head"` equal to `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
   - Observed evidence:
-  - Result: pending
+    - Post-`E-02` commit `git rev-parse HEAD`: `cf9b94dc2171a5d8f2d8d6c214193f997f25b5e2`
+    - `python3 -m mypy agent_workflows` (exit 0):
+      `Success: no issues found in 268 source files`
+    - Bare `python3 -m pytest` (exit 0):
+      `NOTE: 12331 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all`
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `3893 passed, 1 skipped, 7 warnings in 27.78s`
+    - Mutation probe 1 (`python3 tools/mutation_probe.py agent_workflows/synth_finalize.py::resolve_brief_companion_dir --op return-none --format json -- -n auto -m "" tests/test_synth_finalize.py`, exit 0):
+      `{"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "cf9b94dc2171a5d8f2d8d6c214193f997f25b5e2", "mutant_failing": 23, "newly_failing": ["tests.test_synth_finalize::test_all_five_not_multi_model_cases_stay_draft_exit_0", "tests.test_synth_finalize::test_end_to_end_traceability_link_walker_ac58", "tests.test_synth_finalize::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[0]", "tests.test_synth_finalize::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[1]", "tests.test_synth_finalize::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[2]", "tests.test_synth_finalize::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[3]", "tests.test_synth_finalize::test_finalize_multisyn_r64_distinct_models_not_inflated", "tests.test_synth_finalize::test_finalize_multisyn_research_classification_and_maintainer_provenance", "tests.test_synth_finalize::test_finalize_multisyn_spec_research_leak_scan_provenance_and_r64", "tests.test_synth_finalize::test_journal_resume_before_write_final_preserves_accept_limitations", "tests.test_synth_finalize::test_keep_draft_preserves_draft_while_promoting_intermediates", "tests.test_synth_finalize::test_multi_backend_repository_companion_and_home_ac105[companion]", "tests.test_synth_finalize::test_multi_backend_repository_companion_and_home_ac105[home]", "tests.test_synth_finalize::test_multi_backend_repository_companion_and_home_ac105[repository]", "tests.test_synth_finalize::test_post_move_companion_writes_after_research_promote_brief", "tests.test_synth_finalize::test_preview_writes_nothing_and_refuses_wrong_state_lock_and_hard_blocks", "tests.test_synth_finalize::test_r62_never_touches_reviews_or_advances_past_to_review", "tests.test_synth_finalize::test_r63_citation_keys_and_r64_decision_matrix_fast", "tests.test_synth_finalize::test_r63_deterministic_checks_citations_leaks_requirements_coverage_and_companion", "tests.test_synth_finalize::test_research_finalize_flush_caps_structure_completeness_and_refusals"], "newly_failing_total": 23, "operator": "return-none", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_synth_finalize.py"], "target": "agent_workflows/synth_finalize.py::resolve_brief_companion_dir", "verdict": "killed", "wall_s": 82.1}`
+    - Mutation probe 2 (`python3 tools/mutation_probe.py agent_workflows/synth_finalize.py::run_finalize --op raise --format json -- -n auto -m "" tests/test_synth_finalize.py`, exit 0):
+      `{"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "cf9b94dc2171a5d8f2d8d6c214193f997f25b5e2", "mutant_failing": 23, "newly_failing": ["tests.test_synth_finalize::test_all_five_not_multi_model_cases_stay_draft_exit_0", "tests.test_synth_finalize::test_end_to_end_traceability_link_walker_ac58", "tests.test_synth_finalize::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[0]", "tests.test_synth_finalize::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[1]", "tests.test_synth_finalize::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[2]", "tests.test_synth_finalize::test_fault_injection_after_every_journal_step_and_cancel_after_receipt[3]", "tests.test_synth_finalize::test_finalize_multisyn_r64_distinct_models_not_inflated", "tests.test_synth_finalize::test_finalize_multisyn_research_classification_and_maintainer_provenance", "tests.test_synth_finalize::test_finalize_multisyn_spec_research_leak_scan_provenance_and_r64", "tests.test_synth_finalize::test_journal_resume_before_write_final_preserves_accept_limitations", "tests.test_synth_finalize::test_keep_draft_preserves_draft_while_promoting_intermediates", "tests.test_synth_finalize::test_multi_backend_repository_companion_and_home_ac105[companion]", "tests.test_synth_finalize::test_multi_backend_repository_companion_and_home_ac105[home]", "tests.test_synth_finalize::test_multi_backend_repository_companion_and_home_ac105[repository]", "tests.test_synth_finalize::test_post_move_companion_writes_after_research_promote_brief", "tests.test_synth_finalize::test_preview_writes_nothing_and_refuses_wrong_state_lock_and_hard_blocks", "tests.test_synth_finalize::test_r62_never_touches_reviews_or_advances_past_to_review", "tests.test_synth_finalize::test_r63_citation_keys_and_r64_decision_matrix_fast", "tests.test_synth_finalize::test_r63_deterministic_checks_citations_leaks_requirements_coverage_and_companion", "tests.test_synth_finalize::test_research_finalize_flush_caps_structure_completeness_and_refusals"], "newly_failing_total": 23, "operator": "raise", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_synth_finalize.py"], "target": "agent_workflows/synth_finalize.py::run_finalize", "verdict": "killed", "wall_s": 83.74}`
+  - Result: pass
 
 ## Approval and execution gate
 
