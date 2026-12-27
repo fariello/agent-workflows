@@ -24,7 +24,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Optimize shared Set-identifier, companion-path, and repository-ID hot paths
 
-- [ ] E-01 Capture pre-edit baseline timings for `tests/test_synth_e2e.py` and `tests/test_synth_engine_spec.py`, then optimize `agent_workflows/config.py::validate_setid_for_authoring` and `agent_workflows/research_contract.py::companion_owner_stem`:
+- [x] E-01 Capture pre-edit baseline timings for `tests/test_synth_e2e.py` and `tests/test_synth_engine_spec.py`, then optimize `agent_workflows/config.py::validate_setid_for_authoring` and `agent_workflows/research_contract.py::companion_owner_stem`:
   1. Before editing any file, run `python3 -m pytest -m "" tests/test_synth_e2e.py tests/test_synth_engine_spec.py` on the unmodified base commit. Record the pass summary and wall-clock duration for the `V-03` before-and-after comparison.
   2. In `agent_workflows/config.py::validate_setid_for_authoring`, inspect `setid` before calling `agent_workflows/artifact_core.py::global_artifact_ids`. Call `global_artifact_ids(repo_root)` only when `agent_workflows/artifact_core.py::is_valid_artifact_id(setid)` returns `True` (every value returned by `global_artifact_ids` matches `is_valid_artifact_id`, so a candidate Set identifier such as `cachelyr` or `testeff5` that fails `is_valid_artifact_id` cannot collide with an existing repository artifact identifier). Always collect explicit `forbidden_ids`, always pass `own_id`, and always delegate to `agent_workflows/artifact_naming.py::validate_mnemonic_set_id` with `agent_workflows/config.py::get_setid_policy` so all syntax, length, 10-character artifact-identifier (`id10`), `own_id`, `forbidden_ids`, and 6-character artifact-identifier (`id6`) collision checks remain identical.
   3. In `agent_workflows/research_contract.py::companion_owner_stem`, avoid redundant `Path.resolve()` calls when the path is not inside a companion directory:
@@ -33,9 +33,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Fall back to `p.resolve().relative_to(rr.resolve())` whenever lexical containment fails, `".."` appears in `rel.parts`, any component ends with `COMPANION_SUFFIX`, or a symlink is present. This preserves exact parity for symlinked companion directories, parent-traversal paths, and external paths.
   - Depends on: none
   - Expected outcome: `validate_setid_for_authoring` skips `global_artifact_ids` for non-artifact-ID Set identifiers while catching every artifact-ID collision, `companion_owner_stem` preserves exact symlink, parent-traversal, and boundary semantics with fewer `realpath` syscalls, and existing unit tests pass with 0 failures.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Optimize `agent_workflows/check_engine.py::_type_dirs` and `agent_workflows/artifact_adopt.py::repository_id6s`:
+- [x] E-02 Optimize `agent_workflows/check_engine.py::_type_dirs` and `agent_workflows/artifact_adopt.py::repository_id6s`:
   1. In `agent_workflows/check_engine.py::_type_dirs`, guard `_add(p)` with `if not p.is_dir(): return` inside the `try ... except OSError: return` block before calling `p.resolve()`. Nonexistent candidate directories (such as legacy `.agents/<type>` trees in version-2 `.aw/records/` repositories) then skip `realpath` while preserving `OSError` handling. When `agent_workflows/selectors.py::current_scan_cache()` is active, cache `tuple(out)` under the namespaced key `("check_engine._type_dirs", str(repo_root), record_type)` and return `list(cached)` so callers cannot mutate the cached entry.
   2. In `agent_workflows/artifact_adopt.py::repository_id6s`, enter `with _selectors.scan_once():` alongside `with _am.scan_once():` so repeated `_type_dirs`, `_iter_type_files`, and ignored-dir lookups share one scan cache within a single `repository_id6s` call.
   3. In `agent_workflows/artifact_adopt.py::repository_id6s`, initialize `walked_records_res: Optional[Path] = None` before Step 1 and assign `walked_records_res = records_res` only after Step 1's unindexed `os.walk(records_res)` loop completes cleanly without raising. In Step 2, before calling `agent_workflows/check_engine.py::_iter_type_files(repo_root, record_type, include_retired=True)`, inspect `agent_workflows/check_engine.py::_type_dirs(repo_root, record_type)`:
@@ -43,11 +43,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Otherwise call `_iter_type_files(repo_root, record_type, include_retired=True)` unchanged (do not filter inside `_iter_type_files`, which would risk poisoning the shared `selectors.scan_once()` cache). This keeps Step 2 active for the indexed `index.db` branch, legacy `.agents/` directories, staged companion directories, symlinked type directories, partial Step 1 failures, and any directory outside `walked_records_res`, preserving exact union semantics across all three identity sources (metadata logs, filename identity slots, and research/roadmap body-quoted declarations).
   - Depends on: E-01
   - Expected outcome: `repository_id6s` and `_type_dirs` return identical identifier sets across `tests/test_artifact_adopt.py`, `tests/test_artifact_id_readers.py`, `tests/test_readers_review_modules.py`, `tests/test_check_engine.py`, `tests/test_synth_e2e.py`, and `tests/test_synth_engine_spec.py` while sharply cutting `realpath` and duplicate `os.walk` calls without scan-cache pollution.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Register process tempdirs and add behavioral regression coverage in synth suites
 
-- [ ] E-03 Update `tests/test_synth_e2e.py` and `tests/test_synth_engine_spec.py` to register process-cached template directories cleanly and add behavioral regression checks:
+- [x] E-03 Update `tests/test_synth_e2e.py` and `tests/test_synth_engine_spec.py` to register process-cached template directories cleanly and add behavioral regression checks:
   1. In `tests/test_synth_e2e.py::_get_template_repo`, replace bare `atexit.register` with `tests/support.py::register_process_tempdir` (importing `support` from `tests` and passing a cache-reset callback that clears `_TEMPLATE_REPO`; remove the unused `atexit` import if no longer referenced). In `tests/test_synth_e2e.py::_setup_e2e_env`, pass `ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid")` to `shutil.copytree`.
   2. In `tests/test_synth_engine_spec.py::_get_template_repo`, replace bare `atexit.register` with `tests/support.py::register_process_tempdir` (passing `reset=_TEMPLATE_REPO_CACHE.clear`; remove the unused `atexit` import if no longer referenced). In `tests/test_synth_engine_spec.py::_init_repo`, pass `ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid")` to `shutil.copytree`.
   3. Add focused behavioral regression tests in `tests/test_synth_engine_spec.py` (following the behavioral-testing contract with no `inspect`, `ast`, regex, or line-count code-pinning checks) verifying that:
@@ -57,14 +57,14 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      Keep all existing tests and assertions in both files intact (zero deleted test functions).
   - Depends on: E-01, E-02
   - Expected outcome: Both `tests/test_synth_e2e.py` and `tests/test_synth_engine_spec.py` pass with 0 failures, zero deleted tests or assertions, deterministic tempdir teardown, and lower measured wall-clock time than the `E-01` baseline.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Commit, verify timings and types, and run post-commit mutation probes
 
-- [ ] E-04 Commit the `E-01` through `E-03` edits across the six declared paths via `aw commit 74sew-dob12 -- agent_workflows/config.py agent_workflows/research_contract.py agent_workflows/check_engine.py agent_workflows/artifact_adopt.py tests/test_synth_e2e.py tests/test_synth_engine_spec.py` (required because `tools/mutation_probe.py::probe` checks out committed `HEAD` into an isolated worktree). Then run `python3 -m mypy agent_workflows`, bare `python3 -m pytest` (core merge gate), all regression suites named in `V-01` and `V-02`, the post-edit timing run on `tests/test_synth_e2e.py` and `tests/test_synth_engine_spec.py` for comparison against the `E-01` pre-edit baseline, and the three post-commit `tools/mutation_probe.py` JavaScript Object Notation (JSON) checks specified in `V-04`.
+- [x] E-04 Commit the `E-01` through `E-03` edits across the six declared paths via `aw commit 74sew-dob12 -- agent_workflows/config.py agent_workflows/research_contract.py agent_workflows/check_engine.py agent_workflows/artifact_adopt.py tests/test_synth_e2e.py tests/test_synth_engine_spec.py` (required because `tools/mutation_probe.py::probe` checks out committed `HEAD` into an isolated worktree). Then run `python3 -m mypy agent_workflows`, bare `python3 -m pytest` (core merge gate), all regression suites named in `V-01` and `V-02`, the post-edit timing run on `tests/test_synth_e2e.py` and `tests/test_synth_engine_spec.py` for comparison against the `E-01` pre-edit baseline, and the three post-commit `tools/mutation_probe.py` JavaScript Object Notation (JSON) checks specified in `V-04`.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: `python3 -m mypy agent_workflows` reports 0 issues, bare `python3 -m pytest` and all targeted suites pass with 0 failures and measured wall-clock reduction against the `E-01` baseline in `tests/test_synth_e2e.py` and `tests/test_synth_engine_spec.py`, and all three post-commit `tools/mutation_probe.py` JSON outputs report `"head"` matching `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -137,29 +137,67 @@ No open questions. Backlog `36vip-buv51`, specification `37jip-mej96`, and execu
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste actual outputs showing `python3 -m pytest -m "" tests/test_mnemonic_setids.py tests/test_artifact_id_allocator.py tests/test_research_companion.py tests/test_cutover_log_research_writers.py` and the new behavioral regression tests in `tests/test_synth_engine_spec.py` passing with 0 failures, confirming exact artifact-ID collision rejection and symlink- and parent-traversal-safe companion-path detection.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -m "" tests/test_mnemonic_setids.py tests/test_artifact_id_allocator.py tests/test_research_companion.py tests/test_cutover_log_research_writers.py` on committed `1bbad5f8d0c4200189eb618dc42c141acf9d3e41` (exit 0):
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `95 passed in 4.75s`
+    - `python3 -m pytest -m "" tests/test_synth_engine_spec.py::test_validate_setid_for_authoring_rejects_repo_id6_and_accepts_non_id_setid tests/test_synth_engine_spec.py::test_companion_owner_stem_handles_companion_symlink_parent_traversal_and_regular_files` on committed `1bbad5f8d0c4200189eb618dc42c141acf9d3e41` (exit 0):
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `2 passed in 1.80s`
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Paste actual outputs showing `python3 -m pytest -m "" tests/test_artifact_adopt.py tests/test_artifact_id_readers.py tests/test_readers_review_modules.py tests/test_check_engine.py` and the new unindexed legacy `.agents/` regression test in `tests/test_synth_engine_spec.py` passing with 0 failures, confirming exact `repository_id6s` and `_type_dirs` parity without scan-cache pollution.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -m "" tests/test_artifact_adopt.py tests/test_artifact_id_readers.py tests/test_readers_review_modules.py tests/test_check_engine.py` on committed `1bbad5f8d0c4200189eb618dc42c141acf9d3e41` (exit 0):
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `211 passed in 5.44s`
+    - `python3 -m pytest -m "" tests/test_synth_engine_spec.py::test_repository_id6s_discovers_legacy_agents_plans_when_unindexed` on committed `1bbad5f8d0c4200189eb618dc42c141acf9d3e41` (exit 0):
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `1 passed in 1.92s`
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Paste actual same-host pre-edit (`E-01`) and post-edit (`E-04`) `python3 -m pytest -m "" tests/test_synth_e2e.py tests/test_synth_engine_spec.py` 0-failure pass outputs and wall-clock timings showing measurable reduction, plus `git diff tests/test_synth_e2e.py tests/test_synth_engine_spec.py` confirming zero deleted test functions or assertions, `tests/support.py::register_process_tempdir` adoption, transient git lock filtering on `shutil.copytree`, and behavioral-only regression tests.
   - Observed evidence:
-  - Result: pending
+    - Pre-edit baseline (`E-01`, base commit `9559d3f06631e2c5ce0ba4f4a6bfd98ccd013de8`, exit 0):
+      `python3 -m pytest -m "" tests/test_synth_e2e.py tests/test_synth_engine_spec.py`
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `36 passed in 14.16s`
+    - Post-edit timing (`E-04`, commit `1bbad5f8d0c4200189eb618dc42c141acf9d3e41`, exit 0):
+      `python3 -m pytest -m "" tests/test_synth_e2e.py tests/test_synth_engine_spec.py`
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `39 passed in 10.36s` (-3.80s / -26.8% wall-clock reduction with +3 added behavioral regression tests)
+    - `git diff 9559d3f06631e2c5ce0ba4f4a6bfd98ccd013de8..1bbad5f8d0c4200189eb618dc42c141acf9d3e41 --stat tests/test_synth_e2e.py tests/test_synth_engine_spec.py`:
+      `tests/test_synth_e2e.py         |  15 ++++--`
+      `tests/test_synth_engine_spec.py | 105 ++++++++++++++++++++++++++++++++++++++--`
+      `2 files changed, 114 insertions(+), 6 deletions(-)`
+      Verified diff removes only the two `import atexit` lines, the two bare `atexit.register(...)` lines (replaced with `support.register_process_tempdir(base, reset=_reset_template_repo)` and `support.register_process_tempdir(base, reset=_TEMPLATE_REPO_CACHE.clear)`), and the two bare `shutil.copytree(...)` calls (replaced with `ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid")`), deletes 0 test functions or assertions, and adds 3 behavioral-only regression tests (`test_validate_setid_for_authoring_rejects_repo_id6_and_accepts_non_id_setid`, `test_companion_owner_stem_handles_companion_symlink_parent_traversal_and_regular_files`, `test_repository_id6s_discovers_legacy_agents_plans_when_unindexed`) with no `inspect`/`ast`/regex/line-count checks.
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Paste `git rev-parse HEAD` for the post-`E-03` commit, `python3 -m mypy agent_workflows` (0 issues), bare `python3 -m pytest` (including the `N passed` summary line), and actual JSON outputs from all three post-commit `python3 tools/mutation_probe.py <target> --op <op> --format json -- -n auto -m "" <tests>` runs:
     1. `agent_workflows/config.py::validate_setid_for_authoring` (`--op raise`, selection `tests/test_synth_engine_spec.py`),
     2. `agent_workflows/research_contract.py::companion_owner_stem` (`--op return-true`, selection `tests/test_synth_e2e.py tests/test_synth_engine_spec.py`), and
     3. `agent_workflows/artifact_adopt.py::repository_id6s` (`--op return-none`, selection `tests/test_synth_e2e.py tests/test_synth_engine_spec.py`),
     each showing `"head"` equal to `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
   - Observed evidence:
-  - Result: pending
+    - Post-`E-03` commit `git rev-parse HEAD`: `1bbad5f8d0c4200189eb618dc42c141acf9d3e41`
+    - `python3 -m mypy agent_workflows` (exit 0):
+      `Success: no issues found in 268 source files`
+    - Bare `python3 -m pytest` (exit 0):
+      `NOTE: 12330 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all`
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `3893 passed, 1 skipped, 7 warnings in 25.66s`
+    - Mutation probe 1 (`python3 tools/mutation_probe.py agent_workflows/config.py::validate_setid_for_authoring --op raise --format json -- -n auto -m "" tests/test_synth_engine_spec.py`, exit 0):
+      `{"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "1bbad5f8d0c4200189eb618dc42c141acf9d3e41", "mutant_failing": 23, "newly_failing": ["tests.test_synth_engine_spec::test_attention_active_at_decision_needed_and_done_after_finalize_seam", "tests.test_synth_engine_spec::test_candidate_import_preview_leaks_facets_and_roster_match", "tests.test_synth_engine_spec::test_decide_choose_conflict_and_unknown_outcome_recovery_abandon", "tests.test_synth_engine_spec::test_from_spec_hidden_and_visible_incumbent_and_research_from", "tests.test_synth_engine_spec::test_multisyn_all_synthesizers_default_and_gates_each_selection_pauses", "tests.test_synth_engine_spec::test_multisyn_auto_selector_spec_and_research_import_and_export_config", "tests.test_synth_engine_spec::test_multisyn_decide_selection_refuses_non_pending_and_terminal", "tests.test_synth_engine_spec::test_multisyn_gates_each_pauses_in_selection_needed", "tests.test_synth_engine_spec::test_multisyn_human_selection_pauses_decide_and_cross_process_resume", "tests.test_synth_engine_spec::test_multisyn_import_candidates_synthesizers_and_selection_mode", "tests.test_synth_engine_spec::test_multisyn_research_auto_selector_and_import_candidates", "tests.test_synth_engine_spec::test_multisyn_selector_escalation_recommendation_and_decide_refusals", "tests.test_synth_engine_spec::test_prepare_only_resume_and_import_returns_full_and_partial", "tests.test_synth_engine_spec::test_preview_thorough_three_participants_zero_side_effects", "tests.test_synth_engine_spec::test_reduced_participation_1_of_3_single_survivor_and_0_of_3", "tests.test_synth_engine_spec::test_reduced_participation_2_of_3_1_of_3_and_0_of_3", "tests.test_synth_engine_spec::test_reject_after_synth_refine_use_from_run_and_reuse_refine", "tests.test_synth_engine_spec::test_reject_candidate_caps_and_supersedes", "tests.test_synth_engine_spec::test_reject_synthesis_caps_and_from_run_reuse", "tests.test_synth_engine_spec::test_research_stage_graph_end_to_end"], "newly_failing_total": 23, "operator": "raise", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_synth_engine_spec.py"], "target": "agent_workflows/config.py::validate_setid_for_authoring", "verdict": "killed", "wall_s": 54.46}`
+    - Mutation probe 2 (`python3 tools/mutation_probe.py agent_workflows/research_contract.py::companion_owner_stem --op return-true --format json -- -n auto -m "" tests/test_synth_e2e.py tests/test_synth_engine_spec.py`, exit 0):
+      `{"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "1bbad5f8d0c4200189eb618dc42c141acf9d3e41", "mutant_failing": 34, "newly_failing": ["tests.test_synth_e2e::test_e2e_multisyn_research_human_selection_and_citation_checks", "tests.test_synth_e2e::test_e2e_multisyn_spec_auto_blind_selector_and_from_run_reuse_refine", "tests.test_synth_e2e::test_e2e_multisyn_spec_two_participant_human_decide_and_resume", "tests.test_synth_e2e::test_e2e_scenario1_multimodel_thorough_spec_gates_split_conflict_and_finalize", "tests.test_synth_e2e::test_e2e_scenario2_single_participant_quick_spec_and_reproducible_export", "tests.test_synth_e2e::test_e2e_scenario3a_multimodel_thorough_research_clean_and_caps", "tests.test_synth_e2e::test_e2e_scenario3b_research_uninvestigated_question_limitations", "tests.test_synth_e2e::test_e2e_scenario4a_sigint_interrupted_recovery", "tests.test_synth_e2e::test_e2e_scenario4b_prepare_only_import_returns_and_resume", "tests.test_synth_e2e::test_e2e_scenario5_multi_backend_placements_and_post_delete_provenance[companion]", "tests.test_synth_e2e::test_e2e_scenario5_multi_backend_placements_and_post_delete_provenance[home]", "tests.test_synth_e2e::test_e2e_scenario5_multi_backend_placements_and_post_delete_provenance[repository]", "tests.test_synth_engine_spec::test_attention_active_at_decision_needed_and_done_after_finalize_seam", "tests.test_synth_engine_spec::test_candidate_import_preview_leaks_facets_and_roster_match", "tests.test_synth_engine_spec::test_companion_owner_stem_handles_companion_symlink_parent_traversal_and_regular_files", "tests.test_synth_engine_spec::test_decide_choose_conflict_and_unknown_outcome_recovery_abandon", "tests.test_synth_engine_spec::test_from_spec_hidden_and_visible_incumbent_and_research_from", "tests.test_synth_engine_spec::test_multisyn_all_synthesizers_default_and_gates_each_selection_pauses", "tests.test_synth_engine_spec::test_multisyn_auto_selector_spec_and_research_import_and_export_config", "tests.test_synth_engine_spec::test_multisyn_decide_selection_refuses_non_pending_and_terminal"], "newly_failing_total": 34, "operator": "return-true", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_synth_e2e.py", "tests/test_synth_engine_spec.py"], "target": "agent_workflows/research_contract.py::companion_owner_stem", "verdict": "killed", "wall_s": 78.72}`
+    - Mutation probe 3 (`python3 tools/mutation_probe.py agent_workflows/artifact_adopt.py::repository_id6s --op return-none --format json -- -n auto -m "" tests/test_synth_e2e.py tests/test_synth_engine_spec.py`, exit 0):
+      `{"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "1bbad5f8d0c4200189eb618dc42c141acf9d3e41", "mutant_failing": 2, "newly_failing": ["tests.test_synth_engine_spec::test_repository_id6s_discovers_legacy_agents_plans_when_unindexed", "tests.test_synth_engine_spec::test_validate_setid_for_authoring_rejects_repo_id6_and_accepts_non_id_setid"], "newly_failing_total": 2, "operator": "return-none", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_synth_e2e.py", "tests/test_synth_engine_spec.py"], "target": "agent_workflows/artifact_adopt.py::repository_id6s", "verdict": "killed", "wall_s": 44.57}`
+  - Result: pass
 
 ## Approval and execution gate
 
