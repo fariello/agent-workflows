@@ -19,6 +19,7 @@ from unittest import mock
 import pytest
 
 from agent_workflows import (
+    host_sandbox_profile,
     plan_readiness,
     render_stream,
     runner_shared,
@@ -867,6 +868,14 @@ def _build_state_and_item(
     return state, item, Path(outcome_rel)
 
 
+def _fake_non_sandbox_capabilities(
+    *_args: Any, **_kwargs: Any
+) -> host_sandbox_profile.HostSandboxCapabilities:
+    return host_sandbox_profile.HostSandboxCapabilities(
+        supports_fresh_verifier_session=True
+    )
+
+
 def _run_execute_item_with_real_binding(
     *,
     host: str,
@@ -903,6 +912,18 @@ def _run_execute_item_with_real_binding(
         ),
         mock.patch.object(
             runner_shared, "start_suite_baseline", return_value=(None, None)
+        ),
+        mock.patch.object(
+            oc_runner,
+            "observe_opencode_policy",
+            return_value=oc_runner.lane_containment.PolicyObservation(
+                result="observed"
+            ),
+        ),
+        mock.patch.object(
+            runner_shared,
+            "ensure_frozen_host_capabilities",
+            side_effect=_fake_non_sandbox_capabilities,
         ),
         mock.patch.object(
             binding.driver_module,
@@ -1345,6 +1366,18 @@ def test_pre_session_id_refusal_live_turn_both_hosts(tmp_path: Path, host: str) 
     with (
         mock.patch.dict(os.environ, env_patch),
         mock.patch("sys.stdin", scripted_stdin),
+        mock.patch.object(
+            oc_runner,
+            "observe_opencode_policy",
+            return_value=oc_runner.lane_containment.PolicyObservation(
+                result="observed"
+            ),
+        ),
+        mock.patch.object(
+            runner_shared,
+            "ensure_frozen_host_capabilities",
+            side_effect=_fake_non_sandbox_capabilities,
+        ),
         runner_stop.prompt_injection_scope(enabled=True),
     ):
         sig_thread.start()
@@ -1427,6 +1460,18 @@ def test_verifier_turn_refusal_after_session_id_emitted_both_hosts(
     with (
         mock.patch.dict(os.environ, env_patch),
         mock.patch("sys.stdin", scripted_stdin),
+        mock.patch.object(
+            oc_runner,
+            "observe_opencode_policy",
+            return_value=oc_runner.lane_containment.PolicyObservation(
+                result="observed"
+            ),
+        ),
+        mock.patch.object(
+            runner_shared,
+            "ensure_frozen_host_capabilities",
+            side_effect=_fake_non_sandbox_capabilities,
+        ),
         runner_stop.prompt_injection_scope(enabled=True),
     ):
         sig_thread.start()
@@ -1515,6 +1560,18 @@ def test_level3_and_level4_stop_take_precedence_over_pending_injection(
     }
     with (
         mock.patch.dict(os.environ, env_patch),
+        mock.patch.object(
+            oc_runner,
+            "observe_opencode_policy",
+            return_value=oc_runner.lane_containment.PolicyObservation(
+                result="observed"
+            ),
+        ),
+        mock.patch.object(
+            runner_shared,
+            "ensure_frozen_host_capabilities",
+            side_effect=_fake_non_sandbox_capabilities,
+        ),
         runner_stop.prompt_injection_scope(enabled=True),
     ):
         bg.start()

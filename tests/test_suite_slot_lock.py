@@ -28,7 +28,7 @@ from unittest import mock
 
 import pytest
 
-from agent_workflows import platform_lock, runner_shared, stall_progress, suite_cache
+from agent_workflows import platform_lock, stall_progress, suite_cache
 from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests import support
 
@@ -127,6 +127,102 @@ _CONTROL_CHILD_CODE = textwrap.dedent(f"""
     time.sleep({_HB_SECS})
     sys.exit(0)
 """)
+
+_CONTROL_SUBCASE_SCRIPT = textwrap.dedent("""
+    import json
+    import sys
+    from pathlib import Path
+    from unittest import mock
+
+    from agent_workflows import runner_shared
+    from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
+
+    cfg = json.loads(sys.argv[1])
+    host = cfg["host"]
+    state = cfg["state"]
+    run_dir = Path(cfg["run_dir"])
+    item = cfg["item"]
+    prompt_path = Path(cfg["prompt_path"])
+    work_dir = cfg["work_dir"]
+
+    try:
+        if host == "oc":
+            plan_path = Path(cfg["plan_path"])
+            with (
+                mock.patch(
+                    "agent_workflows.runners.oc.observe_opencode_policy",
+                    return_value="observed",
+                ),
+                mock.patch("agent_workflows.lane_containment.record_host_posture"),
+            ):
+                oc_runipd.run_opencode(
+                    state=state,
+                    run_dir=run_dir,
+                    item=item,
+                    plan_path=plan_path,
+                    prompt_path=prompt_path,
+                    attempt_no=2,
+                    work_dir=work_dir,
+                )
+        elif host == "agy":
+            with mock.patch("agent_workflows.lane_containment.record_host_posture"):
+                agy_runipd.run_agy_turn(
+                    state=state,
+                    run_dir=run_dir,
+                    item=item,
+                    prompt_path=prompt_path,
+                    attempt_no=2,
+                    session_id=None,
+                    use_continue=False,
+                    work_dir=work_dir,
+                )
+        else:
+            raise ValueError(f"unsupported host: {host!r}")
+    except runner_shared.StallTimeout as exc:
+        print(json.dumps({"raised": "StallTimeout", "detail": str(exc)}), flush=True)
+        sys.exit(0)
+    print(json.dumps({"raised": None}), flush=True)
+    sys.exit(1)
+""")
+
+
+def _launch_control_subcase(
+    cfg: dict[str, object], ctl_lock_dir: Path
+) -> subprocess.Popen[str]:
+    ctl_env = os.environ.copy()
+    ctl_env["AW_SUITE_LOCK_DIR"] = str(ctl_lock_dir)
+    ctl_env["PYTHONPATH"] = str(_REPO_ROOT)
+    ctl_env.pop("AW_SUITE_SLOT_HELD", None)
+    popen_kwargs: dict[str, object] = {}
+    if os.name == "posix":
+        popen_kwargs["start_new_session"] = True
+    return subprocess.Popen(
+        [sys.executable, "-c", _CONTROL_SUBCASE_SCRIPT, json.dumps(cfg)],
+        cwd=_REPO_ROOT,
+        env=ctl_env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        **popen_kwargs,  # type: ignore[arg-type]
+    )
+
+
+def _reap_control_subcase(proc: subprocess.Popen[str]) -> None:
+    if proc.poll() is not None:
+        return
+    if os.name == "posix":
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            pass
+    try:
+        proc.kill()
+    except OSError:
+        pass
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        pass
 
 
 def _make_fake_agent_repo(root: Path):
@@ -557,75 +653,90 @@ def test_stall_watchdog_heartbeat_e2e_oc(tmp_path: Path):
         tmp_path / "bin" / "ctl_child", _CONTROL_CHILD_CODE
     )
 
+    ctl_root = tmp_path / "ctl"
+    ctl_worktree, ctl_run_dir, ctl_prompt_path, ctl_plan_path = _make_fake_agent_repo(
+        ctl_root
+    )
+    ctl_lock_dir = ctl_root / "lock"
+    ctl_lock_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+
     item = {"position": 1, "id6": "abc123", "setid": "demo"}
+    ctl_item = {"position": 1, "id6": "abc124", "setid": "demo"}
 
     env_patch = {
         "AW_SUITE_LOCK_DIR": str(lock_dir),
         "PYTHONPATH": str(_REPO_ROOT),
     }
 
-    with mock.patch.dict(os.environ, env_patch):
-        os.environ.pop("AW_SUITE_SLOT_HELD", None)
-
-        # 1. Heartbeat child: silent on stdout for _HB_SECS, touches heartbeat every 0.15s -> NOT reaped
-        state_hb = {
-            "run_id": "run-test-e2e",
-            "options": {
-                "opencode": str(hb_child),
-                "stall_timeout": _STALL_SECS,
-                "timeout": 10.0,
-            },
-            "repo": str(tmp_path),
-            "queue": [],
-        }
-        with (
-            mock.patch(
-                "agent_workflows.runners.oc.observe_opencode_policy",
-                return_value="observed",
-            ),
-            mock.patch("agent_workflows.lane_containment.record_host_posture"),
-        ):
-            rc, session_id, log_path, argv = oc_runipd.run_opencode(
-                state=state_hb,
-                run_dir=run_dir,
-                item=item,
-                plan_path=plan_path,
-                prompt_path=prompt_path,
-                attempt_no=1,
-                work_dir=str(worktree),
-            )
-            assert rc == 0
-            hb_file = suite_cache.heartbeat_path("run-test-e2e", "abc123")
-            assert hb_file is not None and not hb_file.exists()
-
-        # 2. Control child: silent for _HB_SECS, touches nothing -> StallTimeout raised after _STALL_SECS
-        state_ctl = {
-            "run_id": "run-test-e2e",
+    # 2. Launch control child in an isolated subprocess BEFORE subcase 1 so its _STALL_SECS wait
+    #    overlaps underneath the in-process _HB_SECS heartbeat wait without sharing global state.
+    ctl_cfg = {
+        "host": "oc",
+        "state": {
+            "run_id": "run-test-e2e-ctl",
             "options": {
                 "opencode": str(ctl_child),
                 "stall_timeout": _STALL_SECS,
                 "timeout": 10.0,
             },
-            "repo": str(tmp_path),
+            "repo": str(ctl_root),
             "queue": [],
-        }
-        with (
-            mock.patch(
-                "agent_workflows.runners.oc.observe_opencode_policy",
-                return_value="observed",
-            ),
-            mock.patch("agent_workflows.lane_containment.record_host_posture"),
-        ):
-            with pytest.raises(runner_shared.StallTimeout):
-                oc_runipd.run_opencode(
-                    state=state_ctl,
+        },
+        "run_dir": str(ctl_run_dir),
+        "item": ctl_item,
+        "plan_path": str(ctl_plan_path),
+        "prompt_path": str(ctl_prompt_path),
+        "work_dir": str(ctl_worktree),
+    }
+    ctl_budget = 25.0 if sys.platform == "win32" else 15.0
+    t0 = time.monotonic()
+    ctl_proc = _launch_control_subcase(ctl_cfg, ctl_lock_dir)
+    try:
+        with mock.patch.dict(os.environ, env_patch):
+            os.environ.pop("AW_SUITE_SLOT_HELD", None)
+
+            # 1. Heartbeat child: silent on stdout for _HB_SECS, touches heartbeat every 0.15s -> NOT reaped
+            state_hb = {
+                "run_id": "run-test-e2e",
+                "options": {
+                    "opencode": str(hb_child),
+                    "stall_timeout": _STALL_SECS,
+                    "timeout": 10.0,
+                },
+                "repo": str(tmp_path),
+                "queue": [],
+            }
+            with (
+                mock.patch(
+                    "agent_workflows.runners.oc.observe_opencode_policy",
+                    return_value="observed",
+                ),
+                mock.patch("agent_workflows.lane_containment.record_host_posture"),
+            ):
+                rc, session_id, log_path, argv = oc_runipd.run_opencode(
+                    state=state_hb,
                     run_dir=run_dir,
                     item=item,
                     plan_path=plan_path,
                     prompt_path=prompt_path,
-                    attempt_no=2,
+                    attempt_no=1,
                     work_dir=str(worktree),
                 )
+                assert rc == 0
+                hb_file = suite_cache.heartbeat_path("run-test-e2e", "abc123")
+                assert hb_file is not None and not hb_file.exists()
+
+        remaining = max(0.5, ctl_budget - (time.monotonic() - t0))
+        ctl_out, ctl_err = ctl_proc.communicate(timeout=remaining)
+    finally:
+        _reap_control_subcase(ctl_proc)
+
+    ctl_combined = ctl_out + ctl_err
+    assert ctl_proc.returncode == 0, f"oc control child failed: {ctl_combined}"
+    ctl_lines = [line for line in ctl_out.splitlines() if line.strip()]
+    assert ctl_lines, f"oc control child produced no stdout: {ctl_combined}"
+    ctl_payload = json.loads(ctl_lines[-1])
+    assert ctl_payload.get("raised") == "StallTimeout", ctl_combined
 
 
 def test_stall_watchdog_heartbeat_e2e_agy(tmp_path: Path):
@@ -642,65 +753,82 @@ def test_stall_watchdog_heartbeat_e2e_agy(tmp_path: Path):
         tmp_path / "bin" / "ctl_agy_child", _CONTROL_CHILD_CODE
     )
 
+    ctl_root = tmp_path / "ctl"
+    ctl_worktree, ctl_run_dir, ctl_prompt_path, _ = _make_fake_agent_repo(ctl_root)
+    ctl_lock_dir = ctl_root / "lock"
+    ctl_lock_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+
     item = {"position": 1, "id6": "xyz789", "setid": "demo"}
+    ctl_item = {"position": 1, "id6": "xyz790", "setid": "demo"}
 
     env_patch = {
         "AW_SUITE_LOCK_DIR": str(lock_dir),
         "PYTHONPATH": str(_REPO_ROOT),
     }
 
-    with mock.patch.dict(os.environ, env_patch):
-        os.environ.pop("AW_SUITE_SLOT_HELD", None)
-
-        # 1. Heartbeat child: silent on stdout for _HB_SECS, touches heartbeat every 0.15s -> NOT reaped
-        state_hb = {
-            "run_id": "run-test-e2e-agy",
-            "options": {
-                "agy_executable": str(hb_child),
-                "stall_timeout": _STALL_SECS,
-                "timeout": 10.0,
-            },
-            "repo": str(tmp_path),
-            "queue": [],
-        }
-        with mock.patch("agent_workflows.lane_containment.record_host_posture"):
-            rc, session_id, log_path, argv = agy_runipd.run_agy_turn(
-                state=state_hb,
-                run_dir=run_dir,
-                item=item,
-                prompt_path=prompt_path,
-                attempt_no=1,
-                session_id=None,
-                use_continue=False,
-                work_dir=str(worktree),
-            )
-            assert rc == 0
-            hb_file = suite_cache.heartbeat_path("run-test-e2e-agy", "xyz789")
-            assert hb_file is not None and not hb_file.exists()
-
-        # 2. Control child: silent for _HB_SECS, touches nothing -> StallTimeout raised after _STALL_SECS
-        state_ctl = {
-            "run_id": "run-test-e2e-agy",
+    # 2. Launch control child in an isolated subprocess BEFORE subcase 1 so its _STALL_SECS wait
+    #    overlaps underneath the in-process _HB_SECS heartbeat wait without sharing global state.
+    ctl_cfg = {
+        "host": "agy",
+        "state": {
+            "run_id": "run-test-e2e-agy-ctl",
             "options": {
                 "agy_executable": str(ctl_child),
                 "stall_timeout": _STALL_SECS,
                 "timeout": 10.0,
             },
-            "repo": str(tmp_path),
+            "repo": str(ctl_root),
             "queue": [],
-        }
-        with mock.patch("agent_workflows.lane_containment.record_host_posture"):
-            with pytest.raises(runner_shared.StallTimeout):
-                agy_runipd.run_agy_turn(
-                    state=state_ctl,
+        },
+        "run_dir": str(ctl_run_dir),
+        "item": ctl_item,
+        "prompt_path": str(ctl_prompt_path),
+        "work_dir": str(ctl_worktree),
+    }
+    ctl_budget = 25.0 if sys.platform == "win32" else 15.0
+    t0 = time.monotonic()
+    ctl_proc = _launch_control_subcase(ctl_cfg, ctl_lock_dir)
+    try:
+        with mock.patch.dict(os.environ, env_patch):
+            os.environ.pop("AW_SUITE_SLOT_HELD", None)
+
+            # 1. Heartbeat child: silent on stdout for _HB_SECS, touches heartbeat every 0.15s -> NOT reaped
+            state_hb = {
+                "run_id": "run-test-e2e-agy",
+                "options": {
+                    "agy_executable": str(hb_child),
+                    "stall_timeout": _STALL_SECS,
+                    "timeout": 10.0,
+                },
+                "repo": str(tmp_path),
+                "queue": [],
+            }
+            with mock.patch("agent_workflows.lane_containment.record_host_posture"):
+                rc, session_id, log_path, argv = agy_runipd.run_agy_turn(
+                    state=state_hb,
                     run_dir=run_dir,
                     item=item,
                     prompt_path=prompt_path,
-                    attempt_no=2,
+                    attempt_no=1,
                     session_id=None,
                     use_continue=False,
                     work_dir=str(worktree),
                 )
+                assert rc == 0
+                hb_file = suite_cache.heartbeat_path("run-test-e2e-agy", "xyz789")
+                assert hb_file is not None and not hb_file.exists()
+
+        remaining = max(0.5, ctl_budget - (time.monotonic() - t0))
+        ctl_out, ctl_err = ctl_proc.communicate(timeout=remaining)
+    finally:
+        _reap_control_subcase(ctl_proc)
+
+    ctl_combined = ctl_out + ctl_err
+    assert ctl_proc.returncode == 0, f"agy control child failed: {ctl_combined}"
+    ctl_lines = [line for line in ctl_out.splitlines() if line.strip()]
+    assert ctl_lines, f"agy control child produced no stdout: {ctl_combined}"
+    ctl_payload = json.loads(ctl_lines[-1])
+    assert ctl_payload.get("raised") == "StallTimeout", ctl_combined
 
 
 def test_unit_tests_calling_run_suite_check_ignore_held_host_slots(tmp_path: Path):
