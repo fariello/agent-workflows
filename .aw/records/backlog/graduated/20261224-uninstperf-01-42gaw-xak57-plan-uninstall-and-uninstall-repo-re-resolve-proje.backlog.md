@@ -1,6 +1,6 @@
 ---
 id: 42gaw-xak57
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/42gaw-xak57.jsonl; use `aw show 42gaw-xak57`; agents read .aw/AGENT_QUICKSTART.md -->
 
