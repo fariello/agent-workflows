@@ -22,6 +22,7 @@ It resolves the spec's open questions with the reviewed leans:
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 from typing import Dict, FrozenSet, List, NamedTuple, Optional, Tuple, Union
@@ -529,12 +530,31 @@ def companion_owner_stem(
     rel = p
     if research_root is not None:
         rr = Path(research_root)
+        lex_rel: Optional[Path]
+        try:
+            lex_rel = p.relative_to(rr)
+        except ValueError:
+            lex_rel = None
+        if (
+            lex_rel is not None
+            and ".." not in lex_rel.parts
+            and not any(part.endswith(COMPANION_SUFFIX) for part in lex_rel.parts)
+        ):
+            cur = rr
+            has_symlink = False
+            for part in lex_rel.parts:
+                cur = cur / part
+                if os.path.islink(cur):
+                    has_symlink = True
+                    break
+            if not has_symlink:
+                return None
         try:
             rel = p.resolve().relative_to(rr.resolve())
         except (ValueError, OSError):
-            try:
-                rel = p.relative_to(rr)
-            except ValueError:
+            if lex_rel is not None:
+                rel = lex_rel
+            else:
                 if p.is_absolute() and rr.is_absolute():
                     return None
                 rel = p

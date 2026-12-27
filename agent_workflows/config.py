@@ -3653,8 +3653,9 @@ def validate_setid_for_authoring(
 
     Returns ``(None, None)`` only when ``setid`` is ``None`` or the empty string ``""``. Never
     strips ``setid`` before validation, so whitespace-only strings and trailing newlines are
-    refused. Unions ``artifact_core.global_artifact_ids(repo_root)`` with ``forbidden_ids`` and
-    delegates to ``artifact_naming.validate_mnemonic_set_id`` using ``get_setid_policy(repo_root)``.
+    refused. Unions ``artifact_core.global_artifact_ids(repo_root)`` (queried only when
+    ``artifact_core.is_valid_artifact_id(setid)`` holds) with ``forbidden_ids`` and delegates
+    to ``artifact_naming.validate_mnemonic_set_id`` using ``get_setid_policy(repo_root)``.
     """
     if setid is None or setid == "":
         return None, None
@@ -3662,7 +3663,11 @@ def validate_setid_for_authoring(
     from agent_workflows import artifact_core as _core
     from agent_workflows import artifact_naming as _naming
 
-    existing = set(_core.global_artifact_ids(repo_root))
+    existing = (
+        set(_core.global_artifact_ids(repo_root))
+        if _core.is_valid_artifact_id(setid)
+        else set()
+    )
     if forbidden_ids is not None:
         for item in forbidden_ids:
             if isinstance(item, str) and item:

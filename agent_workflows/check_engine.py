@@ -1354,16 +1354,28 @@ def _type_dirs(repo_root: Path, record_type: str) -> List[Path]:
     Also includes the literal `.aw/records/<type>` (+ legacy `.agents/<type>`) so a bare/unregistered
     repo resolves. De-duplicated by resolved path; unknown types yield [].
     """
+    from agent_workflows import selectors as _selectors
+
     repo_root = Path(repo_root)
+    scan_cache = _selectors.current_scan_cache()
+    cache_key = None
+    if scan_cache is not None:
+        cache_key = ("check_engine._type_dirs", str(repo_root), record_type)
+        cached = scan_cache.get(cache_key)
+        if cached is not None:
+            return list(cached)
+
     out: List[Path] = []
     seen: set = set()
 
     def _add(p: Path) -> None:
         try:
+            if not p.is_dir():
+                return
             key = str(p.resolve())
         except OSError:
             return
-        if key not in seen and p.is_dir():
+        if key not in seen:
             seen.add(key)
             out.append(p)
 
@@ -1397,6 +1409,8 @@ def _type_dirs(repo_root: Path, record_type: str) -> List[Path]:
     if not has_stored_records_placement(repo_root):
         _add(repo_root / ".aw" / "records" / record_type)
     _add(repo_root / ".agents" / record_type)
+    if scan_cache is not None and cache_key is not None:
+        scan_cache[cache_key] = tuple(out)
     return out
 
 

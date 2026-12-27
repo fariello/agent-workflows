@@ -323,6 +323,7 @@ def repository_id6s(repo_root: Path) -> Set[str]:
     from agent_workflows import artifact_naming as _naming
     from agent_workflows import check_engine as _check
     from agent_workflows import research_contract as _R
+    from agent_workflows import selectors as _selectors
 
     repo_root = Path(repo_root)
     found: Set[str] = set()
@@ -344,10 +345,51 @@ def repository_id6s(repo_root: Path) -> Set[str]:
         if m_pre and _core.is_valid_artifact_id(m_pre.group(1)):
             found.add(m_pre.group(1))
 
+    def _dir_covered_by_unindexed_walk(
+        d: Path,
+        walked_root: Path,
+        records_root_raw: Optional[Path],
+        record_type: str,
+    ) -> bool:
+        try:
+            d_res = d.resolve()
+            rel = d_res.relative_to(walked_root)
+        except (OSError, ValueError):
+            return False
+        if not rel.parts:
+            return False
+        if rel.parts[0] in _UNINDEXED_SKIP_DIRS:
+            return False
+        if any(seg in (".data", "runs", "untracked") for seg in rel.parts):
+            return False
+        if record_type == "research" and rel.parts[0] not in ("research", "roadmaps"):
+            return False
+        if os.path.islink(d):
+            return False
+        cur = walked_root
+        for seg in rel.parts:
+            cur = cur / seg
+            if os.path.islink(cur):
+                return False
+        if records_root_raw is not None:
+            try:
+                lex_rel = d.relative_to(records_root_raw)
+            except ValueError:
+                lex_rel = None
+            if lex_rel is not None:
+                cur_lex = records_root_raw
+                for seg in lex_rel.parts:
+                    cur_lex = cur_lex / seg
+                    if os.path.islink(cur_lex):
+                        return False
+        return True
+
     # 1. Cached record metadata inventory via artifact_meta.query (D-3), or a lightweight
     # direct header scan when index.db has not been materialized yet (avoids building and
     # discarding a full SQLite index over thousands of files/reviews on fresh clones).
-    with _am.scan_once():
+    walked_records_res: Optional[Path] = None
+    walked_records_raw: Optional[Path] = None
+    with _am.scan_once(), _selectors.scan_once():
         try:
             ctx = _am.legacy_context(repo_root)
             records_root = Path(ctx.logical_roots["records"])
@@ -456,11 +498,22 @@ def repository_id6s(repo_root: Path) -> Set[str]:
                                 if _core.is_valid_artifact_id(val):
                                     found.add(val)
                                 break
+                walked_records_res = records_res
+                walked_records_raw = records_root
         except Exception:
             pass
 
         # 2. Filename identity slots across all trees (including retired) and any uncached research bodies.
         for record_type in _check.SUPPORTED:
+            if walked_records_res is not None:
+                type_dirs = _check._type_dirs(repo_root, record_type)
+                if all(
+                    _dir_covered_by_unindexed_walk(
+                        d, walked_records_res, walked_records_raw, record_type
+                    )
+                    for d in type_dirs
+                ):
+                    continue
             for p in _check._iter_type_files(
                 repo_root, record_type, include_retired=True
             ):

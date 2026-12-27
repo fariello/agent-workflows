@@ -8,7 +8,6 @@ OpenCode (``oc``) and Antigravity (``agy``) Agent Coding Environment (ACE) doubl
 
 from __future__ import annotations
 
-import atexit
 import contextlib
 import hashlib
 import io
@@ -42,6 +41,7 @@ from agent_workflows import (
     synth_state,
     synth_templates,
 )
+from tests import support
 
 # Per-test @pytest.mark.core on 1 fast behavioral invariant (AC-107 help/epilogs, ~0.01s)
 # per AGENTS.md Core-Tier Marker Authoring (matching sibling Order 11 test_synth_finalize.py)
@@ -55,6 +55,11 @@ from agent_workflows import (
 # ==================================================================================================
 
 _TEMPLATE_REPO: Optional[Path] = None
+
+
+def _reset_template_repo() -> None:
+    global _TEMPLATE_REPO
+    _TEMPLATE_REPO = None
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -73,7 +78,7 @@ def _get_template_repo() -> Path:
     if _TEMPLATE_REPO is not None and _TEMPLATE_REPO.is_dir():
         return _TEMPLATE_REPO
     base = Path(tempfile.mkdtemp(prefix="aw-synth-e2e-tpl-"))
-    atexit.register(lambda d=base: shutil.rmtree(d, ignore_errors=True))
+    support.register_process_tempdir(base, reset=_reset_template_repo)
     repo = base / "repo"
     repo.mkdir(parents=True, exist_ok=True)
     (repo / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
@@ -285,7 +290,11 @@ def _setup_e2e_env(
     project_context._resolve_stored_physical_classes_cached.cache_clear()
 
     repo = tmp_path / repo_name
-    shutil.copytree(_get_template_repo(), repo)
+    shutil.copytree(
+        _get_template_repo(),
+        repo,
+        ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
+    )
 
     def _fake_catalog(runner_name: str, **_kwargs: Any) -> Tuple[str, ...]:
         if runner_name == "oc":

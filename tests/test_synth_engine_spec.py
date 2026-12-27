@@ -7,10 +7,10 @@ R-76, R-85, R-86a, R-88, R-95, R-97, R-98, R-121, and R-122.
 
 from __future__ import annotations
 
-import atexit
 import hashlib
 import io
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -20,8 +20,10 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 import pytest
 
 from agent_workflows import (
+    artifact_adopt,
     artifact_meta,
     attention,
+    config,
     research_archive,
     research_contract,
     runner_profiles,
@@ -31,6 +33,7 @@ from agent_workflows import (
     synth_state,
     synth_templates,
 )
+from tests import support
 
 # Per-test @pytest.mark.core on 3 fast behavioral invariants per AGENTS.md Core-Tier Marker
 # Authoring so synth_engine retains strong core coverage while bare `python3 -m pytest` stays
@@ -61,7 +64,7 @@ def _get_template_repo() -> Tuple[Path, str]:
     if cached is not None and cached[0].is_dir():
         return cached
     base = Path(tempfile.mkdtemp(prefix="aw-synth-engine-tpl-"))
-    atexit.register(lambda d=base: shutil.rmtree(d, ignore_errors=True))
+    support.register_process_tempdir(base, reset=_TEMPLATE_REPO_CACHE.clear)
     repo = base / "repo"
     repo.mkdir(parents=True, exist_ok=True)
     (repo / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
@@ -94,7 +97,11 @@ def _init_repo(
     monkeypatch.setenv("AW_HOME", str(tmp_path / "aw_home"))
     tpl_repo, commit = _get_template_repo()
     repo = tmp_path / "repo"
-    shutil.copytree(tpl_repo, repo)
+    shutil.copytree(
+        tpl_repo,
+        repo,
+        ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
+    )
 
     wt_base = tmp_path / "fast-wt"
     wt_base.mkdir(parents=True, exist_ok=True)
@@ -2728,3 +2735,95 @@ def test_multisyn_decide_selection_refuses_non_pending_and_terminal(
             by_human=True,
         )
     assert exc_term.value.code == "run-terminal"
+
+
+def test_validate_setid_for_authoring_rejects_repo_id6_and_accepts_non_id_setid(
+    tmp_path: Path,
+) -> None:
+    """Behavioral regression: reject existing repo id6 while accepting non-ID Set identifiers."""
+    repo = tmp_path / "repo"
+    plans_dir = repo / ".aw" / "records" / "plans" / "pending"
+    plans_dir.mkdir(parents=True, exist_ok=True)
+    (plans_dir / "20261226-demo-01-abc123-sample.ipd.md").write_text(
+        "# Sample Plan\n\n- Id: abc123\n",
+        encoding="utf-8",
+    )
+
+    err_collision, warn_collision = config.validate_setid_for_authoring(
+        repo, "abc123", verb="aw synth"
+    )
+    assert err_collision is not None
+    assert "collides" in err_collision
+    assert warn_collision is None
+
+    err_ok, warn_ok = config.validate_setid_for_authoring(
+        repo, "cachelyr", verb="aw synth"
+    )
+    assert err_ok is None
+    assert warn_ok is None
+
+
+def test_companion_owner_stem_handles_companion_symlink_parent_traversal_and_regular_files(
+    tmp_path: Path,
+) -> None:
+    """Behavioral regression: companion_owner_stem preserves symlink and parent-traversal parity."""
+    research_root = tmp_path / ".aw" / "records" / "research"
+    active_dir = research_root / "active"
+    sub_dir = active_dir / "sub"
+    sub_dir.mkdir(parents=True, exist_ok=True)
+
+    owner_stem = "20261226-demo-01-abc123-report.research-report"
+    regular_doc = active_dir / f"{owner_stem}.md"
+    regular_doc.write_text("# Report\n", encoding="utf-8")
+
+    comp_dir = active_dir / f"{owner_stem}.data"
+    comp_dir.mkdir(parents=True, exist_ok=True)
+    comp_file = comp_dir / "evidence.txt"
+    comp_file.write_text("payload\n", encoding="utf-8")
+
+    sym_dir = active_dir / "linked-companion"
+    os.symlink(comp_dir, sym_dir)
+    traversal_path = sub_dir / ".." / f"{owner_stem}.data" / "evidence.txt"
+
+    outside_file = tmp_path / "outside" / f"{owner_stem}.data" / "evidence.txt"
+    outside_file.parent.mkdir(parents=True, exist_ok=True)
+    outside_file.write_text("outside\n", encoding="utf-8")
+
+    assert research_contract.companion_owner_stem(regular_doc, research_root) is None
+    assert (
+        research_contract.companion_owner_stem(comp_file, research_root) == owner_stem
+    )
+    assert (
+        research_contract.companion_owner_stem(sym_dir / "evidence.txt", research_root)
+        == owner_stem
+    )
+    assert (
+        research_contract.companion_owner_stem(traversal_path, research_root)
+        == owner_stem
+    )
+    assert research_contract.companion_owner_stem(outside_file, research_root) is None
+
+
+def test_repository_id6s_discovers_legacy_agents_plans_when_unindexed(
+    tmp_path: Path,
+) -> None:
+    """Behavioral regression: unindexed repository_id6s still discovers legacy .agents/plans/ IDs."""
+    repo = tmp_path / "repo"
+    modern_dir = repo / ".aw" / "records" / "plans" / "pending"
+    legacy_dir = repo / ".agents" / "plans" / "pending"
+    modern_dir.mkdir(parents=True, exist_ok=True)
+    legacy_dir.mkdir(parents=True, exist_ok=True)
+
+    (modern_dir / "20261226-modern-01-mod123-current.ipd.md").write_text(
+        "# Modern Plan\n\n- Id: mod123\n",
+        encoding="utf-8",
+    )
+    (legacy_dir / "20261226-legacy-01-leg456-old.ipd.md").write_text(
+        "# Legacy Plan\n\n- Id: leg456\n",
+        encoding="utf-8",
+    )
+    assert not (repo / ".aw" / "state" / "index.db").exists()
+
+    ids = artifact_adopt.repository_id6s(repo)
+    assert "mod123" in ids
+    assert "leg456" in ids
