@@ -1,6 +1,6 @@
 ---
 id: 63kez-min57
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/63kez-min57.jsonl; use `aw show 63kez-min57`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Pre-resolve system destination context in uninstall and enable existing-file fast path

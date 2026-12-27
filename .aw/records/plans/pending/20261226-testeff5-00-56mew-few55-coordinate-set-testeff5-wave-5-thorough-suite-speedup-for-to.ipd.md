@@ -1,6 +1,6 @@
 ---
 id: 56mew-few55
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/56mew-few55.jsonl; use `aw show 56mew-few55`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set testeff5 Wave 5 thorough-suite speedup for top-10 remaining slow files

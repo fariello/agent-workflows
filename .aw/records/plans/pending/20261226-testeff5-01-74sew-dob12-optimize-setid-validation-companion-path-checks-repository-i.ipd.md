@@ -1,6 +1,6 @@
 ---
 id: 74sew-dob12
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/74sew-dob12.jsonl; use `aw show 74sew-dob12`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Optimize setid validation, companion path checks, repository_id6s, and synth E2E/engine fixtures
