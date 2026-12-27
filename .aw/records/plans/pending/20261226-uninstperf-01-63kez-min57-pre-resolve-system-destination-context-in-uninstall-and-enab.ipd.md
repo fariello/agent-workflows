@@ -1,6 +1,6 @@
 ---
 id: 63kez-min57
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/63kez-min57.jsonl; use `aw show 63kez-min57`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Pre-resolve system destination context in uninstall and enable existing-file fast path
@@ -18,30 +18,34 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 1: Safe existing-file fast path and shared pre-resolution helper in `agent_workflows/engine.py`
 
 - [ ] E-01 Add a shared destination pre-resolution helper and update `agent_workflows/engine.py::_system_member_destination`, `agent_workflows/engine.py::write_file`, and `agent_workflows/engine.py::install_all` so the fast path safely handles both existing regular files and non-existent files:
-  1. Add a private helper (for example, `_resolve_system_destination_context`) in `agent_workflows/engine.py` that resolves `sys_dir`, `canon_root`, `sys_dir_in_tree`, and `sys_dir_disjoint_from_root` once per operation, preserving exact precedence:
+  1. Add a private helper (for example, `_resolve_system_destination_context`) in `agent_workflows/engine.py` accepting `repo_root`, optional `home_trees`, optional `side`, and `home_trees_resolved: bool = False` (or an `_UNSET` sentinel for `home_trees`) that resolves `sys_dir`, `canon_root`, `sys_dir_in_tree`, and `sys_dir_disjoint_from_root` once per operation, preserving exact precedence:
      - When `side == "target"`, set `sys_dir = repo_root / AW_SYSTEM_DIR` without calling `agent_workflows/engine.py::_clean_delta_home_trees` or `agent_workflows/project_context.py::project_system_dir`.
      - Otherwise, when `home_trees` is provided and contains `"system"`, set `sys_dir = home_trees["system"]`.
-     - Otherwise, when `home_trees` has not already been resolved by the caller, call `_clean_delta_home_trees(repo_root)` once; if that returns a mapping with `"system"`, use it, else call `project_system_dir(repo_root)` once.
+     - Otherwise, when `home_trees is None` and `not home_trees_resolved`, call `_clean_delta_home_trees(repo_root)` once; if that returns a mapping with `"system"`, use it, else call `project_system_dir(repo_root)` once.
+     - Otherwise (when `home_trees` was already resolved to `None` or passed as a mapping without `"system"`), call `project_system_dir(repo_root)` once without re-calling `_clean_delta_home_trees(repo_root)`.
      - Compute `canon_root = _canonical_path(repo_root)`, `canon_sys_dir = _canonical_path(sys_dir)`, `sys_dir_in_tree = _is_safe_subpath(canon_sys_dir, canon_root)`, and `sys_dir_disjoint_from_root = (not sys_dir_in_tree) and (not _is_safe_subpath(canon_root, canon_sys_dir))`.
   2. Update `agent_workflows/engine.py::_system_member_destination` to keep all existing optional keyword parameters (`home_trees`, `side`, `sys_dir_override`, `canon_root_override`, `sys_dir_in_tree_override`) backward-compatible and add optional keyword-only parameters for `sys_dir_disjoint_override: Optional[bool] = None` and `verified_dirs: Optional[set[Path]] = None`.
-  3. Replace the `not dest.exists()` fast-path check in `_system_member_destination` with ancestor and leaf non-symlink verification that applies to both existing and non-existent destinations:
+  3. Replace the `not dest.exists()` fast-path check in `_system_member_destination` with fail-closed `os.lstat` ancestor and leaf non-symlink verification that applies to both existing and non-existent destinations:
      - Require `canon_root_override is not None`, non-empty `relative_posix`, no backslashes (`"\\"`), non-absolute path, and no empty, `"."`, or `".."` path segments.
      - For `relative_posix == AW_SYSTEM_DIR`, return `(dest, sys_dir_in_tree_override)` only when `sys_dir_in_tree_override is not None` and `sys_dir == sys_dir_override`.
-     - For a path under `AW_SYSTEM_DIR/`, select `base = sys_dir` and require `sys_dir == sys_dir_override` and `sys_dir_in_tree_override is not None`; allow the fast path when `sys_dir_in_tree_override` is `True` or when `sys_dir_in_tree_override` is `False` and `sys_dir_disjoint_override` is `True` (so a pathological `sys_dir` that is an ancestor of `repo_root` takes the exact fallback).
-     - For a non-system path, select `base = repo_root` with `base_in_tree = True`.
-     - Walk each intermediate directory from `base` down to `dest.parent`: skip directories already present in `verified_dirs`, otherwise check `os.path.islink(cur)`; if any intermediate directory is a symlink, fall back to `_is_safe_subpath(_canonical_path(dest), canon_root)`; otherwise add `cur` to `verified_dirs` when provided.
-     - Check `os.path.islink(dest)`; if `dest` is a symlink, fall back to `_is_safe_subpath(_canonical_path(dest), canon_root)`; otherwise return `(dest, base_in_tree)`.
+     - For a path under `AW_SYSTEM_DIR/`, select `base = sys_dir`, `sub_parts = tail.split("/")`, and require `sys_dir == sys_dir_override` and `sys_dir_in_tree_override is not None`; allow the fast path when `sys_dir_in_tree_override` is `True` or when `sys_dir_in_tree_override` is `False` and `sys_dir_disjoint_override` is `True` (so a pathological `sys_dir` that is an ancestor of `repo_root` takes the exact fallback).
+     - For a non-system path, select `base = repo_root`, `sub_parts = relative_posix.split("/")`, and `base_in_tree = True`.
+     - Walk each intermediate directory top-down from `base` through `sub_parts[:-1]` (ending at `dest.parent`): skip any `cur` already present in `verified_dirs`, otherwise inspect `cur` with `os.lstat(cur)` (not `os.path.islink`, which swallows `OSError` and fails open):
+       - on `FileNotFoundError` or `NotADirectoryError`, no deeper component or `dest` can exist or be a symlink, so return `(dest, base_in_tree)` immediately without adding `cur` to `verified_dirs`;
+       - if `stat.S_ISLNK(st.st_mode)` is `True` or any other `OSError` (such as `PermissionError` or `ELOOP`) occurs, fall back immediately to `_is_safe_subpath(_canonical_path(dest), canon_root)` without caching `cur`;
+       - otherwise, if `stat.S_ISDIR(st.st_mode)` and `verified_dirs is not None`, add `cur` to `verified_dirs`.
+     - Inspect the leaf `dest` with `os.lstat(dest)`: on `FileNotFoundError` or `NotADirectoryError`, return `(dest, base_in_tree)`; if `stat.S_ISLNK(st.st_mode)` is `True` or any other `OSError` occurs, fall back to `_is_safe_subpath(_canonical_path(dest), canon_root)`; otherwise return `(dest, base_in_tree)`.
   4. Update `agent_workflows/engine.py::write_file` (optional keyword-only `sys_dir_disjoint_override` and `verified_dirs`) and `agent_workflows/engine.py::install_all` to build one destination context and one `verified_dirs: set[Path]` per `install_all` call and forward them on every `write_file` call.
   - Depends on: none
-  - Expected outcome: Re-installs over existing files and fresh installs both execute the symlink-safe fast path in `_system_member_destination` without repeating `_canonical_path` and `_is_safe_subpath` per file, while every symlinked leaf, symlinked intermediate directory, traversal segment, or ancestor-root edge case falls back to `_is_safe_subpath(_canonical_path(dest), canon_root)`.
+  - Expected outcome: Re-installs over existing files and fresh installs both execute the fail-closed `os.lstat` fast path in `_system_member_destination` without repeating `_canonical_path` and `_is_safe_subpath` per file, while every symlinked leaf, symlinked intermediate directory, unexpected `OSError`, traversal segment, or ancestor-root edge case falls back to `_is_safe_subpath(_canonical_path(dest), canon_root)`.
   - Execution state: pending
 
 ### Task group 2: Pre-resolve and forward destination context in `plan_uninstall` and `uninstall_repo`
 
 - [ ] E-02 Update `agent_workflows/engine.py::plan_uninstall` and `agent_workflows/engine.py::uninstall_repo` to pre-resolve the destination context once and forward it on every `_system_member_destination` call:
   1. Keep the public signatures of `plan_uninstall` and `uninstall_repo` backward-compatible; accept optional private keyword-only override parameters on `plan_uninstall` so `uninstall_repo` can pass its already-resolved destination context and `verified_dirs` cache without recomputing `project_system_dir`, `_clean_delta_home_trees`, or `_canonical_path(repo_root)` a second time.
-  2. When `plan_uninstall` is called directly (for example from `agent_workflows/cli.py::_uninstall_dry_run_report` or tests), call the shared pre-resolution helper once after resolving `home_trees` (respecting `side == "target"`, which keeps `home_trees = None` and `sys_dir = repo_root / AW_SYSTEM_DIR`), create one `verified_dirs: set[Path]`, and forward all override arguments to `_system_member_destination` inside the manifest loop.
-  3. In `uninstall_repo`, after resolving `home_trees` (keeping `home_trees = None` when `side == "target"`), call the shared pre-resolution helper once, create one `verified_dirs: set[Path]`, forward the resolved context to `plan_uninstall`, and forward the same override arguments to both `_system_member_destination` loops (`plan.remove` and `plan.drifted`).
+  2. When `plan_uninstall` is called directly (for example from `agent_workflows/cli.py::_uninstall_dry_run_report` or tests), after confirming `manifest_path.is_file()` and resolving `home_trees` (respecting `side == "target"`, which keeps `home_trees = None` and `sys_dir = repo_root / AW_SYSTEM_DIR`), call the shared pre-resolution helper once with `home_trees_resolved=True`, create one `verified_dirs: set[Path]`, and forward all override arguments to `_system_member_destination` inside the manifest loop.
+  3. In `uninstall_repo`, after resolving `home_trees` (keeping `home_trees = None` when `side == "target"`) and completing clean-delta worktree preflight and teardown (right before calling `plan_uninstall`), call the shared pre-resolution helper once with `home_trees_resolved=True`, create one `verified_dirs: set[Path]`, forward the resolved context and `verified_dirs` to `plan_uninstall`, and reuse the same override arguments and `verified_dirs` across both `_system_member_destination` loops (`plan.remove` and `plan.drifted`).
   4. Verify that clean-delta home-tree uninstalls (`home_trees` with out-of-tree `"system"`), `side == "target"` retirements (`agent_workflows/placement_switch.py::retire_footprint`), `preserve` filtering, and drift-decision handling keep identical observable outcomes.
   - Depends on: E-01
   - Expected outcome: A single `uninstall_repo` call resolves `project_system_dir`, `_clean_delta_home_trees`, and `_canonical_path(repo_root)` at most once instead of ~700 times across `plan_uninstall` and `uninstall_repo`, and direct `plan_uninstall` calls resolve them once instead of ~350 times.
@@ -51,14 +55,17 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-03 Add behavioral tests in `tests/test_installer.py` covering `_system_member_destination` fast-path correctness, symlink containment edge cases, and uninstall/re-install behavior:
   1. Add a focused test class in `tests/test_installer.py` exercising `agent_workflows/engine.py::_system_member_destination` with pre-resolved overrides and a shared `verified_dirs` set across:
-     - an existing regular file inside `repo_root` (in-tree `True`) and under an in-tree `.aw/system/` directory (in-tree `True`);
-     - a non-existent file inside `repo_root` (in-tree `True`);
+     - an existing regular file inside `repo_root` (in-tree `True`) and under an in-tree `.aw/system/` directory (in-tree `True`), confirming `verified_dirs` records verified existing parent directories without poisoning non-existent directories;
+     - a non-existent file inside `repo_root` (both under an existing parent and under a missing nested parent directory, both in-tree `True`);
      - a symlinked leaf file pointing outside `repo_root` (must return `is_in_tree == False`);
      - a symlinked intermediate directory pointing outside `repo_root` for both an existing child file and a non-existent child path (both must return `is_in_tree == False`, closing the latent gap in the prior `not dest.exists()` fast path);
      - a relative path with a `".."` traversal segment escaping `repo_root` (must return `is_in_tree == False`);
      - `side="target"` overriding `home_trees` and `sys_dir_override` so destination resolves under `repo_root / ".aw/system"`;
      - an out-of-tree `sys_dir` (clean-delta home placement) returning `is_in_tree == False`, plus the edge case where `sys_dir` is an ancestor directory of `repo_root` and a subpath re-enters `repo_root` (must fall back and return `is_in_tree == True`).
-  2. Add a behavioral test confirming that `plan_uninstall` and `uninstall_repo` agree with `_system_member_destination` on symlinked out-of-tree targets, `side="target"`, and clean-delta `home_trees` installs without deleting unrelated files outside `repo_root` or altering preserved drifted files.
+  2. Add a behavioral test confirming that `plan_uninstall` and `uninstall_repo` agree with `_system_member_destination` across three cases:
+     - a symlinked leaf inside `repo_root` pointing to a file outside `repo_root` (classified out-of-tree; a drifted external target is preserved and an unmodified matching entry unlinks only the symlink while leaving the external target file intact);
+     - `side="target"` retirements (removing only in-tree targets while ignoring home trees);
+     - clean-delta `home_trees` installs (removing unmodified out-of-tree system files while preserving drifted or `preserve`-listed files).
   3. Keep all existing tests in `tests/test_installer.py` intact (zero removed tests, rows, or assertions) and follow the behavioral-testing contract (no `inspect`, `ast`, regex, or line-count code-pinning checks).
   - Depends on: E-01, E-02
   - Expected outcome: All new and existing tests in `tests/test_installer.py` pass with 0 failures and directly exercise every fast-path and fallback branch of `_system_member_destination`, `plan_uninstall`, and `uninstall_repo`.
@@ -66,12 +73,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 4: Type checks, validation suites, timing verification, and path-scoped commit
 
-- [ ] E-04 Verify type safety, behavioral test suites, and before-and-after uninstall and re-install timings, then commit the two declared paths:
-  1. Measure warm end-to-end `aw uninstall <repo> --yes`, in-process `plan_uninstall` and `uninstall_repo`, and re-install (`install_into_repo` over an existing install) timings in an isolated temporary repository (with isolated `AW_HOME` and `XDG_CONFIG_HOME`) and confirm material latency reduction compared against the baseline measurements in Step 0 (`plan_uninstall` ~251ms, `uninstall_repo` ~417ms-435ms, end-to-end `aw uninstall --yes` ~596ms-635ms, re-install ~426ms).
+- [ ] E-04 Verify type safety, behavioral test suites, and before-and-after uninstall and re-install timings and resolution call counts, then commit the two declared paths:
+  1. In an isolated temporary repository (with isolated `AW_HOME` and `XDG_CONFIG_HOME`), measure warm end-to-end `aw uninstall <repo> --yes`, in-process `plan_uninstall` and `uninstall_repo`, and re-install (`install_into_repo` over an existing install) timings, confirming material latency reduction relative to the Step-0 baselines (`plan_uninstall` ~251ms, `uninstall_repo` ~417ms-435ms, end-to-end `aw uninstall --yes` ~596ms-635ms, re-install ~426ms). In the same isolated temporary repository, run `cProfile` over in-process `plan_uninstall`, `uninstall_repo`, and re-install (`install_into_repo`) and confirm that `project_system_dir` and `_clean_delta_home_trees` each run at most once per operation and that `_canonical_path` and `_is_safe_subpath` are not invoked per manifest entry on non-symlink paths.
   2. Run `python3 -m mypy agent_workflows`, targeted installer/uninstall/placement suites (`tests/test_installer.py`, `tests/test_uninstall_layout_artifacts.py`, `tests/test_placement_switch_retire.py`, `tests/test_instrdiscovery_install_upgrade.py`, `tests/test_cli.py`), and bare `python3 -m pytest` (core merge gate).
   3. Commit only the two declared paths with `aw commit 63kez-min57 -- agent_workflows/engine.py tests/test_installer.py`.
   - Depends on: E-01, E-02, E-03
-  - Expected outcome: `python3 -m mypy agent_workflows` reports 0 issues, all targeted test suites and bare `python3 -m pytest` pass with 0 failures, measured uninstall and re-install timings drop substantially, and the path-scoped commit succeeds cleanly.
+  - Expected outcome: `python3 -m mypy agent_workflows` reports 0 issues, all targeted test suites and bare `python3 -m pytest` pass with 0 failures, measured uninstall and re-install timings drop substantially with redundant per-entry resolution calls eliminated, and the path-scoped commit succeeds cleanly.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
@@ -95,18 +102,21 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ```mermaid
 flowchart TD
     Start["Caller invokes _system_member_destination"] --> Resolve["Resolve sys_dir, dest, and is_sys_rel"]
-    Resolve --> Gate{"Overrides valid, relative path without '..' and base eligible?"}
+    Resolve --> Gate{"Overrides valid, clean relative path, and base eligible?"}
     Gate -- "No" --> Fallback["Exact fallback: _is_safe_subpath(_canonical_path(dest), canon_root)"]
-    Gate -- "Yes" --> Walk["Walk intermediate dirs from base to dest.parent"]
-    Walk --> DirCached{"Dir in verified_dirs or not os.path.islink(dir)?"}
-    DirCached -- "No (symlink dir)" --> Fallback
-    DirCached -- "Yes (record in verified_dirs)" --> Leaf{"os.path.islink(dest)?"}
-    Leaf -- "Yes (symlink leaf)" --> Fallback
-    Leaf -- "No" --> FastReturn["Return (dest, base_in_tree)"]
+    Gate -- "Yes" --> ExactSys{"relative_posix == AW_SYSTEM_DIR?"}
+    ExactSys -- "Yes" --> FastSys["Return (dest, sys_dir_in_tree_override)"]
+    ExactSys -- "No" --> Walk["Walk intermediate dirs top-down from base to dest.parent"]
+    Walk --> DirCheck{"In verified_dirs or os.lstat(cur) status?"}
+    DirCheck -- "Symlink or other OSError" --> Fallback
+    DirCheck -- "Missing or NotADirectoryError" --> FastReturn["Return (dest, base_in_tree)"]
+    DirCheck -- "Verified dir (cache S_ISDIR)" --> Leaf{"os.lstat(dest) status?"}
+    Leaf -- "Symlink or other OSError" --> Fallback
+    Leaf -- "Regular, missing, or non-symlink" --> FastReturn
     Fallback --> ExactReturn["Return (dest, is_in_tree)"]
 ```
 
-1. **`agent_workflows/engine.py` (`E-01`, Remediation Risk: Low):** Add the shared destination pre-resolution helper, update `_system_member_destination` to verify intermediate directories (memoized in optional `verified_dirs`) and the leaf via `os.path.islink` for both existing and non-existent paths with exact `_is_safe_subpath` fallback on any symlink or boundary edge case, and thread the shared context and `verified_dirs` through `write_file` and `install_all`.
+1. **`agent_workflows/engine.py` (`E-01`, Remediation Risk: Low):** Add the shared destination pre-resolution helper (with `home_trees_resolved` distinction), update `_system_member_destination` to verify intermediate directories (memoizing verified existing directories in optional `verified_dirs`) and the leaf via fail-closed `os.lstat` for both existing and non-existent paths with exact `_is_safe_subpath` fallback on any symlink, unexpected `OSError`, or boundary edge case, and thread the shared context and `verified_dirs` through `write_file` and `install_all`.
 2. **`agent_workflows/engine.py` (`E-02`, Remediation Risk: Low):** Pre-resolve the destination context once in `plan_uninstall` and `uninstall_repo` (sharing the resolved context and `verified_dirs` from `uninstall_repo` into `plan_uninstall`), forwarding all overrides to `_system_member_destination` while preserving `side == "target"` and `home_trees` precedence.
 3. **`tests/test_installer.py` (`E-03`, Remediation Risk: Low):** Add behavioral tests covering existing files, non-existent files, symlinked leaves, symlinked intermediate directories (existing and non-existent targets), `".."` traversal, `side="target"` precedence, out-of-tree `home_trees` (disjoint and ancestor-dir edge cases), and `plan_uninstall`/`uninstall_repo` consistency.
 4. **Validation and commit (`E-04`, Remediation Risk: Low):** Run timing verification, `mypy`, targeted installer/uninstall/placement/CLI test suites, and bare `python3 -m pytest`, then commit `agent_workflows/engine.py` and `tests/test_installer.py` via `aw commit`.
@@ -127,7 +137,7 @@ flowchart TD
 - Uninstall, placement retirement, instruction-discovery upgrade, and CLI suites: `python3 -m pytest -m "" tests/test_uninstall_layout_artifacts.py tests/test_placement_switch_retire.py tests/test_instrdiscovery_install_upgrade.py tests/test_cli.py`.
 - Static type check: `python3 -m mypy agent_workflows` (0 issues).
 - Routine core merge gate: bare `python3 -m pytest` (pasting the `N passed` summary line).
-- Warm timing comparison in an isolated temporary repository (isolated `AW_HOME` and `XDG_CONFIG_HOME`) for `aw uninstall <repo> --yes`, `agent_workflows/engine.py::plan_uninstall`, `agent_workflows/engine.py::uninstall_repo`, and re-install via `agent_workflows/engine.py::install_into_repo`.
+- Warm timing and `cProfile` call-count verification in an isolated temporary repository (isolated `AW_HOME` and `XDG_CONFIG_HOME`) for `aw uninstall <repo> --yes`, `agent_workflows/engine.py::plan_uninstall`, `agent_workflows/engine.py::uninstall_repo`, and re-install via `agent_workflows/engine.py::install_into_repo`.
 
 ## Spec / documentation sync
 
@@ -142,22 +152,22 @@ No open questions. Backlog `42gaw-xak57`, `agent_workflows/engine.py::install_al
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Paste actual output from running the new `_system_member_destination` containment tests in `tests/test_installer.py` (via `python3 -m pytest -o addopts="" tests/test_installer.py -k <new_test_class> -v`) confirming 0 failures across existing files, non-existent files, symlinked leaves, symlinked intermediate directories (existing and non-existent targets), `".."` traversal, `side="target"` precedence, and out-of-tree `home_trees` (disjoint and ancestor-dir cases), plus confirmation that `install_all` / `InstallPreservationTests` passes with 0 failures.
+  - Required evidence: Paste actual output from running the new `_system_member_destination` containment tests in `tests/test_installer.py` (re-derived by running the new test class via `python3 -m pytest -o addopts="" tests/test_installer.py -k <new_test_class> -v`) confirming 0 failures across existing files, non-existent files (under existing and missing parent directories), `verified_dirs` directory-only caching, symlinked leaves, symlinked intermediate directories (existing and non-existent targets), `".."` traversal, `side="target"` precedence, and out-of-tree `home_trees` (disjoint and ancestor-dir cases), plus actual output confirming re-install preservation and no-clobber behavior in `tests/test_installer.py` (non-binding pointer: `InstallPreservationTests`) passes with 0 failures.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: Paste actual output from `python3 -m pytest -m "" tests/test_uninstall_layout_artifacts.py tests/test_placement_switch_retire.py tests/test_instrdiscovery_install_upgrade.py` and the `UninstallApplyTests` and `UntrackedGitignoreInstallTests` runs in `tests/test_installer.py`, confirming 0 failures across standard in-tree uninstalls, `side="target"` retirements, and clean-delta `home_trees` uninstalls.
+  - Required evidence: Paste actual output from `python3 -m pytest -m "" tests/test_uninstall_layout_artifacts.py tests/test_placement_switch_retire.py tests/test_instrdiscovery_install_upgrade.py` and the uninstall drift-disposition and `.gitignore` preservation behavioral tests in `tests/test_installer.py` (non-binding pointers: `UninstallApplyTests` and `UntrackedGitignoreInstallTests`), confirming 0 failures across standard in-tree uninstalls, `side="target"` retirements, and clean-delta `home_trees` uninstalls.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: Paste actual output from `python3 -m pytest -m "" tests/test_installer.py` confirming 0 failures, strictly increased collected test count relative to pre-change baseline (zero removed tests or rows), and no code-pinning checks in the diff (`git diff tests/test_installer.py`).
+  - Required evidence: Paste actual output from `python3 -m pytest -m "" tests/test_installer.py` confirming 0 failures, plus `git diff tests/test_installer.py` showing additive behavioral tests pinning every E-03 fast-path, symlink-containment, traversal, `side="target"`, clean-delta `home_trees`, and uninstall/re-install behavior, with zero deleted existing tests, rows, or assertions and zero code-pinning checks (`inspect`, `ast`, regex, or line-count checks).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: Paste actual outputs from: (1) warm timing run on an isolated temporary repository invoking `aw uninstall <repo> --yes` (CLI code path `agent_workflows/cli.py::_run_uninstall` -> `agent_workflows/engine.py::uninstall_repo` -> `plan_uninstall`), in-process `agent_workflows/engine.py::plan_uninstall`, in-process `agent_workflows/engine.py::uninstall_repo`, and re-install via `agent_workflows/engine.py::install_into_repo` showing material wall-time reduction from the Step-0 baselines (~596ms-635ms CLI uninstall, ~251ms `plan_uninstall`, ~417ms-435ms `uninstall_repo`, ~426ms re-install); (2) `python3 -m mypy agent_workflows` (0 issues); (3) `python3 -m pytest -m "" tests/test_cli.py`; (4) bare `python3 -m pytest` including the `N passed` summary line; and (5) `git status --short` and `git show --stat HEAD` after `aw commit 63kez-min57 -- agent_workflows/engine.py tests/test_installer.py` showing only the two declared paths committed.
+  - Required evidence: Paste actual outputs from: (1) warm timing run and `cProfile` call-count run on an isolated temporary repository invoking `aw uninstall <repo> --yes` (CLI code path `agent_workflows/cli.py::_run_uninstall` -> `agent_workflows/engine.py::uninstall_repo` -> `plan_uninstall`), in-process `agent_workflows/engine.py::plan_uninstall`, in-process `agent_workflows/engine.py::uninstall_repo`, and re-install via `agent_workflows/engine.py::install_into_repo` showing material wall-time reduction relative to the Step-0 baselines (~596ms-635ms CLI uninstall, ~251ms `plan_uninstall`, ~417ms-435ms `uninstall_repo`, ~426ms re-install) and confirming `project_system_dir` and `_clean_delta_home_trees` each run at most once per operation without per-entry `_canonical_path` / `_is_safe_subpath` calls on non-symlink entries; (2) `python3 -m mypy agent_workflows` (0 issues); (3) `python3 -m pytest -m "" tests/test_cli.py`; (4) bare `python3 -m pytest` including the `N passed` summary line; and (5) `git status --short` and `git show --stat HEAD` after `aw commit 63kez-min57 -- agent_workflows/engine.py tests/test_installer.py` showing only the two declared paths committed.
   - Observed evidence:
   - Result: pending
 
