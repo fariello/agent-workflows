@@ -1,6 +1,6 @@
 ---
 id: 25tod-qab19
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/25tod-qab19.jsonl; use `aw show 25tod-qab19`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Cache journal companion resolution in synth_finalize and optimize test_synth_finalize
@@ -17,25 +17,27 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Cache non-moving companion and metadata resolution in `agent_workflows/synth_finalize.py`
 
-- [ ] E-01 Capture the pre-edit baseline timing for `tests/test_synth_finalize.py`, then eliminate redundant per-step `resolve_brief_companion_dir` and `_meta_context` churn inside `agent_workflows/synth_finalize.py::run_finalize`:
-  1. Before editing any file, run `python3 -m pytest -m "" tests/test_synth_finalize.py` on the unmodified base commit and record collected count, pass count, and wall-clock duration for `V-02`.
-  2. In `agent_workflows/synth_finalize.py::run_finalize`, keep `comp` updated dynamically across the journal step loop without calling `agent_workflows/synth_finalize.py::resolve_brief_companion_dir` on steps where the brief did not move:
-     - Re-resolve `comp = resolve_brief_companion_dir(repo, run_doc)` before a step only when `comp is None` or `not comp.is_dir()` (handling both fresh runs and external/resumed moves safely).
-     - Immediately after executing `op == "research-promote-brief"` (or any step whose result updates the brief location), refresh `comp = resolve_brief_companion_dir(repo, run_doc)` unconditionally so every subsequent step and journal persistence (`agent_workflows/synth_finalize.py::_persist_journal`) targets the post-move companion directory `<C>`.
-  3. Reuse one resolved metadata context (`ctx = _meta_context(repo)`) across `run_finalize` step handlers (`write-final-research`, `write-final-spec`, `agent_workflows/synth_finalize.py::_run_research_set_outcome_owner`, and `agent_workflows/synth_finalize.py::_run_research_promote_owner`, accepting an optional `project_context` keyword argument with default `None` for backward compatibility) so read/append steps against the same repository do not repeatedly recompute `artifact_meta.legacy_context(repo)`.
-  4. In `agent_workflows/synth_finalize.py::resolve_record_path`, accept an optional `project_context` keyword argument (default `None`) and reuse it when passed, avoiding repeated `_meta_context(repo)` lookups during `run_finalize`.
+- [ ] E-01 Capture the pre-edit baseline timing for `tests/test_synth_finalize.py`, then eliminate redundant per-step `resolve_brief_companion_dir`, `resolve_research_root`, and `_meta_context` churn inside `agent_workflows/synth_finalize.py::run_finalize`:
+  1. Before editing any file, run `python3 -m pytest -m "" tests/test_synth_finalize.py` on the unmodified base commit and record the pass summary and wall-clock duration for `V-02`.
+  2. In `agent_workflows/synth_finalize.py::run_finalize`, keep `comp` updated dynamically across the journal step loop without calling `agent_workflows/synth_finalize.py::resolve_brief_companion_dir` unconditionally on steps where the brief did not move:
+     - Guard every non-moving companion refresh site inside and immediately after the journal step loop — pre-step, `record-terminal-state`, `commit-finalized`, `write-receipt`, post-step before `agent_workflows/synth_finalize.py::_persist_journal`, and post-loop before `_load_existing_receipt` / `_run_finalize_commit` — so `comp = resolve_brief_companion_dir(repo, run_doc, project_context=ctx)` runs only when `comp is None` or `not comp.is_dir()` (handling fresh runs, crash resumptions, and external moves safely).
+     - Immediately after executing `op == "research-promote-brief"` (or any step whose result updates the brief location), refresh `comp = resolve_brief_companion_dir(repo, run_doc, project_context=ctx)` unconditionally so every subsequent step, journal persistence (`_persist_journal`), and receipt persistence (`_persist_receipt`) targets the post-move companion directory `<C>`.
+  3. Reuse one resolved metadata context (`ctx = _meta_context(repo)`, which `agent_workflows/artifact_meta.py::legacy_context` constructs as a stateless root-holder without caching artifact state) and one resolved `research_root = _research_contract.resolve_research_root(repo)` across `run_finalize`'s journal loop:
+     - Pass `ctx` directly in `write-final-research`, `write-final-spec`, `record-terminal-state`, and `write-receipt` instead of re-calling `_meta_context(repo)`.
+     - Accept an optional keyword argument `research_root: Optional[Path] = None` on `agent_workflows/synth_finalize.py::_run_research_set_outcome_owner` and `agent_workflows/synth_finalize.py::_run_research_promote_owner` (defaulting to `_research_contract.resolve_research_root(repo)` for backward compatibility) and pass the pre-resolved `research_root` from `run_finalize`.
+  4. Accept an optional keyword argument `project_context: Any = None` (default `None`) on `agent_workflows/synth_finalize.py::resolve_record_path`, `agent_workflows/synth_finalize.py::resolve_brief_path`, and `agent_workflows/synth_finalize.py::resolve_brief_companion_dir`, reusing `project_context` when passed and forwarding it from `run_finalize` across every remaining `resolve_record_path`, `resolve_brief_path`, and `resolve_brief_companion_dir` call inside the journal loop.
   - Depends on: none
-  - Expected outcome: `run_finalize` cuts per-finalize `resolve_brief_companion_dir`, `resolve_record_path`, and `legacy_context` calls sharply while keeping `R-63a` crash recovery across brief-companion moves and all three storage backends (`repository`, `companion`, `home`) 100% intact.
+  - Expected outcome: `run_finalize` cuts per-finalize `resolve_brief_companion_dir`, `resolve_record_path`, `resolve_research_root`, and `legacy_context` calls sharply (to entry + post-`research-promote-brief` refresh on non-moving steps) while keeping `R-63a` crash recovery across brief-companion moves and all three storage backends (`repository`, `companion`, `home`) 100% intact.
   - Execution state: pending
 
 ### Task group 2: Optimize remaining repeated fixtures in `tests/test_synth_finalize.py`
 
 - [ ] E-02 Optimize remaining repeated setups in `tests/test_synth_finalize.py` without removing or weakening any scenario, bucket, or assertion:
-  1. Audit `tests/test_synth_finalize.py::test_all_five_not_multi_model_cases_stay_draft_exit_0` (5.24s) and `tests/test_synth_finalize.py::test_research_finalize_flush_caps_structure_completeness_and_refusals` (3.75s): where multiple subcases share an identical base seeded repository shape (for example, `case2-one-survivor-of-three` sharing the 3-participant seeded template from `_clone_seeded_spec_run` or research subcases sharing a worker-cached seeded research-run template registered via `tests/support.py::register_process_tempdir`), clone from the cached template and apply targeted in-place JSON/file overrides instead of rebuilding every subcase via full `_seed_research_run` / `_seed_spec_run`.
+  1. Audit `tests/test_synth_finalize.py::test_all_five_not_multi_model_cases_stay_draft_exit_0` (5.24s) and `tests/test_synth_finalize.py::test_research_finalize_flush_caps_structure_completeness_and_refusals` (3.75s): where multiple subcases share an identical base seeded repository shape (for example, the four 2-participant subcases of `test_research_finalize_flush_caps_structure_completeness_and_refusals` sharing a worker-cached seeded research-run template registered via `tests/support.py::register_process_tempdir`, or `case5-two-imported-unknown-identity` and `imported-identified` sharing a 2-participant imported `include_matrix=True` template, or keyed worker-cached templates matching each distinct structural shape), clone from the matching cached template and apply targeted in-place JSON/file overrides instead of rebuilding every subcase from scratch. Preserve every subcase's exact structural shape (including `include_matrix=False` and `surviving_indices=[0]` on `case2-one-survivor-of-three`, participant counts, imported flags, and `has_hidden_incumbent`).
   2. In `tests/test_synth_finalize.py::test_fault_injection_after_every_journal_step_and_cancel_after_receipt` (4 buckets totaling 16.89s), confirm every step-fault assertion, receipt-cancel assertion, and `R-63a` brief-companion move recovery check remains completely intact while benefiting from `E-01` (and reusing the worker-cached `include_rejected_candidate=True` template).
-  3. Add a focused behavioral assertion (within existing or a new test function in `tests/test_synth_finalize.py`, zero deleted test functions) confirming that if `<C>` moves during `research-promote-brief`, all post-move journal steps and receipt writes land in the post-move companion directory rather than a stale pre-move path.
+  3. Add a focused behavioral assertion (within an existing test or a new test function in `tests/test_synth_finalize.py`, zero deleted test functions) confirming that when `<C>` moves during `research-promote-brief`, all post-move journal steps and receipt writes land in the post-move companion directory rather than a stale pre-move path.
   - Depends on: E-01
-  - Expected outcome: All tests in `tests/test_synth_finalize.py` pass with 0 failures, zero deleted tests (collected count after >= before), preserved coverage across all 4 fault-injection buckets, all 3 storage backends, and all 5 not-multi-model cases, and substantially lower wall-clock time than the `E-01` baseline.
+  - Expected outcome: All tests in `tests/test_synth_finalize.py` pass with 0 failures, zero deleted test functions, cases, or assertions (verified in `git diff tests/test_synth_finalize.py`), preserved coverage across all 4 fault-injection buckets, all 3 storage backends, and all 5 not-multi-model cases, and substantially lower wall-clock time than the `E-01` baseline.
   - Execution state: pending
 
 ### Task group 3: Commit, verify timings and types, and run post-commit mutation probes
@@ -64,15 +66,20 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ```mermaid
 flowchart TD
-    E1["E-01: Cache comp and meta context across non-moving journal steps in synth_finalize.py"] --> Move{"Step is research-promote-brief or comp missing?"}
-    Move -->|Yes| Refresh["Refresh comp via resolve_brief_companion_dir"]
-    Move -->|No| Reuse["Reuse verified existing comp directory"]
-    Refresh --> E2["E-02: Cache repeated research/spec subcase fixtures in test_synth_finalize.py"]
-    Reuse --> E2
-    E2 --> E3["E-03: Commit changes, verify mypy, timings, core pytest, and 2 mutation probes"]
+    Init["Resolve ctx, research_root, and initial comp once in run_finalize"] --> PreGuard{"Pre-step: comp is None or not comp.is_dir()?"}
+    PreGuard -->|Yes| PreRefresh["Refresh comp via resolve_brief_companion_dir(..., project_context=ctx)"]
+    PreGuard -->|No| ExecStep["Execute journal step reusing ctx and research_root"]
+    PreRefresh --> ExecStep
+    ExecStep --> IsPromote{"Step op == research-promote-brief?"}
+    IsPromote -->|Yes| MoveRefresh["Unconditionally refresh comp via resolve_brief_companion_dir(..., project_context=ctx)"]
+    IsPromote -->|No| PostGuard{"Post-step / post-loop: comp is None or not comp.is_dir()?"}
+    MoveRefresh --> Persist["Persist journal.json / receipt.json to current comp"]
+    PostGuard -->|Yes| PostRefresh["Refresh comp via resolve_brief_companion_dir(..., project_context=ctx)"]
+    PostGuard -->|No| Persist
+    PostRefresh --> Persist
 ```
 
-1. **`agent_workflows/synth_finalize.py` (Remediation Risk: Low):** Refresh `comp` in the journal step loop only when `comp is None`, `not comp.is_dir()`, or immediately after `op == "research-promote-brief"`, and pass a shared `_meta_context(repo)` into `resolve_record_path` and research step handlers.
+1. **`agent_workflows/synth_finalize.py` (Remediation Risk: Low):** Guard every non-moving `comp` refresh site in `run_finalize` (pre-step, `record-terminal-state`, `commit-finalized`, `write-receipt`, post-step before `_persist_journal`, and post-loop before receipt load / `--commit`) on `comp is None or not comp.is_dir()`, refresh `comp` unconditionally right after `op == "research-promote-brief"`, pass one shared `_meta_context(repo)` through `run_finalize` step handlers and `resolve_record_path`/`resolve_brief_path`/`resolve_brief_companion_dir`, and pass one shared `research_root` into `_run_research_set_outcome_owner` and `_run_research_promote_owner`.
 2. **`tests/test_synth_finalize.py` (Remediation Risk: Low):** Reuse worker-cached templates (registered with `tests/support.py::register_process_tempdir`) for structurally shared subcases in `test_research_finalize_flush_caps_structure_completeness_and_refusals` and `test_all_five_not_multi_model_cases_stay_draft_exit_0`, and verify post-move companion writes after `research-promote-brief`.
 3. **Commit, timings, and mutation proof (Remediation Risk: Low):** Commit the two declared paths via `aw commit`, verify `mypy`, bare `python3 -m pytest`, and same-host before/after `tests/test_synth_finalize.py` timings, and run two post-commit `tools/mutation_probe.py` checks.
 
@@ -88,7 +95,7 @@ flowchart TD
 
 ## Required tests / validation
 
-- Same-host before (captured in `E-01` prior to edits) and after `python3 -m pytest -m "" tests/test_synth_finalize.py` collected counts, pass counts, and wall-clock timings.
+- Same-host before (captured in `E-01` prior to edits) and after `python3 -m pytest -m "" tests/test_synth_finalize.py` pass summaries and wall-clock timings, plus `git diff tests/test_synth_finalize.py` confirming zero deleted test functions, cases, or assertions and zero code-pinning checks.
 - Explicit confirmation that all 4 crash-recovery fault-injection buckets (`0..3`), all 3 storage backends (`repository`, `companion`, `home`), and all 5 not-multi-model cases pass with 0 failures.
 - `python3 -m mypy agent_workflows` (0 issues).
 - Bare `python3 -m pytest` (core merge gate, pasting the `N passed` summary line).
@@ -107,12 +114,12 @@ No open questions. Backlog `36vip-buv51`, specification `37jip-mej96`, and execu
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Paste actual outputs from `python3 -m pytest -m "" -v tests/test_synth_finalize.py -k "fault_injection or multi_backend or not_multi_model or research_finalize"` confirming all 4 crash-recovery fault-injection buckets (`0..3`), all 3 storage backends (`repository`, `companion`, `home`), post-move companion writes, and all research/not-multi-model checks pass with 0 failures.
+  - Required evidence: Paste actual outputs from running the crash-recovery fault-injection, multi-backend, not-multi-model, research-finalize, and post-move companion-write behavioral tests in `tests/test_synth_finalize.py` (non-binding selector pointer: `python3 -m pytest -m "" -v tests/test_synth_finalize.py -k "fault_injection or multi_backend or not_multi_model or research_finalize"`, extended to include any new standalone post-move companion test function added in `E-02` step 3) confirming all 4 crash-recovery fault-injection buckets (`0..3`), all 3 storage backends (`repository`, `companion`, `home`), post-move companion writes after `research-promote-brief`, and all research/not-multi-model checks pass with 0 failures.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: Paste actual same-host before (from `E-01`) and after `python3 -m pytest -m "" tests/test_synth_finalize.py` pass counts, collected counts (after >= before, zero deleted tests), and wall-clock timings showing measurable reduction.
+  - Required evidence: Paste actual same-host before (from `E-01`) and after `python3 -m pytest -m "" tests/test_synth_finalize.py` outputs confirming 0 failures and measurable wall-clock reduction, plus `git diff tests/test_synth_finalize.py` confirming zero deleted test functions, cases, or assertions across all 4 fault-injection buckets, all 3 storage backends, all 5 not-multi-model cases, and research finalize checks, preserved structural shapes per subcase, the explicit post-move companion-write behavioral assertion, and zero code-pinning checks (`inspect`, `ast`, regex, or line-count checks).
   - Observed evidence:
   - Result: pending
 
