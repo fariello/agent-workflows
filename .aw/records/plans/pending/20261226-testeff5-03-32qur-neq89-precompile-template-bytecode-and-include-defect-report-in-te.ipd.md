@@ -1,6 +1,6 @@
 ---
 id: 32qur-neq89
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/32qur-neq89.jsonl; use `aw show 32qur-neq89`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Precompile template bytecode and include defect report in test_runfresh_end_to_end
@@ -18,7 +18,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 1: Precompile template bytecode and fix fake-host outcome JSON in `tests/test_runfresh_end_to_end.py`
 
 - [ ] E-01 Capture the pre-edit baseline timing for `tests/test_runfresh_end_to_end.py`, then precompile bytecode once in `_get_runfresh_base_template` and complete `_FAKE_HOST_SCRIPT`'s outcome JSON:
-  1. Before editing `tests/test_runfresh_end_to_end.py`, run `python3 -m pytest -m "" --durations=10 tests/test_runfresh_end_to_end.py` on the unmodified base commit and record collected count, pass count, wall-clock duration, and per-test `--durations=10` entries for `V-01`.
+  1. Before editing `tests/test_runfresh_end_to_end.py`, run `python3 -m pytest -m "" --durations=10 tests/test_runfresh_end_to_end.py` on the unmodified base commit and record the pass summary, wall-clock duration, and per-test `--durations=10` entries for `V-01`.
   2. In `tests/test_runfresh_end_to_end.py::_get_runfresh_base_template`, after committing the base toolkit snapshot (where `.gitignore` already ignores `__pycache__/` and `*.pyc`, so git status remains clean), invoke `compileall.compile_dir(str(tpl / "agent_workflows"), quiet=1)` once per worker so every cloned fixture from `shutil.copytree(tpl, fixture, symlinks=True, dirs_exist_ok=True)` starts with valid `.pyc` bytecode for all copied modules while `git status --porcelain` stays completely empty. Verify that modifying `agent_workflows/ipd_schema.py` in `test_e01_pre_run_linter_drift` and `_FAKE_HOST_SCRIPT` (which changes both file size and mtime) still invalidates `ipd_schema.py`'s bytecode cleanly so the reloaded process loads the edited schema and `test_e02_*_restart_disabled` still refuses with `IPD-M103`.
   3. In `tests/test_runfresh_end_to_end.py::_FAKE_HOST_SCRIPT`, include `"defect_report": {"state": "none-found", "findings": []}` in the written `Required JSON outcome:` file so the driver does not trigger a spurious defect-report re-ask turn (and two redundant `fake_agent --version` / `debug config` policy probes on `oc`) after the child turn succeeds.
   4. Keep all 6 tests (`test_e01_pre_run_linter_drift`, `test_e02_oc_restart_enabled`, `test_e02_oc_restart_disabled`, `test_e02_agy_restart_enabled`, `test_e02_agy_restart_disabled`, and `test_e05_nested_call_pin_reestablished_after_exec`) executing as real subprocesses with real `os.execv` restarts and without enabling `tests/support.py::inproc_pinned_cli`.
@@ -55,11 +55,6 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Proposed changes (ordered, validatable)
 
-```mermaid
-flowchart TD
-    E1["E-01: Precompile template bytecode via compileall and add defect_report in _FAKE_HOST_SCRIPT"] --> E2["E-02: Verify RUNFRESH_MUTATE_RESTART_DECISION sensitivity, commit, measure timings, and run mutation probe"]
-```
-
 1. **`tests/test_runfresh_end_to_end.py` (Remediation Risk: Low):** Run `compileall.compile_dir(str(tpl / "agent_workflows"), quiet=1)` once after committing `_RUNFRESH_BASE_TEMPLATE` and add `"defect_report": {"state": "none-found", "findings": []}` to `_FAKE_HOST_SCRIPT`'s outcome JSON while keeping all 6 tests running as real subprocesses with real `os.execv` restarts.
 2. **Sensitivity, commit, timings, and mutation proof (Remediation Risk: Low):** Confirm failure under `RUNFRESH_MUTATE_RESTART_DECISION=1`, commit via `aw commit`, verify `mypy`, bare `python3 -m pytest`, and same-host before/after timings, and run a post-commit `tools/mutation_probe.py` check.
 
@@ -75,7 +70,7 @@ flowchart TD
 
 ## Required tests / validation
 
-- Same-host before (captured in `E-01` prior to edits) and after `python3 -m pytest -m "" --durations=10 tests/test_runfresh_end_to_end.py` collected counts, pass counts, wall-clock timings, and per-test durations.
+- Same-host before (captured in `E-01` prior to edits) and after `python3 -m pytest -m "" --durations=10 tests/test_runfresh_end_to_end.py` pass summaries, wall-clock timings, and per-test durations, plus `git diff tests/test_runfresh_end_to_end.py` confirming zero deleted tests or assertions, no `inproc_pinned_cli` bypass, and zero code-pinning checks.
 - Sensitivity check confirming `RUNFRESH_MUTATE_RESTART_DECISION=1 python3 -m pytest -o addopts="" tests/test_runfresh_end_to_end.py -k test_e02_oc_restart_enabled` fails cleanly.
 - `python3 -m mypy agent_workflows` (0 issues).
 - Bare `python3 -m pytest` (core merge gate, pasting the `N passed` summary line).
@@ -94,7 +89,7 @@ No open questions. Backlog `36vip-buv51`, specification `76hik-sih74`, and execu
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Paste actual same-host before (from `E-01`) and after `python3 -m pytest -m "" --durations=10 tests/test_runfresh_end_to_end.py` outputs showing 6 passed (zero deleted tests), 0 failures, and large wall-clock and per-test call-duration reduction.
+  - Required evidence: Paste actual same-host before (from `E-01`) and after `python3 -m pytest -m "" --durations=10 tests/test_runfresh_end_to_end.py` outputs confirming 0 failures across all real-subprocess behaviors (pre-run `IPD-M103` linter drift, `oc` and `agy` restart-enabled orchestrator retirement on reloaded schema, `oc` and `agy` `AW_NO_DRIVER_RESTART=1` refusal, and nested-call pin re-establishment across `os.execv`) with large wall-clock and per-test call-duration reduction, plus `git diff tests/test_runfresh_end_to_end.py` confirming zero deleted tests or assertions, no `inproc_pinned_cli` bypass, and zero code-pinning checks (`inspect`, `ast`, regex, or line-count checks).
   - Observed evidence:
   - Result: pending
 
