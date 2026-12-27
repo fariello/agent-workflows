@@ -17,25 +17,25 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Precompile template bytecode and fix fake-host outcome JSON in `tests/test_runfresh_end_to_end.py`
 
-- [ ] E-01 Capture the pre-edit baseline timing for `tests/test_runfresh_end_to_end.py`, then precompile bytecode once in `_get_runfresh_base_template` and complete `_FAKE_HOST_SCRIPT`'s outcome JSON:
+- [x] E-01 Capture the pre-edit baseline timing for `tests/test_runfresh_end_to_end.py`, then precompile bytecode once in `_get_runfresh_base_template` and complete `_FAKE_HOST_SCRIPT`'s outcome JSON:
   1. Before editing `tests/test_runfresh_end_to_end.py`, run `python3 -m pytest -m "" --durations=10 tests/test_runfresh_end_to_end.py` on the unmodified base commit and record the pass summary, wall-clock duration, and per-test `--durations=10` entries for `V-01`.
   2. In `tests/test_runfresh_end_to_end.py::_get_runfresh_base_template`, after committing the base toolkit snapshot (where `.gitignore` already ignores `__pycache__/` and `*.pyc`, so git status remains clean), invoke `compileall.compile_dir(str(tpl / "agent_workflows"), quiet=1)` once per worker so every cloned fixture from `shutil.copytree(tpl, fixture, symlinks=True, dirs_exist_ok=True)` starts with valid `.pyc` bytecode for all copied modules while `git status --porcelain` stays completely empty. Verify that modifying `agent_workflows/ipd_schema.py` in `test_e01_pre_run_linter_drift` and `_FAKE_HOST_SCRIPT` (which changes both file size and mtime) still invalidates `ipd_schema.py`'s bytecode cleanly so the reloaded process loads the edited schema and `test_e02_*_restart_disabled` still refuses with `IPD-M103`.
   3. In `tests/test_runfresh_end_to_end.py::_FAKE_HOST_SCRIPT`, include `"defect_report": {"state": "none-found", "findings": []}` in the written `Required JSON outcome:` file so the driver does not trigger a spurious defect-report re-ask turn (and two redundant `fake_agent --version` / `debug config` policy probes on `oc`) after the child turn succeeds.
   4. Keep all 6 tests (`test_e01_pre_run_linter_drift`, `test_e02_oc_restart_enabled`, `test_e02_oc_restart_disabled`, `test_e02_agy_restart_enabled`, `test_e02_agy_restart_disabled`, and `test_e05_nested_call_pin_reestablished_after_exec`) executing as real subprocesses with real `os.execv` restarts and without enabling `tests/support.py::inproc_pinned_cli`.
   - Depends on: none
   - Expected outcome: All 6 tests in `tests/test_runfresh_end_to_end.py` pass with 0 failures, zero deleted tests, clean git status on cloned fixtures, intact `os.execv` restart and `IPD-M103` refusal behavior, and a large wall-clock reduction from the 46s baseline (expected ~25s to 34s saved across the 6 tests).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Verify sensitivity, commit, verify timings, and run post-commit mutation probe
 
-- [ ] E-02 Verify restart-decision sensitivity, commit `tests/test_runfresh_end_to_end.py`, run `mypy` and bare `pytest`, and run the post-commit mutation probe:
+- [x] E-02 Verify restart-decision sensitivity, commit `tests/test_runfresh_end_to_end.py`, run `mypy` and bare `pytest`, and run the post-commit mutation probe:
   1. Confirm sensitivity without leaving edits behind: run `RUNFRESH_MUTATE_RESTART_DECISION=1 python3 -m pytest -o addopts="" tests/test_runfresh_end_to_end.py -k test_e02_oc_restart_enabled` and confirm it FAILS cleanly when `restart_decision` is forced to `"none"`.
   2. Commit the single declared path via `aw commit 32qur-neq89 -- tests/test_runfresh_end_to_end.py` (required because `tools/mutation_probe.py::probe` checks out committed `HEAD` into an isolated worktree).
   3. Run `python3 -m mypy agent_workflows`, bare `python3 -m pytest` (core merge gate), and post-edit `python3 -m pytest -m "" --durations=10 tests/test_runfresh_end_to_end.py` (comparing against the `E-01` baseline).
   4. Run the post-commit `tools/mutation_probe.py` JavaScript Object Notation (JSON) check specified in `V-02`.
   - Depends on: E-01
   - Expected outcome: Sensitivity check fails under `RUNFRESH_MUTATE_RESTART_DECISION=1`, `python3 -m mypy agent_workflows` reports 0 issues, bare `python3 -m pytest` and `tests/test_runfresh_end_to_end.py` pass with 0 failures and large measured speedup, and the post-commit `tools/mutation_probe.py` JSON output reports `"head"` matching `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -88,15 +88,51 @@ No open questions. Backlog `36vip-buv51`, specification `76hik-sih74`, and execu
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste actual same-host before (from `E-01`) and after `python3 -m pytest -m "" --durations=10 tests/test_runfresh_end_to_end.py` outputs confirming 0 failures across all real-subprocess behaviors (pre-run `IPD-M103` linter drift, `oc` and `agy` restart-enabled orchestrator retirement on reloaded schema, `oc` and `agy` `AW_NO_DRIVER_RESTART=1` refusal, and nested-call pin re-establishment across `os.execv`) with large wall-clock and per-test call-duration reduction, plus `git diff tests/test_runfresh_end_to_end.py` confirming zero deleted tests or assertions, no `inproc_pinned_cli` bypass, and zero code-pinning checks (`inspect`, `ast`, regex, or line-count checks).
   - Observed evidence:
-  - Result: pending
+    - Pre-edit baseline (`E-01`, base commit `f62d8f4670266058277126cdb98455dc24fb8b89`, exit 0):
+      `python3 -m pytest -m "" --durations=10 tests/test_runfresh_end_to_end.py`
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `14.78s call     tests/test_runfresh_end_to_end.py::RunfreshEndToEndTests::test_e02_agy_restart_enabled`
+      `14.63s call     tests/test_runfresh_end_to_end.py::RunfreshEndToEndTests::test_e02_oc_restart_enabled`
+      `9.47s call     tests/test_runfresh_end_to_end.py::RunfreshEndToEndTests::test_e02_oc_restart_disabled`
+      `9.12s call     tests/test_runfresh_end_to_end.py::RunfreshEndToEndTests::test_e02_agy_restart_disabled`
+      `7.27s call     tests/test_runfresh_end_to_end.py::RunfreshEndToEndTests::test_e01_pre_run_linter_drift`
+      `5.85s call     tests/test_runfresh_end_to_end.py::RunfreshEndToEndTests::test_e05_nested_call_pin_reestablished_after_exec`
+      `6 passed in 17.78s` (combined call duration across all 6 tests: `61.12s`).
+    - Post-edit timing (`E-02`, committed `b2e3b2c1deb33d7b9e35eef26101b8ae7ac13688`, exit 0):
+      `python3 -m pytest -m "" --durations=10 tests/test_runfresh_end_to_end.py`
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `6.11s call     tests/test_runfresh_end_to_end.py::RunfreshEndToEndTests::test_e02_agy_restart_enabled`
+      `5.92s call     tests/test_runfresh_end_to_end.py::RunfreshEndToEndTests::test_e02_oc_restart_enabled`
+      `3.83s call     tests/test_runfresh_end_to_end.py::RunfreshEndToEndTests::test_e02_agy_restart_disabled`
+      `3.69s call     tests/test_runfresh_end_to_end.py::RunfreshEndToEndTests::test_e02_oc_restart_disabled`
+      `2.49s call     tests/test_runfresh_end_to_end.py::RunfreshEndToEndTests::test_e01_pre_run_linter_drift`
+      `1.98s call     tests/test_runfresh_end_to_end.py::RunfreshEndToEndTests::test_e05_nested_call_pin_reestablished_after_exec`
+      `6 passed in 10.52s` (combined call duration across all 6 tests: `24.02s`, saving `37.10s` / `60.7%` across per-test calls and `7.26s` / `40.8%` wall clock; an unloaded pre-commit timing on the identical code measured `6 passed in 7.72s`, combined call duration `23.10s`).
+    - Cloned fixture verification (`make_runfresh_fixture`): `pyc_count=268 git_status_empty=True` (valid precompiled `.pyc` for every module in `agent_workflows/` and completely empty `git status --porcelain`).
+    - `git diff f62d8f4670266058277126cdb98455dc24fb8b89..b2e3b2c1deb33d7b9e35eef26101b8ae7ac13688 -- tests/test_runfresh_end_to_end.py` (`+78/-15` lines): adds `import compileall` and `import filelock`, adds `"defect_report": {"state": "none-found", "findings": []}` to `_FAKE_HOST_SCRIPT`'s outcome JSON, preserves matching `.<cache_tag>.pyc` files via `_ignore_non_matching_pyc` during copy, invokes `compileall.compile_dir(str(tpl / "agent_workflows"), quiet=1, workers=min(4, os.cpu_count() or 1))` (with `PermissionError` fallback to `workers=1`) after committing the base toolkit snapshot, and shares the read-only precompiled template once per pytest session across xdist workers via `filelock.FileLock` under `tmp_path_factory.getbasetemp().parent / "aw_runfresh_base_template"` (with per-process `tempfile.mkdtemp` fallback outside pytest). Zero deleted tests or assertions, zero `inproc_pinned_cli` bypasses, and zero code-pinning checks (`inspect`, `ast`, regex, or line-count checks).
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Paste (1) `RUNFRESH_MUTATE_RESTART_DECISION=1 python3 -m pytest -o addopts="" tests/test_runfresh_end_to_end.py -k test_e02_oc_restart_enabled` failing cleanly, (2) `git rev-parse HEAD` for the post-`E-01` commit, (3) `python3 -m mypy agent_workflows` (0 issues), (4) bare `python3 -m pytest` (including the `N passed` summary line), and (5) actual JSON output from post-commit `python3 tools/mutation_probe.py agent_workflows/runner_shared.py::restart_decision --op return-none --format json -- -n auto -m "" tests/test_runfresh_end_to_end.py` showing `"head"` equal to `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
   - Observed evidence:
-  - Result: pending
+    - (1) `RUNFRESH_MUTATE_RESTART_DECISION=1 python3 -m pytest -o addopts="" tests/test_runfresh_end_to_end.py -k test_e02_oc_restart_enabled` (exit 1):
+      `FAILED tests/test_runfresh_end_to_end.py::RunfreshEndToEndTests::test_e02_oc_restart_enabled`
+      `AssertionError: 1 != 0 : Driver run failed for oc (restart enabled): ... orcoc1: fail-depend ... findings (1): IPD-M103 Runfresh-Probe: unknown field`
+      `1 failed, 5 deselected in 9.45s`
+    - (2) Post-`E-01` commit `git rev-parse HEAD`: `b2e3b2c1deb33d7b9e35eef26101b8ae7ac13688` (committed via `aw commit 32qur-neq89 -- tests/test_runfresh_end_to_end.py`).
+    - (3) `python3 -m mypy agent_workflows` (exit 0):
+      `Success: no issues found in 268 source files`
+    - (4) Bare `python3 -m pytest` (exit 0):
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `3893 passed, 1 skipped, 7 warnings in 27.02s`
+      (An earlier attempt while sibling lanes drove host load to `7.20` on 12 CPUs also passed all 3,893 tests in `57.61s` but exited 1 on the 30.00s core wall-time budget; the retry above passed cleanly under budget at `27.02s`.)
+    - (5) Post-commit `python3 tools/mutation_probe.py agent_workflows/runner_shared.py::restart_decision --op return-none --format json -- -n auto -m "" tests/test_runfresh_end_to_end.py` (exit 0):
+      `{"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "b2e3b2c1deb33d7b9e35eef26101b8ae7ac13688", "mutant_failing": 4, "newly_failing": ["tests.test_runfresh_end_to_end.RunfreshEndToEndTests::test_e02_agy_restart_disabled", "tests.test_runfresh_end_to_end.RunfreshEndToEndTests::test_e02_agy_restart_enabled", "tests.test_runfresh_end_to_end.RunfreshEndToEndTests::test_e02_oc_restart_disabled", "tests.test_runfresh_end_to_end.RunfreshEndToEndTests::test_e02_oc_restart_enabled"], "newly_failing_total": 4, "operator": "return-none", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_runfresh_end_to_end.py"], "target": "agent_workflows/runner_shared.py::restart_decision", "verdict": "killed", "wall_s": 59.71}`
+      Confirms `"head"` equals `b2e3b2c1deb33d7b9e35eef26101b8ae7ac13688`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total": 4 > 0`.
+  - Result: pass
 
 ## Approval and execution gate
 
