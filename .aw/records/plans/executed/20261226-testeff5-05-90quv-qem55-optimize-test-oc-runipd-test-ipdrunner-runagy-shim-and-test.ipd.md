@@ -1,6 +1,6 @@
 ---
 id: 90quv-qem55
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/90quv-qem55.jsonl; use `aw show 90quv-qem55`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Optimize test_oc_runipd, test_ipdrunner_runagy_shim, and test_codex_runipd runner fixtures
