@@ -121,6 +121,9 @@ tests/test_ipd_lifecycle_cli.py::MachineOutputPurityAndFailLoudDetailTests::test
 tests/test_ipd_lifecycle_cli.py::MachineOutputPurityAndFailLoudDetailTests::test_refusal_path_and_begin_do_not_regress	Subprocess CLI lifecycle refusal and machine-output purity check
 tests/test_ipd_lint.py::AllRootRegressionTests::test_all_bare_in_this_repo_retains_baseline_exit_code	Repository diagnostics and check engine evaluation across fixture
 tests/test_ipd_lint.py::ContinuationSubfieldOutcomeTests::test_corpus_verdict_neutrality_delta_shard_0	Live corpus sweep across repository records
+tests/test_ipd_lint.py::ContinuationSubfieldOutcomeTests::test_corpus_verdict_neutrality_delta_shard_1	Live corpus sweep across repository records
+tests/test_ipd_lint.py::ContinuationSubfieldOutcomeTests::test_corpus_verdict_neutrality_delta_shard_2	Live corpus sweep across repository records
+tests/test_ipd_lint.py::ContinuationSubfieldOutcomeTests::test_corpus_verdict_neutrality_delta_shard_3	Live corpus sweep across repository records
 tests/test_ipd_lint.py::ReadinessAttestationTests::test_every_readiness_carrying_plan_in_the_tree_is_attested	Live corpus sweep across repository records (cold worker parse)
 tests/test_ipd_lint.py::ReadinessRequiredTests::test_every_nonterminal_plan_at_gated_status_carries_readiness	Combinatorial terminal UI renderer and ANSI sequence sweep
 tests/test_ipd_schema.py::DensityHeuristicTests::test_executed_conforming_corpus_low_overfire_rate	Live corpus sweep across repository records
@@ -240,6 +243,8 @@ tests/test_resolver_bypass_sites_climb.py::ResolverBypassSitesClimbTests::test_c
 tests/test_run_cli_declarations.py::test_runs_next_declared_exit_codes_are_reachable	Subprocess CLI execution and isolated worktree integration boundary
 tests/test_run_cli_declarations.py::test_runs_resume_declared_exit_codes_are_reachable	Transactional journal crash-recovery and fault injection resume
 tests/test_run_cli_declarations.py::test_runs_status_declared_exit_codes_are_reachable	Subprocess CLI execution and isolated worktree integration boundary
+tests/test_run_evidence_completion.py::TestRunFindingCodeVocabulary::test_table_self_validation_passes	First-call finding-table reachability proof cold start under randomized test order
+tests/test_run_finding_abort_partition.py::TestRunFindingAbortPartition::test_spec_comparison_catches_adversarial_co_moved_drift	First-call finding-table reachability proof cold start under randomized test order
 tests/test_run_finding_abort_partition.py::TestRunFindingAbortPartition::test_validate_finding_table_catches_perturbed_abort	First-call finding-table reachability proof cold start under randomized test order
 tests/test_run_finding_reachability.py::TestRunFindingReachability::test_every_bound_code_has_resolving_predicate_anti_rot	First-call finding-table reachability proof cold start under randomized test order
 tests/test_run_finding_reachability.py::TestRunFindingReachability::test_partition_accessor_agrees_with_per_row_verdicts	First-call finding-table reachability proof cold start under randomized test order
@@ -313,6 +318,7 @@ tests/test_synth_finalize.py::test_soft_limitations_and_accept_limitations_rules
 tests/test_synth_finalize.py::test_todo_placeholder_blocks_even_with_accept_limitations_and_clean_3model_advances	Three seeded synth_finalize fixtures verifying TODO/TBD hard blocks and clean three-model auto-advance
 tests/test_system_root_accessor.py::test_read_side_clean_delta_home_bundle	Integration boundary validation under multi-process environment
 tests/test_system_root_accessor.py::test_write_side_clean_delta_install	Full repo install/uninstall filesystem fixture tree lifecycle
+tests/test_term.py::CliNeverLeaksTheColorOverrideTests::test_early_exit_paths_and_nested_invocations	Combinatorial terminal UI renderer and ANSI sequence sweep
 tests/test_term.py::ColorDepthEndToEndLadderTests::test_end_to_end_ladder_observable_ansi_rendering	Combinatorial terminal UI renderer and ANSI sequence sweep
 tests/test_term.py::LifecycleColorDepthCrossSurfaceCliTests::test_cross_surface_cli_color_depth_ladder	Combinatorial terminal UI renderer and ANSI sequence sweep
 tests/test_turn_fix_it.py::TestTurnFixIt::test_09_session_and_lane_resume_including_fallback	Transactional journal crash-recovery and fault injection resume
