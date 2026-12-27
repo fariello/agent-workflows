@@ -1,6 +1,6 @@
 ---
 id: 25tod-qab19
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/25tod-qab19.jsonl; use `aw show 25tod-qab19`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Cache journal companion resolution in synth_finalize and optimize test_synth_finalize
