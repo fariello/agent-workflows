@@ -7656,5 +7656,432 @@ class RunGitDiagnosticsTests(unittest.TestCase):
         self.assertIn("is behind 'origin/main' by 1 commit (needs pull).", stderr_text)
 
 
+class SystemMemberDestinationFastPathTests(unittest.TestCase):
+    """Behavioral tests for destination pre-resolution, fail-closed os.lstat fast path, and uninstall consistency (IPD 63kez-min57)."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self._tmp.name)
+        self._saved_env, _ = _apply_isolated_env(self.base / "iso-env")
+
+    def tearDown(self):
+        _restore_isolated_env(self._saved_env)
+        self._tmp.cleanup()
+
+    def _call_with_ctx(
+        self,
+        repo: Path,
+        rel: str,
+        ctx: INS._SystemDestinationContext,
+        verified_dirs: set[Path],
+        *,
+        home_trees: dict[str, Path] | None = None,
+        side: str | None = None,
+    ) -> tuple[Path, bool]:
+        return INS._system_member_destination(
+            repo,
+            rel,
+            home_trees=home_trees,
+            side=side,
+            sys_dir_override=ctx.sys_dir,
+            canon_root_override=ctx.canon_root,
+            sys_dir_in_tree_override=ctx.sys_dir_in_tree,
+            sys_dir_disjoint_override=ctx.sys_dir_disjoint_from_root,
+            verified_dirs=verified_dirs,
+        )
+
+    def test_existing_and_nonexistent_in_tree_paths_and_verified_dirs_caching(self):
+        """Existing and missing non-symlink paths resolve in-tree while verified_dirs caches only existing directories."""
+        repo = self.base / "repo"
+        (repo / ".opencode" / "commands").mkdir(parents=True)
+        (repo / ".aw" / "system" / "workflows" / "demo").mkdir(parents=True)
+        existing_shim = repo / ".opencode" / "commands" / "aw-demo.md"
+        existing_shim.write_text("# shim\n", encoding="utf-8")
+        existing_sys = repo / ".aw" / "system" / "workflows" / "demo" / "body.md"
+        existing_sys.write_text("# body\n", encoding="utf-8")
+
+        ctx = INS._resolve_system_destination_context(repo)
+        self.assertEqual(ctx.sys_dir, repo / ".aw" / "system")
+        self.assertTrue(ctx.sys_dir_in_tree)
+        self.assertFalse(ctx.sys_dir_disjoint_from_root)
+
+        verified_dirs: set[Path] = set()
+
+        # Existing regular file inside repo_root.
+        dest, in_tree = self._call_with_ctx(
+            repo, ".opencode/commands/aw-demo.md", ctx, verified_dirs
+        )
+        self.assertEqual(dest, existing_shim)
+        self.assertTrue(in_tree)
+        self.assertIn(repo / ".opencode", verified_dirs)
+        self.assertIn(repo / ".opencode" / "commands", verified_dirs)
+        self.assertNotIn(existing_shim, verified_dirs)
+
+        # Existing regular file under in-tree .aw/system/.
+        dest, in_tree = self._call_with_ctx(
+            repo, ".aw/system/workflows/demo/body.md", ctx, verified_dirs
+        )
+        self.assertEqual(dest, existing_sys)
+        self.assertTrue(in_tree)
+        self.assertIn(repo / ".aw" / "system" / "workflows", verified_dirs)
+        self.assertIn(repo / ".aw" / "system" / "workflows" / "demo", verified_dirs)
+
+        # Exact AW_SYSTEM_DIR match.
+        dest, in_tree = self._call_with_ctx(repo, ".aw/system", ctx, verified_dirs)
+        self.assertEqual(dest, repo / ".aw" / "system")
+        self.assertTrue(in_tree)
+
+        # Non-existent file under an existing verified parent directory.
+        dest, in_tree = self._call_with_ctx(
+            repo, ".opencode/commands/aw-new.md", ctx, verified_dirs
+        )
+        self.assertEqual(dest, repo / ".opencode" / "commands" / "aw-new.md")
+        self.assertTrue(in_tree)
+
+        # Non-existent file under missing nested parent directories must not poison verified_dirs.
+        missing_parent = repo / ".aw" / "system" / "workflows" / "missing-dir"
+        missing_nested = missing_parent / "deep"
+        dest, in_tree = self._call_with_ctx(
+            repo,
+            ".aw/system/workflows/missing-dir/deep/new.md",
+            ctx,
+            verified_dirs,
+        )
+        self.assertEqual(dest, missing_nested / "new.md")
+        self.assertTrue(in_tree)
+        self.assertNotIn(missing_parent, verified_dirs)
+        self.assertNotIn(missing_nested, verified_dirs)
+
+        # A path whose intermediate component is a regular file (NotADirectoryError) must not cache that file.
+        dest, in_tree = self._call_with_ctx(
+            repo, ".opencode/commands/aw-demo.md/nested.txt", ctx, verified_dirs
+        )
+        self.assertEqual(dest, existing_shim / "nested.txt")
+        self.assertTrue(in_tree)
+        self.assertNotIn(existing_shim, verified_dirs)
+
+    def test_symlink_containment_traversal_and_lstat_oserror_fallback(self):
+        """Symlinked leaves, symlinked intermediate directories (existing or missing targets), '..' traversal, and OSError fall back fail-closed."""
+        repo = self.base / "repo-sym"
+        outside = self.base / "outside"
+        (repo / ".opencode" / "commands").mkdir(parents=True)
+        (repo / ".aw" / "system").mkdir(parents=True)
+        (outside / "dir").mkdir(parents=True)
+
+        outside_leaf = outside / "secret.md"
+        outside_leaf.write_text("external\n", encoding="utf-8")
+        outside_child = outside / "dir" / "inside.md"
+        outside_child.write_text("external-dir-file\n", encoding="utf-8")
+
+        leaf_link = repo / ".opencode" / "commands" / "aw-link.md"
+        leaf_link.symlink_to(outside_leaf)
+
+        dir_link = repo / ".aw" / "system" / "escaped"
+        dir_link.symlink_to(outside / "dir", target_is_directory=True)
+
+        ctx = INS._resolve_system_destination_context(repo)
+        verified_dirs: set[Path] = set()
+
+        # Symlinked leaf pointing outside repo_root.
+        dest, in_tree = self._call_with_ctx(
+            repo, ".opencode/commands/aw-link.md", ctx, verified_dirs
+        )
+        self.assertEqual(dest, leaf_link)
+        self.assertFalse(in_tree)
+
+        # Symlinked intermediate directory with an existing child file.
+        dest, in_tree = self._call_with_ctx(
+            repo, ".aw/system/escaped/inside.md", ctx, verified_dirs
+        )
+        self.assertEqual(dest, dir_link / "inside.md")
+        self.assertFalse(in_tree)
+        self.assertNotIn(dir_link, verified_dirs)
+
+        # Symlinked intermediate directory with a non-existent child file (closes prior not-exists fast-path gap).
+        dest, in_tree = self._call_with_ctx(
+            repo, ".aw/system/escaped/not-created-yet.md", ctx, verified_dirs
+        )
+        self.assertEqual(dest, dir_link / "not-created-yet.md")
+        self.assertFalse(in_tree)
+        self.assertNotIn(dir_link, verified_dirs)
+
+        # '..' traversal segment escaping repo_root.
+        dest, in_tree = self._call_with_ctx(
+            repo, "../outside/secret.md", ctx, verified_dirs
+        )
+        self.assertEqual(dest, repo / "../outside/secret.md")
+        self.assertFalse(in_tree)
+
+        dest, in_tree = self._call_with_ctx(
+            repo, ".opencode/../../outside/secret.md", ctx, verified_dirs
+        )
+        self.assertEqual(dest, repo / ".opencode/../../outside/secret.md")
+        self.assertFalse(in_tree)
+
+        # Unexpected OSError on os.lstat falls back to exact canonicalization without caching.
+        fresh_verified: set[Path] = set()
+        real_lstat = os.lstat
+        raised_once = False
+
+        def lstat_fail_first(path, *args, **kwargs):
+            nonlocal raised_once
+            if not raised_once:
+                raised_once = True
+                raise PermissionError("lstat denied")
+            return real_lstat(path, *args, **kwargs)
+
+        with mock.patch(
+            "agent_workflows.engine.os.lstat",
+            side_effect=lstat_fail_first,
+        ):
+            dest, in_tree = self._call_with_ctx(
+                repo, ".opencode/commands/aw-link.md", ctx, fresh_verified
+            )
+        self.assertTrue(raised_once)
+        self.assertEqual(dest, leaf_link)
+        self.assertFalse(in_tree)
+        self.assertEqual(fresh_verified, set())
+
+    def test_side_target_precedence_and_out_of_tree_and_ancestor_sys_dir(self):
+        """side='target' overrides home_trees and sys_dir_override; out-of-tree and ancestor sys_dir containment stay exact."""
+        repo = self.base / "parent" / "repo-target"
+        (repo / ".aw" / "system" / "workflows").mkdir(parents=True)
+        external_sys = self.base / "external-home" / "system"
+        (external_sys / "workflows").mkdir(parents=True)
+        (external_sys / "workflows" / "existing.md").write_text(
+            "ext\n", encoding="utf-8"
+        )
+
+        # side="target" forces repo_root / ".aw/system" even if home_trees and mismatched overrides point elsewhere.
+        ext_ctx = INS._resolve_system_destination_context(
+            repo, home_trees={"system": external_sys}, home_trees_resolved=True
+        )
+        self.assertEqual(ext_ctx.sys_dir, external_sys)
+        self.assertFalse(ext_ctx.sys_dir_in_tree)
+        self.assertTrue(ext_ctx.sys_dir_disjoint_from_root)
+
+        verified_dirs: set[Path] = set()
+        dest, in_tree = self._call_with_ctx(
+            repo,
+            ".aw/system/workflows/demo.md",
+            ext_ctx,
+            verified_dirs,
+            home_trees={"system": external_sys},
+            side="target",
+        )
+        self.assertEqual(dest, repo / ".aw" / "system" / "workflows" / "demo.md")
+        self.assertTrue(in_tree)
+
+        target_ctx = INS._resolve_system_destination_context(
+            repo, home_trees={"system": external_sys}, side="target"
+        )
+        self.assertEqual(target_ctx.sys_dir, repo / ".aw" / "system")
+        self.assertTrue(target_ctx.sys_dir_in_tree)
+        self.assertFalse(target_ctx.sys_dir_disjoint_from_root)
+
+        # Out-of-tree disjoint sys_dir (clean-delta home placement) reports False for system files and True for repo files.
+        ext_verified: set[Path] = set()
+        dest, in_tree = self._call_with_ctx(
+            repo, ".aw/system/workflows/existing.md", ext_ctx, ext_verified
+        )
+        self.assertEqual(dest, external_sys / "workflows" / "existing.md")
+        self.assertFalse(in_tree)
+        self.assertIn(external_sys / "workflows", ext_verified)
+
+        dest, in_tree = self._call_with_ctx(
+            repo, ".aw/system/workflows/new-file.md", ext_ctx, ext_verified
+        )
+        self.assertEqual(dest, external_sys / "workflows" / "new-file.md")
+        self.assertFalse(in_tree)
+
+        # Pathological ancestor sys_dir (repo.parent) is NOT disjoint from repo_root, so a subpath
+        # re-entering repo_root must fall back and return in_tree == True.
+        ancestor_sys = repo.parent
+        ancestor_ctx = INS._resolve_system_destination_context(
+            repo, home_trees={"system": ancestor_sys}, home_trees_resolved=True
+        )
+        self.assertFalse(ancestor_ctx.sys_dir_in_tree)
+        self.assertFalse(ancestor_ctx.sys_dir_disjoint_from_root)
+
+        anc_verified: set[Path] = set()
+        dest, in_tree = self._call_with_ctx(
+            repo,
+            f".aw/system/{repo.name}/reentered.txt",
+            ancestor_ctx,
+            anc_verified,
+        )
+        self.assertEqual(dest, repo / "reentered.txt")
+        self.assertTrue(in_tree)
+
+        dest, in_tree = self._call_with_ctx(
+            repo, ".aw/system/sibling-outside.txt", ancestor_ctx, anc_verified
+        )
+        self.assertEqual(dest, ancestor_sys / "sibling-outside.txt")
+        self.assertFalse(in_tree)
+
+    def test_plan_uninstall_and_uninstall_repo_symlink_side_target_and_clean_delta(
+        self,
+    ):
+        """plan_uninstall and uninstall_repo agree with _system_member_destination on symlinked leaves, side='target', and clean-delta home_trees."""
+        # Case 1: symlinked leaves inside repo_root pointing to external files.
+        repo_sym = self.base / "uninstall-sym"
+        outside = self.base / "uninstall-outside"
+        (repo_sym / ".aw" / "system").mkdir(parents=True)
+        (repo_sym / ".opencode" / "commands").mkdir(parents=True)
+        outside.mkdir(parents=True)
+
+        match_text = "# unmodified external content\n"
+        drift_orig = "# original recorded content\n"
+        drift_edited = "# user edited external content\n"
+        ext_match = outside / "match.md"
+        ext_match.write_text(match_text, encoding="utf-8")
+        ext_drift = outside / "drift.md"
+        ext_drift.write_text(drift_edited, encoding="utf-8")
+
+        rel_match = ".opencode/commands/aw-match.md"
+        rel_drift = ".opencode/commands/aw-drift.md"
+        link_match = repo_sym / rel_match
+        link_drift = repo_sym / rel_drift
+        link_match.symlink_to(ext_match)
+        link_drift.symlink_to(ext_drift)
+
+        mf_sym = M.Manifest(installed_version="0.0.0")
+        mf_sym.record(rel_match, match_text, kind="shim")
+        mf_sym.record(rel_drift, drift_orig, kind="shim")
+        M.save(mf_sym, repo_sym / ".aw" / "system" / "managed-sections.json")
+
+        self.assertFalse(INS._system_member_destination(repo_sym, rel_match)[1])
+        self.assertFalse(INS._system_member_destination(repo_sym, rel_drift)[1])
+
+        uplan_sym = INS.plan_uninstall(repo_sym)
+        self.assertTrue(uplan_sym.has_manifest)
+        self.assertEqual(uplan_sym.remove, [rel_match])
+        self.assertEqual(uplan_sym.drifted, [rel_drift])
+
+        actions_sym = INS.uninstall_repo(repo_sym, use_git=False, force=False)
+        self.assertFalse(link_match.is_symlink())
+        self.assertFalse(link_match.exists())
+        self.assertTrue(ext_match.is_file())
+        self.assertEqual(ext_match.read_text(encoding="utf-8"), match_text)
+        self.assertTrue(link_drift.is_symlink())
+        self.assertTrue(ext_drift.is_file())
+        self.assertEqual(ext_drift.read_text(encoding="utf-8"), drift_edited)
+        self.assertTrue(
+            any("PRESERVED" in a and str(link_drift) in a for a in actions_sym),
+            actions_sym,
+        )
+
+        # Case 2: side="target" retirement removes only in-tree targets while ignoring home_trees.
+        repo_target = self.base / "uninstall-side-target"
+        (repo_target / ".aw" / "system" / "workflows").mkdir(parents=True)
+        in_tree_rel = ".aw/system/workflows/in-tree.md"
+        in_tree_text = "# in-tree workflow\n"
+        (repo_target / in_tree_rel).write_text(in_tree_text, encoding="utf-8")
+        mf_target = M.Manifest(installed_version="0.0.0")
+        mf_target.record(in_tree_rel, in_tree_text, kind="file")
+        M.save(mf_target, repo_target / ".aw" / "system" / "managed-sections.json")
+
+        home_proj_2 = self.base / "home-proj-side-target"
+        home_sys_2 = home_proj_2 / "system"
+        (home_sys_2 / "workflows").mkdir(parents=True)
+        home_only_file = home_sys_2 / "workflows" / "home-only.md"
+        home_only_file.write_text("# home workflow\n", encoding="utf-8")
+        mf_home_2 = M.Manifest(installed_version="0.0.0")
+        mf_home_2.record(
+            ".aw/system/workflows/home-only.md", "# home workflow\n", kind="file"
+        )
+        M.save(mf_home_2, home_sys_2 / "managed-sections.json")
+        home_trees_2 = {
+            "project_dir": home_proj_2,
+            "system": home_sys_2,
+            "config": home_proj_2 / "config",
+            "state": home_proj_2 / "state",
+            "worktrees": home_proj_2 / "worktrees",
+        }
+
+        uplan_target = INS.plan_uninstall(
+            repo_target, home_trees=home_trees_2, side="target"
+        )
+        self.assertEqual(uplan_target.remove, [in_tree_rel])
+        self.assertEqual(uplan_target.drifted, [])
+
+        INS.uninstall_repo(
+            repo_target, use_git=False, home_trees=home_trees_2, side="target"
+        )
+        self.assertFalse((repo_target / in_tree_rel).exists())
+        self.assertFalse(
+            (repo_target / ".aw" / "system" / "managed-sections.json").exists()
+        )
+        self.assertTrue(home_only_file.is_file())
+        self.assertTrue((home_sys_2 / "managed-sections.json").is_file())
+
+        # Case 3: clean-delta home_trees uninstall removes unmodified out-of-tree system files
+        # while preserving drifted and preserve-listed files.
+        repo_cd = self.base / "uninstall-clean-delta"
+        repo_cd.mkdir(parents=True)
+        home_proj_3 = self.base / "home-proj-clean-delta"
+        home_sys_3 = home_proj_3 / "system"
+        (home_sys_3 / "workflows").mkdir(parents=True)
+        (home_proj_3 / "config").mkdir(parents=True)
+        (home_proj_3 / "state").mkdir(parents=True)
+        (home_proj_3 / "worktrees").mkdir(parents=True)
+
+        rel_unmod = ".aw/system/workflows/unmodified.md"
+        rel_cd_drift = ".aw/system/workflows/drifted.md"
+        rel_pres = ".aw/system/workflows/preserved.md"
+        text_unmod = "# unmodified home file\n"
+        text_pres = "# preserved home file\n"
+        (home_sys_3 / "workflows" / "unmodified.md").write_text(
+            text_unmod, encoding="utf-8"
+        )
+        (home_sys_3 / "workflows" / "drifted.md").write_text(
+            "# edited home file\n", encoding="utf-8"
+        )
+        (home_sys_3 / "workflows" / "preserved.md").write_text(
+            text_pres, encoding="utf-8"
+        )
+
+        mf_cd = M.Manifest(installed_version="0.0.0")
+        mf_cd.record(rel_unmod, text_unmod, kind="file")
+        mf_cd.record(rel_cd_drift, "# original home file\n", kind="file")
+        mf_cd.record(rel_pres, text_pres, kind="file")
+        M.save(mf_cd, home_sys_3 / "managed-sections.json")
+
+        home_trees_3 = {
+            "project_dir": home_proj_3,
+            "system": home_sys_3,
+            "config": home_proj_3 / "config",
+            "state": home_proj_3 / "state",
+            "worktrees": home_proj_3 / "worktrees",
+        }
+        preserve_set = frozenset({rel_pres})
+
+        uplan_cd = INS.plan_uninstall(
+            repo_cd, home_trees=home_trees_3, preserve=preserve_set
+        )
+        self.assertTrue(uplan_cd.has_manifest)
+        self.assertEqual(uplan_cd.remove, [rel_unmod])
+        self.assertEqual(uplan_cd.drifted, [rel_cd_drift])
+
+        INS.uninstall_repo(
+            repo_cd,
+            use_git=False,
+            home_trees=home_trees_3,
+            force=False,
+            preserve=preserve_set,
+        )
+        self.assertFalse((home_sys_3 / "workflows" / "unmodified.md").exists())
+        self.assertTrue((home_sys_3 / "workflows" / "drifted.md").is_file())
+        self.assertEqual(
+            (home_sys_3 / "workflows" / "drifted.md").read_text(encoding="utf-8"),
+            "# edited home file\n",
+        )
+        self.assertTrue((home_sys_3 / "workflows" / "preserved.md").is_file())
+        self.assertEqual(
+            (home_sys_3 / "workflows" / "preserved.md").read_text(encoding="utf-8"),
+            text_pres,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

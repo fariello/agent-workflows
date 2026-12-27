@@ -74,6 +74,7 @@ import argparse
 import contextlib
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import os
@@ -2409,6 +2410,72 @@ def _shim_is_user_modified(
     return is_stale_shim_customized(current_text)
 
 
+class _SystemDestinationContext(NamedTuple):
+    sys_dir: Path
+    canon_root: str
+    sys_dir_in_tree: bool
+    sys_dir_disjoint_from_root: bool
+
+
+def _is_clean_relative_posix(relative_posix: str) -> bool:
+    """Return True if relative_posix is a clean relative POSIX path with no traversal."""
+    if not relative_posix or "\\" in relative_posix:
+        return False
+    if relative_posix.startswith("/") or Path(relative_posix).is_absolute():
+        return False
+    return all(seg and seg not in (".", "..") for seg in relative_posix.split("/"))
+
+
+def _resolve_system_destination_context(
+    repo_root: Path,
+    *,
+    home_trees: Optional[dict[str, Any]] = None,
+    side: Optional[str] = None,
+    home_trees_resolved: bool = False,
+    resolved_sys_dir: Optional[Path] = None,
+) -> _SystemDestinationContext:
+    """Pre-resolve system directory and canonical containment flags once per operation."""
+    from agent_workflows.project_context import (
+        _canonical_path,
+        _is_safe_subpath,
+        project_system_dir,
+    )
+
+    if side == "target":
+        sys_dir = repo_root / AW_SYSTEM_DIR
+    elif home_trees is not None and "system" in home_trees:
+        sys_dir = Path(home_trees["system"])
+    elif home_trees is None and not home_trees_resolved:
+        resolved_home = _clean_delta_home_trees(repo_root)
+        if resolved_home is not None and "system" in resolved_home:
+            sys_dir = Path(resolved_home["system"])
+        else:
+            sys_dir = (
+                resolved_sys_dir
+                if resolved_sys_dir is not None
+                else project_system_dir(repo_root)
+            )
+    else:
+        sys_dir = (
+            resolved_sys_dir
+            if resolved_sys_dir is not None
+            else project_system_dir(repo_root)
+        )
+
+    canon_root = _canonical_path(repo_root)
+    canon_sys_dir = _canonical_path(sys_dir)
+    sys_dir_in_tree = _is_safe_subpath(canon_sys_dir, canon_root)
+    sys_dir_disjoint_from_root = (not sys_dir_in_tree) and (
+        not _is_safe_subpath(canon_root, canon_sys_dir)
+    )
+    return _SystemDestinationContext(
+        sys_dir=sys_dir,
+        canon_root=canon_root,
+        sys_dir_in_tree=sys_dir_in_tree,
+        sys_dir_disjoint_from_root=sys_dir_disjoint_from_root,
+    )
+
+
 def _system_member_destination(
     repo_root: Path,
     relative_posix: str,
@@ -2418,50 +2485,107 @@ def _system_member_destination(
     sys_dir_override: Optional[Path] = None,
     canon_root_override: Optional[str] = None,
     sys_dir_in_tree_override: Optional[bool] = None,
+    sys_dir_disjoint_override: Optional[bool] = None,
+    verified_dirs: Optional[set[Path]] = None,
 ) -> tuple[Path, bool]:
     """Map a member path onto its physical destination and report whether it is inside repo_root."""
-    from agent_workflows.project_context import (
-        project_system_dir,
-        _canonical_path,
-        _is_safe_subpath,
-    )
-
     prefix = f"{AW_SYSTEM_DIR}/"
     is_sys_rel = relative_posix.startswith(prefix) or relative_posix == AW_SYSTEM_DIR
-    if side == "target":
-        sys_dir = repo_root / AW_SYSTEM_DIR
-    elif sys_dir_override is not None:
-        sys_dir = sys_dir_override
-    elif is_sys_rel:
-        if home_trees is None:
-            home_trees = _clean_delta_home_trees(repo_root)
-        if home_trees is not None and "system" in home_trees:
-            sys_dir = home_trees["system"]
+    sys_dir: Optional[Path] = None
+    if is_sys_rel:
+        if side == "target":
+            sys_dir = repo_root / AW_SYSTEM_DIR
+        elif sys_dir_override is not None:
+            sys_dir = sys_dir_override
         else:
-            sys_dir = project_system_dir(repo_root)
-    else:
-        sys_dir = project_system_dir(repo_root)
+            if home_trees is None:
+                home_trees = _clean_delta_home_trees(repo_root)
+            if home_trees is not None and "system" in home_trees:
+                sys_dir = Path(home_trees["system"])
+            else:
+                from agent_workflows.project_context import project_system_dir
+
+                sys_dir = project_system_dir(repo_root)
 
     if relative_posix.startswith(prefix):
+        assert sys_dir is not None
         tail = relative_posix[len(prefix) :]
         dest = sys_dir / tail
     elif relative_posix == AW_SYSTEM_DIR:
+        assert sys_dir is not None
         dest = sys_dir
     else:
         dest = repo_root / relative_posix
 
     # Fast path when caller pre-verified sys_dir / repo_root containment and the relative path
-    # has no traversal segments and no existing symlink along the destination path.
-    if (
-        canon_root_override is not None
-        and ".." not in relative_posix.split("/")
-        and not dest.is_symlink()
-    ):
-        if is_sys_rel and sys_dir_in_tree_override is not None:
-            if not dest.exists():
+    # is clean: verify every intermediate directory (memoizing confirmed existing directories
+    # in verified_dirs) and the leaf via fail-closed os.lstat so both existing and non-existent
+    # non-symlink paths avoid per-entry canonicalization while any symlink, unexpected OSError,
+    # traversal segment, or ancestor-root edge case falls back to exact canonicalization.
+    if canon_root_override is not None and _is_clean_relative_posix(relative_posix):
+        if relative_posix == AW_SYSTEM_DIR:
+            if sys_dir_in_tree_override is not None and sys_dir == sys_dir_override:
                 return dest, sys_dir_in_tree_override
-        elif not is_sys_rel and not dest.exists():
-            return dest, True
+        else:
+            fast_eligible = False
+            base: Path = repo_root
+            sub_parts: list[str] = []
+            base_in_tree = True
+            if is_sys_rel:
+                if (
+                    sys_dir is not None
+                    and sys_dir == sys_dir_override
+                    and sys_dir_in_tree_override is not None
+                    and (sys_dir_in_tree_override or sys_dir_disjoint_override is True)
+                ):
+                    fast_eligible = True
+                    base = sys_dir
+                    sub_parts = relative_posix[len(prefix) :].split("/")
+                    base_in_tree = sys_dir_in_tree_override
+            else:
+                fast_eligible = True
+                base = repo_root
+                sub_parts = relative_posix.split("/")
+                base_in_tree = True
+
+            if fast_eligible:
+                cur = base
+                fell_back = False
+                early_return = False
+                for part in sub_parts[:-1]:
+                    cur = cur / part
+                    if verified_dirs is not None and cur in verified_dirs:
+                        continue
+                    try:
+                        st = os.lstat(cur)
+                    except (FileNotFoundError, NotADirectoryError):
+                        early_return = True
+                        break
+                    except OSError:
+                        fell_back = True
+                        break
+                    if stat.S_ISLNK(st.st_mode):
+                        fell_back = True
+                        break
+                    if verified_dirs is not None and stat.S_ISDIR(st.st_mode):
+                        verified_dirs.add(cur)
+                if early_return:
+                    return dest, base_in_tree
+                if not fell_back:
+                    try:
+                        leaf_st = os.lstat(dest)
+                    except (FileNotFoundError, NotADirectoryError):
+                        return dest, base_in_tree
+                    except OSError:
+                        pass
+                    else:
+                        if not stat.S_ISLNK(leaf_st.st_mode):
+                            return dest, base_in_tree
+
+    from agent_workflows.project_context import (
+        _canonical_path,
+        _is_safe_subpath,
+    )
 
     canon_root = (
         canon_root_override
@@ -2509,6 +2633,8 @@ def write_file(
     sys_dir_override: Optional[Path] = None,
     canon_root_override: Optional[str] = None,
     sys_dir_in_tree_override: Optional[bool] = None,
+    sys_dir_disjoint_override: Optional[bool] = None,
+    verified_dirs: Optional[set[Path]] = None,
 ) -> None:
     """Install one file.
 
@@ -2530,6 +2656,8 @@ def write_file(
         sys_dir_override=sys_dir_override,
         canon_root_override=canon_root_override,
         sys_dir_in_tree_override=sys_dir_in_tree_override,
+        sys_dir_disjoint_override=sys_dir_disjoint_override,
+        verified_dirs=verified_dirs,
     )
 
     # Honor a decline tombstone (IPD 20260723-1100-01): a file the user previously declined
@@ -2869,19 +2997,8 @@ def install_all(
     pending_stage: list[str] = []
     timestamp = _plan_backup_timestamp(plan)
 
-    from agent_workflows.project_context import (
-        _canonical_path,
-        _is_safe_subpath,
-        project_system_dir,
-    )
-
-    home_trees = _clean_delta_home_trees(plan.repo_root)
-    if home_trees is not None and "system" in home_trees:
-        cached_sys_dir = home_trees["system"]
-    else:
-        cached_sys_dir = project_system_dir(plan.repo_root)
-    canon_root = _canonical_path(plan.repo_root)
-    sys_dir_in_tree = _is_safe_subpath(_canonical_path(cached_sys_dir), canon_root)
+    dest_ctx = _resolve_system_destination_context(plan.repo_root)
+    verified_dirs: set[Path] = set()
 
     for member in body_members:
         # member is e.g. ".aw/system/workflows/release-review/README.md" or ".agents/workflows/..."; map to source.
@@ -2914,9 +3031,11 @@ def install_all(
             conflicted,
             executable=executable,
             deferred_stage=pending_stage,
-            sys_dir_override=cached_sys_dir,
-            canon_root_override=canon_root,
-            sys_dir_in_tree_override=sys_dir_in_tree,
+            sys_dir_override=dest_ctx.sys_dir,
+            canon_root_override=dest_ctx.canon_root,
+            sys_dir_in_tree_override=dest_ctx.sys_dir_in_tree,
+            sys_dir_disjoint_override=dest_ctx.sys_dir_disjoint_from_root,
+            verified_dirs=verified_dirs,
         )
 
     for rel, content in sorted(shim_members.items()):
@@ -2932,9 +3051,11 @@ def install_all(
             conflicted,
             executable=False,
             deferred_stage=pending_stage,
-            sys_dir_override=cached_sys_dir,
-            canon_root_override=canon_root,
-            sys_dir_in_tree_override=sys_dir_in_tree,
+            sys_dir_override=dest_ctx.sys_dir,
+            canon_root_override=dest_ctx.canon_root,
+            sys_dir_in_tree_override=dest_ctx.sys_dir_in_tree,
+            sys_dir_disjoint_override=dest_ctx.sys_dir_disjoint_from_root,
+            verified_dirs=verified_dirs,
         )
 
     if use_git and not plan.dry_run and pending_stage:
@@ -6639,6 +6760,9 @@ def plan_uninstall(
     home_trees: Optional[dict[str, Any]] = None,
     side: Optional[str] = None,
     preserve: frozenset[str] = frozenset(),
+    _dest_ctx: Optional[_SystemDestinationContext] = None,
+    _verified_dirs: Optional[set[Path]] = None,
+    _home_trees_resolved: bool = False,
 ) -> UninstallPlan:
     """Classify the manifest-owned file/shim entries into remove/drifted/missing (IPD 04).
 
@@ -6654,23 +6778,41 @@ def plan_uninstall(
 
     if side == "target":
         home_trees = None
-    elif home_trees is None:
+    elif home_trees is None and not _home_trees_resolved:
         home_trees = _clean_delta_home_trees(repo_root)
 
+    resolved_sys_dir: Optional[Path] = None
     if side == "target":
         cand = repo_root / AW_SYSTEM_DIR / "managed-sections.json"
         if cand.is_file():
             manifest_path = cand
         else:
             manifest_path = repo_root / manifest_mod.LEGACY_MANIFEST_RELPATH
+    elif _dest_ctx is not None:
+        cand = _dest_ctx.sys_dir / "managed-sections.json"
+        if cand.is_file():
+            manifest_path = cand
+        else:
+            legacy_cand = repo_root / manifest_mod.LEGACY_MANIFEST_RELPATH
+            if legacy_cand.is_file():
+                manifest_path = legacy_cand
+            elif home_trees is not None:
+                manifest_path = manifest_mod.resolve_manifest_path(repo_root)
+            else:
+                manifest_path = cand
     else:
         manifest_path = manifest_mod.resolve_manifest_path(repo_root)
+        if (
+            manifest_path.is_file()
+            and manifest_path != repo_root / manifest_mod.LEGACY_MANIFEST_RELPATH
+        ):
+            resolved_sys_dir = manifest_path.parent
     if (
         not manifest_path.is_file()
         and home_trees is not None
         and "system" in home_trees
     ):
-        cand = home_trees["system"] / "managed-sections.json"
+        cand = Path(home_trees["system"]) / "managed-sections.json"
         if cand.is_file():
             manifest_path = cand
 
@@ -6680,13 +6822,32 @@ def plan_uninstall(
     manifest = manifest_mod.load(manifest_path)
     plan.has_manifest = True
 
+    if _dest_ctx is None:
+        _dest_ctx = _resolve_system_destination_context(
+            repo_root,
+            home_trees=home_trees,
+            side=side,
+            home_trees_resolved=True,
+            resolved_sys_dir=resolved_sys_dir,
+        )
+    if _verified_dirs is None:
+        _verified_dirs = set()
+
     for rel, entry in sorted(manifest.files.items()):
         if entry.kind not in ("file", "shim"):
             continue  # sections are strip targets, never file-removal candidates (U8)
         if _is_preserved(rel, preserve_set):
             continue
         dest, in_tree = _system_member_destination(
-            repo_root, rel, home_trees=home_trees, side=side
+            repo_root,
+            rel,
+            home_trees=home_trees,
+            side=side,
+            sys_dir_override=_dest_ctx.sys_dir,
+            canon_root_override=_dest_ctx.canon_root,
+            sys_dir_in_tree_override=_dest_ctx.sys_dir_in_tree,
+            sys_dir_disjoint_override=_dest_ctx.sys_dir_disjoint_from_root,
+            verified_dirs=_verified_dirs,
         )
         if not dest.is_file():
             plan.missing.append(rel)
@@ -6809,8 +6970,21 @@ def uninstall_repo(
             shutil.rmtree(worktrees_root, ignore_errors=True)
             actions.append(f"removed {worktrees_root}")
 
+    dest_ctx = _resolve_system_destination_context(
+        repo_root,
+        home_trees=home_trees,
+        side=side,
+        home_trees_resolved=True,
+    )
+    verified_dirs: set[Path] = set()
     plan = plan_uninstall(
-        repo_root, home_trees=home_trees, side=side, preserve=preserve_set
+        repo_root,
+        home_trees=home_trees,
+        side=side,
+        preserve=preserve_set,
+        _dest_ctx=dest_ctx,
+        _verified_dirs=verified_dirs,
+        _home_trees_resolved=True,
     )
     tracked = _git_tracked_paths(repo_root) if use_git else None
 
@@ -6821,7 +6995,15 @@ def uninstall_repo(
             if _is_preserved(rel, preserve_set):
                 continue
             dest, in_tree = _system_member_destination(
-                repo_root, rel, home_trees=home_trees, side=side
+                repo_root,
+                rel,
+                home_trees=home_trees,
+                side=side,
+                sys_dir_override=dest_ctx.sys_dir,
+                canon_root_override=dest_ctx.canon_root,
+                sys_dir_in_tree_override=dest_ctx.sys_dir_in_tree,
+                sys_dir_disjoint_override=dest_ctx.sys_dir_disjoint_from_root,
+                verified_dirs=verified_dirs,
             )
             if in_tree:
                 remove_in_tree.append(rel)
@@ -6843,7 +7025,15 @@ def uninstall_repo(
             if drift_decider is not None and not force:
                 decision = drift_decider(rel)
             dest, in_tree = _system_member_destination(
-                repo_root, rel, home_trees=home_trees, side=side
+                repo_root,
+                rel,
+                home_trees=home_trees,
+                side=side,
+                sys_dir_override=dest_ctx.sys_dir,
+                canon_root_override=dest_ctx.canon_root,
+                sys_dir_in_tree_override=dest_ctx.sys_dir_in_tree,
+                sys_dir_disjoint_override=dest_ctx.sys_dir_disjoint_from_root,
+                verified_dirs=verified_dirs,
             )
             if decision == "remove":
                 if in_tree:
@@ -7057,13 +7247,23 @@ def uninstall_repo(
         else:
             manifest_path = repo_root / manifest_mod.LEGACY_MANIFEST_RELPATH
     else:
-        manifest_path = manifest_mod.resolve_manifest_path(repo_root)
+        cand = dest_ctx.sys_dir / "managed-sections.json"
+        if cand.is_file():
+            manifest_path = cand
+        else:
+            legacy_cand = repo_root / manifest_mod.LEGACY_MANIFEST_RELPATH
+            if legacy_cand.is_file():
+                manifest_path = legacy_cand
+            elif home_trees is not None:
+                manifest_path = manifest_mod.resolve_manifest_path(repo_root)
+            else:
+                manifest_path = cand
         if (
             not manifest_path.is_file()
             and home_trees is not None
             and "system" in home_trees
         ):
-            cand = home_trees["system"] / "managed-sections.json"
+            cand = Path(home_trees["system"]) / "managed-sections.json"
             if cand.is_file():
                 manifest_path = cand
     if manifest_path.is_file():
