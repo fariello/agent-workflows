@@ -56,6 +56,8 @@ from tests import support
 
 _TEMPLATE_CACHE: Dict[str, Tuple[Path, str]] = {}
 _SEEDED_SPEC_RUN_CACHE: Dict[bool, Tuple[Path, str, Dict[str, Any]]] = {}
+_SEEDED_SPEC_VARIANT_CACHE: Dict[str, Tuple[Path, str, Dict[str, Any]]] = {}
+_SEEDED_RESEARCH_RUN_CACHE: Dict[Tuple[int, ...], Tuple[Path, str, Dict[str, Any]]] = {}
 _GIT_COPY_IGNORE = shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid")
 
 
@@ -280,6 +282,299 @@ def _clone_seeded_spec_run(
                 eff_state,
                 reason=eff_reason,
             )
+        synth_state.mirror_companion_provenance(
+            run_dir, comp, repo_root=repo, run_doc=run_doc
+        )
+
+    return repo, fx
+
+
+_SPEC_VARIANT_BUILDERS: Dict[str, Dict[str, Any]] = {
+    "one_participant_no_matrix": {
+        "set_id": "onepart",
+        "include_matrix": False,
+        "participants": [
+            {
+                "label": "opus",
+                "ace": "opencode",
+                "model_name": "opus55high",
+                "model_id": "anthropic/claude-opus-5-5",
+                "variant": "high",
+                "identity_class": "confirmed",
+                "isolation": "enforced",
+                "independence": "independent",
+            }
+        ],
+    },
+    "two_variants_one_model": {
+        "set_id": "twovar",
+        "include_matrix": True,
+        "participants": [
+            {
+                "label": "opus_hi",
+                "ace": "opencode",
+                "model_name": "opus55high",
+                "model_id": "anthropic/claude-opus-5-5",
+                "variant": "high",
+                "identity_class": "confirmed",
+                "isolation": "enforced",
+                "independence": "independent",
+            },
+            {
+                "label": "opus_lo",
+                "ace": "opencode",
+                "model_name": "opus55high",
+                "model_id": "anthropic/claude-opus-5-5",
+                "variant": "low",
+                "identity_class": "confirmed",
+                "isolation": "enforced",
+                "independence": "independent",
+            },
+        ],
+    },
+    "two_imported_matrix": {
+        "set_id": "twoimp",
+        "imported_candidates": True,
+        "include_matrix": True,
+        "participants": [
+            {
+                "label": "imp_a",
+                "ace": None,
+                "model_name": None,
+                "model_id": None,
+                "variant": None,
+                "identity_class": "unknown",
+                "identity_supplied": False,
+                "isolation": "instruction-only",
+                "independence": "independent",
+            },
+            {
+                "label": "imp_b",
+                "ace": None,
+                "model_name": None,
+                "model_id": None,
+                "variant": None,
+                "identity_class": "unknown",
+                "identity_supplied": False,
+                "isolation": "instruction-only",
+                "independence": "independent",
+            },
+        ],
+    },
+}
+
+
+def _get_seeded_spec_variant_template(
+    variant_key: str,
+) -> Tuple[Path, str, Dict[str, Any]]:
+    cached = _SEEDED_SPEC_VARIANT_CACHE.get(variant_key)
+    if cached is not None and cached[0].is_dir():
+        return cached
+    base = Path(tempfile.mkdtemp(prefix=f"aw-synth-fin-var-{variant_key}-"))
+    support.register_process_tempdir(
+        base,
+        reset=lambda k=variant_key: _SEEDED_SPEC_VARIANT_CACHE.pop(k, None),
+    )
+    tpl, commit = _get_template_repo()
+    repo = base / "repo"
+    shutil.copytree(tpl, repo, ignore=_GIT_COPY_IGNORE)
+
+    prior_had = "AW_HOME" in os.environ
+    prior_val = os.environ.get("AW_HOME")
+    os.environ["AW_HOME"] = str(base / "aw_home")
+    project_context._RESOLVE_CTX_CACHE.clear()
+    project_context._resolve_stored_physical_classes_cached.cache_clear()
+    try:
+        kwargs = copy.deepcopy(_SPEC_VARIANT_BUILDERS[variant_key])
+        fx = _seed_spec_run(repo, commit, **kwargs)
+    finally:
+        if prior_had:
+            os.environ["AW_HOME"] = prior_val or ""
+        else:
+            os.environ.pop("AW_HOME", None)
+        project_context._RESOLVE_CTX_CACHE.clear()
+        project_context._resolve_stored_physical_classes_cached.cache_clear()
+
+    entry = (repo, commit, fx)
+    _SEEDED_SPEC_VARIANT_CACHE[variant_key] = entry
+    return entry
+
+
+def _clone_seeded_spec_variant(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    variant_key: str,
+    name: str = "repo",
+    *,
+    working_loop_outcome: Optional[str] = None,
+    candidate_overrides: Optional[Mapping[str, Mapping[str, Any]]] = None,
+    participant_overrides: Optional[Mapping[str, Mapping[str, Any]]] = None,
+) -> Tuple[Path, Dict[str, Any]]:
+    tpl_repo, _commit, tpl_fx = _get_seeded_spec_variant_template(variant_key)
+    monkeypatch.setenv("AW_HOME", str(tmp_path / "aw_home"))
+    project_context._RESOLVE_CTX_CACHE.clear()
+    project_context._resolve_stored_physical_classes_cached.cache_clear()
+
+    repo = tmp_path / name
+    shutil.copytree(tpl_repo, repo, ignore=_GIT_COPY_IGNORE)
+
+    run_dir = repo / tpl_fx["run_dir"].relative_to(tpl_repo)
+    comp = repo / tpl_fx["comp"].relative_to(tpl_repo)
+    brief_path = repo / tpl_fx["brief_path"].relative_to(tpl_repo)
+    fx: Dict[str, Any] = {
+        **copy.deepcopy(
+            {
+                k: v
+                for k, v in tpl_fx.items()
+                if k not in ("run_dir", "comp", "brief_path")
+            }
+        ),
+        "run_dir": run_dir,
+        "comp": comp,
+        "brief_path": brief_path,
+    }
+
+    if any(
+        val is not None
+        for val in (working_loop_outcome, candidate_overrides, participant_overrides)
+    ):
+        run_doc = json.loads(
+            (run_dir / synth_state.RUN_FILENAME).read_text(encoding="utf-8")
+        )
+        working_doc_id6 = fx["working_doc_id6"]
+        if working_loop_outcome is not None and working_doc_id6:
+            loop_entry = dict((run_doc.get("loops") or {}).get(working_doc_id6) or {})
+            loop_entry["outcome"] = working_loop_outcome
+            run_doc.setdefault("loops", {})[working_doc_id6] = loop_entry
+        if candidate_overrides:
+            for lbl, patch in candidate_overrides.items():
+                if lbl in (run_doc.get("candidates") or {}):
+                    run_doc["candidates"][lbl].update(copy.deepcopy(dict(patch)))
+                    if lbl in fx["candidates"]:
+                        fx["candidates"][lbl].update(copy.deepcopy(dict(patch)))
+        if participant_overrides:
+            for p_entry in (run_doc.get("resolved_config") or {}).get(
+                "participants"
+            ) or ():
+                lbl = str(p_entry.get("label") or "")
+                if lbl in participant_overrides:
+                    patch = copy.deepcopy(dict(participant_overrides[lbl]))
+                    if "launch" in patch and isinstance(p_entry.get("launch"), dict):
+                        p_entry["launch"].update(patch.pop("launch"))
+                    p_entry.update(patch)
+        synth_state.atomic_write_json(run_dir / synth_state.RUN_FILENAME, run_doc)
+        synth_state.mirror_companion_provenance(
+            run_dir, comp, repo_root=repo, run_doc=run_doc
+        )
+
+    return repo, fx
+
+
+def _get_seeded_research_run_template(
+    surviving_indices: Tuple[int, ...] = (0, 1),
+) -> Tuple[Path, str, Dict[str, Any]]:
+    key = tuple(surviving_indices)
+    cached = _SEEDED_RESEARCH_RUN_CACHE.get(key)
+    if cached is not None and cached[0].is_dir():
+        return cached
+    base = Path(tempfile.mkdtemp(prefix="aw-synth-fin-res-seed-"))
+    support.register_process_tempdir(
+        base,
+        reset=lambda k=key: _SEEDED_RESEARCH_RUN_CACHE.pop(k, None),
+    )
+    tpl, commit = _get_template_repo()
+    repo = base / "repo"
+    shutil.copytree(tpl, repo, ignore=_GIT_COPY_IGNORE)
+
+    prior_had = "AW_HOME" in os.environ
+    prior_val = os.environ.get("AW_HOME")
+    os.environ["AW_HOME"] = str(base / "aw_home")
+    project_context._RESOLVE_CTX_CACHE.clear()
+    project_context._resolve_stored_physical_classes_cached.cache_clear()
+    try:
+        fx = _seed_research_run(repo, commit, surviving_indices=list(key))
+    finally:
+        if prior_had:
+            os.environ["AW_HOME"] = prior_val or ""
+        else:
+            os.environ.pop("AW_HOME", None)
+        project_context._RESOLVE_CTX_CACHE.clear()
+        project_context._resolve_stored_physical_classes_cached.cache_clear()
+
+    entry = (repo, commit, fx)
+    _SEEDED_RESEARCH_RUN_CACHE[key] = entry
+    return entry
+
+
+def _clone_seeded_research_run(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    name: str = "repo",
+    *,
+    surviving_indices: Tuple[int, ...] = (0, 1),
+    working_loop_outcome: Optional[str] = None,
+    question_partition: Optional[Dict[str, Any]] = None,
+    answers: Optional[Dict[str, Any]] = None,
+    claims_ledger: Optional[Dict[str, Any]] = None,
+    citation_verdicts: Optional[Dict[str, str]] = None,
+    candidate_max_confidence: Optional[Dict[str, str]] = None,
+    last_checked_snapshot: Optional[Dict[str, Any]] = None,
+) -> Tuple[Path, Dict[str, Any]]:
+    tpl_repo, _commit, tpl_fx = _get_seeded_research_run_template(
+        surviving_indices=surviving_indices
+    )
+    monkeypatch.setenv("AW_HOME", str(tmp_path / "aw_home"))
+    project_context._RESOLVE_CTX_CACHE.clear()
+    project_context._resolve_stored_physical_classes_cached.cache_clear()
+
+    repo = tmp_path / name
+    shutil.copytree(tpl_repo, repo, ignore=_GIT_COPY_IGNORE)
+
+    run_dir = repo / tpl_fx["run_dir"].relative_to(tpl_repo)
+    comp = repo / tpl_fx["comp"].relative_to(tpl_repo)
+    fx: Dict[str, Any] = {
+        **copy.deepcopy(
+            {k: v for k, v in tpl_fx.items() if k not in ("run_dir", "comp")}
+        ),
+        "run_dir": run_dir,
+        "comp": comp,
+    }
+
+    if claims_ledger is not None:
+        synth_research.write_claims_ledger(comp, copy.deepcopy(claims_ledger))
+
+    if any(
+        val is not None
+        for val in (
+            working_loop_outcome,
+            question_partition,
+            answers,
+            citation_verdicts,
+            candidate_max_confidence,
+            last_checked_snapshot,
+        )
+    ):
+        run_doc = json.loads(
+            (run_dir / synth_state.RUN_FILENAME).read_text(encoding="utf-8")
+        )
+        working_doc_id6 = fx["working_doc_id6"]
+        if working_loop_outcome is not None and working_doc_id6:
+            loop_entry = dict((run_doc.get("loops") or {}).get(working_doc_id6) or {})
+            loop_entry["outcome"] = working_loop_outcome
+            run_doc.setdefault("loops", {})[working_doc_id6] = loop_entry
+        if question_partition is not None:
+            run_doc["question_partition"] = copy.deepcopy(question_partition)
+        if answers is not None:
+            run_doc["research_answers"] = copy.deepcopy(answers)
+        if citation_verdicts is not None:
+            run_doc["citation_verdicts"] = copy.deepcopy(citation_verdicts)
+        if candidate_max_confidence is not None:
+            run_doc["candidate_max_confidence"] = copy.deepcopy(
+                candidate_max_confidence
+            )
+        if last_checked_snapshot is not None:
+            run_doc["last_checked_snapshot"] = copy.deepcopy(last_checked_snapshot)
+        synth_state.atomic_write_json(run_dir / synth_state.RUN_FILENAME, run_doc)
         synth_state.mirror_companion_provenance(
             run_dir, comp, repo_root=repo, run_doc=run_doc
         )
@@ -1409,24 +1704,8 @@ def test_r63_citation_keys_and_r64_decision_matrix_fast(
     )
 
     # Fast 1-participant end-to-end preview + finalize (minimal git subprocesses)
-    repo, commit = _init_repo(tmp_path, monkeypatch, name="core-fast")
-    fx = _seed_spec_run(
-        repo,
-        commit,
-        set_id="coref",
-        include_matrix=False,
-        participants=[
-            {
-                "label": "opus",
-                "ace": "opencode",
-                "model_name": "opus55high",
-                "model_id": "anthropic/claude-opus-5-5",
-                "variant": "high",
-                "identity_class": "confirmed",
-                "isolation": "enforced",
-                "independence": "independent",
-            }
-        ],
+    repo, fx = _clone_seeded_spec_variant(
+        tmp_path, monkeypatch, "one_participant_no_matrix", name="core-fast"
     )
     prev = synth_finalize.run_finalize(repo, fx["run_id"], apply=False)
     assert (
@@ -1658,6 +1937,85 @@ def test_fault_injection_after_every_journal_step_and_cancel_after_receipt(
         assert not drift, f"research drift after step {fail_idx}: {drift}"
 
 
+def test_post_move_companion_writes_after_research_promote_brief(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R-63a: once research-promote-brief moves <C>, all post-move journal/state/receipt writes target post-move <C>."""
+    repo, fx = _clone_seeded_spec_run(tmp_path, monkeypatch, name="post-move-comp")
+    pre_move_comp = fx["comp"]
+    assert pre_move_comp.is_dir()
+
+    seen_pre_move: List[str] = []
+    seen_post_move: List[str] = []
+    post_move_comp_holder: List[Path] = []
+    brief_promoted = False
+
+    def _observe(step_key: str, _step: Dict[str, Any]) -> None:
+        nonlocal brief_promoted
+        if step_key.startswith("promote_brief:"):
+            brief_promoted = True
+        if not brief_promoted:
+            seen_pre_move.append(step_key)
+            assert pre_move_comp.is_dir()
+            pre_j = json.loads(
+                (pre_move_comp / "journal.json").read_text(encoding="utf-8")
+            )
+            matched = [s for s in pre_j["steps"] if s["step_key"] == step_key]
+            assert len(matched) == 1 and matched[0]["completed"] is True
+            return
+
+        seen_post_move.append(step_key)
+        assert (
+            not pre_move_comp.exists()
+        ), f"stale pre-move companion recreated on step {step_key}"
+        moved_brief = synth_finalize.resolve_record_path(repo, fx["brief_id6"])
+        assert moved_brief is not None and "reference" in moved_brief.parts
+        post_comp = research_contract.companion_dir_for(moved_brief)
+        assert post_comp != pre_move_comp and post_comp.is_dir()
+        if not post_move_comp_holder:
+            post_move_comp_holder.append(post_comp)
+        else:
+            assert post_comp == post_move_comp_holder[0]
+
+        post_j = json.loads((post_comp / "journal.json").read_text(encoding="utf-8"))
+        matched = [s for s in post_j["steps"] if s["step_key"] == step_key]
+        assert (
+            len(matched) == 1 and matched[0]["completed"] is True
+        ), f"post-move journal missing completed step {step_key}"
+
+        if step_key.startswith("record_terminal_state:"):
+            post_run = json.loads((post_comp / "run.json").read_text(encoding="utf-8"))
+            assert post_run["state"] == "finalized-clean"
+            events_text = (post_comp / "events.jsonl").read_text(encoding="utf-8")
+            assert "run-finalized" in events_text
+        elif step_key.startswith("write_receipt:"):
+            post_receipt = json.loads(
+                (post_comp / "receipt.json").read_text(encoding="utf-8")
+            )
+            assert post_receipt["run_id"] == fx["run_id"]
+            assert post_receipt["state"] == "finalized-clean"
+            assert post_receipt["brief_companion"] and (
+                "reference/" in post_receipt["brief_companion"]
+            )
+
+    res = synth_finalize.run_finalize(
+        repo, fx["run_id"], apply=True, on_step_complete=_observe
+    )
+    assert res.exit_code == 0
+    assert res.state == "finalized-clean"
+    assert seen_pre_move, "expected pre-move steps before promote_brief"
+    assert any(k.startswith("promote_brief:") for k in seen_post_move)
+    assert any(k.startswith("record_terminal_state:") for k in seen_post_move)
+    assert any(k.startswith("write_receipt:") for k in seen_post_move)
+    assert not pre_move_comp.exists()
+    assert post_move_comp_holder
+    post_comp = post_move_comp_holder[0]
+    assert (post_comp / "journal.json").is_file()
+    assert (post_comp / "receipt.json").is_file()
+    comp_val = synth_outcome.validate_companion_files(post_comp)
+    assert comp_val.valid, f"post-move companion invalid: {comp_val.diagnostics}"
+
+
 # ==================================================================================================
 # V-02: R-64 auto-advance, AC-37/37b/38/38b, soft limitations, provenance, and AC-58 walker
 # ==================================================================================================
@@ -1745,62 +2103,20 @@ def test_all_five_not_multi_model_cases_stay_draft_exit_0(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """AC-37b: all 5 not-multi-model cases leave spec draft, exit 0, Next aw specs set to-review <id6>."""
-    cases = [
-        (
-            "case1-one-participant",
-            dict(
-                participants=[
-                    {
-                        "label": "opus",
-                        "ace": "opencode",
-                        "model_name": "opus55high",
-                        "model_id": "anthropic/claude-opus-5-5",
-                        "variant": "high",
-                        "identity_class": "confirmed",
-                        "isolation": "enforced",
-                        "independence": "independent",
-                    }
-                ],
-                include_matrix=False,
-            ),
-        ),
+    cases: List[Tuple[str, Optional[str], Dict[str, Any]]] = [
+        ("case1-one-participant", "one_participant_no_matrix", {}),
         (
             "case2-one-survivor-of-three",
+            None,
             dict(
                 surviving_indices=[0],
                 include_matrix=False,
             ),
         ),
-        (
-            "case3-two-variants-one-model",
-            dict(
-                participants=[
-                    {
-                        "label": "opus_hi",
-                        "ace": "opencode",
-                        "model_name": "opus55high",
-                        "model_id": "anthropic/claude-opus-5-5",
-                        "variant": "high",
-                        "identity_class": "confirmed",
-                        "isolation": "enforced",
-                        "independence": "independent",
-                    },
-                    {
-                        "label": "opus_lo",
-                        "ace": "opencode",
-                        "model_name": "opus55high",
-                        "model_id": "anthropic/claude-opus-5-5",
-                        "variant": "low",
-                        "identity_class": "confirmed",
-                        "isolation": "enforced",
-                        "independence": "independent",
-                    },
-                ],
-                include_matrix=True,
-            ),
-        ),
+        ("case3-two-variants-one-model", "two_variants_one_model", {}),
         (
             "case4-one-participant-hidden-incumbent",
+            None,
             dict(
                 participants=[
                     {
@@ -1818,42 +2134,17 @@ def test_all_five_not_multi_model_cases_stay_draft_exit_0(
                 include_matrix=True,
             ),
         ),
-        (
-            "case5-two-imported-unknown-identity",
-            dict(
-                participants=[
-                    {
-                        "label": "imp_a",
-                        "ace": None,
-                        "model_name": None,
-                        "model_id": None,
-                        "variant": None,
-                        "identity_class": "unknown",
-                        "identity_supplied": False,
-                        "isolation": "instruction-only",
-                        "independence": "independent",
-                    },
-                    {
-                        "label": "imp_b",
-                        "ace": None,
-                        "model_name": None,
-                        "model_id": None,
-                        "variant": None,
-                        "identity_class": "unknown",
-                        "identity_supplied": False,
-                        "isolation": "instruction-only",
-                        "independence": "independent",
-                    },
-                ],
-                imported_candidates=True,
-                include_matrix=True,
-            ),
-        ),
+        ("case5-two-imported-unknown-identity", "two_imported_matrix", {}),
     ]
 
-    for idx, (cname, kwargs) in enumerate(cases):
-        repo, commit = _init_repo(tmp_path, monkeypatch, name=cname)
-        fx = _seed_spec_run(repo, commit, set_id=f"nmm{idx:02d}", **kwargs)
+    for idx, (cname, variant_key, kwargs) in enumerate(cases):
+        if variant_key is not None:
+            repo, fx = _clone_seeded_spec_variant(
+                tmp_path, monkeypatch, variant_key, name=cname
+            )
+        else:
+            repo, commit = _init_repo(tmp_path, monkeypatch, name=cname)
+            fx = _seed_spec_run(repo, commit, set_id=f"nmm{idx:02d}", **kwargs)
         res = synth_finalize.run_finalize(repo, fx["run_id"], apply=True)
         spec_id6 = fx["working_doc_id6"]
         assert (
@@ -1877,34 +2168,43 @@ def test_all_five_not_multi_model_cases_stay_draft_exit_0(
             assert "participation: 1 of 3" in spec_p.read_text(encoding="utf-8")
 
     # Contrast: 2 imported candidates WITH supplied @<ace>/<token> distinct identities DO auto-advance (R-06a)
-    repo_imp, commit_imp = _init_repo(tmp_path, monkeypatch, name="imported-identified")
-    fx_imp = _seed_spec_run(
-        repo_imp,
-        commit_imp,
-        set_id="impid",
-        imported_candidates=True,
-        participants=[
-            {
-                "label": "a",
+    repo_imp, fx_imp = _clone_seeded_spec_variant(
+        tmp_path,
+        monkeypatch,
+        "two_imported_matrix",
+        name="imported-identified",
+        candidate_overrides={
+            "imp_a": {
                 "ace": "opencode",
-                "model_name": "opus55high",
+                "model": "opus55high",
                 "model_id": "opencode/opus55high",
                 "identity_class": "unobservable",
                 "identity_supplied": True,
                 "isolation": "instruction-only",
                 "independence": "independent",
             },
-            {
-                "label": "b",
+            "imp_b": {
                 "ace": "agy",
-                "model_name": "gemini38flashhigh",
+                "model": "gemini38flashhigh",
                 "model_id": "agy/gemini38flashhigh",
                 "identity_class": "unobservable",
                 "identity_supplied": True,
                 "isolation": "instruction-only",
                 "independence": "independent",
             },
-        ],
+        },
+        participant_overrides={
+            "imp_a": {
+                "ace": "opencode",
+                "model_token": "opus55high",
+                "launch": {"runner": "oc", "model_id": "opencode/opus55high"},
+            },
+            "imp_b": {
+                "ace": "agy",
+                "model_token": "gemini38flashhigh",
+                "launch": {"runner": "agy", "model_id": "agy/gemini38flashhigh"},
+            },
+        },
     )
     res_imp = synth_finalize.run_finalize(repo_imp, fx_imp["run_id"], apply=True)
     assert res_imp.exit_code == 0
@@ -2088,25 +2388,12 @@ def test_soft_limitations_and_accept_limitations_rules(
     )
 
     # 6. --accept-limitations --by-human on a ONE-MODEL capped-open spec keeps spec draft (AC-38)
-    repo_1m, c_1m = _init_repo(tmp_path, monkeypatch, name="soft-1model-accept")
-    fx_1m = _seed_spec_run(
-        repo_1m,
-        c_1m,
-        set_id="oneacc",
-        include_matrix=False,
+    repo_1m, fx_1m = _clone_seeded_spec_variant(
+        tmp_path,
+        monkeypatch,
+        "one_participant_no_matrix",
+        name="soft-1model-accept",
         working_loop_outcome="capped-open",
-        participants=[
-            {
-                "label": "opus",
-                "ace": "opencode",
-                "model_name": "opus55high",
-                "model_id": "anthropic/claude-opus-5-5",
-                "variant": "high",
-                "identity_class": "confirmed",
-                "isolation": "enforced",
-                "independence": "independent",
-            }
-        ],
     )
     res_1m = synth_finalize.run_finalize(
         repo_1m,
@@ -2382,7 +2669,6 @@ def test_research_finalize_flush_caps_structure_completeness_and_refusals(
 ) -> None:
     """AC-39, AC-56, AC-56b, AC-56d, AC-80, AC-94: research finalize full contract."""
     # 1. Clean research run with R-114e post-check claim cap + verified inconclusive B-2 answer (AC-80, AC-94)
-    repo, commit = _init_repo(tmp_path, monkeypatch, name="res-clean")
     claims_with_post_check = {
         "synth_schema": 1,
         "run_id": "placeholder",
@@ -2445,10 +2731,11 @@ def test_research_finalize_flush_caps_structure_completeness_and_refusals(
     snap_r114 = synth_research.capture_last_checked_snapshot(
         baseline_for_snapshot, {"S-1": "verified"}
     )
-    fx = _seed_research_run(
-        repo,
-        commit,
-        set_id="rescln",
+    repo, fx = _clone_seeded_research_run(
+        tmp_path,
+        monkeypatch,
+        name="res-clean",
+        surviving_indices=(0, 1),
         claims_ledger=claims_with_post_check,
         answers={
             "B-1": {"status": "answered", "source_ids": ["S-1"]},
@@ -2519,12 +2806,11 @@ def test_research_finalize_flush_caps_structure_completeness_and_refusals(
     )
 
     # 2. Uninvestigated question (split partition with dropped participant) -> finalized-with-limitations exit 1 (AC-94)
-    repo_uninv, c_uninv = _init_repo(tmp_path, monkeypatch, name="res-uninvestigated")
-    fx_uninv = _seed_research_run(
-        repo_uninv,
-        c_uninv,
-        set_id="resuninv",
-        surviving_indices=[0],  # sol dropped
+    repo_uninv, fx_uninv = _clone_seeded_research_run(
+        tmp_path,
+        monkeypatch,
+        name="res-uninvestigated",
+        surviving_indices=(0,),  # sol dropped
         question_partition={
             "mode": "split",
             "question_to_participants": {"B-1": ["opus"], "B-2": ["sol"]},
@@ -2543,9 +2829,12 @@ def test_research_finalize_flush_caps_structure_completeness_and_refusals(
 
     # 3. capped-open and skipped working loops -> finalized-with-limitations exit 1 (AC-56b)
     for bad_loop in ("capped-open", "skipped"):
-        repo_bl, c_bl = _init_repo(tmp_path, monkeypatch, name=f"res-{bad_loop}")
-        fx_bl = _seed_research_run(
-            repo_bl, c_bl, set_id=f"res{bad_loop[:4]}", working_loop_outcome=bad_loop
+        repo_bl, fx_bl = _clone_seeded_research_run(
+            tmp_path,
+            monkeypatch,
+            name=f"res-{bad_loop}",
+            surviving_indices=(0, 1),
+            working_loop_outcome=bad_loop,
         )
         res_bl = synth_finalize.run_finalize(repo_bl, fx_bl["run_id"], apply=True)
         assert res_bl.exit_code == 1
@@ -2906,17 +3195,19 @@ def test_finalize_multisyn_research_classification_and_maintainer_provenance(
 ) -> None:
     """V-03: research finalize promotes alternative syntheses with informational outcome and
     empty consumed_by, and renders maintainer selection mode in ## Synthesis provenance."""
-    repo_r, commit_r = _init_repo(tmp_path, monkeypatch, name="msyn-res-fin")
-    fx_r = _seed_research_run(repo_r, commit_r, set_id="msfin2")
+    repo_r, fx_r = _clone_seeded_research_run(
+        tmp_path, monkeypatch, name="msyn-res-fin", surviving_indices=(0, 1)
+    )
     rrun_id = fx_r["run_id"]
     rrun_dir = fx_r["run_dir"]
     rcomp = fx_r["comp"]
+    msyn_res_set_id = fx_r["set_id"]
     rrdoc = json.loads((rrun_dir / "run.json").read_text(encoding="utf-8"))
 
     ralt1 = synth_state.publish_research_record(
         repo_r,
         rrun_dir,
-        set_id="msfin2",
+        set_id=msyn_res_set_id,
         kind="source-draft",
         slug="cache-research",
         summary="Selected research alternative",
@@ -2937,7 +3228,7 @@ def test_finalize_multisyn_research_classification_and_maintainer_provenance(
     ralt2 = synth_state.publish_research_record(
         repo_r,
         rrun_dir,
-        set_id="msfin2",
+        set_id=msyn_res_set_id,
         kind="source-draft",
         slug="cache-research",
         summary="Unselected research alternative",
@@ -3009,31 +3300,8 @@ def test_finalize_multisyn_r64_distinct_models_not_inflated(
 ) -> None:
     """V-03: R-64 distinct-model count counts original candidates only and is never inflated
     by alternative syntheses carrying different models."""
-    repo_m, commit_m = _init_repo(tmp_path, monkeypatch, name="msyn-r64-same")
-    same_model_parts = [
-        {
-            "label": "opus1",
-            "ace": "opencode",
-            "model_name": "opus55high",
-            "model_id": "anthropic/claude-opus-5-5",
-            "variant": "high",
-            "identity_class": "confirmed",
-            "isolation": "enforced",
-            "independence": "independent",
-        },
-        {
-            "label": "opus2",
-            "ace": "opencode",
-            "model_name": "opus55high",
-            "model_id": "anthropic/claude-opus-5-5",
-            "variant": "low",
-            "identity_class": "confirmed",
-            "isolation": "enforced",
-            "independence": "independent",
-        },
-    ]
-    fx_m = _seed_spec_run(
-        repo_m, commit_m, set_id="msfin3", participants=same_model_parts
+    repo_m, fx_m = _clone_seeded_spec_variant(
+        tmp_path, monkeypatch, "two_variants_one_model", name="msyn-r64-same"
     )
     mrdoc = json.loads((fx_m["run_dir"] / "run.json").read_text(encoding="utf-8"))
     # Even if alternative_syntheses carries two different model_ids, R-64 (b) counts candidates ONLY

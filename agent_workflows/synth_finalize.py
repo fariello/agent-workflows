@@ -233,10 +233,12 @@ def _portable_record_rel_path(
     return _synth_state.repo_relative_posix(p, repo_root)
 
 
-def resolve_record_path(repo_root: Path, id6: str) -> Optional[Path]:
+def resolve_record_path(
+    repo_root: Path, id6: str, *, project_context: Any = None
+) -> Optional[Path]:
     """Resolve the current physical file path for ``id6`` via MS, supporting all backends."""
     repo = Path(repo_root)
-    ctx = _meta_context(repo)
+    ctx = project_context if project_context is not None else _meta_context(repo)
     rec_root = Path(ctx.logical_roots["records"])
     with contextlib.suppress(Exception):
         st = _artifact_meta.read(id6, project_context=ctx)
@@ -260,14 +262,21 @@ def resolve_record_path(repo_root: Path, id6: str) -> Optional[Path]:
     return None
 
 
-def resolve_brief_path(repo_root: Path, run_doc: Mapping[str, Any]) -> Optional[Path]:
+def resolve_brief_path(
+    repo_root: Path,
+    run_doc: Mapping[str, Any],
+    *,
+    project_context: Any = None,
+) -> Optional[Path]:
     """Dynamically resolve the brief record's current physical path on disk."""
     repo = Path(repo_root)
     brief = run_doc.get("brief")
     if isinstance(brief, Mapping):
         bid6 = brief.get("id6")
         if isinstance(bid6, str) and bid6.strip():
-            resolved = resolve_record_path(repo, bid6.strip())
+            resolved = resolve_record_path(
+                repo, bid6.strip(), project_context=project_context
+            )
             if resolved is not None and resolved.is_file():
                 return resolved
         bpath = brief.get("path")
@@ -275,7 +284,12 @@ def resolve_brief_path(repo_root: Path, run_doc: Mapping[str, Any]) -> Optional[
             raw = Path(bpath)
             if raw.is_file():
                 return raw
-            for base in (repo, _records_root(repo)):
+            rec_root = (
+                Path(project_context.logical_roots["records"])
+                if project_context is not None
+                else _records_root(repo)
+            )
+            for base in (repo, rec_root):
                 cand = base / raw
                 if cand.is_file():
                     return cand
@@ -283,10 +297,13 @@ def resolve_brief_path(repo_root: Path, run_doc: Mapping[str, Any]) -> Optional[
 
 
 def resolve_brief_companion_dir(
-    repo_root: Path, run_doc: Mapping[str, Any]
+    repo_root: Path,
+    run_doc: Mapping[str, Any],
+    *,
+    project_context: Any = None,
 ) -> Optional[Path]:
     """Dynamically resolve ``<C>`` from the brief's current on-disk path (survives promotion)."""
-    brief_path = resolve_brief_path(repo_root, run_doc)
+    brief_path = resolve_brief_path(repo_root, run_doc, project_context=project_context)
     if brief_path is not None:
         comp = _research_contract.companion_dir_for(brief_path)
         if comp.is_dir():
@@ -2430,9 +2447,14 @@ def _run_research_set_outcome_owner(
     outcome: Optional[str],
     consumed_by: Optional[Sequence[str]],
     clear_consumed: bool,
+    research_root: Optional[Path] = None,
 ) -> None:
     repo = Path(repo_root)
-    research_root = _research_contract.resolve_research_root(repo)
+    resolved_research_root = (
+        Path(research_root)
+        if research_root is not None
+        else _research_contract.resolve_research_root(repo)
+    )
     consumed_str: Optional[str] = None
     if clear_consumed:
         consumed_str = "-"
@@ -2440,7 +2462,7 @@ def _run_research_set_outcome_owner(
         consumed_str = ",".join(str(c) for c in consumed_by)
     ns = argparse.Namespace(
         dir=str(repo),
-        research_root=str(research_root),
+        research_root=str(resolved_research_root),
         id=id6,
         to=outcome,
         consumed_by=consumed_str,
@@ -2480,17 +2502,25 @@ def _run_research_promote_owner(
     repo_root: Path,
     id6: str,
     new_status: str,
+    *,
+    research_root: Optional[Path] = None,
 ) -> Tuple[Path, List[str]]:
     repo = Path(repo_root)
-    research_root = _research_contract.resolve_research_root(repo)
-    move, err = _research_archive.plan_transition(research_root, id6, new_status)
+    resolved_research_root = (
+        Path(research_root)
+        if research_root is not None
+        else _research_contract.resolve_research_root(repo)
+    )
+    move, err = _research_archive.plan_transition(
+        resolved_research_root, id6, new_status
+    )
     if err or move is None:
         raise SynthFinalizeError(
             "transition-failed",
             f"aw research promote failed for {id6} -> {new_status}: {err}",
             exit_code=2,
         )
-    touched = _research_archive.apply_moves(repo, research_root, [move])
+    touched = _research_archive.apply_moves(repo, resolved_research_root, [move])
     return move.new_path, list(touched)
 
 
@@ -2537,21 +2567,22 @@ def _collect_finalize_commit_paths(
     for rid in run_doc.get("records") or {}:
         record_ids.add(str(rid))
 
-    for rid in sorted(record_ids):
-        rpath = resolve_record_path(repo_root, rid)
-        if rpath is not None and rpath.is_file():
-            with contextlib.suppress(ValueError, OSError):
-                paths.append(rpath.resolve().relative_to(repo).as_posix())
-        meta_file = rec_root / "meta" / f"{rid}.jsonl"
-        if meta_file.is_file():
-            with contextlib.suppress(ValueError, OSError):
-                paths.append(meta_file.resolve().relative_to(repo).as_posix())
-        # Include prior path if moved inside repo so git stages both deletion and addition
-        old_rel = (run_doc.get("records") or {}).get(rid, {}).get("path")
-        if isinstance(old_rel, str) and old_rel and not old_rel.startswith(".."):
-            old_p = (repo / old_rel).resolve()
-            if old_p.is_relative_to(repo):
-                paths.append(old_rel)
+    with _artifact_meta.scan_once():
+        for rid in sorted(record_ids):
+            rpath = resolve_record_path(repo_root, rid, project_context=ctx)
+            if rpath is not None and rpath.is_file():
+                with contextlib.suppress(ValueError, OSError):
+                    paths.append(rpath.resolve().relative_to(repo).as_posix())
+            meta_file = rec_root / "meta" / f"{rid}.jsonl"
+            if meta_file.is_file():
+                with contextlib.suppress(ValueError, OSError):
+                    paths.append(meta_file.resolve().relative_to(repo).as_posix())
+            # Include prior path if moved inside repo so git stages both deletion and addition
+            old_rel = (run_doc.get("records") or {}).get(rid, {}).get("path")
+            if isinstance(old_rel, str) and old_rel and not old_rel.startswith(".."):
+                old_p = (repo / old_rel).resolve()
+                if old_p.is_relative_to(repo):
+                    paths.append(old_rel)
 
     if companion_dir is not None and companion_dir.is_dir():
         for child in sorted(companion_dir.rglob("*")):
@@ -2943,10 +2974,12 @@ def run_finalize(
             )
 
     try:
+        ctx = _meta_context(repo)
+        research_root = _research_contract.resolve_research_root(repo)
         run_doc = _load_run_doc(run_dir, repo)
         kind = str(run_doc.get("kind") or "spec")
         set_id = str(run_doc.get("set_id") or entry.set_id or "")
-        comp = resolve_brief_companion_dir(repo, run_doc)
+        comp = resolve_brief_companion_dir(repo, run_doc, project_context=ctx)
 
         # 1. Flag validation before any mutation (R-64, R-117, Section 3.6)
         if accept_limitations is not None:
@@ -3015,7 +3048,7 @@ def run_finalize(
 
             # 4. Prepare final body with provenance, research contradictions, and limitations
             working_doc_id6 = str(run_doc.get("working_doc_id6") or "")
-            rec_root = _records_root(repo)
+            rec_root = Path(ctx.logical_roots["records"])
             post_brief_path, post_comp_dir = _predict_post_move_brief_and_companion(
                 repo, run_doc
             )
@@ -3103,16 +3136,17 @@ def run_finalize(
                 blocking_conditions = list(r64.blocking_conditions)
             else:
                 # Predict promoted final findings record path
-                rroot = _research_contract.resolve_research_root(repo)
                 fin_move, _ferr = _research_archive.plan_transition(
-                    rroot, working_doc_id6, "reference"
+                    research_root, working_doc_id6, "reference"
                 )
                 if fin_move is not None:
                     final_record_rel = _portable_record_rel_path(
                         fin_move.new_path, repo, rec_root
                     )
                 else:
-                    cur_wpath = resolve_record_path(repo, working_doc_id6)
+                    cur_wpath = resolve_record_path(
+                        repo, working_doc_id6, project_context=ctx
+                    )
                     final_record_rel = (
                         _portable_record_rel_path(cur_wpath, repo, rec_root)
                         if cur_wpath is not None
@@ -3312,8 +3346,10 @@ def run_finalize(
                 step.get("params") if isinstance(step.get("params"), Mapping) else {}
             )
 
-            # Always re-resolve <C> dynamically before each step
-            comp = resolve_brief_companion_dir(repo, run_doc)
+            # Re-resolve <C> only when missing or no longer on disk (fresh runs, crash resumptions,
+            # external moves) rather than rescanning on every non-moving step.
+            if comp is None or not comp.is_dir():
+                comp = resolve_brief_companion_dir(repo, run_doc, project_context=ctx)
             step_result: Any = None
 
             if op == "flush-body":
@@ -3325,14 +3361,13 @@ def run_finalize(
 
             elif op == "write-final-research":
                 assert isinstance(target, str)
-                wpath = resolve_record_path(repo, target)
+                wpath = resolve_record_path(repo, target, project_context=ctx)
                 if wpath is None:
                     raise SynthFinalizeError(
                         "working-doc-missing",
                         f"working research record {target} not found on disk",
                         exit_code=2,
                     )
-                ctx = _meta_context(repo)
                 cur_st = _artifact_meta.read(target, project_context=ctx).status
                 mirrored = _artifact_meta.apply_in_file_mirror(
                     final_prepared_body, target, "research", status=cur_st
@@ -3349,14 +3384,13 @@ def run_finalize(
 
             elif op == "write-final-spec":
                 assert isinstance(target, str)
-                wpath = resolve_record_path(repo, target)
+                wpath = resolve_record_path(repo, target, project_context=ctx)
                 if wpath is None:
                     raise SynthFinalizeError(
                         "working-doc-missing",
                         f"working spec record {target} not found on disk",
                         exit_code=2,
                     )
-                ctx = _meta_context(repo)
                 cur_st = (
                     _artifact_meta.read(target, project_context=ctx).status or "draft"
                 )
@@ -3388,6 +3422,7 @@ def run_finalize(
                     outcome=params.get("outcome"),
                     consumed_by=params.get("consumed_by"),
                     clear_consumed=bool(params.get("clear_consumed", False)),
+                    research_root=research_root,
                 )
                 step_result = {
                     "outcome": params.get("outcome"),
@@ -3398,7 +3433,7 @@ def run_finalize(
                 assert isinstance(target, str)
                 new_status = str(params.get("status") or "reference")
                 new_path, touched = _run_research_promote_owner(
-                    repo, target, new_status
+                    repo, target, new_status, research_root=research_root
                 )
                 rel_new = _portable_record_rel_path(new_path, repo, rec_root)
                 promoted_records.append(rel_new)
@@ -3420,8 +3455,11 @@ def run_finalize(
                     outcome="rejected",
                     consumed_by=None,
                     clear_consumed=True,
+                    research_root=research_root,
                 )
-                new_path, touched = _run_research_promote_owner(repo, target, "archive")
+                new_path, touched = _run_research_promote_owner(
+                    repo, target, "archive", research_root=research_root
+                )
                 rel_new = _portable_record_rel_path(new_path, repo, rec_root)
                 archived_records.append(rel_new)
                 touched_commit_paths.extend(touched)
@@ -3439,18 +3477,20 @@ def run_finalize(
             elif op == "research-promote-brief":
                 assert isinstance(target, str)
                 new_path, touched = _run_research_promote_owner(
-                    repo, target, "reference"
+                    repo, target, "reference", research_root=research_root
                 )
                 rel_new = _portable_record_rel_path(new_path, repo, rec_root)
                 promoted_records.append(rel_new)
                 touched_commit_paths.extend(touched)
-                # Dynamically re-resolve <C> IMMEDIATELY after brief promotion moved it!
-                comp = _research_contract.companion_dir_for(new_path)
                 if isinstance(run_doc.get("brief"), dict):
                     run_doc["brief"]["path"] = rel_new
                 if target in (run_doc.get("records") or {}):
                     run_doc["records"][target]["status"] = "reference"
                     run_doc["records"][target]["path"] = rel_new
+                # Dynamically re-resolve <C> unconditionally after brief promotion moved it!
+                comp = resolve_brief_companion_dir(
+                    repo, run_doc, project_context=ctx
+                ) or _research_contract.companion_dir_for(new_path)
                 # Update state.json brief_path so subsequent helpers never target the pre-move <C>
                 _synth_state.update_run_state_status(
                     run_dir,
@@ -3480,7 +3520,7 @@ def run_finalize(
                         f"aw synth is forbidden from setting spec status {new_status!r} (37jip-mej96 R-62)",
                         exit_code=2,
                     )
-                wpath_before = resolve_record_path(repo, target)
+                wpath_before = resolve_record_path(repo, target, project_context=ctx)
                 old_rel = (
                     _portable_record_rel_path(wpath_before, repo, rec_root)
                     if wpath_before is not None
@@ -3490,7 +3530,7 @@ def run_finalize(
                 _synth_state.transition_working_spec(
                     repo, target, new_status, message=msg
                 )
-                wpath_after = resolve_record_path(repo, target)
+                wpath_after = resolve_record_path(repo, target, project_context=ctx)
                 rel_after = (
                     _portable_record_rel_path(wpath_after, repo, rec_root)
                     if wpath_after is not None
@@ -3518,35 +3558,38 @@ def run_finalize(
                 step_result = {"removed": rel_removed}
 
             elif op == "record-terminal-state":
-                comp = resolve_brief_companion_dir(repo, run_doc)
+                if comp is None or not comp.is_dir():
+                    comp = resolve_brief_companion_dir(
+                        repo, run_doc, project_context=ctx
+                    )
                 final_state = str(decision["state"])
                 run_doc["state"] = final_state
                 run_doc["waiting_reason"] = None
                 run_doc["auto_advance"] = decision.get("auto_advance")
                 run_doc["finalized_at"] = _synth_state.utc_now_iso()
                 # Refresh brief and all record paths/statuses from MS (covers resumed journals)
-                bpath_now = resolve_brief_path(repo, run_doc)
-                if bpath_now is not None and isinstance(run_doc.get("brief"), dict):
-                    run_doc["brief"]["path"] = _portable_record_rel_path(
-                        bpath_now, repo, rec_root
+                with _artifact_meta.scan_once():
+                    bpath_now = resolve_brief_path(repo, run_doc, project_context=ctx)
+                    if bpath_now is not None and isinstance(run_doc.get("brief"), dict):
+                        run_doc["brief"]["path"] = _portable_record_rel_path(
+                            bpath_now, repo, rec_root
+                        )
+                    for rid_key, rmeta in list((run_doc.get("records") or {}).items()):
+                        if not isinstance(rmeta, dict):
+                            continue
+                        with contextlib.suppress(Exception):
+                            st_now = _artifact_meta.read(rid_key, project_context=ctx)
+                            if st_now.status:
+                                rmeta["status"] = st_now.status
+                            if st_now.path:
+                                rmeta["path"] = _portable_record_rel_path(
+                                    rec_root / st_now.path, repo, rec_root
+                                )
+                    wpath_final = (
+                        resolve_record_path(repo, working_doc_id6, project_context=ctx)
+                        if working_doc_id6
+                        else None
                     )
-                ctx_now = _meta_context(repo)
-                for rid_key, rmeta in list((run_doc.get("records") or {}).items()):
-                    if not isinstance(rmeta, dict):
-                        continue
-                    with contextlib.suppress(Exception):
-                        st_now = _artifact_meta.read(rid_key, project_context=ctx_now)
-                        if st_now.status:
-                            rmeta["status"] = st_now.status
-                        if st_now.path:
-                            rmeta["path"] = _portable_record_rel_path(
-                                rec_root / st_now.path, repo, rec_root
-                            )
-                wpath_final = (
-                    resolve_record_path(repo, working_doc_id6)
-                    if working_doc_id6
-                    else None
-                )
                 final_rel = (
                     _portable_record_rel_path(wpath_final, repo, rec_root)
                     if wpath_final is not None
@@ -3595,7 +3638,10 @@ def run_finalize(
                 step_result = {"state": final_state, "working_doc_path": final_rel}
 
             elif op == "commit-finalized":
-                comp = resolve_brief_companion_dir(repo, run_doc)
+                if comp is None or not comp.is_dir():
+                    comp = resolve_brief_companion_dir(
+                        repo, run_doc, project_context=ctx
+                    )
                 commit_info = _run_finalize_commit(
                     repo,
                     run_doc,
@@ -3606,23 +3652,27 @@ def run_finalize(
                 step_result = commit_info
 
             elif op == "write-receipt":
-                comp = resolve_brief_companion_dir(repo, run_doc)
-                wpath_final = (
-                    resolve_record_path(repo, working_doc_id6)
-                    if working_doc_id6
-                    else None
-                )
+                if comp is None or not comp.is_dir():
+                    comp = resolve_brief_companion_dir(
+                        repo, run_doc, project_context=ctx
+                    )
+                with _artifact_meta.scan_once():
+                    wpath_final = (
+                        resolve_record_path(repo, working_doc_id6, project_context=ctx)
+                        if working_doc_id6
+                        else None
+                    )
+                    final_status = None
+                    if working_doc_id6:
+                        with contextlib.suppress(Exception):
+                            final_status = _artifact_meta.read(
+                                working_doc_id6, project_context=ctx
+                            ).status
                 final_rel = (
                     _portable_record_rel_path(wpath_final, repo, rec_root)
                     if wpath_final is not None
                     else ""
                 )
-                final_status = None
-                if working_doc_id6:
-                    with contextlib.suppress(Exception):
-                        final_status = _artifact_meta.read(
-                            working_doc_id6, project_context=_meta_context(repo)
-                        ).status
                 nxt_final = decision["next"]
                 nxt_actions_final = list(decision["next_actions"])
                 nxt_display_final = decision["next_display"]
@@ -3687,7 +3737,8 @@ def run_finalize(
             step["completed"] = True
             step["completed_at"] = _synth_state.utc_now_iso()
             step["result"] = _synth_engine._redact_payload(repo, step_result)
-            comp = resolve_brief_companion_dir(repo, run_doc)
+            if comp is None or not comp.is_dir():
+                comp = resolve_brief_companion_dir(repo, run_doc, project_context=ctx)
             _persist_journal(run_dir, comp, journal, repo_root=repo)
 
             if progress_fn is not None:
@@ -3706,7 +3757,8 @@ def run_finalize(
                 on_step_complete(step_key, copy.deepcopy(step))
 
         # Load persisted receipt for canonical return
-        comp = resolve_brief_companion_dir(repo, run_doc)
+        if comp is None or not comp.is_dir():
+            comp = resolve_brief_companion_dir(repo, run_doc, project_context=ctx)
         final_receipt = receipt_dict or _load_existing_receipt(run_dir, comp)
         if final_receipt is None:
             raise SynthFinalizeError(
