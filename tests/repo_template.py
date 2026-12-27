@@ -418,15 +418,30 @@ def copy_installed_companion_world(
 def directory_content_digest(root: Path) -> str:
     """Compute deterministic SHA256 digest of all files in a directory tree."""
     import hashlib
+    import os
 
     hasher = hashlib.sha256()
     root_path = Path(root).resolve()
-    for p in sorted(root_path.rglob("*")):
-        if p.is_file() and not p.is_symlink():
-            rel = p.relative_to(root_path).as_posix().encode("utf-8")
-            hasher.update(rel)
-            try:
-                hasher.update(p.read_bytes())
-            except OSError:
-                pass
+    root_str = os.fspath(root_path)
+    root_prefix = root_str if root_str.endswith(os.sep) else root_str + os.sep
+    entries: list[tuple[tuple[str, ...], str]] = []
+    for dirpath, _dirnames, filenames in os.walk(root_str, followlinks=False):
+        if dirpath == root_str:
+            dir_parts: tuple[str, ...] = ()
+        else:
+            rel_dir = dirpath[len(root_prefix) :]
+            dir_parts = tuple(rel_dir.split(os.sep))
+        for fname in filenames:
+            full_path = os.path.join(dirpath, fname)
+            if os.path.islink(full_path) or not os.path.isfile(full_path):
+                continue
+            entries.append(((*dir_parts, fname), full_path))
+    entries.sort(key=lambda item: item[0])
+    for rel_parts, full_path in entries:
+        hasher.update("/".join(rel_parts).encode("utf-8"))
+        try:
+            with open(full_path, "rb") as fh:
+                hasher.update(fh.read())
+        except OSError:
+            pass
     return hasher.hexdigest()

@@ -262,6 +262,7 @@ def _copy_installed_engine_repo(dest: Path, *, committed: bool = False) -> Path:
         symlinks=True,
         dirs_exist_ok=True,
         ignore=_GIT_TRANSIENT_IGNORE,
+        copy_function=shutil.copy,
     )
     return dest_path
 
@@ -308,6 +309,7 @@ def _copy_installed_nongit_engine_repo(dest: Path) -> Path:
         symlinks=True,
         dirs_exist_ok=True,
         ignore=_GIT_TRANSIENT_IGNORE,
+        copy_function=shutil.copy,
     )
     return dest_path
 
@@ -350,6 +352,7 @@ def _copy_installed_gitignore_repo(dest: Path, initial: str | None) -> Path:
         symlinks=True,
         dirs_exist_ok=True,
         ignore=_GIT_TRANSIENT_IGNORE,
+        copy_function=shutil.copy,
     )
     return dest_path
 
@@ -412,6 +415,7 @@ def _copy_legacy_leftover_repo(dest: Path, *, with_readme: bool) -> Path:
         symlinks=True,
         dirs_exist_ok=True,
         ignore=_GIT_TRANSIENT_IGNORE,
+        copy_function=shutil.copy,
     )
     return dest_path
 
@@ -972,6 +976,169 @@ class VersionResolutionTests(unittest.TestCase):
         """Kept separate: argparse introspection, not a version claim; shares no shape with the above."""
         self.assertTrue(INS.parse_args(["--no-color"]).no_color)
         self.assertFalse(INS.parse_args([]).no_color)
+
+    def test_engine_run_caches_version_per_invocation_and_refreshes_across_calls(self):
+        """engine.run resolves version once across install+summary, multi-repo, and --diff,
+        while consecutive calls outside the scope observe updated git and VERSION state."""
+        from agent_workflows import versioning as VER
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            src_sys = base / "src" / ".aw" / "system"
+            src_wf = src_sys / "workflows"
+            src_wf.mkdir(parents=True)
+            (src_wf / "index.md").write_text(
+                "<!-- WORKFLOWS-VERSION: 0.0.1 -->\n"
+                "Version: `0.0.1`\n"
+                f"{INS.MANIFEST_BEGIN}\n"
+                "| command | body | description |\n"
+                "| --- | --- | --- |\n"
+                "| demo | .aw/system/workflows/demo.md | Demo workflow |\n"
+                f"{INS.MANIFEST_END}\n",
+                encoding="utf-8",
+            )
+            (src_wf / "demo.md").write_text("# Demo\n", encoding="utf-8")
+            (src_sys / "VERSION").write_text("3.0.1\n", encoding="utf-8")
+
+            repo_a = init_repo(base / "repo-a")
+            repo_b = init_repo(base / "repo-b")
+
+            describes = [
+                "v2.1.0-0-g1111111",
+                "v2.2.0-0-g2222222",
+                "v2.3.0-0-g3333333",
+            ]
+            calls: list[Path] = []
+
+            def fake_git_describe(repo_root: Path) -> str:
+                idx = min(len(calls), len(describes) - 1)
+                calls.append(repo_root)
+                return describes[idx]
+
+            with mock.patch.object(VER, "_git_describe", side_effect=fake_git_describe):
+                # 1. Multi-repo install + print_summary shares one resolve_version call.
+                out1 = io.StringIO()
+                args1 = INS.parse_args(
+                    [
+                        "--source",
+                        str(src_sys),
+                        "--repo",
+                        str(repo_a),
+                        str(repo_b),
+                        "--yes",
+                        "--no-color",
+                        "--no-backup",
+                    ]
+                )
+                with redirect_stdout(out1):
+                    rc1 = INS.run(args1)
+                self.assertEqual(rc1, 0)
+                self.assertEqual(
+                    len(calls),
+                    1,
+                    f"expected 1 _git_describe call across multi-repo install+summary, got {len(calls)}",
+                )
+                self.assertEqual(out1.getvalue().count("Version: 2.1.0"), 2)
+                self.assertEqual(
+                    (repo_a / ".aw/system/VERSION").read_text(encoding="utf-8").strip(),
+                    "2.1.0",
+                )
+                self.assertEqual(
+                    (repo_b / ".aw/system/VERSION").read_text(encoding="utf-8").strip(),
+                    "2.1.0",
+                )
+
+                # 2. A consecutive engine.run outside the prior scope observes updated git state.
+                out2 = io.StringIO()
+                args2 = INS.parse_args(
+                    [
+                        "--source",
+                        str(src_sys),
+                        "--repo",
+                        str(repo_a),
+                        "--yes",
+                        "--no-color",
+                        "--no-backup",
+                    ]
+                )
+                with redirect_stdout(out2):
+                    rc2 = INS.run(args2)
+                self.assertEqual(rc2, 0)
+                self.assertEqual(
+                    len(calls),
+                    2,
+                    f"expected 2nd _git_describe call on consecutive run, got {len(calls)}",
+                )
+                self.assertIn("Version: 2.2.0", out2.getvalue())
+                self.assertEqual(
+                    (repo_a / ".aw/system/VERSION").read_text(encoding="utf-8").strip(),
+                    "2.2.0",
+                )
+
+                # 3. --diff mode also resolves once across index.md and VERSION preview rendering.
+                out3 = io.StringIO()
+                args3 = INS.parse_args(
+                    [
+                        "--source",
+                        str(src_sys),
+                        "--repo",
+                        str(repo_a),
+                        str(repo_b),
+                        "--diff",
+                        "--no-color",
+                    ]
+                )
+                with redirect_stdout(out3):
+                    rc3 = INS.run(args3)
+                self.assertEqual(rc3, 0)
+                self.assertEqual(
+                    len(calls),
+                    3,
+                    f"expected 1 _git_describe call across multi-repo --diff, got {len(calls) - 2}",
+                )
+                self.assertIn("+2.3.0", out3.getvalue())
+
+            # 4. Non-git source fallback also observes updated VERSION file across consecutive runs.
+            plain_target = base / "plain-target"
+            plain_target.mkdir()
+
+            with mock.patch.object(VER, "_git_describe", return_value=None) as m_none:
+                diff_a = io.StringIO()
+                with redirect_stdout(diff_a):
+                    rc_a = INS.run(
+                        INS.parse_args(
+                            [
+                                "--source",
+                                str(src_sys),
+                                "--repo",
+                                str(plain_target),
+                                "--diff",
+                                "--no-color",
+                            ]
+                        )
+                    )
+                self.assertEqual(rc_a, 0)
+                self.assertEqual(m_none.call_count, 1)
+                self.assertIn("+3.0.1", diff_a.getvalue())
+
+                (src_sys / "VERSION").write_text("3.0.2\n", encoding="utf-8")
+                diff_b = io.StringIO()
+                with redirect_stdout(diff_b):
+                    rc_b = INS.run(
+                        INS.parse_args(
+                            [
+                                "--source",
+                                str(src_sys),
+                                "--repo",
+                                str(plain_target),
+                                "--diff",
+                                "--no-color",
+                            ]
+                        )
+                    )
+                self.assertEqual(rc_b, 0)
+                self.assertEqual(m_none.call_count, 2)
+                self.assertIn("+3.0.2", diff_b.getvalue())
 
 
 class InstallerEndToEndTests(unittest.TestCase):
@@ -1595,88 +1762,100 @@ class InstallPreservationTests(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_every_existing_file_state_is_handled_without_clobbering(self):
+        from agent_workflows import versioning as VER
+
         wrong = []
         exception_row_broken = 0
-        template_repo = _copy_installed_engine_repo(
-            self.base / "preserve-template", committed=False
-        )
+        template_repo = _get_installed_engine_template(committed=False)
         digest_before = directory_content_digest(template_repo)
 
-        for index, (case, seed, flags, rel, expected, changes, why) in enumerate(
-            self.CASES
-        ):
-            repo = self.base / f"preserve-{index}"
-            shutil.copytree(template_repo, repo, symlinks=True)
-            problems = []
-            for path_rel, content in seed.items():
-                path = repo / path_rel
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(content, encoding="utf-8")
-            before = (
-                (repo / rel).read_text(encoding="utf-8")
-                if (repo / rel).is_file()
-                else None
-            )
-
-            proc = run_installer_inproc(repo, *flags)
-            if proc.returncode != 0:
-                problems.append(
-                    f"the installer EXITED {proc.returncode}, not 0. A run that protects a file by "
-                    f"failing is not protection; a user's CI sees the failure:\n{proc.stderr}"
+        with VER.cache_scope():
+            for index, (case, seed, flags, rel, expected, changes, why) in enumerate(
+                self.CASES
+            ):
+                repo = self.base / f"preserve-{index}"
+                shutil.copytree(
+                    template_repo,
+                    repo,
+                    symlinks=True,
+                    ignore=_GIT_TRANSIENT_IGNORE,
+                    copy_function=shutil.copy,
                 )
-            after = (
-                (repo / rel).read_text(encoding="utf-8")
-                if (repo / rel).is_file()
-                else None
-            )
+                problems = []
+                for path_rel, content in seed.items():
+                    path = repo / path_rel
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(content, encoding="utf-8")
+                before = (
+                    (repo / rel).read_text(encoding="utf-8")
+                    if (repo / rel).is_file()
+                    else None
+                )
 
-            if expected is None and not changes:
-                if after is not None:
+                proc = run_installer_inproc(repo, *flags)
+                if proc.returncode != 0:
                     problems.append(
-                        f"{rel} MUST NOT EXIST but holds {after[:120]!r}; the installer created a "
-                        "file the user never asked for"
+                        f"the installer EXITED {proc.returncode}, not 0. A run that protects a file by "
+                        f"failing is not protection; a user's CI sees the failure:\n{proc.stderr}"
                     )
-            elif expected is not None:
-                if after != expected:
+                after = (
+                    (repo / rel).read_text(encoding="utf-8")
+                    if (repo / rel).is_file()
+                    else None
+                )
+
+                if expected is None and not changes:
+                    if after is not None:
+                        problems.append(
+                            f"{rel} MUST NOT EXIST but holds {after[:120]!r}; the installer created a "
+                            "file the user never asked for"
+                        )
+                elif expected is not None:
+                    if after != expected:
+                        problems.append(
+                            f"{rel} holds {after!r}, expected {expected!r}"
+                            + (
+                                " - THE USER'S OWN CONTENT WAS CLOBBERED"
+                                if before == expected
+                                else ""
+                            )
+                        )
+                if changes and after == before:
                     problems.append(
-                        f"{rel} holds {after!r}, expected {expected!r}"
+                        f"{rel} was NOT changed, and this row requires it to be. Content is still "
+                        f"{after!r}"
                         + (
-                            " - THE USER'S OWN CONTENT WAS CLOBBERED"
-                            if before == expected
+                            " - `--yes` means the user ASKED to be overwritten, so preserving here is a "
+                            "bug, not caution"
+                            if "--yes" in flags
                             else ""
                         )
                     )
-            if changes and after == before:
-                problems.append(
-                    f"{rel} was NOT changed, and this row requires it to be. Content is still "
-                    f"{after!r}"
-                    + (
-                        " - `--yes` means the user ASKED to be overwritten, so preserving here is a "
-                        "bug, not caution"
-                        if "--yes" in flags
-                        else ""
-                    )
-                )
-            elif not changes and expected is not None and after != before:
-                problems.append(
-                    f"{rel} changed from {before!r} to {after!r} when this row requires it "
-                    "untouched"
-                )
-            # The user's own prose must survive on the rows where the file is legitimately rewritten.
-            if changes and before and rel.endswith(".md") and "User" in (before or ""):
-                if "User CLAUDE content" not in (after or ""):
+                elif not changes and expected is not None and after != before:
                     problems.append(
-                        "the user's own prose did not survive the block insertion; the managed block "
-                        "must be ADDED to their file, never replace it"
+                        f"{rel} changed from {before!r} to {after!r} when this row requires it "
+                        "untouched"
                     )
-            if problems:
-                if "--yes" in flags:
-                    exception_row_broken += 1
-                wrong.append(
-                    f"  {case} (flags {flags or '(none)'}):\n"
-                    + "".join(f"    - {p}\n" for p in problems)
-                    + f"    this row exists because: {why}"
-                )
+                # The user's own prose must survive on the rows where the file is legitimately rewritten.
+                if (
+                    changes
+                    and before
+                    and rel.endswith(".md")
+                    and "User" in (before or "")
+                ):
+                    if "User CLAUDE content" not in (after or ""):
+                        problems.append(
+                            "the user's own prose did not survive the block insertion; the managed block "
+                            "must be ADDED to their file, never replace it"
+                        )
+                if problems:
+                    if "--yes" in flags:
+                        exception_row_broken += 1
+                    wrong.append(
+                        f"  {case} (flags {flags or '(none)'}):\n"
+                        + "".join(f"    - {p}\n" for p in problems)
+                        + f"    this row exists because: {why}"
+                    )
         vacuity = ""
         if exception_row_broken:
             vacuity = (
@@ -1839,67 +2018,75 @@ class OverwritePromptTests(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_every_prompt_answer_has_the_right_effect_and_exit_code(self):
+        from agent_workflows import versioning as VER
+
         wrong = []
         consent_row_broken = 0
-        template_target = _copy_installed_nongit_engine_repo(
-            self.base / "prompt-template"
-        )
-        for index, (case, side_effect, code, survives, needles, why) in enumerate(
-            self.ANSWERS
-        ):
-            target = self.base / f"prompt-{index}"
-            shutil.copytree(template_target, target, symlinks=True)
-            shim = target / ".opencode/commands/aw-assess.md"
-            shim.write_text(self.CUSTOM, encoding="utf-8")
-
-            buf = io.StringIO()
-            problems = []
-            # The overwrite prompt only runs when the installer thinks it is in an interactive
-            # session (engine.is_interactive_session). Under a test harness sys.stdin is not a TTY,
-            # so interactivity must be forced on; otherwise the prompt is skipped, input() is never
-            # called, and the mocked interrupt/choice is never exercised.
-            with mock.patch(
-                "agent_workflows.engine.is_interactive_session", return_value=True
+        template_target = _get_installed_nongit_engine_template()
+        digest_before = directory_content_digest(template_target)
+        with VER.cache_scope():
+            for index, (case, side_effect, code, survives, needles, why) in enumerate(
+                self.ANSWERS
             ):
-                with mock.patch("builtins.input") as mock_input:
-                    mock_input.side_effect = side_effect
-                    with redirect_stdout(buf):
-                        got = INS.main(["--repo", str(target)])
-            output = buf.getvalue()
+                target = self.base / f"prompt-{index}"
+                shutil.copytree(
+                    template_target,
+                    target,
+                    symlinks=True,
+                    ignore=_GIT_TRANSIENT_IGNORE,
+                    copy_function=shutil.copy,
+                )
+                shim = target / ".opencode/commands/aw-assess.md"
+                shim.write_text(self.CUSTOM, encoding="utf-8")
 
-            if got != code:
-                problems.append(
-                    f"main returned {got!r}, expected {code!r}"
-                    + (
-                        " - an interrupt that returns 0 means the run CONTINUED past the user's "
-                        "Ctrl-C and will overwrite the next file it is asked about"
-                        if code == 130
-                        else ""
-                    )
-                )
-            content = shim.read_text(encoding="utf-8")
-            preserved = "Customized lines here" in content
-            if preserved != survives:
-                problems.append(
-                    "the customized content was DESTROYED, and this row requires it preserved"
-                    if survives
-                    else "the customized content SURVIVED, and this row requires it replaced "
-                    "(the user answered `y`, which is explicit consent)"
-                )
-            for needle in needles:
-                if needle not in output:
+                buf = io.StringIO()
+                problems = []
+                # The overwrite prompt only runs when the installer thinks it is in an interactive
+                # session (engine.is_interactive_session). Under a test harness sys.stdin is not a TTY,
+                # so interactivity must be forced on; otherwise the prompt is skipped, input() is never
+                # called, and the mocked interrupt/choice is never exercised.
+                with mock.patch(
+                    "agent_workflows.engine.is_interactive_session", return_value=True
+                ):
+                    with mock.patch("builtins.input") as mock_input:
+                        mock_input.side_effect = side_effect
+                        with redirect_stdout(buf):
+                            got = INS.main(["--repo", str(target)])
+                output = buf.getvalue()
+
+                if got != code:
                     problems.append(
-                        f"stdout does not contain {needle!r}, so the user got no feedback for this "
-                        f"answer. Output was:\n{output[-400:]}"
+                        f"main returned {got!r}, expected {code!r}"
+                        + (
+                            " - an interrupt that returns 0 means the run CONTINUED past the user's "
+                            "Ctrl-C and will overwrite the next file it is asked about"
+                            if code == 130
+                            else ""
+                        )
                     )
-            if problems:
-                if not survives:
-                    consent_row_broken += 1
-                wrong.append(
-                    f"  {case}:\n"
-                    + "".join(f"    - {p}\n" for p in problems)
-                    + f"    this row exists because: {why}"
-                )
+                content = shim.read_text(encoding="utf-8")
+                preserved = "Customized lines here" in content
+                if preserved != survives:
+                    problems.append(
+                        "the customized content was DESTROYED, and this row requires it preserved"
+                        if survives
+                        else "the customized content SURVIVED, and this row requires it replaced "
+                        "(the user answered `y`, which is explicit consent)"
+                    )
+                for needle in needles:
+                    if needle not in output:
+                        problems.append(
+                            f"stdout does not contain {needle!r}, so the user got no feedback for this "
+                            f"answer. Output was:\n{output[-400:]}"
+                        )
+                if problems:
+                    if not survives:
+                        consent_row_broken += 1
+                    wrong.append(
+                        f"  {case}:\n"
+                        + "".join(f"    - {p}\n" for p in problems)
+                        + f"    this row exists because: {why}"
+                    )
         vacuity = ""
         if consent_row_broken:
             vacuity = (
@@ -1918,6 +2105,10 @@ class OverwritePromptTests(unittest.TestCase):
             "are deliberately different contracts. FIX: this prompt is the last thing between a "
             f"user's edit and its destruction, so a row whose content expectation fails is data "
             f"loss, not a UX regression.\n" + "\n".join(wrong),
+        )
+        digest_after = directory_content_digest(template_target)
+        self.assertEqual(
+            digest_before, digest_after, "Template repo was mutated during test runs"
         )
 
 
@@ -2874,16 +3065,27 @@ class UntrackedGitignoreInstallTests(unittest.TestCase):
             why,
         ) in enumerate(self.STATES):
             if initial not in installed_templates:
-                t_repo = _copy_installed_gitignore_repo(
-                    self.base / f"gi-template-{index}", initial
+                t_repo = (
+                    _get_installed_engine_template(committed=False)
+                    if initial is None
+                    else _get_installed_gitignore_template(initial)
                 )
                 installed_templates[initial] = (
                     t_repo,
                     directory_content_digest(t_repo),
                 )
             t_repo, _ = installed_templates[initial]
-            repo = self.base / f"gi-{index}"
-            shutil.copytree(t_repo, repo, symlinks=True)
+            if operation == "install":
+                repo = t_repo
+            else:
+                repo = self.base / f"gi-{index}"
+                shutil.copytree(
+                    t_repo,
+                    repo,
+                    symlinks=True,
+                    ignore=_GIT_TRANSIENT_IGNORE,
+                    copy_function=shutil.copy,
+                )
             gi = repo / ".gitignore"
             problems = []
 
@@ -3202,14 +3404,18 @@ class UninstallApplyTests(unittest.TestCase):
         )
         wrong = []
         exception_broken = 0
-        template_repo = _copy_installed_engine_repo(
-            self.base / "drift-template", committed=False
-        )
+        template_repo = _get_installed_engine_template(committed=False)
         digest_before = directory_content_digest(template_repo)
 
         for index, (case, kwargs, shims, why) in enumerate(cases):
             repo = self.base / f"drift-{index}"
-            shutil.copytree(template_repo, repo, symlinks=True)
+            shutil.copytree(
+                template_repo,
+                repo,
+                symlinks=True,
+                ignore=_GIT_TRANSIENT_IGNORE,
+                copy_function=shutil.copy,
+            )
             for rel, (content, _survives) in shims.items():
                 (repo / rel).write_text(content, encoding="utf-8")
             INS.uninstall_repo(repo, use_git=True, **kwargs)
@@ -4691,41 +4897,46 @@ class TargetLayoutResolutionTests(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_every_repo_shape_resolves_and_installs_to_the_right_layout(self):
+        from agent_workflows import versioning as VER
+
         wrong = []
-        for index, (case, dirs, layout, present, absent, why) in enumerate(
-            self.LAYOUTS
-        ):
-            repo = init_repo(self.base / f"layout-{index}")
-            for rel in dirs:
-                (repo / rel).mkdir(parents=True)
-            problems = []
-            resolved = INS.resolve_target_layout(repo)
-            if resolved != layout:
-                problems.append(
-                    f"resolve_target_layout returned {resolved!r}, expected {layout!r}"
-                )
-            result = INS.install_into_repo(repo, self.source, yes=True, no_color=True)
-            if result["target_layout"] != layout:
-                problems.append(
-                    f"install reported target_layout {result['target_layout']!r}, expected "
-                    f"{layout!r}; the resolver and the install disagree, so the summary lies about "
-                    "where the framework went"
-                )
-            for rel in present:
-                if not (repo / rel).exists():
-                    problems.append(f"{rel} is missing after the install")
-            for rel in absent:
-                if (repo / rel).exists():
+        with VER.cache_scope():
+            for index, (case, dirs, layout, present, absent, why) in enumerate(
+                self.LAYOUTS
+            ):
+                repo = init_repo(self.base / f"layout-{index}")
+                for rel in dirs:
+                    (repo / rel).mkdir(parents=True)
+                problems = []
+                resolved = INS.resolve_target_layout(repo)
+                if resolved != layout:
                     problems.append(
-                        f"{rel} WAS CREATED and must not be; this is a dual write, which leaves the "
-                        "repo with two framework trees and no way to tell which one is live"
+                        f"resolve_target_layout returned {resolved!r}, expected {layout!r}"
                     )
-            if problems:
-                wrong.append(
-                    f"  {case} (pre-existing {dirs or '(nothing)'}):\n"
-                    + "".join(f"    - {p}\n" for p in problems)
-                    + f"    this row exists because: {why}"
+                result = INS.install_into_repo(
+                    repo, self.source, yes=True, no_color=True
                 )
+                if result["target_layout"] != layout:
+                    problems.append(
+                        f"install reported target_layout {result['target_layout']!r}, expected "
+                        f"{layout!r}; the resolver and the install disagree, so the summary lies about "
+                        "where the framework went"
+                    )
+                for rel in present:
+                    if not (repo / rel).exists():
+                        problems.append(f"{rel} is missing after the install")
+                for rel in absent:
+                    if (repo / rel).exists():
+                        problems.append(
+                            f"{rel} WAS CREATED and must not be; this is a dual write, which leaves the "
+                            "repo with two framework trees and no way to tell which one is live"
+                        )
+                if problems:
+                    wrong.append(
+                        f"  {case} (pre-existing {dirs or '(nothing)'}):\n"
+                        + "".join(f"    - {p}\n" for p in problems)
+                        + f"    this row exists because: {why}"
+                    )
         self.assertEqual(
             wrong,
             [],
@@ -8081,6 +8292,66 @@ class SystemMemberDestinationFastPathTests(unittest.TestCase):
             (home_sys_3 / "workflows" / "preserved.md").read_text(encoding="utf-8"),
             text_pres,
         )
+
+
+class DirectoryContentDigestParityTests(unittest.TestCase):
+    """Verify tests/repo_template.py::directory_content_digest matches sorted(rglob('*')) byte-for-byte."""
+
+    @staticmethod
+    def _reference_rglob_digest(root: Path) -> str:
+        import hashlib
+
+        hasher = hashlib.sha256()
+        root_path = Path(root).resolve()
+        for p in sorted(root_path.rglob("*")):
+            if p.is_file() and not p.is_symlink():
+                hasher.update(p.relative_to(root_path).as_posix().encode("utf-8"))
+                try:
+                    hasher.update(p.read_bytes())
+                except OSError:
+                    pass
+        return hasher.hexdigest()
+
+    def test_directory_content_digest_matches_rglob_across_shared_prefix_edits_and_symlinks(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "tree"
+            (root / "a").mkdir(parents=True)
+            (root / "a-b").mkdir(parents=True)
+            (root / "nested" / "deep").mkdir(parents=True)
+            (root / "a.md").write_text("root file a.md\n", encoding="utf-8")
+            (root / "a" / "b.md").write_text("dir a file b.md\n", encoding="utf-8")
+            (root / "a" / "z.md").write_text("dir a file z.md\n", encoding="utf-8")
+            (root / "a-b" / "c.md").write_text("dir a-b file c.md\n", encoding="utf-8")
+            (root / "nested" / "deep" / "leaf.bin").write_bytes(b"\x00\x01\x02leaf")
+
+            # Add symlinks (file symlink, broken symlink, and directory symlink) that must be ignored.
+            outside = Path(tmp) / "outside"
+            outside.mkdir()
+            (outside / "secret.txt").write_text("outside\n", encoding="utf-8")
+            os.symlink(root / "a.md", root / "link-to-a.md")
+            os.symlink(root / "does-not-exist", root / "broken-link")
+            os.symlink(outside, root / "linked-dir")
+
+            d_initial = directory_content_digest(root)
+            self.assertEqual(d_initial, self._reference_rglob_digest(root))
+
+            # Adding a file changes the digest and still matches the rglob reference.
+            (root / "a" / "added.md").write_text("new file\n", encoding="utf-8")
+            d_added = directory_content_digest(root)
+            self.assertNotEqual(d_added, d_initial)
+            self.assertEqual(d_added, self._reference_rglob_digest(root))
+
+            # Editing file content changes the digest and still matches the rglob reference.
+            (root / "a-b" / "c.md").write_text("edited content\n", encoding="utf-8")
+            d_edited = directory_content_digest(root)
+            self.assertNotEqual(d_edited, d_added)
+            self.assertEqual(d_edited, self._reference_rglob_digest(root))
+
+            # Mutating the symlink target outside the tree does not affect the digest.
+            (outside / "secret.txt").write_text("changed outside\n", encoding="utf-8")
+            self.assertEqual(directory_content_digest(root), d_edited)
 
 
 if __name__ == "__main__":

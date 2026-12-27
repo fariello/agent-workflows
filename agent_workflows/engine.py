@@ -10241,6 +10241,13 @@ def run(args: argparse.Namespace) -> int:
                 returncode = res
         return returncode
 
+    if _VERSIONING is not None:
+        with _VERSIONING.cache_scope():
+            return _run_repo_roots(args, repo_roots)
+    return _run_repo_roots(args, repo_roots)
+
+
+def _run_repo_roots(args: argparse.Namespace, repo_roots: Sequence[Path]) -> int:
     returncode = 0
     import copy
 
