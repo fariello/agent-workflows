@@ -13,6 +13,7 @@ Validates spec 76hik-sih74 5.3b and 4.1:
 
 from __future__ import annotations
 
+import compileall
 import copy
 import json
 import os
@@ -24,6 +25,7 @@ import unittest
 from pathlib import Path
 from typing import Any
 
+import filelock
 import pytest
 
 from agent_workflows import artifact_meta
@@ -246,6 +248,7 @@ if outcome_rel:
         "schema_version": 1,
         "id6": id6,
         "disposition": "executed",
+        "defect_report": {"state": "none-found", "findings": []},
         "pushed": False,
     }), encoding="utf-8")
 
@@ -282,6 +285,7 @@ else:
 
 
 _RUNFRESH_BASE_TEMPLATE: Path | None = None
+_RUNFRESH_SESSION_CACHE_DIR: Path | None = None
 _PREPARE_ONLY_OPTIONS_CACHE: dict[str, dict[str, Any]] = {}
 
 
@@ -291,19 +295,32 @@ def _reset_runfresh_caches() -> None:
     _PREPARE_ONLY_OPTIONS_CACHE.clear()
 
 
-def _get_runfresh_base_template() -> Path:
-    """Build one per-worker git repo containing ``agent_workflows/`` committed at HEAD.
+@pytest.fixture(scope="module", autouse=True)
+def _bind_runfresh_session_cache(tmp_path_factory: pytest.TempPathFactory) -> None:
+    """Share the read-only precompiled base template across xdist workers in one run."""
+    global _RUNFRESH_SESSION_CACHE_DIR
+    root = (
+        tmp_path_factory.getbasetemp().parent
+        if os.environ.get("PYTEST_XDIST_WORKER")
+        else tmp_path_factory.getbasetemp()
+    )
+    _RUNFRESH_SESSION_CACHE_DIR = root / "aw_runfresh_base_template"
 
-    Copying this template avoids re-copying and re-hashing ~237 Python files into git
-    for every test method while keeping every fixture a 100% isolated real git repo.
-    """
-    global _RUNFRESH_BASE_TEMPLATE
-    if _RUNFRESH_BASE_TEMPLATE is not None and _RUNFRESH_BASE_TEMPLATE.is_dir():
-        return _RUNFRESH_BASE_TEMPLATE
 
-    tmp_root = Path(tempfile.mkdtemp(prefix="aw_runfresh_tpl_"))
-    register_process_tempdir(tmp_root, reset=_reset_runfresh_caches)
-    tpl = clone_template_git_repo(tmp_root / "repo", with_commit=False, branch="main")
+def _ignore_non_matching_pyc(directory: str, entries: list[str]) -> set[str]:
+    """Preserve only complete .pyc files matching this interpreter's cache tag."""
+    if os.path.basename(directory) == "__pycache__":
+        tag = sys.implementation.cache_tag
+        if not tag:
+            return set(entries)
+        suffix = f".{tag}.pyc"
+        return {name for name in entries if not name.endswith(suffix)}
+    return {name for name in entries if name.endswith(".pyc")}
+
+
+def _build_runfresh_base_template(target: Path) -> Path:
+    """Populate and precompile one base toolkit git repository at ``target``."""
+    tpl = clone_template_git_repo(target, with_commit=False, branch="main")
     (tpl / ".gitignore").write_text(
         ".aw/records/runs/\n.aw/state/\n.aw/worktrees/\n__pycache__/\n*.pyc\n",
         encoding="utf-8",
@@ -311,7 +328,7 @@ def _get_runfresh_base_template() -> Path:
     shutil.copytree(
         REPO_ROOT / "agent_workflows",
         tpl / "agent_workflows",
-        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+        ignore=_ignore_non_matching_pyc,
     )
     c_env = clean_git_env()
     subprocess.run(["git", "add", "-A"], cwd=tpl, env=c_env, check=True)
@@ -321,6 +338,52 @@ def _get_runfresh_base_template() -> Path:
         env=c_env,
         check=True,
     )
+    workers = min(4, os.cpu_count() or 1)
+    try:
+        compileall.compile_dir(str(tpl / "agent_workflows"), quiet=1, workers=workers)
+    except PermissionError:
+        compileall.compile_dir(str(tpl / "agent_workflows"), quiet=1)
+    return tpl
+
+
+def _get_runfresh_base_template() -> Path:
+    """Build one read-only git repo containing precompiled ``agent_workflows/`` at HEAD.
+
+    Reuses one locked template per pytest session across xdist workers (falling back to
+    a per-process tempdir outside pytest), avoiding repeated copying, git hashing, and
+    bytecode compilation while keeping every fixture a 100% isolated real git repo.
+    """
+    global _RUNFRESH_BASE_TEMPLATE
+    if _RUNFRESH_BASE_TEMPLATE is not None and _RUNFRESH_BASE_TEMPLATE.is_dir():
+        return _RUNFRESH_BASE_TEMPLATE
+
+    if _RUNFRESH_SESSION_CACHE_DIR is not None:
+        cache_dir = _RUNFRESH_SESSION_CACHE_DIR
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        tpl = cache_dir / "repo"
+        ready = cache_dir / ".ready"
+        if ready.is_file() and tpl.is_dir():
+            _RUNFRESH_BASE_TEMPLATE = tpl
+            return tpl
+        with filelock.FileLock(str(cache_dir / ".build.lock")):
+            if ready.is_file() and tpl.is_dir():
+                _RUNFRESH_BASE_TEMPLATE = tpl
+                return tpl
+            staging = Path(tempfile.mkdtemp(dir=cache_dir, prefix="staging_"))
+            try:
+                built = _build_runfresh_base_template(staging / "repo")
+                if tpl.exists():
+                    shutil.rmtree(tpl)
+                os.replace(built, tpl)
+                ready.write_text("ok\n", encoding="utf-8")
+            finally:
+                shutil.rmtree(staging, ignore_errors=True)
+        _RUNFRESH_BASE_TEMPLATE = tpl
+        return tpl
+
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw_runfresh_tpl_"))
+    register_process_tempdir(tmp_root, reset=_reset_runfresh_caches)
+    tpl = _build_runfresh_base_template(tmp_root / "repo")
     _RUNFRESH_BASE_TEMPLATE = tpl
     return tpl
 
