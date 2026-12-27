@@ -50678,6 +50678,7 @@ def enforce_requested_action(
     *,
     labels: HostLabels,
     stale_ids: Iterable[str] = (),
+    artifact_types: Mapping[str, str] | None = None,
 ) -> None:
     """FAIL CLOSED when `--action <a>` is illegal for any selected item. Raises `DriverError`.
 
@@ -50773,11 +50774,25 @@ def enforce_requested_action(
         stale_illegal_ids = [
             id6 for id6, _st, _der in illegal if id6.strip().lower() in stale_set
         ]
-        past_review_ids = [
+        types_map = artifact_types or {}
+        illegal_types = {
+            str(types_map.get(id6) or "ipd").strip().lower()
+            for id6, _st, _der in illegal
+        }
+        has_non_ipd = any(t != "ipd" for t in illegal_types)
+        has_spec = "spec" in illegal_types
+        past_review_ipd_ids = [
             id6
             for id6, st, der in illegal
-            if st in ("reviewed", "approved", "auto-approved")
+            if str(types_map.get(id6) or "ipd").strip().lower() == "ipd"
+            and st in ("reviewed", "approved", "auto-approved")
             and der in ("execute", "orchestrate")
+        ]
+        past_review_spec_ids = [
+            id6
+            for id6, st, _der in illegal
+            if str(types_map.get(id6) or "ipd").strip().lower() == "spec"
+            and st in ("reviewed", "approved", "implementing")
         ]
         remediation_parts: list[str] = []
         if stale_illegal_ids:
@@ -50785,12 +50800,34 @@ def enforce_requested_action(
                 "To re-review [stale-review] plan(s) explicitly, run: "
                 f"{labels.review_command} {' '.join(stale_illegal_ids)} --yes."
             )
-        if past_review_ids:
+        if past_review_ipd_ids:
             remediation_parts.append(
                 "To demote a plan to to-review before re-reviewing, run: "
-                f'aw ipd set to-review {past_review_ids[0]} -m "<reason>".'
+                f'aw ipd set to-review {past_review_ipd_ids[0]} -m "<reason>".'
+            )
+        if past_review_spec_ids:
+            remediation_parts.append(
+                "To demote a spec to to-review before reviewing again, run: "
+                f'aw specs set to-review {past_review_spec_ids[0]} -m "<reason>".'
             )
         remediation = (" " + " ".join(remediation_parts)) if remediation_parts else ""
+        if has_non_ipd:
+            sweep_hint = (
+                f"{labels.review_command} --type spec"
+                if has_spec and "ipd" not in illegal_types
+                else f"{labels.review_command} --type ipd --type spec"
+                if has_spec
+                else labels.review_command
+            )
+            raise DriverError(
+                f"--action review is illegal for {len(illegal)} selected item(s): {detail}. "
+                "Review is legal for a to-review or complete draft plan or spec, and for a "
+                "reviewed spec when explicitly named with --action review. "
+                "A reviewed spec otherwise awaits human approval, an approved spec runs 'plan', "
+                "and an approved or reviewed plan executes (or orchestrates) unless re-reviewed "
+                f"explicitly.{remediation} No run was started and no session launched. "
+                f"To sweep only what actually awaits review, run: {sweep_hint}"
+            )
         raise DriverError(
             f"--action review is illegal for {len(illegal)} selected item(s): {detail}. "
             "Review is the next legal action only for a to-review or draft plan; an approved or "
@@ -52646,6 +52683,7 @@ def _initialize_run_core_once(
                     non_draft_preflight_items,
                     labels=action_labels,
                     stale_ids=status_stale_ids,
+                    artifact_types={e.id6: e.artifact_type for e in pre_draft_entries},
                 )
             queue_ids, draft_verdict = enforce_draft_admission_gate(
                 manifest,
@@ -52773,6 +52811,7 @@ def _initialize_run_core_once(
             enforce_dependency_preflight_fn(repo, selected_plan_paths)
 
         rereview_ids: set[str] = set()
+        spec_rereview_ids: set[str] = set()
         if requested_action is not None:
             # artdispatch 45fob-suf16 E-06: Preflight reads each id's status and action from its own typed map,
             # so legality agrees with dispatch and `--action review` on a spec or backlog item checks its real
@@ -52782,11 +52821,20 @@ def _initialize_run_core_once(
             preflight_entries = _build_action_preflight_entries(
                 manifest, repo, queue_ids, requested_action=normalized_action
             )
+            preflight_types = {e.id6: e.artifact_type for e in preflight_entries}
             preflight_items: list[tuple[str, str, str]] = [
                 (e.id6, e.status, e.action) for e in preflight_entries
             ]
             stale_orchestrator_ids: set[str] = set()
             if normalized_action == "review" and not is_status_selector(args.selectors):
+                # Spec 76hik-sih74 3.3: an explicitly selected `reviewed` spec under
+                # `--action review` is re-reviewed in place (stays `reviewed`, appends a new
+                # review receipt; no approval withdrawal or demotion confirmation needed).
+                spec_rereview_ids = {
+                    e.id6
+                    for e in preflight_entries
+                    if e.artifact_type == "spec" and e.status == "reviewed"
+                }
                 past_review_orchestrator_ids = [
                     e.id6
                     for e in preflight_entries
@@ -52809,10 +52857,9 @@ def _initialize_run_core_once(
 
             if normalized_action == "review" and not is_status_selector(args.selectors):
                 rereview_candidate_ids = {c[0] for c in rereview_candidates}
+                provisional_ids = rereview_candidate_ids | spec_rereview_ids
                 provisional_preflight_items = [
-                    (id6, st, "review")
-                    if id6 in rereview_candidate_ids
-                    else (id6, st, act)
+                    (id6, st, "review") if id6 in provisional_ids else (id6, st, act)
                     for id6, st, act in preflight_items
                 ]
                 enforce_requested_action(
@@ -52820,6 +52867,7 @@ def _initialize_run_core_once(
                     provisional_preflight_items,
                     labels=action_labels,
                     stale_ids=stale_orchestrator_ids,
+                    artifact_types=preflight_types,
                 )
                 if skipped_orchestrators:
                     detail = ", ".join(
@@ -52857,6 +52905,9 @@ def _initialize_run_core_once(
                     if verdict.refused:
                         raise DriverError(verdict.message or verdict.reason)
                     rereview_ids = set(verdict.admitted)
+                if spec_rereview_ids:
+                    rereview_ids = rereview_ids | spec_rereview_ids
+                if rereview_ids:
                     preflight_items = [
                         (id6, st, "review") if id6 in rereview_ids else (id6, st, act)
                         for id6, st, act in preflight_items
@@ -52867,6 +52918,7 @@ def _initialize_run_core_once(
                 preflight_items,
                 labels=action_labels,
                 stale_ids=stale_orchestrator_ids,
+                artifact_types=preflight_types,
             )
 
         # specsweep-01 (`88yeq-jaq70`) E-04: THE FULL TYPED PATH SET, not the plan subset. Until `--type`
@@ -53128,30 +53180,40 @@ def _initialize_run_core_once(
                     if atype == "spec" and status == "implementing"
                     else None
                 )
-                action = _policy.runner_action(atype, status, uncited_trace_ids=uncited)
-                queue.append(
-                    {
-                        "position": position,
-                        "id6": id6,
-                        "setid": setid,
-                        "configured_file": item_info.get("file", ""),
-                        "artifact_type": atype,
-                        "dependencies": [],
-                        "kind": None,
-                        "order": None,
-                        "from_backlog": None,
-                        "initial_status": status,
-                        "action": action,
-                        "status": initial_queue_status(status, action=action),
-                        "review_handler": (
-                            "spec-review"
-                            if (atype == "spec" and action == "review")
-                            else None
-                        ),
-                        "attempts": [],
-                        NEEDS_INPUT_KEY: False,
-                    }
-                )
+                is_spec_rereview = atype == "spec" and id6 in spec_rereview_ids
+                if is_spec_rereview:
+                    action = "review"
+                else:
+                    action = _policy.runner_action(
+                        atype, status, uncited_trace_ids=uncited
+                    )
+                q_entry = {
+                    "position": position,
+                    "id6": id6,
+                    "setid": setid,
+                    "configured_file": item_info.get("file", ""),
+                    "artifact_type": atype,
+                    "dependencies": [],
+                    "kind": None,
+                    "order": None,
+                    "from_backlog": None,
+                    "initial_status": status,
+                    "action": action,
+                    "status": initial_queue_status(status, action=action),
+                    "review_handler": (
+                        "spec-review"
+                        if (atype == "spec" and action == "review")
+                        else None
+                    ),
+                    "attempts": [],
+                    NEEDS_INPUT_KEY: False,
+                }
+                if is_spec_rereview:
+                    q_entry["rereview"] = True
+                    q_entry["rereview_baseline_review_count"] = (
+                        _gate_review_event_count_in_tree(repo, repo, id6)
+                    )
+                queue.append(q_entry)
 
         # orchtyped-03 (`79gac-huz48`) E-01/E-02: THE PRE-QUEUE ORCHESTRATOR SHAPE GATE, sited HERE ahead
         # of run directory creation, sessions, worktrees, and ahead of the semantic coverage probe.
@@ -57736,6 +57798,50 @@ def _promote_reviewed_plan(
     return None
 
 
+def _gate_review_event_count_in_tree(repo: Path, source: Path, id6: str) -> int:
+    """Count recorded gate review events for ``id6`` in ``source`` (companion-lane aware)."""
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import project_context as _proj_ctx
+
+    id6_clean = (id6 or "").strip()
+    if not id6_clean:
+        return 0
+    try:
+        staged_records = Path(source) / ".aw" / "records"
+        if (
+            _is_companion_records_context(_resolve_companion_context(repo))
+            and (staged_records / "meta" / f"{id6_clean}.jsonl").is_file()
+        ):
+            base_ctx = _meta_context_for_repo(source, _meta, _proj_ctx)
+            ctx = type(
+                "_StagedMetaCtx",
+                (),
+                {
+                    "logical_roots": {
+                        **base_ctx.logical_roots,
+                        "records": str(staged_records.resolve()),
+                    },
+                    "physical_classes": getattr(base_ctx, "physical_classes", {}),
+                    "repo_root": getattr(base_ctx, "repo_root", Path(source).resolve()),
+                    "target_repo": getattr(base_ctx, "target_repo", None),
+                },
+            )()
+        else:
+            ctx = _meta_context_for_repo(source, _meta, _proj_ctx)
+        with _meta.ephemeral_if_uninitialized(), _meta.force_in_memory_cache():
+            events = _meta.history(id6_clean, project_context=ctx)
+    except Exception:
+        return 0
+    count = 0
+    for ev in events or ():
+        if str(ev.get("op") or "").strip().lower() != "review":
+            continue
+        rkind = str(ev.get("review_kind") or "gate").strip().lower()
+        if rkind == "gate":
+            count += 1
+    return count
+
+
 def _review_attestation_missing_in_tree(
     repo: Path, source: Path, id6: str, subject_type: str
 ) -> str | None:
@@ -58039,6 +58145,26 @@ def reconcile_disposition(
                 missing_attestation = _review_attestation_missing_in_tree(
                     repo, source, id6, "spec"
                 )
+                baseline_count = item.get("rereview_baseline_review_count")
+                if (
+                    item.get("rereview")
+                    and isinstance(baseline_count, int)
+                    and status == "reviewed"
+                    and missing_attestation is None
+                ):
+                    current_count = _gate_review_event_count_in_tree(repo, source, id6)
+                    if current_count <= baseline_count:
+                        reason = (
+                            f"re-review of {id6} produced no fresh gate review event "
+                            f"(gate review count remained {current_count})"
+                        )
+                        record_refusal(
+                            item,
+                            code="rereview-no-fresh-review",
+                            reason=reason,
+                            remedy=f"re-run review for {id6}",
+                        )
+                        return "fail-gate", None
                 if status == "reviewed" and missing_attestation is None:
                     return "reviewed", None
                 if status != "reviewed":
@@ -62969,7 +63095,9 @@ def execute_item_core(
         save_state(run_dir, state)
     if is_review:
         target_tree = Path(work_dir) if (work_dir and isolate) else repo
-        if item.get("rereview"):
+        # Only IPDs are demoted to `to-review` on re-review; per spec 76hik-sih74 3.3,
+        # re-reviewing a `reviewed` spec keeps its status `reviewed` and appends a new receipt.
+        if item.get("rereview") and queue_entry_type(item) == "ipd":
             try:
                 target_plan_path = (
                     queue_artifact_path(target_tree, item)

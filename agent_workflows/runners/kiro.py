@@ -373,9 +373,14 @@ def enforce_requested_action(
     items: list[tuple[str, str, str]],
     *,
     stale_ids: Iterable[str] = (),
+    artifact_types: Mapping[str, str] | None = None,
 ) -> None:
     runner_shared.enforce_requested_action(
-        requested, items, labels=KIRO_HOST_LABELS, stale_ids=stale_ids
+        requested,
+        items,
+        labels=KIRO_HOST_LABELS,
+        stale_ids=stale_ids,
+        artifact_types=artifact_types,
     )
 
 
