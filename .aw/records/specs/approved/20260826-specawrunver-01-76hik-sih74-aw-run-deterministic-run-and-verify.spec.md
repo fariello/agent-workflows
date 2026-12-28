@@ -712,11 +712,7 @@ The same predicate appears through all enforcement surfaces:
 
 The hook is local and opt-in. It improves immediate feedback but is not portable authority; `aw check`, runner preflight, and CI are authoritative and use the same evaluator.
 
-The user-facing installation command is:
-
-```text
-aw hooks install ipd-dependency-statement-gate
-```
+There is no `aw hooks install` CLI verb (amended 2026-12-28 by maintainer decision on backlog `74wep-wif87`). Wire the hook programmatically with `agent_workflows.engine.create_dependency_gate_hook(repo_root, use_git, install=True)`, which adds the `ipd-dependency-statement-gate` entry invoking `python3 -m agent_workflows ipd-dependency-statement-gate` to `.pre-commit-config.yaml` (idempotent, no-clobber, opt-in).
 
 ### 2.11 Grandfathering and deterministic author pressure
 
