@@ -1,6 +1,6 @@
 ---
 id: 13yeb-tub67
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/13yeb-tub67.jsonl; use `aw show 13yeb-tub67`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Cross-repository AW project federation
