@@ -1,6 +1,6 @@
 ---
 id: 61juv-poc94
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/61juv-poc94.jsonl; use `aw show 61juv-poc94`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set testeff6 Wave 6 thorough-suite speedup for top-10 remaining slow files

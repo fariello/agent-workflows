@@ -1,6 +1,6 @@
 ---
 id: 80zub-qub21
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/80zub-qub21.jsonl; use `aw show 80zub-qub21`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Optimize test_oc_runipd policy/inproc/watchdog fixtures, sync reviews help assertion, and share base template in test_ctrlc_prompt_injection

@@ -1,6 +1,6 @@
 ---
 id: 79gan-fok54
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/79gan-fok54.jsonl; use `aw show 79gan-fok54`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Pre-resolve records_dir and batch git status in engine, and scope REPO_ROOT version cache in test_installer
