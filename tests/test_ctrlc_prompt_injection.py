@@ -329,13 +329,36 @@ def _init_temp_repo(tmp_path: Path, id6: str = "42fok-bap11") -> tuple[Path, Pat
         tpl_repo,
         repo,
         symlinks=True,
+        copy_function=shutil.copy,
         ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
     )
     return repo, repo / rel_plan_path
 
 
+_FAKE_HOST_BIN_DIR: Path | None = None
+_FAKE_HOST_BINS: dict[str, Path] = {}
+
+
+def _reset_fake_host_bins() -> None:
+    global _FAKE_HOST_BIN_DIR
+    _FAKE_HOST_BIN_DIR = None
+    _FAKE_HOST_BINS.clear()
+
+
 def _write_fake_host(tmp_path: Path, name: str) -> Path:
-    return make_fake_executable(tmp_path / f"fake_{name}", _FAKE_HOST_SCRIPT)
+    del tmp_path
+    global _FAKE_HOST_BIN_DIR
+    cached = _FAKE_HOST_BINS.get(name)
+    if cached is not None and cached.is_file():
+        return cached
+    if _FAKE_HOST_BIN_DIR is None or not _FAKE_HOST_BIN_DIR.is_dir():
+        _FAKE_HOST_BIN_DIR = Path(tempfile.mkdtemp(prefix="aw-ctrlc-fake-host-"))
+        register_process_tempdir(_FAKE_HOST_BIN_DIR, reset=_reset_fake_host_bins)
+    fake_bin = make_fake_executable(
+        _FAKE_HOST_BIN_DIR / f"fake_{name}", _FAKE_HOST_SCRIPT
+    )
+    _FAKE_HOST_BINS[name] = fake_bin
+    return fake_bin
 
 
 class _ScriptedStdin:

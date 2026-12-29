@@ -82,6 +82,7 @@ def _clone_base_driver_repo(dest: Path) -> Path:
         _BASE_DRIVER_REPO_TEMPLATE,
         dest,
         symlinks=True,
+        copy_function=shutil.copy,
         dirs_exist_ok=True,
         ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
     )
@@ -202,6 +203,7 @@ class DriverTests(unittest.TestCase):
     def setUp(self) -> None:
         support.declare_execution_role(self)
         _enable_inproc_pinned_and_skip_baseline(self)
+        _skip_opencode_policy_probe(self)
 
     def test_model_claim_does_not_override_lifecycle_location(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -519,7 +521,8 @@ class ReviewPlanRoutingTests(unittest.TestCase):
 
 class SelectorResolutionTests(unittest.TestCase):
     def setUp(self) -> None:
-        _cache_host_capabilities(self)
+        _enable_inproc_pinned_and_skip_baseline(self)
+        _skip_opencode_policy_probe(self)
 
     def test_dynamic_plan_discovery_without_manifest(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -1861,6 +1864,8 @@ class StallWatchdogTests(unittest.TestCase):
                     "start",
                     "stall1",
                     "--no-self-finalize",
+                    "--no-validate",
+                    "--quiet",
                     "--repo",
                     os.fspath(repo),
                     "--stall-timeout",
@@ -1952,6 +1957,8 @@ class StallWatchdogTests(unittest.TestCase):
                     "start",
                     "activ1",
                     "--no-self-finalize",
+                    "--no-validate",
+                    "--quiet",
                     "--repo",
                     os.fspath(repo),
                     # The watchdog window includes child interpreter startup, which is slow
@@ -3217,6 +3224,7 @@ def _init_repo_with_conforming_plan(repo: Path, id6: str = "slf001") -> Path:
         tpl_repo,
         repo,
         symlinks=True,
+        copy_function=shutil.copy,
         dirs_exist_ok=True,
         ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
     )
@@ -3971,6 +3979,7 @@ class WorktreeIsolationTests(unittest.TestCase):
         # `AW-LIFECYCLE-ROLE-001` refusal instead of the behavior it asserts (plan `65ken-jov71`).
         support.declare_execution_role(self)
         _enable_inproc_pinned_and_skip_baseline(self)
+        _skip_opencode_policy_probe(self)
 
     def _state_and_item(self, repo: Path, plan: Path) -> tuple[dict, dict]:
         item = {
@@ -4391,6 +4400,7 @@ class FailClosedIntegrationGuardTests(unittest.TestCase):
         # `AW-LIFECYCLE-ROLE-001` refusal instead of the behavior it asserts (plan `65ken-jov71`).
         support.declare_execution_role(self)
         _enable_inproc_pinned_and_skip_baseline(self)
+        _skip_opencode_policy_probe(self)
 
     def _state_and_item(self, repo: Path, plan: Path) -> tuple[dict, dict]:
         item = {
@@ -5223,6 +5233,7 @@ def _repo_with_statuses(root: Path, statuses: dict) -> Path:
         cached,
         repo,
         symlinks=True,
+        copy_function=shutil.copy,
         dirs_exist_ok=True,
         ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
     )
@@ -5230,6 +5241,10 @@ def _repo_with_statuses(root: Path, statuses: dict) -> Path:
 
 
 class TurnBudgetPromptTests(unittest.TestCase):
+    def setUp(self) -> None:
+        _enable_inproc_pinned_and_skip_baseline(self)
+        _skip_opencode_policy_probe(self)
+
     """51yat-nah20: state the stall timeout and per-turn ceiling in the shared execute prompt."""
 
     def test_turn_budget_prompt_renders_configured_and_legacy_bounds(self):
@@ -5366,13 +5381,19 @@ class ReviewsSelectorDocumentedTests(unittest.TestCase):
         self.assertIn("reviews", sel.help or "")
 
         blob = desc + epilog
-        self.assertIn("IPDs only", blob)
+        self.assertIn("Every reviewable IPD and spec", blob)
+        self.assertIn("--type ipd", blob)
+        self.assertIn("--type spec", blob)
         self.assertNotIn("status == to-review", blob)
         self.assertIn("next legal action is review", blob)
 
 
 class HostReviewAliasExpansionTests(unittest.TestCase):
     """revsweep 91kat-jer88 E-02/V-02: the alias is an argv REWRITE, with no behavior of its own."""
+
+    def setUp(self) -> None:
+        _enable_inproc_pinned_and_skip_baseline(self)
+        _skip_opencode_policy_probe(self)
 
     def test_host_review_alias_expansion(self):
         from agent_workflows.cli import expand_host_review_argv
@@ -5850,6 +5871,10 @@ class ActionLegalityTests(unittest.TestCase):
     `aw oc review <approved-id6>` EXECUTE that plan while the operator typed "review".
     """
 
+    def setUp(self) -> None:
+        _enable_inproc_pinned_and_skip_baseline(self)
+        _skip_opencode_policy_probe(self)
+
     def test_action_choices_and_enforcement(self):
         self.assertEqual(
             driver.ACTION_CHOICES, ("review", "plan", "execute", "validate")
@@ -5971,7 +5996,8 @@ class EmptyReviewSweepExitsZeroTests(unittest.TestCase):
     """
 
     def setUp(self) -> None:
-        _cache_host_capabilities(self)
+        _enable_inproc_pinned_and_skip_baseline(self)
+        _skip_opencode_policy_probe(self)
 
     def test_empty_review_sweep_selection_semantics(self):
         self.assertTrue(issubclass(driver.EmptyStatusSelection, driver.DriverError))
@@ -6348,7 +6374,8 @@ class LaunchProfileDurableStateTests(unittest.TestCase):
     """E-03: the frozen provenance snapshot and the surfaces that render it."""
 
     def setUp(self) -> None:
-        _cache_host_capabilities(self)
+        _enable_inproc_pinned_and_skip_baseline(self)
+        _skip_opencode_policy_probe(self)
 
     def _start(self, root: Path, extra_argv: list, store_doc: dict) -> Path:
         repo = root / "repo"
@@ -6462,7 +6489,8 @@ class LaunchProfileFrozenTurnArgvTests(unittest.TestCase):
     """E-04: EVERY turn type uses the frozen identity, and resume never re-resolves it."""
 
     def setUp(self) -> None:
-        _cache_host_capabilities(self)
+        _enable_inproc_pinned_and_skip_baseline(self)
+        _skip_opencode_policy_probe(self)
 
     def _state(self, options: dict) -> dict:
         return {
@@ -6716,7 +6744,8 @@ class VerifierLaunchFreezeTests(unittest.TestCase):
     """E-02: BOTH launches frozen at creation, before any durable side effect, and never re-resolved."""
 
     def setUp(self) -> None:
-        _cache_host_capabilities(self)
+        _enable_inproc_pinned_and_skip_baseline(self)
+        _skip_opencode_policy_probe(self)
 
     def _prepare(self, root: Path, extra_argv: list, store_doc: dict | None) -> Path:
         repo = root / "repo"
@@ -8540,6 +8569,7 @@ class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
             tpl,
             repo,
             symlinks=True,
+            copy_function=shutil.copy,
             dirs_exist_ok=True,
             ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
         )
@@ -8908,6 +8938,10 @@ class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
 
 @pytest.mark.core
 class SelectorFlagRegistrationTests(unittest.TestCase):
+    def setUp(self) -> None:
+        _enable_inproc_pinned_and_skip_baseline(self)
+        _skip_opencode_policy_probe(self)
+
     """45qob-cuk24 E-02 / V-02: both drivers register selector flags (include_types=False), reject -t/-T and resume flags, and forward through cli.main."""
 
     def test_both_drivers_parse_selector_flags_with_run_type_and_reject_t_and_resume(
