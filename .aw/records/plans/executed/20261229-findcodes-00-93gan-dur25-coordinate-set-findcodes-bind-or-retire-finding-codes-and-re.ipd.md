@@ -1,6 +1,6 @@
 ---
 id: 93gan-dur25
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/93gan-dur25.jsonl; use `aw show 93gan-dur25`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set findcodes: bind or retire finding codes and resolve Section 6.2 in spec 76hik-sih74
@@ -16,6 +16,9 @@ Coordinate three child Implementation Plan Documents (IPDs) in plan Set `findcod
 - Child `77zav-vaf49` (Order 03) runs after both `29huc-saj30` and `49qed-zoz47` reach `executed`. It expands `agent_workflows/run_evidence.py::IPD_EXEC_FINDING_CODES` from 3 to all 11 Section 4.6 rows, adds the unified `SPEC_76HIK_FINDING_CODES` registry and `validate_all_finding_tables` validator covering Sections 4.2 through 4.11 (58 `BOUND` and reachable, 11 `UNBOUND-BY-DEPENDENCY` citing durable owners, 1 retired, 0 `UNBOUND-UNBUILT`), files a post-2.0.0 backlog carrier for `IPD-REUSE-*`, amends specification `76hik-sih74` preamble, Sections 4.3 through 4.12, and Section 6.2, and runs whole-Set verification.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
