@@ -1,6 +1,6 @@
 ---
 id: 67cif-cos34
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/67cif-cos34.jsonl; use `aw show 67cif-cos34`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Eliminate quadratic deepcopy in synth_state redact_run_view, fast-path research_archive plan_transition, and optimize test_synth_finalize
