@@ -3847,6 +3847,27 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=False,
         help="Skip deterministic post-transition backlog and specification auto-closeout.",
     )
+    p_ipd_finalize.add_argument(
+        "--verifier-verdict",
+        dest="verifier_verdict",
+        choices=("agrees", "disagrees", "not-checked", "unrecognized"),
+        default="not-checked",
+        help="Verifier agreement verdict recorded on each V-item in the op: finalize event (default: not-checked).",
+    )
+    p_ipd_finalize.add_argument(
+        "--decided-by",
+        dest="decided_by",
+        choices=("driver", "verifier", "human"),
+        default="human",
+        help="Authority that decided each V-item verification outcome in the op: finalize event (default: human).",
+    )
+    p_ipd_finalize.add_argument(
+        "--decision",
+        dest="decision",
+        choices=("verified", "refused", "accepted-with-override"),
+        default="verified",
+        help="Verification decision recorded on each V-item in the op: finalize event (default: verified).",
+    )
     _add_without_receipt_flags(p_ipd_finalize)
 
     # gradcover Order 03 (24fod-sut42 E-03, spec 76hik-sih74 2.5d): `aw ipd coverage` orchestrator review readiness.

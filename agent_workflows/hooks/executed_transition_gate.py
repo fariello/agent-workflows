@@ -409,6 +409,8 @@ def _log_executed_append_verdict(
         )
         if trans is None:
             continue
+        if any(e.get("op") == "finalize" for e in evs):
+            return True, "finalize append"
         scope_set = any(
             e.get("op") == "set"
             and isinstance(e.get("fields"), dict)

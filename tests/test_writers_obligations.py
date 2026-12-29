@@ -426,9 +426,7 @@ def test_coverage_record_write_restores_bytes_on_refusal_and_isolates_standalone
             "readiness": "go",
         },
         body=(
-            "# IPD: Standalone\n\n"
-            "## Validation and cross-check\n\n"
-            "- [ ] V-01 check\n"
+            "# IPD: Standalone\n\n## Validation and cross-check\n\n- [ ] V-01 check\n"
         ),
         destination="plans/pending/20261109-demo-00-st0001-standalone.ipd.md",
         overwrite=True,
@@ -1451,19 +1449,22 @@ def test_ac6_log_format_ipd_finalize_within_and_out_of_scope_git_diff(
                 ev["op"] == "unset" and "approval" in ev.get("fields", [])
                 for ev in events
             )
-            scope_sets = [
-                ev["fields"]
+            finalize_evs = [ev for ev in events if ev["op"] == "finalize"]
+            assert len(finalize_evs) == 1
+            assert finalize_evs[0]["append"] == events[0]["append"]
+            assert not any(
+                ev["op"] == "set" and "scope_result" in (ev.get("fields") or {})
                 for ev in events
-                if ev["op"] == "set" and "scope_result" in (ev.get("fields") or {})
-            ]
-            assert len(scope_sets) == 1
+            )
             if not out_of_scope:
-                assert scope_sets[0]["scope_result"] == "within"
-                assert scope_sets[0]["out_of_scope_paths"] == []
+                assert finalize_evs[0]["scope_result"] == "within"
+                assert finalize_evs[0]["out_of_scope_paths"] == []
+                assert finalize_evs[0]["widened_paths"] == []
             else:
-                assert scope_sets[0]["scope_result"] == "exceeded"
-                assert scope_sets[0]["out_of_scope_paths"] == [
+                assert finalize_evs[0]["scope_result"] == "exceeded"
+                assert finalize_evs[0]["out_of_scope_paths"] == [
                     {"path": "extra.py", "reason": "needed helper"}
                 ]
+                assert finalize_evs[0]["widened_paths"] == []
     finally:
         lifecycle.clear_checkout_control_root_cache()

@@ -3066,16 +3066,184 @@ def _resolve_staged_companion_lane_plan(repo_root: Path, plan_path: Path) -> Pat
     return plan_path
 
 
+def _normalize_finalize_diff_path(raw: str) -> str:
+    """Normalize a git diff path to repo-relative POSIX form without leading './'."""
+    p = raw.replace("\\", "/")
+    while p.startswith("./"):
+        p = p[2:]
+    return p
+
+
+def _compute_finalize_changed_paths(
+    repo_root: Path,
+    base_head: str,
+    *,
+    plan_rel: str,
+    plan_id: str,
+    exclude_paths: Collection[str],
+) -> Tuple[Optional[List[Dict[str, str]]], Optional[str]]:
+    """Compute sorted ``op: finalize`` ``changed_paths`` from ``base_head..HEAD`` with rename detection.
+
+    Verifies that ``base_head`` resolves to a real git commit and fails closed (returning
+    ``(None, error)``) if the commit is missing/unreadable or ``git diff`` exits nonzero,
+    rather than inventing an empty list. Excludes ``exclude_paths`` (the plan's pending and
+    executed ``.md`` paths) and the plan's own metadata log via :func:`is_own_meta_log_path`
+    across both ``path`` and ``from_path``.
+    """
+    base = (base_head or "").strip()
+    if not base or base == "unversioned":
+        return None, "missing or unversioned base commit"
+
+    rc_v, _out_v, err_v = _git(
+        repo_root, ["rev-parse", "--verify", f"{base}^{{commit}}"]
+    )
+    if rc_v != 0:
+        detail = err_v.strip() or f"git rev-parse exited {rc_v}"
+        return None, f"base commit {base!r} is not a valid git commit ({detail})"
+
+    rc_d, out_d, err_d = _git(
+        repo_root,
+        [
+            "-c",
+            "core.quotepath=false",
+            "-c",
+            "diff.renames=true",
+            "diff",
+            "--name-status",
+            "-M",
+            "-z",
+            f"{base}..HEAD",
+        ],
+    )
+    if rc_d != 0:
+        detail = err_d.strip() or f"git diff exited {rc_d}"
+        return (
+            None,
+            f"git diff --name-status -M -z {base}..HEAD failed ({detail})",
+        )
+
+    excluded_norm: Set[str] = {
+        _normalize_finalize_diff_path(p) for p in exclude_paths if p
+    }
+
+    def _is_excluded(path_str: str) -> bool:
+        return path_str in excluded_norm or is_own_meta_log_path(
+            path_str, plan_rel, plan_id=plan_id
+        )
+
+    if not out_d:
+        return [], None
+
+    tokens = out_d.split("\0")
+    entries_by_path: Dict[str, Dict[str, str]] = {}
+    idx = 0
+    n_tok = len(tokens)
+    while idx < n_tok:
+        status_tok = tokens[idx]
+        if not status_tok:
+            idx += 1
+            continue
+        code = status_tok[0]
+        if code in ("R", "C"):
+            if idx + 2 >= n_tok:
+                return (
+                    None,
+                    f"malformed git diff -z record for status {status_tok!r}",
+                )
+            from_norm = _normalize_finalize_diff_path(tokens[idx + 1])
+            to_norm = _normalize_finalize_diff_path(tokens[idx + 2])
+            idx += 3
+            if (
+                not to_norm
+                or _is_excluded(to_norm)
+                or (from_norm and _is_excluded(from_norm))
+            ):
+                continue
+            if code == "R" and from_norm and from_norm != to_norm:
+                entries_by_path[to_norm] = {
+                    "path": to_norm,
+                    "change": "renamed",
+                    "from_path": from_norm,
+                }
+            elif code == "R":
+                entries_by_path[to_norm] = {"path": to_norm, "change": "modified"}
+            else:
+                entries_by_path[to_norm] = {"path": to_norm, "change": "added"}
+        else:
+            if idx + 1 >= n_tok:
+                return (
+                    None,
+                    f"malformed git diff -z record for status {status_tok!r}",
+                )
+            path_norm = _normalize_finalize_diff_path(tokens[idx + 1])
+            idx += 2
+            if not path_norm or _is_excluded(path_norm):
+                continue
+            if code == "A":
+                change = "added"
+            elif code in ("M", "T"):
+                change = "modified"
+            elif code == "D":
+                change = "deleted"
+            else:
+                return (
+                    None,
+                    f"unsupported git diff status {status_tok!r} for {path_norm!r}",
+                )
+            entries_by_path[path_norm] = {"path": path_norm, "change": change}
+
+    changed_paths = [entries_by_path[p] for p in sorted(entries_by_path)]
+    return changed_paths, None
+
+
+def _collect_prior_turn_seqs(meta_log_path: Optional[Path]) -> List[int]:
+    """Read sorted unique ``seq`` integers for prior ``op: turn`` events directly from JSONL.
+
+    Reads ``<records_root>/meta/<plan_id>.jsonl`` line-by-line without opening
+    ``.aw/state/index.db`` so finalize never triggers cross-worktree cache scans.
+    Returns ``[]`` when the log file is absent or contains no ``op: turn`` events.
+    """
+    if meta_log_path is None or not meta_log_path.is_file():
+        return []
+    seqs: Set[int] = set()
+    try:
+        raw = meta_log_path.read_text(encoding="utf-8")
+    except OSError:
+        return []
+    for line in raw.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        try:
+            ev = json.loads(stripped)
+        except ValueError:
+            continue
+        if not isinstance(ev, dict) or ev.get("op") != "turn":
+            continue
+        seq = ev.get("seq")
+        if isinstance(seq, int) and not isinstance(seq, bool) and seq >= 1:
+            seqs.add(seq)
+    return sorted(seqs)
+
+
 def _build_finalize_transition_inputs(
     actor: str,
     message: str,
     evidence: Dict[str, Any],
     *,
     run_id: Optional[str] = None,
+    plan_text: Optional[str] = None,
+    plan_path: Optional[Path] = None,
+    plan_state: Any = None,
+    meta_log_path: Optional[Path] = None,
+    verifier_verdict: str = "not-checked",
+    decided_by: str = "human",
+    decision: str = "verified",
 ) -> Tuple[Any, Optional[List[Dict[str, Any]]]]:
-    """Build the `status_set` args namespace and extra scope events for finalize transitions."""
+    """Build the `status_set` args namespace and ``op: finalize`` event for finalize transitions."""
     import argparse
 
+    from agent_workflows import artifact_meta as _am
     from agent_workflows import status_set as _ss
 
     extra_events: Optional[List[Dict[str, Any]]] = None
@@ -3105,7 +3273,56 @@ def _build_finalize_transition_inputs(
             "widened_paths": widened_paths,
         }
         evidence["finalize_scope_fields"] = scope_fields
-        extra_events = [{"op": "set", "fields": scope_fields}]
+
+        raw_items = _am.extract_plan_items_from_text(
+            plan_text or "",
+            state=plan_state,
+            path=plan_path,
+        )
+        finalize_items: List[Dict[str, Any]] = []
+        for row in raw_items:
+            if row.get("item_kind") == "execution":
+                finalize_items.append(
+                    {
+                        "item_id": row["item_id"],
+                        "item_kind": "execution",
+                        "execution_state": row.get("execution_state") or "pending",
+                    }
+                )
+            else:
+                ev_present = bool(row.get("evidence_present"))
+                ev_digest = row.get("evidence_digest") if ev_present else None
+                finalize_items.append(
+                    {
+                        "item_id": row["item_id"],
+                        "item_kind": "validation",
+                        "validates": list(row.get("validates") or []),
+                        "result": row.get("result") or "pending",
+                        "verification": {
+                            "evidence_present": ev_present,
+                            "evidence_digest": ev_digest,
+                            "verifier_verdict": verifier_verdict,
+                            "decided_by": decided_by,
+                            "decision": decision,
+                        },
+                    }
+                )
+
+        prior_turns = _collect_prior_turn_seqs(meta_log_path)
+        finalize_changed_paths = [
+            dict(entry) for entry in (evidence.get("finalize_changed_paths") or [])
+        ]
+        extra_events = [
+            {
+                "op": "finalize",
+                "changed_paths": finalize_changed_paths,
+                "scope_result": scope_result,
+                "out_of_scope_paths": out_of_scope_paths,
+                "widened_paths": widened_paths,
+                "items": finalize_items,
+                "turns": prior_turns,
+            }
+        ]
 
     evidence["finalize_actor"] = _ss._build_event_actor(
         actor, default_tool="aw ipd finalize", run_id=run_id
@@ -4536,6 +4753,32 @@ def _finalize_precheck_impl(
     scope_paths: List[str] = list(receipt.get("scope_paths") or [])
     evidence["scope_paths"] = scope_paths
 
+    plan_rel = _repo_relative(repo_root, plan_path)
+    plans_dir_for_diff = _plans_dir_of(repo_root, plan_path)
+    exclude_diff_paths: Set[str] = set()
+    for cand_p in (
+        plan_path,
+        plans_dir_for_diff / "pending" / plan_path.name,
+        plans_dir_for_diff / "executed" / plan_path.name,
+    ):
+        if _is_subpath(cand_p, repo_root):
+            exclude_diff_paths.add(_repo_relative(repo_root, cand_p))
+    finalize_changed_paths, cp_err = _compute_finalize_changed_paths(
+        repo_root,
+        base_head,
+        plan_rel=plan_rel,
+        plan_id=plan_id,
+        exclude_paths=exclude_diff_paths,
+    )
+    if cp_err is not None or finalize_changed_paths is None:
+        return (
+            EXIT_CANNOT_RUN,
+            f"cannot compute finalize changed_paths for {plan_id}: {cp_err}",
+            evidence,
+            (),
+        )
+    evidence["finalize_changed_paths"] = finalize_changed_paths
+
     # 2. pre-transition lint (fail closed).
     try:
         lint_res = _lint.lint_file(plan_path, checkpoint="pre-transition")
@@ -4552,7 +4795,6 @@ def _finalize_precheck_impl(
     }
 
     # 3. scope comparison against the frozen base + literal Scope-Paths (OQ-01 path-overlap rule).
-    plan_rel = _repo_relative(repo_root, plan_path)
     sources = _changed_path_sources(repo_root, base_head)
     changed = sources.union()
     evidence["changed_paths"] = changed
@@ -5451,7 +5693,7 @@ def auto_reconcile_new_open_backlog_paths(
             )
         else:
             backlog_reason = (
-                f"newly added open backlog item {bid6} " f"(auto-reconciled by {label})"
+                f"newly added open backlog item {bid6} (auto-reconciled by {label})"
             )
             meta_reason = (
                 f"metadata log for newly added open backlog item {bid6} "
@@ -7341,6 +7583,9 @@ def finalize(
     base: Optional[str] = None,
     policy_allow: Optional[Sequence[str]] = None,
     policy_deny: Optional[Sequence[str]] = None,
+    verifier_verdict: str = "not-checked",
+    decided_by: str = "human",
+    decision: str = "verified",
 ) -> FinalizeResult:
     """The atomic terminal transaction for one IPD (precheck + two-way reconciliation + transition).
 
@@ -7458,6 +7703,35 @@ def finalize(
     if not message or not message.strip():
         return FinalizeResult(
             EXIT_CANNOT_RUN, None, "finalize requires a non-empty --message."
+        )
+    from agent_workflows import artifact_meta as _am
+
+    if (
+        not isinstance(verifier_verdict, str)
+        or verifier_verdict not in _am.FINALIZE_VERIFIER_VERDICTS
+    ):
+        return FinalizeResult(
+            EXIT_CANNOT_RUN,
+            None,
+            f"finalize: invalid --verifier-verdict {verifier_verdict!r}; "
+            f"expected one of {sorted(_am.FINALIZE_VERIFIER_VERDICTS)}.",
+            evidence,
+        )
+    if not isinstance(decided_by, str) or decided_by not in _am.FINALIZE_DECIDED_BY:
+        return FinalizeResult(
+            EXIT_CANNOT_RUN,
+            None,
+            f"finalize: invalid --decided-by {decided_by!r}; "
+            f"expected one of {sorted(_am.FINALIZE_DECIDED_BY)}.",
+            evidence,
+        )
+    if not isinstance(decision, str) or decision not in _am.FINALIZE_DECISIONS:
+        return FinalizeResult(
+            EXIT_CANNOT_RUN,
+            None,
+            f"finalize: invalid --decision {decision!r}; "
+            f"expected one of {sorted(_am.FINALIZE_DECISIONS)}.",
+            evidence,
         )
     if take_over_data is not None:
         overridden_id = take_over_data["overridden_run_id"] or "<unknown>"
@@ -7699,6 +7973,9 @@ def finalize(
             item_id6=plan_id,
             env=env,
             commit_message_body=composed.full_message,
+            verifier_verdict=verifier_verdict,
+            decided_by=decided_by,
+            decision=decision,
         )
     finally:
         for lock_root in reversed(acquired_locks):
@@ -7739,6 +8016,9 @@ def _finalize_transaction(
     item_id6: Optional[str] = None,
     env: Optional[Mapping[str, str]] = None,
     commit_message_body: Optional[str] = None,
+    verifier_verdict: str = "not-checked",
+    decided_by: str = "human",
+    decision: str = "verified",
 ) -> FinalizeResult:
     """The journaled two-phase terminal transaction (called under the finalize lock).
 
@@ -7933,8 +8213,21 @@ def _finalize_transaction(
         _write_finalize_journal(repo_root, journal)
         try:
             _fault("before_mutation")
+            plan_state_nongit = _resolve_plan_state(
+                plan_path, original_bytes, repo_root=repo_root
+            )
             ns, extra_events = _build_finalize_transition_inputs(
-                actor, message, evidence, run_id=run_id
+                actor,
+                message,
+                evidence,
+                run_id=run_id,
+                plan_text=original_bytes,
+                plan_path=plan_path,
+                plan_state=plan_state_nongit,
+                meta_log_path=meta_abs,
+                verifier_verdict=verifier_verdict,
+                decided_by=decided_by,
+                decision=decision,
             )
             dest_path, _norm = _ss.apply_status_change(
                 rec, "executed", repo_root, ns, extra_events=extra_events
@@ -8130,9 +8423,6 @@ def _finalize_transaction(
                 raise RuntimeError(
                     f"could not read the plan record inside the coordinator worktree ({wt_plan})"
                 )
-            ns, extra_events = _build_finalize_transition_inputs(
-                actor, message, evidence, run_id=run_id
-            )
             from agent_workflows import artifact_meta as _am
 
             try:
@@ -8146,6 +8436,25 @@ def _finalize_transaction(
                     if tx_git_root.resolve() != repo_root.resolve()
                     else (coord.path / ".aw" / "records")
                 ).resolve()
+            wt_meta_log: Optional[Path] = wt_records_root / "meta" / f"{plan_id}.jsonl"
+            if wt_meta_log is not None and not wt_meta_log.is_file():
+                wt_meta_log = _companion_meta_log_path(plans_dir, plan_id)
+            plan_state_wt = _resolve_plan_state(
+                plan_path, original_bytes, repo_root=repo_root
+            )
+            ns, extra_events = _build_finalize_transition_inputs(
+                actor,
+                message,
+                evidence,
+                run_id=run_id,
+                plan_text=original_bytes,
+                plan_path=plan_path,
+                plan_state=plan_state_wt,
+                meta_log_path=wt_meta_log,
+                verifier_verdict=verifier_verdict,
+                decided_by=decided_by,
+                decision=decision,
+            )
             target_state_root = _am.legacy_context(repo_root).logical_roots["state"]
             wt_meta_ctx = type(
                 "_CoordWorktreeMetaCtx",
@@ -8820,6 +9129,9 @@ def _run_finalize_impl(args) -> int:
     interactive = not (ctx.is_agent or ctx.is_json) and _term.is_interactive()
     prompt = _tty_scope_prompt if interactive else None
 
+    _vv = getattr(args, "verifier_verdict", None)
+    _db = getattr(args, "decided_by", None)
+    _dec = getattr(args, "decision", None)
     result = finalize(
         repo_root,
         plan_path,
@@ -8838,6 +9150,9 @@ def _run_finalize_impl(args) -> int:
         base=getattr(args, "base", None),
         policy_allow=getattr(args, "policy_allow", None),
         policy_deny=getattr(args, "policy_deny", None),
+        verifier_verdict="not-checked" if _vv is None else _vv,
+        decided_by="human" if _db is None else _db,
+        decision="verified" if _dec is None else _dec,
     )
 
     notice = receiptless_notice(result.evidence or {})

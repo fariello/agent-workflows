@@ -765,7 +765,7 @@ def test_finalize_r12_path_and_leak_refusals_writer_and_replay(
     ("bad_reason", "match"),
     [
         ("contains\x00nul", "control characters"),
-        ("contains\nnewline", "embedded newlines"),
+        ("contains\rcarriage", "control characters"),
         ("contains\u202ebidi", "control characters"),
         (f"edited {_SYNTH_HOME_LEAK} locally", "absolute multi-segment path"),
         ("edited C:\\proj\\work.py locally", "absolute Windows drive path"),

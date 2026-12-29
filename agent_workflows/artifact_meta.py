@@ -2056,19 +2056,26 @@ def _validate_finalize_event(
                     f"finalize {list_name}[{idx}].reason must be a string, "
                     f"got {type(reason).__name__}"
                 )
-            _check_string_safety(
-                f"finalize.{list_name}[{idx}].reason",
-                reason,
-                prose=True,
-                migration_import=False,
-            )
-            _check_no_absolute_paths_in_text(
-                f"finalize.{list_name}[{idx}].reason", reason
-            )
+            reason_label = f"finalize.{list_name}[{idx}].reason"
+            if _qschema.has_disallowed_control_chars(reason):
+                raise ValueError(
+                    f"artifact_meta: {reason_label} must not contain control characters"
+                )
+            if _BIDI_OVERRIDE_RE.search(reason):
+                raise ValueError(
+                    f"artifact_meta: {reason_label} must not contain control characters"
+                )
+            if len(reason) > _att.MAX_PROSE_DESCRIPTIVE_LEN:
+                raise ValueError(
+                    f"artifact_meta: {reason_label} exceeds maximum length of "
+                    f"{_att.MAX_PROSE_DESCRIPTIVE_LEN} characters "
+                    f"({len(reason)} > {_att.MAX_PROSE_DESCRIPTIVE_LEN})"
+                )
+            _check_no_absolute_paths_in_text(reason_label, reason)
             if not skip_leak_check and ruleset is not None:
                 _check_leak_sanitizer(
                     reason,
-                    f"finalize.{list_name}[{idx}].reason",
+                    reason_label,
                     ruleset,
                     include_warn=include_warn,
                 )
