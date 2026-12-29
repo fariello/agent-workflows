@@ -1,0 +1,9 @@
+---
+id: 76zud-raf26
+status: open
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/76zud-raf26.jsonl; use `aw show 76zud-raf26`; agents read .aw/AGENT_QUICKSTART.md -->
+
+> Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
+
+During Set testeff6 Order 07 (50kiw-pah77) make test-all verification across five runs on 6 pytest-xdist workers (12-CPU host), different subsets of runner integration test modules (oc_runipd, agy_runipd, kiro_runipd) exhibited repeatable intermittent +2.5s to +4.0s per-test call-duration spikes on individual shuffles while non-runner suites remained stable: tests/test_fixfirst_end_to_end.py (14.18s in Run 1, 59.02s in Run 2, 13.00s in Run 3), tests/test_turn_fix_it.py (4.11s in Run 1, 33.01s in Run 2, 4.03s in Run 3, 44.00s in Run 5), tests/test_backlog_production.py (11.29s in Run 1, 12.08s in Run 2, 38.60s in Run 3), tests/test_spec_review_dispatch.py (3.23s in Run 1, 3.01s in Run 2, 25.44s in Run 3), tests/test_production_correction_turn.py (9.65s in Run 1, 30.85s in Run 2, 9.94s in Run 3), tests/test_red_ci_stop.py (4.87s in Run 1, 27.91s in Run 2, 4.82s in Run 3), and tests/test_fix_it_lane_adoption_snapshot.py (10.07s in Run 1, 11.19s in Run 2, 30.04s in Run 3, 34.17s in Run 5). Cause is currently unknown (possibly cross-test worker-state leakage, nested pytest xdist contention, or subprocess/git burst contention). This adds roughly 100s to 150s of aggregate call time per thorough run and causes SLOW TESTS REPORT to flag 12 to 33 different runner tests per shuffle, bloating tests/slow_allowlist.txt. Investigate the root cause, eliminate any worker-level state leakage or nested-worker contention, and prune the resulting temporary allowlist additions alongside Wave 7 (46fuz-mey44).
