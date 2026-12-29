@@ -1,6 +1,6 @@
 ---
 id: 77don-noh23
-status: draft
+status: not-executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/77don-noh23.jsonl; use `aw show 77don-noh23`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Proposal from 50kiw-pah77: Resolve tracked bug backlog items 18fin-wib10 (update the
