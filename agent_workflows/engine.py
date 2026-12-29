@@ -2596,16 +2596,27 @@ def _system_member_destination(
     return dest, is_in_tree
 
 
-def _records_member_destination(repo_root: Path, rel: str | Path) -> Path:
+def _records_member_destination(
+    repo_root: Path,
+    rel: str | Path,
+    *,
+    records_dir_override: Optional[Path] = None,
+) -> Path:
     """Map a records member path onto its physical destination (IPD 63dij-pay47)."""
-    from agent_workflows.project_context import project_records_dir
-
     rel_posix = str(rel).replace("\\", "/")
     prefix = ".aw/records/"
     if rel_posix.startswith(prefix):
         tail = rel_posix[len(prefix) :]
+        if records_dir_override is not None:
+            return records_dir_override / tail
+        from agent_workflows.project_context import project_records_dir
+
         return project_records_dir(repo_root) / tail
     elif rel_posix == ".aw/records":
+        if records_dir_override is not None:
+            return records_dir_override
+        from agent_workflows.project_context import project_records_dir
+
         return project_records_dir(repo_root)
     else:
         return repo_root / rel
@@ -5632,24 +5643,7 @@ def prompt_and_run_commit(
     # the records-migration branch, a future caller), and only one of them is reachable from any given
     # entry point (`engine.run` for `aw install` vs `cli._install_one` for `aw setup`). A dirty-check
     # is correct for all of them and cannot go stale.
-    if use_git:
-        _aw_gi = Path(plan.repo_root) / AW_GITIGNORE_PATH
-        if _aw_gi.is_file():
-            _dirty = subprocess.run(
-                [
-                    "git",
-                    "--no-optional-locks",
-                    "status",
-                    "--porcelain",
-                    "--",
-                    AW_GITIGNORE_PATH,
-                ],
-                cwd=str(plan.repo_root),
-                capture_output=True,
-                text=True,
-            )
-            if _dirty.returncode == 0 and _dirty.stdout.strip():
-                files_to_commit[AW_GITIGNORE_PATH] = "modified"
+    _check_aw_gi = use_git and (Path(plan.repo_root) / AW_GITIGNORE_PATH).is_file()
 
     extra_normalized: list[str] = []
     if extra_commit_paths:
@@ -5668,8 +5662,11 @@ def prompt_and_run_commit(
     # Filtering here rather than at each producer keeps the guarantee in ONE place: whatever a
     # producer claims, only paths with a real change are offered.
     _untracked_to_stage: set[str] = set()
-    if use_git and (files_to_commit or extra_normalized):
-        _all_candidates = sorted(set(files_to_commit) | set(extra_normalized))
+    if use_git and (files_to_commit or extra_normalized or _check_aw_gi):
+        _candidate_set = set(files_to_commit) | set(extra_normalized)
+        if _check_aw_gi:
+            _candidate_set.add(AW_GITIGNORE_PATH)
+        _all_candidates = sorted(_candidate_set)
         _probe = subprocess.run(
             [
                 "git",
@@ -5687,6 +5684,14 @@ def prompt_and_run_commit(
         )
         if _probe.returncode == 0:
             _changed, _labels, _untracked = _parse_porcelain_z_statuses(_probe.stdout)
+            if (
+                _check_aw_gi
+                and AW_GITIGNORE_PATH in _changed
+                and AW_GITIGNORE_PATH not in files_to_commit
+            ):
+                files_to_commit[AW_GITIGNORE_PATH] = _labels.get(
+                    AW_GITIGNORE_PATH, "modified"
+                )
             for _rel in extra_normalized:
                 if _rel not in files_to_commit:
                     files_to_commit[_rel] = _labels.get(_rel, "modified")
@@ -8446,6 +8451,7 @@ def _create_if_absent(
     created: list[str],
     *,
     deferred_add: Optional[list[str]] = None,
+    records_dir_override: Optional[Path] = None,
 ) -> None:
     """Write ``content`` to ``rel`` ONLY if it does not already exist (no-clobber, R-2).
 
@@ -8453,7 +8459,9 @@ def _create_if_absent(
     untouched and recorded as skipped-existing.
     """
 
-    target = _records_member_destination(repo_root, rel)
+    target = _records_member_destination(
+        repo_root, rel, records_dir_override=records_dir_override
+    )
     if target.exists():
         return
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -8808,6 +8816,8 @@ def ensure_plans_readmes(
     use_git: bool,
     installed: list[str],
     skipped: list[str],
+    *,
+    records_dir_override: Optional[Path] = None,
 ) -> None:
     """Create a records-root README.md, plans README.md, and each lifecycle bucket README.
 
@@ -8826,7 +8836,9 @@ def ensure_plans_readmes(
 
     deferred_add: list[str] = []
     for rel_path, content_bytes in targets.items():
-        readme_path = _records_member_destination(plan.repo_root, rel_path)
+        readme_path = _records_member_destination(
+            plan.repo_root, rel_path, records_dir_override=records_dir_override
+        )
         if readme_path.is_file():
             _repair_or_skip_existing_readme(
                 plan,
@@ -8857,6 +8869,8 @@ def ensure_docs_readmes(
     use_git: bool,
     installed: list[str],
     skipped: list[str],
+    *,
+    records_dir_override: Optional[Path] = None,
 ) -> None:
     """Create a README.md in `.agents/docs/`, `.agents/docs/research/`, and `.agents/docs/walkthroughs/`
     (or flat `.aw/records/*` in aw layout).
@@ -8873,7 +8887,9 @@ def ensure_docs_readmes(
 
     deferred_add: list[str] = []
     for rel_path, content_bytes in targets.items():
-        readme_path = _records_member_destination(plan.repo_root, rel_path)
+        readme_path = _records_member_destination(
+            plan.repo_root, rel_path, records_dir_override=records_dir_override
+        )
         if readme_path.is_file():
             _repair_or_skip_existing_readme(
                 plan,
@@ -8904,6 +8920,8 @@ def ensure_prompts_readmes(
     use_git: bool,
     installed: list[str],
     skipped: list[str],
+    *,
+    records_dir_override: Optional[Path] = None,
 ) -> None:
     """Create a README.md in `.agents/prompts/` and each prompts lifecycle bucket.
 
@@ -8922,7 +8940,9 @@ def ensure_prompts_readmes(
 
     deferred_add: list[str] = []
     for rel_path, content_bytes in targets.items():
-        readme_path = _records_member_destination(plan.repo_root, rel_path)
+        readme_path = _records_member_destination(
+            plan.repo_root, rel_path, records_dir_override=records_dir_override
+        )
         if readme_path.is_file():
             _repair_or_skip_existing_readme(
                 plan,
@@ -9024,6 +9044,7 @@ def create_setup_artifacts(
     installed: list[str] | None = None,
     skipped: list[str] | None = None,
     pruned: list[str] | None = None,
+    records_dir_override: Optional[Path] = None,
 ) -> list[str]:
     """Create the deterministic setup artifacts in a target repo (no-clobber, idempotent).
 
@@ -9071,14 +9092,25 @@ def create_setup_artifacts(
             continue
         files.append((rel, content_bytes.decode("utf-8")))
 
+    if records_dir_override is None:
+        from agent_workflows.project_context import project_records_dir
+
+        records_dir_override = project_records_dir(repo_root)
+
     if dry_run:
         for rel, _content in files:
-            if not _records_member_destination(repo_root, rel).exists():
+            if not _records_member_destination(
+                repo_root, rel, records_dir_override=records_dir_override
+            ).exists():
                 created.append(rel + " [dry-run]")
         # 75buc-tex18: preview the legacy per-lane `.gitignore` removals a real run would make.
         dry_removed: list[str] = []
         migrate_local_lanes_to_untracked(
-            repo_root, dirs, removed=dry_removed, dry_run=True
+            repo_root,
+            dirs,
+            removed=dry_removed,
+            dry_run=True,
+            records_dir_override=records_dir_override,
         )
         for stale_rel in dry_removed:
             how = (
@@ -9095,7 +9127,9 @@ def create_setup_artifacts(
     deferred_add: list[str] = []
     for rel, content in files:
         if rel == comms_readme:
-            target = _records_member_destination(repo_root, rel)
+            target = _records_member_destination(
+                repo_root, rel, records_dir_override=records_dir_override
+            )
             if target.is_file():
                 try:
                     current_text = target.read_text(encoding="utf-8")
@@ -9138,7 +9172,13 @@ def create_setup_artifacts(
                         installed.append(f"{rel} [overwrite]")
                     continue
         _create_if_absent(
-            repo_root, rel, content, use_git, created, deferred_add=deferred_add
+            repo_root,
+            rel,
+            content,
+            use_git,
+            created,
+            deferred_add=deferred_add,
+            records_dir_override=records_dir_override,
         )
 
     if use_git and deferred_add:
@@ -9148,7 +9188,12 @@ def create_setup_artifacts(
     # populated lane is cleanly renamed/merged BEFORE we mkdir the empty `untracked/<sub>` dirs (which
     # would otherwise strand nested files under the old `local/`).
     removed_gitignores: list[str] = []
-    migrate_local_lanes_to_untracked(repo_root, dirs, removed=removed_gitignores)
+    migrate_local_lanes_to_untracked(
+        repo_root,
+        dirs,
+        removed=removed_gitignores,
+        records_dir_override=records_dir_override,
+    )
     # 75buc-tex18: a removed per-lane `.gitignore` that git tracks must be staged as a deletion and
     # reported through `pruned`, so the installer sync commit includes it and the tree is not left
     # dirty. `git ls-files --error-unmatch` reads the index, so it still reports the file as tracked
@@ -9168,12 +9213,18 @@ def create_setup_artifacts(
     # Materialize the gitignored `untracked/` quarantine lanes so they are discoverable (D94): side
     # effect only (uncommittable, not `--undo`-recorded - a user may write into them).
     (
-        _records_member_destination(repo_root, dirs["prompts"])
+        _records_member_destination(
+            repo_root, dirs["prompts"], records_dir_override=records_dir_override
+        )
         / PROMPTS_UNTRACKED_SUBDIR
     ).mkdir(parents=True, exist_ok=True)
     for sub in COMMS_UNTRACKED_SUBDIRS:
         (
-            _records_member_destination(repo_root, dirs["comms"]) / "untracked" / sub
+            _records_member_destination(
+                repo_root, dirs["comms"], records_dir_override=records_dir_override
+            )
+            / "untracked"
+            / sub
         ).mkdir(parents=True, exist_ok=True)
     return created
 
@@ -9520,19 +9571,36 @@ def _ensure_untracked_gitignore(base: Path) -> None:
     gi.write_text(new_text, encoding="utf-8")
 
 
-def _lane_bases(repo_root: Path, dirs: dict) -> list[Path]:
+def _lane_bases(
+    repo_root: Path,
+    dirs: dict,
+    *,
+    records_dir_override: Optional[Path] = None,
+) -> list[Path]:
     """Every comms/prompts base across BOTH layouts (canonical .aw/records + legacy .agents), plus any
     passed `dirs` values, deduped by resolved path."""
     cands = [
-        _records_member_destination(repo_root, ".aw/records/prompts"),
-        _records_member_destination(repo_root, ".aw/records/comms"),
+        _records_member_destination(
+            repo_root,
+            ".aw/records/prompts",
+            records_dir_override=records_dir_override,
+        ),
+        _records_member_destination(
+            repo_root,
+            ".aw/records/comms",
+            records_dir_override=records_dir_override,
+        ),
         repo_root / ".agents" / "prompts",
         repo_root / ".agents" / "comms",
     ]
     for key in ("prompts", "comms"):
         v = dirs.get(key)
         if v:
-            cands.append(_records_member_destination(repo_root, v))
+            cands.append(
+                _records_member_destination(
+                    repo_root, v, records_dir_override=records_dir_override
+                )
+            )
     seen: set = set()
     out: list[Path] = []
     for c in cands:
@@ -9549,6 +9617,7 @@ def migrate_local_lanes_to_untracked(
     *,
     removed: list[str] | None = None,
     dry_run: bool = False,
+    records_dir_override: Optional[Path] = None,
 ) -> list[str]:
     """awuntracked Order 01 + awuntrackedfix Order 01/02: rename the prompts/comms `local/` quarantine
     lane to `untracked/` in EVERY layout present (canonical `.aw/records/` AND legacy `.agents/`),
@@ -9566,7 +9635,9 @@ def migrate_local_lanes_to_untracked(
     renamed: list[str] = []
     want_aw_gitignore = False
     is_canonical_aw = resolve_target_layout(repo_root) == "aw"
-    for base in _lane_bases(repo_root, dirs or {}):
+    for base in _lane_bases(
+        repo_root, dirs or {}, records_dir_override=records_dir_override
+    ):
         old = base / "local"
         new = base / "untracked"
         old_is_dir = old.is_dir()
@@ -9941,9 +10012,18 @@ def _install_into_repo_impl(
         # order-independent, but a single canonical order removes the last orchestration divergence.
         if not clean:
             ensure_workflow_artifacts_readme(plan, use_git, installed, skipped)
-        ensure_plans_readmes(plan, use_git, installed, skipped)
-        ensure_docs_readmes(plan, use_git, installed, skipped)
-        ensure_prompts_readmes(plan, use_git, installed, skipped)
+        from agent_workflows.project_context import project_records_dir
+
+        records_dir = project_records_dir(plan.repo_root)
+        ensure_plans_readmes(
+            plan, use_git, installed, skipped, records_dir_override=records_dir
+        )
+        ensure_docs_readmes(
+            plan, use_git, installed, skipped, records_dir_override=records_dir
+        )
+        ensure_prompts_readmes(
+            plan, use_git, installed, skipped, records_dir_override=records_dir
+        )
         if not clean and not dry_run and (repo_root / AW_GITIGNORE_PATH).is_file():
             if _ensure_aw_gitignore(repo_root) and use_git:
                 git_add_optional(repo_root, AW_GITIGNORE_PATH)
@@ -9960,6 +10040,7 @@ def _install_into_repo_impl(
             installed=installed,
             skipped=skipped,
             pruned=pruned,
+            records_dir_override=records_dir,
         )
         if (
             not clean

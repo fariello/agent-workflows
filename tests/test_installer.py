@@ -188,6 +188,72 @@ def _isolate_installer_module_env():
         _exit_module_env_isolation()
 
 
+_STATIC_REPO_VERSION_CACHE: dict[tuple[Path, Path | None], str] = {}
+_STATIC_VERSION_CACHE_ROOTS: frozenset[Path] = frozenset(
+    {
+        REPO_ROOT.resolve(),
+        (REPO_ROOT / ".aw" / "system").resolve(),
+        SOURCE_WORKFLOWS.resolve(),
+    }
+)
+_STATIC_VERSION_CACHE_FILES: frozenset[Path] = frozenset(
+    {
+        (REPO_ROOT / ".aw" / "system" / "VERSION").resolve(),
+        (REPO_ROOT / ".agents" / "workflows" / "VERSION").resolve(),
+    }
+)
+_UNCACHED_VERSION_TEST_CLASS_NAMES: frozenset[str] = frozenset(
+    {
+        "VersionResolutionTests",
+        "NestedSourceSiblingVersionTests",
+        "ResolvedVersionStampTests",
+        "ResolvedIndexStampTests",
+    }
+)
+
+
+@pytest.fixture(autouse=True)
+def _cache_static_repo_version_resolution(request, monkeypatch):
+    """Cache static repository-root resolve_version lookups once per worker process.
+
+    Leaves VersionResolutionTests, NestedSourceSiblingVersionTests,
+    ResolvedVersionStampTests, ResolvedIndexStampTests, and all temporary-source
+    or non-static version_file lookups completely uncached.
+    """
+    cls = getattr(request, "cls", None)
+    if cls is not None and any(
+        base.__name__ in _UNCACHED_VERSION_TEST_CLASS_NAMES for base in cls.__mro__
+    ):
+        yield
+        return
+
+    from agent_workflows import versioning as _ver
+
+    orig_resolve_version = _ver.resolve_version
+
+    def _cached_resolve_version(
+        repo_root: Path, *, version_file: Path | None = None
+    ) -> str:
+        resolved_root = Path(repo_root).resolve()
+        resolved_file = (
+            Path(version_file).resolve() if version_file is not None else None
+        )
+        if resolved_root in _STATIC_VERSION_CACHE_ROOTS and (
+            resolved_file is None or resolved_file in _STATIC_VERSION_CACHE_FILES
+        ):
+            key = (resolved_root, resolved_file)
+            cached = _STATIC_REPO_VERSION_CACHE.get(key)
+            if cached is not None:
+                return cached
+            value = orig_resolve_version(repo_root, version_file=version_file)
+            _STATIC_REPO_VERSION_CACHE[key] = value
+            return value
+        return orig_resolve_version(repo_root, version_file=version_file)
+
+    monkeypatch.setattr(_ver, "resolve_version", _cached_resolve_version)
+    yield
+
+
 @pytest.fixture(autouse=True)
 def _isolate_installer_test_env():
     """Keep per-test AW_HOME/AW_CONFIG_DIR/XDG_CONFIG_HOME pinned to sibling leaf tempdirs."""
@@ -8352,6 +8418,145 @@ class DirectoryContentDigestParityTests(unittest.TestCase):
             # Mutating the symlink target outside the tree does not affect the digest.
             (outside / "secret.txt").write_text("changed outside\n", encoding="utf-8")
             self.assertEqual(directory_content_digest(root), d_edited)
+
+
+class RecordsDirOverrideAndAwGitignoreBatchCommitTests(unittest.TestCase):
+    """Behavioral regression tests for IPD 79gan-fok54 engine optimizations."""
+
+    def test_prompt_and_run_commit_commits_modified_aw_gitignore_when_sole_change(self):
+        """D85 backfill case: a modified .aw/.gitignore alone is detected, offered, and committed."""
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = clone_template_git_repo(Path(tmp) / "repo", with_commit=True)
+            c_env = clean_git_env()
+            aw_gi = repo / ".aw" / ".gitignore"
+            aw_gi.parent.mkdir(parents=True, exist_ok=True)
+            aw_gi.write_text("state/\n", encoding="utf-8")
+            git(repo, "add", ".aw/.gitignore", env=c_env)
+            git(repo, "commit", "-q", "-m", "seed aw gitignore", env=c_env)
+
+            plan = INS.InstallPlan(
+                source_root=SOURCE_WORKFLOWS,
+                repo_root=repo,
+                dry_run=False,
+                backup=False,
+                prune=False,
+                yes=True,
+                no_color=True,
+            )
+
+            # Control: when .aw/.gitignore is clean and all change lists are empty, no commit happens.
+            head_before_clean = git(repo, "rev-parse", "HEAD", env=c_env).stdout.strip()
+            clean_out = io.StringIO()
+            with (
+                redirect_stdout(clean_out),
+                mock.patch("agent_workflows.term.is_interactive", return_value=False),
+            ):
+                INS.prompt_and_run_commit(
+                    plan=plan,
+                    installed=[],
+                    pruned=[],
+                    agents_status={},
+                    backups_ignore_status="",
+                    use_git=True,
+                    artifacts=[],
+                    extra_commit_paths=[],
+                )
+            self.assertEqual(
+                git(repo, "rev-parse", "HEAD", env=c_env).stdout.strip(),
+                head_before_clean,
+            )
+            self.assertEqual(clean_out.getvalue(), "")
+
+            # Backfill edit: .aw/.gitignore is the ONLY modified path on disk.
+            aw_gi.write_text("state/\nrecords/*/untracked/\n", encoding="utf-8")
+            self.assertIn(
+                ".aw/.gitignore",
+                git(repo, "status", "--porcelain", env=c_env).stdout,
+            )
+            out_buf = io.StringIO()
+            with (
+                redirect_stdout(out_buf),
+                mock.patch("agent_workflows.term.is_interactive", return_value=False),
+            ):
+                INS.prompt_and_run_commit(
+                    plan=plan,
+                    installed=[],
+                    pruned=[],
+                    agents_status={},
+                    backups_ignore_status="",
+                    use_git=True,
+                    artifacts=[],
+                    extra_commit_paths=[],
+                )
+
+            out = out_buf.getvalue()
+            self.assertIn(".aw/.gitignore", out)
+            self.assertIn("Changes committed:", out)
+            self.assertEqual(
+                git(repo, "status", "--porcelain", env=c_env).stdout.strip(), ""
+            )
+            head_after = git(repo, "rev-parse", "HEAD", env=c_env).stdout.strip()
+            self.assertNotEqual(head_after, head_before_clean)
+            committed_files = git(
+                repo, "show", "--pretty=", "--name-only", "HEAD", env=c_env
+            ).stdout.splitlines()
+            self.assertEqual(committed_files, [".aw/.gitignore"])
+
+    def test_records_member_destination_override_matches_project_records_dir(self):
+        """_records_member_destination with records_dir_override matches project_records_dir."""
+        from agent_workflows.project_context import project_records_dir
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            repo.mkdir(parents=True)
+            resolved_records = project_records_dir(repo)
+            custom_records = Path(tmp) / "companion" / "records"
+
+            for rel in (
+                ".aw/records",
+                ".aw/records/README.md",
+                ".aw/records/plans/pending/README.md",
+                ".aw/records/comms/shared/inbox/.gitkeep",
+            ):
+                self.assertEqual(
+                    INS._records_member_destination(
+                        repo, rel, records_dir_override=resolved_records
+                    ),
+                    INS._records_member_destination(repo, rel),
+                )
+
+            self.assertEqual(
+                INS._records_member_destination(
+                    repo, ".aw/records", records_dir_override=custom_records
+                ),
+                custom_records,
+            )
+            self.assertEqual(
+                INS._records_member_destination(
+                    repo,
+                    ".aw/records/plans/pending/README.md",
+                    records_dir_override=custom_records,
+                ),
+                custom_records / "plans" / "pending" / "README.md",
+            )
+
+            # Non-records paths always resolve relative to repo_root regardless of override.
+            for non_records_rel in (
+                ".aw/.gitignore",
+                ".agents/plans/README.md",
+                ".gitleaksignore",
+                ".github/workflows/secret-scan.yml",
+            ):
+                self.assertEqual(
+                    INS._records_member_destination(
+                        repo, non_records_rel, records_dir_override=custom_records
+                    ),
+                    repo / non_records_rel,
+                )
+                self.assertEqual(
+                    INS._records_member_destination(repo, non_records_rel),
+                    repo / non_records_rel,
+                )
 
 
 if __name__ == "__main__":
