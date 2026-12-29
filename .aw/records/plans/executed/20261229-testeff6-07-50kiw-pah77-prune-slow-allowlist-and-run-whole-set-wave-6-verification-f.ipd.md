@@ -1,6 +1,6 @@
 ---
 id: 50kiw-pah77
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/50kiw-pah77.jsonl; use `aw show 50kiw-pah77`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Prune slow_allowlist and run whole-Set Wave 6 verification for Set testeff6
