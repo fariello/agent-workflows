@@ -22,7 +22,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Optimize policy probes, capability probes, and git templates in `tests/test_question_parking.py`
 
-- [ ] E-01 Capture pre-edit baseline timings for `tests/test_question_parking.py`, then cache base repo and fake-agent templates and eliminate redundant policy, capability, and pinned-CLI subprocesses:
+- [x] E-01 Capture pre-edit baseline timings for `tests/test_question_parking.py`, then cache base repo and fake-agent templates and eliminate redundant policy, capability, and pinned-CLI subprocesses:
   1. Before editing `tests/test_question_parking.py`, run `python3 -m pytest -m "" --durations=0 tests/test_question_parking.py` on the unmodified base commit and record the pass summary, wall-clock duration, and `>= 0.5s` call-duration sum for `V-01`.
   2. Replace per-test `git init`, `git config`, and initial `git commit` inside `tests/test_question_parking.py::_create_test_repo` with a worker-cached committed base repository template built on `tests/support.py::clone_template_git_repo(..., with_commit=False, branch="main")` (writing metadata schema 2, `.gitignore`, `README.md`, and `.gitkeep` directories once and committing with `env=support.clean_git_env()`), registered via `tests/support.py::register_process_tempdir` with a cache-reset callback, and cloned via `shutil.copytree(..., symlinks=True, copy_function=shutil.copy, ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"))`. Also cache `tests/test_question_parking.py::_make_fake_agent_script` once per worker (registered via `tests/support.py::register_process_tempdir` with a cache-reset callback).
   3. Add a module-level autouse pytest fixture in `tests/test_question_parking.py` (none of the tests in this module assert OS sandbox capability probing or policy-observation probing) that:
@@ -33,11 +33,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. Keep every real `fake_agent` execution, 10-item queue continuation check, drain exit-code 3 check, review sweep-lane park and refusal check, `agy` parity check, and `aw.question/v2` check 100% intact (zero deleted tests or assertions).
   - Depends on: none
   - Expected outcome: All tests in `tests/test_question_parking.py` pass with 0 failures, zero deleted tests or assertions, zero redundant `fake_agent --version` / `debug config` spawns, and substantial wall-clock and `>= 0.5s` call-duration reduction compared to the `E-01` baseline.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Optimize quiet mode, capability probes, and shared subtest fixtures in `tests/test_production_fix_it.py`
 
-- [ ] E-02 Capture pre-edit baseline timings for `tests/test_production_fix_it.py`, then add quiet mode, worker-cached capability probes, clean tempdir registration, and shared per-test host base clones:
+- [x] E-02 Capture pre-edit baseline timings for `tests/test_production_fix_it.py`, then add quiet mode, worker-cached capability probes, clean tempdir registration, and shared per-test host base clones:
   1. Before editing `tests/test_production_fix_it.py`, run `python3 -m pytest -m "" --durations=0 tests/test_production_fix_it.py` on the unmodified base commit and record the pass summary, wall-clock duration, and `>= 0.5s` call-duration sum for `V-02`.
   2. In `tests/test_production_fix_it.py::_get_production_fix_it_base_template`, replace bare `atexit.register` with `tests/support.py::register_process_tempdir` (passing a cache-reset callback clearing `_PRODUCTION_FIX_IT_BASE_TEMPLATE`; remove the unused `atexit` import if no longer referenced). In `tests/test_production_fix_it.py::_make_test_repo`, pass `copy_function=shutil.copy` to `shutil.copytree`.
   3. In `tests/test_production_fix_it.py::TestProductionFixIt.setUp`, patch `agent_workflows/host_sandbox_profile.py::detect_host_capabilities` and `agent_workflows/runners/oc.py::detect_host_capabilities` (unwound via `addCleanup`; `agy` resolves through `host_sandbox_profile`) with a worker-process-cached wrapper matching `tests/test_oc_runipd.py::_cached_detect_host_capabilities` (capturing the original unwrapped `detect_host_capabilities`, accepting `(host, platform_name=None, *, kiro_registry=None, kiro_version_runner=None, now=None)`, passing through uncached when any keyword override is non-`None`, caching by `(host, platform_name)`, and returning a fresh `HostSandboxCapabilities.from_dict(cached.to_dict())` copy per call).
@@ -46,17 +46,17 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   6. Keep all 12 `test_e10_*` cases and `test_e11_reclaimed_lane_not_in_report_preserved_lane_is` report assertions on both `oc` and `agy` 100% intact (zero deleted tests or assertions).
   - Depends on: none
   - Expected outcome: All tests in `tests/test_production_fix_it.py` pass with 0 failures, zero deleted tests or assertions, deterministic tempdir cleanup, and measurably lower wall-clock time and `>= 0.5s` call-duration sum than the `E-02` baseline.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Verify timings and types, commit, and run post-commit mutation probes
 
-- [ ] E-03 Verify all checks before committing, commit the green edits, and run post-commit mutation probes:
+- [x] E-03 Verify all checks before committing, commit the green edits, and run post-commit mutation probes:
   1. Run `python3 -m mypy agent_workflows`, same-host post-edit `python3 -m pytest -m "" --durations=0` timings on both `tests/test_question_parking.py` and `tests/test_production_fix_it.py`, and bare `python3 -m pytest` (core merge gate).
   2. Commit the green `E-01` and `E-02` edits across the two declared test files via `aw commit 15ved-bug88 -- tests/test_question_parking.py tests/test_production_fix_it.py` (required because `tools/mutation_probe.py::probe` checks out committed `HEAD` into an isolated worktree).
   3. Run the two post-commit `tools/mutation_probe.py` JavaScript Object Notation (JSON) checks specified in `V-03` against that committed `HEAD` and verify `"head"` matches `git rev-parse HEAD`.
   - Depends on: E-01, E-02
   - Expected outcome: `python3 -m mypy agent_workflows` reports 0 issues, bare `python3 -m pytest` and both target suites pass with 0 failures and measured wall-clock and `>= 0.5s` call-duration reductions against the `E-01` and `E-02` baselines, the green edits are committed cleanly via `aw commit`, and both post-commit `tools/mutation_probe.py` JSON outputs report `"head"` matching `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -118,23 +118,55 @@ No open questions. Backlog `24hat-yih93` and executed Wave 5 plan `90quv-qem55` 
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste actual same-host pre-edit (`E-01`) and post-edit (`E-03`) `python3 -m pytest -m "" --durations=0 tests/test_question_parking.py` outputs confirming 0 failures and measurable wall-clock and `>= 0.5s` call-duration reduction, plus `git diff tests/test_question_parking.py` confirming zero deleted tests or assertions and zero code-pinning checks.
   - Observed evidence:
-  - Result: pending
+    - Same-host pre-edit baseline at `46204e17e806e42a6e56ac8bbc84acaed9d07f06` (`python3 -m pytest -m "" --durations=0 tests/test_question_parking.py`, exit 0):
+      `WARNING: 3 test(s) exceeded 2s and are not listed in tests/slow_allowlist.txt:` (`3.63s` `test_execute_turn_parking_and_nongating`, `3.46s` `test_drain_exit_codes_and_summary_a8_a38_v04[oc]`, `2.83s` `test_agy_parks_without_permission_config_a15_a39`)
+      `4.88s` `test_ten_item_queue_continuation_a4_a7_v03[oc]`, `4.36s` `test_review_sweep_lane_parking_and_refusal_e06_v06[oc]`, `4.11s` `test_review_sweep_lane_parking_and_refusal_e06_v06[agy]`, `3.63s` `test_execute_turn_parking_and_nongating`, `3.46s` `test_drain_exit_codes_and_summary_a8_a38_v04[oc]`, `2.83s` `test_agy_parks_without_permission_config_a15_a39`, `1.75s` `test_ten_item_queue_continuation_a4_a7_v03[agy]`, `1.21s` `test_v2_blocking_parks_execute_and_review_and_nonblocking_does_not_park`, `0.84s` `test_drain_exit_codes_and_summary_a8_a38_v04[agy]`
+      `10 passed in 8.59s` (`>= 0.5s` call-duration sum: `27.07s` across 9 tests).
+    - Same-host post-edit run (`python3 -m pytest -m "" --durations=0 tests/test_question_parking.py`, exit 0):
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `2.17s` `test_ten_item_queue_continuation_a4_a7_v03[oc]`, `2.08s` `test_ten_item_queue_continuation_a4_a7_v03[agy]`, `1.86s` `test_review_sweep_lane_parking_and_refusal_e06_v06[agy]`, `1.80s` `test_review_sweep_lane_parking_and_refusal_e06_v06[oc]`, `1.19s` `test_v2_blocking_parks_execute_and_review_and_nonblocking_does_not_park`, `1.14s` `test_execute_turn_parking_and_nongating`, `0.67s` `test_agy_parks_without_permission_config_a15_a39`, `0.66s` `test_drain_exit_codes_and_summary_a8_a38_v04[agy]`, `0.61s` `test_drain_exit_codes_and_summary_a8_a38_v04[oc]`
+      `10 passed in 5.71s` (`-2.88s` / `-33.5%` wall-clock; `>= 0.5s` call-duration sum: `12.18s`, `-14.89s` / `-55.0%`; unlisted slow tests reduced `3 -> 0`).
+    - Diff verification (`git diff --numstat 46204e17e806e42a6e56ac8bbc84acaed9d07f06..535814668e6aa7703fc8ca310ad68bc48be1ae94 -- tests/test_question_parking.py`):
+      `139	23	tests/test_question_parking.py`
+      Zero deleted tests or assertions (`def test_`: `7 -> 7`, `self.assert`: `16 -> 16`, `assert `: `69 -> 69`), worker-cached base template on `support.clone_template_git_repo(..., with_commit=False, branch="main")` committed with `env=support.clean_git_env()` and cloned via `copy_function=shutil.copy`, worker-cached `_make_fake_agent_script`, both registered with `support.register_process_tempdir` reset callbacks, autouse fixture `_fast_question_parking_runtime` enabling `inproc_pinned_cli()`, baseline skip, `observe_opencode_policy` patch, and worker-cached real `detect_host_capabilities` returning fresh copies across `host_sandbox_profile` and `oc_runipd`, and zero code-pinning checks.
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Paste actual same-host pre-edit (`E-02`) and post-edit (`E-03`) `python3 -m pytest -m "" --durations=0 tests/test_production_fix_it.py` outputs confirming 0 failures across all 12 `test_e10_*` cases and `test_e11_reclaimed_lane_not_in_report_preserved_lane_is` on both `oc` and `agy` and measurable wall-clock and `>= 0.5s` call-duration reduction, plus `git diff tests/test_production_fix_it.py` confirming zero deleted tests, subtests, or assertions and zero code-pinning checks.
   - Observed evidence:
-  - Result: pending
+    - Same-host pre-edit baseline at `46204e17e806e42a6e56ac8bbc84acaed9d07f06` (`python3 -m pytest -m "" --durations=0 tests/test_production_fix_it.py`, exit 0):
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `3.35s` `test_e10_04`, `3.21s` `test_e10_07`, `3.07s` `test_e10_09`, `2.96s` `test_e10_01`, `2.79s` `test_e10_03`, `2.12s` `test_e10_11`, `1.75s` `test_e11`, `1.71s` `test_e10_06`, `1.70s` `test_e10_02`, `1.66s` `test_e10_08`, `1.18s` `test_e10_12`, `0.61s` `test_e10_05`, `0.42s` `test_e10_10`
+      `13 passed in 9.14s` (`>= 0.5s` call-duration sum: `26.11s` across 12 tests; total call sum: `26.53s`).
+    - Same-host post-edit run (`python3 -m pytest -m "" --durations=0 tests/test_production_fix_it.py`, exit 0):
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `2.74s` `test_e10_04`, `2.63s` `test_e10_11`, `2.20s` `test_e10_02`, `2.13s` `test_e10_08`, `1.98s` `test_e10_03`, `1.82s` `test_e10_07`, `1.73s` `test_e10_09`, `1.63s` `test_e10_06`, `1.59s` `test_e10_01`, `1.12s` `test_e11`, `1.12s` `test_e10_12`, `0.95s` `test_e10_10`, `0.59s` `test_e10_05`
+      `13 passed in 7.18s` (`-1.96s` / `-21.4%` wall-clock; `>= 0.5s` call-duration sum: `22.23s`, `-3.88s` / `-14.9%`; total call sum: `22.23s`, `-4.30s` / `-16.2%`).
+    - Diff verification (`git diff --numstat 46204e17e806e42a6e56ac8bbc84acaed9d07f06..535814668e6aa7703fc8ca310ad68bc48be1ae94 -- tests/test_production_fix_it.py`):
+      `1608	1403	tests/test_production_fix_it.py` (re-indentation from hoisting shared per-test seed repo commits outside `for host_label, mod in _HOSTS:`).
+      Zero deleted tests, subtests, or assertions (`def test_`: `13 -> 13`, `self.assert`: `71 -> 71`, `assert `: `2 -> 2`, `subTest(`: `13 -> 13`), bare `atexit.register` replaced with `support.register_process_tempdir(..., reset=_reset_production_fix_it_base_template)`, `copy_function=shutil.copy` passed in `_make_test_repo` and `_clone_seed_repo`, `TestProductionFixIt.setUp` patches `host_sandbox_profile.detect_host_capabilities` and `oc_runipd.detect_host_capabilities` with `_cached_detect_host_capabilities`, `"--quiet"` added to all 14 `"start"` invocations (`test_e10_01`..`test_e10_12` plus both `cmd` and `cmd2` in `test_e11`), and zero code-pinning checks.
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Paste `git rev-parse HEAD` for the post-`E-02` commit, `python3 -m mypy agent_workflows` (0 issues), bare `python3 -m pytest` (including the `N passed` summary line), and actual JSON outputs from both post-commit `tools/mutation_probe.py` runs:
     1. `python3 tools/mutation_probe.py agent_workflows/runner_shared.py::run_queue_core --op raise --format json -- -n auto -m "" tests/test_question_parking.py`, and
     2. `python3 tools/mutation_probe.py agent_workflows/runner_shared.py::execute_item_core --op raise --format json -- -n auto -m "" tests/test_production_fix_it.py`,
     each showing `"head"` equal to `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
   - Observed evidence:
-  - Result: pending
+    - Post-`E-02` commit (`git rev-parse HEAD`): `535814668e6aa7703fc8ca310ad68bc48be1ae94`
+    - `python3 -m mypy agent_workflows` (exit 0):
+      `Success: no issues found in 268 source files`
+    - Bare `python3 -m pytest` (exit 0, core merge gate):
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `3893 passed, 1 skipped, 7 warnings in 26.04s`
+    - Mutation probe 1 (`python3 tools/mutation_probe.py agent_workflows/runner_shared.py::run_queue_core --op raise --format json -- -n auto -m "" tests/test_question_parking.py`, exit 0):
+      `{"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "535814668e6aa7703fc8ca310ad68bc48be1ae94", "mutant_failing": 4, "newly_failing": ["tests.test_question_parking::test_drain_exit_codes_and_summary_a8_a38_v04[agy]", "tests.test_question_parking::test_drain_exit_codes_and_summary_a8_a38_v04[oc]", "tests.test_question_parking::test_ten_item_queue_continuation_a4_a7_v03[agy]", "tests.test_question_parking::test_ten_item_queue_continuation_a4_a7_v03[oc]"], "newly_failing_total": 4, "operator": "raise", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_question_parking.py"], "target": "agent_workflows/runner_shared.py::run_queue_core", "verdict": "killed", "wall_s": 46.0}`
+    - Mutation probe 2 (`python3 tools/mutation_probe.py agent_workflows/runner_shared.py::execute_item_core --op raise --format json -- -n auto -m "" tests/test_production_fix_it.py`, exit 0):
+      `{"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "535814668e6aa7703fc8ca310ad68bc48be1ae94", "mutant_failing": 13, "newly_failing": ["tests.test_production_fix_it.TestProductionFixIt::test_e10_01_backlog_production_stall_then_success", "tests.test_production_fix_it.TestProductionFixIt::test_e10_02_stalled_attempt_child_plan_committed", "tests.test_production_fix_it.TestProductionFixIt::test_e10_03_spec_production_nonzero_exit_then_success", "tests.test_production_fix_it.TestProductionFixIt::test_e10_04_spawn_failure_exhausts_budget_next_runs", "tests.test_production_fix_it.TestProductionFixIt::test_e10_05_budget_zero_no_fix_it_turn", "tests.test_production_fix_it.TestProductionFixIt::test_e10_06_fallback_lane_removed_fresh_session", "tests.test_production_fix_it.TestProductionFixIt::test_e10_07_set_finding_refusal_exit_0_turn_retry_skipped", "tests.test_production_fix_it.TestProductionFixIt::test_e10_08_recovery_prompt_has_notice_first_attempt_does_not", "tests.test_production_fix_it.TestProductionFixIt::test_e10_09_lane_kept_for_fix_it_on_run_end", "tests.test_production_fix_it.TestProductionFixIt::test_e10_10_review_item_stalled_ends_interrupted_no_turn_correction", "tests.test_production_fix_it.TestProductionFixIt::test_e10_11_stall_inside_set_correction_turn", "tests.test_production_fix_it.TestProductionFixIt::test_e10_12_shared_tree_fix_it_committed_new_output", "tests.test_production_fix_it.TestProductionFixIt::test_e11_reclaimed_lane_not_in_report_preserved_lane_is"], "newly_failing_total": 13, "operator": "raise", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_production_fix_it.py"], "target": "agent_workflows/runner_shared.py::execute_item_core", "verdict": "killed", "wall_s": 66.57}`
+  - Result: pass
 
 ## Approval and execution gate
 
