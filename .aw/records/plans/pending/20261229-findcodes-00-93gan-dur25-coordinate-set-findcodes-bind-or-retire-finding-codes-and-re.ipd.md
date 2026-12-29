@@ -74,7 +74,7 @@ flowchart TD
 - Structured execution-record action receipts, artifact bindings, and evidence IDs required to promote `IPD-EXEC-E-COMPLETE` and `IPD-EXEC-V-EVIDENCE` from `UNBOUND-BY-DEPENDENCY` to `BOUND`: owned by graduated backlog item `20pic-dex34` (graduated to Set `execrecord` implementing specification `34yef-mak44`, `Blocks-Release: next`).
   - Carrier: 20pic-dex34
 - Reusable IPD frozen instance execution records and post-run byte-stability verification (`IPD-REUSE-SOURCE-STABLE`, `IPD-REUSE-INSTANCE`, `IPD-REUSE-NO-TERMINAL-MOVE`): zero reusable plans exist under `.aw/records/plans/reusable/`; child `77zav-vaf49` files a dedicated post-2.0.0 backlog carrier via `aw backlog new --apply` and cites its ID in Section 4.7 and `SPEC_76HIK_FINDING_CODES`.
-  - Carrier: 77zav-vaf49
+  - Carrier: 75kef-gas64
 - Host-level commit-gateway interception (`supports_commit_gateway` in `agent_workflows/host_sandbox_profile.py`) and host-level network push confinement (`23geg-reg69`, decided against on 2026-10-11): no host intercepts agent shell `git commit` command arguments (`argv`); `29huc-saj30` retires `RUN-COMMIT-GATEWAY` honestly following the `RUN-NO-PUSH` (`60baj-rag88`) precedent rather than faking a fail-open check.
   - Carrier-Declined: decided against per host_sandbox_profile.py declared-never-probed fail-closed contract and the 60baj-rag88 RUN-NO-PUSH retirement precedent; runner_shared.check_lane_hook_bypass remains the shipped post-hoc hook re-run detector.
 
