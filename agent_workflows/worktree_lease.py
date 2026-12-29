@@ -840,7 +840,8 @@ def _process_start_token(pid: int) -> Optional[str]:
         # field 22 after the comm field is starttime (jiffies since boot)
         return fields[19]
     except FileNotFoundError:
-        pass
+        if os.path.exists("/proc/self/stat"):
+            return None
     except Exception:
         return None
 

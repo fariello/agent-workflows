@@ -28,6 +28,7 @@ import pytest
 from agent_workflows import (
     agent_schema,
     artifact_meta,
+    check_engine,
     cli,
     project_context,
     research_contract,
@@ -2514,3 +2515,56 @@ def test_e2e_multisyn_research_human_selection_and_citation_checks(
         if ln.strip() and json.loads(ln).get("kind") == "result"
     )
     assert san_res["outcome"] == "clean" and int(san_res.get("findings", 0)) == 0
+
+
+def test_iter_type_files_prunes_valid_companion_dirs_and_preserves_non_research_data_dirs(
+    tmp_path: Path,
+) -> None:
+    """Behavioral regression: _iter_type_files excludes valid .data companion trees while keeping regular and non-research .data docs."""
+    repo = tmp_path / "repo"
+    research_root = repo / ".aw" / "records" / "research"
+    active_dir = research_root / "active"
+    active_dir.mkdir(parents=True, exist_ok=True)
+
+    owner_stem = "20261229-demo-01-abc123-report.research-report"
+    regular_doc = active_dir / f"{owner_stem}.md"
+    regular_doc.write_text("---\nstatus: active\n---\n# Report\n", encoding="utf-8")
+
+    comp_dir = active_dir / f"{owner_stem}.data"
+    comp_nested_dir = comp_dir / "nested" / "sub"
+    comp_nested_dir.mkdir(parents=True, exist_ok=True)
+    comp_top_md = comp_dir / "notes.md"
+    comp_top_md.write_text(
+        "---\nstatus: active\n---\n# Companion Note\n", encoding="utf-8"
+    )
+    comp_nested_md = (
+        comp_nested_dir / "20261229-demo-02-def456-inner.research-report.md"
+    )
+    comp_nested_md.write_text(
+        "---\nstatus: active\n---\n# Nested Companion Doc\n", encoding="utf-8"
+    )
+
+    non_research_data = active_dir / "notes.data"
+    non_research_data.mkdir(parents=True, exist_ok=True)
+    non_research_doc = (
+        non_research_data / "20261229-demo-03-ghi789-valid.research-report.md"
+    )
+    non_research_doc.write_text(
+        "---\nstatus: active\n---\n# Non-Research Data Doc\n", encoding="utf-8"
+    )
+
+    sym_companion_md = active_dir / "linked-companion.md"
+    os.symlink(comp_top_md, sym_companion_md)
+
+    found = list(check_engine._iter_type_files(repo, "research"))
+    found_resolved = {p.resolve() for p in found}
+
+    assert regular_doc.resolve() in found_resolved
+    assert non_research_doc.resolve() in found_resolved
+    assert comp_top_md.resolve() not in found_resolved
+    assert comp_nested_md.resolve() not in found_resolved
+    assert sym_companion_md not in found
+    assert (
+        research_contract.companion_owner_stem(comp_nested_md, research_root)
+        == owner_stem
+    )

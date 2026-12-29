@@ -535,11 +535,8 @@ def companion_owner_stem(
             lex_rel = p.relative_to(rr)
         except ValueError:
             lex_rel = None
-        if (
-            lex_rel is not None
-            and ".." not in lex_rel.parts
-            and not any(part.endswith(COMPANION_SUFFIX) for part in lex_rel.parts)
-        ):
+        use_lexical = False
+        if lex_rel is not None and ".." not in lex_rel.parts:
             cur = rr
             has_symlink = False
             for part in lex_rel.parts:
@@ -548,16 +545,22 @@ def companion_owner_stem(
                     has_symlink = True
                     break
             if not has_symlink:
-                return None
-        try:
-            rel = p.resolve().relative_to(rr.resolve())
-        except (ValueError, OSError):
-            if lex_rel is not None:
                 rel = lex_rel
-            else:
-                if p.is_absolute() and rr.is_absolute():
+                use_lexical = True
+        if not use_lexical:
+            try:
+                rel = p.resolve().relative_to(rr.resolve())
+            except ValueError:
+                if lex_rel is not None or (p.is_absolute() and rr.is_absolute()):
                     return None
                 rel = p
+            except OSError:
+                if lex_rel is not None:
+                    rel = lex_rel
+                else:
+                    if p.is_absolute() and rr.is_absolute():
+                        return None
+                    rel = p
 
     for part in rel.parts:
         if part.endswith(COMPANION_SUFFIX):

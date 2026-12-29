@@ -7,12 +7,14 @@ R-76, R-85, R-86a, R-88, R-95, R-97, R-98, R-121, and R-122.
 
 from __future__ import annotations
 
+import builtins
 import hashlib
 import io
 import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
@@ -32,6 +34,7 @@ from agent_workflows import (
     synth_engine,
     synth_state,
     synth_templates,
+    worktree_lease,
 )
 from tests import support
 
@@ -2802,6 +2805,104 @@ def test_companion_owner_stem_handles_companion_symlink_parent_traversal_and_reg
         == owner_stem
     )
     assert research_contract.companion_owner_stem(outside_file, research_root) is None
+
+    non_research_data = active_dir / "notes.data"
+    non_research_data.mkdir(parents=True, exist_ok=True)
+    non_research_file = non_research_data / "evidence.txt"
+    non_research_file.write_text("notes\n", encoding="utf-8")
+    assert (
+        research_contract.companion_owner_stem(non_research_file, research_root) is None
+    )
+
+    sym_to_regular = comp_dir / "linked-regular.md"
+    os.symlink(regular_doc, sym_to_regular)
+    assert research_contract.companion_owner_stem(sym_to_regular, research_root) is None
+
+    outside_plain = tmp_path / "outside" / "plain.txt"
+    outside_plain.parent.mkdir(parents=True, exist_ok=True)
+    outside_plain.write_text("outside plain\n", encoding="utf-8")
+    sym_escape = comp_dir / "escaped-outside.txt"
+    os.symlink(outside_plain, sym_escape)
+    assert research_contract.companion_owner_stem(sym_escape, research_root) is None
+
+
+def test_process_start_token_live_pid_and_posix_proc_short_circuit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Behavioral regression: _process_start_token handles live PIDs and skips Linux ps on dead PIDs."""
+    live_token = worktree_lease._process_start_token(os.getpid())
+    assert isinstance(live_token, str) and bool(live_token.strip())
+
+    if os.name == "nt":
+        return
+
+    real_exists = os.path.exists
+    real_open = builtins.open
+
+    ps_calls_when_proc_present: List[Any] = []
+
+    def _forbid_ps(*args: Any, **kwargs: Any) -> Any:
+        ps_calls_when_proc_present.append((args, kwargs))
+        raise AssertionError("ps fallback must not run when /proc/self/stat exists")
+
+    with monkeypatch.context() as mp:
+        mp.setattr(worktree_lease.subprocess, "run", _forbid_ps)
+        if real_exists("/proc/self/stat"):
+            child = subprocess.Popen([sys.executable, "-c", "pass"])
+            dead_pid = child.pid
+            child.wait()
+            assert worktree_lease._process_start_token(dead_pid) is None
+        else:
+            synthetic_dead_pid = 999999
+
+            def _fake_open_missing(file: Any, *args: Any, **kwargs: Any) -> Any:
+                if str(file) == f"/proc/{synthetic_dead_pid}/stat":
+                    raise FileNotFoundError(file)
+                return real_open(file, *args, **kwargs)
+
+            def _fake_exists_proc_present(path: Any) -> bool:
+                if str(path) == "/proc/self/stat":
+                    return True
+                return real_exists(path)
+
+            mp.setattr(builtins, "open", _fake_open_missing)
+            mp.setattr(os.path, "exists", _fake_exists_proc_present)
+            assert worktree_lease._process_start_token(synthetic_dead_pid) is None
+        assert ps_calls_when_proc_present == []
+
+    ps_invocations: List[List[str]] = []
+    fallback_pid = 999998
+
+    def _fake_open_no_proc(file: Any, *args: Any, **kwargs: Any) -> Any:
+        if str(file) == f"/proc/{fallback_pid}/stat":
+            raise FileNotFoundError(file)
+        return real_open(file, *args, **kwargs)
+
+    def _fake_exists_no_proc(path: Any) -> bool:
+        if str(path) == "/proc/self/stat":
+            return False
+        return real_exists(path)
+
+    def _fake_ps_run(
+        cmd: Any, *args: Any, **kwargs: Any
+    ) -> subprocess.CompletedProcess[str]:
+        ps_invocations.append(list(cmd))
+        return subprocess.CompletedProcess(
+            args=cmd,
+            returncode=0,
+            stdout="Mon Dec 29 05:00:00 2026\n",
+            stderr="",
+        )
+
+    with monkeypatch.context() as mp:
+        mp.setattr(builtins, "open", _fake_open_no_proc)
+        mp.setattr(os.path, "exists", _fake_exists_no_proc)
+        mp.setattr(worktree_lease.subprocess, "run", _fake_ps_run)
+        assert (
+            worktree_lease._process_start_token(fallback_pid)
+            == "Mon Dec 29 05:00:00 2026"
+        )
+    assert ps_invocations == [["ps", "-p", str(fallback_pid), "-o", "lstart="]]
 
 
 def test_repository_id6s_discovers_legacy_agents_plans_when_unindexed(

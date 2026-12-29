@@ -1509,6 +1509,14 @@ def _iter_type_files(
                     if dn in excluded_dir_names:
                         continue
                     sub = cur_path / dn
+                    if (
+                        _rc is not None
+                        and dn.endswith(_rc.COMPANION_SUFFIX)
+                        and not sub.is_symlink()
+                        and _rc.parse_name(dn[: -len(_rc.COMPANION_SUFFIX)] + ".md")[0]
+                        is not None
+                    ):
+                        continue
                     if _core.is_ignored_path(
                         sub,
                         repo_root,
