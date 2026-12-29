@@ -1,6 +1,6 @@
 ---
 id: 40nex-vig96
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/40nex-vig96.jsonl; use `aw show 40nex-vig96`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add post-finalize evidence integrity check in aw check meta
