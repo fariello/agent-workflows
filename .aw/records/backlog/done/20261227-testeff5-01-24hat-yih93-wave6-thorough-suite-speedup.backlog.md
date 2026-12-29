@@ -1,6 +1,6 @@
 ---
 id: 24hat-yih93
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/24hat-yih93.jsonl; use `aw show 24hat-yih93`; agents read .aw/AGENT_QUICKSTART.md -->
 
