@@ -112,7 +112,7 @@ def _init_repo(
     project_context._resolve_stored_physical_classes_cached.cache_clear()
     tpl, commit = _get_template_repo()
     repo = tmp_path / name
-    shutil.copytree(tpl, repo, ignore=_GIT_COPY_IGNORE)
+    shutil.copytree(tpl, repo, ignore=_GIT_COPY_IGNORE, copy_function=shutil.copy)
     return repo, commit
 
 
@@ -129,7 +129,7 @@ def _get_seeded_spec_run_template(
     )
     tpl, commit = _get_template_repo()
     repo = base / "repo"
-    shutil.copytree(tpl, repo, ignore=_GIT_COPY_IGNORE)
+    shutil.copytree(tpl, repo, ignore=_GIT_COPY_IGNORE, copy_function=shutil.copy)
 
     prior_had = "AW_HOME" in os.environ
     prior_val = os.environ.get("AW_HOME")
@@ -178,7 +178,7 @@ def _clone_seeded_spec_run(
     project_context._resolve_stored_physical_classes_cached.cache_clear()
 
     repo = tmp_path / name
-    shutil.copytree(tpl_repo, repo, ignore=_GIT_COPY_IGNORE)
+    shutil.copytree(tpl_repo, repo, ignore=_GIT_COPY_IGNORE, copy_function=shutil.copy)
 
     run_dir = repo / tpl_fx["run_dir"].relative_to(tpl_repo)
     comp = repo / tpl_fx["comp"].relative_to(tpl_repo)
@@ -332,6 +332,28 @@ _SPEC_VARIANT_BUILDERS: Dict[str, Dict[str, Any]] = {
             },
         ],
     },
+    "one_survivor_of_three": {
+        "set_id": "nmm01",
+        "surviving_indices": [0],
+        "include_matrix": False,
+    },
+    "one_participant_hidden_incumbent": {
+        "set_id": "nmm03",
+        "participants": [
+            {
+                "label": "opus",
+                "ace": "opencode",
+                "model_name": "opus55high",
+                "model_id": "anthropic/claude-opus-5-5",
+                "variant": "high",
+                "identity_class": "confirmed",
+                "isolation": "enforced",
+                "independence": "independent",
+            }
+        ],
+        "has_hidden_incumbent": True,
+        "include_matrix": True,
+    },
     "two_imported_matrix": {
         "set_id": "twoimp",
         "imported_candidates": True,
@@ -377,7 +399,7 @@ def _get_seeded_spec_variant_template(
     )
     tpl, commit = _get_template_repo()
     repo = base / "repo"
-    shutil.copytree(tpl, repo, ignore=_GIT_COPY_IGNORE)
+    shutil.copytree(tpl, repo, ignore=_GIT_COPY_IGNORE, copy_function=shutil.copy)
 
     prior_had = "AW_HOME" in os.environ
     prior_val = os.environ.get("AW_HOME")
@@ -416,7 +438,7 @@ def _clone_seeded_spec_variant(
     project_context._resolve_stored_physical_classes_cached.cache_clear()
 
     repo = tmp_path / name
-    shutil.copytree(tpl_repo, repo, ignore=_GIT_COPY_IGNORE)
+    shutil.copytree(tpl_repo, repo, ignore=_GIT_COPY_IGNORE, copy_function=shutil.copy)
 
     run_dir = repo / tpl_fx["run_dir"].relative_to(tpl_repo)
     comp = repo / tpl_fx["comp"].relative_to(tpl_repo)
@@ -484,7 +506,7 @@ def _get_seeded_research_run_template(
     )
     tpl, commit = _get_template_repo()
     repo = base / "repo"
-    shutil.copytree(tpl, repo, ignore=_GIT_COPY_IGNORE)
+    shutil.copytree(tpl, repo, ignore=_GIT_COPY_IGNORE, copy_function=shutil.copy)
 
     prior_had = "AW_HOME" in os.environ
     prior_val = os.environ.get("AW_HOME")
@@ -528,7 +550,7 @@ def _clone_seeded_research_run(
     project_context._resolve_stored_physical_classes_cached.cache_clear()
 
     repo = tmp_path / name
-    shutil.copytree(tpl_repo, repo, ignore=_GIT_COPY_IGNORE)
+    shutil.copytree(tpl_repo, repo, ignore=_GIT_COPY_IGNORE, copy_function=shutil.copy)
 
     run_dir = repo / tpl_fx["run_dir"].relative_to(tpl_repo)
     comp = repo / tpl_fx["comp"].relative_to(tpl_repo)
@@ -2103,48 +2125,21 @@ def test_all_five_not_multi_model_cases_stay_draft_exit_0(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """AC-37b: all 5 not-multi-model cases leave spec draft, exit 0, Next aw specs set to-review <id6>."""
-    cases: List[Tuple[str, Optional[str], Dict[str, Any]]] = [
-        ("case1-one-participant", "one_participant_no_matrix", {}),
-        (
-            "case2-one-survivor-of-three",
-            None,
-            dict(
-                surviving_indices=[0],
-                include_matrix=False,
-            ),
-        ),
-        ("case3-two-variants-one-model", "two_variants_one_model", {}),
+    cases: List[Tuple[str, str]] = [
+        ("case1-one-participant", "one_participant_no_matrix"),
+        ("case2-one-survivor-of-three", "one_survivor_of_three"),
+        ("case3-two-variants-one-model", "two_variants_one_model"),
         (
             "case4-one-participant-hidden-incumbent",
-            None,
-            dict(
-                participants=[
-                    {
-                        "label": "opus",
-                        "ace": "opencode",
-                        "model_name": "opus55high",
-                        "model_id": "anthropic/claude-opus-5-5",
-                        "variant": "high",
-                        "identity_class": "confirmed",
-                        "isolation": "enforced",
-                        "independence": "independent",
-                    }
-                ],
-                has_hidden_incumbent=True,
-                include_matrix=True,
-            ),
+            "one_participant_hidden_incumbent",
         ),
-        ("case5-two-imported-unknown-identity", "two_imported_matrix", {}),
+        ("case5-two-imported-unknown-identity", "two_imported_matrix"),
     ]
 
-    for idx, (cname, variant_key, kwargs) in enumerate(cases):
-        if variant_key is not None:
-            repo, fx = _clone_seeded_spec_variant(
-                tmp_path, monkeypatch, variant_key, name=cname
-            )
-        else:
-            repo, commit = _init_repo(tmp_path, monkeypatch, name=cname)
-            fx = _seed_spec_run(repo, commit, set_id=f"nmm{idx:02d}", **kwargs)
+    for cname, variant_key in cases:
+        repo, fx = _clone_seeded_spec_variant(
+            tmp_path, monkeypatch, variant_key, name=cname
+        )
         res = synth_finalize.run_finalize(repo, fx["run_id"], apply=True)
         spec_id6 = fx["working_doc_id6"]
         assert (
@@ -3344,3 +3339,197 @@ def test_finalize_multisyn_r64_distinct_models_not_inflated(
     assert fin_same.data["auto_advance"] == "not-multi-model"
     assert fin_same.data["r64"]["b_distinct_models"] is False
     assert len(fin_same.data["r64"]["distinct_model_ids"]) == 1
+
+
+def test_redact_run_view_single_pass_parity_and_non_mutation(tmp_path: Path) -> None:
+    """Behavioral regression test for single-pass redact_run_view parity and non-mutation."""
+    repo = tmp_path / "repo"
+    repo.mkdir(parents=True, exist_ok=True)
+    direct_child = repo / "README.md"
+    direct_child.write_text("# Direct child\n", encoding="utf-8")
+    nested_doc = repo / "docs" / "guide.md"
+    nested_doc.parent.mkdir(parents=True, exist_ok=True)
+    nested_doc.write_text("# Guide\n", encoding="utf-8")
+
+    fake_home = "/" + "home" + "/alice/private/token.txt"
+    ctx_sample: Dict[str, Any] = {
+        "target_repo": str(repo),
+        "effective_aw_home": str(tmp_path / "aw_home"),
+        "logical_roots": {
+            "records": str(repo / ".aw" / "records"),
+            "state": str(repo / ".aw" / "state"),
+        },
+        "physical_classes": {
+            "config_local": str(repo / ".aw" / "config" / "local.json"),
+        },
+        "permitted_commit_destinations": {
+            "primary": str(repo),
+            "empty_str": "",
+            "unset": None,
+            "private_only_map": {"user": "alice"},
+        },
+        "provenance": {
+            "preset": {"level": "explicit", "detail": str(direct_child)},
+            "role": {"level": "default", "detail": "builtin default"},
+            "aw_home": {"level": "global", "detail": "from user config"},
+        },
+    }
+    ctx_before = copy.deepcopy(ctx_sample)
+    expected_ctx = project_context.redact_public_context(ctx_sample)
+    actual_ctx = synth_state.redact_run_view(ctx_sample, repo_root=repo)
+    assert actual_ctx == expected_ctx
+    assert ctx_sample == ctx_before
+    assert actual_ctx["provenance"]["preset"]["detail"] == "<REDACTED_LOCAL_PATH>"
+    assert actual_ctx["provenance"]["role"]["detail"] == "builtin default"
+    assert actual_ctx["provenance"]["aw_home"]["detail"] == "<REDACTED_LOCAL_PATH>"
+    assert (
+        actual_ctx["permitted_commit_destinations"]["private_only_map"]
+        == "<REDACTED_LOCAL_PATH>"
+    )
+    assert actual_ctx["permitted_commit_destinations"]["empty_str"] == ""
+    assert actual_ctx["permitted_commit_destinations"]["unset"] is None
+
+    payload: Dict[str, Any] = {
+        "run_id": "run-parity-01",
+        "session_id": "secret-session-123",
+        "hostname": "dev-workstation",
+        "nested": {
+            **copy.deepcopy(ctx_sample),
+            "user": "alice",
+            "raw_log_path": str(tmp_path / "raw.log"),
+        },
+        "paths": [
+            str(nested_doc),
+            nested_doc,
+            str(tmp_path / "outside.txt"),
+            f"embedded {fake_home} path",
+        ],
+    }
+    payload_before = copy.deepcopy(payload)
+    redacted = synth_state.redact_run_view(payload, repo_root=repo)
+    assert payload == payload_before
+    assert "session_id" not in redacted
+    assert "hostname" not in redacted
+    assert "user" not in redacted["nested"]
+    assert "raw_log_path" not in redacted["nested"]
+    assert redacted["nested"] == expected_ctx
+    assert redacted["paths"] == [
+        "docs/guide.md",
+        "docs/guide.md",
+        "<REDACTED_LOCAL_PATH>",
+        "embedded <REDACTED_LOCAL_PATH> path",
+    ]
+
+
+def test_plan_transition_fast_path_and_unlogged_fallback_parity(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Behavioral regression test for plan_transition O(1) log fast path and unlogged fallback."""
+    repo, _commit = _init_repo(tmp_path, monkeypatch, name="plan-transition-parity")
+    rroot = research_contract.resolve_research_root(repo)
+    run_id, run_dir = synth_state.create_run_dir(
+        repo, set_id="ptfast", kind="research", state="running"
+    )
+    pub = synth_state.publish_research_record(
+        repo,
+        run_dir,
+        set_id="ptfast",
+        kind="source-draft",
+        slug="parity-doc",
+        summary="Log-backed research doc",
+        body="# Log-backed doc\n\nBody.\n",
+        run_role="candidate",
+        run_kind="research",
+        participant="opus",
+        ace="opencode",
+        model="opus55high",
+        identity_class="confirmed",
+        isolation="enforced",
+        assurance="thorough",
+        date_str="20261222",
+        target_status="active",
+        run_id=run_id,
+    )
+    # Seed a companion .data directory containing a Markdown file to confirm _all_docs pruning.
+    comp_dir = research_contract.companion_dir_for(pub.path)
+    comp_dir.mkdir(parents=True, exist_ok=True)
+    (comp_dir / "20261222-ptfast-99-99zaz-bop99-companion.findings.md").write_text(
+        "# Companion markdown\n", encoding="utf-8"
+    )
+
+    # Seed an unlogged legacy research document directly under research_root.
+    legacy_id6 = "88bab-fok22"
+    legacy_name = f"20261222-ptfast-02-{legacy_id6}-legacy-doc.findings.md"
+    legacy_path = rroot / legacy_name
+    legacy_path.write_text(
+        "---\n"
+        f"id: {legacy_id6}\n"
+        "created: 20261222\n"
+        "set: ptfast\n"
+        "order: 02\n"
+        "topic: [parity]\n"
+        "model: ''\n"
+        "kind: findings\n"
+        "status: active\n"
+        "outcome: none-yet\n"
+        "summary: Legacy unlogged doc\n"
+        "consumed-by: []\n"
+        "---\n\n# Legacy\n",
+        encoding="utf-8",
+    )
+
+    # Verify with a relative research_root so Move.old_path preserves the relative prefix.
+    monkeypatch.chdir(repo)
+    rel_rroot = Path(".aw/records/research")
+
+    mv_fast, err_fast = research_archive.plan_transition(
+        rel_rroot, pub.id6, "reference"
+    )
+    assert err_fast is None and mv_fast is not None
+    assert mv_fast.id6 == pub.id6
+    assert mv_fast.new_status == "reference"
+    assert (
+        mv_fast.old_path.relative_to(rel_rroot).as_posix()
+        == pub.path.relative_to(rroot).as_posix()
+    )
+    assert mv_fast.new_path == rel_rroot / "reference" / "202612" / pub.path.name
+
+    # Removing the metadata log forces fallback via _all_docs; with valid legacy frontmatter
+    # it must produce an identical Move target.
+    log_path = repo / ".aw" / "records" / "meta" / f"{pub.id6}.jsonl"
+    assert log_path.is_file()
+    pub.path.write_text(
+        "---\n"
+        f"id: {pub.id6}\n"
+        "created: 20261222\n"
+        "set: ptfast\n"
+        "order: 01\n"
+        "topic: [parity]\n"
+        "model: opus55high\n"
+        "kind: source-draft\n"
+        "status: active\n"
+        "outcome: none-yet\n"
+        "summary: Log-backed research doc\n"
+        "consumed-by: []\n"
+        "---\n\n# Log-backed doc\n",
+        encoding="utf-8",
+    )
+    log_path.unlink()
+    mv_fallback, err_fallback = research_archive.plan_transition(
+        rel_rroot, pub.id6, "reference"
+    )
+    assert err_fallback is None and mv_fallback == mv_fast
+
+    mv_legacy, err_legacy = research_archive.plan_transition(
+        rel_rroot, legacy_id6, "reference"
+    )
+    assert err_legacy is None and mv_legacy is not None
+    assert mv_legacy.id6 == legacy_id6
+    assert mv_legacy.old_path.relative_to(rel_rroot).as_posix() == legacy_name
+    assert mv_legacy.new_path == rel_rroot / "reference" / "202612" / legacy_name
+
+    # Companion .data/*.md must never be returned by _all_docs.
+    found_ids = {
+        parsed.id6 for _p, parsed, _fm in research_archive._all_docs(rel_rroot)
+    }
+    assert found_ids == {pub.id6, legacy_id6}

@@ -53,7 +53,6 @@ from agent_workflows import artifact_naming as _artifact_naming
 from agent_workflows import artifact_rename as _artifact_rename
 from agent_workflows import leak_sanitizer as _leak_sanitizer
 from agent_workflows import platform_lock as _platform_lock
-from agent_workflows import project_context as _project_context
 from agent_workflows import record_placement as _record_placement
 from agent_workflows import research_archive as _research_archive
 from agent_workflows import research_cmd as _research_cmd
@@ -407,13 +406,94 @@ def _looks_like_absolute_path(value: str) -> bool:
     return False
 
 
+def _is_path_like_provenance_detail(val: Any) -> bool:
+    s = str(val)
+    s_low = s.lower()
+    return "/" in s or "\\" in s or "~" in s or "home" in s_low or "user" in s_low
+
+
+def _redact_public_context_in_place(
+    cleaned: Dict[str, Any],
+    raw: Optional[Mapping[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Apply project_context.redact_public_context rules in-place on a freshly built dict."""
+    if "target_repo" in cleaned:
+        cleaned["target_repo"] = "<REDACTED_LOCAL_PATH>"
+    if "effective_aw_home" in cleaned:
+        cleaned["effective_aw_home"] = "<REDACTED_LOCAL_PATH>"
+
+    logical_roots = cleaned.get("logical_roots")
+    if isinstance(logical_roots, dict):
+        for k in logical_roots:
+            logical_roots[k] = "<REDACTED_LOCAL_PATH>"
+
+    physical_classes = cleaned.get("physical_classes")
+    if isinstance(physical_classes, dict):
+        for k in physical_classes:
+            physical_classes[k] = "<REDACTED_LOCAL_PATH>"
+
+    permitted = cleaned.get("permitted_commit_destinations")
+    if isinstance(permitted, dict):
+        raw_permitted = (
+            raw.get("permitted_commit_destinations")
+            if isinstance(raw, Mapping)
+            else None
+        )
+        raw_permitted_by_str: Optional[Dict[str, Any]] = None
+        if isinstance(raw_permitted, Mapping):
+            raw_permitted_by_str = {str(rk): rv for rk, rv in raw_permitted.items()}
+        for k, v in permitted.items():
+            raw_v = (
+                raw_permitted_by_str.get(k)
+                if raw_permitted_by_str is not None
+                else None
+            )
+            if v or raw_v:
+                permitted[k] = "<REDACTED_LOCAL_PATH>"
+
+    provenance = cleaned.get("provenance")
+    if isinstance(provenance, dict):
+        raw_prov = raw.get("provenance") if isinstance(raw, Mapping) else None
+        raw_prov_by_str: Optional[Dict[str, Any]] = None
+        if isinstance(raw_prov, Mapping):
+            raw_prov_by_str = {str(rk): rv for rk, rv in raw_prov.items()}
+        for field_name, prov in provenance.items():
+            if isinstance(prov, dict) and "detail" in prov:
+                raw_entry = (
+                    raw_prov_by_str.get(field_name)
+                    if raw_prov_by_str is not None
+                    else None
+                )
+                raw_detail_path_like = False
+                if isinstance(raw_entry, Mapping):
+                    for pk, pval in raw_entry.items():
+                        if str(pk) == "detail" and _is_path_like_provenance_detail(
+                            pval
+                        ):
+                            raw_detail_path_like = True
+                            break
+                if raw_detail_path_like or _is_path_like_provenance_detail(
+                    prov["detail"]
+                ):
+                    prov["detail"] = "<REDACTED_LOCAL_PATH>"
+
+    return cleaned
+
+
 def _sanitize_value(
     value: Any,
     *,
     repo_root: Optional[Path] = None,
     strip_private_keys: bool = True,
+    _repo_root_resolved: Optional[Path] = None,
 ) -> Any:
     """Recursively strip private run-only keys and redact machine-local absolute paths."""
+    resolved_root = _repo_root_resolved
+    if resolved_root is None and repo_root is not None:
+        try:
+            resolved_root = Path(repo_root).resolve()
+        except OSError:
+            resolved_root = None
     if isinstance(value, Mapping):
         cleaned: Dict[str, Any] = {}
         for k, v in value.items():
@@ -421,40 +501,48 @@ def _sanitize_value(
             if strip_private_keys and ks in _PRIVATE_COMPANION_KEYS:
                 continue
             cleaned[ks] = _sanitize_value(
-                v, repo_root=repo_root, strip_private_keys=strip_private_keys
+                v,
+                repo_root=repo_root,
+                strip_private_keys=strip_private_keys,
+                _repo_root_resolved=resolved_root,
             )
-        return _project_context.redact_public_context(cleaned)
+        return _redact_public_context_in_place(cleaned, raw=value)
     if isinstance(value, list):
         return [
             _sanitize_value(
-                item, repo_root=repo_root, strip_private_keys=strip_private_keys
+                item,
+                repo_root=repo_root,
+                strip_private_keys=strip_private_keys,
+                _repo_root_resolved=resolved_root,
             )
             for item in value
         ]
     if isinstance(value, tuple):
         return [
             _sanitize_value(
-                item, repo_root=repo_root, strip_private_keys=strip_private_keys
+                item,
+                repo_root=repo_root,
+                strip_private_keys=strip_private_keys,
+                _repo_root_resolved=resolved_root,
             )
             for item in value
         ]
     if isinstance(value, Path):
         if repo_root is not None:
+            if resolved_root is None:
+                return "<REDACTED_LOCAL_PATH>"
             try:
-                return value.resolve().relative_to(Path(repo_root).resolve()).as_posix()
+                return value.resolve().relative_to(resolved_root).as_posix()
             except (ValueError, OSError):
                 return "<REDACTED_LOCAL_PATH>"
         return "<REDACTED_LOCAL_PATH>" if value.is_absolute() else value.as_posix()
     if isinstance(value, str):
         if _looks_like_absolute_path(value):
             if repo_root is not None and not value.startswith("file://"):
+                if resolved_root is None:
+                    return "<REDACTED_LOCAL_PATH>"
                 try:
-                    return (
-                        Path(value)
-                        .resolve()
-                        .relative_to(Path(repo_root).resolve())
-                        .as_posix()
-                    )
+                    return Path(value).resolve().relative_to(resolved_root).as_posix()
                 except (ValueError, OSError):
                     return "<REDACTED_LOCAL_PATH>"
             return "<REDACTED_LOCAL_PATH>"
@@ -473,9 +561,14 @@ def redact_run_view(
     repo_root: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Pass a machine-readable synth run view through project_context.redact_public_context
-    and strip session IDs, usernames, hostnames, and machine-local absolute paths (R-81a, R-88)."""
-    redacted = _project_context.redact_public_context(copy.deepcopy(dict(payload)))
-    result = _sanitize_value(redacted, repo_root=repo_root, strip_private_keys=True)
+    rules and strip session IDs, usernames, hostnames, and machine-local absolute paths (R-81a, R-88)."""
+    repo_root_resolved = Path(repo_root).resolve() if repo_root is not None else None
+    result = _sanitize_value(
+        payload,
+        repo_root=repo_root,
+        strip_private_keys=True,
+        _repo_root_resolved=repo_root_resolved,
+    )
     assert isinstance(result, dict)
     return result
 

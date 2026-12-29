@@ -21,6 +21,7 @@ Consumes Order 01 (contract), Order 03 (doc scan) and Order 04 (reference-update
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from datetime import date, datetime
 from pathlib import Path
@@ -72,7 +73,23 @@ def _all_docs(
     if not research_root.is_dir():
         return out
     states = RI._cached_research_states(research_root, include_fields=True)
-    for p in sorted(research_root.rglob("*.md")):
+    md_paths: List[Path] = []
+    for dirpath, dirnames, filenames in os.walk(research_root, followlinks=False):
+        dir_p = Path(dirpath)
+        kept_dirs: List[str] = []
+        for d in dirnames:
+            if d.endswith(R.COMPANION_SUFFIX):
+                stem = d[: -len(R.COMPANION_SUFFIX)]
+                parsed_dir, _ = R.parse_name(stem + ".md")
+                if parsed_dir is not None and not os.path.islink(dir_p / d):
+                    continue
+            kept_dirs.append(d)
+        dirnames[:] = kept_dirs
+        for fname in filenames:
+            if fname.endswith(".md"):
+                md_paths.append(dir_p / fname)
+    md_paths.sort()
+    for p in md_paths:
         if p.name == "README.md":
             continue
         if R.companion_owner_stem(p, research_root) is not None:
@@ -252,7 +269,12 @@ def _resolve_one_research(
 
 
 def plan_transition_for_path(
-    research_root: Path, path: Path, new_status: str
+    research_root: Path,
+    path: Path,
+    new_status: str,
+    *,
+    state: Optional[artifact_meta.State] = None,
+    fm: Optional[Dict[str, object]] = None,
 ) -> Tuple[Optional[Move], Optional[str]]:
     """Plan a status transition + move for a document at ``path``. No writing."""
     if new_status not in R.STATUSES:
@@ -260,12 +282,18 @@ def plan_transition_for_path(
     parsed, _err = R.parse_name(path.name)
     if parsed is None:
         return None, f"file '{path.name}' is not a conformant research document"
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError as exc:
-        return None, f"cannot read {path.name}: {exc}"
-    states = RI._cached_research_states(research_root, include_fields=True)
-    fm = RI._state_to_frontmatter(states.get(path.resolve()), text, parsed=parsed)
+    if fm is None:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError as exc:
+            return None, f"cannot read {path.name}: {exc}"
+        if state is not None:
+            fm = RI._state_to_frontmatter(state, text, parsed=parsed)
+        else:
+            states = RI._cached_research_states(research_root, include_fields=True)
+            fm = RI._state_to_frontmatter(
+                states.get(path.resolve()), text, parsed=parsed
+            )
     if fm is None:
         return None, f"file '{path.name}' carries no valid YAML front matter"
     if parsed.kind == "research-prompt" and new_status in R.HOT_STATUSES:
@@ -284,14 +312,47 @@ def plan_transition(
     """Plan a status transition + move for one doc (keeping id6). No writing."""
     if new_status not in R.STATUSES:
         return None, f"status must be one of {sorted(R.STATUSES)}"
-    match = None
-    for p, parsed, _fm in _all_docs(research_root):
+    if research_root.is_dir() and _core.is_valid_artifact_id(id6):
+        _meta_ctx, records_root, scan_repo = RI._meta_context_for_research_root(
+            research_root
+        )
+        log_path = records_root / "meta" / f"{id6}.jsonl"
+        if log_path.is_file():
+            try:
+                lines = log_path.read_text(encoding="utf-8").splitlines(keepends=True)
+                st, _, _, _ = artifact_meta.replay(
+                    id6, "research", lines, records_root=records_root
+                )
+                if st.type == "research" and isinstance(st.path, str) and bool(st.path):
+                    cand = artifact_meta.source_path(st.path, records_root, scan_repo)
+                    if cand.is_file():
+                        cand_res = cand.resolve()
+                        rroot_res = research_root.resolve()
+                        if cand_res != rroot_res:
+                            rel = cand_res.relative_to(rroot_res)
+                            cand_path = research_root / rel
+                            if (
+                                cand_path.name != "README.md"
+                                and R.companion_owner_stem(cand_path, research_root)
+                                is None
+                            ):
+                                parsed, _ = R.parse_name(cand_path.name)
+                                if parsed is not None and parsed.id6 == id6:
+                                    return plan_transition_for_path(
+                                        research_root, cand_path, new_status, state=st
+                                    )
+            except (OSError, ValueError):
+                pass
+    match: Optional[Path] = None
+    match_fm: Optional[Dict[str, object]] = None
+    for p, parsed, fm in _all_docs(research_root):
         if parsed.id6 == id6:
             match = p
+            match_fm = fm
             break
     if match is None:
         return None, f"no research file has id6 '{id6}'"
-    return plan_transition_for_path(research_root, match, new_status)
+    return plan_transition_for_path(research_root, match, new_status, fm=match_fm)
 
 
 def _collect_all_citations(repo_root: Path, research_root: Path) -> set[str]:
