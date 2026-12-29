@@ -1,6 +1,6 @@
 ---
 id: 11dih-koc76
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/11dih-koc76.jsonl; use `aw show 11dih-koc76`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Tracked turn events, AW-ITEM per-item cost, and currencies
