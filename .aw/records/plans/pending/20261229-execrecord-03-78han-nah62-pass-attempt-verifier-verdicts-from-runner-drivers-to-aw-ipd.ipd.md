@@ -17,29 +17,29 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Map attempt verifier verdicts and thread them through all four runners
 
-- [ ] E-01 Add attempt verifier-to-finalize verdict mapping helper in `agent_workflows/runner_shared.py` (`34yef-mak44 R-02`).
+- [x] E-01 Add attempt verifier-to-finalize verdict mapping helper in `agent_workflows/runner_shared.py` (`34yef-mak44 R-02`).
   - Depends on: none
   - Expected outcome: A pure helper (`agent_workflows/runner_shared.py::finalize_verification_from_attempt` (proposed), signature `finalize_verification_from_attempt(attempt: Mapping[str, Any], *, verify_ran: bool, override: bool = False) -> tuple[str, str, str]`) in `agent_workflows/runner_shared.py` maps attempt verification state onto `(verifier_verdict, decided_by, decision)` per specification `34yef-mak44 R-02` part (c) using `agent_workflows/runner_shared.py::map_verdict`:
     (a) when `verify_ran is False` (for example `--no-verify`, `--no-audit`, or `validate=False`), returns `("not-checked", "driver", "accepted-with-override" if override else "verified")`;
     (b) when `verify_ran is True`, evaluates `v_map = map_verdict(attempt.get("verify_verdict_raw"))`: if `attempt.get("verify_verdict_recognized") is False` or `not v_map.recognized` (covering unrecognized verdict strings, unreadable JSON, and missing verifier outcome files), returns `("unrecognized", "verifier", "accepted-with-override" if override else "refused")`;
     (c) when `v_map.recognized` is `True` and `not v_map.downgrade` (`VERDICT_VERIFIED` or `VERDICT_VERIFIED_SPLIT`), if `attempt.get(VERIFICATION_REFUSED_KEY)` is truthy (driver refused the pass for session collision, missing test evidence, or failed split gate), returns `("agrees", "driver", "accepted-with-override" if override else "refused")`, otherwise returns `("agrees", "verifier", "verified")`;
     (d) when `v_map.recognized` is `True` and `v_map.downgrade` is `True` (`VERDICT_BLOCKED`, `VERDICT_CORRECTION_REQUIRED`, or `VERDICT_NOT_CONFORMING`), returns `("disagrees", "verifier", "accepted-with-override" if override else "refused")`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Thread `verifier_verdict`, `decided_by`, and `decision` through `agent_workflows/runner_shared.py::driver_finalize`, `agent_workflows/runner_shared.py::_call_driver_finalize`, `agent_workflows/runner_shared.py::finalize_with_contention_retry`, the fallback `driver_finalize` lambda in `agent_workflows/runner_shared.py::execute_item_core`, and both `execute_item_core` finalize call sites (`34yef-mak44 R-02`).
+- [x] E-02 Thread `verifier_verdict`, `decided_by`, and `decision` through `agent_workflows/runner_shared.py::driver_finalize`, `agent_workflows/runner_shared.py::_call_driver_finalize`, `agent_workflows/runner_shared.py::finalize_with_contention_retry`, the fallback `driver_finalize` lambda in `agent_workflows/runner_shared.py::execute_item_core`, and both `execute_item_core` finalize call sites (`34yef-mak44 R-02`).
   - Depends on: E-01
   - Expected outcome: `agent_workflows/runner_shared.py::driver_finalize` accepts optional keyword arguments `verifier_verdict: str | None = None`, `decided_by: str | None = None`, and `decision: str | None = None` and appends `--verifier-verdict`, `--decided-by`, and `--decision` to `extra_args` only when each value is not `None` and non-empty (leaving `None` omitted so `aw ipd finalize` applies its own defaults, and preserving the flags across `_exec_finalize` missing-ack retries). `_call_driver_finalize` and `finalize_with_contention_retry` forward those keyword arguments using an ordered `TypeError` fallback cascade that preserves `evidence_out` for legacy 7-argument stubs (`run_id`, `evidence_out`), forwards verification arguments even when `evidence_out is None`, and falls back to `(run_id,)` and 5-argument positional stubs when needed. The fallback `driver_finalize` lambda inside `execute_item_core` (used when `driver_module` omits `driver_finalize`) accepts and forwards `verifier_verdict`, `decided_by`, and `decision` to `globals()["driver_finalize"]`. Both the isolated-lane arm and non-lane arm finalize call sites in `execute_item_core` compute `(verifier_verdict, decided_by, decision)` via `finalize_verification_from_attempt(attempt, verify_ran=bool(validate))` and pass them to `finalize_with_contention_retry`. Lane integration (`agent_workflows/runner_shared.py::integrate_lane_branch`) never rewrites the lane's `op: finalize` event.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Forward `verifier_verdict`, `decided_by`, and `decision` in the four host `driver_finalize` wrappers (`oc.py`, `agy.py`, `codex.py`, `kiro.py`) (`34yef-mak44 R-02`).
+- [x] E-03 Forward `verifier_verdict`, `decided_by`, and `decision` in the four host `driver_finalize` wrappers (`oc.py`, `agy.py`, `codex.py`, `kiro.py`) (`34yef-mak44 R-02`).
   - Depends on: E-02
   - Expected outcome: `agent_workflows/runners/oc.py::driver_finalize`, `agent_workflows/runners/agy.py::driver_finalize`, `agent_workflows/runners/codex.py::driver_finalize`, and `agent_workflows/runners/kiro.py::driver_finalize` each accept optional keyword-only arguments `verifier_verdict: str | None = None`, `decided_by: str | None = None`, and `decision: str | None = None` and forward them unchanged to `agent_workflows/runner_shared.py::driver_finalize`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add `tests/test_runner_finalize_verdicts.py` verifying verdict mapping, CLI argument forwarding across all four host wrappers, `execute_item_core` lane and non-lane call sites, and end-to-end `op: finalize` payload verification (`34yef-mak44 R-02`).
+- [x] E-04 Add `tests/test_runner_finalize_verdicts.py` verifying verdict mapping, CLI argument forwarding across all four host wrappers, `execute_item_core` lane and non-lane call sites, and end-to-end `op: finalize` payload verification (`34yef-mak44 R-02`).
   - Depends on: E-03
   - Expected outcome: New behavioral test module `tests/test_runner_finalize_verdicts.py` passes assertions covering `VERIFIED` and `VERIFIED_SPLIT` -> `("agrees", "verifier", "verified")`, driver-refused `VERIFIED` (`VERIFICATION_REFUSED_KEY` set) -> `("agrees", "driver", "refused")`, `BLOCKED` / `CORRECTION_REQUIRED` / `NOT CONFORMING` -> `("disagrees", "verifier", "refused")`, unrecognized or absent verifier verdict when `verify_ran=True` -> `("unrecognized", "verifier", "refused")`, `verify_ran=False` -> `("not-checked", "driver", "verified")`, `override=True` -> `"accepted-with-override"`, ordered `_call_driver_finalize` backward compatibility (5-arg, 6-arg `run_id`, 7-arg `run_id` + `evidence_out`, and full signature with `evidence_out=None`), forwarding through all four host wrappers (`oc`, `agy`, `codex`, `kiro`) and `execute_item_core`'s fallback `driver_finalize` lambda plus both lane and non-lane call sites, and verification that `integrate_lane_branch` leaves the lane's committed `op: finalize` event bytes untouched.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -124,25 +124,84 @@ No open questions. Attempt-level verifier copying follows specification `34yef-m
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_runner_finalize_verdicts.py` output confirming (`34yef-mak44 AC-02`) `finalize_verification_from_attempt` maps `VERIFIED` and `VERIFIED_SPLIT` -> `("agrees", "verifier", "verified")`, driver-refused `VERIFIED` (`VERIFICATION_REFUSED_KEY` set) -> `("agrees", "driver", "refused")`, `BLOCKED` / `CORRECTION_REQUIRED` / `NOT CONFORMING` -> `("disagrees", "verifier", "refused")`, unrecognized or absent verdict when `verify_ran=True` -> `("unrecognized", "verifier", "refused")`, `verify_ran=False` -> `("not-checked", "driver", "verified")`, and `override=True` -> `"accepted-with-override"`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_runner_finalize_verdicts.py
+    Using --randomly-seed=3739874930
+    collected 37 items
+    tests/test_runner_finalize_verdicts.py ................................. [ 89%]
+    ....                                                                     [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    37 passed in 3.19s
+    (exit 0)
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_runner_finalize_verdicts.py tests/test_runner_finalize_message.py tests/test_runner_fallback_bindings.py tests/test_contention_wait.py` output confirming (`34yef-mak44 AC-02`) `driver_finalize` passes `--verifier-verdict`, `--decided-by`, and `--decision` into `aw ipd finalize` when non-empty (and omits `None`), `_call_driver_finalize` preserves backward compatibility across 5-arg, 6-arg `run_id`, and 7-arg `run_id` + `evidence_out` stubs while forwarding verification kwargs when `evidence_out is None`, `execute_item_core`'s fallback `driver_finalize` lambda forwards verification kwargs, and both the lane arm and non-lane arm finalize call sites pass `finalize_verification_from_attempt(attempt, verify_ran=bool(validate))`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_runner_finalize_verdicts.py tests/test_runner_finalize_message.py tests/test_runner_fallback_bindings.py tests/test_contention_wait.py
+    Using --randomly-seed=3672048198
+    collected 62 items
+    tests/test_runner_finalize_verdicts.py ................................. [ 53%]
+    ....                                                                     [ 59%]
+    tests/test_contention_wait.py ............                               [ 79%]
+    tests/test_runner_finalize_message.py .......                            [ 90%]
+    tests/test_runner_fallback_bindings.py ......                            [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    62 passed in 6.99s
+    (exit 0)
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_runner_finalize_verdicts.py` output confirming (`34yef-mak44 AC-02`) `oc.driver_finalize`, `agy.driver_finalize`, `codex.driver_finalize`, and `kiro.driver_finalize` all forward `verifier_verdict`, `decided_by`, and `decision` unchanged to `runner_shared.driver_finalize`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_runner_finalize_verdicts.py
+    Using --randomly-seed=3739874930
+    collected 37 items
+    tests/test_runner_finalize_verdicts.py ................................. [ 89%]
+    ....                                                                     [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    37 passed in 3.19s
+    (exit 0)
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_runner_finalize_verdicts.py tests/test_ipd_finalize_record.py` output confirming (`34yef-mak44 AC-02`) end-to-end `op: finalize` payload verification and immutability of committed `op: finalize` event bytes across `integrate_lane_branch`, plus bare `python3 -m pytest`, `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/runners/oc.py agent_workflows/runners/agy.py agent_workflows/runners/codex.py agent_workflows/runners/kiro.py`, and `aw check --agent` outputs all passing with zero errors.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_runner_finalize_verdicts.py tests/test_ipd_finalize_record.py
+    Using --randomly-seed=2333957467
+    collected 60 items
+    tests/test_runner_finalize_verdicts.py ................................. [ 55%]
+    ....                                                                     [ 61%]
+    tests/test_ipd_finalize_record.py .......................                [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    60 passed in 7.87s
+    (exit 0)
+
+    $ python3 -m pytest
+    NOTE: 12424 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3967 passed, 1 skipped, 7 warnings in 27.60s
+    (exit 0)
+
+    $ python3 -m mypy agent_workflows/runner_shared.py agent_workflows/runners/oc.py agent_workflows/runners/agy.py agent_workflows/runners/codex.py agent_workflows/runners/kiro.py
+    Success: no issues found in 5 source files
+    (exit 0)
+
+    $ aw check --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":49,"findings_by_severity":{"error":0,"warning":0,"info":49},"evidence":["inventory","rules"],"next":"aw ipd board"}
+    (exit 0)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
