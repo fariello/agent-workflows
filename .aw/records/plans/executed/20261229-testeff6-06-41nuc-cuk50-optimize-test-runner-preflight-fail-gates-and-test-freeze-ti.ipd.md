@@ -1,6 +1,6 @@
 ---
 id: 41nuc-cuk50
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/41nuc-cuk50.jsonl; use `aw show 41nuc-cuk50`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Optimize test_runner_preflight_fail_gates and test_freeze_time_refusal with inproc CLI, cached templates, and worker capability probes
