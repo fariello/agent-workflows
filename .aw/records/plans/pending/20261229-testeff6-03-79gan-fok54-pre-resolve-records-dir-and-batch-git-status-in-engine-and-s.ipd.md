@@ -1,6 +1,6 @@
 ---
 id: 79gan-fok54
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/79gan-fok54.jsonl; use `aw show 79gan-fok54`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Pre-resolve records_dir and batch git status in engine, and scope REPO_ROOT version cache in test_installer
@@ -13,7 +13,7 @@ Eliminate three measured installer hot paths that dominate `tests/test_installer
 
 1. Repeated `agent_workflows/project_context.py::project_records_dir` and `agent_workflows/project_context.py::_stored_physical_classes` lookups inside `agent_workflows/engine.py::_records_member_destination` (~50+ calls per install) by pre-resolving `records_dir` once inside `agent_workflows/engine.py::_install_into_repo_impl` after layout migration and threading an optional `records_dir_override` parameter through the README ensurers and setup-artifact helpers.
 2. Duplicate `git --no-optional-locks status` subprocess spawns inside `agent_workflows/engine.py::prompt_and_run_commit`, which currently runs one `git status --porcelain -- .aw/.gitignore` subprocess followed immediately by a batched `git status --porcelain -z -uall -- <candidates>` subprocess on every install.
-3. Repeated `agent_workflows/versioning.py::resolve_version` (`git --no-optional-locks describe` + `git --no-optional-locks status`, ~0.20s each) across 65+ static-`REPO_ROOT` tests in `tests/test_installer.py`, by caching the static `REPO_ROOT` version once per worker process for static-source test classes while keeping `VersionResolutionTests`, `NestedSourceSiblingVersionTests`, `ResolvedVersionStampTests`, and `ResolvedIndexStampTests` (and all temporary-source-repo tests) completely uncached.
+3. Repeated `agent_workflows/versioning.py::resolve_version` (`git --no-optional-locks describe` + `git --no-optional-locks status`, ~0.20s each) across 65+ static-source tests in `tests/test_installer.py` (invoked via `agent_workflows/engine.py::read_version(SOURCE_WORKFLOWS)` with `version_file` pointing at the static repository `VERSION` file, as well as direct `REPO_ROOT` lookups), by caching static-repository version lookups once per worker process for static-source test classes while keeping `VersionResolutionTests`, `NestedSourceSiblingVersionTests`, `ResolvedVersionStampTests`, and `ResolvedIndexStampTests` (and all temporary-source-repo tests) completely uncached.
 
 Add focused behavioral regression coverage and back all edits with two post-commit `tools/mutation_probe.py` runs. This Implementation Plan Document (IPD) is Order 03 of plan Set `testeff6` (orchestrated by `61juv-poc94`), graduating backlog item `24hat-yih93`.
 
@@ -23,32 +23,35 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Pre-resolve `records_dir` and batch `git status` in `agent_workflows/engine.py`
 
-- [ ] E-01 Capture pre-edit baseline timing for `tests/test_installer.py`, then pre-resolve `records_dir` across `_install_into_repo_impl` and fold `.aw/.gitignore` into the single batched `git status` probe in `prompt_and_run_commit`:
-  1. Before editing any file, run `python3 -m pytest -m "" tests/test_installer.py` on the unmodified base commit and record the pass summary and wall-clock duration for `V-02`.
+- [ ] E-01 Capture pre-edit baseline timings for `tests/test_installer.py`, then pre-resolve `records_dir` across `_install_into_repo_impl` and fold `.aw/.gitignore` into the single batched `git status` probe in `prompt_and_run_commit`:
+  1. Before editing any file, run `python3 -m pytest -m "" --durations=0 tests/test_installer.py` on the unmodified base commit and record the pass summary, wall-clock duration, and `>= 0.5s` call-duration sum for `V-02`.
   2. In `agent_workflows/engine.py::_records_member_destination`, accept an optional keyword argument `records_dir_override: Optional[Path] = None` (defaulting to `agent_workflows/project_context.py::project_records_dir(repo_root)` when `None`, preserving full backward compatibility for direct callers).
-  3. In `agent_workflows/engine.py::_install_into_repo_impl`, resolve `records_dir = project_records_dir(plan.repo_root)` once after `migrate_legacy_layout` (and refresh it if a step mutates placement configuration) and thread `records_dir_override=records_dir` into `ensure_plans_readmes`, `ensure_docs_readmes`, `ensure_prompts_readmes`, `_write_readme_if_missing`, and `create_setup_artifacts` (each accepting optional `records_dir_override: Optional[Path] = None`). Leave companion/home placement resolution semantics byte-for-byte identical.
-  4. In `agent_workflows/engine.py::prompt_and_run_commit`, remove the standalone `git --no-optional-locks status --porcelain -- .aw/.gitignore` subprocess call and fold `AW_GITIGNORE_PATH` (when `(Path(plan.repo_root) / AW_GITIGNORE_PATH).is_file()`) directly into `_all_candidates` for the existing single batched `git --no-optional-locks status --porcelain -z -uall --` probe. When `AW_GITIGNORE_PATH` appears in `_changed` and is not already in `files_to_commit`, add `files_to_commit[AW_GITIGNORE_PATH] = _labels.get(AW_GITIGNORE_PATH, "modified")` (so a run whose sole change is a backfilled `.aw/.gitignore` still offers and commits `.aw/.gitignore` identically).
+  3. In `agent_workflows/engine.py::_install_into_repo_impl`, resolve `records_dir = project_records_dir(plan.repo_root)` once after `migrate_legacy_layout` and `migrate_root_state_records` (before `ensure_plans_readmes`; none of the README or setup helpers mutate placement configuration), and thread `records_dir_override=records_dir` through `agent_workflows/engine.py::ensure_plans_readmes`, `agent_workflows/engine.py::ensure_docs_readmes`, `agent_workflows/engine.py::ensure_prompts_readmes`, `agent_workflows/engine.py::create_setup_artifacts`, `agent_workflows/engine.py::_create_if_absent`, `agent_workflows/engine.py::migrate_local_lanes_to_untracked`, and `agent_workflows/engine.py::_lane_bases` (each accepting optional `records_dir_override: Optional[Path] = None`). Leave companion and home placement resolution semantics byte-for-byte identical.
+  4. In `agent_workflows/engine.py::prompt_and_run_commit`, remove the standalone `git --no-optional-locks status --porcelain -- .aw/.gitignore` subprocess call. Compute `_check_aw_gi = use_git and (Path(plan.repo_root) / AW_GITIGNORE_PATH).is_file()`, widen the outer batched-probe guard from `if use_git and (files_to_commit or extra_normalized):` to `if use_git and (files_to_commit or extra_normalized or _check_aw_gi):`, and include `AW_GITIGNORE_PATH` in `_all_candidates` whenever `_check_aw_gi` is true. When `_probe.returncode == 0` and `_check_aw_gi` is true and `AW_GITIGNORE_PATH` appears in `_changed` and is not already in `files_to_commit`, add `files_to_commit[AW_GITIGNORE_PATH] = _labels.get(AW_GITIGNORE_PATH, "modified")` (so a run whose sole change is a backfilled `.aw/.gitignore` still runs the probe, stages `.aw/.gitignore` if untracked, and offers and commits it identically). When `_probe.returncode != 0`, do not add `AW_GITIGNORE_PATH` to `files_to_commit` (preserving the prior `_dirty.returncode == 0` fail-safe guard).
   - Depends on: none
-  - Expected outcome: `_install_into_repo_impl` eliminates ~50+ redundant `project_records_dir` / `_stored_physical_classes` lookups per install, `prompt_and_run_commit` saves one `git status` subprocess per install while preserving `.aw/.gitignore` backfill commit detection, and all installer, CLI, and record-placement tests pass with 0 failures.
+  - Expected outcome: `_install_into_repo_impl` eliminates ~50+ redundant `project_records_dir` / `_stored_physical_classes` lookups per install, `prompt_and_run_commit` saves one `git status` subprocess per install while preserving `.aw/.gitignore` backfill commit detection (including when `.aw/.gitignore` is the only changed path), and all installer, commit, CLI, and record-placement tests pass with 0 failures.
   - Execution state: pending
 
 ### Task group 2: Scope static-`REPO_ROOT` version caching and add behavioral regression tests in `tests/test_installer.py`
 
-- [ ] E-02 Memoize static-`REPO_ROOT` `versioning.resolve_version` once per worker process for static-source test classes in `tests/test_installer.py` and add behavioral regression tests without deleting any existing test function, row, or assertion:
-  1. In `tests/test_installer.py`, add a module-level autouse pytest fixture (leaving `python3 -m unittest` runs cleanly unaffected) that computes `_STATIC_REPO_ROOT_VERSION = VER.resolve_version(REPO_ROOT)` once per worker process and wraps `VER.resolve_version` so calls whose `Path(repo_root).resolve() == REPO_ROOT.resolve()` and `version_file is None` return the cached string without re-spawning `git --no-optional-locks describe` and `git --no-optional-locks status` across 65+ static-source tests. Explicitly bypass the wrapper for `VersionResolutionTests`, `NestedSourceSiblingVersionTests`, `ResolvedVersionStampTests`, and `ResolvedIndexStampTests` (via `request.cls` check), and always pass through uncached for any non-`REPO_ROOT` `repo_root` or explicit `version_file`.
+- [ ] E-02 Memoize static-repository `versioning.resolve_version` lookups once per worker process for static-source test classes in `tests/test_installer.py` and add behavioral regression tests without deleting any existing test function, row, or assertion:
+  1. In `tests/test_installer.py`, add a module-level autouse pytest fixture (leaving `python3 -m unittest` runs cleanly unaffected) that imports `agent_workflows.versioning`, skips wrapping when `request.cls` is one of `VersionResolutionTests`, `NestedSourceSiblingVersionTests`, `ResolvedVersionStampTests`, or `ResolvedIndexStampTests`, and otherwise patches `versioning.resolve_version` via `monkeypatch.setattr`. Cache results per worker process in a module dictionary keyed by `(Path(repo_root).resolve(), Path(version_file).resolve() if version_file is not None else None)` strictly when `Path(repo_root).resolve()` belongs to `{REPO_ROOT.resolve(), (REPO_ROOT / ".aw" / "system").resolve(), SOURCE_WORKFLOWS.resolve()}` and `version_file` is either `None` or resolves to `(REPO_ROOT / ".aw" / "system" / "VERSION").resolve()` or `(REPO_ROOT / ".agents" / "workflows" / "VERSION").resolve()` (matching both `agent_workflows/engine.py::read_version(SOURCE_WORKFLOWS)` calls, which pass `version_file=_nested_bundle_version_path(source_root)`, and direct `resolve_version(REPO_ROOT)` calls). Pass all other `repo_root` or `version_file` arguments straight through to the original unwrapped `resolve_version`.
   2. Add focused behavioral regression tests in `tests/test_installer.py` (zero `inspect`, `ast`, regex, or line-count code-pinning checks) verifying:
-     - (a) `agent_workflows/engine.py::prompt_and_run_commit` still detects, offers, and commits a modified `.aw/.gitignore` when `.aw/.gitignore` is the only changed path on disk (the D85 backfill case); and
+     - (a) `agent_workflows/engine.py::prompt_and_run_commit` still detects, offers, and commits a modified `.aw/.gitignore` when `.aw/.gitignore` is the only changed path on disk (empty `installed`, `pruned`, `extra_commit_paths`, the D85 backfill case); and
      - (b) `agent_workflows/engine.py::_records_member_destination` with `records_dir_override` matches `project_records_dir` for `.aw/records/...` paths and returns `repo_root / rel` for non-records paths.
   3. Keep every existing test function, preservation row, overwrite-prompt row, layout row, and template-immutability check in `tests/test_installer.py` 100% intact (zero deleted `def test_` functions).
   - Depends on: E-01
-  - Expected outcome: `tests/test_installer.py` passes with 0 failures, zero deleted tests or assertions, untouched version-resolution tests, and a substantial wall-clock reduction compared to the `E-01` baseline.
+  - Expected outcome: `tests/test_installer.py` passes with 0 failures, zero deleted tests or assertions, untouched version-resolution tests, and a substantial wall-clock and `>= 0.5s` call-duration reduction compared to the `E-01` baseline.
   - Execution state: pending
 
-### Task group 3: Commit, verify timings and types, and run post-commit mutation probes
+### Task group 3: Verify timings and types, commit, and run post-commit mutation probes
 
-- [ ] E-03 Commit the `E-01` and `E-02` edits across the two declared paths via `aw commit 79gan-fok54 -- agent_workflows/engine.py tests/test_installer.py` (required because `tools/mutation_probe.py::probe` checks out committed `HEAD` into an isolated worktree). Then run `python3 -m mypy agent_workflows`, bare `python3 -m pytest` (core merge gate), regression suites (`tests/test_cli.py`, `tests/test_versioning.py`, `tests/test_record_placement.py`), same-host post-edit `python3 -m pytest -m "" tests/test_installer.py`, and the two post-commit `tools/mutation_probe.py` JavaScript Object Notation (JSON) checks specified in `V-03`.
+- [ ] E-03 Verify all checks before committing, commit the green edits, and run post-commit mutation probes:
+  1. Run `python3 -m mypy agent_workflows`, targeted regression suites (`tests/test_cli.py`, `tests/test_versioning.py`, `tests/test_record_placement.py`, `tests/test_install_commit.py`, `tests/test_install_report_truth.py`, `tests/test_agent_commit_identity.py`), same-host post-edit `python3 -m pytest -m "" --durations=0 tests/test_installer.py`, and bare `python3 -m pytest` (core merge gate).
+  2. Commit the green `E-01` and `E-02` edits across the two declared paths via `aw commit 79gan-fok54 -- agent_workflows/engine.py tests/test_installer.py` (required because `tools/mutation_probe.py::probe` checks out committed `HEAD` into an isolated worktree).
+  3. Run the two post-commit `tools/mutation_probe.py` JavaScript Object Notation (JSON) checks specified in `V-03` against that committed `HEAD` and verify `"head"` matches `git rev-parse HEAD`.
   - Depends on: E-01, E-02
-  - Expected outcome: `python3 -m mypy agent_workflows` reports 0 issues, bare `python3 -m pytest` and all targeted suites pass with 0 failures and measurable wall-clock reduction against the `E-01` baseline in `tests/test_installer.py`, and both post-commit `tools/mutation_probe.py` JSON outputs report `"head"` matching `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
+  - Expected outcome: `python3 -m mypy agent_workflows` reports 0 issues, bare `python3 -m pytest` and all targeted suites pass with 0 failures and measurable wall-clock and `>= 0.5s` call-duration reduction against the `E-01` baseline in `tests/test_installer.py`, the green edits are committed cleanly via `aw commit`, and both post-commit `tools/mutation_probe.py` JSON outputs report `"head"` matching `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
@@ -74,20 +77,19 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ```mermaid
 flowchart TD
-    I0["engine._install_into_repo_impl"] --> M["Run migrate_legacy_layout"]
+    I0["engine._install_into_repo_impl"] --> M["Run migrate_legacy_layout and migrate_root_state_records"]
     M --> R["Pre-resolve records_dir once via project_records_dir"]
-    R --> E["Pass records_dir_override to README ensurers and create_setup_artifacts"]
+    R --> E["Pass records_dir_override to README ensurers, create_setup_artifacts, _create_if_absent, and lane helpers"]
     E --> C["prompt_and_run_commit"]
-    C --> G{"AW_GITIGNORE_PATH exists on disk?"}
-    G -- "Yes" --> ADD["Include AW_GITIGNORE_PATH in _all_candidates"]
-    G -- "No" --> BAT["Run single batched git status --porcelain -z -uall"]
-    ADD --> BAT
-    BAT --> INC["Add AW_GITIGNORE_PATH to files_to_commit if present in _changed"]
+    C --> G{"use_git and (files_to_commit or extra_normalized or _check_aw_gi)?"}
+    G -- "No" --> SKIP["Skip git status probe"]
+    G -- "Yes" --> BAT["Build _all_candidates (including AW_GITIGNORE_PATH if _check_aw_gi) and run single batched git status"]
+    BAT --> INC["If returncode == 0 and AW_GITIGNORE_PATH in _changed, add to files_to_commit"]
 ```
 
-1. **`agent_workflows/engine.py` (Remediation Risk: Low):** Add optional `records_dir_override` to `_records_member_destination` and its README/setup callers inside `_install_into_repo_impl`, and merge the `.aw/.gitignore` check into `prompt_and_run_commit`'s single batched `git status` call.
-2. **`tests/test_installer.py` (Remediation Risk: Low):** Add a scoped autouse pytest fixture caching `resolve_version(REPO_ROOT)` once per worker process for static-source classes (excluding `VersionResolutionTests`, `NestedSourceSiblingVersionTests`, `ResolvedVersionStampTests`, and `ResolvedIndexStampTests`), and add behavioral regression tests for `.aw/.gitignore`-only commits and `_records_member_destination` override parity.
-3. **Commit, timings, and mutation proof (Remediation Risk: Low):** Commit the two declared paths via `aw commit`, verify `mypy`, regression suites, bare `python3 -m pytest`, and same-host post-edit timings against the `E-01` baseline, and run two post-commit `tools/mutation_probe.py` checks.
+1. **`agent_workflows/engine.py` (Remediation Risk: Low):** Add optional `records_dir_override` to `_records_member_destination`, `ensure_plans_readmes`, `ensure_docs_readmes`, `ensure_prompts_readmes`, `create_setup_artifacts`, `_create_if_absent`, `migrate_local_lanes_to_untracked`, and `_lane_bases` inside `_install_into_repo_impl`, and merge the `.aw/.gitignore` check into `prompt_and_run_commit`'s single batched `git status` call (widening the outer probe guard so `.aw/.gitignore`-only runs still execute the probe).
+2. **`tests/test_installer.py` (Remediation Risk: Low):** Add a scoped autouse pytest fixture caching static-repository `versioning.resolve_version` calls (`REPO_ROOT`, `.aw/system`, `SOURCE_WORKFLOWS` with default `None` or static `VERSION` file) once per worker process for static-source classes (excluding `VersionResolutionTests`, `NestedSourceSiblingVersionTests`, `ResolvedVersionStampTests`, and `ResolvedIndexStampTests`), and add behavioral regression tests for `.aw/.gitignore`-only commits and `_records_member_destination` override parity.
+3. **Verify, commit, and run mutation probes (Remediation Risk: Low):** Verify `mypy`, regression suites (including `tests/test_install_commit.py`, `tests/test_install_report_truth.py`, and `tests/test_agent_commit_identity.py`), bare `python3 -m pytest`, and same-host post-edit `--durations=0` timings against the `E-01` baseline; commit the two declared paths via `aw commit`; and run two post-commit `tools/mutation_probe.py` checks against committed `HEAD`.
 
 ## Deferred / out of scope (with reason)
 
@@ -101,8 +103,8 @@ flowchart TD
 
 ## Required tests / validation
 
-- Same-host pre-edit (`E-01`) and post-edit (`E-03`) `python3 -m pytest -m "" tests/test_installer.py` pass outputs and wall-clock timings, plus `git diff tests/test_installer.py` confirming zero deleted tests, rows, or assertions and zero code-pinning checks.
-- Regression suites: `tests/test_cli.py`, `tests/test_versioning.py`, and `tests/test_record_placement.py`.
+- Same-host pre-edit (`E-01`) and post-edit (`E-03`) `python3 -m pytest -m "" --durations=0 tests/test_installer.py` pass outputs, wall-clock timings, and `>= 0.5s` call-duration sums, plus `git diff tests/test_installer.py` confirming zero deleted tests, rows, or assertions and zero code-pinning checks.
+- Regression suites: `tests/test_cli.py`, `tests/test_versioning.py`, `tests/test_record_placement.py`, `tests/test_install_commit.py`, `tests/test_install_report_truth.py`, and `tests/test_agent_commit_identity.py`.
 - `python3 -m mypy agent_workflows` (0 issues).
 - Bare `python3 -m pytest` (core merge gate, pasting the `N passed` summary line).
 - Two post-commit `tools/mutation_probe.py` JSON runs confirming `"head"` matches `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
@@ -120,12 +122,12 @@ No open questions. Backlog `24hat-yih93` and executed Wave 5 plan `91haj-qaq98` 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Paste actual outputs from `python3 -m pytest -m "" tests/test_cli.py tests/test_versioning.py tests/test_record_placement.py` and the new `.aw/.gitignore`-only `prompt_and_run_commit` and `_records_member_destination` override behavioral tests in `tests/test_installer.py` confirming 0 failures.
+  - Required evidence: Paste actual outputs from `python3 -m pytest -m "" tests/test_cli.py tests/test_versioning.py tests/test_record_placement.py tests/test_install_commit.py tests/test_install_report_truth.py tests/test_agent_commit_identity.py` and the new `.aw/.gitignore`-only `prompt_and_run_commit` and `_records_member_destination` override behavioral tests in `tests/test_installer.py` confirming 0 failures.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: Paste actual same-host pre-edit (`E-01`) and post-edit (`E-03`) `python3 -m pytest -m "" tests/test_installer.py` outputs confirming 0 failures and measurable wall-clock reduction, passing output from `VersionResolutionTests`, `NestedSourceSiblingVersionTests`, `ResolvedVersionStampTests`, and `ResolvedIndexStampTests`, and `git diff tests/test_installer.py` confirming zero deleted tests, rows, or assertions and zero code-pinning checks.
+  - Required evidence: Paste actual same-host pre-edit (`E-01`) and post-edit (`E-03`) `python3 -m pytest -m "" --durations=0 tests/test_installer.py` outputs confirming 0 failures and measurable wall-clock and `>= 0.5s` call-duration reduction, passing output from `VersionResolutionTests`, `NestedSourceSiblingVersionTests`, `ResolvedVersionStampTests`, and `ResolvedIndexStampTests`, and `git diff tests/test_installer.py` confirming zero deleted tests, rows, or assertions and zero code-pinning checks.
   - Observed evidence:
   - Result: pending
 
