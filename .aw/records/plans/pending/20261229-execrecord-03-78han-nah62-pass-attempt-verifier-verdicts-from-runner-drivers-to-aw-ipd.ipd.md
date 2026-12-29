@@ -95,7 +95,7 @@ flowchart TD
 - Changing the verifier prompt or verifier outcome format from attempt-level to per-V-item verdicts: explicitly non-goal `N5` in specification `34yef-mak44` and resolved by keeping attempt-level copying for this Set.
   - Carrier-Declined: explicitly non-goal N5 of approved specification 34yef-mak44; attempt-level copying satisfies R-02(c) and AC-02.
 - Enforcing `34yef-mak44 R-10` writer refusal of new scope `op: set` and hardening `executed_transition_gate.py`: owned by parallel sibling child `34piy-cog36`.
-  - Carrier: 34piy-cog36
+  - Carrier: 43qug-wox10
 - Clone-safe CLI query flags and documentation updates: owned by child `87fux-now67`.
   - Carrier: 87fux-now67
 

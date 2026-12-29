@@ -39,18 +39,13 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: Child `78han-nah62` maps attempt verifier verdicts in `agent_workflows/runner_shared.py`, forwards verification flags through `execute_item_core`'s fallback `driver_finalize` lambda and `oc.py`, `agy.py`, `codex.py`, and `kiro.py` (`34yef-mak44 R-02`, `34yef-mak44 G1`), adds `tests/test_runner_finalize_verdicts.py`, passes validation, and reaches `executed`.
   - Execution state: pending
 
-- [ ] E-04 CONFIRM 34piy-cog36 REACHED executed
-  - Depends on: E-02
-  - Expected outcome: Child `34piy-cog36` refuses new `op: set`/`unset` of `scope_result`, `out_of_scope_paths`, and `widened_paths` (`34yef-mak44 R-10`, `34yef-mak44 G4`) and enforces writer and `replay()` refusal of non-orchestrator bare `transition -> executed` appends in `agent_workflows/artifact_meta.py` (`34yef-mak44 R-01`), hardens `executed_transition_gate.py` to accept only `op: finalize` or orchestrator rollup retirement (`34yef-mak44 R-09`, `34yef-mak44 G3`), migrates the affected writer, gate, and bare-transition test modules, passes validation, and reaches `executed`.
-  - Execution state: pending
-
 - [ ] E-05 CONFIRM 40nex-vig96 REACHED executed
   - Depends on: E-01
   - Expected outcome: Child `40nex-vig96` adds `evidence-changed-after-finalize` post-finalize integrity verification in `agent_workflows/meta_cli.py::check_meta` (`34yef-mak44 R-08`, `34yef-mak44 G2`), adds behavioral tests in `tests/test_check_meta.py`, passes validation, and reaches `executed`.
   - Execution state: pending
 
 - [ ] E-06 CONFIRM 87fux-now67 REACHED executed
-  - Depends on: E-03, E-04, E-05
+  - Depends on: E-03, E-05
   - Expected outcome: Child `87fux-now67` adds `--changed-path`, `--item-decision`, and `--verifier-verdict` flags to `aw find`, updates `meta_cli.py`, updates `docs/artifact-lifecycles.md`, `docs/cli-output-contract.md`, `docs/cli-human-guide.md`, and `.aw/records/plans/README.md` (`34yef-mak44 R-11`, `34yef-mak44 G1`), adds `tests/test_exec_record_queries_and_e2e.py` (including real `git clone --depth 1` and `aw runs analyze` non-regression tests), passes whole-Set verification on combined `HEAD`, and reaches `executed`.
   - Execution state: pending
 
@@ -61,9 +56,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | 01 | `42buh-dik66` | `20261229-execrecord-01-42buh-dik66-register-op-finalize-schema-validation-replay-and-sqlite-cac.ipd.md` | Register `op: finalize` in `artifact_meta.py` (leaving `turn` reserved), add `34yef-mak44 R-12` validation, `34yef-mak44 R-10` replay compatibility, `changed_paths`/`plan_items` SQLite tables, `scope_exceptions` projection, `LOADER_VERSION = "log_v11"`, and tests. | none |
 | 02 | `40tan-yut50` | `20261229-execrecord-02-40tan-yut50-emit-op-finalize-in-aw-ipd-finalize-with-git-changed-paths-i.ipd.md` | Switch `aw ipd finalize` to emit `op: finalize` with git `changed_paths`, item digests, and verification CLI flags; accept `op: finalize` in `executed_transition_gate.py`; add finalize tests. | `executed:42buh-dik66` |
 | 03 | `78han-nah62` | `20261229-execrecord-03-78han-nah62-pass-attempt-verifier-verdicts-from-runner-drivers-to-aw-ipd.ipd.md` | Map attempt verifier verdicts in `runner_shared.py` and forward them through the fallback `driver_finalize` lambda and `oc`, `agy`, `codex`, and `kiro` `driver_finalize` wrappers into `aw ipd finalize`. | `executed:40tan-yut50` |
-| 04 | `34piy-cog36` | `20261229-execrecord-04-34piy-cog36-refuse-new-scope-field-op-set-writes-and-harden-executed-tra.ipd.md` | Enforce `34yef-mak44 R-10` writer refusal of new scope `op: set`/`unset`, enforce `34yef-mak44 R-01`/`34yef-mak44 R-09` non-orchestrator bare-transition refusal in writer, `replay()`, and `executed_transition_gate.py`, and migrate affected writer, gate, and bare-transition tests. | `executed:40tan-yut50` |
 | 05 | `40nex-vig96` | `20261229-execrecord-05-40nex-vig96-add-post-finalize-evidence-integrity-check-in-aw-check-meta.ipd.md` | Implement `evidence-changed-after-finalize` check in `agent_workflows/meta_cli.py::check_meta` (`34yef-mak44 R-08`, `34yef-mak44 AC-03`) and add behavioral tests in `tests/test_check_meta.py`. | `executed:42buh-dik66` |
-| 06 | `87fux-now67` | `20261229-execrecord-06-87fux-now67-add-clone-safe-changed-paths-and-plan-items-cli-queries-upda.ipd.md` | Add clone-safe `aw find` `--changed-path`/`--item-decision`/`--verifier-verdict` queries, update docs (`34yef-mak44 AC-10`), add `git clone --depth 1` and `aw runs analyze` tests, and run whole-Set verification. | `executed:78han-nah62, executed:34piy-cog36, executed:40nex-vig96` |
+| 06 | `87fux-now67` | `20261229-execrecord-06-87fux-now67-add-clone-safe-changed-paths-and-plan-items-cli-queries-upda.ipd.md` | Add clone-safe `aw find` `--changed-path`/`--item-decision`/`--verifier-verdict` queries, update docs (`34yef-mak44 AC-10`), add `git clone --depth 1` and `aw runs analyze` tests, and run whole-Set verification. | `executed:78han-nah62, executed:40nex-vig96, state:backlog:done:43qug-wox10` |
 
 ### Set sequence and dependency flow
 
@@ -99,6 +93,8 @@ flowchart TD
 
 ## Deferred / out of scope (with reason)
 
+- Strict `34yef-mak44 R-01`/`R-09`/`R-10` enforcement and 29-test-file bare-transition migration (split out of superseded child `34piy-cog36` per maintainer `OQ-01` resolution on 2026-12-29): owned by replacement 7-child Set `execenforce`.
+  - Carrier: 43qug-wox10
 - Tracked `op: turn` events, `AW-ITEM` per-item cost attribution, exact decimal money amounts and offline currency conversion, `turns` and `turn_items` cache tables, and crash-import turn routing: split out of specification `34yef-mak44` on 2026-12-28 (`OQ-31`, non-goal `N2`) into approved standalone specification `11dih-koc76` (`.aw/records/specs/approved/20261228-specturnrec-01-11dih-koc76-tracked-turn-events.spec.md`).
   - Carrier-Declined: explicitly non-goal N2 of approved specification 34yef-mak44 per maintainer OQ-31 split on 2026-12-28; owned independently by approved specification 11dih-koc76.
 - Changing the verifier from attempt-level verdicts to per-V-item verdicts: explicitly non-goal `N5` of specification `34yef-mak44` and resolved for this Set by copying attempt-level verdicts onto each V-item (`78han-nah62`).
@@ -142,11 +138,6 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 
 - [ ] V-03 validates E-03
   - Required evidence: Pasted `aw show 78han-nah62 --history` output confirming `78han-nah62` transitioned to `executed`, plus pasted `aw ipd lint --phase post-transition --agent` output or `Result:` lines from the executed plan file under `.aw/records/plans/executed/` confirming every `V-*` item recorded `Result: pass` (`34yef-mak44 AC-02`).
-  - Observed evidence:
-  - Result: pending
-
-- [ ] V-04 validates E-04
-  - Required evidence: Pasted `aw show 34piy-cog36 --history` output confirming `34piy-cog36` transitioned to `executed`, plus pasted `aw ipd lint --phase post-transition --agent` output or `Result:` lines from the executed plan file under `.aw/records/plans/executed/` confirming every `V-*` item recorded `Result: pass` (`34yef-mak44 AC-01`, `34yef-mak44 AC-08`).
   - Observed evidence:
   - Result: pending
 

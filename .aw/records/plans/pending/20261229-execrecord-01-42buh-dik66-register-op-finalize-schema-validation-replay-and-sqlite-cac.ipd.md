@@ -153,7 +153,7 @@ flowchart TD
 - Emitting `op: finalize` from `aw ipd finalize` and runner drivers: owned by child `40tan-yut50` and child `78han-nah62`.
   - Carrier: 40tan-yut50
 - Enforcing `34yef-mak44 R-10` writer refusal of new `op: set`/`unset` of `scope_result`, `out_of_scope_paths`, and `widened_paths`, enforcing `34yef-mak44 R-01` writer and replay refusal of non-orchestrator bare `transition -> executed` appends (and migrating the 33 existing bare `transition -> executed` test fixtures), and hardening `executed_transition_gate.py`: owned by child `34piy-cog36` so existing `ipd_lifecycle` and core tests stay green until `ipd_lifecycle.py` emits `op: finalize`.
-  - Carrier: 34piy-cog36
+  - Carrier: 43qug-wox10
 - Post-finalize `evidence-changed-after-finalize` check in `aw check meta`: owned by child `40nex-vig96`.
   - Carrier: 40nex-vig96
 - Clone-safe CLI query flags and documentation updates: owned by child `87fux-now67`.

@@ -94,7 +94,7 @@ flowchart TD
 - Passing attempt-level verifier verdicts from `runner_shared.py` and the four host wrappers (`oc`, `agy`, `codex`, `kiro`) into `aw ipd finalize`: owned by child `78han-nah62`.
   - Carrier: 78han-nah62
 - Writer refusal of new `op: set`/`unset` of `scope_result`, `out_of_scope_paths`, and `widened_paths` (`R-10`) and removing the legacy `op: set` branch / enforcing orchestrator-only rollup in `executed_transition_gate.py` (`R-09`): owned by child `34piy-cog36`.
-  - Carrier: 34piy-cog36
+  - Carrier: 43qug-wox10
 - `evidence-changed-after-finalize` check in `aw check meta`: owned by child `40nex-vig96`.
   - Carrier: 40nex-vig96
 - Clone-safe CLI query flags and documentation updates: owned by child `87fux-now67`.
