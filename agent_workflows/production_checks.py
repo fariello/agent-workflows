@@ -1933,3 +1933,454 @@ def backlog_graduate_legitimacy(
                 return [("BACKLOG-GRADUATE-LEGITIMACY", item_id6, msg)]
 
     return []
+
+
+_EXECUTED_IPD_PATH_RE = re.compile(
+    r"(?:\.aw/records|\.agents)/plans/executed/[^\s,;)'\"`]+\.ipd\.md"
+)
+
+
+def _resolve_plan_rel_path(repo: Path, plan_id6: str) -> str | None:
+    """Resolve repo-relative POSIX path for a plan id6, or None if not found."""
+    target = str(plan_id6 or "").strip().lower()
+    if not target or not _core.is_valid_artifact_id(target):
+        return None
+    repo = Path(repo)
+    ctx, records_root, scan_repo = _meta_context(repo)
+    with _am.scan_once(), _am.ephemeral_if_uninitialized():
+        try:
+            st = _am.read(target, project_context=ctx)
+            if st.type == "ipd" and st.path:
+                p = _am.source_path(st.path, records_root, scan_repo)
+                if p.is_file():
+                    try:
+                        return str(p.resolve().relative_to(repo.resolve())).replace(
+                            "\\", "/"
+                        )
+                    except (OSError, ValueError):
+                        return str(p).replace("\\", "/")
+        except Exception:
+            pass
+    return None
+
+
+def _read_spec_history(
+    repo: Path, spec_state: Any, spec_path: Path
+) -> tuple[list[dict[str, Any]], bool]:
+    """Read metadata history for a spec, handling staged companion-lane copies."""
+    from agent_workflows import lane_containment as _lc
+
+    staged_root = _lc.companion_staged_records_root(repo)
+    in_staged_lane = False
+    if staged_root is not None:
+        try:
+            spec_path.resolve().relative_to(staged_root.resolve())
+            in_staged_lane = True
+        except (OSError, ValueError):
+            in_staged_lane = False
+
+    ctx, _records_root, _scan_repo = _meta_context(repo)
+    if in_staged_lane and staged_root is not None:
+        ctx = type(
+            "LegacyContext",
+            (),
+            {
+                "logical_roots": {
+                    "records": str(staged_root.resolve()),
+                    "state": ctx.logical_roots["state"],
+                },
+                "repo_root": Path(repo).resolve(),
+            },
+        )()
+    with _am.scan_once(), _am.ephemeral_if_uninitialized():
+        try:
+            raw_history = _am.history(spec_state.id6, project_context=ctx)
+        except Exception:
+            raw_history = []
+    return raw_history, in_staged_lane
+
+
+def spec_implementing_transition(
+    repo: Path,
+    spec_id6: str,
+    produced_plan_ids: Sequence[str] | Container[str] | None = None,
+    *,
+    handoff_commit: str | None = None,
+    status_before: str | None = None,
+    host: str = "<host>",
+    run_id: str = "<run-id>",
+) -> list[tuple[str, str, str]]:
+    """Verify SPEC-IMPLEMENTING-TRANSITION (spec 76hik-sih74 Section 4.8).
+
+    Pass criterion:
+      Spec moved ``approved -> implementing`` through the setter only after the conformant
+      IPD commit; history cites the IPD path or ID.
+    """
+    repo = Path(repo)
+    if isinstance(produced_plan_ids, (str, bytes)):
+        plan_ids = (
+            [str(produced_plan_ids).strip()] if str(produced_plan_ids).strip() else []
+        )
+    elif produced_plan_ids is not None:
+        plan_ids = sorted(
+            {str(pid).strip() for pid in produced_plan_ids if str(pid).strip()}  # type: ignore[union-attr]
+        )
+    else:
+        plan_ids = []
+
+    plan_id_label = plan_ids[0] if plan_ids else "<plan-id>"
+    plan_path_label = (
+        _resolve_plan_rel_path(repo, plan_id_label) if plan_ids else None
+    ) or "<plan-path>"
+    msg = (
+        f"[SPEC-IMPLEMENTING-TRANSITION] Spec {spec_id6} lacks a valid implementing "
+        f"transition tied to {plan_id_label}. Repair with aw spec set implementing "
+        f"{spec_id6} --evidence {plan_path_label}, then: aw {host} run resume {run_id}"
+    )
+
+    if status_before is not None and str(status_before).strip().lower() != "approved":
+        return [("SPEC-IMPLEMENTING-TRANSITION", spec_id6, msg)]
+
+    spec_state, spec_path = _find_spec_state_and_path(repo, spec_id6)
+    if not spec_state or not spec_path:
+        return [("SPEC-IMPLEMENTING-TRANSITION", spec_id6, msg)]
+
+    spec_status = str(spec_state.status or "").strip().lower()
+    path_norm = str(spec_path).replace("\\", "/")
+    if spec_status != "implementing" or "/specs/implementing/" not in path_norm:
+        return [("SPEC-IMPLEMENTING-TRANSITION", spec_id6, msg)]
+
+    raw_history, in_staged_lane = _read_spec_history(repo, spec_state, spec_path)
+    history_rows = [row for row in raw_history if row.get("op") != "review"]
+    if not history_rows:
+        return [("SPEC-IMPLEMENTING-TRANSITION", spec_id6, msg)]
+
+    if "line" in history_rows[0]:
+        newest = str(history_rows[0]["line"])
+        if "implementing" not in newest.lower():
+            return [("SPEC-IMPLEMENTING-TRANSITION", spec_id6, msg)]
+        if plan_ids:
+            if not any(pid.lower() in newest.lower() for pid in plan_ids):
+                return [("SPEC-IMPLEMENTING-TRANSITION", spec_id6, msg)]
+        elif not _GRADUATE_REF_RE.search(newest):
+            return [("SPEC-IMPLEMENTING-TRANSITION", spec_id6, msg)]
+    else:
+        latest_append = history_rows[-1].get("append")
+        if latest_append is not None:
+            latest_tx = [
+                row for row in history_rows if row.get("append") == latest_append
+            ]
+        else:
+            latest_tx = [history_rows[-1]]
+        impl_transitions = [
+            row
+            for row in latest_tx
+            if row.get("op") == "transition"
+            and str(row.get("to") or "").strip().lower() == "implementing"
+        ]
+        if not impl_transitions:
+            return [("SPEC-IMPLEMENTING-TRANSITION", spec_id6, msg)]
+        newest_ev = impl_transitions[-1]
+        ev_from = newest_ev.get("from")
+        if ev_from is not None and str(ev_from).strip().lower() != "approved":
+            return [("SPEC-IMPLEMENTING-TRANSITION", spec_id6, msg)]
+
+        cite_parts: list[str] = [
+            str(newest_ev.get("message") or ""),
+            str(newest_ev.get("evidence") or ""),
+        ]
+        for row in latest_tx:
+            flds = row.get("fields")
+            if isinstance(flds, dict):
+                for key in ("evidence", "graduated_to"):
+                    val = flds.get(key)
+                    if val:
+                        cite_parts.append(str(val))
+        cite_blob = " ".join(p for p in cite_parts if p)
+        if plan_ids:
+            if not any(pid.lower() in cite_blob.lower() for pid in plan_ids):
+                return [("SPEC-IMPLEMENTING-TRANSITION", spec_id6, msg)]
+        elif not _GRADUATE_REF_RE.search(cite_blob):
+            return [("SPEC-IMPLEMENTING-TRANSITION", spec_id6, msg)]
+
+    if handoff_commit and not in_staged_lane:
+        import subprocess
+        from agent_workflows import project_context as _proj_ctx
+
+        git_cwd = _proj_ctx.record_git_root(spec_path) or repo
+        try:
+            rel_p = str(spec_path.resolve().relative_to(git_cwd.resolve())).replace(
+                "\\", "/"
+            )
+        except (OSError, ValueError):
+            rel_p = str(spec_path).replace("\\", "/")
+        res = subprocess.run(
+            ["git", "log", "-n", "1", "--format=%H", "--", rel_p],
+            cwd=git_cwd,
+            capture_output=True,
+            text=True,
+        )
+        item_commit = res.stdout.strip()
+        if not item_commit:
+            return [("SPEC-IMPLEMENTING-TRANSITION", spec_id6, msg)]
+        if item_commit != handoff_commit:
+            res_ancestor = subprocess.run(
+                ["git", "merge-base", "--is-ancestor", handoff_commit, item_commit],
+                cwd=git_cwd,
+                capture_output=True,
+                text=True,
+            )
+            if res_ancestor.returncode != 0:
+                return [("SPEC-IMPLEMENTING-TRANSITION", spec_id6, msg)]
+
+    return []
+
+
+def spec_linked_plans(
+    repo: Path,
+    spec_id6: str,
+    *,
+    host: str = "<host>",
+) -> list[tuple[str, str, str]]:
+    """Verify SPEC-LINKED-PLANS (spec 76hik-sih74 Section 4.8).
+
+    Pass criterion:
+      At least one linked plan exists for the implementing specification and plan IDs are unique.
+    """
+    from agent_workflows import autoclose as _ac
+
+    repo = Path(repo)
+    decision = _ac.evaluate_spec_autoclose(repo, spec_id6)
+    if decision.finding_code == "SPEC-LINKED-PLANS":
+        msg = (
+            f"[SPEC-LINKED-PLANS] Implementing spec {spec_id6} has no complete linked plan set: "
+            f"{decision.reason}. Author or repair the plan, then: aw {host} run {spec_id6}"
+        )
+        return [("SPEC-LINKED-PLANS", spec_id6, msg)]
+
+    carriers = list(decision.carriers)
+    if not carriers and decision.current_status == "implemented":
+        norm_id = _ac._normalize_id(spec_id6)
+        linked = list(_ac._find_from_spec_plans_all(repo, norm_id))
+        grad_sets = _ce.read_source_graduated_to(repo, norm_id, source_kind="spec")
+        linked.extend(_ac._plans_in_sets(repo, grad_sets))
+        if not linked:
+            detail = f"spec {spec_id6} has no linked implementing plans"
+            msg = (
+                f"[SPEC-LINKED-PLANS] Implementing spec {spec_id6} has no complete linked plan set: "
+                f"{detail}. Author or repair the plan, then: aw {host} run {spec_id6}"
+            )
+            return [("SPEC-LINKED-PLANS", spec_id6, msg)]
+        carriers = [str(p) for p in linked]
+
+    seen_ids: set[str] = set()
+    dup_ids: list[str] = []
+    for rel in carriers:
+        parts = _an.identity_parts(Path(rel).name)
+        pid = parts[3].lower() if (parts and parts[3]) else None
+        if pid:
+            if pid in seen_ids and pid not in dup_ids:
+                dup_ids.append(pid)
+            seen_ids.add(pid)
+    if dup_ids:
+        detail = f"duplicate linked plan ID(s): {', '.join(sorted(dup_ids))}"
+        msg = (
+            f"[SPEC-LINKED-PLANS] Implementing spec {spec_id6} has no complete linked plan set: "
+            f"{detail}. Author or repair the plan, then: aw {host} run {spec_id6}"
+        )
+        return [("SPEC-LINKED-PLANS", spec_id6, msg)]
+
+    return []
+
+
+def spec_child_outcomes(
+    repo: Path,
+    spec_id6: str,
+    *,
+    host: str = "<host>",
+) -> list[tuple[str, str, str]]:
+    """Verify SPEC-CHILD-OUTCOMES (spec 76hik-sih74 Section 4.8).
+
+    Pass criterion:
+      Every required linked plan is independently verified ``executed``; superseded or
+      not-executed plans have an approved replacement or executed orchestrator coverage.
+    """
+    from agent_workflows import autoclose as _ac
+
+    repo = Path(repo)
+    decision = _ac.evaluate_spec_autoclose(repo, spec_id6)
+    if decision.finding_code == "SPEC-CHILD-OUTCOMES":
+        incomplete_ids: list[str] = []
+        for rel in decision.carriers:
+            if "/executed/" not in rel.replace("\\", "/"):
+                parts = _an.identity_parts(Path(rel).name)
+                pid = parts[3].lower() if (parts and parts[3]) else None
+                if not pid:
+                    cand = repo / rel
+                    if cand.is_file():
+                        try:
+                            pid = _extract_plan_id(
+                                cand, cand.read_text(encoding="utf-8")
+                            ).lower()
+                        except OSError:
+                            pid = None
+                if pid and pid not in incomplete_ids:
+                    incomplete_ids.append(pid)
+        plan_ids_str = ", ".join(incomplete_ids) if incomplete_ids else decision.reason
+        next_plan = incomplete_ids[0] if incomplete_ids else "<plan-id>"
+        msg = (
+            f"[SPEC-CHILD-OUTCOMES] Spec {spec_id6} still has incomplete linked plans: "
+            f"{plan_ids_str}. Run the next plan with: aw {host} run {next_plan}"
+        )
+        return [("SPEC-CHILD-OUTCOMES", spec_id6, msg)]
+
+    return []
+
+
+def spec_implemented_evidence(
+    repo: Path,
+    spec_id6: str,
+    *,
+    host: str = "<host>",
+    run_id: str = "<run-id>",
+) -> list[tuple[str, str, str]]:
+    """Verify SPEC-IMPLEMENTED-EVIDENCE (spec 76hik-sih74 Section 4.8).
+
+    Pass criterion:
+      Every citation resolves to current in-tree executed IPD evidence and proves all
+      mandatory specification requirements without unresolved deferred IDs.
+    """
+    from agent_workflows import autoclose as _ac
+
+    repo = Path(repo)
+    decision = _ac.evaluate_spec_autoclose(repo, spec_id6)
+    if decision.finding_code == "SPEC-IMPLEMENTED-EVIDENCE":
+        citation = decision.evidence or decision.reason
+        msg = (
+            f"[SPEC-IMPLEMENTED-EVIDENCE] Spec {spec_id6} cannot be marked implemented; "
+            f"evidence {citation} is missing or incomplete. Repair evidence, then: "
+            f"aw {host} run resume {run_id}"
+        )
+        return [("SPEC-IMPLEMENTED-EVIDENCE", spec_id6, msg)]
+
+    return []
+
+
+def spec_implemented_transition(
+    repo: Path,
+    spec_id6: str,
+    *,
+    host: str = "<host>",
+    run_id: str = "<run-id>",
+) -> list[tuple[str, str, str]]:
+    """Verify SPEC-IMPLEMENTED-TRANSITION (spec 76hik-sih74 Section 4.8).
+
+    Pass criterion:
+      Legal ``implementing -> implemented`` transition was tool-authored after all evidence
+      checks; history contains resolvable citations. When invoked before transition, verifies
+      spec readability, eligible status, and lifecycle policy permission via
+      ``autoclose.evaluate_spec_autoclose``.
+    """
+    from agent_workflows import autoclose as _ac
+    from agent_workflows import specs as _specs
+
+    repo = Path(repo)
+    msg = (
+        f"[SPEC-IMPLEMENTED-TRANSITION] Spec {spec_id6} has an unauthorized or unsupported "
+        f"implemented status. Contain the item, restore implementing with "
+        f'aw spec set implementing {spec_id6} --message "implementation evidence incomplete", '
+        f"then: aw {host} run {spec_id6}"
+    )
+
+    spec_state, spec_path = _find_spec_state_and_path(repo, spec_id6)
+    spec_status = (
+        str(getattr(spec_state, "status", None) or "").strip().lower()
+        if spec_state is not None
+        else ""
+    )
+    path_norm = str(spec_path).replace("\\", "/") if spec_path is not None else ""
+    in_implemented_dir = (
+        "/specs/implemented/" in path_norm or "/implemented/" in path_norm
+    )
+
+    if (
+        spec_state is not None
+        and spec_path is not None
+        and (spec_status == "implemented" or in_implemented_dir)
+    ):
+        if spec_status != "implemented" or not in_implemented_dir:
+            return [("SPEC-IMPLEMENTED-TRANSITION", spec_id6, msg)]
+
+        raw_history, _in_staged_lane = _read_spec_history(repo, spec_state, spec_path)
+        history_rows = [row for row in raw_history if row.get("op") != "review"]
+        if not history_rows:
+            return [("SPEC-IMPLEMENTED-TRANSITION", spec_id6, msg)]
+
+        if "line" in history_rows[0]:
+            impl_lines = [
+                str(row.get("line") or "")
+                for row in history_rows
+                if "implemented" in str(row.get("line") or "").lower()
+            ]
+            if not impl_lines:
+                return [("SPEC-IMPLEMENTED-TRANSITION", spec_id6, msg)]
+            newest_line = impl_lines[0]
+            cited_paths = _EXECUTED_IPD_PATH_RE.findall(newest_line)
+            if cited_paths:
+                if not any(
+                    _specs._evidence_resolvable(spec_path, cp, repo_root=repo)
+                    for cp in cited_paths
+                ):
+                    return [("SPEC-IMPLEMENTED-TRANSITION", spec_id6, msg)]
+            elif not _GRADUATE_REF_RE.search(newest_line):
+                return [("SPEC-IMPLEMENTED-TRANSITION", spec_id6, msg)]
+            return []
+
+        transitions = [row for row in history_rows if row.get("op") == "transition"]
+        if not transitions:
+            return [("SPEC-IMPLEMENTED-TRANSITION", spec_id6, msg)]
+        last_trans = transitions[-1]
+        if str(last_trans.get("to") or "").strip().lower() != "implemented":
+            return [("SPEC-IMPLEMENTED-TRANSITION", spec_id6, msg)]
+        if not last_trans.get("actor"):
+            return [("SPEC-IMPLEMENTED-TRANSITION", spec_id6, msg)]
+        ev_from = last_trans.get("from")
+        if ev_from is not None and str(ev_from).strip().lower() != "implementing":
+            return [("SPEC-IMPLEMENTED-TRANSITION", spec_id6, msg)]
+
+        trans_append = last_trans.get("append")
+        tx_rows = (
+            [row for row in history_rows if row.get("append") == trans_append]
+            if trans_append is not None
+            else [last_trans]
+        )
+        cite_parts: list[str] = [
+            str(last_trans.get("message") or ""),
+            str(last_trans.get("evidence") or ""),
+        ]
+        for row in tx_rows:
+            flds = row.get("fields")
+            if isinstance(flds, dict):
+                for key in ("evidence", "graduated_to"):
+                    val = flds.get(key)
+                    if val:
+                        cite_parts.append(str(val))
+        cite_blob = " ".join(p for p in cite_parts if p)
+
+        cited_paths = _EXECUTED_IPD_PATH_RE.findall(cite_blob)
+        if cited_paths:
+            if not any(
+                _specs._evidence_resolvable(spec_path, cp, repo_root=repo)
+                for cp in cited_paths
+            ):
+                return [("SPEC-IMPLEMENTED-TRANSITION", spec_id6, msg)]
+        elif not _GRADUATE_REF_RE.search(cite_blob):
+            return [("SPEC-IMPLEMENTED-TRANSITION", spec_id6, msg)]
+
+        return []
+
+    decision = _ac.evaluate_spec_autoclose(repo, spec_id6)
+    if decision.finding_code == "SPEC-IMPLEMENTED-TRANSITION":
+        return [("SPEC-IMPLEMENTED-TRANSITION", spec_id6, msg)]
+
+    return []

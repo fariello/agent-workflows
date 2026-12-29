@@ -133,6 +133,7 @@ class SpecCloseDecision:
     carriers: Tuple[str, ...] = ()
     required_steps: Tuple[Tuple[str, str], ...] = ()
     policy_verdicts: Tuple[lifecycle_policy.PolicyVerdict, ...] = ()
+    finding_code: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -1234,6 +1235,7 @@ def evaluate_spec_autoclose(
                     evidence=None,
                     reason=msg,
                     diagnostics=(msg,),
+                    finding_code="SPEC-IMPLEMENTED-TRANSITION",
                 )
             if spec_text is None:
                 msg = f"spec {norm_id} could not be read"
@@ -1245,6 +1247,7 @@ def evaluate_spec_autoclose(
                     evidence=None,
                     reason=msg,
                     diagnostics=(msg,),
+                    finding_code="SPEC-IMPLEMENTED-TRANSITION",
                 )
 
             current_status = _record_status_from(spec_path, spec_state, "specs")
@@ -1261,6 +1264,7 @@ def evaluate_spec_autoclose(
                     evidence=None,
                     reason=msg,
                     diagnostics=(msg,),
+                    finding_code="SPEC-IMPLEMENTED-TRANSITION",
                 )
 
             # Collect union of linked implementing plans from From-Spec and Graduated-To Sets.
@@ -1294,6 +1298,7 @@ def evaluate_spec_autoclose(
                     reason=msg,
                     diagnostics=(msg,),
                     carriers=(),
+                    finding_code="SPEC-LINKED-PLANS",
                 )
 
             carrier_eval = _evaluate_plan_carrier_set(
@@ -1312,6 +1317,7 @@ def evaluate_spec_autoclose(
                     reason=carrier_eval.reason,
                     diagnostics=carrier_eval.diagnostics,
                     carriers=all_carriers,
+                    finding_code="SPEC-CHILD-OUTCOMES",
                 )
 
             # Refuse unresolved [Deferred] requirement/acceptance IDs.
@@ -1326,6 +1332,7 @@ def evaluate_spec_autoclose(
                     reason=deferred_refusal,
                     diagnostics=(deferred_refusal,),
                     carriers=all_carriers,
+                    finding_code="SPEC-IMPLEMENTED-EVIDENCE",
                 )
 
             # Check requirement/acceptance TRACE coverage across executed plans from BOTH
@@ -1358,6 +1365,7 @@ def evaluate_spec_autoclose(
                         reason=msg,
                         diagnostics=(msg,),
                         carriers=all_carriers,
+                        finding_code="SPEC-IMPLEMENTED-EVIDENCE",
                     )
 
             evidence_path = carrier_eval.evidence_path
@@ -1372,6 +1380,7 @@ def evaluate_spec_autoclose(
                     reason=msg,
                     diagnostics=(msg,),
                     carriers=all_carriers,
+                    finding_code="SPEC-IMPLEMENTED-EVIDENCE",
                 )
 
             override_targets = {
@@ -1403,6 +1412,7 @@ def evaluate_spec_autoclose(
                     reason=msg,
                     diagnostics=(msg,),
                     carriers=all_carriers,
+                    finding_code="SPEC-IMPLEMENTED-EVIDENCE",
                 )
 
             required_steps: Tuple[Tuple[str, str], ...] = (
@@ -1442,6 +1452,7 @@ def evaluate_spec_autoclose(
                         carriers=all_carriers,
                         required_steps=required_steps,
                         policy_verdicts=tuple(verdicts),
+                        finding_code="SPEC-IMPLEMENTED-TRANSITION",
                     )
 
             return SpecCloseDecision(
@@ -1455,6 +1466,7 @@ def evaluate_spec_autoclose(
                 carriers=all_carriers,
                 required_steps=required_steps,
                 policy_verdicts=tuple(verdicts),
+                finding_code=None,
             )
     except Exception as exc:  # noqa: BLE001 - fail closed on any unreadable record/tree
         msg = f"spec auto-closeout evaluation failed for {norm_id or spec_id6}: {exc}"
@@ -1466,6 +1478,7 @@ def evaluate_spec_autoclose(
             evidence=None,
             reason=msg,
             diagnostics=(msg,),
+            finding_code="SPEC-IMPLEMENTED-TRANSITION",
         )
 
 
@@ -2095,6 +2108,36 @@ def close_spec_autoclose(
             diagnostics=(msg,),
         )
 
+    def _refusal_diagnostics(
+        eval_root: Path, decision: SpecCloseDecision
+    ) -> Tuple[str, ...]:
+        """Invoke the matching Section 4.8 verifier on pre-close refusal and keep diagnostics."""
+        code = decision.finding_code
+        verifier_findings: List[Tuple[str, str, str]] = []
+        if code == "SPEC-LINKED-PLANS":
+            verifier_findings = production_checks.spec_linked_plans(
+                eval_root, decision.spec_id6
+            )
+        elif code == "SPEC-CHILD-OUTCOMES":
+            verifier_findings = production_checks.spec_child_outcomes(
+                eval_root, decision.spec_id6
+            )
+        elif code == "SPEC-IMPLEMENTED-EVIDENCE":
+            verifier_findings = production_checks.spec_implemented_evidence(
+                eval_root, decision.spec_id6, run_id=run_id or "<run-id>"
+            )
+        elif code == "SPEC-IMPLEMENTED-TRANSITION":
+            verifier_findings = production_checks.spec_implemented_transition(
+                eval_root, decision.spec_id6, run_id=run_id or "<run-id>"
+            )
+        if not verifier_findings:
+            return decision.diagnostics
+        merged = list(decision.diagnostics)
+        for _f_code, _f_id, f_msg in verifier_findings:
+            if f_msg not in merged:
+                merged.append(f_msg)
+        return tuple(merged)
+
     def _apply_defer(eval_root: Path, target_write_repo: Path) -> AutoCloseItemResult:
         decision = evaluate_spec_autoclose(
             eval_root,
@@ -2117,7 +2160,7 @@ def close_spec_autoclose(
                 commit_sha=None,
                 touched_paths=(),
                 reason=decision.reason,
-                diagnostics=decision.diagnostics,
+                diagnostics=_refusal_diagnostics(eval_root, decision),
             )
 
         # Register-check every required site before mutating anything.
@@ -2197,6 +2240,27 @@ def close_spec_autoclose(
         touched = _collect_touched_paths(
             target_write_repo, old_path, new_path, log_path, old_log_bytes
         )
+        post_findings: List[Tuple[str, str, str]] = []
+        if new_status == "implemented":
+            post_findings = production_checks.spec_implemented_transition(
+                target_write_repo,
+                decision.spec_id6,
+                run_id=run_id or "<run-id>",
+            )
+        if post_findings:
+            post_diags = tuple(f_msg for _fc, _fid, f_msg in post_findings)
+            return AutoCloseItemResult(
+                artifact_type="spec",
+                id6=decision.spec_id6,
+                closed=False,
+                previous_status=decision.current_status,
+                new_status=new_status,
+                evidence=decision.evidence,
+                commit_sha=None,
+                touched_paths=touched,
+                reason=post_diags[0],
+                diagnostics=post_diags,
+            )
         return AutoCloseItemResult(
             artifact_type="spec",
             id6=decision.spec_id6,
@@ -2236,7 +2300,7 @@ def close_spec_autoclose(
             commit_sha=None,
             touched_paths=(),
             reason=pre_decision.reason,
-            diagnostics=pre_decision.diagnostics,
+            diagnostics=_refusal_diagnostics(root, pre_decision),
         )
 
     trigger_part = f" (plan {triggering_plan_id6})" if triggering_plan_id6 else ""

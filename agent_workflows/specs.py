@@ -19,7 +19,7 @@ import datetime as _dt
 import re
 import sys
 from pathlib import Path, PurePosixPath
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from agent_workflows import artifact_core as core
 from agent_workflows import attention_contract as A
@@ -418,8 +418,210 @@ def read_spec_state(
     return None, None, None
 
 
+SPEC_PLACEHOLDER_TOKENS: Tuple[str, ...] = (
+    "TODO",
+    "TBD",
+    "FIXME",
+    "XXX",
+    "<placeholder>",
+)
+
+_SPEC_PLACEHOLDER_UPPER_RE = re.compile(
+    r"(?<![A-Za-z0-9_])(?:TODO(?!\.[mM][dD]\b)|TBD|FIXME|XXX)(?![A-Za-z0-9_])"
+)
+_SPEC_PLACEHOLDER_ANGLE_RE = re.compile(r"<placeholder>", re.IGNORECASE)
+_FENCE_OPEN_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
+
+
+def _strip_inline_code(line: str) -> str:
+    """Remove Markdown inline backtick code spans from one line."""
+    out: List[str] = []
+    i = 0
+    n = len(line)
+    while i < n:
+        if line[i] == "`":
+            j = i
+            while j < n and line[j] == "`":
+                j += 1
+            ticks = j - i
+            k = j
+            closed = False
+            while k < n:
+                if line[k] == "`":
+                    m = k
+                    while m < n and line[m] == "`":
+                        m += 1
+                    if m - k == ticks:
+                        i = m
+                        closed = True
+                        break
+                    k = m
+                else:
+                    k += 1
+            if not closed:
+                out.append(line[i:j])
+                i = j
+        else:
+            out.append(line[i])
+            i += 1
+    return "".join(out)
+
+
+def _body_start_index(lines: List[str]) -> int:
+    """Return the 0-based line index immediately after optional leading YAML front matter."""
+    if lines and lines[0].strip() == "---":
+        for i in range(1, len(lines)):
+            if lines[i].strip() == "---":
+                return i + 1
+    return 0
+
+
+def check_spec_completeness(
+    path: Path,
+    text: str,
+    *,
+    repo_root: Optional[Path] = None,
+    state: Any = None,
+    require_body_section: bool = True,
+    validate_structure: bool = True,
+) -> List[core.Drift]:
+    """Check SPEC-REVIEW-COMPLETE completeness and placeholder invariants for one specification.
+
+    Verifies:
+      (a) when ``require_body_section=True`` (post-cutover specs only), a non-empty ``# `` title
+          and at least one non-empty body section beyond front matter;
+      (b) when ``validate_structure=True``, valid metadata and v2 open-question structure via
+          ``validate_spec(..., _skip_completeness=True)`` without recursing; and
+      (c) zero bounded authoring placeholder tokens (``TODO`` excluding filenames such as
+          ``TODO.md``, ``TBD``, ``FIXME``, ``XXX``, and case-insensitive ``<placeholder>``)
+          outside fenced code blocks and inline code spans (post-cutover specs only, emitting
+          ``spec.incomplete-placeholder``).
+
+    Pre-cutover specifications (filenames lacking a leading ``YYYYMMDD-`` date or predating
+    ``production_checks.spec_requires_requirement_ids``) are grandfathered for body-section and
+    placeholder findings.
+    """
+    loc = drift_location(path)
+    drift: List[core.Drift] = []
+
+    if validate_structure:
+        struct_drift = validate_spec(
+            path,
+            text,
+            state=state,
+            repo_root=repo_root,
+            _skip_completeness=True,
+        )
+        drift.extend(struct_drift)
+        eff_repo = repo_root
+        if eff_repo is None:
+            _candidates, owner = _resolve_spec_roots(path, repo_root=None)
+            eff_repo = owner
+        if eff_repo is not None:
+            drift.extend(
+                _check_spec_v2_open_questions(
+                    path, text, repo_root=eff_repo, existing_drift=drift
+                )
+            )
+
+    from agent_workflows import production_checks as _pc
+
+    if not _pc.spec_requires_requirement_ids(path.name, repo_root=repo_root):
+        return drift
+
+    raw = (text or "").lstrip("\ufeff")
+    lines = _lines(raw)
+    start_idx = _body_start_index(lines)
+
+    has_title = False
+    in_body_section = False
+    has_nonempty_body_section = False
+    fence_char: Optional[str] = None
+    fence_len = 0
+
+    for idx in range(start_idx, len(lines)):
+        line = lines[idx]
+        lineno = idx + 1
+        if fence_char is not None:
+            close_re = re.compile(
+                rf"^\s{{0,3}}{re.escape(fence_char)}{{{fence_len},}}\s*$"
+            )
+            if close_re.match(line):
+                fence_char = None
+                fence_len = 0
+            elif in_body_section and line.strip():
+                has_nonempty_body_section = True
+            continue
+
+        m_fence = _FENCE_OPEN_RE.match(line)
+        if m_fence is not None:
+            marker = m_fence.group(1)
+            fence_char = marker[0]
+            fence_len = len(marker)
+            continue
+
+        if not has_title and line.startswith("# ") and line[2:].strip():
+            has_title = True
+
+        if line.startswith("## ") and line[3:].strip():
+            heading = line[3:].strip().lower()
+            in_body_section = heading != "workflow history"
+        elif in_body_section:
+            stripped_line = line.strip()
+            if (
+                stripped_line
+                and not stripped_line.startswith("<!--")
+                and not stripped_line.startswith("#")
+            ):
+                has_nonempty_body_section = True
+
+        cleaned = _strip_inline_code(line)
+        for m in _SPEC_PLACEHOLDER_UPPER_RE.finditer(cleaned):
+            drift.append(
+                core.Drift(
+                    loc,
+                    "spec.incomplete-placeholder",
+                    f"line {lineno}: authoring placeholder token {m.group(0)!r} remains",
+                )
+            )
+        for m in _SPEC_PLACEHOLDER_ANGLE_RE.finditer(cleaned):
+            drift.append(
+                core.Drift(
+                    loc,
+                    "spec.incomplete-placeholder",
+                    f"line {lineno}: authoring placeholder token {m.group(0)!r} remains",
+                )
+            )
+
+    if require_body_section:
+        if not has_title:
+            drift.append(
+                core.Drift(
+                    loc,
+                    "spec.incomplete-title",
+                    "specification is missing a non-empty `# ` title",
+                )
+            )
+        if not has_nonempty_body_section:
+            drift.append(
+                core.Drift(
+                    loc,
+                    "spec.incomplete-body",
+                    "specification has no non-empty body section beyond front matter",
+                )
+            )
+
+    return drift
+
+
 def _validate_spec_with_state(
-    path: Path, text: str, state: Any, *, has_history: bool
+    path: Path,
+    text: str,
+    state: Any,
+    *,
+    has_history: bool,
+    repo_root: Optional[Path] = None,
+    _skip_completeness: bool = False,
 ) -> List[core.Drift]:
     """Validate a log-backed spec from ``state`` plus mirror/leading-bullet checks on ``text``."""
     from agent_workflows import artifact_meta as _meta
@@ -475,6 +677,18 @@ def _validate_spec_with_state(
                 )
 
     drift.extend(validate_spec_state(path, state, has_history=has_history))
+    state_status = str(getattr(state, "status", None) or "").strip()
+    if not _skip_completeness and state_status in ("to-review", "reviewed"):
+        drift.extend(
+            check_spec_completeness(
+                path,
+                text,
+                repo_root=repo_root,
+                state=state,
+                require_body_section=False,
+                validate_structure=False,
+            )
+        )
     return drift
 
 
@@ -485,6 +699,7 @@ def validate_spec(
     state: Any = None,
     has_history: Optional[bool] = None,
     repo_root: Optional[Path] = None,
+    _skip_completeness: bool = False,
 ) -> List[core.Drift]:
     """Return every spec-contract violation for one spec file, as Drift records (rule ids from the
     Order 01 catalog). Log-aware when ``state`` is supplied or a companion ``meta/<id6>.jsonl``
@@ -506,7 +721,14 @@ def validate_spec(
                 or getattr(state, "last_history_day", None)
             )
         )
-        return _validate_spec_with_state(path, text, state, has_history=eff_has_history)
+        return _validate_spec_with_state(
+            path,
+            text,
+            state,
+            has_history=eff_has_history,
+            repo_root=repo_root,
+            _skip_completeness=_skip_completeness,
+        )
 
     resolved_state, log_has_history, log_error = read_spec_state(
         path, text, repo_root=repo_root
@@ -524,7 +746,12 @@ def validate_spec(
             bool(has_history) if has_history is not None else bool(log_has_history)
         )
         return _validate_spec_with_state(
-            path, text, resolved_state, has_history=eff_has_history
+            path,
+            text,
+            resolved_state,
+            has_history=eff_has_history,
+            repo_root=repo_root,
+            _skip_completeness=_skip_completeness,
         )
 
     drift: List[core.Drift] = []
@@ -677,6 +904,18 @@ def validate_spec(
                     f"work kind not in {sorted(_backlog.KINDS)}: {work_kind!r}",
                 )
             )
+
+    if not _skip_completeness and status in ("to-review", "reviewed"):
+        drift.extend(
+            check_spec_completeness(
+                path,
+                text,
+                repo_root=repo_root,
+                state=state,
+                require_body_section=False,
+                validate_structure=False,
+            )
+        )
 
     return drift
 

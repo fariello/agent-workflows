@@ -67510,6 +67510,34 @@ def execute_item_core(
                                     "commit": spec_trans_commit,
                                 },
                             )
+                    if not is_implementing_source:
+                        handoff_commit = attempt.get("spec_production_commit")
+                        trans_findings = _pc.spec_implementing_transition(
+                            target_tree,
+                            item["id6"],
+                            [p_id for p_id, _p in all_verified_plans],
+                            handoff_commit=(
+                                str(handoff_commit) if handoff_commit else None
+                            ),
+                            status_before=curr_status or "approved",
+                            host=_host_key_for_labels(host_labels),
+                            run_id=run_id_val or "<run-id>",
+                        )
+                        if trans_findings:
+                            disposition = "fail-gate"
+                            record_refusal(
+                                item,
+                                code="SPEC-IMPLEMENTING-TRANSITION",
+                                reason=trans_findings[0][2],
+                                remedy=f"{host_labels.command} {item['id6']}",
+                            )
+                            print(
+                                pal(
+                                    f"  \u2717 Spec implementing transition refused: {trans_findings[0][2]}",
+                                    "red",
+                                ),
+                                file=sys.stderr,
+                            )
                 except Exception as exc:
                     disposition = "fail-gate"
                     err_code = (

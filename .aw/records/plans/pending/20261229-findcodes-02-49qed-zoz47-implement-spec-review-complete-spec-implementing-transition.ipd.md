@@ -17,27 +17,27 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Build spec completeness and transition verifiers
 
-- [ ] E-01 Implement `check_spec_completeness` in `agent_workflows/specs.py` for `SPEC-REVIEW-COMPLETE`
+- [x] E-01 Implement `check_spec_completeness` in `agent_workflows/specs.py` for `SPEC-REVIEW-COMPLETE`
   - Depends on: none
   - Expected outcome: `agent_workflows/specs.py::check_spec_completeness(path, text, *, repo_root=None, state=None, require_body_section=True, validate_structure=True)` checks that a specification has: (a) when `require_body_section=True`, a non-empty `# ` title and at least one non-empty body section beyond front matter (grandfathered for pre-cutover specs), (b) when `validate_structure=True`, valid metadata and open-question structure by calling `validate_spec(..., _skip_completeness=True)` without recursing, and (c) zero bounded authoring placeholder tokens (`TODO` excluding filenames such as `TODO.md`, `TBD`, `FIXME`, `<placeholder>`, `XXX`) outside fenced code blocks and inline code spans (emitting `core.Drift(loc, "spec.incomplete-placeholder", ...)` and grandfathered for pre-cutover specifications lacking a leading `YYYYMMDD-` date or predating `spec_requires_requirement_ids`). `_validate_spec_with_state` and `validate_spec` invoke `check_spec_completeness(..., require_body_section=False, validate_structure=False)` when checking post-cutover `to-review` and `reviewed` specifications (never `draft`, because drafts are incomplete stubs by definition and existing test fixtures construct minimal `# Spec: Title\n` bodies), ensuring `specs.check_spec_completeness` is reachable without recursion or false positives on existing tests.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Add `spec_implementing_transition` in `agent_workflows/production_checks.py` and call it after `commit_spec_transition_output` in `agent_workflows/runner_shared.py`
+- [x] E-02 Add `spec_implementing_transition` in `agent_workflows/production_checks.py` and call it after `commit_spec_transition_output` in `agent_workflows/runner_shared.py`
   - Depends on: none
   - Expected outcome: `agent_workflows/production_checks.py::spec_implementing_transition(repo, spec_id6, produced_plan_ids, *, handoff_commit=None, status_before=None, host="<host>", run_id="<run-id>")` verifies that an `approved` specification moved to `implementing` through the setter (prior status `approved`, current status `implementing` under `specs/implementing/`, metadata event log carries the `transition -> implementing` event citing produced plan path or ID, commit ancestry after `handoff_commit` when `handoff_commit` is supplied and not in a staged companion lane, and staged companion lane handling via `lane_containment.companion_staged_records_root(repo)` mirroring `backlog_graduate_legitimacy`), returning `[("SPEC-IMPLEMENTING-TRANSITION", spec_id6, msg)]` rendered from specification `76hik-sih74` Section 4.8 on failure. `agent_workflows/runner_shared.py` calls `spec_implementing_transition` right after `commit_spec_transition_output` for non-note `approved -> implementing` transitions (`not is_implementing_source`), passing `status_before=curr_status or "approved"` and `produced_plan_ids`, and on any finding sets `disposition = "fail-gate"` and calls `record_refusal(item, code="SPEC-IMPLEMENTING-TRANSITION", ...)`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Wire implementing-to-implemented SPEC-* finding codes over autoclose
 
-- [ ] E-03 Tag `SpecCloseDecision` diagnostics in `agent_workflows/autoclose.py` and add the four `SPEC-*` verifiers in `agent_workflows/production_checks.py`
+- [x] E-03 Tag `SpecCloseDecision` diagnostics in `agent_workflows/autoclose.py` and add the four `SPEC-*` verifiers in `agent_workflows/production_checks.py`
   - Depends on: none
   - Expected outcome: `agent_workflows/autoclose.py::SpecCloseDecision` gains an optional `finding_code: Optional[str] = None` field (default `None` so all existing callers remain backward compatible) populated by `evaluate_spec_autoclose` with `"SPEC-LINKED-PLANS"` (no linked plans), `"SPEC-CHILD-OUTCOMES"` (linked plans not all executed / invalid retirement), `"SPEC-IMPLEMENTED-EVIDENCE"` (uncited mandatory TRACE IDs, unresolved deferred IDs, missing evidence path, or unresolvable evidence path), or `"SPEC-IMPLEMENTED-TRANSITION"` (unreadable/missing spec, non-eligible status, or refused lifecycle-policy transition), without calling back into `production_checks.spec_*` (avoiding recursion). `agent_workflows/production_checks.py` adds `spec_linked_plans`, `spec_child_outcomes`, `spec_implemented_evidence`, and `spec_implemented_transition` (lazily importing `autoclose` to avoid circular top-level imports), delegating to `autoclose.evaluate_spec_autoclose` (plus post-transition status/history verification in `spec_implemented_transition`), each returning `[(code, spec_id6, message)]` rendered from specification `76hik-sih74` Section 4.8. `autoclose.close_spec_autoclose` references and invokes all four verifiers (matching `decision.finding_code` on pre-close refusal and validating post-transition `spec_implemented_transition` after the `implemented` transition succeeds) so all four functions are provably `"reachable"` from production entrypoints via `run_evidence.prove_predicate_reachability`. `run_selection_policy.runner_action("spec", "implementing", uncited_trace_ids=False)` remains `"undetermined"` so `tests/test_implementing_spec_replan.py` stays green.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add behavioral test suite `tests/test_spec_finding_codes.py` covering all six newly wired `SPEC-*` checks
+- [x] E-04 Add behavioral test suite `tests/test_spec_finding_codes.py` covering all six newly wired `SPEC-*` checks
   - Depends on: E-01, E-02, E-03
   - Expected outcome: `tests/test_spec_finding_codes.py` tests positive and negative behavioral cases for all six checks: (1) `check_spec_completeness` rejects post-cutover specs with `TODO`/`TBD`/`FIXME`/`XXX`/`<placeholder>` outside code fences or missing body sections (when `require_body_section=True`), ignores placeholders inside fenced blocks and inline backticks as well as `TODO.md` filenames, grandfathers pre-cutover specs, does not fail `draft` specs in `validate_spec`, and passes complete specs; (2) `spec_implementing_transition` passes after a real `aw specs set implementing` transition citing produced plans and emits `[SPEC-IMPLEMENTING-TRANSITION]` when the spec stays `approved` or lacks a setter transition; (3) `spec_linked_plans`, `spec_child_outcomes`, `spec_implemented_evidence`, and `spec_implemented_transition` (and `autoclose.evaluate_spec_autoclose`'s `finding_code`) emit the exact Section 4.8 finding codes for missing plans, unexecuted children, missing/unresolvable evidence or uncited TRACE IDs, and unauthorized `implemented` status, and return empty findings when all invariants pass; and (4) `run_evidence.prove_predicate_reachability` returns `"reachable"` for all six functions.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -123,25 +123,25 @@ No open questions. `autoclose.evaluate_spec_autoclose` already implements the `i
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted output of `python3 -m pytest -o addopts="" tests/test_spec_finding_codes.py tests/test_specs_verbs.py tests/test_cutover_log_checkers.py` showing `check_spec_completeness` catches unescaped placeholders and missing body sections on post-cutover specs without recursing, ignores fenced code blocks and `TODO.md`, leaves `draft` stubs valid in `validate_spec`, grandfathers pre-cutover specs, confirms `prove_predicate_reachability("specs.check_spec_completeness") == "reachable"`, and passes `aw check --agent` cleanly on the repository corpus.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest -o addopts="" tests/test_spec_finding_codes.py tests/test_specs_verbs.py tests/test_cutover_log_checkers.py` exited 0 (`58 passed in 13.09s`, seed 761435220; covers placeholder detection outside fences/inline code, `TODO.md` exclusion, body-section check, `draft` non-regression, pre-cutover grandfathering, non-recursive `validate_spec`, and `prove_predicate_reachability("specs.check_spec_completeness") == "reachable"`). `aw check --agent` exited 0 (`{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":49,"findings_by_severity":{"error":0,"warning":0,"info":49}}`).
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted output of `python3 -m pytest -o addopts="" tests/test_spec_finding_codes.py tests/test_spec_production.py` confirming `spec_implementing_transition` passes after a valid `approved -> implementing` setter commit and emits `[SPEC-IMPLEMENTING-TRANSITION]` on missing/invalid transitions, plus `prove_predicate_reachability("production_checks.spec_implementing_transition") == "reachable"`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest -o addopts="" tests/test_spec_finding_codes.py tests/test_spec_production.py` exited 0 (`39 passed in 21.93s`, seed 3291279775; covers valid `approved -> implementing` setter commit + ancestry, missing/invalid transitions emitting `[SPEC-IMPLEMENTING-TRANSITION]`, and `prove_predicate_reachability("production_checks.spec_implementing_transition") == "reachable"`).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted output of `python3 -m pytest -o addopts="" tests/test_spec_finding_codes.py tests/test_autoclose_engine.py tests/test_autoclose_lifecycle_hooks.py tests/test_autoclose_runner.py tests/test_implementing_spec_replan.py` confirming all four `SPEC-LINKED-PLANS`, `SPEC-CHILD-OUTCOMES`, `SPEC-IMPLEMENTED-EVIDENCE`, and `SPEC-IMPLEMENTED-TRANSITION` codes and `SpecCloseDecision.finding_code` behave accurately, plus `prove_predicate_reachability` reporting `"reachable"` for all four `production_checks` functions.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest -o addopts="" tests/test_spec_finding_codes.py tests/test_autoclose_engine.py tests/test_autoclose_lifecycle_hooks.py tests/test_autoclose_runner.py tests/test_implementing_spec_replan.py` exited 0 (`68 passed in 33.88s`, seed 2168532176; covers `SPEC-LINKED-PLANS`, `SPEC-CHILD-OUTCOMES`, `SPEC-IMPLEMENTED-EVIDENCE`, `SPEC-IMPLEMENTED-TRANSITION`, `SpecCloseDecision.finding_code`, unchanged `runner_action("spec", "implementing", uncited_trace_ids=False) == "undetermined"`, and `prove_predicate_reachability` returning `"reachable"` for all four `production_checks` functions).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Pasted output of `python3 -m pytest -o addopts="" tests/test_spec_finding_codes.py` confirming every unit (`check_spec_completeness`, `spec_implementing_transition`, `spec_linked_plans`, `spec_child_outcomes`, `spec_implemented_evidence`, `spec_implemented_transition`, and `SpecCloseDecision.finding_code`) passes positive and negative cases, plus bare `python3 -m pytest`, `python3 -m mypy agent_workflows`, and `aw check --agent`, all exiting 0 with 0 failures.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest -o addopts="" tests/test_spec_finding_codes.py` exited 0 (`15 passed in 9.42s`, seed 2600492048); combined 8-file suite exited 0 (`135 passed in 52.28s`, seed 813001274); bare `python3 -m pytest` exited 0 (`3893 passed, 1 skipped, 7 warnings in 26.25s`, under 30.00s core wall-time budget); `python3 -m mypy agent_workflows` exited 0 (`Success: no issues found in 268 source files`); `aw check --agent` exited 0 (`{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":49,"findings_by_severity":{"error":0,"warning":0,"info":49}}`).
+  - Result: pass
 
 ## Approval and execution gate
 
