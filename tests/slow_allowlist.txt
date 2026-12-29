@@ -52,6 +52,7 @@ tests/test_carrier_finished_verification.py::CarrierFinishedVerificationTests::t
 tests/test_carrier_finished_verification.py::CarrierFinishedVerificationTests::test_carrier_verification_unresolved_records_refusal_and_still_integrates	Integration boundary validation under multi-process environment
 tests/test_check_engine.py::CollisionTests::test_one_pass_reports_exactly_the_collisions_present	Repository diagnostics and check engine evaluation across fixture
 tests/test_check_next_actions_order.py::TestCheckNextActionsOrder::test_a_subprocess_pythonhashseed_determinism_all_modes	Subprocess PYTHONHASHSEED determinism check across --agent, --json, and human output
+tests/test_clean_target_control_state.py::TestCleanTargetControlState::test_g_inner_aw_from_external_lane	Subprocess CLI execution from external worktree lane verifying clean target control state
 tests/test_clean_target_recognition.py::TestCleanTargetRecognition::test_e_doctor_and_status_subprocesses	Subprocess CLI execution and isolated worktree integration boundary
 tests/test_clean_target_zero_delta_e2e.py::TestCleanTargetZeroDeltaE2E::test_completely_clean_target_ordinary_use	Subprocess CLI execution and isolated worktree integration boundary
 tests/test_clean_target_zero_delta_e2e.py::TestCleanTargetZeroDeltaE2E::test_local_only_ordinary_use	Subprocess CLI execution and isolated worktree integration boundary
@@ -86,12 +87,15 @@ tests/test_fix_it_lane_adoption_snapshot.py::TestRunnerSharedLaneAdoptionAndSnap
 tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_matrix_hook_refusal_finalize_agy	Integration boundary validation under multi-process environment
 tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_matrix_hook_refusal_finalize_oc	Integration boundary validation under multi-process environment
 tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_matrix_hook_refusal_integration_agy	Integration boundary validation under multi-process environment
+tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_matrix_hook_refusal_integration_oc	Subprocess CLI execution and isolated worktree fix-first integration boundary
 tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_matrix_hook_skipping_commit_agy	Integration boundary validation under multi-process environment
 tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_matrix_hook_skipping_commit_oc	Integration boundary validation under multi-process environment
 tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_matrix_nonzero_exit_agy	Integration boundary validation under multi-process environment
 tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_matrix_nonzero_exit_oc	Integration boundary validation under multi-process environment
 tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_matrix_out_of_scope_edit_agy	Integration boundary validation under multi-process environment
 tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_matrix_out_of_scope_edit_oc	Integration boundary validation under multi-process environment
+tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_matrix_red_merged_suite_agy	Subprocess CLI execution and isolated worktree fix-first integration boundary
+tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_matrix_red_merged_suite_oc	Subprocess CLI execution and isolated worktree fix-first integration boundary
 tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_matrix_spawn_failure_agy	Integration boundary validation under multi-process environment
 tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_matrix_spawn_failure_oc	Integration boundary validation under multi-process environment
 tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_matrix_stall_agy	Integration boundary validation under multi-process environment
@@ -210,6 +214,7 @@ tests/test_oc_runipd.py::StallWatchdogTests::test_stall_watchdog_does_not_trip_o
 tests/test_oc_runipd.py::StallWatchdogTests::test_stall_watchdog_terminates_silent_child_and_marks_interrupted	Combinatorial terminal UI renderer and ANSI sequence sweep
 tests/test_orchestrator_child_retired.py::TestOrchestratorChildRetired::test_skip_conditions_no_set_dirty_whole_set	Subprocess CLI execution and isolated worktree integration boundary
 tests/test_orchestrator_probe_payload.py::TestProbePayloadLiveCorpus::test_corpus_group_a_no_op_invariants	Live corpus sweep across repository records
+tests/test_orchestrator_probe_scope.py::OrchestratorProbeScopeTests::test_case_h_both_hosts_run_queue_reach_recheck_with_own_host_string	Subprocess CLI execution and isolated worktree integration boundary
 tests/test_orchestrator_readiness.py::TestConsumerParityAndModelFreeLinters::test_parity_across_lint_check_and_coverage	Repository diagnostics and check engine evaluation across fixture
 tests/test_orchestrator_retirement.py::ADeadSetTerminatesInsteadOfLooping::test_a_child_only_on_disk_terminates_instead_of_spinning	End-to-end runner orchestrator retirement integration boundary across both hosts
 tests/test_orchestrator_retirement.py::ADeadSetTerminatesInsteadOfLooping::test_a_terminally_failed_child_terminates_with_a_reason_naming_it	End-to-end runner orchestrator retirement integration boundary across both hosts
@@ -368,6 +373,7 @@ tests/test_runner_stop_escalation.py::EscalationAndBreachE2ETests::test_a7_level
 tests/test_runner_stop_triggers_e2e.py::SigintA1SinglePressTests::test_a1_single_sigint_completes_inflight_turn_agy	Real OS process signal, broken pipe, or timeout boundary
 tests/test_runner_stop_triggers_e2e.py::SigintA1SinglePressTests::test_a1_single_sigint_completes_inflight_turn_oc	Real OS process signal, broken pipe, or timeout boundary
 tests/test_runs_answer.py::test_live_run_questions_and_answer_with_barrier	Live multi-process question barrier and runs answer integration boundary
+tests/test_scope_path_target_stale.py::ScopePathTargetStaleTests::test_12_dispatch_two_item_queue_run_queue	Subprocess CLI execution and two-item run_queue stale-scope integration boundary
 tests/test_selector_type_containment.py::test_corpus_sweep_zero_false_refusals	Live corpus sweep across repository records
 tests/test_shared_flag_honored.py::test_fields_flag_honored_mutation[suite]	Integration boundary validation under multi-process environment
 tests/test_shared_flag_honored.py::test_json_flag_honored_mutation[suite]	Integration boundary validation under multi-process environment
