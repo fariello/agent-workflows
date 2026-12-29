@@ -116,11 +116,6 @@ This orchestrator runs no tests directly; each child owns its own validation:
 
 No open questions. Specification `34yef-mak44` is `approved` with maintainer questions `OQ-18`, `OQ-29`, and `OQ-31` resolved, and both delegated implementation choices in specification `34yef-mak44` Section 8 are resolved in this Set (attempt-level verifier copying in `40tan-yut50`/`78han-nah62` and clone-safe `aw find --changed-path` / `--item-decision` / `--verifier-verdict` query flags in `87fux-now67`).
 
-## Coverage findings
-
-- "They also enforce writer and replay refusal of non-orchestrator bare `transition -> executed` appends and writer refusal of new scope-field `op: set`/`unset` writes, harden `executed_transition_gate`"
-- "Children `78han-nah62` (Order 03) and `34piy-cog36` (Order 04) also declare strictly disjoint `scope_paths` from each other, enabling safe parallel execution in isolated worktrees. Owners: `40tan-yut50`, `78han-nah62`, `34piy-cog36`, `40nex-vig96`."
-
 ## Validation and cross-check (verify before reporting the Set complete)
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
