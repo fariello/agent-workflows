@@ -24,7 +24,10 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import shutil
 import subprocess
+import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -43,7 +46,33 @@ from agent_workflows.runners import (
     kiro as kiro_runner,
     oc as oc_runner,
 )
+from tests import support
 from tests.record_builder import RecordBuilder
+
+_GIT_TRANSIENT_IGNORE = shutil.ignore_patterns(
+    "maintenance.lock", "gc.pid", "auto-gc.pid"
+)
+_BASE_REPO_TEMPLATES: dict[bool, Path] = {}
+
+
+@pytest.fixture(autouse=True)
+def _fast_preflight_fail_gates_runtime() -> Iterator[None]:
+    """Use in-process pinned CLI dispatch and skip real suite baseline runs."""
+    with (
+        support.inproc_pinned_cli(),
+        mock.patch.object(
+            runner_shared,
+            "start_suite_baseline",
+            return_value=(
+                None,
+                runner_shared.suite_baseline_absent(
+                    "disabled in unit fixture", base_commit=""
+                ),
+            ),
+        ),
+    ):
+        yield
+
 
 # Core marks are applied per test: single-host freeze-time refusal, circuit-breaker,
 # item-local refusal, and clean pass-through invariants stay in `core`, while full
@@ -172,13 +201,19 @@ def _fail_fast_launcher(*_args: Any, **_kwargs: Any) -> Any:
     )
 
 
-def _git(cwd: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+def _git(
+    cwd: Path,
+    *args: str,
+    check: bool = True,
+    env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", *args],
         cwd=cwd,
         capture_output=True,
         text=True,
         check=check,
+        env=env,
     )
 
 
@@ -209,22 +244,50 @@ def _ensure_schema2(repo: Path) -> None:
     cfg_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
-def _make_repo(root: Path, *, with_planned_release: bool = True) -> Path:
+def _get_base_repo_template(*, with_planned_release: bool) -> Path:
+    """Build one worker-cached committed base repo per ``with_planned_release`` flag."""
+    cached = _BASE_REPO_TEMPLATES.get(with_planned_release)
+    if cached is not None and (cached / ".git").is_dir():
+        return cached
+
     from tests.repo_template import copy_template_repo
 
-    copy_template_repo(root)
-    _ensure_schema2(root)
-    (root / "README.md").write_text("# Runner Preflight Test Repo\n", encoding="utf-8")
+    tmp_root = Path(
+        tempfile.mkdtemp(prefix=f"aw-preflight-tpl-{int(with_planned_release)}-")
+    )
+    support.register_process_tempdir(
+        tmp_root,
+        reset=lambda k=with_planned_release: _BASE_REPO_TEMPLATES.pop(k, None),
+    )
+    tpl = copy_template_repo(tmp_root / "repo")
+    _ensure_schema2(tpl)
+    (tpl / "README.md").write_text("# Runner Preflight Test Repo\n", encoding="utf-8")
     if with_planned_release:
-        RecordBuilder(root).release(
+        RecordBuilder(tpl).release(
             version="1.0.0",
             id6="rel001",
             status="planned",
             when="2026-09-01",
             slug="v1",
         )
-    _git(root, "add", ".")
-    _git(root, "commit", "-qm", "initial commit")
+    c_env = support.clean_git_env()
+    _git(tpl, "add", ".", env=c_env)
+    _git(tpl, "commit", "-qm", "initial commit", env=c_env)
+    _BASE_REPO_TEMPLATES[with_planned_release] = tpl
+    return tpl
+
+
+def _make_repo(root: Path, *, with_planned_release: bool = True) -> Path:
+    tpl = _get_base_repo_template(with_planned_release=with_planned_release)
+    root.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        tpl,
+        root,
+        symlinks=True,
+        dirs_exist_ok=True,
+        copy_function=shutil.copy,
+        ignore=_GIT_TRANSIENT_IGNORE,
+    )
     return root
 
 

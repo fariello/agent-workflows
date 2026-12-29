@@ -11,13 +11,15 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
-from agent_workflows import runner_shared
+from agent_workflows import host_sandbox_profile, runner_shared
 from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests import support
 from tests.record_builder import RecordBuilder
@@ -27,32 +29,140 @@ BOTH_HOSTS = (
     ("agy", agy_runipd, "run_agy_turn"),
 )
 
+_GIT_TRANSIENT_IGNORE = shutil.ignore_patterns(
+    "maintenance.lock", "gc.pid", "auto-gc.pid"
+)
+_FREEZE_REFUSAL_BASE_TEMPLATE: Path | None = None
+_ORIG_DETECT_HOST_CAPABILITIES = host_sandbox_profile.detect_host_capabilities
+_WORKER_HOST_CAPABILITIES_CACHE: dict[
+    tuple[str, str | None], host_sandbox_profile.HostSandboxCapabilities
+] = {}
+
+
+def _reset_freeze_refusal_base_template() -> None:
+    global _FREEZE_REFUSAL_BASE_TEMPLATE
+    _FREEZE_REFUSAL_BASE_TEMPLATE = None
+
+
+def _cached_detect_host_capabilities(
+    host: str,
+    platform_name: str | None = None,
+    *,
+    kiro_registry: Any = None,
+    kiro_version_runner: Any = None,
+    now: Any = None,
+) -> host_sandbox_profile.HostSandboxCapabilities:
+    """Memoize real OS sandbox capability probes once per worker, returning a fresh copy."""
+    if kiro_registry is not None or kiro_version_runner is not None or now is not None:
+        return _ORIG_DETECT_HOST_CAPABILITIES(
+            host,
+            platform_name,
+            kiro_registry=kiro_registry,
+            kiro_version_runner=kiro_version_runner,
+            now=now,
+        )
+    key = (host, platform_name)
+    cached = _WORKER_HOST_CAPABILITIES_CACHE.get(key)
+    if cached is None:
+        cached = _ORIG_DETECT_HOST_CAPABILITIES(host, platform_name)
+        _WORKER_HOST_CAPABILITIES_CACHE[key] = cached
+    return host_sandbox_profile.HostSandboxCapabilities.from_dict(cached.to_dict())
+
+
+class _FreezeRefusalTestCase(unittest.TestCase):
+    """Shared unittest base enabling in-process pinned CLI and cached worker probes."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        baseline_patcher = mock.patch.object(
+            runner_shared,
+            "start_suite_baseline",
+            return_value=(
+                None,
+                runner_shared.suite_baseline_absent(
+                    "disabled in unit fixture", base_commit=""
+                ),
+            ),
+        )
+        baseline_patcher.start()
+        self.addCleanup(baseline_patcher.stop)
+
+        hsp_caps_patcher = mock.patch.object(
+            host_sandbox_profile,
+            "detect_host_capabilities",
+            _cached_detect_host_capabilities,
+        )
+        hsp_caps_patcher.start()
+        self.addCleanup(hsp_caps_patcher.stop)
+
+        oc_caps_patcher = mock.patch.object(
+            oc_runipd,
+            "detect_host_capabilities",
+            _cached_detect_host_capabilities,
+        )
+        oc_caps_patcher.start()
+        self.addCleanup(oc_caps_patcher.stop)
+
+        inproc_cm = support.inproc_pinned_cli()
+        inproc_cm.__enter__()
+        self.addCleanup(inproc_cm.__exit__, None, None, None)
+
+
+def _get_freeze_refusal_base_template() -> Path:
+    """Build one worker-cached committed base repo on clone_template_git_repo."""
+    global _FREEZE_REFUSAL_BASE_TEMPLATE
+    if (
+        _FREEZE_REFUSAL_BASE_TEMPLATE is not None
+        and (_FREEZE_REFUSAL_BASE_TEMPLATE / ".git").is_dir()
+    ):
+        return _FREEZE_REFUSAL_BASE_TEMPLATE
+
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw-freeze-refusal-tpl-"))
+    support.register_process_tempdir(
+        tmp_root, reset=_reset_freeze_refusal_base_template
+    )
+    tpl = support.clone_template_git_repo(tmp_root / "repo", with_commit=False)
+    (tpl / ".gitignore").write_text(
+        ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
+    )
+    for d in (
+        tpl / ".aw" / "records" / "plans" / "pending",
+        tpl / ".aw" / "records" / "plans" / "executed",
+        tpl / ".aw" / "records" / "specs" / "approved",
+        tpl / ".aw" / "records" / "specs" / "draft",
+        tpl / ".aw" / "records" / "specs" / "to-review",
+        tpl / ".aw" / "records" / "specs" / "reviewed",
+        tpl / ".aw" / "records" / "specs" / "implementing",
+        tpl / ".aw" / "records" / "backlog" / "open",
+    ):
+        d.mkdir(parents=True, exist_ok=True)
+    (tpl / "README.md").write_text("initial\n", encoding="utf-8")
+    c_env = support.clean_git_env()
+    subprocess.run(
+        ["git", "add", "-A"], cwd=tpl, env=c_env, check=True, capture_output=True
+    )
+    subprocess.run(
+        ["git", "commit", "-qm", "initial"],
+        cwd=tpl,
+        env=c_env,
+        check=True,
+        capture_output=True,
+    )
+    _FREEZE_REFUSAL_BASE_TEMPLATE = tpl
+    return tpl
+
 
 def _init_repo(root: Path) -> Path:
     repo = root / "repo"
     repo.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-    subprocess.run(
-        ["git", "config", "user.email", "test@example.invalid"], cwd=repo, check=True
+    shutil.copytree(
+        _get_freeze_refusal_base_template(),
+        repo,
+        symlinks=True,
+        dirs_exist_ok=True,
+        copy_function=shutil.copy,
+        ignore=_GIT_TRANSIENT_IGNORE,
     )
-    subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
-    (repo / ".gitignore").write_text(
-        ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
-    )
-    for d in (
-        repo / ".aw" / "records" / "plans" / "pending",
-        repo / ".aw" / "records" / "plans" / "executed",
-        repo / ".aw" / "records" / "specs" / "approved",
-        repo / ".aw" / "records" / "specs" / "draft",
-        repo / ".aw" / "records" / "specs" / "to-review",
-        repo / ".aw" / "records" / "specs" / "reviewed",
-        repo / ".aw" / "records" / "specs" / "implementing",
-        repo / ".aw" / "records" / "backlog" / "open",
-    ):
-        d.mkdir(parents=True, exist_ok=True)
-    (repo / "README.md").write_text("initial\n", encoding="utf-8")
-    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-    subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
     return repo
 
 
@@ -169,7 +279,7 @@ def _assert_no_durable_state(
     test_case.assertIn("Execution state: pending", text)
 
 
-class TestRefusalClassCases(unittest.TestCase):
+class TestRefusalClassCases(_FreezeRefusalTestCase):
     """E-07 (1), (2), (3): The three freeze-time refusal classes on both hosts."""
 
     def test_5_1_undetermined_action_refuses_at_freeze(self):
@@ -383,7 +493,7 @@ class TestRefusalClassCases(unittest.TestCase):
                 _assert_no_durable_state(self, repo, ind_plan)
 
 
-class TestPreservedBehaviorCases(unittest.TestCase):
+class TestPreservedBehaviorCases(_FreezeRefusalTestCase):
     """E-07 (4), (5): The two preserved-behavior cases on both hosts."""
 
     def test_5_3a_in_run_failure_cascades_fail_depend_and_independent_item_completes(
@@ -503,6 +613,7 @@ class TestPreservedBehaviorCases(unittest.TestCase):
                             str(repo),
                             "--unattended",
                             "--validate",
+                            "--quiet",
                         ]
                     )
 
@@ -545,7 +656,7 @@ class TestPreservedBehaviorCases(unittest.TestCase):
                 self.assertEqual(executed_order, ["abc123", "efg456"])
 
 
-class TestPredicateBoundaryCases(unittest.TestCase):
+class TestPredicateBoundaryCases(_FreezeRefusalTestCase):
     """E-08: The three predicate-boundary cases (a, b, c) and review-consumer relaxation."""
 
     def test_boundary_a_in_batch_execute_target_frozen_in_terminal_status_refuses(self):
@@ -788,7 +899,7 @@ class TestPredicateBoundaryCases(unittest.TestCase):
                 self.assertIn("needs exactly 'approved'", exc_msg)
 
 
-class TestFreezeRefusalColorStyling(unittest.TestCase):
+class TestFreezeRefusalColorStyling(_FreezeRefusalTestCase):
     """Verify that freeze-time refusals format id6 references in bold yellow when color is active."""
 
     def test_unsatisfiable_dependency_refusal_styles_id6_bold_yellow_when_color_active(
@@ -1035,7 +1146,7 @@ class TestFreezeRefusalColorStyling(unittest.TestCase):
             self.assertIn("depaa1 is auto-approved and is not in this run", msg)
 
 
-class TestGroupedPreflightDiagnostics(unittest.TestCase):
+class TestGroupedPreflightDiagnostics(_FreezeRefusalTestCase):
     """Behavioral tests for grouped IPD-M113 and collapsed IPD-S408 freeze-time preflight (IPD 45tiw-wus51 E-03, E-04)."""
 
     @staticmethod
@@ -1473,7 +1584,7 @@ class TestGroupedPreflightDiagnostics(unittest.TestCase):
             )
 
 
-class TestUnfinishedSetStaleCoverageDeferral(unittest.TestCase):
+class TestUnfinishedSetStaleCoverageDeferral(_FreezeRefusalTestCase):
     """Behavioral tests for unfinished-set CODE_COVERAGE_STALE deferral in enforce_freeze_time_refusal."""
 
     @staticmethod
