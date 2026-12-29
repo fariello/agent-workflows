@@ -1,6 +1,6 @@
 ---
 id: 15ved-bug88
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/15ved-bug88.jsonl; use `aw show 15ved-bug88`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Optimize test_question_parking and test_production_fix_it policy, sandbox-probe, quiet-mode, and template fixtures
