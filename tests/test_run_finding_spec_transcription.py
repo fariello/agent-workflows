@@ -10,8 +10,8 @@ transcribed columns: `inspects`, `pass_criterion`, and `message`.
 
 BACKTICK NORMALIZATION (BOTH-ENDS RULE):
 Columns are not uniformly wrapped in Markdown backticks:
-- 12 of 12 `message` cells are fully wrapped (`...`)
-- 0 of 12 `inspects`, `pass_criterion`, and `action` cells are fully wrapped
+- 11 of 11 `message` cells are fully wrapped (`...`)
+- 0 of 11 `inspects`, `pass_criterion`, and `action` cells are fully wrapped
 - `RUN-SCOPE-DELTA`'s `inspects` cell legitimately begins with a backtick:
   `git diff` and untracked paths...
 Stripping backticks unconditionally (e.g. .strip('`')) corrupts `RUN-SCOPE-DELTA`'s
@@ -102,13 +102,14 @@ class TestRunFindingSpecTranscription(unittest.TestCase):
         cls.spec_rows = parse_spec_run_code_table(cls.spec_path)
 
     def test_non_vacuous_parse(self) -> None:
-        """The parser must find exactly 12 RUN-* rows and codes must match module exactly."""
+        """The parser must find exactly 11 RUN-* rows and codes must match module exactly."""
         self.assertEqual(
             len(self.spec_rows),
-            12,
-            f"Expected exactly 12 spec rows, parsed {len(self.spec_rows)}: "
+            11,
+            f"Expected exactly 11 spec rows, parsed {len(self.spec_rows)}: "
             f"{sorted(self.spec_rows.keys())}",
         )
+        self.assertNotIn("RUN-COMMIT-GATEWAY", self.spec_rows)
         self.assertEqual(
             set(self.spec_rows.keys()),
             set(run_evidence.RUN_FINDING_CODES_BY_CODE.keys()),

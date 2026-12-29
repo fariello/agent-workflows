@@ -1081,7 +1081,7 @@ def _parse_spec_abort_classes() -> List[str]:
 
 
 class TestRunFindingCodeVocabulary(unittest.TestCase):
-    """E-01 / E-02 / V-01 / V-02: the 12 `RUN-*` codes, their verbatim text, and their bindings."""
+    """E-01 / E-02 / V-01 / V-02: the 11 `RUN-*` codes, their verbatim text, and their bindings."""
 
     def setUp(self) -> None:
         if not _SPEC_PATH.exists():  # pragma: no cover - installed-package layout
@@ -1090,19 +1090,20 @@ class TestRunFindingCodeVocabulary(unittest.TestCase):
 
     # ---- E-01: the codes exist as data, transcribed verbatim -------------------------------------
 
-    def test_spec_defines_exactly_twelve_run_codes(self) -> None:
-        """Guard the guard: if the SPEC's own table stops having 12 rows, every other case is moot.
+    def test_spec_defines_exactly_eleven_run_codes(self) -> None:
+        """Guard the guard: if the SPEC's own table stops having 11 rows, every other case is moot.
 
         WAS THIRTEEN UNTIL 2026-09-08, when `RUN-NO-PUSH` was RETIRED from spec 4.2 by maintainer
-        decision (commit `b23d447d`, executed by plan `60baj-rag88`). The count is amended DELIBERATELY
-        here rather than loosened to a range: the point of this case is that a row cannot appear or
-        vanish without a reviewed edit, so replacing `12` with `len(RUN_FINDING_CODES)` would delete
-        the very guard it is.
+        decision (commit `b23d447d`, executed by plan `60baj-rag88`), and TWELVE UNTIL 2026-12-29,
+        when `RUN-COMMIT-GATEWAY` was RETIRED from spec 4.2 by maintainer ruling (`29huc-saj30`
+        `OQ-01`). The count is amended DELIBERATELY here rather than loosened to a range: the point
+        of this case is that a row cannot appear or vanish without a reviewed edit, so replacing
+        `11` with `len(RUN_FINDING_CODES)` would delete the very guard it is.
         """
         self.assertEqual(
             len(self.spec_rows),
-            12,
-            f"spec 4.2 should define 12 RUN-* codes, parsed {sorted(self.spec_rows)}",
+            11,
+            f"spec 4.2 should define 11 RUN-* codes, parsed {sorted(self.spec_rows)}",
         )
         self.assertNotIn(
             "RUN-NO-PUSH",
@@ -1110,9 +1111,15 @@ class TestRunFindingCodeVocabulary(unittest.TestCase):
             "RUN-NO-PUSH was retired from spec 4.2 on 2026-09-08 (b23d447d); reintroducing the row "
             "would re-promise push denial this repository does not enforce",
         )
+        self.assertNotIn(
+            "RUN-COMMIT-GATEWAY",
+            self.spec_rows,
+            "RUN-COMMIT-GATEWAY was retired from spec 4.2 on 2026-12-29 (29huc-saj30 OQ-01); "
+            "reintroducing the row would re-promise host commit-gateway argv interception",
+        )
 
-    def test_table_enumerates_exactly_the_specs_twelve_codes(self) -> None:
-        self.assertEqual(len(evidence.RUN_FINDING_CODES), 12)
+    def test_table_enumerates_exactly_the_specs_eleven_codes(self) -> None:
+        self.assertEqual(len(evidence.RUN_FINDING_CODES), 11)
         self.assertEqual(
             sorted(evidence.run_finding_codes()),
             sorted(self.spec_rows),
@@ -1278,7 +1285,11 @@ class TestRunFindingCodeVocabulary(unittest.TestCase):
 
     def test_unbound_codes_claim_no_predicate_and_name_what_they_wait_on(self) -> None:
         unbound = evidence.unbound_run_finding_codes()
-        self.assertTrue(unbound, "at least one code is honestly unbound")
+        self.assertEqual(
+            unbound,
+            (),
+            "all 11 surviving Section 4.2 RUN-* codes are BOUND after 29huc-saj30",
+        )
         for code in unbound:
             with self.subTest(code=code):
                 row = evidence.RUN_FINDING_CODES_BY_CODE[code]
@@ -1291,19 +1302,16 @@ class TestRunFindingCodeVocabulary(unittest.TestCase):
         Not a claim that these bindings are eternal: it is a claim that CHANGING one is a deliberate,
         reviewed act rather than a drive-by edit. `68nec-ber27` finding F3 recorded 9/2/2 at an earlier
         HEAD; re-measurement after `39bij-ram60`, `38huh-fuv41`, and `45veg-qep52` executed gave 10/2/1 on
-        2026-09-05; and retiring `RUN-NO-PUSH` on 2026-09-08 (`b23d447d`, plan `60baj-rag88`) gives the
-        current 10/2/0 over 12 codes.
-
-        THE EMPTY UNBUILT SET IS A RETIREMENT, NOT AN IMPLEMENTATION, and asserting it empty is the
-        point rather than an accident of arithmetic. The only UNBOUND-UNBUILT code named host
-        push-denial enforcement that does not exist, so 4.2 stopped promising it; nothing was built.
-        A future code added in that state must fail this case and be argued for in review.
+        2026-09-05; retiring `RUN-NO-PUSH` on 2026-09-08 (`b23d447d`, plan `60baj-rag88`) gave 10/2/0
+        over 12 codes; and binding `RUN-COMMIT-CONTENTS` plus retiring `RUN-COMMIT-GATEWAY` on 2026-12-29
+        (plan `29huc-saj30`, maintainer resolution of `OQ-01`) gives the current 11/0/0 over 11 codes.
         """
         self.assertEqual(
             sorted(evidence.bound_run_finding_codes()),
             [
                 "RUN-BASELINE-OWNERSHIP",
                 "RUN-CHECK-FRESHNESS",
+                "RUN-COMMIT-CONTENTS",
                 "RUN-CROSS-TREE",
                 "RUN-FRESH-VERIFIER",
                 "RUN-FROZEN-IDENTITY",
@@ -1314,6 +1322,7 @@ class TestRunFindingCodeVocabulary(unittest.TestCase):
                 "RUN-STRUCTURE-PREFLIGHT",
             ],
         )
+        self.assertNotIn("RUN-COMMIT-GATEWAY", evidence.RUN_FINDING_CODES_BY_CODE)
         by_dependency = [
             r.code
             for r in evidence.RUN_FINDING_CODES
@@ -1324,9 +1333,7 @@ class TestRunFindingCodeVocabulary(unittest.TestCase):
             for r in evidence.RUN_FINDING_CODES
             if r.binding == evidence.UNBOUND_UNBUILT
         ]
-        self.assertEqual(
-            sorted(by_dependency), ["RUN-COMMIT-CONTENTS", "RUN-COMMIT-GATEWAY"]
-        )
+        self.assertEqual(by_dependency, [])
         self.assertEqual(unbuilt, [])
 
     def test_host_capability_binding_agrees_with_the_shipped_implementation(

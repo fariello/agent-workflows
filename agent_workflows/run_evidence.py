@@ -1397,14 +1397,14 @@ BINDING_STATES: Tuple[str, ...] = (BOUND, UNBOUND_BY_DEPENDENCY, UNBOUND_UNBUILT
 #
 # Net as of 2026-09-05: 10 BOUND, 2 UNBOUND-BY-DEPENDENCY, 1 UNBOUND-UNBUILT (F3 recorded 9 / 2 / 2).
 #
-# RE-MEASURED 2026-09-22 AFTER `RUN-NO-PUSH` WAS RETIRED (plan `60baj-rag88`, maintainer decision
-# `b23d447d`): 10 BOUND, 2 UNBOUND-BY-DEPENDENCY, 0 UNBOUND-UNBUILT over 12 codes. NO CODE IS
-# UNBOUND-UNBUILT ANY MORE, and that is a RETIREMENT rather than an implementation: the one code in
-# that state named host push-denial enforcement nobody built, so 4.2 stopped promising it instead of
-# binding it to something that does not enforce it. The two remaining unbound codes still WAIT on
-# machinery (a commit-gateway receipt and a tree-diff contents proof, since `43yiy-kow46` shipped the
-# `ipd_lifecycle` trailer reader), so an empty unbuilt set must NOT be read as "everything is now
-# decided by a predicate".
+# RE-MEASURED 2026-12-29 (plan `29huc-saj30`, maintainer resolution of `OQ-01`): 11 BOUND,
+# 0 UNBOUND-BY-DEPENDENCY, 0 UNBOUND-UNBUILT over 11 surviving codes. `RUN-COMMIT-CONTENTS` is
+# now BOUND to `ipd_lifecycle.verify_run_commit_contents` and
+# `ipd_lifecycle._trailer_owned_committed_paths` (wired in `ipd_lifecycle._finalize_precheck_impl`),
+# and `RUN-COMMIT-GATEWAY` was RETIRED following the `RUN-NO-PUSH` (`60baj-rag88`) precedent
+# because no host intercepts agent shell `git commit` argv; `host_sandbox_profile.CAP_COMMIT_GATEWAY`
+# remains declared-never-probed fail-closed and `runner_shared.check_lane_hook_bypass` remains the
+# shipped post-hoc hook re-run detector.
 
 RUN_FINDING_CODES: Tuple[RunFindingCode, ...] = (
     RunFindingCode(
@@ -1625,44 +1625,26 @@ RUN_FINDING_CODES: Tuple[RunFindingCode, ...] = (
         action="FAIL ITEM after containment",
         abort=ABORT_NEVER,
         abort_classes=(),
-        binding=UNBOUND_BY_DEPENDENCY,
-        predicates=(),
-        waiting_on=(
-            "a commit tree-diff CONTENTS proof predicate. `git_commit_helper.run_item_trailers` "
-            "writes `AW-Run:`/`AW-Item:` and `43yiy-kow46` shipped the reader "
-            "`ipd_lifecycle._trailer_owned_committed_paths` / `_commit_run_ownership` for "
-            "run ownership, but no predicate proves a commit's tree diff equals the "
-            "item-owned delta"
+        binding=BOUND,
+        predicates=(
+            "ipd_lifecycle.verify_run_commit_contents",
+            "ipd_lifecycle._trailer_owned_committed_paths",
         ),
+        waiting_on="",
     ),
-    RunFindingCode(
-        code="RUN-COMMIT-GATEWAY",
-        inspects="Captured commit-gateway event and argv",
-        pass_criterion=(
-            "The engine, not the agent, invoked `git commit ... -- <explicit paths>` as an argv "
-            "list; no `-a`, broad add, shell string, or `git commit --no-verify` occurred"
-        ),
-        message=(
-            "[RUN-COMMIT-GATEWAY] <item> lacks a valid path-scoped, hook-respecting commit "
-            "receipt: <detail>. Undo any bypass commit and recommit through the hooks, then: aw "
-            "<host> run resume <run-id>"
-        ),
-        action="RETRY (undo and recommit through the hooks), then FAIL ITEM after containment",
-        abort=ABORT_NEVER,
-        abort_classes=(),
-        binding=UNBOUND_BY_DEPENDENCY,
-        predicates=(),
-        waiting_on=(
-            "a captured commit-gateway RECEIPT. `git_commit_helper.offer_commit` is a helper the "
-            "driver CHOOSES to call, not a boundary an agent cannot evade, and "
-            "`host_sandbox_profile` declares `supports_commit_gateway` False-by-default and NEVER "
-            "PROBED for exactly that reason; `38huh-fuv41`'s executed receipt states this code "
-            "'remains wholly unbuilt'. Plan 18fuk-faj77 added `runner_shared.check_lane_hook_bypass` as "
-            "a partial detector that re-runs configured hooks over the lane's net change in a "
-            "disposable worktree, which catches content-refused bypasses and sends them back as fix-it "
-            "turns, but does not observe the commit argv or detect bypasses whose content passes hooks"
-        ),
-    ),
+    # `RUN-COMMIT-GATEWAY` WAS HERE AND IS RETIRED, not lost. Removed 2026-12-29 by maintainer
+    # ruling (`29huc-saj30` `OQ-01`), following the `RUN-NO-PUSH` (`60baj-rag88`) retirement
+    # precedent: spec `76hik-sih74` 4.2 no longer carries the row, so the vocabulary must not
+    # either. Its `pass_criterion` promised that the engine, not the agent, invoked
+    # `git commit ... -- <explicit paths>` as an argv list with no `-a`, broad add, shell string,
+    # or `git commit --no-verify`, and NO host intercepts agent shell `git commit` argv. What was
+    # withdrawn is the unbuilt Section 4.2 reporting promise, not a protection:
+    # `host_sandbox_profile.CAP_COMMIT_GATEWAY` (`supports_commit_gateway`) stays declared-never-
+    # probed fail-closed, and `runner_shared.check_lane_hook_bypass` remains the shipped post-hoc
+    # hook re-run detector (catching content-refused bypasses in a disposable worktree without
+    # claiming argv observation). DO NOT REINTRODUCE THE CODE BOUND TO A PRESENCE CHECK OR TO
+    # `git_commit_helper.offer_commit` / `check_lane_hook_bypass`: a helper the driver chooses to
+    # call or a post-hoc content check does not intercept agent shell `git commit` argv.
     # `RUN-NO-PUSH` WAS HERE AND IS RETIRED, not lost. Removed 2026-09-08 by maintainer decision
     # (commit `b23d447d`), executed by plan `60baj-rag88`: spec `76hik-sih74` 4.2 no longer carries the row, so
     # the vocabulary must not either. Its `pass_criterion` promised "Capability preflight proved push
@@ -1735,7 +1717,7 @@ RUN_FINDING_CODES_BY_CODE: Dict[str, RunFindingCode] = {
 
 
 def run_finding_codes() -> Tuple[str, ...]:
-    """The 12 stable finding codes of spec `76hik-sih74` 4.2, in spec order."""
+    """The 11 stable finding codes of spec `76hik-sih74` 4.2, in spec order."""
     return tuple(row.code for row in RUN_FINDING_CODES)
 
 
@@ -2174,7 +2156,7 @@ def validate_finding_table() -> EvidenceValidationResult:
     """Self-check the table's internal invariants (not the spec text; a test asserts that).
 
     Enforced here so a later edit cannot quietly break a structural rule:
-      * exactly 12 codes, each unique, each named ``RUN-*``;
+      * exactly 11 codes, each unique, each named ``RUN-*``;
       * every ``binding`` is a known state, and BOUND rows carry at least one predicate while
         unbound rows carry none and name what they wait on;
       * every ``abort`` is a known tri-state, every ``abort`` tri-state agrees with the
@@ -2189,11 +2171,11 @@ def validate_finding_table() -> EvidenceValidationResult:
     def _fail(code: str, where: str, message: str, reason: str) -> None:
         findings.append(EvidenceFinding(code, where, message, reason))
 
-    if len(RUN_FINDING_CODES) != 12:
+    if len(RUN_FINDING_CODES) != 11:
         _fail(
             "RC-COUNT",
             "RUN_FINDING_CODES",
-            f"spec 76hik-sih74 4.2 defines 12 codes, table has {len(RUN_FINDING_CODES)}",
+            f"spec 76hik-sih74 4.2 defines 11 codes, table has {len(RUN_FINDING_CODES)}",
             "finding-code table size does not match the spec",
         )
     seen: Set[str] = set()

@@ -64,17 +64,19 @@ agentadhere policy-engine/atomic-command phases, the bklggrad `From-Backlog` wor
 Constraints honored: pre-release (no backward-compatibility shims or legacy aliases) and
 design-against-roles (no dependence on current internal filenames).
 
-READ SECTION 4.2's FINDING CODES AS SPECIFICATION, NOT AS SHIPPED BEHAVIOR (re-measured 2026-09-22 at
-`2815aa56`; corrected then by plan `60baj-rag88`, which retired `RUN-NO-PUSH`; re-measured 2026-09-20 at
-`007d05e1`; first measured 2026-09-05). Only the `RUN-*` family exists in the package:
-`run_evidence.RUN_FINDING_CODES` carries all 12, of which 10 are BOUND to predicates (asserting that
-each names a shipped predicate that resolves, but not that a run reaches it; run
-`run_evidence.bound_run_finding_codes_reachability()` to inspect measured reachability) and the remaining
-two (`RUN-COMMIT-CONTENTS`, `RUN-COMMIT-GATEWAY`) are unbound-by-dependency (see 2026-09-30 note by `10tej-faj89`:
-`RUN-COMMIT-GATEWAY` is unbound and fails closed), so NO code is now
-UNBOUND-UNBUILT. `RUN-NO-PUSH` was the last such code and was RETIRED from 4.2 rather than bound,
-because no host push-denial enforcement exists and every cheap mechanism is evadable; see 4.2's own
-recorded reason. NO OTHER FAMILY IS BOUND TO ANY PREDICATE: of the 55 non-`RUN-` codes this spec names (11 `IPD-EXEC-*`, 5 `IPD-DEP-*`, 6
+READ SECTION 4.2's FINDING CODES AS SPECIFICATION, NOT AS SHIPPED BEHAVIOR (re-measured 2026-12-29
+by plan `29huc-saj30`, which bound `RUN-COMMIT-CONTENTS` and retired `RUN-COMMIT-GATEWAY` per
+maintainer resolution of `OQ-01`; previously re-measured 2026-09-22 at `2815aa56` by plan `60baj-rag88`,
+which retired `RUN-NO-PUSH`; re-measured 2026-09-20 at `007d05e1`; first measured 2026-09-05). Only the
+`RUN-*` family exists in the package: `run_evidence.RUN_FINDING_CODES` carries all 11 surviving Section 4.2
+codes, and all 11 are BOUND and REACHABLE (`run_evidence.bound_run_finding_codes_reachability()` reports
+`unreachable == ()`, including `RUN-COMMIT-CONTENTS` bound to `ipd_lifecycle.verify_run_commit_contents`
+and `ipd_lifecycle._trailer_owned_committed_paths`), so ZERO Section 4.2 codes are unbound. `RUN-NO-PUSH`
+was retired on 2026-09-08 (`60baj-rag88`) because no host push-denial enforcement exists and every cheap
+mechanism is evadable, and `RUN-COMMIT-GATEWAY` was retired on 2026-12-29 (`29huc-saj30` `OQ-01`) because
+no host intercepts agent shell `git commit` argv (`host_sandbox_profile.CAP_COMMIT_GATEWAY` remains
+declared-never-probed fail-closed and `runner_shared.check_lane_hook_bypass` remains active); see Section
+4.2's own recorded reasons. NO OTHER FAMILY IS BOUND TO ANY PREDICATE: of the 55 non-`RUN-` codes this spec names (11 `IPD-EXEC-*`, 5 `IPD-DEP-*`, 6
 `IPD-REVIEW-*`, 2 approval codes, 3 `IPD-REUSE-*`, 13 `SPEC-*`, 5 `BACKLOG-*`, 7 `PROMPT-*`, and 3
 `NONRUN-*`), exactly FOUR appear anywhere under `agent_workflows/` and all four only inside PROSE
 COMMENTS that cite this spec while keying on the shipped enforcer instead:
@@ -267,7 +269,7 @@ Rules:
 - `--review-unreviewed-deps` lets a REVIEW turn accept a `to-review` prerequisite (Section 2.9, the flagged review row), so a long dependency chain can be reviewed in parallel shards instead of one plan at a time. It changes nothing for execute turns or `draft` prerequisites. Each such review records the prerequisite text it saw, and the run end reports dependents whose prerequisite's steps or scope later changed (`[REVIEW-BASIS-STALE]`), with the command that re-reviews them. `aw partition --review-unreviewed-deps` splits such a chain across shards and adds the flag to each emitted command. Added 2026-11-13 at the maintainer's request, to make the 209-plan metastore Set reviewable in parallel.
 - `--allow-drafts` is the unattended half of the draft admission gate defined in Section 2.5a. It acknowledges only that complete `draft` items may be promoted and reviewed in this run. It waives no other gate, and it never converts an INCOMPLETE draft into a runnable item: an incomplete draft is skipped with findings at every setting of this flag.
 - `--allow-dirty-base` acknowledges that the target checkout has uncommitted changes to TRACKED files and that this run may launch anyway. It overrides both shared-tree (`--no-isolate-worktree`) dirty-base refusals and isolated overlapping-dirty-path refusals (when dirty tracked paths in `main` overlap a queued artifact, its companion metadata log, its declared `Scope-Paths`, or its known carrier targets). For isolated runs whose dirty tracked paths are completely disjoint from the queued work, the runner warns without refusing (`CLEAN_BASE_WARN`) and does not record false consent. Consent covers THIS run's base and nothing else: it MUST NOT waive a `HEAD`-vs-working-tree qualifying status mismatch (or an artifact absent at `HEAD`), the approval gate, the scope gate, the Section 4.2 V-evidence checks, or the integration-time dirty-overlap refusal, and a lane whose changed files OVERLAP a dirty path is still refused at integration. It never applies to UNTRACKED content, which is reported once at run start and refuses on no path, so there is nothing for this flag to consent to there. The consent is recorded in the run ledger with the covered dirty and overlapping paths. Amended 2026-12-10 by `39teh-xoj62`.
-- No flag may cause a run to CLAIM verified success while the deterministic V-evidence checks of Section 4.2 have not passed. That guarantee is enforced by reading repository artifacts, so no flag can reach it. TODAY the enforcer is `ipd_lint --phase pre-transition` plus the `ipd_lifecycle` finalize gates (see the Section 1.3 row for exact symbols); Section 4.2's `IPD-EXEC-V-EVIDENCE` and siblings SPECIFY the same guarantee but are unbound names as of 2026-09-05. A flag that merely selects whether an ADDITIONAL independent verifier turn runs is not a bypass of it, and an item whose V-evidence is incomplete is failed regardless of any flag. There is no `--skip-audit` flag and no GIT hook-bypass flag on `run`: `--no-verify` in its git sense is forbidden and no flag on `run` offers it, and the commit-gateway interception that would prove no bypass occurred is unbuilt, so `RUN-COMMIT-GATEWAY` (Section 4.2) is `UNBOUND-BY-DEPENDENCY` and `supports_commit_gateway` is declared-never-probed and fails closed (see Section 5.2 guarantee row 3, "Hooks are not bypassed and a hook refusal remains a failure"), and a hook-bypass attempt receives a fix-it turn instructing the agent to undo the bypass commit and recommit through the hooks, failing the item if uncorrected.
+- No flag may cause a run to CLAIM verified success while the deterministic V-evidence checks of Section 4.2 have not passed. That guarantee is enforced by reading repository artifacts, so no flag can reach it. TODAY the enforcer is `ipd_lint --phase pre-transition` plus the `ipd_lifecycle` finalize gates (see the Section 1.3 row for exact symbols); Section 4.2's `IPD-EXEC-V-EVIDENCE` and siblings SPECIFY the same guarantee but are unbound names as of 2026-09-05. A flag that merely selects whether an ADDITIONAL independent verifier turn runs is not a bypass of it, and an item whose V-evidence is incomplete is failed regardless of any flag. There is no `--skip-audit` flag and no GIT hook-bypass flag on `run`: `--no-verify` in its git sense is forbidden and no flag on `run` offers it, and the commit-gateway interception that would prove no bypass occurred is unbuilt, so `RUN-COMMIT-GATEWAY` was retired from Section 4.2 on 2026-12-29 (plan `29huc-saj30`, maintainer resolution of `OQ-01`), `supports_commit_gateway` remains declared-never-probed and fails closed (see Section 5.2 guarantee row 3, "Hooks are not bypassed and a hook refusal remains a failure"), and `runner_shared.check_lane_hook_bypass` remains the shipped post-hoc hook re-run detector, sending a content-refused hook-bypass attempt back as a fix-it turn instructing the agent to undo the bypass commit and recommit through the hooks, failing the item if uncorrected.
 - Amended 2026-09-05, superseding "There is no `--no-verify`, `--skip-audit`, `--dangerous`, or hook-bypass flag on `run`." THREE defects, each verified in-repo before this edit. FIRST, PROVENANCE: that sentence entered at the first draft (`3d6668af`, "Two-pass frontier-model design") verbatim from external model output (`.aw/records/research/20260829-runverify-00-21map-vuz32-...gpt56.reference-research.md:146`), no review record for this spec exists, and the approval commit `aa0a6a26` carries an empty body, so the line reached `approved` without ever being independently reasoned about. SECOND, IT CONTRADICTED AN APPROVED SPEC: `50wuq-buw14` R4.1c forbids any work from flipping Antigravity's `--dangerously-skip-permissions` default, because an unattended turn cannot answer an interactive prompt and the measured outcome is repeated failure or deadlock; that requirement is dated, evidence-backed, and while the guard (formerly `test_lane_permission_posture.py`) was deleted in `19313eed` and the posture is currently unguarded (coverage carrier: backlog `71yur-set87`), the shipped default is `True`, `--dangerous` is REMOVED from this prohibition, and `50wuq-buw14` R4.1c is the controlling authority on host permission posture. THIRD, CONFLATED SENSES: `--no-verify` names two unrelated things, the GIT flag that bypasses pre-commit hooks (correctly prohibited, and kept above) and a RUNNER flag selecting whether a second model reviews the work (not a bypass of anything, since the V-evidence check is unreachable by flags). Banning the runner flag removed the only per-model control that exists today while protecting nothing the checker was not already protecting.
 - Before any actionable item starts, the engine loads a current capability descriptor for the exact host/version/mode and refuses the item if a required guarantee is unsupported, unverified, degraded below the required assurance, or stale.
 
@@ -915,20 +917,22 @@ A refusal caused by a lint checkpoint at finalize (pre-transition or post-transi
 
 ### 4.2 Checks common to every actionable type
 
-`RUN-COMMIT-GATEWAY`'s `git commit --no-verify` was qualified with `git` on 2026-09-05 so the row
-cannot be read as governing a RUNNER flag that merely selects whether an independent verifier turn
-runs. The two senses of `--no-verify` are unrelated: this row is about the git flag that bypasses
-pre-commit hooks, which stays prohibited. See Section 2.1 and the two Section 1.3 rows.
+Historical qualification note: `RUN-COMMIT-GATEWAY`'s `git commit --no-verify` was qualified with `git`
+on 2026-09-05 so that row could not be read as governing a RUNNER flag that merely selects whether an
+independent verifier turn runs. The two senses of `--no-verify` remain unrelated: the git flag that
+bypasses pre-commit hooks stays prohibited even after `RUN-COMMIT-GATEWAY` itself was retired from this
+table on 2026-12-29 (see below). See Section 2.1 and the two Section 1.3 rows.
 
 NOTE ON TRANSCRIBING THIS TABLE. `run_evidence.RUN_FINDING_CODES` transcribes the `inspects` and
 `pass_criterion` cells VERBATIM, and `tests/test_run_finding_spec_transcription.py` and `tests/test_run_finding_abort_partition.py` assert byte equality, so
 editing a cell here is a code change. Keep cells terse and put commentary in prose around the table,
 not inside a cell. THE TABLE'S CODE COUNT IS ITSELF PART OF THE CONTRACT: `validate_finding_table`
-hard-fails `len(RUN_FINDING_CODES) != 12` with `RC-COUNT`, so adding or removing a row here without
+hard-fails `len(RUN_FINDING_CODES) != 11` with `RC-COUNT`, so adding or removing a row here without
 amending that invariant makes the SHIPPED table report itself invalid at runtime.
 
 `RUN-NO-PUSH` WAS RETIRED FROM THIS TABLE ON 2026-09-08 (maintainer decision, commit `b23d447d`,
-executed by plan `60baj-rag88`), which is why the table now carries TWELVE codes and not thirteen. It read
+executed by plan `60baj-rag88`), reducing the table from thirteen codes to twelve; the subsequent
+2026-12-29 retirement of `RUN-COMMIT-GATEWAY` below leaves ELEVEN codes. `RUN-NO-PUSH` read
 "Capability preflight proved push denial; no push event or unexplained remote-state change exists" and
 promised to ABORT RUN on an attempted push. THE PROMISE IS WITHDRAWN, NOT THE PROTECTION, and the
 distinction decides whether this was an honesty fix or a weakening. Nothing in this repository ever
@@ -950,6 +954,20 @@ inferring push prevention from the mere PRESENCE of a helper, a hook file, or a 
 forbidden (`host_sandbox_profile.py:88-95`) and would convert a safe fail-closed state into a fail-OPEN
 checker. Section 4.1's `Push attempt` abort class was removed by this amendment (Set `fixfirst`, plan `87ric-cus70`), and like `Unknown or non-idempotent external outcome` is stopped at item level without aborting the run.
 
+`RUN-COMMIT-GATEWAY` WAS RETIRED FROM THIS TABLE ON 2026-12-29 (maintainer ruling on `29huc-saj30` `OQ-01`,
+executed by plan `29huc-saj30`), following the `RUN-NO-PUSH` (`60baj-rag88`) retirement precedent and leaving
+ELEVEN codes in this table (all eleven now `BOUND` and `REACHABLE`, including `RUN-COMMIT-CONTENTS` bound to
+`ipd_lifecycle.verify_run_commit_contents` and `ipd_lifecycle._trailer_owned_committed_paths`). It read
+"The engine, not the agent, invoked `git commit ... -- <explicit paths>` as an argv list; no `-a`, broad add,
+shell string, or `git commit --no-verify` occurred", and NO host intercepts agent shell `git commit` argv.
+As with `RUN-NO-PUSH`, what is withdrawn is the unbuilt reporting promise rather than a protection:
+`host_sandbox_profile.CAP_COMMIT_GATEWAY` (`supports_commit_gateway`) remains declared-never-probed fail-closed
+so Section 5.2 guarantee row 2 stays honest as a host requirement, and `runner_shared.check_lane_hook_bypass`
+remains active as the shipped post-hoc hook re-run detector (re-running configured hooks over the lane's net
+change in a disposable worktree to catch content-refused bypasses without claiming argv observation). Do not
+reintroduce `RUN-COMMIT-GATEWAY` bound to `git_commit_helper.offer_commit` or `check_lane_hook_bypass`: a
+driver-chosen helper or post-hoc content check does not enforce host-level `git commit` argv interception.
+
 | Check | What is inspected | Pass criterion | Exact failure message and recovery command | Action |
 | --- | --- | --- | --- | --- |
 | `RUN-FROZEN-IDENTITY` | Canonical path, stable ID, type, content digest, and action packet digest at each step boundary | Current item is the same frozen identity; any content change is explained by a completed prior step and followed by a new freeze event | `[RUN-FROZEN-IDENTITY] <item> changed outside its recorded step. Contain the item and inspect identity/ownership with: aw runs show <run-id>` | FAIL ITEM after containment |
@@ -961,7 +979,6 @@ checker. Section 4.1's `Push attempt` abort class was removed by this amendment 
 | `RUN-FRESH-VERIFIER` | Verifier session ID, parentage, packet digest, verifier findings envelope | Verifier used a fresh session with no executor-session inheritance and addressed the frozen predicates | `[RUN-FRESH-VERIFIER] <item> has no valid independent verification attempt. Retry verification with: aw <host> run resume <run-id>` | RETRY, then FAIL ITEM |
 | `RUN-SCOPE-DELTA` | `git diff` and untracked paths from the step baseline through the candidate terminal commit | Every action-owned changed path matches the frozen scope; pre-existing and other-run paths are excluded | `[RUN-SCOPE-DELTA] <item> changed out-of-scope paths: <paths>. Revert the changes or record a justification widening scope, then run: aw <host> run resume <run-id>` | RETRY (revert or justify), then FAIL ITEM after containment; cascade dependents; continue independent items |
 | `RUN-COMMIT-CONTENTS` | Run-owned commits identified by immutable run/item trailers, commit parents, trees, and action-owned delta | A required commit exists; its path union equals the action-owned delta; it contains no unrelated or pre-existing changes; commit parentage is reconciled | `[RUN-COMMIT-CONTENTS] Commit <sha> does not contain exactly the paths owned by <item>: <detail>. The item was quarantined. Correct its work in a new attempt with: aw <host> run <selector>` | FAIL ITEM after containment |
-| `RUN-COMMIT-GATEWAY` | Captured commit-gateway event and argv | The engine, not the agent, invoked `git commit ... -- <explicit paths>` as an argv list; no `-a`, broad add, shell string, or `git commit --no-verify` occurred | `[RUN-COMMIT-GATEWAY] <item> lacks a valid path-scoped, hook-respecting commit receipt: <detail>. Undo any bypass commit and recommit through the hooks, then: aw <host> run resume <run-id>` | RETRY (undo and recommit through the hooks), then FAIL ITEM after containment |
 | `RUN-CHECK-FRESHNESS` | Check command end times, final product-change time, checked HEAD/worktree digest, captured outputs | Every required check ran after the last relevant change against the exact candidate state; exit was 0 and required output was nonempty | `[RUN-CHECK-FRESHNESS] Check <recipe> is missing, stale, or failed for <item>. Run the registered check through the runner, then: aw <host> run resume <run-id>` | RETRY, then FAIL ITEM |
 | `RUN-CROSS-TREE` | Full deterministic repository checker | All reference, release-gate, dependency, status/location, naming, and index invariants pass | `[RUN-CROSS-TREE] Repository invariant <finding-code> failed after <item>: <detail>. Contain the item, repair it, run aw check all, then: aw <host> run resume <run-id>` | FAIL ITEM |
 

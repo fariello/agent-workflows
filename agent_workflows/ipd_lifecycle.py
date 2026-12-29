@@ -44,6 +44,7 @@ from typing import (
     Collection,
     Dict,
     FrozenSet,
+    Iterable,
     List,
     Mapping,
     NamedTuple,
@@ -3587,7 +3588,7 @@ def _execution_cohesive_committed_paths(
 
 
 class TrailerAttribution(NamedTuple):
-    """Counts and paths classified by commit trailers in base_head..HEAD (Set trailread, 43yiy-kow46)."""
+    """Counts and paths classified by commit trailers in base_head..head_ref (Set trailread, 43yiy-kow46)."""
 
     paths: FrozenSet[str]
     owned: int
@@ -3595,6 +3596,8 @@ class TrailerAttribution(NamedTuple):
     unknown: int
     foreign_paths: FrozenSet[str] = frozenset()
     unknown_paths: FrozenSet[str] = frozenset()
+    owned_commit_shas: Tuple[str, ...] = ()
+    owned_commits: Tuple[Tuple[str, FrozenSet[str]], ...] = ()
 
 
 def _classify_item_trailer_value(raw_item: str, plan_id6: str) -> str:
@@ -3649,9 +3652,13 @@ def _commit_run_ownership(repo_root: Path, sha: str, plan_id6: str) -> str:
 
 
 def _trailer_owned_committed_paths(
-    repo_root: Path, base_head: str, plan_id6: str
+    repo_root: Path,
+    base_head: str,
+    plan_id6: str,
+    *,
+    head_ref: str = "HEAD",
 ) -> TrailerAttribution:
-    """Committed paths in base_head..HEAD from commits classified 'owned' by AW-Item trailer.
+    """Committed paths in base_head..head_ref from commits classified 'owned' by AW-Item trailer.
 
     Uses a single git log invocation with a record-delimited format (0x1e record separator,
     0x1f field separator) to avoid multi-line trailer folding corrupting commit boundaries.
@@ -3660,7 +3667,13 @@ def _trailer_owned_committed_paths(
     Empty plan_id6, no range, or a git failure returns an empty result with zero counts
     (no demand added, preserving existing behavior).
     """
-    if not plan_id6 or not base_head or base_head == "unversioned":
+    if (
+        not plan_id6
+        or not base_head
+        or base_head == "unversioned"
+        or not head_ref
+        or head_ref == "unversioned"
+    ):
         return TrailerAttribution(frozenset(), 0, 0, 0)
     from .git_commit_helper import TRAILER_KEY_ITEM
 
@@ -3673,7 +3686,7 @@ def _trailer_owned_committed_paths(
             "--no-renames",
             f"--format={fmt}",
             "--name-only",
-            f"{base_head}..HEAD",
+            f"{base_head}..{head_ref}",
         ],
     )
     if rc != 0:
@@ -3682,6 +3695,8 @@ def _trailer_owned_committed_paths(
     owned_paths: Set[str] = set()
     foreign_paths: Set[str] = set()
     unknown_paths: Set[str] = set()
+    owned_commit_shas: List[str] = []
+    owned_commits: List[Tuple[str, FrozenSet[str]]] = []
     owned_count = 0
     foreign_count = 0
     unknown_count = 0
@@ -3694,6 +3709,7 @@ def _trailer_owned_committed_paths(
         header = parts[0]
         body = parts[1] if len(parts) > 1 else ""
         h_parts = header.split("\x00", 1)
+        sha = h_parts[0].strip()
         raw_item = h_parts[1] if len(h_parts) > 1 else ""
         classification = _classify_item_trailer_value(raw_item, plan_id6)
         paths = [ln.strip() for ln in body.splitlines() if ln.strip()]
@@ -3701,6 +3717,9 @@ def _trailer_owned_committed_paths(
         if classification == "owned":
             owned_count += 1
             owned_paths.update(paths)
+            if sha:
+                owned_commit_shas.append(sha)
+                owned_commits.append((sha, frozenset(paths)))
         elif classification == "foreign":
             foreign_count += 1
             foreign_paths.update(paths)
@@ -3715,6 +3734,157 @@ def _trailer_owned_committed_paths(
         unknown_count,
         frozenset(foreign_paths),
         frozenset(unknown_paths),
+        tuple(owned_commit_shas),
+        tuple(owned_commits),
+    )
+
+
+class CommitContentsResult(NamedTuple):
+    """Result of verifying run-owned commit parentage and path-union contents (RUN-COMMIT-CONTENTS)."""
+
+    ok: bool
+    detail: str
+    commit_shas: Tuple[str, ...] = ()
+    extra_paths: Tuple[str, ...] = ()
+    missing_paths: Tuple[str, ...] = ()
+
+
+def verify_run_commit_contents(
+    repo_root: Path,
+    *,
+    base_head: str,
+    plan_id6: str,
+    owned_paths: Iterable[str],
+    head_ref: str = "HEAD",
+    plan_rel: Optional[str] = None,
+) -> CommitContentsResult:
+    """Verify RUN-COMMIT-CONTENTS for ``plan_id6`` over ``base_head..head_ref``.
+
+    Checks:
+      (a) ``base_head`` is an ancestor of ``head_ref`` via ``git merge-base --is-ancestor``
+          (reconciled commit parentage, enforced unconditionally regardless of trailers).
+      (b) When ``owned == 0``: fails closed when non-implicit ``owned_paths`` is non-empty and
+          all commits in range are trailered to foreign items (``foreign > 0`` and
+          ``unknown == 0``); degrades honestly (``ok=True``) when untrailered commits exist
+          (``unknown > 0``) or zero trailered commits exist (legacy untrailered compatibility).
+      (c) When ``owned > 0``: every non-implicit path across ``plan_id6``-owned commits belongs
+          to ``owned_paths`` (reporting offending commit SHAs for extra paths) and the union of
+          ``plan_id6``-owned commits covers every non-implicit path in ``owned_paths``.
+    """
+    plan_rel_str = (plan_rel or "").strip().replace("\\", "/")
+
+    def _norm(p: str) -> str:
+        return p.strip().replace("\\", "/")
+
+    expected_owned: Set[str] = {
+        np
+        for p in owned_paths
+        if (np := _norm(p))
+        and not _is_implicitly_allowed(np, plan_rel_str, plan_id=plan_id6)
+    }
+
+    if (
+        not base_head
+        or base_head == "unversioned"
+        or not head_ref
+        or head_ref == "unversioned"
+    ):
+        return CommitContentsResult(
+            False,
+            f"invalid git ref for commit parentage check: base_head={base_head!r}, head_ref={head_ref!r}",
+            (),
+            (),
+            tuple(sorted(expected_owned)),
+        )
+
+    anc_rc, _anc_out, anc_err = _git(
+        repo_root, ["merge-base", "--is-ancestor", base_head, head_ref]
+    )
+    if anc_rc != 0:
+        suffix = f" ({anc_err.strip()})" if anc_err.strip() else ""
+        return CommitContentsResult(
+            False,
+            f"commit parentage is not reconciled: {base_head} is not an ancestor of {head_ref}{suffix}",
+            (),
+            (),
+            tuple(sorted(expected_owned)),
+        )
+
+    trailered = _trailer_owned_committed_paths(
+        repo_root, base_head, plan_id6, head_ref=head_ref
+    )
+    if trailered.owned == 0:
+        if expected_owned and trailered.foreign > 0 and trailered.unknown == 0:
+            missing = tuple(sorted(expected_owned))
+            return CommitContentsResult(
+                False,
+                (
+                    f"no commit in {base_head}..{head_ref} carries AW-Item: {plan_id6} "
+                    f"({trailered.foreign} foreign-trailered commit(s), 0 untrailered); "
+                    f"missing owned path(s): {', '.join(missing)}"
+                ),
+                (),
+                (),
+                missing,
+            )
+        return CommitContentsResult(
+            True,
+            "commit parentage reconciled; no AW-Item-trailered commits for this plan (untrailered legacy compatibility)",
+            (),
+            (),
+            (),
+        )
+
+    actual_owned: Set[str] = set()
+    offending_shas: List[str] = []
+    offending_by_path: Dict[str, List[str]] = {}
+    for sha, commit_paths in trailered.owned_commits:
+        filtered = {
+            np
+            for p in commit_paths
+            if (np := _norm(p))
+            and not _is_implicitly_allowed(np, plan_rel_str, plan_id=plan_id6)
+        }
+        actual_owned.update(filtered)
+        commit_extras = sorted(filtered - expected_owned)
+        if commit_extras:
+            offending_shas.append(sha)
+            for ep in commit_extras:
+                offending_by_path.setdefault(ep, []).append(sha)
+
+    extra = tuple(sorted(actual_owned - expected_owned))
+    missing = tuple(sorted(expected_owned - actual_owned))
+    if extra or missing:
+        detail_parts: List[str] = []
+        if extra:
+            extra_desc = ", ".join(
+                f"{ep} (commit {', '.join(offending_by_path.get(ep, []))})"
+                for ep in extra
+            )
+            detail_parts.append(
+                f"extra unrelated path(s) in owned commit(s) {', '.join(offending_shas)}: {extra_desc}"
+            )
+        if missing:
+            detail_parts.append(
+                f"owned path(s) missing from AW-Item-trailered commits: {', '.join(missing)}"
+            )
+        report_shas = (
+            tuple(offending_shas) if offending_shas else trailered.owned_commit_shas
+        )
+        return CommitContentsResult(
+            False,
+            "; ".join(detail_parts),
+            report_shas,
+            extra,
+            missing,
+        )
+
+    return CommitContentsResult(
+        True,
+        f"verified {len(trailered.owned_commit_shas)} AW-Item-owned commit(s) matching {len(expected_owned)} owned path(s)",
+        trailered.owned_commit_shas,
+        (),
+        (),
     )
 
 
@@ -4581,12 +4751,63 @@ def _finalize_precheck_impl(
         ),
     }
 
+    if not scope_paths:
+        trailered = _trailer_owned_committed_paths(repo_root, base_head, plan_id)
+    unknown_only_paths = (
+        set(trailered.unknown_paths) - set(trailered.paths)
+        if trailered.unknown > 0
+        else set()
+    )
+    committed_owned = {
+        p
+        for p in sources.committed
+        if not _is_implicitly_allowed(p, plan_rel, plan_id=plan_id)
+        and p not in layout_renamed
+        and p not in disregarded_unowned
+    } - unknown_only_paths
+    commit_contents_res = verify_run_commit_contents(
+        repo_root,
+        base_head=base_head,
+        plan_id6=plan_id,
+        owned_paths=committed_owned,
+        plan_rel=plan_rel,
+    )
+    evidence["commit_contents"] = {
+        "ok": commit_contents_res.ok,
+        "detail": commit_contents_res.detail,
+        "commit_shas": list(commit_contents_res.commit_shas),
+        "extra_paths": list(commit_contents_res.extra_paths),
+        "missing_paths": list(commit_contents_res.missing_paths),
+    }
+
     if not lint_res.passing:
         return (
             EXIT_FINDINGS,
             f"pre-transition gate did NOT conform ({lint_res.disposition}); plan left unmoved.",
             evidence,
             tuple(f"{d.code} {d.message}" for d in lint_res.diagnostics),
+        )
+
+    if not commit_contents_res.ok:
+        from agent_workflows.run_evidence import spec_message_for
+
+        sha_label = (
+            commit_contents_res.commit_shas[0]
+            if commit_contents_res.commit_shas
+            else base_head
+        )
+        finding_msg = spec_message_for(
+            "RUN-COMMIT-CONTENTS",
+            sha=sha_label,
+            item=plan_id,
+            detail=commit_contents_res.detail,
+            selector=plan_id,
+        )
+        return (
+            EXIT_FINDINGS,
+            finding_msg,
+            evidence,
+            (finding_msg,),
         )
 
     # The precheck itself no longer REFUSES on out-of-scope paths; that decision now belongs to the

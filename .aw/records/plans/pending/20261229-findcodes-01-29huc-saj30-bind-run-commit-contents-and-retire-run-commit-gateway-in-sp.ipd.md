@@ -20,27 +20,27 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Implement and bind RUN-COMMIT-CONTENTS
 
-- [ ] E-01 Implement `verify_run_commit_contents` in `agent_workflows/ipd_lifecycle.py` and call it from `_finalize_precheck_impl`
+- [x] E-01 Implement `verify_run_commit_contents` in `agent_workflows/ipd_lifecycle.py` and call it from `_finalize_precheck_impl`
   - Depends on: none
   - Expected outcome: `agent_workflows/ipd_lifecycle.py::_trailer_owned_committed_paths` is extended backward-compatibly with optional `head_ref: str = "HEAD"` and optional `owned_commit_shas` / per-commit path fields on `TrailerAttribution` (defaulting empty so existing callers keep working). `agent_workflows/ipd_lifecycle.py::verify_run_commit_contents(repo_root, *, base_head, plan_id6, owned_paths, head_ref="HEAD", plan_rel=None)` verifies: (a) `base_head` is an ancestor of `head_ref` via `git merge-base --is-ancestor` (reconciled commit parentage, enforced unconditionally regardless of trailers); (b) when `owned_count == 0`, fails closed when `owned_paths` is non-empty and `foreign_count > 0` with `unknown_count == 0` (all commits in range are trailered and belong only to other items), while degrading honestly (`ok=True`) when `unknown_count > 0` or zero trailered commits exist (preserving legacy untrailered compatibility and `tests/test_finalize_trailer_attribution.py::FinalizeTrailerAttributionTests.test_case_3_foreign_falls_back`); (c) when `owned_count > 0`, every non-implicit path across `plan_id6`-owned commits (excluding paths matched by `_is_implicitly_allowed(p, plan_rel, plan_id=plan_id6)`) belongs to `owned_paths` (reporting any extra unrelated paths with offending commit SHAs) and the union of `plan_id6`-owned commits covers every non-implicit path in `owned_paths` (reporting any missing paths). `_finalize_precheck_impl` computes `committed_owned` from `sources.committed` (excluding `_is_implicitly_allowed`, `layout_renamed`, `disregarded_unowned`, and legacy `trailered.unknown_paths` when `trailered.unknown > 0` so mixed trailered/untrailered history in `test_case_1_own_trailer_demands` does not false-fail), calls `verify_run_commit_contents`, records `evidence["commit_contents"]`, and returns `EXIT_FINDINGS` with a `[RUN-COMMIT-CONTENTS]` finding when verification fails.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Bind `RUN-COMMIT-CONTENTS` and retire `RUN-COMMIT-GATEWAY` in `agent_workflows/run_evidence.py`
+- [x] E-02 Bind `RUN-COMMIT-CONTENTS` and retire `RUN-COMMIT-GATEWAY` in `agent_workflows/run_evidence.py`
   - Depends on: E-01
   - Expected outcome: In `agent_workflows/run_evidence.py::RUN_FINDING_CODES`, `RUN-COMMIT-CONTENTS` changes from `UNBOUND_BY_DEPENDENCY` to `BOUND` with `predicates=("ipd_lifecycle.verify_run_commit_contents", "ipd_lifecycle._trailer_owned_committed_paths")` and `waiting_on=""`. Per maintainer resolution of `OQ-01` (2026-12-29), `RUN-COMMIT-GATEWAY` is removed from `RUN_FINDING_CODES` with a recorded retirement comment (beside the `RUN-NO-PUSH` note) documenting the 2026-12-29 maintainer ruling (`29huc-saj30` `OQ-01`) and why it is retired (no host intercepts agent shell `git commit` argv; `host_sandbox_profile.CAP_COMMIT_GATEWAY` stays declared-never-probed fail-closed; `runner_shared.check_lane_hook_bypass` remains the shipped post-hoc hook re-run detector), `validate_finding_table` updates its expected table count from `12` to `11`, and `run_finding_codes` docstring updates to 11 codes.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Amend specification 76hik-sih74 Section 4.2 and update/add behavioral tests
 
-- [ ] E-03 Amend specification `76hik-sih74` Section 4.2 (plus preamble and Section 2.1 cross-references) to record `RUN-COMMIT-CONTENTS` binding and retire `RUN-COMMIT-GATEWAY`
+- [x] E-03 Amend specification `76hik-sih74` Section 4.2 (plus preamble and Section 2.1 cross-references) to record `RUN-COMMIT-CONTENTS` binding and retire `RUN-COMMIT-GATEWAY`
   - Depends on: E-02
   - Expected outcome: `.aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md` updates Section 4.2 to remove the `RUN-COMMIT-GATEWAY` table row (per maintainer resolution of `OQ-01` on 2026-12-29), updates the transcription-note count from `12` to `11`, updates the `RUN-NO-PUSH` prose ("TWELVE codes") and the 2026-09-05 `RUN-COMMIT-GATEWAY` qualification note so Section 4.2 does not contradict itself, adds a dated retirement paragraph beside `RUN-NO-PUSH` citing the 2026-12-29 maintainer ruling (`29huc-saj30` `OQ-01`), `runner_shared.check_lane_hook_bypass`, and `host_sandbox_profile.CAP_COMMIT_GATEWAY`, updates the Preamble (lines 70-76) and Section 2.1 cross-reference to `RUN-COMMIT-GATEWAY`, and leaves all 11 surviving Section 4.2 table cells byte-identical to `agent_workflows/run_evidence.py::RUN_FINDING_CODES`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Update all Section 4.2 table-pinning and capability-consistency tests (`tests/test_run_finding_spec_transcription.py`, `tests/test_run_finding_abort_partition.py`, `tests/test_run_finding_reachability.py`, `tests/test_run_evidence_completion.py`, `tests/test_host_capability_extension.py`) and add behavioral tests in `tests/test_run_commit_contents.py`
+- [x] E-04 Update all Section 4.2 table-pinning and capability-consistency tests (`tests/test_run_finding_spec_transcription.py`, `tests/test_run_finding_abort_partition.py`, `tests/test_run_finding_reachability.py`, `tests/test_run_evidence_completion.py`, `tests/test_host_capability_extension.py`) and add behavioral tests in `tests/test_run_commit_contents.py`
   - Depends on: E-01, E-02, E-03
   - Expected outcome: `tests/test_run_finding_spec_transcription.py`, `tests/test_run_finding_abort_partition.py`, `tests/test_run_finding_reachability.py`, `tests/test_run_evidence_completion.py` (updating row count 12 -> 11, updating the 11-code bound partition and 0-code unbound assertion so `test_unbound_codes_claim_no_predicate_and_name_what_they_wait_on` checks every unbound code without failing on an empty unbound set), and `tests/test_host_capability_extension.py` (updating `CommitGatewayClaimConsistencyTests.test_commit_gateway_claim_consistency` Leg 2 to assert `RUN-COMMIT-GATEWAY` is absent from `RUN_FINDING_CODES` while keeping Legs 1 and 3 fail-closed) all pass and confirm all 11 `RUN-*` codes are `BOUND` and `REACHABLE` (`bound_run_finding_codes_reachability().unreachable == ()`). New `tests/test_run_commit_contents.py` exercises `verify_run_commit_contents` and `finalize_precheck` on temporary git repositories covering: (1) matching trailered commit path union passes, (2) trailered commit containing an extra unrelated path fails with `RUN-COMMIT-CONTENTS` naming the offending commit SHA, (3) missing owned path from trailered commits fails with `RUN-COMMIT-CONTENTS`, (4) broken parentage (non-ancestor `base_head`) fails with `RUN-COMMIT-CONTENTS`, (5) foreign-only trailered commits with zero unknown commits and non-empty `owned_paths` fail closed, and (6) legacy untrailered commits and mixed trailered/untrailered commits (`test_finalize_trailer_attribution.py`) do not false-fail.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -136,25 +136,25 @@ Run and paste actual output from:
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted output of `python3 -m pytest -o addopts="" tests/test_run_commit_contents.py tests/test_finalize_trailer_attribution.py tests/test_ipd_lifecycle_cli.py tests/test_ipd_lifecycle_restored_behavior.py` showing 0 failures across all six `verify_run_commit_contents` and `finalize_precheck` scenarios (matching delta, extra unrelated path with offending SHA, missing owned path, broken parentage, foreign-only trailered failure, legacy untrailered and mixed-commit compatibility).
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" tests/test_run_commit_contents.py tests/test_finalize_trailer_attribution.py tests/test_ipd_lifecycle_cli.py tests/test_ipd_lifecycle_restored_behavior.py` (exit 0): `collected 93 items` -> `tests/test_ipd_lifecycle_cli.py (73 passed)`, `tests/test_run_commit_contents.py (6 passed)`, `tests/test_ipd_lifecycle_restored_behavior.py (8 passed)`, `tests/test_finalize_trailer_attribution.py (6 passed)` -> `93 passed in 30.14s`, `0 unlisted slow tests`. Also ran combined 9-file required validation suite (exit 0): `243 passed in 38.85s`, `0 unlisted slow tests`.
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted output of `python3 -c "from agent_workflows import run_evidence; print(run_evidence.validate_finding_table()); print(run_evidence.bound_run_finding_codes_reachability())"` confirming `ok=True`, 11 `RUN-*` codes, `RUN-COMMIT-CONTENTS` in `reachable`, `RUN-COMMIT-GATEWAY` absent, and `unreachable=()`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -c "from agent_workflows import run_evidence; print(run_evidence.validate_finding_table()); print(run_evidence.bound_run_finding_codes_reachability())"` (exit 0): `EvidenceValidationResult(ok=True, findings=())` and `BoundReachabilityPartition(reachable=('RUN-FROZEN-IDENTITY', 'RUN-STRUCTURE-PREFLIGHT', 'RUN-BASELINE-OWNERSHIP', 'RUN-LEDGER-INTEGRITY', 'RUN-HOST-CAPABILITY', 'RUN-HOST-ATTEMPT', 'RUN-FRESH-VERIFIER', 'RUN-SCOPE-DELTA', 'RUN-COMMIT-CONTENTS', 'RUN-CHECK-FRESHNESS', 'RUN-CROSS-TREE'), unreachable=())`.
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted output of `python3 -m pytest -o addopts="" tests/test_run_finding_spec_transcription.py tests/test_run_finding_abort_partition.py` showing 0 failures and byte equality between specification `76hik-sih74` Section 4.2 and `run_evidence.RUN_FINDING_CODES`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" tests/test_run_finding_spec_transcription.py tests/test_run_finding_abort_partition.py` (exit 0): `collected 12 items` -> `tests/test_run_finding_abort_partition.py (9 passed)`, `tests/test_run_finding_spec_transcription.py (3 passed)` -> `12 passed in 8.64s`, `0 unlisted slow tests`. Also ran `aw specs check 76hik-sih74` (exit 0): `aw specs check: all specs conform. 1 specs checked.`
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Pasted output of `python3 -m pytest -o addopts="" tests/test_run_commit_contents.py tests/test_finalize_trailer_attribution.py tests/test_run_finding_spec_transcription.py tests/test_run_finding_abort_partition.py tests/test_run_finding_reachability.py tests/test_run_evidence_completion.py tests/test_host_capability_extension.py`, bare `python3 -m pytest`, `python3 -m mypy agent_workflows`, and `aw check --agent`, all exiting 0 with 0 failures.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: (1) Targeted 7-file pytest exited 0: `collected 162 items` -> `162 passed in 15.97s`, `0 unlisted slow tests`. (2) Bare `python3 -m pytest` exited 0: `3893 passed, 1 skipped, 7 warnings in 27.09s`, `0 unlisted slow tests` (within 30.00s core budget). (3) `python3 -m mypy agent_workflows` exited 0: `Success: no issues found in 268 source files`. (4) `aw check --agent` exited 0: `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":49,"findings_by_severity":{"error":0,"warning":0,"info":49}}`. Also ran `aw check citations --agent` (exit 0, `outcome: conforms`, 0 errors/warnings) and `aw sanitize --agent .` (exit 0, `outcome: clean`, `checked: 12919`, `findings: 0`).
+  - Result: pass
 
 ## Approval and execution gate
 

@@ -1004,8 +1004,10 @@ class CommitGatewayClaimConsistencyTests(unittest.TestCase):
     The three shipped artifacts must agree:
     (1) detect_host_capabilities('opencode').supports_commit_gateway is False and its
         probe_notes entry contains 'DECLARED, NOT PROBED';
-    (2) the RUN-COMMIT-GATEWAY row of run_evidence.RUN_FINDING_CODES has
-        binding == run_evidence.UNBOUND_BY_DEPENDENCY and empty predicates, i.e. no predicate decides it;
+    (2) RUN-COMMIT-GATEWAY is absent from run_evidence.RUN_FINDING_CODES (retired on
+        2026-12-29 per maintainer resolution of 29huc-saj30 OQ-01, following the RUN-NO-PUSH
+        retirement precedent so Section 4.2 does not promise unbuilt commit-gateway argv
+        interception);
     (3) no member of ACTION_CAPABILITY_REQUIREMENTS lists CAP_COMMIT_GATEWAY in required,
         so the capability gates no production action.
 
@@ -1014,7 +1016,8 @@ class CommitGatewayClaimConsistencyTests(unittest.TestCase):
     test_the_unenforced_capability_is_declared_and_not_probed,
     test_a_forced_verdict_does_not_leak_out_of_the_context, and
     test_the_production_path_is_unchanged_with_no_mock_supplied, and a form of leg (3)
-    is tested in test_requirement_map_structure_and_coverage. Leg (2) is asserted nowhere else.
+    is tested in test_requirement_map_structure_and_coverage. Leg (2) verifies the retired
+    finding code cannot quietly return to RUN_FINDING_CODES.
     """
 
     @classmethod
@@ -1032,16 +1035,14 @@ class CommitGatewayClaimConsistencyTests(unittest.TestCase):
             "DECLARED, NOT PROBED", caps.probe_notes.get("supports_commit_gateway", "")
         )
 
-        # Leg 2: RUN-COMMIT-GATEWAY finding code is UNBOUND-BY-DEPENDENCY with no predicates
+        # Leg 2: RUN-COMMIT-GATEWAY is retired and absent from RUN_FINDING_CODES
         finding_code_rows = [
             row
             for row in run_evidence.RUN_FINDING_CODES
             if row.code == "RUN-COMMIT-GATEWAY"
         ]
-        self.assertEqual(len(finding_code_rows), 1)
-        row = finding_code_rows[0]
-        self.assertEqual(row.binding, run_evidence.UNBOUND_BY_DEPENDENCY)
-        self.assertEqual(row.predicates, ())
+        self.assertEqual(finding_code_rows, [])
+        self.assertNotIn("RUN-COMMIT-GATEWAY", run_evidence.RUN_FINDING_CODES_BY_CODE)
 
         # Leg 3: no member of ACTION_CAPABILITY_REQUIREMENTS lists CAP_COMMIT_GATEWAY in required
         requiring_actions = [
@@ -1070,7 +1071,7 @@ class GuaranteeRowEnforcementStatusTests(unittest.TestCase):
         test_conditional_abort_not_unconditional_and_abort_classes_exhaustive checks only
         the forward direction (every row.abort_classes member is in ABORT_CLASSES), which
         cannot detect a code newly naming 'Push attempt';
-    (2) test_spec_defines_exactly_twelve_run_codes asserts RUN-NO-PUSH is absent from the
+    (2) test_spec_defines_exactly_eleven_run_codes asserts RUN-NO-PUSH is absent from the
         spec's parsed 4.2 table, not from the run_evidence module;
     (3) RequirementMapTests.test_requirement_map_structure_and_coverage only checks that
         each req.unrepresented entry is a key of UNREPRESENTED_SPEC_CAPABILITIES, which

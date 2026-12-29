@@ -177,10 +177,11 @@ class TestRunFindingAbortPartition(unittest.TestCase):
 
     # ---- Task group 2: spec-anchored coverage (E-05) ---------------------------------------------
 
-    def test_spec_defines_exactly_twelve_run_codes(self) -> None:
-        """Spec 76hik-sih74 4.2 defines exactly 12 RUN-* codes, matching the module exactly (E-05)."""
-        self.assertEqual(len(self.spec_rows), 12)
+    def test_spec_defines_exactly_eleven_run_codes(self) -> None:
+        """Spec 76hik-sih74 4.2 defines exactly 11 RUN-* codes, matching the module exactly (E-05)."""
+        self.assertEqual(len(self.spec_rows), 11)
         self.assertNotIn("RUN-NO-PUSH", self.spec_rows)
+        self.assertNotIn("RUN-COMMIT-GATEWAY", self.spec_rows)
         self.assertEqual(
             set(self.spec_rows.keys()), set(evidence.RUN_FINDING_CODES_BY_CODE.keys())
         )

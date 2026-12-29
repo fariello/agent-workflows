@@ -349,6 +349,13 @@ class TestRunFindingReachability(unittest.TestCase):
             set(),
         )
 
+        # All 11 surviving RUN-* codes are BOUND and REACHABLE (29huc-saj30)
+        self.assertEqual(len(bound_codes), 11)
+        self.assertEqual(len(partition.reachable), 11)
+        self.assertEqual(partition.unreachable, ())
+        self.assertIn("RUN-COMMIT-CONTENTS", partition.reachable)
+        self.assertNotIn("RUN-COMMIT-GATEWAY", run_evidence.RUN_FINDING_CODES_BY_CODE)
+
         # Agreement with per-row verdicts
         for row in run_evidence.RUN_FINDING_CODES:
             if row.binding != BOUND:
