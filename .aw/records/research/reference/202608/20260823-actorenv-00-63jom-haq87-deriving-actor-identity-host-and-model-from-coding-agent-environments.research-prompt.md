@@ -1,5 +1,6 @@
 ---
 id: 63jom-haq87
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/63jom-haq87.jsonl; use `aw show 63jom-haq87`; agents read .aw/AGENT_QUICKSTART.md -->
 <!-- aw-prompt: Kind: research | Status: pending | Created: 2026-08-23 | Author: opencode (Claude Opus 4.8) | Targets: GPT-5.6, Claude Opus 4.8/5, Gemini 3.x, and capable successor coding/research models with web access | Concerns: auto-deriving actor identity (host + model) from the environment across coding agent hosts, trust/spoofability, portable fallback ladder, provenance/attribution reliability | Results-go-to: FILED under .aw/records/research/. This HTML comment is pipeline metadata only; it is invisible when pasted into a chat and is not part of the prompt. -->

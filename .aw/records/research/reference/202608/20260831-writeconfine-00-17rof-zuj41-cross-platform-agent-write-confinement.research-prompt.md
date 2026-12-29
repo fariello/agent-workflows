@@ -1,5 +1,6 @@
 ---
 id: 17rof-zuj41
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/17rof-zuj41.jsonl; use `aw show 17rof-zuj41`; agents read .aw/AGENT_QUICKSTART.md -->
 # Research request: confining a coding agent's file writes to one directory, on macOS, Windows and Linux

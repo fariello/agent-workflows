@@ -1,5 +1,6 @@
 ---
 id: 89sos-kep88
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/89sos-kep88.jsonl; use `aw show 89sos-kep88`; agents read .aw/AGENT_QUICKSTART.md -->
 # Originating prompt (upload-ready)

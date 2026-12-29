@@ -1,5 +1,6 @@
 ---
 id: 98puk-xeq16
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/98puk-xeq16.jsonl; use `aw show 98puk-xeq16`; agents read .aw/AGENT_QUICKSTART.md -->
 # Research request: how should SKILL.md routers be authored so agents select and execute them reliably?

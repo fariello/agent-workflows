@@ -1,5 +1,6 @@
 ---
 id: 99hob-wam11
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/99hob-wam11.jsonl; use `aw show 99hob-wam11`; agents read .aw/AGENT_QUICKSTART.md -->
 # Originating prompt (upload-ready)

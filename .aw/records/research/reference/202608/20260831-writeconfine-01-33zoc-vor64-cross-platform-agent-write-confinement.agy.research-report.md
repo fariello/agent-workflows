@@ -1,6 +1,6 @@
 ---
 id: 33zoc-vor64
-status: todo
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/33zoc-vor64.jsonl; use `aw show 33zoc-vor64`; agents read .aw/AGENT_QUICKSTART.md -->
 
