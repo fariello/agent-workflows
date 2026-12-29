@@ -1593,7 +1593,9 @@ class AgyReviewsSelectorDocumentedTests(unittest.TestCase):
         self.assertIn("SELECTOR TYPES:", desc)
         self.assertIn("reviews:", desc)
         self.assertIn("all:", desc)
-        self.assertIn("IPDs only", desc)
+        self.assertIn("Every reviewable IPD and spec", desc)
+        self.assertIn("--type ipd", desc)
+        self.assertIn("--type spec", desc)
         self.assertRegex(desc, r"runagy reviews\b")
 
         help_text = agy_runipd.build_parser().format_help()

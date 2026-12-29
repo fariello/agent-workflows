@@ -65,7 +65,7 @@ flowchart TD
 ## Cross-IPD validation
 
 - Orders 01 (`29huc-saj30`) and 02 (`49qed-zoz47`) declare strictly disjoint `scope_paths` (`ipd_lifecycle.py`, `run_evidence.py`, `76hik-sih74`, and Section 4.2 tests in `29huc-saj30` vs `specs.py`, `production_checks.py`, `autoclose.py`, `runner_shared.py`, and `tests/test_spec_finding_codes.py` in `49qed-zoz47`) so both execute safely in parallel in isolated worktrees. Owners: `29huc-saj30`, `49qed-zoz47`.
-- Order 03 (`77zav-vaf49`) depends on `executed:29huc-saj30, executed:49qed-zoz47` and validates the combined Set on merged `HEAD`: asserting every Section 4.2-4.11 code against specification `76hik-sih74` bytes, verifying reachability of every `BOUND` predicate (including the new predicates shipped by `29huc-saj30` and `49qed-zoz47`), verifying every Section 6.2 bullet has a recorded decision or live owner, and running full suite, type-check, repository check, citation check, and leak-sanitizer verification. Owner: `77zav-vaf49`.
+- Order 03 (`77zav-vaf49`) depends on both `executed:29huc-saj30` and `executed:49qed-zoz47` and validates the combined Set on merged `HEAD`: asserting every Section 4.2-4.11 code against specification `76hik-sih74` bytes, verifying reachability of every `BOUND` predicate (including the new predicates shipped by `29huc-saj30` and `49qed-zoz47`), verifying every Section 6.2 bullet has a recorded decision or live owner, and running full suite, type-check, repository check, citation check, and leak-sanitizer verification. Owner: `77zav-vaf49`.
 
 ## Deferred / out of scope (with reason)
 
