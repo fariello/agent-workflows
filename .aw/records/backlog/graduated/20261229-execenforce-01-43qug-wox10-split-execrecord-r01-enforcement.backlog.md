@@ -1,6 +1,6 @@
 ---
 id: 43qug-wox10
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/43qug-wox10.jsonl; use `aw show 43qug-wox10`; agents read .aw/AGENT_QUICKSTART.md -->
 
