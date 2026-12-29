@@ -28,7 +28,7 @@ import json
 import re
 import shutil
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 from agent_workflows import artifact_meta as _meta
 from agent_workflows import attention_contract as _att
@@ -1456,6 +1456,77 @@ def _check_research_facets(st: Any, fname: str, repo_root: Path) -> Optional[str
     return None
 
 
+def _check_finalized_evidence_integrity(
+    text: str,
+    finalized_rows: Sequence[Mapping[str, Any]],
+    *,
+    state: Any = None,
+    path: Optional[Path] = None,
+) -> List[str]:
+    """Compare on-disk plan E-*/V-* items and normalized evidence digests against finalized rows.
+
+    Returns one human-readable discrepancy detail per post-finalize addition, deletion,
+    duplicate item ID, item_kind mismatch, evidence_present mismatch, or SHA-256 digest
+    mismatch (spec `34yef-mak44` R-08). Never mutates disk state.
+    """
+    body_items = _meta.extract_plan_items_from_text(text, state=state, path=path)
+    body_by_id: Dict[str, List[Dict[str, Any]]] = {}
+    for item in body_items:
+        iid = str(item["item_id"])
+        body_by_id.setdefault(iid, []).append(item)
+
+    details: List[str] = []
+    for iid, entries in body_by_id.items():
+        if len(entries) > 1:
+            details.append(
+                f"duplicate item {iid}: appears {len(entries)} times in plan body after finalize"
+            )
+
+    finalized_by_id: Dict[str, Mapping[str, Any]] = {}
+    for row in finalized_rows:
+        iid = str(row["item_id"])
+        finalized_by_id[iid] = row
+        entries = body_by_id.get(iid)
+        if not entries:
+            details.append(
+                f"deleted item {iid}: present in finalize record but missing from plan body"
+            )
+            continue
+        cur = entries[0]
+        fin_kind = str(row["item_kind"])
+        cur_kind = str(cur["item_kind"])
+        if cur_kind != fin_kind:
+            details.append(
+                f"item {iid}: item_kind changed after finalize "
+                f"(finalize={fin_kind!r}, body={cur_kind!r})"
+            )
+            continue
+        if fin_kind == "validation":
+            fin_present = bool(row.get("evidence_present"))
+            cur_present = bool(cur.get("evidence_present"))
+            if cur_present != fin_present:
+                details.append(
+                    f"item {iid}: evidence_present changed after finalize "
+                    f"(finalize={fin_present}, body={cur_present})"
+                )
+            else:
+                fin_digest = row.get("evidence_digest")
+                cur_digest = cur.get("evidence_digest")
+                if cur_digest != fin_digest:
+                    details.append(
+                        f"item {iid}: Observed evidence digest changed after finalize "
+                        f"(finalize={fin_digest!r}, body={cur_digest!r})"
+                    )
+
+    for iid in body_by_id:
+        if iid not in finalized_by_id:
+            details.append(
+                f"added item {iid}: present in plan body but absent from finalize record"
+            )
+
+    return details
+
+
 def check_meta(repo_root: Path) -> CommandResult:
     """Run all spec `45xew-rij49` 4.6 metadata mirror and drift checks over `artifact_meta.query`.
 
@@ -1528,7 +1599,7 @@ def check_meta(repo_root: Path) -> CommandResult:
         if st.type == "research" and st.fields.get("research_kind") == "assessment"
     }
 
-    # Read cached review_files, reviews, files, and artifact_paths
+    # Read cached review_files, reviews, files, artifact_paths, and finalized plan_items
     # from the already-fresh SQLite cache in one pass.
     review_files_rows: List[Tuple[str, str, Optional[str], int, int]] = []
     legacy_review_rounds: Dict[str, List[int]] = {}
@@ -1536,6 +1607,7 @@ def check_meta(repo_root: Path) -> CommandResult:
     md_file_ids: Set[str] = set()
     load_error_files: List[Tuple[str, str, Optional[str], str]] = []
     latest_logged_path: Dict[str, str] = {}
+    finalized_items_by_id6: Dict[str, List[Dict[str, Any]]] = {}
 
     conn = _meta.open_cache(ctx.records_root, ctx.state_root)
     try:
@@ -1571,6 +1643,22 @@ def check_meta(repo_root: Path) -> CommandResult:
             ).fetchall():
                 if apath:
                     latest_logged_path[aid6] = apath
+        for pid6, item_id, item_kind, ev_present, ev_digest in conn.execute(
+            "SELECT id6, item_id, item_kind, evidence_present, evidence_digest "
+            "FROM plan_items WHERE source = 'finalize' ORDER BY id6, ordinal"
+        ).fetchall():
+            finalized_items_by_id6.setdefault(str(pid6), []).append(
+                {
+                    "item_id": str(item_id),
+                    "item_kind": str(item_kind),
+                    "evidence_present": (
+                        bool(ev_present) if ev_present is not None else None
+                    ),
+                    "evidence_digest": (
+                        str(ev_digest) if ev_digest is not None else None
+                    ),
+                }
+            )
     finally:
         conn.close()
 
@@ -1767,6 +1855,21 @@ def check_meta(repo_root: Path) -> CommandResult:
                     f"record {st.id6} has no metadata log at meta/{st.id6}.jsonl",
                 )
 
+        # 14. Post-finalize evidence integrity check (spec 34yef-mak44 R-08)
+        if (
+            st.type == "ipd"
+            and st.status == "executed"
+            and text is not None
+            and st.id6 in finalized_items_by_id6
+        ):
+            for detail in _check_finalized_evidence_integrity(
+                text,
+                finalized_items_by_id6[st.id6],
+                state=st,
+                path=abs_p,
+            ):
+                _add(loc, "evidence-changed-after-finalize", detail)
+
     # 10. Review rounds against cached review rows (4.1a K4, 4.6)
     seen_review_bindings: Set[Tuple[str, Optional[str]]] = set()
     for rf_path, sid, rref, _rcnt, _pok in review_files_rows:
@@ -1892,7 +1995,9 @@ def check_meta(repo_root: Path) -> CommandResult:
             "repo_root": str(ctx.repo_root),
         },
         next_actions=(
-            [NextAction(command="aw meta repair <id6>")] if diagnostics else []
+            [NextAction(command="aw meta repair <id6>")]
+            if any(d.rule != "evidence-changed-after-finalize" for d in diagnostics)
+            else []
         ),
         verified=True,
         complete=True,

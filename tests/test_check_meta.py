@@ -16,7 +16,7 @@ from unittest.mock import patch
 
 import pytest
 
-from agent_workflows import artifact_meta, cli
+from agent_workflows import artifact_meta, cli, meta_cli
 from agent_workflows.agent_schema import validate_agent_record
 from tests.record_builder import RecordBuilder
 
@@ -902,3 +902,585 @@ def test_legacy_multi_file_null_ref_review_rounds_checked_per_source_path(
     recs_dup = _parse_jsonl(out_dup)
     assert rc_dup == 1, out_dup
     assert _finding_rules(recs_dup) == ["meta.review-rounds-drift"]
+
+
+# --------------------------------------------------------------------------------------------------
+# Post-finalize evidence integrity check (spec 34yef-mak44 R-08 / AC-03(b); IPD 40nex-vig96)
+# --------------------------------------------------------------------------------------------------
+
+
+def _build_finalized_plan_body(
+    id6: str,
+    *,
+    status: str = "executed",
+    evidence_block: str = "    ```text\n    5 passed in 0.12s\n    line two\n    ```",
+    extra_exec_items: str = "",
+    extra_valid_items: str = "",
+    include_e01: bool = True,
+    include_v01: bool = True,
+) -> str:
+    exec_section = ""
+    if include_e01:
+        exec_section += (
+            "- [x] E-01 Implement feature\n"
+            "  - Depends on: none\n"
+            "  - Expected outcome: feature works\n"
+            "  - Execution state: performed\n"
+        )
+    if extra_exec_items:
+        exec_section += extra_exec_items
+
+    valid_section = ""
+    if include_v01:
+        ev_line = (
+            f"  - Observed evidence:\n{evidence_block}\n"
+            if evidence_block
+            else "  - Observed evidence:\n"
+        )
+        valid_section += (
+            "- [x] V-01 validates E-01\n"
+            "  - Required evidence: pytest output\n"
+            f"{ev_line}"
+            "  - Result: pass\n"
+        )
+    if extra_valid_items:
+        valid_section += extra_valid_items
+
+    return (
+        artifact_meta.render_in_file_mirror(id6, "ipd", status)
+        + f"\n# IPD: Finalized plan {id6}\n\n"
+        "## Goal\n\nVerify post-finalize evidence integrity.\n\n"
+        "## Detailed Implementation Checklist (TODO)\n\n"
+        f"{exec_section}\n"
+        "## Validation and cross-check (verify before reporting done)\n\n"
+        f"{valid_section}"
+    )
+
+
+def _finalize_items_from_body(body_text: str) -> List[Dict[str, Any]]:
+    extracted = artifact_meta.extract_plan_items_from_text(body_text)
+    out: List[Dict[str, Any]] = []
+    for it in extracted:
+        if it["item_kind"] == "execution":
+            out.append(
+                {
+                    "item_id": it["item_id"],
+                    "item_kind": "execution",
+                    "execution_state": it["execution_state"] or "performed",
+                }
+            )
+        else:
+            out.append(
+                {
+                    "item_id": it["item_id"],
+                    "item_kind": "validation",
+                    "validates": it["validates"] or ["E-01"],
+                    "result": it["result"] or "pass",
+                    "verification": {
+                        "evidence_present": bool(it["evidence_present"]),
+                        "evidence_digest": it["evidence_digest"],
+                        "verifier_verdict": "agrees",
+                        "decided_by": "verifier",
+                        "decision": "verified",
+                    },
+                }
+            )
+    return out
+
+
+def _write_finalized_plan(
+    repo: Path,
+    id6: str,
+    *,
+    body_text: str | None = None,
+    set_id: str = "evset",
+    order: int = 1,
+    reopened_status: str | None = None,
+) -> Path:
+    pending_rel = (
+        f"plans/pending/20261229-{set_id}-{order:02d}-{id6}-finalized-plan.ipd.md"
+    )
+    executed_rel = (
+        f"plans/executed/20261229-{set_id}-{order:02d}-{id6}-finalized-plan.ipd.md"
+    )
+    final_status = reopened_status or "executed"
+    final_rel = pending_rel if reopened_status else executed_rel
+    text = (
+        body_text
+        if body_text is not None
+        else _build_finalized_plan_body(id6, status=final_status)
+    )
+    plan_path = repo / ".aw" / "records" / final_rel
+    plan_path.parent.mkdir(parents=True, exist_ok=True)
+    plan_path.write_text(text, encoding="utf-8")
+
+    fin_items = _finalize_items_from_body(text)
+    events: List[Dict[str, Any]] = [
+        {
+            "v": 1,
+            "seq": 1,
+            "append": 1,
+            "at": "2026-12-29T10:00:00Z",
+            "actor": {"tool": "test"},
+            "op": "create",
+            "path": pending_rel,
+            "fields": {
+                "id": id6,
+                "type": "ipd",
+                "status": "approved",
+                "set": set_id,
+                "order": order,
+                "plan_role": "child",
+                "filename_date": "2026-12-29",
+            },
+        },
+        {
+            "v": 1,
+            "seq": 2,
+            "append": 2,
+            "at": "2026-12-29T11:00:00Z",
+            "actor": {"tool": "aw ipd finalize", "model": "test-model"},
+            "op": "transition",
+            "from": "approved",
+            "to": "executed",
+            "path": executed_rel,
+            "message": "finalize plan",
+        },
+        {
+            "v": 1,
+            "seq": 3,
+            "append": 2,
+            "at": "2026-12-29T11:00:00Z",
+            "actor": {"tool": "aw ipd finalize", "model": "test-model"},
+            "op": "finalize",
+            "changed_paths": [
+                {"path": "agent_workflows/meta_cli.py", "change": "modified"}
+            ],
+            "scope_result": "within",
+            "out_of_scope_paths": [],
+            "widened_paths": [],
+            "items": fin_items,
+            "turns": [],
+        },
+    ]
+    if reopened_status is not None:
+        events.append(
+            {
+                "v": 1,
+                "seq": 4,
+                "append": 4,
+                "at": "2026-12-29T12:00:00Z",
+                "actor": {"tool": "aw ipd set"},
+                "by_human": True,
+                "op": "transition",
+                "from": "executed",
+                "to": reopened_status,
+                "path": pending_rel,
+                "overrides": ["allow-terminal-reopen"],
+                "message": "reopen via --allow-terminal-reopen",
+            }
+        )
+    _write_log(repo, id6, events)
+    return plan_path
+
+
+def test_finalized_plan_unchanged_evidence_passes_check_meta(tmp_path: Path) -> None:
+    """A finalized plan whose E-*/V-* items and Observed evidence match op: finalize exits 0."""
+    repo = _init_repo(tmp_path, "fin_clean")
+    _write_finalized_plan(repo, "ef0001")
+
+    rc_agent, out_agent, _ = _run_check_meta(repo, "--agent")
+    assert rc_agent == 0, out_agent
+    recs = _parse_jsonl(out_agent)
+    assert len(recs) == 1
+    assert validate_agent_record(recs[0]) == []
+    assert recs[0]["outcome"] == "clean"
+    assert recs[0]["counts_by_rule"] == {}
+
+    rc_human, out_human, _ = _run_check_meta(repo)
+    assert rc_human == 0, out_human
+    assert "0 metadata drift findings" in out_human
+
+
+def test_finalized_evidence_edit_reports_rule_in_human_and_agent_without_rewriting(
+    tmp_path: Path,
+) -> None:
+    """Editing Observed evidence after finalize exits 1 in human/agent/json, omits repair next_action, and never rewrites body."""
+    repo = _init_repo(tmp_path, "fin_tamper_evidence")
+    plan_path = _write_finalized_plan(repo, "ef0002")
+
+    tampered = plan_path.read_text(encoding="utf-8").replace(
+        "5 passed in 0.12s", "5 passed in 0.12s (edited after finalize)"
+    )
+    plan_path.write_text(tampered, encoding="utf-8")
+    before_bytes = plan_path.read_bytes()
+
+    rc_agent, out_agent, _ = _run_check_meta(repo, "--agent")
+    assert rc_agent == 1, out_agent
+    recs = _parse_jsonl(out_agent)
+    for rec in recs:
+        assert validate_agent_record(rec) == []
+    assert _finding_rules(recs) == ["evidence-changed-after-finalize"]
+    item = next(r for r in recs if r["kind"] == "item")
+    assert item["location"].endswith(plan_path.name)
+    assert "V-01" in item["detail"]
+    assert recs[-1]["counts_by_rule"] == {"evidence-changed-after-finalize": 1}
+    assert plan_path.read_bytes() == before_bytes
+
+    rc_human, out_human, _ = _run_check_meta(repo)
+    assert rc_human == 1, out_human
+    assert "evidence-changed-after-finalize" in out_human
+    assert "V-01" in out_human
+    assert plan_path.read_bytes() == before_bytes
+
+    rc_json, out_json, _ = _run_check_meta(repo, "--json")
+    assert rc_json == 1, out_json
+    payload = json.loads(out_json)
+    assert payload.get("next_actions") == []
+
+    res = meta_cli.check_meta(repo)
+    assert res.exit_code == 1
+    assert res.next_actions == []
+
+    # `aw meta repair` never rewrites the plan body from the log.
+    rc_rep, out_rep, _ = _run_cli(
+        ["meta", "repair", "ef0002", "--apply", "--dir", str(repo)]
+    )
+    assert rc_rep == 0, out_rep
+    assert plan_path.read_bytes() == before_bytes
+
+    # When a repairable metadata drift is ALSO present, next_actions includes `aw meta repair <id6>`.
+    _write_clean_plan(repo, "ef0099", status="executed", disposition="pending")
+    res_mixed = meta_cli.check_meta(repo)
+    assert res_mixed.exit_code == 1
+    assert [na.command for na in res_mixed.next_actions] == ["aw meta repair <id6>"]
+
+
+def test_finalized_evidence_presence_mismatch_reports_rule(tmp_path: Path) -> None:
+    """Clearing or adding Observed evidence after finalize reports evidence-changed-after-finalize."""
+    # Case 1: evidence_present True -> False
+    repo_cleared = _init_repo(tmp_path, "fin_ev_cleared")
+    p_cleared = _write_finalized_plan(repo_cleared, "ef0003")
+    p_cleared.write_text(
+        _build_finalized_plan_body("ef0003", evidence_block=""),
+        encoding="utf-8",
+    )
+    rc1, out1, _ = _run_check_meta(repo_cleared, "--agent")
+    assert rc1 == 1, out1
+    recs1 = _parse_jsonl(out1)
+    assert _finding_rules(recs1) == ["evidence-changed-after-finalize"]
+    assert "evidence_present" in recs1[0]["detail"]
+
+    # Case 2: evidence_present False -> True
+    repo_added = _init_repo(tmp_path, "fin_ev_added")
+    p_added = _write_finalized_plan(
+        repo_added,
+        "ef0004",
+        body_text=_build_finalized_plan_body("ef0004", evidence_block=""),
+    )
+    rc_clean, out_clean, _ = _run_check_meta(repo_added, "--agent")
+    assert rc_clean == 0, out_clean
+
+    p_added.write_text(
+        _build_finalized_plan_body(
+            "ef0004", evidence_block="    ```text\n    fabricated output\n    ```"
+        ),
+        encoding="utf-8",
+    )
+    rc2, out2, _ = _run_check_meta(repo_added, "--agent")
+    assert rc2 == 1, out2
+    recs2 = _parse_jsonl(out2)
+    assert _finding_rules(recs2) == ["evidence-changed-after-finalize"]
+    assert "evidence_present" in recs2[0]["detail"]
+
+
+def test_finalized_item_added_deleted_or_duplicated_reports_rule(
+    tmp_path: Path,
+) -> None:
+    """Adding, deleting, or duplicating an E-* or V-* item after finalize emits evidence-changed-after-finalize."""
+    # (a) Added E-02 and V-02 after finalize
+    repo_add = _init_repo(tmp_path, "fin_add_item")
+    p_add = _write_finalized_plan(repo_add, "ef0005")
+    p_add.write_text(
+        _build_finalized_plan_body(
+            "ef0005",
+            extra_exec_items=(
+                "- [x] E-02 Added step\n"
+                "  - Depends on: E-01\n"
+                "  - Expected outcome: added\n"
+                "  - Execution state: performed\n"
+            ),
+            extra_valid_items=(
+                "- [x] V-02 validates E-02\n"
+                "  - Required evidence: extra\n"
+                "  - Observed evidence: extra pass\n"
+                "  - Result: pass\n"
+            ),
+        ),
+        encoding="utf-8",
+    )
+    rc_add, out_add, _ = _run_check_meta(repo_add, "--agent")
+    assert rc_add == 1, out_add
+    recs_add = _parse_jsonl(out_add)
+    assert _finding_rules(recs_add) == [
+        "evidence-changed-after-finalize",
+        "evidence-changed-after-finalize",
+    ]
+    details_add = " ".join(r["detail"] for r in recs_add if r["kind"] == "item")
+    assert "E-02" in details_add and "V-02" in details_add
+
+    # (b) Deleted E-01 after finalize
+    repo_del_e = _init_repo(tmp_path, "fin_del_e")
+    p_del_e = _write_finalized_plan(repo_del_e, "ef0006")
+    p_del_e.write_text(
+        _build_finalized_plan_body("ef0006", include_e01=False),
+        encoding="utf-8",
+    )
+    rc_de, out_de, _ = _run_check_meta(repo_del_e, "--agent")
+    assert rc_de == 1, out_de
+    recs_de = _parse_jsonl(out_de)
+    assert _finding_rules(recs_de) == ["evidence-changed-after-finalize"]
+    assert "deleted item E-01" in recs_de[0]["detail"]
+
+    # (c) Deleted V-01 after finalize
+    repo_del_v = _init_repo(tmp_path, "fin_del_v")
+    p_del_v = _write_finalized_plan(repo_del_v, "ef0007")
+    p_del_v.write_text(
+        _build_finalized_plan_body("ef0007", include_v01=False),
+        encoding="utf-8",
+    )
+    rc_dv, out_dv, _ = _run_check_meta(repo_del_v, "--agent")
+    assert rc_dv == 1, out_dv
+    recs_dv = _parse_jsonl(out_dv)
+    assert _finding_rules(recs_dv) == ["evidence-changed-after-finalize"]
+    assert "deleted item V-01" in recs_dv[0]["detail"]
+
+    # (d) Duplicated E-01 and duplicated V-01 after finalize
+    repo_dup = _init_repo(tmp_path, "fin_dup_item")
+    p_dup = _write_finalized_plan(repo_dup, "ef0008")
+    p_dup.write_text(
+        _build_finalized_plan_body(
+            "ef0008",
+            extra_exec_items=(
+                "- [x] E-01 Duplicate step\n"
+                "  - Depends on: none\n"
+                "  - Expected outcome: dup\n"
+                "  - Execution state: performed\n"
+            ),
+            extra_valid_items=(
+                "- [x] V-01 validates E-01\n"
+                "  - Required evidence: pytest output\n"
+                "  - Observed evidence:\n"
+                "    ```text\n"
+                "    5 passed in 0.12s\n"
+                "    line two\n"
+                "    ```\n"
+                "  - Result: pass\n"
+            ),
+        ),
+        encoding="utf-8",
+    )
+    rc_dup, out_dup, _ = _run_check_meta(repo_dup, "--agent")
+    assert rc_dup == 1, out_dup
+    recs_dup = _parse_jsonl(out_dup)
+    assert _finding_rules(recs_dup) == [
+        "evidence-changed-after-finalize",
+        "evidence-changed-after-finalize",
+    ]
+    details_dup = " ".join(r["detail"] for r in recs_dup if r["kind"] == "item")
+    assert "duplicate item E-01" in details_dup and "duplicate item V-01" in details_dup
+
+
+def test_finalized_crlf_and_trailing_whitespace_no_false_positive(
+    tmp_path: Path,
+) -> None:
+    """CRLF line endings and trailing horizontal whitespace normalize cleanly with zero findings."""
+    repo = _init_repo(tmp_path, "fin_crlf_ws")
+    plan_path = _write_finalized_plan(repo, "ef0009")
+
+    orig = plan_path.read_text(encoding="utf-8")
+    normalized_variant = (
+        orig.replace("5 passed in 0.12s", "5 passed in 0.12s   \t ")
+        .replace("line two", "line two  ")
+        .replace("\n", "\r\n")
+    )
+    plan_path.write_bytes(normalized_variant.encode("utf-8"))
+
+    rc, out, _ = _run_check_meta(repo, "--agent")
+    assert rc == 0, out
+    recs = _parse_jsonl(out)
+    assert _finding_rules(recs) == []
+    assert recs[-1]["outcome"] == "clean"
+
+
+def test_historical_rollup_and_reopened_plans_excluded_from_evidence_check(
+    tmp_path: Path,
+) -> None:
+    """Pre-34yef-mak44 finalized plans, rollup-retired orchestrators, and reopened plans produce zero false positives."""
+    repo = _init_repo(tmp_path, "fin_exclusions")
+
+    # 1. Pre-34yef-mak44 finalized plan (transition -> executed + op: set scope_result, no op: finalize)
+    hist_rel = "plans/executed/20261205-hset-01-ef0010-historical-plan.ipd.md"
+    hist_p = repo / ".aw" / "records" / hist_rel
+    hist_p.parent.mkdir(parents=True, exist_ok=True)
+    hist_p.write_text(
+        _build_finalized_plan_body(
+            "ef0010",
+            evidence_block="    ```text\n    edited freely on historical plan\n    ```",
+        ),
+        encoding="utf-8",
+    )
+    _write_log(
+        repo,
+        "ef0010",
+        [
+            {
+                "v": 1,
+                "seq": 1,
+                "append": 1,
+                "at": "2026-12-05T10:00:00Z",
+                "actor": {"tool": "test"},
+                "op": "create",
+                "path": "plans/pending/20261205-hset-01-ef0010-historical-plan.ipd.md",
+                "fields": {
+                    "id": "ef0010",
+                    "type": "ipd",
+                    "status": "approved",
+                    "set": "hset",
+                    "order": 1,
+                    "plan_role": "child",
+                    "filename_date": "2026-12-05",
+                },
+            },
+            {
+                "v": 1,
+                "seq": 2,
+                "append": 2,
+                "at": "2026-12-05T11:00:00Z",
+                "actor": {"tool": "aw ipd finalize", "model": "test-model"},
+                "op": "transition",
+                "from": "approved",
+                "to": "executed",
+                "path": hist_rel,
+                "message": "historical finalize before 34yef-mak44",
+            },
+            {
+                "v": 1,
+                "seq": 3,
+                "append": 2,
+                "at": "2026-12-05T11:00:00Z",
+                "actor": {"tool": "aw ipd finalize", "model": "test-model"},
+                "op": "set",
+                "fields": {
+                    "scope_result": "within",
+                    "out_of_scope_paths": [],
+                    "widened_paths": [],
+                },
+            },
+        ],
+    )
+
+    # 2. Rollup-retired orchestrator (transition -> executed with path, no op: finalize; plan_items source='body')
+    orch_rel = "plans/executed/20261229-hset-00-ef0011-rollup-orch.ipd.md"
+    orch_p = repo / ".aw" / "records" / orch_rel
+    orch_p.parent.mkdir(parents=True, exist_ok=True)
+    orch_p.write_text(
+        _build_finalized_plan_body("ef0011"),
+        encoding="utf-8",
+    )
+    _write_log(
+        repo,
+        "ef0011",
+        [
+            {
+                "v": 1,
+                "seq": 1,
+                "append": 1,
+                "at": "2026-12-29T10:00:00Z",
+                "actor": {"tool": "test"},
+                "op": "create",
+                "path": "plans/pending/20261229-hset-00-ef0011-rollup-orch.ipd.md",
+                "fields": {
+                    "id": "ef0011",
+                    "type": "ipd",
+                    "status": "approved",
+                    "set": "hset",
+                    "order": 0,
+                    "plan_role": "orchestrator",
+                    "filename_date": "2026-12-29",
+                },
+            },
+            {
+                "v": 1,
+                "seq": 2,
+                "append": 2,
+                "at": "2026-12-29T11:00:00Z",
+                "actor": {"tool": "aw ipd execute-set", "model": "test-model"},
+                "op": "transition",
+                "from": "approved",
+                "to": "executed",
+                "path": orch_rel,
+                "message": "rollup retire orchestrator",
+            },
+        ],
+    )
+
+    # 3. Reopened plan (--allow-terminal-reopen: has source='finalize' rows in cache, status != 'executed')
+    reopened_p = _write_finalized_plan(
+        repo,
+        "ef0012",
+        order=2,
+        reopened_status="to-review",
+    )
+    reopened_p.write_text(
+        reopened_p.read_text(encoding="utf-8").replace(
+            "5 passed in 0.12s", "edited while reopened for rework"
+        ),
+        encoding="utf-8",
+    )
+
+    rc, out, _ = _run_check_meta(repo, "--agent")
+    assert rc == 0, out
+    recs = _parse_jsonl(out)
+    assert _finding_rules(recs) == []
+    assert recs[-1]["outcome"] == "clean"
+    assert recs[-1]["checked"] == 3
+
+    # Confirm cache contents: historical & rollup plans have source='body'; reopened still has source='finalize'.
+    ctx = meta_cli.meta_context(repo)
+    conn = artifact_meta.open_cache(ctx.records_root, ctx.state_root)
+    try:
+        sources = {
+            row[0]: row[1]
+            for row in conn.execute(
+                "SELECT DISTINCT id6, source FROM plan_items"
+            ).fetchall()
+        }
+    finally:
+        conn.close()
+    assert sources["ef0010"] == "body"
+    assert sources["ef0011"] == "body"
+    assert sources["ef0012"] == "finalize"
+
+
+def test_finalized_item_kind_mismatch_reports_rule() -> None:
+    """An item_kind disagreement between finalized plan_items and body emits a discrepancy detail."""
+    body = _build_finalized_plan_body("ef0013")
+    finalized_rows = [
+        {
+            "item_id": "E-01",
+            "item_kind": "validation",
+            "evidence_present": 1,
+            "evidence_digest": "0" * 64,
+        },
+        {
+            "item_id": "V-01",
+            "item_kind": "execution",
+            "evidence_present": None,
+            "evidence_digest": None,
+        },
+    ]
+    details = meta_cli._check_finalized_evidence_integrity(body, finalized_rows)
+    assert len(details) == 2
+    assert any("E-01" in d and "item_kind" in d for d in details)
+    assert any("V-01" in d and "item_kind" in d for d in details)
