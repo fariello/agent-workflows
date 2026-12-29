@@ -2,3 +2,5 @@
 {"actor":{"tool":"aw ipd sync"},"append":2,"at":"2026-12-29T08:11:40.303070+00:00","fields":{"highest_e_allocated":"04"},"op":"set","seq":2,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-29T08:12:25.226042+00:00","fields":{"item_dependencies":"executed:40tan-yut50"},"op":"set","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-29T08:12:25.226042+00:00","message":"set Item-Dependencies to executed:40tan-yut50","op":"note","seq":4,"v":1}
+{"actor":{"tool":"aw set"},"append":5,"at":"2026-12-29T08:13:15.655539+00:00","from":"draft","message":"status set to to-review","op":"transition","seq":5,"to":"to-review","v":1}
+{"actor":{"tool":"aw set"},"append":5,"at":"2026-12-29T08:13:15.655539+00:00","fields":{"from_spec":"34yef-mak44"},"op":"set","seq":6,"v":1}

@@ -1,0 +1,143 @@
+---
+id: 40nex-vig96
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/40nex-vig96.jsonl; use `aw show 40nex-vig96`; agents read .aw/AGENT_QUICKSTART.md -->
+# IPD: Add post-finalize evidence integrity check in aw check meta
+
+> Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
+
+## Goal
+
+Implement specification `34yef-mak44` requirement `R-08` and acceptance criterion `AC-03(b)` in `agent_workflows/meta_cli.py::check_meta`: for every plan finalized with an `op: finalize` event (`plan_items.source == "finalize"`), compare the on-disk plan body's `E-*` and `V-*` items and normalized `Observed evidence` SHA-256 digests against the finalized `plan_items` record, reporting any post-finalize addition, deletion, presence mismatch, or digest mismatch as `evidence-changed-after-finalize` without ever rewriting the plan body from the log.
+
+## Detailed Implementation Checklist (TODO)
+
+Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
+
+### Task group 1: Post-finalize evidence integrity check in aw check meta
+
+- [ ] E-01 Query finalized `plan_items` rows (`source = 'finalize'`) in `agent_workflows/meta_cli.py::check_meta`.
+  - Depends on: none
+  - Expected outcome: Within the single SQLite cache read inside `meta_cli.check_meta`, load `plan_items` rows where `source = 'finalize'` (grouped by `id6`, ordered by `ordinal`), capturing `item_id`, `item_kind`, `evidence_present`, and `evidence_digest`. Plans with no `source = 'finalize'` rows (pre-finalize plans, rollup-retired orchestrators, and pre-`34yef-mak44` historical finalized plans) are excluded cleanly with zero extra file parses.
+  - Execution state: pending
+
+- [ ] E-02 Compare on-disk `E-*` and `V-*` items and normalized `Observed evidence` SHA-256 digests against finalized `plan_items` in `agent_workflows/meta_cli.py::check_meta`.
+  - Depends on: E-01
+  - Expected outcome: For each plan carrying finalized `plan_items` rows whose Markdown file exists on disk, `meta_cli.check_meta` parses the file's current `E-*` and `V-*` items using `artifact_meta.extract_plan_items_from_text` (reusing child `42buh-dik66`'s single LF-normalized SHA-256 digest helper) and compares: (a) missing finalized `E-*`/`V-*` items deleted after finalize, (b) newly added `E-*`/`V-*` items absent from the latest `op: finalize`, (c) `V-*` `evidence_present` disagreements, and (d) `V-*` `evidence_digest` mismatches. Every discrepancy emits an error-severity `Diagnostic` with rule `"evidence-changed-after-finalize"` (causing `aw check meta` to exit `1`), naming the affected item ID(s) and mismatch kind. Neither `check_meta` nor `aw meta repair` ever rewrites the plan body from the log.
+  - Execution state: pending
+
+- [ ] E-03 Verify human (`render_check_meta_human`) and agent (`render_check_meta_agent`) renderers surface `evidence-changed-after-finalize` findings cleanly in `agent_workflows/meta_cli.py`.
+  - Depends on: E-02
+  - Expected outcome: Both human text output and `--agent` JSONL output from `aw check meta` report `evidence-changed-after-finalize` diagnostics with the plan's repository-relative location, clear non-mutating detail, and exit code `1`, while clean repositories exit `0`.
+  - Execution state: pending
+
+- [ ] E-04 Add behavioral tests for `evidence-changed-after-finalize` in `tests/test_check_meta.py`.
+  - Depends on: E-03
+  - Expected outcome: New tests in `tests/test_check_meta.py` prove: (a) a finalized plan with unchanged `E-*`/`V-*` items and `Observed evidence` passes `aw check meta` (exit `0`); (b) editing a finalized V-item's `Observed evidence` causes `aw check meta` (both human and `--agent`) to exit `1` with rule `"evidence-changed-after-finalize"` and leaves the on-disk plan body byte-identical; (c) adding or deleting an `E-*` or `V-*` item after finalize reports `"evidence-changed-after-finalize"`; (d) CRLF line endings or trailing horizontal line whitespace that normalize to the identical LF text do not trigger false positives; and (e) pre-`34yef-mak44` finalized plans and rollup-retired orchestrators (`source = 'body'`) produce zero false positives.
+  - Execution state: pending
+
+## Project conventions discovered (Step 0)
+
+- `agent_workflows/meta_cli.py::check_meta` already opens the fresh SQLite cache once (`conn = _meta.open_cache(ctx.records_root, ctx.state_root)`), reads cached tables in one pass, and iterates over `kept` records whose Markdown text `text` is already read from disk (`abs_p.read_text(encoding="utf-8", errors="replace")`).
+- `agent_workflows/artifact_meta.py` (after child `42buh-dik66`) exports `extract_plan_items_from_text`, `normalize_observed_evidence`, and `observed_evidence_digest`, guaranteeing byte-identical normalization between `op: finalize` recording and `aw check meta` verification.
+- `agent_workflows/meta_cli.py::check_meta` returns a `CommandResult` with exit code `0` when `diagnostics` is empty and `1` when any error-severity diagnostic is present.
+- `agent_workflows/meta_cli.py::render_check_meta_human` and `render_check_meta_agent` format every `Diagnostic` in `res.diagnostics`.
+
+## Findings
+
+- Checking `plan_items` where `source = 'finalize'` in SQLite avoids opening or re-replaying `.aw/records/meta/*.jsonl` files inside `meta_cli.py`, preserving `45xew-rij49` Section 4.3's rule that no code outside `artifact_meta` opens or parses metadata log files.
+- Reusing `text` already read during `check_meta`'s main `for st in kept:` loop incurs zero extra file opens for finalized plans and zero parse overhead for non-finalized or historical plans.
+
+## Proposed changes (ordered, validatable)
+
+### Post-finalize integrity check flow
+
+```mermaid
+flowchart TD
+    Q["check_meta queries plan_items WHERE source = 'finalize' from SQLite cache"] --> Has{"Plan has finalized plan_items?"}
+    Has -->|"no (pending, rollup-retired, or pre-34yef-mak44)"| Skip["Skip evidence integrity check"]
+    Has -->|"yes"| Parse["Parse on-disk plan body via artifact_meta.extract_plan_items_from_text"]
+    Parse --> Cmp{"Items set, evidence_present, and LF SHA-256 digests all match?"}
+    Cmp -->|"yes"| Clean["No finding"]
+    Cmp -->|"no"| Diag["Emit error Diagnostic rule='evidence-changed-after-finalize'; exit 1; never rewrite body"]
+```
+
+### Ordered changes
+
+1. **SQLite query and comparison (`agent_workflows/meta_cli.py`):**
+   - Inside `check_meta`'s existing `conn` block, query `SELECT id6, item_id, item_kind, evidence_present, evidence_digest FROM plan_items WHERE source = 'finalize' ORDER BY id6, ordinal` and build `finalized_items_by_id6: Dict[str, List[Dict[str, Any]]]`.
+   - Add helper `_check_finalized_evidence_integrity(text: str, finalized_rows: Sequence[Mapping[str, Any]]) -> List[str]` that calls `_meta.extract_plan_items_from_text(text)` and returns human-readable detail strings for:
+     - any item present in `finalized_rows` but missing from the on-disk body (`deleted item <item_id>`),
+     - any item present in the on-disk body but absent from `finalized_rows` (`added item <item_id>`),
+     - any `item_kind` mismatch,
+     - any `validation` item whose `evidence_present` disagrees with the finalized row, and
+     - any `validation` item whose `evidence_digest` disagrees with the finalized row.
+   - Inside the `for st in kept:` loop, when `st.type == "ipd"` and `text is not None` and `st.id6 in finalized_items_by_id6`, emit `_add(loc, "evidence-changed-after-finalize", detail)` for each returned discrepancy.
+   - Ensure `check_meta` never writes to disk and never attempts to repair or rewrite plan bodies from logs.
+2. **Behavioral tests (`tests/test_check_meta.py`):**
+   - Add full test coverage for `AC-03(b)` across clean finalized plans, edited evidence, added/deleted items, CRLF/trailing-whitespace normalization, pre-`34yef-mak44` historical logs, rollup-retired orchestrators, and human + `--agent` output modes.
+
+## Deferred / out of scope (with reason)
+
+- Updating `docs/cli-output-contract.md` Section 15 and `docs/artifact-lifecycles.md` to document `evidence-changed-after-finalize`: owned by child `87fux-now67`.
+  - Carrier: 87fux-now67
+- Clone-safe `aw find` CLI query flags over `changed_paths` and `plan_items`: owned by child `87fux-now67`.
+  - Carrier: 87fux-now67
+
+## Scope check
+
+- Over-scope: none. Modifies only `agent_workflows/meta_cli.py` and `tests/test_check_meta.py` (2 total `scope_paths`), disjoint from parallel children `40tan-yut50`, `78han-nah62`, and `34piy-cog36`.
+- Under-scope: none. Covers every requirement of specification `34yef-mak44` `R-08` and `AC-03(b)`.
+
+## Required tests / validation
+
+- Targeted tests: `python3 -m pytest -o addopts="" tests/test_check_meta.py`
+- Routine core gate: `python3 -m pytest`
+- Type check: `python3 -m mypy agent_workflows/meta_cli.py`
+- Repository checks: `aw check --agent` and `aw check meta --agent`
+
+## Spec / documentation sync
+
+- Specification `34yef-mak44` governs this plan; no spec amendment is needed.
+- Documentation updates for `evidence-changed-after-finalize` (`R-11` / `AC-10`) are owned by child `87fux-now67`.
+
+## Open questions
+
+No open questions. Specification `34yef-mak44` `R-08` and `R-02(c)` define the exact rule name (`evidence-changed-after-finalize`), LF normalization, and non-mutating behavior.
+
+## Validation and cross-check (verify before reporting done)
+
+Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
+
+- [ ] V-01 validates E-01
+  - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_check_meta.py` output confirming `check_meta` inspects only `plan_items` rows with `source = 'finalize'` and skips pre-`34yef-mak44` and rollup-retired plans cleanly.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-02 validates E-02
+  - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_check_meta.py` output proving edited `Observed evidence`, deleted `E-*`/`V-*` items, and added `E-*`/`V-*` items each emit `"evidence-changed-after-finalize"` (exit `1`) without modifying the plan file bytes.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-03 validates E-03
+  - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_check_meta.py` output confirming both human and `--agent` renderers surface `"evidence-changed-after-finalize"` and exit `1`.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-04 validates E-04
+  - Required evidence: Pasted `python3 -m pytest` (bare core suite), `python3 -m mypy agent_workflows/meta_cli.py`, `aw check --agent`, and `aw check meta --agent` outputs all passing with zero errors.
+  - Observed evidence:
+  - Result: pending
+
+## Approval and execution gate
+
+- Size assessment: standard
+- Cohesion rationale: not required
+
+Execution contract:
+1. Open questions: none. This plan is ready for review and, once approved by a human, execution.
+2. Scope fence: this plan declares `scope_paths` covering `agent_workflows/meta_cli.py` and `tests/test_check_meta.py`. Do not expand scope casually; if the work genuinely requires editing a file outside the declared `scope_paths`, make the edit and justify it in the two-way scope reconciliation at finalize (`--scope-reason`). Stop only for an unsafe condition such as an unresolvable conflict with concurrent edits or a missing prerequisite symbol.
+3. Honesty rule: paste the ACTUAL runner output for every test and check claimed in `Observed evidence`; never claim un-run tests passed.
+4. Path-scoped commits: commit only this plan's changed files via `aw commit 40nex-vig96 -- <paths>`; never run `git add -A`, bare `git add`, or `git commit -a`, and never push without an explicit human directive.
+5. Terminal transition: after every `E-*` is `performed` and every `V-*` is `pass` with pasted evidence, complete the lifecycle transition via `aw ipd finalize 40nex-vig96 --actor <agent/model> --message "<summary>" --apply` (or report completion in a managed runner lane so the coordinator finalizes).
