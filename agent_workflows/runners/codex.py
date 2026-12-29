@@ -266,6 +266,9 @@ def driver_finalize(
     *,
     run_id: str | None = None,
     evidence_out: dict[str, Any] | None = None,
+    verifier_verdict: str | None = None,
+    decided_by: str | None = None,
+    decision: str | None = None,
 ) -> tuple[int, str]:
     return runner_shared.driver_finalize(
         repo,
@@ -278,6 +281,9 @@ def driver_finalize(
         argv_builder=runner_shared.pinned_module_argv,
         run_id=run_id,
         evidence_out=evidence_out,
+        verifier_verdict=verifier_verdict,
+        decided_by=decided_by,
+        decision=decision,
     )
 
 

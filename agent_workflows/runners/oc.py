@@ -1287,6 +1287,9 @@ def driver_finalize(
     *,
     run_id: str | None = None,
     evidence_out: dict[str, Any] | None = None,
+    verifier_verdict: str | None = None,
+    decided_by: str | None = None,
+    decision: str | None = None,
 ) -> tuple[int, str]:
     """Run `aw ipd finalize <id6> --actor --message --apply` after a verified turn.
 
@@ -1306,6 +1309,9 @@ def driver_finalize(
         argv_builder=pinned_module_argv,
         run_id=run_id,
         evidence_out=evidence_out,
+        verifier_verdict=verifier_verdict,
+        decided_by=decided_by,
+        decision=decision,
     )
 
 

@@ -39233,6 +39233,48 @@ def _verdict_state(name: str | None) -> str | None:
         return name
 
 
+def finalize_verification_from_attempt(
+    attempt: Mapping[str, Any],
+    *,
+    verify_ran: bool,
+    override: bool = False,
+) -> tuple[str, str, str]:
+    """Map an attempt's verifier verdict state onto `(verifier_verdict, decided_by, decision)`.
+
+    Implements spec `34yef-mak44` R-02 part (c) using `map_verdict` as the single
+    source of truth for verdict normalization and recognition.
+    """
+    if not verify_ran:
+        return (
+            "not-checked",
+            "driver",
+            "accepted-with-override" if override else "verified",
+        )
+
+    v_map = map_verdict(attempt.get("verify_verdict_raw"))
+    if attempt.get("verify_verdict_recognized") is False or not v_map.recognized:
+        return (
+            "unrecognized",
+            "verifier",
+            "accepted-with-override" if override else "refused",
+        )
+
+    if not v_map.downgrade:
+        if attempt.get(VERIFICATION_REFUSED_KEY):
+            return (
+                "agrees",
+                "driver",
+                "accepted-with-override" if override else "refused",
+            )
+        return ("agrees", "verifier", "verified")
+
+    return (
+        "disagrees",
+        "verifier",
+        "accepted-with-override" if override else "refused",
+    )
+
+
 #: The `Refusal.code` recorded when a verifier did not clear a turn. TWO codes, because the two facts
 #: route to different actions: a verdict the runner UNDERSTOOD as a rejection is work for whoever can
 #: fix the plan, while a verdict it could not read at all is a broken verifier turn to re-run.
@@ -54985,6 +55027,9 @@ def driver_finalize(
     run_id: str | None = None,
     evidence_out: dict[str, Any] | None = None,
     policy_override: Optional[PolicyOverride] = None,
+    verifier_verdict: str | None = None,
+    decided_by: str | None = None,
+    decision: str | None = None,
 ) -> tuple[int, str]:
     """Run `aw ipd finalize <id6> --actor --message --apply` after a verified turn.
 
@@ -55033,6 +55078,12 @@ def driver_finalize(
         extra_args.extend(["--scope-ack", f"{path}={note}"])
     if run_id:
         extra_args.extend(["--run-id", run_id])
+    if verifier_verdict:
+        extra_args.extend(["--verifier-verdict", verifier_verdict])
+    if decided_by:
+        extra_args.extend(["--decided-by", decided_by])
+    if decision:
+        extra_args.extend(["--decision", decision])
 
     env = dict(env_builder())
     _gch.export_agent_child_env(
@@ -58974,8 +59025,35 @@ def _call_driver_finalize(
     message: str,
     run_id: str | None = None,
     evidence_out: dict[str, Any] | None = None,
+    *,
+    verifier_verdict: str | None = None,
+    decided_by: str | None = None,
+    decision: str | None = None,
 ) -> tuple[int, str]:
+    verif_kwargs: dict[str, Any] = {}
+    if any(v is not None for v in (verifier_verdict, decided_by, decision)):
+        verif_kwargs = {
+            "verifier_verdict": verifier_verdict,
+            "decided_by": decided_by,
+            "decision": decision,
+        }
+
+    candidates: list[dict[str, Any]] = []
+    if evidence_out is not None and verif_kwargs:
+        candidates.append(
+            {
+                "run_id": run_id,
+                "evidence_out": evidence_out,
+                **verif_kwargs,
+            }
+        )
     if evidence_out is not None:
+        candidates.append({"run_id": run_id, "evidence_out": evidence_out})
+    if verif_kwargs:
+        candidates.append({"run_id": run_id, **verif_kwargs})
+    candidates.append({"run_id": run_id})
+
+    for kwargs in candidates:
         try:
             return driver_finalize_fn(
                 repo,
@@ -58983,28 +59061,18 @@ def _call_driver_finalize(
                 id6,
                 actor,
                 message,
-                run_id=run_id,
-                evidence_out=evidence_out,
+                **kwargs,
             )
         except TypeError:
-            pass
-    try:
-        return driver_finalize_fn(
-            repo,
-            plan_path,
-            id6,
-            actor,
-            message,
-            run_id=run_id,
-        )
-    except TypeError:
-        return driver_finalize_fn(
-            repo,
-            plan_path,
-            id6,
-            actor,
-            message,
-        )
+            continue
+
+    return driver_finalize_fn(
+        repo,
+        plan_path,
+        id6,
+        actor,
+        message,
+    )
 
 
 def finalize_with_contention_retry(
@@ -59017,6 +59085,9 @@ def finalize_with_contention_retry(
     *,
     run_id: str | None = None,
     evidence_out: dict[str, Any] | None = None,
+    verifier_verdict: str | None = None,
+    decided_by: str | None = None,
+    decision: str | None = None,
     item: dict[str, Any],
     run_dir: Path,
     append_jsonl: Callable[..., Any],
@@ -59040,6 +59111,9 @@ def finalize_with_contention_retry(
         message,
         run_id=run_id,
         evidence_out=evidence_out,
+        verifier_verdict=verifier_verdict,
+        decided_by=decided_by,
+        decision=decision,
     )
     if fin_rc == 0 or not finalize_refusal_is_lock_contention(fin_msg):
         return fin_rc, fin_msg
@@ -59068,6 +59142,9 @@ def finalize_with_contention_retry(
             message,
             run_id=run_id,
             evidence_out=evidence_out,
+            verifier_verdict=verifier_verdict,
+            decided_by=decided_by,
+            decision=decision,
         )
         if fin_rc == 0 or not finalize_refusal_is_lock_contention(fin_msg):
             return fin_rc, fin_msg
@@ -61152,17 +61229,25 @@ def execute_item_core(
         message,
         *,
         run_id=None,
-        evidence_out=None: globals()["driver_finalize"](
-            repo,
-            plan_path,
-            id6,
-            actor,
-            message,
-            labels=host_labels,
-            env_builder=globals()["pinned_child_env"],
-            argv_builder=globals()["pinned_module_argv"],
-            run_id=run_id,
-            evidence_out=evidence_out,
+        evidence_out=None,
+        verifier_verdict=None,
+        decided_by=None,
+        decision=None: (
+            globals()["driver_finalize"](
+                repo,
+                plan_path,
+                id6,
+                actor,
+                message,
+                labels=host_labels,
+                env_builder=globals()["pinned_child_env"],
+                argv_builder=globals()["pinned_module_argv"],
+                run_id=run_id,
+                evidence_out=evidence_out,
+                verifier_verdict=verifier_verdict,
+                decided_by=decided_by,
+                decision=decision,
+            )
         ),
     )
     if observe_host_model is None and driver_module is not None:
@@ -68827,6 +68912,11 @@ def execute_item_core(
                     # Re-attempts ONLY the driver_finalize subprocess; never re-runs the surrounding
                     # integration or merge step, and keeps the lane repo.
                     finalize_evidence: dict[str, Any] = {}
+                    fin_verifier_verdict, fin_decided_by, fin_decision = (
+                        finalize_verification_from_attempt(
+                            attempt, verify_ran=bool(validate)
+                        )
+                    )
                     fin_rc, fin_msg = finalize_with_contention_retry(
                         driver_finalize,
                         finalize_repo,
@@ -68836,6 +68926,9 @@ def execute_item_core(
                         fin_message,
                         run_id=str(state.get("run_id") or "") or None,
                         evidence_out=finalize_evidence,
+                        verifier_verdict=fin_verifier_verdict,
+                        decided_by=fin_decided_by,
+                        decision=fin_decision,
                         item=item,
                         run_dir=run_dir,
                         append_jsonl=append_jsonl,
@@ -69948,6 +70041,11 @@ def execute_item_core(
                     # call site). If driver_finalize meets writer-lock contention, re-attempt bounded times
                     # (FINALIZE_LOCK_REATTEMPTS) keeping `repo`.
                     finalize_evidence_nonlane: dict[str, Any] = {}
+                    fin_verifier_verdict, fin_decided_by, fin_decision = (
+                        finalize_verification_from_attempt(
+                            attempt, verify_ran=bool(validate)
+                        )
+                    )
                     fin_rc, fin_msg = finalize_with_contention_retry(
                         driver_finalize,
                         repo,
@@ -69957,6 +70055,9 @@ def execute_item_core(
                         fin_message,
                         run_id=str(state.get("run_id") or "") or None,
                         evidence_out=finalize_evidence_nonlane,
+                        verifier_verdict=fin_verifier_verdict,
+                        decided_by=fin_decided_by,
+                        decision=fin_decision,
                         item=item,
                         run_dir=run_dir,
                         append_jsonl=append_jsonl,
