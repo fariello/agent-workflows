@@ -98,3 +98,79 @@ AW-TIER: complex
 | PR-003 | HIGH | IN-SCOPE | R2/Executability | `.aw/records/meta/34piy-cog36.jsonl` (`from_spec: 34yef-mak44`); `.aw/records/specs/approved/20261101-specexecrec-01-34yef-mak44-execution-record.spec.md`; `.aw/records/plans/pending/20261229-execrecord-04-34piy-cog36-refuse-new-scope-field-op-set-writes-and-harden-executed-tra.ipd.md` `## Goal`, `E-01`..`E-05`, `V-01`..`V-05` | Post-cutover specification `34yef-mak44` (`20261101 >= 20261001`) requires qualified `34yef-mak44 R-*` citations in `E-*` items and qualified `34yef-mak44 AC-*` citations in `V-*` items (`SPEC-PLAN-TRACE`, spec `72wad-nit19` Section 6.2b); `E-01`..`E-05` used bare `R-*` tokens and `V-01`..`V-05` omitted `34yef-mak44 AC-*` citations. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Qualified all `34yef-mak44 R-01`, `34yef-mak44 R-09`, and `34yef-mak44 R-10` citations across `E-01`..`E-05` and added qualified `34yef-mak44 AC-01` and `34yef-mak44 AC-08` citations across `V-01`..`V-05`. Recommendation strength: very strong. |
 | PR-004 | MEDIUM | IN-SCOPE | R2/Executability & S7/Execution Contract & R4/Correctness | `.aw/records/plans/pending/20261229-execrecord-04-34piy-cog36-refuse-new-scope-field-op-set-writes-and-harden-executed-tra.ipd.md` `E-02`, `V-02`, `## Approval and execution gate`; `agent_workflows/hooks/executed_transition_gate.py::_log_executed_append_verdict` | `## Approval and execution gate` omitted the explicit human-approval line, `--scope-ack`, and the conditional `AW_EXECUTION_ROLE=worker` prohibition; `E-02`/`V-02` also omitted testing refusal of an orchestrator `transition -> executed` with neither `op: finalize` nor a non-empty `path`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Hardened `## Approval and execution gate` to match the repository execution contract and updated `E-02`, `E-04`, `V-02`, and the Mermaid flowchart to explicitly require non-empty `path` on orchestrator rollup retirement and test refusal when neither `op: finalize` nor `path` is present. Recommendation strength: strong. |
 | PR-005 | LOW | IN-SCOPE | P/Proofread | `.aw/records/plans/pending/20261229-execrecord-04-34piy-cog36-refuse-new-scope-field-op-set-writes-and-harden-executed-tra.ipd.md` `## Project conventions discovered`, `## Findings`, `## Deferred / out of scope` | Left `CLI` and `JSONL` unexpanded on first use and used unqualified `OQ-29`, `R-11`, and `AC-10`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Expanded `Command-Line Interface (CLI)` and `JSON Lines (JSONL)` on first use and qualified `34yef-mak44 OQ-29`, `34yef-mak44 R-11`, and `34yef-mak44 AC-10`. Recommendation strength: medium. |
+
+## Round 2
+
+Re-reviewed `.aw/records/plans/pending/20261229-execrecord-04-34piy-cog36-refuse-new-scope-field-op-set-writes-and-harden-executed-tra.ipd.md` after receiving the maintainer's definite decision on `05-34piy-cog36-a1-OQ-01` (`Split 34piy-cog36 into the proposed 7-child replacement Set execenforce`). Recorded the resolution of structured question `OQ-01` in `.aw/records/meta/34piy-cog36.jsonl` via `aw oq resolve` (`--by user --source runner`, `"No reason was given."`), updated `## Findings`, `## Scope check`, `## Open questions`, and `## Approval and execution gate` to reflect the authorized split decision, and preserved `verdict: REJECT - NEEDS REPLAN`, `readiness: no-go`, and `### Step R6` (`Split-Recommended: yes`, `Proposed-Set: execenforce`) so replacement Set `execenforce` can be authored via `review_split.py` or `.aw/system/workflows/plan-review/rejected-plan-recovery.md` without approving or executing the oversized 37-file plan directly.
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+| --- | --- | --- | --- |
+| `## Findings`, `## Scope check`, `## Open questions`, `## Approval and execution gate` | Described `OQ-01` as open and awaiting maintainer decision on splitting `34piy-cog36` | Recorded maintainer resolution of `OQ-01` (2026-12-29: `Split 34piy-cog36 into the proposed 7-child replacement Set execenforce`, `"No reason was given."`) and stated that `34piy-cog36` remains `NO-GO` (`REJECT - NEEDS REPLAN`) pending replacement Set `execenforce` | Maintainer resolution of `OQ-01` and `steps/_findings.md` 2.4 reconciliation sweep |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+| --- | --- | --- | --- | --- | --- |
+
+### Step T
+
+1. Yes: enforces breaking writer and replay refusals in `agent_workflows/artifact_meta.py` (`34yef-mak44 R-01`, `34yef-mak44 R-10`) and hardens `agent_workflows/hooks/executed_transition_gate.py` (`34yef-mak44 R-09`).
+2. Yes: modifies tracked metadata-log writer/replay enforcement (`agent_workflows/artifact_meta.py`) and the pre-commit executed-transition hook (`agent_workflows/hooks/executed_transition_gate.py`).
+3. Large / cross-cutting: 37 affected files (8 declared + 29 out-of-scope bare `transition -> executed` test modules), requiring decomposition into replacement Set `execenforce`.
+4. Partially: `scope_paths` lists 8 files while 29 additional test files are impacted (`PR-001`, split authorized by maintainer via `OQ-01`).
+5. Yes: enabling strict `34yef-mak44 R-01` refusal without migrating the 29 test files breaks `python3 -m pytest` across 20 `core`-tier and 9 non-core test modules.
+
+AW-TIER: complex
+
+### Step R1
+
+- Checked: `.aw/records/meta/34piy-cog36.jsonl` (`OQ-01` structured `aw.question/v2` record), Round 1 review record, `.aw/system/workflows/plan-review/rejected-plan-recovery.md`, `agent_workflows/review_split.py::extract_r6_split_recommendation`, and `aw check citations` across the updated plan and review record.
+
+### Step R2
+
+- Checked: `OQ-01` resolution recorded via `aw oq resolve`, `aw ipd lint --phase review-finalize --agent` conformance (`clean`, 0 open blocking questions), and `check_engine.check_review_finding_unescalated` (which excludes `replan` findings because `REJECT - NEEDS REPLAN` / `no-go` already permanently refuses approval and readiness recheck).
+
+### Step R3
+
+- Checked: `34piy-cog36` remains `NO-GO` (`REJECT - NEEDS REPLAN`) so the oversized 37-file scope cannot be approved or executed directly; every mandatory `34yef-mak44 R-01`, `R-09`, and `R-10` security/integrity obligation transfers intact into replacement Set `execenforce`.
+
+### Step R4
+
+- Checked: Round 1 fixes (`PR-002`..`PR-005`) remain intact and the 7-child decomposition in `### Step R6` keeps every replacement child within `<= 8` `scope_paths` and keeps `python3 -m pytest` green after every child plan.
+
+### Step R5
+
+- Checked: all eight reviewer personas against `.aw/system/workflows/release-review/00-run-protocol.md#Review mindset: the eight reviewer personas`; Stakeholder confirmation of the split decision via `OQ-01` aligns engineering decomposition with specification `34yef-mak44` release-gate obligations.
+
+### Step R6
+
+- Checked: decomposition and splitting across `E-01`..`E-05`, the 8 declared `scope_paths`, the 18 out-of-scope writer-append bare `transition -> executed` test files, and the 11 out-of-scope raw-JSONL replay bare `transition -> executed` test files (37 files total), now explicitly authorized by maintainer resolution of `OQ-01` on 2026-12-29.
+- Split-Recommended: yes
+- Proposed-Set: execenforce
+- Orchestrator-Scope: Coordinate seven bounded child plans replacing `34piy-cog36` (transferring `from_backlog: 20pic-dex34`, `from_spec: 34yef-mak44`, `blocks_release: next`, prerequisite `executed:40tan-yut50`, and downstream dependent `87fux-now67`) to enforce `34yef-mak44 R-10` writer refusal of scope `op: set`/`unset`, `34yef-mak44 R-09` `executed_transition_gate` hardening and `meta_log_append_gate` terminal-log tests, migration of all 29 bare `transition -> executed` test modules in disjoint batches, and final `34yef-mak44 R-01` writer and replay refusal of bare non-orchestrator `transition -> executed` appends.
+- Child-Plans:
+  - Order 01 (8 files, depends on `executed:40tan-yut50`): Enforce `34yef-mak44 R-10` writer refusal of new `op: set`/`unset` of `scope_result`, `out_of_scope_paths`, and `widened_paths` in `agent_workflows/artifact_meta.py::validate_new_events` (preserving historical `replay()` compatibility), harden `agent_workflows/hooks/executed_transition_gate.py::_log_executed_append_verdict` per `34yef-mak44 R-09`, migrate `tests/test_writers_scope_fields.py`, `tests/test_cutover_log_gates.py`, `tests/test_companion_doctor_and_carriers.py`, `tests/test_readers_read_at_gates.py`, and `tests/test_writers_create_summary.py`, and add `34yef-mak44 R-09` terminal-log tests in `tests/test_meta_log_append_gate.py`.
+  - Order 02 (6 files, depends on `executed:40tan-yut50`, parallel with Orders 01, 03-06): Migrate writer-append bare `transition -> executed` fixtures in `tests/test_agy_runipd_cli.py`, `tests/test_backlog_already_complete.py`, `tests/test_companion_ipd_lifecycle.py`, `tests/test_companion_runner_integration.py`, `tests/test_federation_e2e.py`, and `tests/test_federation_orchestrator.py` to append valid `op: finalize` payloads.
+  - Order 03 (6 files, depends on `executed:40tan-yut50`, parallel with Orders 01-02, 04-06): Migrate writer-append bare `transition -> executed` fixtures in `tests/test_federation_runners.py`, `tests/test_gradcover_end_to_end.py`, `tests/test_ipd_log_format.py`, `tests/test_lane_rule_break_detection.py`, `tests/test_multi_from_backlog_cli_and_runner.py`, and `tests/test_oc_runipd.py` to append valid `op: finalize` payloads.
+  - Order 04 (6 files, depends on `executed:40tan-yut50`, parallel with Orders 01-03, 05-06): Migrate writer-append bare `transition -> executed` fixtures in `tests/test_post_split_orchestrator_readiness.py`, `tests/test_runfresh_end_to_end.py`, `tests/test_runner_runnable_frontier.py`, `tests/test_runner_verified_split.py`, `tests/test_show_history.py`, and `tests/test_writers_obligations.py` to append valid `op: finalize` payloads (or explicit orchestrator rollup `path` where testing orchestrator retirement).
+  - Order 05 (6 files, depends on `executed:40tan-yut50`, parallel with Orders 01-04, 06): Migrate raw-JSONL bare non-orchestrator `transition -> executed` replay fixtures in `tests/test_artifact_meta_cache.py`, `tests/test_artifact_meta_read.py`, `tests/test_artifact_meta_replay.py`, `tests/test_federation_core.py`, `tests/test_history_order.py`, and `tests/test_ipd_lint.py` to use `op: finalize` (or historical `op: set` scope fixtures where testing `34yef-mak44 R-10` replay).
+  - Order 06 (5 files, depends on `executed:40tan-yut50`, parallel with Orders 01-05): Migrate raw-JSONL bare non-orchestrator `transition -> executed` replay fixtures in `tests/test_log_rename_events.py`, `tests/test_meta_repair_cli.py`, `tests/test_readers_ipd_lint.py`, `tests/test_review_split.py`, and `tests/test_show_history_renamed_citations.py` to use `op: finalize` (or historical `op: set` scope fixtures).
+  - Order 07 (3 files, depends on Orders 01-06): Enable strict `34yef-mak44 R-01` / `34yef-mak44 AC-01` writer (`artifact_meta.append`) and replay (`artifact_meta.replay`) refusal of new bare non-orchestrator `transition -> executed` appends without `op: finalize` (preserving `34yef-mak44 R-10` historical `checkpoint` and `45xew-rij49`-era `op: set` logs and orchestrator rollup retirements) in `agent_workflows/artifact_meta.py`, with refusal tests in `tests/test_writers_scope_fields.py` and `tests/test_artifact_meta_finalize.py`.
+
+### Step R7
+
+- Checked: Set `execrecord` orchestrator `54muw-kan51` (now `reviewed`), predecessor `42buh-dik66` (`PR-002`/`D-1`), predecessor `40tan-yut50`, and downstream sibling `87fux-now67`. When Set `execenforce` is authored, downstream `87fux-now67` retargets `executed:34piy-cog36` onto `executed:<execenforce-orchestrator>` and `54muw-kan51` updates its `E-04` tracking row once `34piy-cog36` is superseded.
+
+### Step S5
+
+- Checked: structured blocking question `OQ-01` resolved via `aw oq resolve 34piy-cog36 OQ-01 --answer "Split 34piy-cog36 into the proposed 7-child replacement Set execenforce" --by user --source runner --yes --no-commit` (`"No reason was given."`). Zero open questions remain.
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PR-001 | BLOCKER | UNDER-SCOPE | R4/Anti-regression & R6/Decomposition & R7/Cross-plan | `.aw/records/plans/pending/20261229-execrecord-04-34piy-cog36-refuse-new-scope-field-op-set-writes-and-harden-executed-tra.ipd.md` `E-01` and `## Scope check`; `.aw/records/reviews/20261229-execrecord-01-42buh-dik66-register-op-finalize-schema-validation-replay-and-sqlite-cac.review.md` `PR-002`/`D-1`; maintainer resolution of `OQ-01` (`05-34piy-cog36-a1-OQ-01`, 2026-12-29) | Enabling `34yef-mak44 R-01` strict refusal of bare non-orchestrator `transition -> executed` appends in `artifact_meta.append` and `artifact_meta.replay` breaks 29 out-of-scope test modules (18 writer-append and 11 raw-JSONL replay; 20 in `core`), expanding scope from 8 files to 37 files. | C:High; U:Medium; S:Low; F:High; Overall:High | REPLAN | Recovery case: `split` (`.aw/system/workflows/plan-review/rejected-plan-recovery.md`). Maintainer resolved `OQ-01` on 2026-12-29 selecting Option 1: `Split 34piy-cog36 into the proposed 7-child replacement Set execenforce` (`### Step R6`). Keep `34piy-cog36` pending as `NO-GO` (`REJECT - NEEDS REPLAN`) until Set `execenforce` is authored, reviewed, and approved, then supersede `34piy-cog36` and retarget `87fux-now67` onto the new orchestrator. Recommendation strength: very strong. |

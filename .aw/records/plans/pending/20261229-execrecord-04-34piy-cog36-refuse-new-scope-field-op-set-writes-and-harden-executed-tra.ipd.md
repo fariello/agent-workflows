@@ -53,7 +53,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - In `agent_workflows/hooks/executed_transition_gate.py::_log_executed_append_verdict`, the pre-existing `if trans.get("path"): return True, "orchestrator rollup-retirement append"` branch did not check whether `staged.state` was actually an orchestrator, so a staged non-orchestrator `transition` to `executed` carrying `path` bypassed the gate. Checking `artifact_meta.is_orchestrator_fields(staged.state.fields)` closes that gap per `34yef-mak44 R-09` and `34yef-mak44 OQ-29`.
 - `agent_workflows/artifact_meta.py::append` calls `validate_new_events` (not `_check_owned_fields`, which is unused) and only loads `prior` when `has_oq_event` or a `path` event is present; to check `is_orchestrator_fields(prior.fields)` on a `transition` to `executed`, `append` must also load `prior` whenever `prepared_events` contains a `transition` to `executed` on an `ipd` (or check the state inside the full-log validation pass before commit).
-- **Unresolved scope/split blocker (`PR-001`, escalated in `OQ-01`):** Enabling `34yef-mak44 R-01` writer and replay refusal of bare non-orchestrator `transition -> executed` appends (also deferred from child `42buh-dik66` `PR-002`/`D-1`) breaks 29 out-of-scope test modules (18 writer-append modules and 11 raw JSONL replay modules, 20 in `core`), expanding total scope from 8 files to 37 files and requiring a split into replacement Set `execenforce` (see `.aw/records/reviews/20261229-execrecord-04-34piy-cog36-refuse-new-scope-field-op-set-writes-and-harden-executed-tra.review.md`).
+- **Split blocker (`PR-001`, maintainer-authorized via `OQ-01` on 2026-12-29):** Enabling `34yef-mak44 R-01` writer and replay refusal of bare non-orchestrator `transition -> executed` appends (also deferred from child `42buh-dik66` `PR-002`/`D-1`) breaks 29 out-of-scope test modules (18 writer-append modules and 11 raw JSONL replay modules, 20 in `core`), expanding total scope from 8 files to 37 files. On 2026-12-29, the maintainer resolved `OQ-01` to split `34piy-cog36` into the proposed 7-child replacement Set `execenforce` (see `.aw/records/reviews/20261229-execrecord-04-34piy-cog36-refuse-new-scope-field-op-set-writes-and-harden-executed-tra.review.md` `### Step R6`).
 
 ## Proposed changes (ordered, validatable)
 
@@ -91,7 +91,7 @@ flowchart TD
 ## Scope check
 
 - Over-scope: none.
-- Under-scope: BLOCKING finding `PR-001` (escalated in structured open question `OQ-01` in `.aw/records/meta/34piy-cog36.jsonl`). Enabling `34yef-mak44 R-01` bare non-orchestrator `transition -> executed` refusal in `artifact_meta.append` and `artifact_meta.replay` affects 29 additional test files beyond the 8 declared `scope_paths` (37 files total), requiring a split into replacement Set `execenforce` before execution.
+- Under-scope: BLOCKING finding `PR-001` (`REPLAN`, recovery case: `split`). Enabling `34yef-mak44 R-01` bare non-orchestrator `transition -> executed` refusal in `artifact_meta.append` and `artifact_meta.replay` affects 29 additional test files beyond the 8 declared `scope_paths` (37 files total). On 2026-12-29, the maintainer resolved structured question `OQ-01` in `.aw/records/meta/34piy-cog36.jsonl` choosing Option 1: split `34piy-cog36` into the proposed 7-child replacement Set `execenforce` (Orders 01 through 07, 3 to 8 files per child). Keep `34piy-cog36` pending as `NO-GO` (`REJECT - NEEDS REPLAN`) until Set `execenforce` is authored, reviewed, and approved per `.aw/system/workflows/plan-review/rejected-plan-recovery.md`.
 
 ## Required tests / validation
 
@@ -107,7 +107,7 @@ flowchart TD
 
 ## Open questions
 
-Structured blocking question `OQ-01` is recorded in `.aw/records/meta/34piy-cog36.jsonl` (inspect with `aw oq show 34piy-cog36 OQ-01`) escalating review finding `PR-001` (`BLOCKER`, `UNDER-SCOPE`, `REPLAN`): 29 out-of-scope test modules synthesize bare `transition -> executed` appends and require splitting `34piy-cog36` into replacement Set `execenforce` before execution.
+Structured blocking question `OQ-01` in `.aw/records/meta/34piy-cog36.jsonl` (inspect with `aw oq show 34piy-cog36 OQ-01`) was **resolved** by the maintainer on 2026-12-29 (`by: user`, `source: runner`): `Split 34piy-cog36 into the proposed 7-child replacement Set execenforce` (`No reason was given.`). Zero open questions remain; `34piy-cog36` remains `NO-GO` (`REJECT - NEEDS REPLAN`, recovery case: `split`) pending authoring of replacement Set `execenforce`.
 
 ## Validation and cross-check (verify before reporting done)
 
@@ -143,10 +143,10 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Human review and explicit approval (`aw ipd set approved 34piy-cog36 --by-human --message ...`) are required before execution; this plan is currently `NO-GO` pending resolution of blocking question `OQ-01` (`PR-001` split recommendation into Set `execenforce`).
+Human review and explicit approval (`aw ipd set approved 34piy-cog36 --by-human --message ...`) are required before execution; this plan is `NO-GO` (`REJECT - NEEDS REPLAN`) and is slated for replacement by the 7-child Set `execenforce` authorized by maintainer resolution of `OQ-01` on 2026-12-29 (do not approve or execute `34piy-cog36` directly; keep it in `pending/` until Set `execenforce` is authored, reviewed, and approved, then supersede it per `.aw/system/workflows/plan-review/rejected-plan-recovery.md`).
 
 Execution contract:
-1. Open questions: blocking question `OQ-01` (escalating `PR-001` in `.aw/records/meta/34piy-cog36.jsonl`) must be resolved and the plan split or replanned before approval or execution.
+1. Open questions: `OQ-01` in `.aw/records/meta/34piy-cog36.jsonl` was resolved by the maintainer on 2026-12-29 authorizing splitting `34piy-cog36` into replacement Set `execenforce`; split and replace `34piy-cog36` rather than approving or executing it directly.
 2. Scope fence: this plan declares `scope_paths` covering `agent_workflows/artifact_meta.py`, `agent_workflows/hooks/executed_transition_gate.py`, `tests/test_writers_scope_fields.py`, `tests/test_cutover_log_gates.py`, `tests/test_companion_doctor_and_carriers.py`, `tests/test_readers_read_at_gates.py`, `tests/test_writers_create_summary.py`, and `tests/test_meta_log_append_gate.py`. Do not expand scope casually; if the work genuinely requires editing a file outside the declared `scope_paths`, make the edit and justify it in the two-way scope reconciliation at finalize (`--scope-reason`), and acknowledge any unmodified declared path with `--scope-ack`. Stop only for an unsafe condition such as an unresolvable conflict with concurrent edits or a missing prerequisite symbol.
 3. Honesty rule: paste the ACTUAL runner output for every test and check claimed in `Observed evidence`; never claim un-run tests passed.
 4. Path-scoped commits: commit only this plan's changed files via `aw commit 34piy-cog36 -- <paths>`; never run `git add -A`, bare `git add`, or `git commit -a`, and never push without an explicit human directive.
