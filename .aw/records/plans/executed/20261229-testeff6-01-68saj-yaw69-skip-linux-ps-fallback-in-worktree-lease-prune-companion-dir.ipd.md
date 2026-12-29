@@ -1,6 +1,6 @@
 ---
 id: 68saj-yaw69
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/68saj-yaw69.jsonl; use `aw show 68saj-yaw69`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Skip Linux ps fallback in worktree_lease, prune companion dirs in check_engine, and optimize synth E2E/engine suites
