@@ -64,29 +64,36 @@ agentadhere policy-engine/atomic-command phases, the bklggrad `From-Backlog` wor
 Constraints honored: pre-release (no backward-compatibility shims or legacy aliases) and
 design-against-roles (no dependence on current internal filenames).
 
-READ SECTION 4.2's FINDING CODES AS SPECIFICATION, NOT AS SHIPPED BEHAVIOR (re-measured 2026-12-29
-by plan `29huc-saj30`, which bound `RUN-COMMIT-CONTENTS` and retired `RUN-COMMIT-GATEWAY` per
-maintainer resolution of `OQ-01`; previously re-measured 2026-09-22 at `2815aa56` by plan `60baj-rag88`,
-which retired `RUN-NO-PUSH`; re-measured 2026-09-20 at `007d05e1`; first measured 2026-09-05). Only the
-`RUN-*` family exists in the package: `run_evidence.RUN_FINDING_CODES` carries all 11 surviving Section 4.2
-codes, and all 11 are BOUND and REACHABLE (`run_evidence.bound_run_finding_codes_reachability()` reports
-`unreachable == ()`, including `RUN-COMMIT-CONTENTS` bound to `ipd_lifecycle.verify_run_commit_contents`
-and `ipd_lifecycle._trailer_owned_committed_paths`), so ZERO Section 4.2 codes are unbound. `RUN-NO-PUSH`
-was retired on 2026-09-08 (`60baj-rag88`) because no host push-denial enforcement exists and every cheap
-mechanism is evadable, and `RUN-COMMIT-GATEWAY` was retired on 2026-12-29 (`29huc-saj30` `OQ-01`) because
-no host intercepts agent shell `git commit` argv (`host_sandbox_profile.CAP_COMMIT_GATEWAY` remains
-declared-never-probed fail-closed and `runner_shared.check_lane_hook_bypass` remains active); see Section
-4.2's own recorded reasons. NO OTHER FAMILY IS BOUND TO ANY PREDICATE: of the 55 non-`RUN-` codes this spec names (11 `IPD-EXEC-*`, 5 `IPD-DEP-*`, 6
-`IPD-REVIEW-*`, 2 approval codes, 3 `IPD-REUSE-*`, 13 `SPEC-*`, 5 `BACKLOG-*`, 7 `PROMPT-*`, and 3
-`NONRUN-*`), exactly FOUR appear anywhere under `agent_workflows/` and all four only inside PROSE
-COMMENTS that cite this spec while keying on the shipped enforcer instead:
-`IPD-EXEC-E-COMPLETE`/`IPD-EXEC-V-EVIDENCE`/`IPD-EXEC-PRE-TRANSITION` in `runner_shared.py` and
-`PROMPT-UNVERIFIABLE` in `run_evidence.py`. CORRECTED 2026-09-20 by plan `54tub-yas34`: this paragraph
-previously said every other family "GREPS TO ZERO FILES", which is now literally false for those four
-and was measured at 12 `SPEC-*` where the spec names 13; a comment citation is still not a binding, so
-the RULE is unchanged. A plan MUST NOT cite one of those codes as an existing enforcement mechanism;
-cite the shipped enforcer by symbol (for the IPD execution checks that is `ipd_lint` phases plus
-`ipd_lifecycle` finalize gates) and treat the code as the name it will take once bound.
+READ SECTION 4's FINDING CODES AGAINST THEIR MEASURED REGISTRY BINDINGS (re-measured 2026-12-29
+by Set `findcodes` plans `29huc-saj30`, `49qed-zoz47`, and `77zav-vaf49`; previously re-measured
+2026-09-22 at `2815aa56` by plan `60baj-rag88`, which retired `RUN-NO-PUSH`; re-measured 2026-09-20
+at `007d05e1`; first measured 2026-09-05). `agent_workflows/run_evidence.py::SPEC_76HIK_FINDING_CODES`
+registers all 69 surviving finding codes across Sections 4.2 through 4.11 and is self-validated by
+`agent_workflows/run_evidence.py::validate_all_finding_tables`:
+- **58 `BOUND` and statically reachable** from runner entrypoints (`RUN-*` 11/11 in Section 4.2,
+  `IPD-DEP-*` 5/5 in Section 4.3, `IPD-REVIEW-*` 7/7 in Section 4.4, `IPD-HUMAN-APPROVAL` and
+  `IPD-AUTO-APPROVAL` 2/2 in Section 4.5, `IPD-EXEC-*` 9/11 in Section 4.6, `SPEC-*` 14/14 in
+  Section 4.8, `BACKLOG-*` 6/6 in Section 4.9, `PROMPT-UNVERIFIABLE` 1/7 in Section 4.10, and
+  `NONRUN-*` 3/3 in Section 4.11);
+- **11 `UNBOUND-BY-DEPENDENCY` citing live durable owners**: `IPD-EXEC-E-COMPLETE` and
+  `IPD-EXEC-V-EVIDENCE` (graduated backlog `20pic-dex34`, Set `execrecord`, specification
+  `34yef-mak44`), all 3 `IPD-REUSE-*` codes (post-2.0.0 open backlog `75kef-gas64`), and the 6
+  Run-contract `PROMPT-*` codes (blocked sibling backlog `24qim-bev60`, deferred past release
+  `2.0.0` via `Gate-Ref: 60zop-sep21`);
+- **0 `UNBOUND-UNBUILT`** codes remain; and
+- **2 retired Section 4.2 codes**: `RUN-NO-PUSH` (retired 2026-09-08 by `60baj-rag88` because no
+  host push-denial enforcement exists and every cheap mechanism is evadable) and `RUN-COMMIT-GATEWAY`
+  (retired 2026-12-29 by `29huc-saj30` `OQ-01` because no host intercepts agent shell `git commit`
+  argv; `agent_workflows/host_sandbox_profile.py::CAP_COMMIT_GATEWAY` stays declared-never-probed
+  fail-closed and `agent_workflows/runner_shared.py::check_lane_hook_bypass` remains the shipped
+  post-hoc hook re-run detector).
+
+`SPEC_76HIK_FINDING_CODES` is the machine-validated naming and binding registry over shipped
+predicates. Several enforcers emit these finding codes directly (including `production_checks.py`
+for `SPEC-*` and `BACKLOG-*` and `host_sandbox_profile.py` for `RUN-HOST-CAPABILITY`), while other
+families still emit their native diagnostic codes (`IPD-*`, `check.*`, `spec.*`). Cite each family's
+shipped enforcer symbols recorded in Sections 4.2 through 4.11 alongside the finding code, and treat
+the 11 `UNBOUND-BY-DEPENDENCY` codes as owned unbuilt specifications until their carriers land.
 
 LIKEWISE, SEVERAL COMMANDS IN SECTION 2.1's GRAMMAR DO NOT EXIST as written (re-measured 2026-09-20
 at `007d05e1`; first measured 2026-09-05): `--json` is registered on neither runner's `start` or
@@ -1006,6 +1013,8 @@ Propagation is deterministic. The engine first settles all currently ready nodes
 
 If several roots block one item, the report contains all roots in stable id6 order; the primary reason is the lexicographically first shortest chain. On a later explicit resume, the engine re-evaluates every dependency-not-met item. A now-satisfied chain may return to `planned`; the earlier skip remains in event history.
 
+Shipped enforcers (5/5 `BOUND` in `agent_workflows/run_evidence.py::IPD_DEP_FINDING_CODES`): `agent_workflows/ipd_schema.py::parse_item_dependencies`, `agent_workflows/ipd_schema.py::item_dependency_cycles`, `agent_workflows/ipd_lint.py::check_item_dependencies` (native `IPD-D*` diagnostics), `agent_workflows/check_engine.py::evaluate_ipd_dependencies`, `agent_workflows/check_engine.py::build_dependency_index`, `agent_workflows/check_engine.py::build_federated_dependency_index` (native `check.ipd-dep-*` diagnostics), `agent_workflows/runner_shared.py::analyze_freeze_dependencies`, `agent_workflows/runner_shared.py::enforce_dependency_preflight`, `agent_workflows/runner_shared.py::dependency_status_detailed`, `agent_workflows/runner_shared.py::cascade_dependency_blocked`, and `agent_workflows/runner_shared.py::dependency_reasons`.
+
 ### 4.4 IPD review verification
 
 These checks apply when a `draft` or `to-review` IPD is reviewed, or when `--action review` re-reviews a `reviewed`, `approved`, or `auto-approved` IPD. Common checks also apply.
@@ -1014,13 +1023,15 @@ These checks apply when a `draft` or `to-review` IPD is reviewed, or when `--act
 | --- | --- | --- | --- | --- |
 | `IPD-REVIEW-INPUT-COMPLETE` | Author-phase parser, shared dependency evaluator, and closed placeholder scan at the frozen input digest | All required sections and metadata exist; `Item-Dependencies` is resolved, well formed, referentially valid, and acyclic; E/V rows are bijective; no unresolved authoring sentinel exists | `[IPD-REVIEW-INPUT-COMPLETE] <id6> is still a stub: <findings>. Resolve dependencies and finish authoring, run aw ipd lint <id6> --phase author, then: aw <host> run <id6>` | SKIP ITEM |
 | `IPD-REVIEW-LEGAL-TRANSITION` | Before/after status, lifecycle receipt, actor, and disposition directory | `draft` first moved to `to-review` through the setter; the reviewed result is `reviewed` in `pending/`; an IPD re-review runs `to-review` -> `reviewed` after tool-authored demotion | `[IPD-REVIEW-LEGAL-TRANSITION] <id6> did not reach reviewed through a legal tool-authored transition. Repair with aw ipd set to-review <id6> --message "ready for review", then: aw <host> run resume <run-id>` | RETRY, then FAIL ITEM |
-| `IPD-REVIEW-HISTORY` | `Workflow history`, status-set receipt, run ID, actor, timestamp, summary | Exactly one new verdict-bearing review entry binds the prior digest, resulting digest, run ID, and reviewer action; progress entries without a verdict token are allowed | `[IPD-REVIEW-HISTORY] <id6> has no valid review history receipt for run <run-id>. Restore the tool-authored history, then: aw <host> run resume <run-id>` | RETRY, then FAIL ITEM |
+| `IPD-REVIEW-HISTORY` | .aw/records/meta/<id6>.jsonl review events, status-set receipt, run ID, actor, timestamp, summary | Exactly one new verdict-bearing review entry binds the prior digest, resulting digest, run ID, and reviewer action; progress entries without a verdict token are allowed | `[IPD-REVIEW-HISTORY] <id6> has no valid review history receipt for run <run-id>. Restore the tool-authored history, then: aw <host> run resume <run-id>` | RETRY, then FAIL ITEM |
 | `IPD-REVIEW-IDENTITY` | ID, Set, Order, filename grammar, `Item-Dependencies`, optional `Blocks-Release`, and source links | Stable identity is unchanged; dependency changes remain well formed and cause a new review freeze; any Set/Order change used the naming authority; release/source links remain resolvable | `[IPD-REVIEW-IDENTITY] Review changed protected identity or broke <field> on <id6>. Contain the item, repair it, run aw check all, then: aw <host> run <id6>` | FAIL ITEM after containment |
 | `IPD-REVIEW-NO-PRODUCT-MUTATION` | Action-owned delta | Only the IPD, tool-owned indexes/history, and run evidence changed; product source paths did not | `[IPD-REVIEW-NO-PRODUCT-MUTATION] Plan review modified product paths: <paths>. The item was quarantined. Start a clean review with: aw <host> run <id6>` | FAIL ITEM after containment |
 | `IPD-REVIEW-LINT` | Reviewed-phase structural linter and shared dependency evaluator | Linter passes, including dependency statement, metadata, section order, E/V bijection, validation methods, open questions, and status/location | `[IPD-REVIEW-LINT] Reviewed IPD <id6> fails <finding-code>: <detail>. Fix it, run aw ipd lint <id6> --phase reviewed, then: aw <host> run resume <run-id>` | RETRY, then FAIL ITEM |
 | `IPD-REVIEW-ORCHESTRATOR-READY` | For an orchestrator plan, the Section 2.5d check after the review turn | The orchestrator is ready for review; a review that leaves it unready did not reach `reviewed` | `[IPD-REVIEW-ORCHESTRATOR-READY] Orchestrator <id6> is not ready for review: <findings>. Add or finish the named children, then: aw <host> run resume <run-id>` | RETRY, then FAIL ITEM |
 
 The quality of a review is not deterministically provable. The checker proves that a real review action occurred, the plan remains structurally sound, and no protected invariant was bypassed. The skeptical verifier may raise semantic findings, but those findings require a correction or human disposition rather than being silently treated as machine truth.
+
+Shipped enforcers (7/7 `BOUND` in `agent_workflows/run_evidence.py::IPD_REVIEW_FINDING_CODES`; `IPD-REVIEW-HISTORY` reflects spec `45xew-rij49` metadata logs under `.aw/records/meta/<id6>.jsonl`): `agent_workflows/ipd_lint.py::lint_file` (native `IPD-*` diagnostics), `agent_workflows/check_engine.py::evaluate_ipd_dependencies`, `agent_workflows/check_engine.py::check_types`, `agent_workflows/check_engine.py::check_refs`, `agent_workflows/lifecycle_policy.py::evaluate_transition`, `agent_workflows/ipd_lifecycle.py::validate_transition`, `agent_workflows/review_sequence.py::check_S7`, `agent_workflows/review_sequence.py::structural_diff`, `agent_workflows/review_sequence.py::count_verdict_bearing_entries`, `agent_workflows/reviews.py::record_review`, `agent_workflows/plan_readiness.py::is_plan_review_approved`, `agent_workflows/runner_shared.py::check_review_lane_artifacts`, `agent_workflows/runner_shared.py::_filter_lifecycle_record_paths`, and `agent_workflows/orchestrator_readiness.py::review_readiness`.
 
 ### 4.5 IPD approval verification
 
@@ -1030,6 +1041,8 @@ The quality of a review is not deterministically provable. The checker proves th
 | `IPD-AUTO-APPROVAL` | Original flags, reviewed digest, automated approval receipt, resulting status | Original run used `--full-auto`; setter wrote `auto-approved`; receipt actor is runtime and does not claim human approval | `[IPD-AUTO-APPROVAL] <id6> has invalid automated approval evidence. Contain the item, return it to reviewed with aw ipd set reviewed <id6> --message "invalid automated approval", then run: aw <host> run <id6>` | FAIL ITEM after containment |
 
 An unattended runner must never write `approved`. `auto-approved` is the truthful ready-to-execute state for the explicit `--full-auto` policy.
+
+Shipped enforcers (2/2 `BOUND` in `agent_workflows/run_evidence.py::IPD_APPROVAL_FINDING_CODES`): `agent_workflows/lifecycle_policy.py::evaluate_transition`, `agent_workflows/plan_readiness.py::approval_refusals`, `agent_workflows/plan_readiness.py::review_staleness_index`, and `agent_workflows/plan_readiness.py::is_plan_review_approved`. Approval authority follows implemented specifications `51guk-gox88` (`--by-human` is an attested speed bump; cryptographic signatures and TTY proof were explicitly rejected) and `96neb-muh63` (contract-closed lifecycle automation transitions).
 
 ### 4.6 One-off IPD execution verification
 
@@ -1049,6 +1062,8 @@ An unattended runner must never write `approved`. `auto-approved` is the truthfu
 
 The checker finds run-owned commits by required immutable trailers such as `AW-Run: <run-id>` and `AW-Item: <id6>`, then proves their tree diffs. It does not assume every commit between baseline and ending HEAD belongs to this run. This permits unrelated concurrent commits while refusing any overlap with the item's lease or scope.
 
+Shipped enforcers (9/11 `BOUND`, 2/11 `UNBOUND-BY-DEPENDENCY` in `agent_workflows/run_evidence.py::IPD_EXEC_FINDING_CODES`): `IPD-EXEC-READY`, `IPD-EXEC-BEGIN-RECEIPT`, `IPD-EXEC-EV-BIJECTION`, `IPD-EXEC-SCOPE`, `IPD-EXEC-PRE-TRANSITION`, `IPD-EXEC-TERMINAL-TRANSACTION`, `IPD-EXEC-POST-TRANSITION`, `IPD-EXEC-REFERENCES`, and `IPD-EXEC-WORKTREE-CLEAN` are `BOUND` to `agent_workflows/ipd_lifecycle.py::begin`, `agent_workflows/ipd_lifecycle.py::finalize_precheck`, `agent_workflows/ipd_lifecycle.py::finalize`, `agent_workflows/ipd_lifecycle.py::finalize_journal_path`, `agent_workflows/ipd_lifecycle.py::_reconcile_scope`, `agent_workflows/ipd_schema.py::bijection_errors`, `agent_workflows/ipd_lint.py::lint_file` (native `IPD-S*` diagnostics), `agent_workflows/runner_shared.py::dependency_status_detailed`, `agent_workflows/check_engine.py::check_refs`, `agent_workflows/check_engine.py::check_release_gate_consistency`, and `agent_workflows/check_engine.py::check_ipd_dependencies`. `IPD-EXEC-E-COMPLETE` and `IPD-EXEC-V-EVIDENCE` remain `UNBOUND-BY-DEPENDENCY` waiting on structured execution-record action receipts, artifact bindings, and concrete evidence IDs owned by graduated backlog `20pic-dex34` (Set `execrecord`, specification `34yef-mak44`).
+
 ### 4.7 Reusable IPD execution verification
 
 Reusable execution runs all common checks plus the E/V, scope, command-freshness, commit, and reference checks above, with these replacements:
@@ -1058,6 +1073,8 @@ Reusable execution runs all common checks plus the E/V, scope, command-freshness
 | `IPD-REUSE-SOURCE-STABLE` | Reusable IPD path, status, dependency statement, and pre/post digest | Source remains in `reusable/`, status remains `reusable`, dependencies were satisfied at instance start, and its bytes are unchanged by the instance | `[IPD-REUSE-SOURCE-STABLE] Reusable IPD <id6> was mutated or moved. Quarantine the instance, restore the standing source, then run: aw <host> run <id6>` | FAIL ITEM after containment |
 | `IPD-REUSE-INSTANCE` | Frozen instance record keyed by run ID, E/V results, evidence and commits | A separate instance record contains the frozen plan digest, every passing V result, evidence bindings, scope delta, and commit set | `[IPD-REUSE-INSTANCE] Reusable IPD <id6> lacks a complete verified instance record. Re-run missing checks, then: aw <host> run resume <run-id>` | RETRY, then FAIL ITEM |
 | `IPD-REUSE-NO-TERMINAL-MOVE` | Git diff and lifecycle events | No move to `executed/` and no `executed` status transition occurred | `[IPD-REUSE-NO-TERMINAL-MOVE] Reusable IPD <id6> was incorrectly terminalized. Quarantine the item, restore the standing record, then run: aw <host> run <id6>` | FAIL ITEM after containment |
+
+Binding status (3/3 `UNBOUND-BY-DEPENDENCY` in `agent_workflows/run_evidence.py::IPD_REUSE_FINDING_CODES`): zero reusable plans exist under `.aw/records/plans/reusable/` today, and reusable-IPD instance execution records and source-stability verification are unbuilt. All three codes are owned by post-2.0.0 open backlog item `75kef-gas64`.
 
 ### 4.8 Spec verification
 
@@ -1092,6 +1109,11 @@ Reusable execution runs all common checks plus the E/V, scope, command-freshness
 | `SPEC-IMPLEMENTED-EVIDENCE` | Proposed evidence citation, target path/ID/commit, executed IPD validation evidence | Every citation resolves to current in-tree evidence and proves all mandatory spec requirements through executed IPDs | `[SPEC-IMPLEMENTED-EVIDENCE] Spec <id6> cannot be marked implemented; evidence <citation> is missing or incomplete. Repair evidence, then: aw <host> run resume <run-id>` | RETRY, then FAIL ITEM |
 | `SPEC-IMPLEMENTED-TRANSITION` | Status setter receipt and history | Legal `implementing -> implemented` transition was tool-authored after all evidence checks; history contains resolvable citations | `[SPEC-IMPLEMENTED-TRANSITION] Spec <id6> has an unauthorized or unsupported implemented status. Contain the item, restore implementing with aw spec set implementing <id6> --message "implementation evidence incomplete", then: aw <host> run <id6>` | FAIL ITEM after containment |
 
+Shipped enforcers (14/14 `BOUND` in `agent_workflows/run_evidence.py::SPEC_FINDING_CODES`):
+- Review and approval: `agent_workflows/specs.py::check_spec_completeness` (native `spec.incomplete-*` diagnostics, shipped by `49qed-zoz47`), `agent_workflows/specs.py::validate_spec`, `agent_workflows/specs.py::validate_spec_state`, `agent_workflows/specs.py::run_check`, `agent_workflows/specs.py::run_set`, `agent_workflows/check_engine.py::check_spec_review_attestation`, and `agent_workflows/lifecycle_policy.py::evaluate_transition`.
+- IPD authoring from an approved spec: `agent_workflows/production_checks.py::spec_plan_count`, `agent_workflows/production_checks.py::spec_plan_conformance`, `agent_workflows/production_checks.py::spec_plan_set`, `agent_workflows/production_checks.py::spec_plan_trace`, `agent_workflows/production_checks.py::spec_plan_gate_carry`, and `agent_workflows/production_checks.py::spec_implementing_transition` (wired after `agent_workflows/runner_shared.py::commit_spec_transition_output`).
+- Implementing and implemented specs: `agent_workflows/autoclose.py::evaluate_spec_autoclose` and `agent_workflows/autoclose.py::close_spec_autoclose` serve as the zero-agent enforcer for `implementing -> implemented`, wrapped by `agent_workflows/production_checks.py::spec_linked_plans`, `agent_workflows/production_checks.py::spec_child_outcomes`, `agent_workflows/production_checks.py::spec_implemented_evidence`, and `agent_workflows/production_checks.py::spec_implemented_transition`. By design, `agent_workflows/run_selection_policy.py::runner_action` continues to return `"undetermined"` for `runner_action("spec", "implementing", uncited_trace_ids=False)` so no agent turn is dispatched to mark a spec `implemented`.
+
 ### 4.9 Backlog graduation verification
 
 | Check | What is inspected | Pass criterion | Exact failure message and recovery command | Action |
@@ -1104,6 +1126,8 @@ Reusable execution runs all common checks plus the E/V, scope, command-freshness
 | `BACKLOG-CROSS-TREE` | Full cross-tree checker | No dangling gate, mismatched gate, orphaned live blocker, or dangling source link exists | `[BACKLOG-CROSS-TREE] Backlog handoff violates <finding-code>: <detail>. Quarantine the item, repair it, run aw check all, then: aw <host> run <id6>` | FAIL ITEM after containment |
 
 For `blocked`, `parked`, `graduated`, and `done` items, the checker validates the current record and proves that the run started no host session and made no action-owned repository change. A malformed blocked gate is a preflight failure, not a skip.
+
+Shipped enforcers (6/6 `BOUND` in `agent_workflows/run_evidence.py::BACKLOG_FINDING_CODES`): `agent_workflows/production_checks.py::backlog_graduate_count`, `agent_workflows/production_checks.py::backlog_graduate_ipd`, `agent_workflows/production_checks.py::backlog_graduate_set`, `agent_workflows/production_checks.py::backlog_gate_handoff`, `agent_workflows/production_checks.py::backlog_graduate_legitimacy`, and `agent_workflows/production_checks.py::backlog_cross_tree`.
 
 ### 4.10 Prompt verification
 
@@ -1119,6 +1143,8 @@ For `blocked`, `parked`, `graduated`, and `done` items, the checker validates th
 
 Host exit 0 proves only that the host process returned normally. It does not prove that a free-form request succeeded. A valid contract can prove observable artifacts and checks, but not every semantic requirement implied by prose.
 
+Binding status (1/7 `BOUND`, 6/7 `UNBOUND-BY-DEPENDENCY` in `agent_workflows/run_evidence.py::PROMPT_FINDING_CODES`): `PROMPT-UNVERIFIABLE` is `BOUND` to `agent_workflows/run_evidence.py::aggregate_run_exit` and `agent_workflows/runner_shared.py::run_exit_code` (wired to `--unverifiable-ok` and `--allow-unverifiable` by executed plan `59reh-rip26`). The six Run-contract codes (`PROMPT-CONTRACT-PARSE`, `PROMPT-SOURCE-FROZEN`, `PROMPT-CHANGE-POLICY`, `PROMPT-EXPECTED-PATHS`, `PROMPT-CHECK-RECIPES`, and `PROMPT-COMMIT-POLICY`) remain `UNBOUND-BY-DEPENDENCY` owned by blocked sibling backlog item `24qim-bev60` (deferred past release `2.0.0`, `Gate-Ref: 60zop-sep21`).
+
 ### 4.11 Research, release, and walkthrough skip verification
 
 | Check | What is inspected | Pass criterion | Exact failure message and recovery command | Action |
@@ -1126,6 +1152,8 @@ Host exit 0 proves only that the host process returned normally. It does not pro
 | `NONRUN-TYPE-VALID` | Type-specific parser, status/outcome when present, naming and location | Record is structurally valid for its non-runnable type | `[NONRUN-TYPE-VALID] <path> is not a valid <type>: <detail>. Repair it and run: aw check <type> <selector>` | FAIL ITEM |
 | `NONRUN-NO-ATTEMPT` | Run ledger, process events, action-owned delta | No executor or verifier session started and no repository mutation was attributed to the item | `[NONRUN-NO-ATTEMPT] Non-runnable <type> <path> unexpectedly started work or changed <paths>. Quarantine the item and inspect: aw runs evidence <run-id>` | FAIL ITEM after containment |
 | `NONRUN-SKIP-REASON` | Per-item outcome | Outcome is `skipped` with stable reason `type_not_runnable` and the type-specific guidance | `[NONRUN-SKIP-REASON] <path> lacks a valid non-runnable disposition. Rebuild the report with: aw runs verify-ledger <run-id>` | FAIL ITEM |
+
+Shipped enforcers (3/3 `BOUND` in `agent_workflows/run_evidence.py::NONRUN_FINDING_CODES`): `agent_workflows/check_engine.py::check_type`, `agent_workflows/run_selection_policy.py::action_for_status`, `agent_workflows/runner_shared.py::refuse_unrunnable_selected_types`, and `agent_workflows/runner_shared.py::refuse_type_scoping_outside_the_review_sweep`.
 
 ### 4.12 Terminal and gated-item skip verification
 
@@ -1138,6 +1166,8 @@ An IPD/spec/backlog item skipped because of a terminal, standing, parked, deferr
 5. A stable, status-specific skip reason.
 
 A skip is successful only as a dispatch decision. It is never reported as newly executed or verified work.
+
+Shipped enforcers for terminal and gated-item skips: `agent_workflows/check_engine.py::check_type` (structural checks, status/location consistency, and retirement/gate/evidence validation), `agent_workflows/run_selection_policy.py::action_for_status` (stable status-specific skip actions), and `agent_workflows/runner_shared.py::refuse_unrunnable_selected_types` (ensuring no executor or verifier session starts for non-runnable items).
 
 ## 5. Cross-cutting design
 
@@ -1692,16 +1722,16 @@ No timeout or default answer may synthesize consent.
 
 ### 6.2 Implementation choices still requiring repository-level definition
 
-These do not change the behavioral specification:
+These do not change the behavioral specification. As of 2026-12-29 (plan `77zav-vaf49`, Set `findcodes`), all eight items below have explicit repository-level resolutions or live durable owners (zero unowned open items remain):
 
-- the durable storage location for run ledgers (decided 2026-10-16 by plan 52buf-teg82, backlog 58viz-tuv85: `<runs root>/<run-id>/ledger.jsonl`, where the runs root is `runner_shared.state_root`, which follows the configured records backend and is gitignored, so a ledger is box-local and not committed) and large captured outputs (still requiring repository-level definition);
-- the authenticated approval-receipt mechanism for named human approvers;
-- the repository-controlled check-recipe registry format;
-- the exact set of host sandbox capabilities used to deny push/network access;
-- the evidence TTL and probe recipes for each host capability descriptor entry;
-- the repository's dependency-schema cutover commit and the exact CI severity policy for grandfather advisories;
-- the bounded placeholder vocabulary and completeness rules for specs and prompt contracts;
-- whether generated IPD trace links use requirement IDs already present in specs or require adding stable requirement IDs.
+- **Resolved / owned**: durable storage location for run ledgers and large captured outputs. Run ledgers (`52buf-teg82`, backlog `58viz-tuv85`) live at `<runs root>/<run-id>/ledger.jsonl` under `agent_workflows/runner_shared.py::state_root` (following the configured records backend and gitignored, so ledgers remain box-local and uncommitted). Inline captured command output is bounded per stream by `max_output_bytes` in `agent_workflows/run_evidence.py::capture_command` (with text carried out-of-band on `agent_workflows/run_evidence.py::CapturedToolEvent` so unbounded output never enters the ledger); structured turn and item execution-record payloads are owned by graduated backlog item `20pic-dex34` (Set `execrecord`, approved specification `34yef-mak44`).
+- **Resolved**: authenticated approval-receipt mechanism for named human approvers. Decided by implemented specifications `51guk-gox88` (`--by-human` is an honest, explicit attested speed bump; cryptographic signatures and TTY proof were explicitly rejected) and `96neb-muh63` (contract-closed approval transitions enforced by `agent_workflows/lifecycle_policy.py::evaluate_transition`).
+- **Owned**: repository-controlled check-recipe registry format. Moved to blocked sibling backlog item `24qim-bev60` (`Gate-Ref: 60zop-sep21`, deferred past release `2.0.0`) together with tracked `.prompt.md` dispatch and the `## Run contract` parser.
+- **Resolved**: exact set of host sandbox capabilities used to deny push/network access. Decided by the 2026-10-11 maintainer ruling recorded in Section 5.2: `supports_deny_tcp_port` (`96wur-yiy40`) and `supports_egress_filtering` (`69cug-tox26`) ship as probed network capabilities, while host-level push confinement (`23geg-reg69`) was closed as decided-against (push protection stays a policy control outside the runner).
+- **Resolved**: evidence Time To Live (TTL) and probe recipes for each host capability descriptor entry. Defined in `agent_workflows/host_capability_registry.py` (executed plan `76nub-zeg59`): `DEFAULT_EVIDENCE_TTL_DAYS = 90`, isolated positive probe harness, and 9 negative probe classes (`ALL_NEGATIVE_PROBE_CLASSES`); `agent_workflows/host_sandbox_profile.py::probe_runner_safety_capabilities` acts as a process-lifetime runtime memo.
+- **Resolved**: repository dependency-schema cutover and Continuous Integration (CI) grandfather severity policy. Configured in `.aw/config/project.json` under `cutovers.dependency_schema` (`"2026-09-01"`, read by `agent_workflows/config.py::dependency_cutover_date`) and enforced in `.github/workflows/tests.yml` (`aw check plans`, fail-closed `error` post-cutover and `info` advisory exit 0 pre-cutover).
+- **Resolved / owned**: bounded placeholder vocabulary and completeness rules for specs and prompt contracts. The specification half is resolved by `agent_workflows/specs.py::check_spec_completeness` (shipped by executed plan `49qed-zoz47`, rejecting `TODO`, `TBD`, `FIXME`, `XXX`, and `<placeholder>` outside code blocks/inline code and `TODO.md` references); the prompt-contract half is owned by blocked sibling backlog item `24qim-bev60` (post-2.0.0).
+- **Resolved**: specification requirement IDs for `SPEC-PLAN-TRACE`. Resolved by implemented specification `72wad-nit19` and `agent_workflows/production_checks.py::spec_requires_requirement_ids` (cutover `20261001`, requiring stable requirement and acceptance IDs in post-cutover specs).
 
 The internal filenames of the host runner engine and deterministic checker are deliberately unspecified.
 

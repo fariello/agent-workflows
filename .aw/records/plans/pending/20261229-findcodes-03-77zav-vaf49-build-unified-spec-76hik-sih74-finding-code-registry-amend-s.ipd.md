@@ -22,27 +22,27 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: File reusable-IPD carrier and build unified finding-code registry
 
-- [ ] E-01 File a post-2.0.0 backlog carrier for `IPD-REUSE-*` via `aw backlog new`
+- [x] E-01 File a post-2.0.0 backlog carrier for `IPD-REUSE-*` via `aw backlog new`
   - Depends on: none
   - Expected outcome: Running `aw backlog new --set rk25gap --priority low --work-kind feature --blocks-release - --summary "Build reusable IPD instance execution record and source-stability verification (76hik-sih74 4.7)" --body "..." --apply` creates one live open backlog item under `.aw/records/backlog/open/` (and its companion `.aw/records/meta/<id>.jsonl`) owning `IPD-REUSE-SOURCE-STABLE`, `IPD-REUSE-INSTANCE`, and `IPD-REUSE-NO-TERMINAL-MOVE`. Record the minted `<reuse-carrier-id>` for use in `E-02` and `E-03`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Expand `IPD_EXEC_FINDING_CODES` to 11 rows and add `SPEC_76HIK_FINDING_CODES` plus `validate_all_finding_tables` in `agent_workflows/run_evidence.py`
+- [x] E-02 Expand `IPD_EXEC_FINDING_CODES` to 11 rows and add `SPEC_76HIK_FINDING_CODES` plus `validate_all_finding_tables` in `agent_workflows/run_evidence.py`
   - Depends on: E-01
   - Expected outcome: `agent_workflows/run_evidence.py` expands `IPD_EXEC_FINDING_CODES` from 3 to all 11 Section 4.6 rows (9 `BOUND` to shipped reachable predicates in `ipd_lifecycle`, `ipd_lint`, `ipd_schema`, `runner_shared`, and `check_engine`; `IPD-EXEC-E-COMPLETE` and `IPD-EXEC-V-EVIDENCE` kept honestly `UNBOUND_BY_DEPENDENCY` citing graduated backlog `20pic-dex34` / specification `34yef-mak44` so the gibberish-evidence pin remains intact), updates `ipd_exec_finding_codes` docstring, and updates `validate_ipd_exec_finding_table` to 11 rows. It adds family tables for Sections 4.3 (`IPD_DEP_FINDING_CODES`, 5/5 `BOUND`, prefix `IPD-DEP-`), 4.4 (`IPD_REVIEW_FINDING_CODES`, 7/7 `BOUND`, prefix `IPD-REVIEW-`, with `IPD-REVIEW-HISTORY` `inspects` matching the Section 4.4 update in `E-03`: `.aw/records/meta/<id6>.jsonl review events, status-set receipt, run ID, actor, timestamp, summary`), 4.5 (`IPD_APPROVAL_FINDING_CODES`, 2/2 `BOUND`, prefixes `("IPD-HUMAN-", "IPD-AUTO-")`), 4.7 (`IPD_REUSE_FINDING_CODES`, 3/3 `UNBOUND_BY_DEPENDENCY` citing `<reuse-carrier-id>`, prefix `IPD-REUSE-`), 4.8 (`SPEC_FINDING_CODES`, 14/14 `BOUND`, prefix `SPEC-`), 4.9 (`BACKLOG_FINDING_CODES`, 6/6 `BOUND`, prefix `BACKLOG-`), 4.10 (`PROMPT_FINDING_CODES`, 1 `BOUND` `PROMPT-UNVERIFIABLE` and 6 `UNBOUND_BY_DEPENDENCY` citing blocked sibling `24qim-bev60`, prefix `PROMPT-`), and 4.11 (`NONRUN_FINDING_CODES`, 3/3 `BOUND`, prefix `NONRUN-`), plus the unified `SPEC_76HIK_FINDING_CODES` tuple (69 codes total), `SPEC_76HIK_FINDING_CODES_BY_CODE` mapping, `predicate_verdicts_for` lookup fallback into `SPEC_76HIK_FINDING_CODES_BY_CODE`, and `validate_all_finding_tables()` verifying uniqueness, per-family prefix rules, binding honesty, reachability of every `BOUND` predicate via `prove_predicate_reachability`, zero `UNBOUND_UNBUILT` entries, abort derivation, and message/recovery checks (supporting `BACKLOG-GRADUATE-COUNT`'s multi-branch cell containing `[BACKLOG-GRADUATE-COUNT]` and `PROMPT-UNVERIFIABLE`'s `"with aw <host> run <selector>"` recovery phrase without weakening `validate_finding_table()` or `validate_ipd_exec_finding_table()`).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Amend specification 76hik-sih74 Sections 4 and 6.2 and run whole-Set verification
 
-- [ ] E-03 Amend specification `76hik-sih74` preamble, Sections 4.3 through 4.12, and Section 6.2
+- [x] E-03 Amend specification `76hik-sih74` preamble, Sections 4.3 through 4.12, and Section 6.2
   - Depends on: E-01, E-02
   - Expected outcome: `.aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md` updates: (a) the stale Section 4 preamble measurement paragraph to reflect the measured 69 surviving codes across Sections 4.2-4.11 (58 `BOUND` and reachable, 11 `UNBOUND-BY-DEPENDENCY` with live owners, 1 retired `RUN-COMMIT-GATEWAY` per 2026-12-29 maintainer ruling in `29huc-saj30` `OQ-01` alongside `RUN-NO-PUSH`, 0 `UNBOUND-UNBUILT`); (b) Sections 4.3-4.12 notes placed AFTER each section's Markdown table (never between a `### 4.x` heading and its table, preserving `_parse_spec_4_6_rows` in `tests/test_ipd_exec_finding_codes.py`) citing each family's shipped enforcer symbols and native diagnostic codes, updating Section 4.4 `IPD-REVIEW-HISTORY` `What is inspected` from `` `Workflow history`, status-set receipt, run ID, actor, timestamp, summary `` to `.aw/records/meta/<id6>.jsonl review events, status-set receipt, run ID, actor, timestamp, summary` (spec `45xew-rij49`, matching `IPD_REVIEW_FINDING_CODES` in `E-02`), aligning Section 4.5 with specs `51guk-gox88` and `96neb-muh63`, documenting `autoclose.evaluate_spec_autoclose` as the zero-agent enforcer for Section 4.8 `implementing -> implemented` while keeping `runner_action("spec", "implementing", uncited_trace_ids=False) == "undetermined"`, citing `<reuse-carrier-id>` in Section 4.7, citing `24qim-bev60` in Section 4.10, and citing `runner_shared.refuse_unrunnable_selected_types` in Section 4.11; and (c) all eight bullets of Section 6.2 with explicit resolved decisions or durable owner IDs (`52buf-teg82`/`58viz-tuv85`/`20pic-dex34`, `51guk-gox88`/`96neb-muh63`, `24qim-bev60`, 2026-10-11 `23geg-reg69` ruling in 5.2, `host_capability_registry.py`/`76nub-zeg59`, `.aw/config/project.json` `dependency_schema` + `.github/workflows/tests.yml`, `specs.check_spec_completeness` + `24qim-bev60`, and `72wad-nit19`).
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Update `tests/test_ipd_exec_finding_codes.py`, add `tests/test_all_finding_codes_registry.py`, and run whole-Set verification
+- [x] E-04 Update `tests/test_ipd_exec_finding_codes.py`, add `tests/test_all_finding_codes_registry.py`, and run whole-Set verification
   - Depends on: E-02, E-03
   - Expected outcome: `tests/test_ipd_exec_finding_codes.py` updates `test_spec_pinning_e04` and `test_accessors_and_validator_e03` for all 11 Section 4.6 rows (including 11-element replacement tuples in the negative validator tests so `RC-BINDING` is isolated from `RC-COUNT`) while preserving the `test_binding_honesty_e05` gibberish-evidence pin for `IPD-EXEC-E-COMPLETE` and `IPD-EXEC-V-EVIDENCE`. New `tests/test_all_finding_codes_registry.py` parses every finding-code table in specification `76hik-sih74` Sections 4.2 through 4.11, asserts exact code-set and cell transcription equality against `SPEC_76HIK_FINDING_CODES`, asserts `validate_all_finding_tables().ok` is `True`, asserts `predicate_verdicts_for` resolves codes from all 10 families, asserts zero `UNBOUND_UNBUILT` codes, asserts every `UNBOUND_BY_DEPENDENCY` row names a live non-terminal backlog or spec ID on disk, and asserts every Section 6.2 bullet records a resolution or owner. Whole-Set verification (`python3 -m pytest`, `python3 -m mypy agent_workflows`, `aw check --agent`, `aw check citations`, `aw attention --check`, `aw sanitize --agent`) passes on combined `HEAD`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -142,25 +142,25 @@ No open questions. Every `BOUND` predicate is verified reachable, `RUN-COMMIT-GA
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted `aw show <reuse-carrier-id>` output confirming the newly created post-2.0.0 backlog item is `open`, ungated (`blocks_release: null`), and tracked under `.aw/records/backlog/open/`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Minted carrier `75kef-gas64` via `python3 -m agent_workflows backlog new --set rk25gap --priority low --work-kind feature --blocks-release - ... --apply`. `aw show 75kef-gas64 --history` exited 0: `== backlog/open/20261229-rk25gap-01-75kef-gas64-build-reusable-ipd-instance-execution-record-and-s.backlog.md (75kef-gas64, status open)` with seq 1 `create` fields `id=75kef-gas64, priority=low, set=rk25gap, status=open, type=backlog, work_kind=feature` (no `blocks_release`, ungated `blocks_release: null`). `aw show 75kef-gas64` exited 0 showing `id: 75kef-gas64`, `status: open`, and companion log `.aw/records/meta/75kef-gas64.jsonl`.
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted output of `python3 -c "from agent_workflows import run_evidence; res = run_evidence.validate_all_finding_tables(); print(res.ok, len(run_evidence.SPEC_76HIK_FINDING_CODES), res.findings)"` confirming `True 69 ()`, 58 `BOUND` and reachable, 11 `UNBOUND_BY_DEPENDENCY`, and 0 `UNBOUND_UNBUILT`, plus `run_evidence.validate_ipd_exec_finding_table().ok == True`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Command exited 0 with output: `True 69 ()` and `BOUND=58 UNBOUND_BY_DEPENDENCY=11 UNBOUND_UNBUILT=0 ipd_exec_ok=True`; `validate_finding_table()` also returned `True ()`.
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted output of `python3 -m pytest -o addopts="" tests/test_all_finding_codes_registry.py tests/test_ipd_exec_finding_codes.py` and `aw check citations` confirming byte-for-byte alignment between specification `76hik-sih74` Sections 4.2-4.11 and `SPEC_76HIK_FINDING_CODES`, zero unowned Section 6.2 bullets, and valid citations.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest -o addopts="" tests/test_all_finding_codes_registry.py tests/test_ipd_exec_finding_codes.py` exited 0 (`11 passed in 9.17s`, `0 unlisted slow tests`). `aw check citations` exited 0 (`4 unresolved citation(s) across 9 file(s) (888 checked; advisory only)` — all 4 on unrelated pre-existing pending plan `41jud-vog96`, zero on our edits); targeted `aw check citations` on `76hik-sih74` and `75kef-gas64` exited 0 (`5 unresolved citation(s) across 2 file(s) (287 checked; advisory only)` — only the 5 pre-existing fictional worked-example IDs `draft2`/`revw03`/`ready4` in Section 7, zero on any amended or new citation).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Pasted output of `python3 -m pytest -o addopts="" tests/test_ipd_exec_finding_codes.py tests/test_all_finding_codes_registry.py tests/test_run_finding_spec_transcription.py tests/test_run_finding_abort_partition.py tests/test_run_finding_reachability.py tests/test_run_evidence_completion.py tests/test_host_capability_extension.py tests/test_run_commit_contents.py tests/test_spec_finding_codes.py`, bare `python3 -m pytest`, `python3 -m mypy agent_workflows`, `aw check --agent`, `aw check citations`, `aw attention --check`, and `aw sanitize --agent`, all exiting 0 with 0 failures.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: (1) Targeted pytest exited 0: `182 passed in 15.34s` (`0 unlisted slow tests`). (2) Bare `python3 -m pytest` exited 0: `3956 passed, 1 skipped, 7 warnings in 26.80s` (within the 30.00s core tier budget; `0 unlisted slow tests`). (3) `python3 -m mypy agent_workflows` exited 0: `Success: no issues found in 268 source files`. (4) `aw check --agent` exited 0: `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":49,"findings_by_severity":{"error":0,"warning":0,"info":49},...}`. (5) `aw check citations` exited 0 (`888 checked; advisory only`, zero new findings). (6) `aw attention --check` exited 0: `aw attention --check: the view is valid. 4221 items checked, 0 violations.` (7) `aw sanitize --agent` exited 0: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12922,"findings":0,"evidence":["leak-scan"],"next":null}`.
+  - Result: pass
 
 ## Approval and execution gate
 

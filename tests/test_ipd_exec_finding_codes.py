@@ -77,7 +77,7 @@ class IpdExecFindingCodesTests(unittest.TestCase):
     """E-04..E-06 / V-04..V-06: Verification of IPD-EXEC finding codes table, accessors, and invariants."""
 
     def test_spec_pinning_e04(self) -> None:
-        """E-04 / V-04: Parse Section 4.6 and assert cell-to-field equality for the 3 shipped rows."""
+        """E-04 / V-04: Parse Section 4.6 and assert cell-to-field equality for all 11 shipped rows."""
         spec_rows = _parse_spec_4_6_rows()
 
         # Section 4.6 defines 11 rows in total; re-derive at run time (F-05)
@@ -87,23 +87,20 @@ class IpdExecFindingCodesTests(unittest.TestCase):
             f"Expected Section 4.6 to have 11 rows, got {len(spec_rows)}",
         )
 
-        # Shipped table carries exactly 3 pre-transition rows
-        self.assertEqual(len(run_evidence.IPD_EXEC_FINDING_CODES), 3)
+        # Shipped table carries all 11 Section 4.6 rows in spec order
+        self.assertEqual(len(run_evidence.IPD_EXEC_FINDING_CODES), 11)
         shipped_by_code = run_evidence.IPD_EXEC_FINDING_CODES_BY_CODE
-
-        target_codes = (
-            "IPD-EXEC-E-COMPLETE",
-            "IPD-EXEC-V-EVIDENCE",
-            "IPD-EXEC-PRE-TRANSITION",
+        self.assertEqual(
+            tuple(spec_rows.keys()),
+            run_evidence.ipd_exec_finding_codes(),
+            "IPD_EXEC_FINDING_CODES must match Section 4.6 codes in spec order",
         )
-        for code in target_codes:
+
+        for code, spec_row in spec_rows.items():
             self.assertIn(
                 code, shipped_by_code, f"Missing code in shipped table: {code}"
             )
-            self.assertIn(code, spec_rows, f"Missing code in spec Section 4.6: {code}")
-
             row = shipped_by_code[code]
-            spec_row = spec_rows[code]
 
             for field in ("inspects", "pass_criterion", "message", "action"):
                 shipped_val = getattr(row, field)
@@ -265,9 +262,17 @@ class IpdExecFindingCodesTests(unittest.TestCase):
         self.assertEqual(
             codes,
             (
+                "IPD-EXEC-READY",
+                "IPD-EXEC-BEGIN-RECEIPT",
+                "IPD-EXEC-EV-BIJECTION",
                 "IPD-EXEC-E-COMPLETE",
                 "IPD-EXEC-V-EVIDENCE",
+                "IPD-EXEC-SCOPE",
                 "IPD-EXEC-PRE-TRANSITION",
+                "IPD-EXEC-TERMINAL-TRANSACTION",
+                "IPD-EXEC-POST-TRANSITION",
+                "IPD-EXEC-REFERENCES",
+                "IPD-EXEC-WORKTREE-CLEAN",
             ),
         )
 
@@ -284,7 +289,7 @@ class IpdExecFindingCodesTests(unittest.TestCase):
         self.assertTrue(val_result.ok)
         self.assertEqual(val_result.findings, ())
 
-        # Negative validator tests
+        # Negative validator tests (11-element tuples isolate RC-BINDING from RC-COUNT)
         orig = run_evidence.IPD_EXEC_FINDING_CODES
         try:
             # BOUND row with empty predicates
@@ -300,10 +305,14 @@ class IpdExecFindingCodesTests(unittest.TestCase):
                 predicates=(),
                 waiting_on="",
             )
-            run_evidence.IPD_EXEC_FINDING_CODES = (orig[0], orig[1], bad_bound)
+            run_evidence.IPD_EXEC_FINDING_CODES = tuple(
+                bad_bound if r.code == "IPD-EXEC-PRE-TRANSITION" else r for r in orig
+            )
             res1 = run_evidence.validate_ipd_exec_finding_table()
             self.assertFalse(res1.ok)
-            self.assertIn("RC-BINDING", [f.code for f in res1.findings])
+            codes1 = [f.code for f in res1.findings]
+            self.assertIn("RC-BINDING", codes1)
+            self.assertNotIn("RC-COUNT", codes1)
 
             # UNBOUND row with empty waiting_on
             bad_unbound = run_evidence.RunFindingCode(
@@ -318,10 +327,14 @@ class IpdExecFindingCodesTests(unittest.TestCase):
                 predicates=(),
                 waiting_on="",
             )
-            run_evidence.IPD_EXEC_FINDING_CODES = (bad_unbound, orig[1], orig[2])
+            run_evidence.IPD_EXEC_FINDING_CODES = tuple(
+                bad_unbound if r.code == "IPD-EXEC-E-COMPLETE" else r for r in orig
+            )
             res2 = run_evidence.validate_ipd_exec_finding_table()
             self.assertFalse(res2.ok)
-            self.assertIn("RC-BINDING", [f.code for f in res2.findings])
+            codes2 = [f.code for f in res2.findings]
+            self.assertIn("RC-BINDING", codes2)
+            self.assertNotIn("RC-COUNT", codes2)
         finally:
             run_evidence.IPD_EXEC_FINDING_CODES = orig
 

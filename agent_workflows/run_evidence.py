@@ -1997,8 +1997,10 @@ def predicate_verdicts_for(row_or_code: Union[RunFindingCode, str]) -> Dict[str,
     if isinstance(row_or_code, str):
         row = RUN_FINDING_CODES_BY_CODE.get(row_or_code)
         if row is None:
-            # Check IPD_EXEC_FINDING_CODES_BY_CODE if available
+            # Check IPD_EXEC_FINDING_CODES_BY_CODE and SPEC_76HIK_FINDING_CODES_BY_CODE if available
             row = globals().get("IPD_EXEC_FINDING_CODES_BY_CODE", {}).get(row_or_code)
+        if row is None:
+            row = globals().get("SPEC_76HIK_FINDING_CODES_BY_CODE", {}).get(row_or_code)
         if row is None:
             raise KeyError(f"Unknown finding code: {row_or_code!r}")
     else:
@@ -2042,14 +2044,25 @@ bound_reachability_partition = bound_run_finding_codes_reachability
 def _validate_finding_row(
     row: RunFindingCode,
     _fail: Callable[[str, str, str, str], None],
-    expected_prefix: str,
+    expected_prefix: Union[str, Tuple[str, ...]],
+    *,
+    allow_embedded_code_prefix: bool = False,
+    allow_uncolon_aw_recovery: bool = False,
 ) -> None:
     where = row.code
-    if not row.code.startswith(expected_prefix):
+    prefixes: Tuple[str, ...] = (
+        (expected_prefix,) if isinstance(expected_prefix, str) else expected_prefix
+    )
+    if not any(row.code.startswith(p) for p in prefixes):
+        prefix_label = (
+            f"{prefixes[0]}*"
+            if len(prefixes) == 1
+            else " or ".join(f"{p}*" for p in prefixes)
+        )
         _fail(
             "RC-NAME",
             where,
-            f"{row.code!r} is not a {expected_prefix}* code",
+            f"{row.code!r} is not a {prefix_label} code",
             "bad code name",
         )
     if row.binding not in BINDING_STATES:
@@ -2136,14 +2149,23 @@ def _validate_finding_row(
             "an aborting code names no spec 4.1 abort class",
             "an abort must cite an enumerated abort class",
         )
-    if not row.message.startswith("[" + row.code + "]"):
+    code_tag = "[" + row.code + "]"
+    has_code_tag = (
+        (code_tag in row.message)
+        if allow_embedded_code_prefix
+        else row.message.startswith(code_tag)
+    )
+    if not has_code_tag:
         _fail(
             "RC-MESSAGE",
             where,
             "message does not begin with its own [CODE] prefix",
             "operator-facing message must carry its code",
         )
-    if ": aw " not in row.message:
+    has_recovery = (": aw " in row.message) or (
+        allow_uncolon_aw_recovery and ("with aw " in row.message)
+    )
+    if not has_recovery:
         _fail(
             "RC-RECOVERY",
             where,
@@ -2191,59 +2213,104 @@ def validate_finding_table() -> EvidenceValidationResult:
 
 
 # ==================================================================================================
-# Spec `76hik-sih74` 4.6 One-off IPD execution verification pre-transition finding codes (`96ruh-tor56`)
+# Spec `76hik-sih74` 4.6 One-off IPD execution verification finding codes (`96ruh-tor56`, `77zav-vaf49`)
 # ==================================================================================================
 #
 # WHAT THIS TABLE IS (AND IS NOT).
-# Spec `76hik-sih74` Section 4.6 specifies eleven `IPD-EXEC-*` finding codes and its preamble concedes
-# that none was bound to a predicate, instructing consumers to "cite the shipped enforcer by
-# symbol ... and treat the code as the name it will take once bound". This table makes exactly
-# three of those codes (`IPD-EXEC-E-COMPLETE`, `IPD-EXEC-V-EVIDENCE`, `IPD-EXEC-PRE-TRANSITION`)
-# an importable, enumerable vocabulary following the `RunFindingCode` convention, with each row
-# recording an honest binding state supported by measured predicate coverage.
+# Spec `76hik-sih74` Section 4.6 specifies eleven `IPD-EXEC-*` finding codes. Originally (`96ruh-tor56`)
+# this table carried only the three pre-transition rows; plan `77zav-vaf49` expanded it to all 11
+# Section 4.6 rows with honest per-clause binding states: 9 `BOUND` to shipped, reachable predicates in
+# `ipd_lifecycle`, `ipd_lint`, `ipd_schema`, `runner_shared`, and `check_engine`, and 2 kept honestly
+# `UNBOUND_BY_DEPENDENCY` (`IPD-EXEC-E-COMPLETE`, `IPD-EXEC-V-EVIDENCE`) citing graduated backlog
+# `20pic-dex34` (Set `execrecord`, approved specification `34yef-mak44`).
 #
 # WHY A SEPARATE TABLE AND NOT APPENDED TO `RUN_FINDING_CODES`.
-# Appending these rows to `RUN_FINDING_CODES` was measured (F-04) to break `validate_finding_table()`
-# at runtime with `RC-COUNT` ("spec 76hik-sih74 4.2 defines 12 codes, table has 13") and `RC-NAME`
-# ("'IPD-EXEC-E-COMPLETE' is not a RUN-* code"). Those tripwires are deliberate and load-bearing.
-# `IPD_EXEC_FINDING_CODES` is therefore a second, IPD-scoped table placed after `validate_finding_table`.
+# Appending these rows to `RUN_FINDING_CODES` breaks `validate_finding_table()` at runtime with
+# `RC-COUNT` and `RC-NAME`. Those tripwires are deliberate and load-bearing. `IPD_EXEC_FINDING_CODES`
+# stays its own Section 4.6 family table, and `SPEC_76HIK_FINDING_CODES` below unifies all 10 tables.
 #
-# PER-CLAUSE COVERAGE MEASUREMENT (THE LOAD-BEARING CORRECTION BEHIND E-02).
-# Exactly ONE row is `BOUND` (`IPD-EXEC-PRE-TRANSITION`), while the other two are
-# `UNBOUND_BY_DEPENDENCY`. Spec `76hik-sih74` 4.6 requires of `IPD-EXEC-E-COMPLETE` that every E item
-# "has an action receipt or artifact binding", and of `IPD-EXEC-V-EVIDENCE` "nonempty concrete
-# observed evidence, and valid evidence bound to the matching E item and candidate state" with
-# inspects naming "evidence IDs, captured commands/artifacts".
-#
-# Measured against `ipd_lint.lint_file(..., checkpoint="pre-transition")`:
-#   - Checkbox presence and state agreement ARE decided (`IPD-S401`, `IPD-S402`, `IPD-S403`, and
-#     pre-transition `IPD-S404` for unperformed/unpassed/empty-evidence rows).
-#   - BUT evidence validity, action receipts, artifact bindings, and concrete evidence ARE DECIDED
-#     BY NOTHING. Driving `ipd_lint.lint_file` over a synthetic plan with every checkbox ticked,
-#     `Execution state: performed`, `Result: pass`, and `Observed evidence` reading
-#     `qqq gibberish, no receipt, no artifact, no command` yields ZERO `IPD-S40x` diagnostics.
-#   - Corroborated statically: `grep -in "action receipt\|artifact binding\|evidence id"` across
-#     `agent_workflows/ipd_lint.py` and `agent_workflows/ipd_schema.py` matches nothing.
-# Writing `BOUND` on those two rows would create a fail-OPEN checker where an unrun check is
-# treated as passing, which the module's definition of `BOUND` explicitly forbids. DO NOT "finish the
-# job" by flipping them to `BOUND` without shipping predicates that actually decide those clauses.
-#
-# THE REMAINING EIGHT `IPD-EXEC-*` CODES REMAIN DELIBERATELY UNBOUND.
-# `IPD-EXEC-EV-BIJECTION` spans bijection and duplicate detection across multiple predicates.
-# `IPD-EXEC-READY`, `IPD-EXEC-BEGIN-RECEIPT`, `IPD-EXEC-SCOPE`, `IPD-EXEC-TERMINAL-TRANSACTION`,
-# `IPD-EXEC-POST-TRANSITION`, `IPD-EXEC-REFERENCES`, and `IPD-EXEC-WORKTREE-CLEAN` each span
-# multiple modules (`ipd_lifecycle`, `check_engine`, git status, and the run ledger), and two
-# demand a commit-trailer read-back that `RUN-COMMIT-CONTENTS` records as unbuilt. None is cheap.
-#
-# NO CONSUMER YET, STATED PLAINLY.
-# As with `RUN_FINDING_CODES` at initial introduction, no runner or linter yet consumes this
-# table or emits these codes. `ipd_lint` continues to emit `IPD-S401`..`IPD-S404`.
-#
-# `runner_shared.finalize_refusal_is_retryable` IS UNCHANGED.
-# This plan does not rewire `runner_shared.finalize_refusal_is_retryable`: it still classifies
-# pre-transition gate refusals by matching prose. Sibling plan `88duk-tut17` (backlog `46fos-kaw50`) owns
-# the classifier evolution and its code-keyed arm.
+# PER-CLAUSE COVERAGE MEASUREMENT (THE LOAD-BEARING ANTI-FAIL-OPEN PIN).
+# Spec `76hik-sih74` 4.6 requires of `IPD-EXEC-E-COMPLETE` that every E item "has an action receipt or
+# artifact binding", and of `IPD-EXEC-V-EVIDENCE` "nonempty concrete observed evidence, and valid
+# evidence bound to the matching E item and candidate state" with inspects naming "evidence IDs,
+# captured commands/artifacts". Driving `ipd_lint.lint_file(..., checkpoint="pre-transition")` over a
+# synthetic plan with gibberish `Observed evidence` and no receipts emits ZERO `IPD-S40x` diagnostics
+# (pinned by `tests/test_ipd_exec_finding_codes.py::IpdExecFindingCodesTests.test_binding_honesty_e05`).
+# Writing `BOUND` on those two rows before structured execution records (`20pic-dex34` / `34yef-mak44`)
+# ship would create a fail-OPEN checker.
 IPD_EXEC_FINDING_CODES: Tuple[RunFindingCode, ...] = (
+    RunFindingCode(
+        code="IPD-EXEC-READY",
+        inspects=(
+            "Frozen status, approval receipt where applicable, resolved dependency statement, "
+            "dependency satisfaction, and pre-execution lint"
+        ),
+        pass_criterion=(
+            "Status was `approved` or `auto-approved`; every dependency was satisfied; "
+            "pre-execution lint passed before product mutation"
+        ),
+        message=(
+            "[IPD-EXEC-READY] <id6> was not execution-ready at baseline: <detail>. Repair the "
+            "item or dependencies, then run: aw <host> run <id6> --with-dependencies"
+        ),
+        action=(
+            "FAIL ITEM before mutation; use dependency-not-met when the statement is valid "
+            "but unsatisfied"
+        ),
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "ipd_lifecycle.begin",
+            "ipd_lint.lint_file",
+            "runner_shared.dependency_status_detailed",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="IPD-EXEC-BEGIN-RECEIPT",
+        inspects=(
+            "Begin receipt containing plan digest, requirements, Scope-Paths, `Item-Dependencies`, "
+            "baseline HEAD/worktree digest, actor, timestamp, retry budget, and host capabilities"
+        ),
+        pass_criterion=(
+            "Receipt predates mutation and exactly matches the frozen plan, graph, policy, "
+            "capability proof, and baseline"
+        ),
+        message=(
+            "[IPD-EXEC-BEGIN-RECEIPT] <id6> has no valid pre-mutation freeze receipt. Contain "
+            "any partial work and start a clean execution with: aw <host> run <id6>"
+        ),
+        action="FAIL ITEM after containment",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "ipd_lifecycle.begin",
+            "ipd_lifecycle.finalize_precheck",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="IPD-EXEC-EV-BIJECTION",
+        inspects="E and V IDs and targets",
+        pass_criterion=(
+            "Every E item has exactly one matching-suffix V item and no orphan or duplicate exists"
+        ),
+        message=(
+            "[IPD-EXEC-EV-BIJECTION] <id6> has invalid E/V mapping: <detail>. Contain the item, "
+            "correct and re-review the IPD, then: aw <host> run <id6>"
+        ),
+        action="FAIL ITEM after containment",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "ipd_schema.bijection_errors",
+            "ipd_lint.lint_file",
+        ),
+        waiting_on="",
+    ),
     RunFindingCode(
         code="IPD-EXEC-E-COMPLETE",
         inspects="Execution checklist",
@@ -2258,7 +2325,8 @@ IPD_EXEC_FINDING_CODES: Tuple[RunFindingCode, ...] = (
         binding=UNBOUND_BY_DEPENDENCY,
         predicates=(),
         waiting_on=(
-            "an action receipt or artifact binding predicate. `ipd_lint.check_checkpoint` "
+            "structured execution-record action receipts and artifact bindings (graduated backlog "
+            "20pic-dex34, Set execrecord, specification 34yef-mak44). `ipd_lint.check_checkpoint` "
             "emits not 'performed' at pre-transition and `ipd_schema.execution_row_error` "
             "enforces checkbox agreement (IPD-S401), but nothing checks whether an E item has "
             "an action receipt or artifact binding"
@@ -2284,12 +2352,39 @@ IPD_EXEC_FINDING_CODES: Tuple[RunFindingCode, ...] = (
         binding=UNBOUND_BY_DEPENDENCY,
         predicates=(),
         waiting_on=(
-            "evidence validity and concreteness predicates. `ipd_lint.check_checkpoint` "
-            "checks non-empty observed evidence and 'pass' result, `ipd_schema.validation_row_error` "
-            "enforces checkbox agreement (IPD-S402), and `ipd_schema.cross_state_error` checks E/V "
-            "state consistency (IPD-S403), but nothing inspects evidence IDs, captured commands/artifacts, "
-            "or validates that evidence is concrete rather than arbitrary text"
+            "structured execution-record evidence IDs and concrete evidence validation (graduated "
+            "backlog 20pic-dex34, Set execrecord, specification 34yef-mak44). "
+            "`ipd_lint.check_checkpoint` checks non-empty observed evidence and 'pass' result, "
+            "`ipd_schema.validation_row_error` enforces checkbox agreement (IPD-S402), and "
+            "`ipd_schema.cross_state_error` checks E/V state consistency (IPD-S403), but nothing "
+            "inspects evidence IDs, captured commands/artifacts, or validates that evidence is "
+            "concrete rather than arbitrary text"
         ),
+    ),
+    RunFindingCode(
+        code="IPD-EXEC-SCOPE",
+        inspects="Frozen Scope-Paths and complete action-owned path delta",
+        pass_criterion=(
+            "Every changed path is in scope. Each declared but untouched scope entry is either "
+            "irrelevant by deterministic rule or has a structured, explicit acknowledgement; no "
+            "free-form waiver suffices"
+        ),
+        message=(
+            "[IPD-EXEC-SCOPE] <id6> has scope mismatch. Outside: <outside>; declared but "
+            "unexplained: <untouched>. Outside changes were quarantined and restored. Correct or "
+            "re-review the plan, then run: aw <host> run <id6>"
+        ),
+        action=(
+            "FAIL ITEM after containment for outside paths; RETRY for unexplained untouched paths"
+        ),
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "ipd_lifecycle._reconcile_scope",
+            "ipd_lifecycle.finalize_precheck",
+        ),
+        waiting_on="",
     ),
     RunFindingCode(
         code="IPD-EXEC-PRE-TRANSITION",
@@ -2309,6 +2404,91 @@ IPD_EXEC_FINDING_CODES: Tuple[RunFindingCode, ...] = (
         ),
         waiting_on="",
     ),
+    RunFindingCode(
+        code="IPD-EXEC-TERMINAL-TRANSACTION",
+        inspects="Journal, old and new path, status, lifecycle commit, file digest",
+        pass_criterion=(
+            "One journaled transaction moved the IPD from `pending/` to `executed/`, changed "
+            "status to `executed`, appended execution history, and committed the exact "
+            "product/lifecycle paths"
+        ),
+        message=(
+            "[IPD-EXEC-TERMINAL-TRANSACTION] <id6> is not in one provable executed terminal "
+            "state: <detail>. Recover the transaction with: aw <host> run resume <run-id>"
+        ),
+        action="FAIL ITEM for a known recoverable/incomplete transaction, or after containment",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "ipd_lifecycle.finalize",
+            "ipd_lifecycle.finalize_journal_path",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="IPD-EXEC-POST-TRANSITION",
+        inspects="Post-transition linter and committed destination",
+        pass_criterion="Linter passes at the committed executed path and the status/directory agree",
+        message=(
+            "[IPD-EXEC-POST-TRANSITION] Executed IPD <id6> fails <finding-code>: <detail>. Do "
+            "not edit the executed plan; create a corrective IPD, then inspect: aw runs show <run-id>"
+        ),
+        action="FAIL ITEM",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "ipd_lifecycle.finalize",
+            "ipd_lint.lint_file",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="IPD-EXEC-REFERENCES",
+        inspects=(
+            "`Item-Dependencies`, `Blocks-Release`, `From-Backlog`, `From-Spec`, backlog handoff, "
+            "spec implementation links, and release record"
+        ),
+        pass_criterion=(
+            "Every reference resolves; dependencies remain equal to the reviewed freeze; "
+            "inherited release gates match; no done/implemented source dropped an active release gate"
+        ),
+        message=(
+            "[IPD-EXEC-REFERENCES] <id6> breaks cross-tree invariant <finding-code>: <detail>. "
+            "Contain the item, repair the source or gate, run aw check all, then: aw <host> run <id6>"
+        ),
+        action="FAIL ITEM after containment",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "check_engine.check_refs",
+            "check_engine.check_release_gate_consistency",
+            "check_engine.check_ipd_dependencies",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="IPD-EXEC-WORKTREE-CLEAN",
+        inspects="Item-owned paths in index and isolated worktree after lifecycle commit",
+        pass_criterion=(
+            "No item-owned modification or untracked file remains outside the verified commit set"
+        ),
+        message=(
+            "[IPD-EXEC-WORKTREE-CLEAN] <id6> left uncommitted owned paths: <paths>. Quarantine "
+            "and restore them, then run: aw <host> run <id6>"
+        ),
+        action="FAIL ITEM after containment",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "ipd_lifecycle.finalize_precheck",
+            "ipd_lifecycle.finalize",
+        ),
+        waiting_on="",
+    ),
 )
 
 #: Code -> row, for O(1) lookup by callers that hold only a code string.
@@ -2318,7 +2498,7 @@ IPD_EXEC_FINDING_CODES_BY_CODE: Dict[str, RunFindingCode] = {
 
 
 def ipd_exec_finding_codes() -> Tuple[str, ...]:
-    """The 3 pre-transition finding codes of spec `76hik-sih74` 4.6, in spec order."""
+    """The 11 finding codes of spec `76hik-sih74` 4.6, in spec order."""
     return tuple(row.code for row in IPD_EXEC_FINDING_CODES)
 
 
@@ -2348,7 +2528,7 @@ def validate_ipd_exec_finding_table() -> EvidenceValidationResult:
     """Self-check IPD_EXEC_FINDING_CODES table's internal invariants.
 
     Enforced here so a later edit cannot quietly break a structural rule:
-      * exactly 3 codes, each unique, each named ``IPD-EXEC-*``;
+      * exactly 11 codes, each unique, each named ``IPD-EXEC-*``;
       * every ``binding`` is a known state, and BOUND rows carry at least one predicate while
         unbound rows carry none and name what they wait on;
       * every ``abort`` is a known tri-state, every ``abort_classes`` entry is one of spec 4.1's
@@ -2361,11 +2541,11 @@ def validate_ipd_exec_finding_table() -> EvidenceValidationResult:
     def _fail(code: str, where: str, message: str, reason: str) -> None:
         findings.append(EvidenceFinding(code, where, message, reason))
 
-    if len(IPD_EXEC_FINDING_CODES) != 3:
+    if len(IPD_EXEC_FINDING_CODES) != 11:
         _fail(
             "RC-COUNT",
             "IPD_EXEC_FINDING_CODES",
-            f"spec 76hik-sih74 4.6 defines 3 pre-transition codes, table has {len(IPD_EXEC_FINDING_CODES)}",
+            f"spec 76hik-sih74 4.6 defines 11 codes, table has {len(IPD_EXEC_FINDING_CODES)}",
             "finding-code table size does not match the spec",
         )
     seen: Set[str] = set()
@@ -2377,6 +2557,1212 @@ def validate_ipd_exec_finding_table() -> EvidenceValidationResult:
             )
         seen.add(row.code)
         _validate_finding_row(row, _fail, "IPD-EXEC-")
+    return EvidenceValidationResult(len(findings) == 0, tuple(findings))
+
+
+# ==================================================================================================
+# Spec `76hik-sih74` Sections 4.3-4.5 and 4.7-4.11 family tables and unified registry (`77zav-vaf49`)
+# ==================================================================================================
+
+#: Section 4.3: Cross-item dependency verification (5/5 BOUND).
+IPD_DEP_FINDING_CODES: Tuple[RunFindingCode, ...] = (
+    RunFindingCode(
+        code="IPD-DEP-STATEMENT",
+        inspects=(
+            "Metadata position, field count/value, creation/cutover provenance, lifecycle phase, "
+            "and canonical grammar"
+        ),
+        pass_criterion=(
+            "Exactly one well-formed `Item-Dependencies` value exists and is not `unresolved`; "
+            "only an eligible pre-cutover terminal IPD may omit it under the grandfather advisory"
+        ),
+        message=(
+            "[IPD-DEP-STATEMENT] IPD <id6> has <missing/unresolved/malformed> Item-Dependencies: "
+            "<detail>. Assess dependencies with aw ipd dependencies set <id6> none or aw ipd "
+            "dependencies set <id6> <edge>..., then run: aw check plans"
+        ),
+        action="FAIL ITEM before session; eligible terminal grandfather is advisory-only",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "ipd_schema.parse_item_dependencies",
+            "check_engine.evaluate_ipd_dependencies",
+            "ipd_lint.check_item_dependencies",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="IPD-DEP-RESOLUTION",
+        inspects="Every typed id6 edge against the frozen repository identity index",
+        pass_criterion=(
+            "Each edge resolves to exactly one real item of the required type; the source does "
+            "not target itself"
+        ),
+        message=(
+            "[IPD-DEP-RESOLUTION] IPD <id6> dependency <edge> does not resolve: <detail>. "
+            "Correct it with aw ipd dependencies set <id6> <edge>..., then run: aw check all"
+        ),
+        action="FAIL ITEM for zero matches; REFUSE RUN before any session for identity/type ambiguity",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "check_engine.build_dependency_index",
+            "check_engine.build_federated_dependency_index",
+            "check_engine.evaluate_ipd_dependencies",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="IPD-DEP-ACYCLIC",
+        inspects="Full declared IPD dependency graph, including targets outside the selected queue",
+        pass_criterion=(
+            "No strongly connected component contains more than one node and no self-loop exists"
+        ),
+        message=(
+            "[IPD-DEP-ACYCLIC] Dependency cycle detected: <ordered-cycle>. Break an incorrect "
+            "edge with aw ipd dependencies set <id6> <edge>..., then run: aw check plans"
+        ),
+        action=(
+            "FAIL every IPD in the cyclic component; SKIP DEPENDENCY-NOT-MET for their "
+            "transitive dependents; continue disconnected components"
+        ),
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "ipd_schema.item_dependency_cycles",
+            "check_engine.evaluate_ipd_dependencies",
+            "runner_shared.analyze_freeze_dependencies",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="IPD-DEP-SATISFIED",
+        inspects="Frozen edge requirements plus current repository state and in-run verified outcomes",
+        pass_criterion=(
+            "Every `executed`, `exists`, and `state` edge meets its exact satisfaction rule "
+            "before the IPD starts"
+        ),
+        message=(
+            "[IPD-DEP-SATISFIED] IPD <id6> requires <edge>, but observed <state>. Item skipped "
+            "dependency-not-met. Satisfy or include the prerequisite, then run: "
+            "aw <host> run <id6> --with-dependencies"
+        ),
+        action="SKIP DEPENDENCY-NOT-MET; no session or mutation",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "runner_shared.enforce_dependency_preflight",
+            "runner_shared.dependency_status_detailed",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="IPD-DEP-CASCADE",
+        inspects=(
+            "Final outcome graph, root blocker, all reverse-reachable dependents, reason chains, "
+            "and process events"
+        ),
+        pass_criterion=(
+            "Every dependent of a failed, unmet, terminally unsatisfied, capability-refused, or "
+            "needs-input node is recorded `skipped`/`dependency_not_met`; none started a host "
+            "session; each chain reaches one root cause"
+        ),
+        message=(
+            "[IPD-DEP-CASCADE] IPD <id6> depends on unavailable <parent-id>; root cause is "
+            "<root-id>:<root-reason>. Item skipped dependency-not-met. Resolve the chain, then "
+            "run: aw <host> run <id6> --with-dependencies"
+        ),
+        action="SKIP DEPENDENCY-NOT-MET; if a dependent already ran, FAIL ITEM and contain it",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "runner_shared.cascade_dependency_blocked",
+            "runner_shared.dependency_reasons",
+        ),
+        waiting_on="",
+    ),
+)
+
+#: Section 4.4: IPD review verification (7/7 BOUND).
+IPD_REVIEW_FINDING_CODES: Tuple[RunFindingCode, ...] = (
+    RunFindingCode(
+        code="IPD-REVIEW-INPUT-COMPLETE",
+        inspects=(
+            "Author-phase parser, shared dependency evaluator, and closed placeholder scan at "
+            "the frozen input digest"
+        ),
+        pass_criterion=(
+            "All required sections and metadata exist; `Item-Dependencies` is resolved, well "
+            "formed, referentially valid, and acyclic; E/V rows are bijective; no unresolved "
+            "authoring sentinel exists"
+        ),
+        message=(
+            "[IPD-REVIEW-INPUT-COMPLETE] <id6> is still a stub: <findings>. Resolve dependencies "
+            "and finish authoring, run aw ipd lint <id6> --phase author, then: aw <host> run <id6>"
+        ),
+        action="SKIP ITEM",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "ipd_lint.lint_file",
+            "check_engine.evaluate_ipd_dependencies",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="IPD-REVIEW-LEGAL-TRANSITION",
+        inspects="Before/after status, lifecycle receipt, actor, and disposition directory",
+        pass_criterion=(
+            "`draft` first moved to `to-review` through the setter; the reviewed result is "
+            "`reviewed` in `pending/`; an IPD re-review runs `to-review` -> `reviewed` after "
+            "tool-authored demotion"
+        ),
+        message=(
+            "[IPD-REVIEW-LEGAL-TRANSITION] <id6> did not reach reviewed through a legal "
+            "tool-authored transition. Repair with aw ipd set to-review <id6> --message "
+            '"ready for review", then: aw <host> run resume <run-id>'
+        ),
+        action="RETRY, then FAIL ITEM",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "lifecycle_policy.evaluate_transition",
+            "ipd_lifecycle.validate_transition",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="IPD-REVIEW-HISTORY",
+        inspects=(
+            ".aw/records/meta/<id6>.jsonl review events, status-set receipt, run ID, actor, "
+            "timestamp, summary"
+        ),
+        pass_criterion=(
+            "Exactly one new verdict-bearing review entry binds the prior digest, resulting "
+            "digest, run ID, and reviewer action; progress entries without a verdict token are "
+            "allowed"
+        ),
+        message=(
+            "[IPD-REVIEW-HISTORY] <id6> has no valid review history receipt for run <run-id>. "
+            "Restore the tool-authored history, then: aw <host> run resume <run-id>"
+        ),
+        action="RETRY, then FAIL ITEM",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "review_sequence.check_S7",
+            "review_sequence.structural_diff",
+            "review_sequence.count_verdict_bearing_entries",
+            "reviews.record_review",
+            "plan_readiness.is_plan_review_approved",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="IPD-REVIEW-IDENTITY",
+        inspects=(
+            "ID, Set, Order, filename grammar, `Item-Dependencies`, optional `Blocks-Release`, "
+            "and source links"
+        ),
+        pass_criterion=(
+            "Stable identity is unchanged; dependency changes remain well formed and cause a new "
+            "review freeze; any Set/Order change used the naming authority; release/source links "
+            "remain resolvable"
+        ),
+        message=(
+            "[IPD-REVIEW-IDENTITY] Review changed protected identity or broke <field> on <id6>. "
+            "Contain the item, repair it, run aw check all, then: aw <host> run <id6>"
+        ),
+        action="FAIL ITEM after containment",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "check_engine.check_types",
+            "check_engine.evaluate_ipd_dependencies",
+            "check_engine.check_refs",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="IPD-REVIEW-NO-PRODUCT-MUTATION",
+        inspects="Action-owned delta",
+        pass_criterion=(
+            "Only the IPD, tool-owned indexes/history, and run evidence changed; product source "
+            "paths did not"
+        ),
+        message=(
+            "[IPD-REVIEW-NO-PRODUCT-MUTATION] Plan review modified product paths: <paths>. The "
+            "item was quarantined. Start a clean review with: aw <host> run <id6>"
+        ),
+        action="FAIL ITEM after containment",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "runner_shared.check_review_lane_artifacts",
+            "runner_shared._filter_lifecycle_record_paths",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="IPD-REVIEW-LINT",
+        inspects="Reviewed-phase structural linter and shared dependency evaluator",
+        pass_criterion=(
+            "Linter passes, including dependency statement, metadata, section order, E/V "
+            "bijection, validation methods, open questions, and status/location"
+        ),
+        message=(
+            "[IPD-REVIEW-LINT] Reviewed IPD <id6> fails <finding-code>: <detail>. Fix it, run "
+            "aw ipd lint <id6> --phase reviewed, then: aw <host> run resume <run-id>"
+        ),
+        action="RETRY, then FAIL ITEM",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "ipd_lint.lint_file",
+            "check_engine.evaluate_ipd_dependencies",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="IPD-REVIEW-ORCHESTRATOR-READY",
+        inspects="For an orchestrator plan, the Section 2.5d check after the review turn",
+        pass_criterion=(
+            "The orchestrator is ready for review; a review that leaves it unready did not "
+            "reach `reviewed`"
+        ),
+        message=(
+            "[IPD-REVIEW-ORCHESTRATOR-READY] Orchestrator <id6> is not ready for review: "
+            "<findings>. Add or finish the named children, then: aw <host> run resume <run-id>"
+        ),
+        action="RETRY, then FAIL ITEM",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=("orchestrator_readiness.review_readiness",),
+        waiting_on="",
+    ),
+)
+
+#: Section 4.5: IPD approval verification (2/2 BOUND).
+IPD_APPROVAL_FINDING_CODES: Tuple[RunFindingCode, ...] = (
+    RunFindingCode(
+        code="IPD-HUMAN-APPROVAL",
+        inspects=(
+            "Interactive gate record, actor, approver, timestamp, reviewed digest, resulting "
+            "status"
+        ),
+        pass_criterion=(
+            "Human explicitly approved the exact reviewed digest; setter wrote `approved` and "
+            "a human receipt"
+        ),
+        message=(
+            "[IPD-HUMAN-APPROVAL] <id6> has no human approval for its current digest. Approve "
+            'it with: aw ipd set approved <id6> --by-human --message "<reason>"'
+        ),
+        action="NEEDS INPUT",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "lifecycle_policy.evaluate_transition",
+            "plan_readiness.approval_refusals",
+            "plan_readiness.review_staleness_index",
+            "plan_readiness.is_plan_review_approved",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="IPD-AUTO-APPROVAL",
+        inspects="Original flags, reviewed digest, automated approval receipt, resulting status",
+        pass_criterion=(
+            "Original run used `--full-auto`; setter wrote `auto-approved`; receipt actor is "
+            "runtime and does not claim human approval"
+        ),
+        message=(
+            "[IPD-AUTO-APPROVAL] <id6> has invalid automated approval evidence. Contain the "
+            "item, return it to reviewed with aw ipd set reviewed <id6> --message "
+            '"invalid automated approval", then run: aw <host> run <id6>'
+        ),
+        action="FAIL ITEM after containment",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "lifecycle_policy.evaluate_transition",
+            "plan_readiness.approval_refusals",
+            "plan_readiness.is_plan_review_approved",
+        ),
+        waiting_on="",
+    ),
+)
+
+#: Section 4.7: Reusable IPD execution verification (3/3 UNBOUND-BY-DEPENDENCY, carrier 75kef-gas64).
+IPD_REUSE_FINDING_CODES: Tuple[RunFindingCode, ...] = (
+    RunFindingCode(
+        code="IPD-REUSE-SOURCE-STABLE",
+        inspects="Reusable IPD path, status, dependency statement, and pre/post digest",
+        pass_criterion=(
+            "Source remains in `reusable/`, status remains `reusable`, dependencies were "
+            "satisfied at instance start, and its bytes are unchanged by the instance"
+        ),
+        message=(
+            "[IPD-REUSE-SOURCE-STABLE] Reusable IPD <id6> was mutated or moved. Quarantine the "
+            "instance, restore the standing source, then run: aw <host> run <id6>"
+        ),
+        action="FAIL ITEM after containment",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=UNBOUND_BY_DEPENDENCY,
+        predicates=(),
+        waiting_on=(
+            "reusable IPD source-stability verification and instance execution record "
+            "(post-2.0.0 open backlog item 75kef-gas64)"
+        ),
+    ),
+    RunFindingCode(
+        code="IPD-REUSE-INSTANCE",
+        inspects="Frozen instance record keyed by run ID, E/V results, evidence and commits",
+        pass_criterion=(
+            "A separate instance record contains the frozen plan digest, every passing V result, "
+            "evidence bindings, scope delta, and commit set"
+        ),
+        message=(
+            "[IPD-REUSE-INSTANCE] Reusable IPD <id6> lacks a complete verified instance record. "
+            "Re-run missing checks, then: aw <host> run resume <run-id>"
+        ),
+        action="RETRY, then FAIL ITEM",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=UNBOUND_BY_DEPENDENCY,
+        predicates=(),
+        waiting_on=(
+            "reusable IPD frozen instance execution record keyed by run ID "
+            "(post-2.0.0 open backlog item 75kef-gas64)"
+        ),
+    ),
+    RunFindingCode(
+        code="IPD-REUSE-NO-TERMINAL-MOVE",
+        inspects="Git diff and lifecycle events",
+        pass_criterion="No move to `executed/` and no `executed` status transition occurred",
+        message=(
+            "[IPD-REUSE-NO-TERMINAL-MOVE] Reusable IPD <id6> was incorrectly terminalized. "
+            "Quarantine the item, restore the standing record, then run: aw <host> run <id6>"
+        ),
+        action="FAIL ITEM after containment",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=UNBOUND_BY_DEPENDENCY,
+        predicates=(),
+        waiting_on=(
+            "reusable IPD non-terminalization guard and instance lifecycle verification "
+            "(post-2.0.0 open backlog item 75kef-gas64)"
+        ),
+    ),
+)
+
+#: Section 4.8: Spec verification (14/14 BOUND).
+SPEC_FINDING_CODES: Tuple[RunFindingCode, ...] = (
+    RunFindingCode(
+        code="SPEC-REVIEW-COMPLETE",
+        inspects="Deterministic spec completeness parser and placeholder scan",
+        pass_criterion=(
+            "Required purpose, requirements, decisions, acceptance criteria, open-question "
+            "dispositions, metadata, and history section exist; no sentinel remains"
+        ),
+        message=(
+            "[SPEC-REVIEW-COMPLETE] Spec <id6> is not reviewable: <findings>. Complete it, run "
+            "aw check specs <id6>, then: aw <host> run <id6>"
+        ),
+        action="SKIP ITEM",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "specs.check_spec_completeness",
+            "specs.validate_spec",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="SPEC-REVIEW-TRANSITION",
+        inspects="Before/after status, status-set receipt, history, action-owned paths",
+        pass_criterion=(
+            "Legal `draft -> to-review -> reviewed` or `to-review -> reviewed` transition "
+            "occurred through setters; only spec/index/run-evidence paths changed"
+        ),
+        message=(
+            "[SPEC-REVIEW-TRANSITION] Spec <id6> did not reach reviewed through a legal "
+            "tool-authored transition. Repair it with aw spec set to-review <id6> --message "
+            '"ready for review", then: aw <host> run resume <run-id>'
+        ),
+        action="RETRY, then FAIL ITEM",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "lifecycle_policy.evaluate_transition",
+            "specs.run_set",
+            "check_engine.check_spec_review_attestation",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="SPEC-REVIEW-STRUCTURE",
+        inspects="Spec checker after review",
+        pass_criterion="Status, typed gates, history, naming, links, and metadata all pass",
+        message=(
+            "[SPEC-REVIEW-STRUCTURE] Spec <id6> fails <finding-code>: <detail>. Fix it, run "
+            "aw check specs <id6>, then: aw <host> run resume <run-id>"
+        ),
+        action="RETRY, then FAIL ITEM",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "specs.validate_spec",
+            "specs.validate_spec_state",
+            "specs.run_check",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="SPEC-APPROVAL-AUTHORITY",
+        inspects="Human gate record, approved digest, setter receipt, status history",
+        pass_criterion=(
+            "A human approved the exact reviewed digest and the setter wrote `approved`; actor "
+            "is human"
+        ),
+        message=(
+            "[SPEC-APPROVAL-AUTHORITY] Spec <id6> requires genuine human approval for its "
+            "current digest. Approve it with: aw spec set approved <id6> --by-human --message "
+            '"<reason>"'
+        ),
+        action="NEEDS INPUT",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "lifecycle_policy.evaluate_transition",
+            "specs.run_set",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="SPEC-PLAN-COUNT",
+        inspects="Baseline/current IPD inventory and `From-Spec` links",
+        pass_criterion=(
+            "At least one active IPD links to the spec ID and every new one does; previously "
+            "produced active IPDs carrying the same `From-Spec` are this action's continued "
+            "output (Section 3.3), not duplicates. Only a SECOND active Set for the same item, "
+            "or an IPD whose `From-Spec` names a different item, fails."
+        ),
+        message=(
+            "[SPEC-PLAN-COUNT] Spec <id6> produced <count> new linked IPDs; expected at least "
+            "one, each carrying From-Spec. Quarantine the authoring action, reconcile duplicates, "
+            "run aw check all, then: aw <host> run <id6>"
+        ),
+        action="FAIL ITEM after containment",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=("production_checks.spec_plan_count",),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="SPEC-PLAN-CONFORMANCE",
+        inspects=(
+            "New IPD parser, author/review-ready linter, source link, scope, resolved dependency "
+            "field, and E/V rows"
+        ),
+        pass_criterion=(
+            "New IPD is canonical, `to-review`, in `pending/`, has `From-Spec: <id6>`, concrete "
+            "Scope-Paths, a resolved `Item-Dependencies` statement, and conformant E/V checklists"
+        ),
+        message=(
+            "[SPEC-PLAN-CONFORMANCE] Generated IPD <plan-id> for spec <id6> fails <finding-code>: "
+            "<detail>. Fix it with the IPD authoring tools, then: aw <host> run resume <run-id>"
+        ),
+        action="RETRY, then FAIL ITEM",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=("production_checks.spec_plan_conformance",),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="SPEC-PLAN-SET",
+        inspects="Every produced orchestrator plan, evaluated by Section 2.5d (the probe may be asked)",
+        pass_criterion=(
+            "Every produced orchestrator is ready for review; a passing verdict is recorded for "
+            "its current text"
+        ),
+        message=(
+            "[SPEC-PLAN-SET] Orchestrator <plan-id> produced from spec <id6> is not ready for "
+            "review: <findings>. Fix it with the IPD authoring tools, then: "
+            "aw <host> run resume <run-id>"
+        ),
+        action="RETRY, then FAIL ITEM after containment",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=("production_checks.spec_plan_set",),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="SPEC-PLAN-TRACE",
+        inspects="Spec requirements/acceptance IDs and IPD trace links",
+        pass_criterion=(
+            "Every mandatory spec requirement maps to at least one E item and every acceptance "
+            "criterion maps to at least one V item; there are no unknown references"
+        ),
+        message=(
+            "[SPEC-PLAN-TRACE] Generated IPD <plan-id> does not cover spec items: <ids>. Correct "
+            "and sync the IPD, then: aw <host> run resume <run-id>"
+        ),
+        action="RETRY, then FAIL ITEM",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=("production_checks.spec_plan_trace",),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="SPEC-PLAN-GATE-CARRY",
+        inspects="Spec/IPD `Blocks-Release` values",
+        pass_criterion=(
+            "A spec release gate is copied exactly to the IPD; an absent spec gate is not invented"
+        ),
+        message=(
+            "[SPEC-PLAN-GATE-CARRY] Spec <id6> and IPD <plan-id> disagree on Blocks-Release. "
+            "Quarantine the handoff, correct it, run aw check all, then: aw <host> run <id6>"
+        ),
+        action="FAIL ITEM after containment",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=("production_checks.spec_plan_gate_carry",),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="SPEC-IMPLEMENTING-TRANSITION",
+        inspects="Spec status/history and IPD citation",
+        pass_criterion=(
+            "Spec moved `approved -> implementing` through the setter only after the conformant "
+            "IPD commit; history cites the IPD path and commit"
+        ),
+        message=(
+            "[SPEC-IMPLEMENTING-TRANSITION] Spec <id6> lacks a valid implementing transition "
+            "tied to <plan-id>. Repair with aw spec set implementing <id6> --evidence "
+            "<plan-path>, then: aw <host> run resume <run-id>"
+        ),
+        action="RETRY, then FAIL ITEM",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=("production_checks.spec_implementing_transition",),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="SPEC-LINKED-PLANS",
+        inspects="All IPDs with `From-Spec: <id6>`",
+        pass_criterion="At least one linked plan exists; IDs are unique; no active requirement is orphaned",
+        message=(
+            "[SPEC-LINKED-PLANS] Implementing spec <id6> has no complete linked plan set: "
+            "<detail>. Author or repair the plan, then: aw <host> run <id6>"
+        ),
+        action="FAIL ITEM",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "production_checks.spec_linked_plans",
+            "autoclose.evaluate_spec_autoclose",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="SPEC-CHILD-OUTCOMES",
+        inspects="Child run records and current IPD states",
+        pass_criterion=(
+            "Every required linked plan is independently verified `executed`; "
+            "superseded/not-executed plans have an approved replacement or explicit spec disposition"
+        ),
+        message=(
+            "[SPEC-CHILD-OUTCOMES] Spec <id6> still has incomplete linked plans: <plan-ids>. "
+            "Run the next plan with: aw <host> run <plan-id>"
+        ),
+        action="FAIL ITEM; block spec completion",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "production_checks.spec_child_outcomes",
+            "autoclose.evaluate_spec_autoclose",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="SPEC-IMPLEMENTED-EVIDENCE",
+        inspects="Proposed evidence citation, target path/ID/commit, executed IPD validation evidence",
+        pass_criterion=(
+            "Every citation resolves to current in-tree evidence and proves all mandatory spec "
+            "requirements through executed IPDs"
+        ),
+        message=(
+            "[SPEC-IMPLEMENTED-EVIDENCE] Spec <id6> cannot be marked implemented; evidence "
+            "<citation> is missing or incomplete. Repair evidence, then: "
+            "aw <host> run resume <run-id>"
+        ),
+        action="RETRY, then FAIL ITEM",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "production_checks.spec_implemented_evidence",
+            "autoclose.evaluate_spec_autoclose",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="SPEC-IMPLEMENTED-TRANSITION",
+        inspects="Status setter receipt and history",
+        pass_criterion=(
+            "Legal `implementing -> implemented` transition was tool-authored after all evidence "
+            "checks; history contains resolvable citations"
+        ),
+        message=(
+            "[SPEC-IMPLEMENTED-TRANSITION] Spec <id6> has an unauthorized or unsupported "
+            "implemented status. Contain the item, restore implementing with aw spec set "
+            'implementing <id6> --message "implementation evidence incomplete", then: '
+            "aw <host> run <id6>"
+        ),
+        action="FAIL ITEM after containment",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "production_checks.spec_implemented_transition",
+            "autoclose.close_spec_autoclose",
+        ),
+        waiting_on="",
+    ),
+)
+
+#: Section 4.9: Backlog graduation verification (6/6 BOUND).
+BACKLOG_FINDING_CODES: Tuple[RunFindingCode, ...] = (
+    RunFindingCode(
+        code="BACKLOG-GRADUATE-COUNT",
+        inspects="Baseline/current IPDs and `From-Backlog` links",
+        pass_criterion=(
+            "At least one active IPD links to the backlog ID and every new one does; previously "
+            "produced active IPDs carrying the same `From-Backlog` are this action's continued "
+            "output (Section 3.4), not duplicates. Only a SECOND active Set for the same item, "
+            "or an IPD whose `From-Backlog` names a different item, fails."
+        ),
+        message=(
+            "Zero IPDs authored: `[BACKLOG-GRADUATE-COUNT] Backlog <id6> produced 0 linked IPDs; "
+            "expected at least one IPD carrying From-Backlog. No plan was authored; inspect the "
+            "turn log for why no plan was written, then re-run with: aw <host> run <id6>` (omits "
+            "quarantine-and-reconcile wording because no plan files exist). Unlinked/mislinked "
+            "plans or duplicate Sets: names the offending plan IDs or Sets and keeps `Quarantine "
+            "the action, reconcile them, run aw check all, then: aw <host> run <id6>`."
+        ),
+        action="FAIL ITEM after containment",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=("production_checks.backlog_graduate_count",),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="BACKLOG-GRADUATE-IPD",
+        inspects=(
+            "Each new IPD's linter result, status/location, scope, resolved dependency field, "
+            "and E/V rows"
+        ),
+        pass_criterion=(
+            "EVERY generated IPD is canonical, `to-review`, in `pending/`, has resolved "
+            "`Item-Dependencies`, and is conformant"
+        ),
+        message=(
+            "`[BACKLOG-GRADUATE-IPD] IPD <plan-id> generated from backlog <id6> fails "
+            "<finding-code>: <detail>. Fix it [in preserved lane worktree <lane-rel>], then: "
+            "aw <host> run resume <run-id> --retry-incomplete (or re-run single item: "
+            "aw <host> run <id6>)` (names the repository-relative preserved lane worktree path "
+            'when isolated and matches `item["refusal"]["remedy"]`)'
+        ),
+        action="RETRY, then FAIL ITEM",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=("production_checks.backlog_graduate_ipd",),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="BACKLOG-GRADUATE-SET",
+        inspects="Every produced orchestrator plan, evaluated by Section 2.5d (the probe may be asked)",
+        pass_criterion=(
+            "Every produced orchestrator is ready for review; a passing verdict is recorded for "
+            "its current text; only then may the item be set `graduated`"
+        ),
+        message=(
+            "[BACKLOG-GRADUATE-SET] Orchestrator <plan-id> produced from backlog <id6> is not "
+            "ready for review: <findings>. Fix it with the IPD authoring tools, then: "
+            "aw <host> run resume <run-id>"
+        ),
+        action="RETRY, then FAIL ITEM after containment",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=("production_checks.backlog_graduate_set",),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="BACKLOG-GATE-HANDOFF",
+        inspects="Backlog/IPD `Blocks-Release`, `From-Backlog`, active release resolution",
+        pass_criterion=(
+            "If backlog blocks release R, every generated IPD (or the generated spec) also blocks "
+            "R before the item is set `graduated`; all references resolve"
+        ),
+        message=(
+            "[BACKLOG-GATE-HANDOFF] Backlog <id6> did not preserve release gate <release> on IPD "
+            "<plan-id>. Quarantine the handoff, correct the fields, run aw check all, then: "
+            "aw <host> run <id6>"
+        ),
+        action="FAIL ITEM after containment",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=("production_checks.backlog_gate_handoff",),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="BACKLOG-GRADUATE-LEGITIMACY",
+        inspects="Backlog setter receipt, status/history, handoff evidence",
+        pass_criterion=(
+            "Backlog changed `open -> graduated` through the setter only after the handoff "
+            "commit; history cites the generated artifacts; the item was NOT set `done`"
+        ),
+        message=(
+            "[BACKLOG-GRADUATE-LEGITIMACY] Backlog <id6> was transitioned without a valid "
+            "handoff, or was closed `done` instead of `graduated`. Contain the item, restore it "
+            'with aw backlog set open <id6> --message "handoff incomplete", then: '
+            "aw <host> run <id6>"
+        ),
+        action="FAIL ITEM after containment",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=("production_checks.backlog_graduate_legitimacy",),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="BACKLOG-CROSS-TREE",
+        inspects="Full cross-tree checker",
+        pass_criterion=(
+            "No dangling gate, mismatched gate, orphaned live blocker, or dangling source link "
+            "exists"
+        ),
+        message=(
+            "[BACKLOG-CROSS-TREE] Backlog handoff violates <finding-code>: <detail>. Quarantine "
+            "the item, repair it, run aw check all, then: aw <host> run <id6>"
+        ),
+        action="FAIL ITEM after containment",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=("production_checks.backlog_cross_tree",),
+        waiting_on="",
+    ),
+)
+
+#: Section 4.10: Prompt verification (1 BOUND, 6 UNBOUND-BY-DEPENDENCY citing 24qim-bev60).
+PROMPT_FINDING_CODES: Tuple[RunFindingCode, ...] = (
+    RunFindingCode(
+        code="PROMPT-CONTRACT-PARSE",
+        inspects="Frozen prompt `Run contract`",
+        pass_criterion=(
+            "Contract has only known fields; scope grammar and recipe names are valid; policy "
+            "combinations are consistent"
+        ),
+        message=(
+            "[PROMPT-CONTRACT-PARSE] Prompt <path> has an invalid run contract: <detail>. Fix "
+            "it, run aw check prompts <selector>, then: aw <host> run <selector>"
+        ),
+        action="FAIL ITEM before execution",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=UNBOUND_BY_DEPENDENCY,
+        predicates=(),
+        waiting_on=(
+            "tracked .prompt.md dispatch and Run contract parser "
+            "(blocked sibling backlog item 24qim-bev60, deferred past 2.0.0)"
+        ),
+    ),
+    RunFindingCode(
+        code="PROMPT-SOURCE-FROZEN",
+        inspects="Prompt digest and action packet",
+        pass_criterion=(
+            "Prompt did not change during its own execution unless explicitly listed as an "
+            "expected path"
+        ),
+        message=(
+            "[PROMPT-SOURCE-FROZEN] Prompt <path> changed after dispatch. Quarantine the item, "
+            "review the new instructions, and start: aw <host> run <selector>"
+        ),
+        action="FAIL ITEM after containment",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=UNBOUND_BY_DEPENDENCY,
+        predicates=(),
+        waiting_on=(
+            "tracked .prompt.md dispatch and Run contract source-freeze verification "
+            "(blocked sibling backlog item 24qim-bev60, deferred past 2.0.0)"
+        ),
+    ),
+    RunFindingCode(
+        code="PROMPT-CHANGE-POLICY",
+        inspects="Baseline/current delta",
+        pass_criterion=(
+            "`required` has a nonempty owned delta; `forbidden` has none; `optional` accepts either"
+        ),
+        message=(
+            "[PROMPT-CHANGE-POLICY] Prompt <path> expected <policy> but observed <delta-summary>. "
+            "Correct the work, then: aw <host> run resume <run-id>"
+        ),
+        action="RETRY, then FAIL ITEM",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=UNBOUND_BY_DEPENDENCY,
+        predicates=(),
+        waiting_on=(
+            "tracked .prompt.md dispatch and Run contract Change-Policy verification "
+            "(blocked sibling backlog item 24qim-bev60, deferred past 2.0.0)"
+        ),
+    ),
+    RunFindingCode(
+        code="PROMPT-EXPECTED-PATHS",
+        inspects="Expected path existence, type, and optional digest",
+        pass_criterion="Every declared path exists and any declared digest matches",
+        message=(
+            "[PROMPT-EXPECTED-PATHS] Prompt <path> is missing or mismatches expected artifacts: "
+            "<paths>. Correct them, then: aw <host> run resume <run-id>"
+        ),
+        action="RETRY, then FAIL ITEM",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=UNBOUND_BY_DEPENDENCY,
+        predicates=(),
+        waiting_on=(
+            "tracked .prompt.md dispatch and Run contract Expected-Paths verification "
+            "(blocked sibling backlog item 24qim-bev60, deferred past 2.0.0)"
+        ),
+    ),
+    RunFindingCode(
+        code="PROMPT-CHECK-RECIPES",
+        inspects="Repository recipe registry and fresh captured recipe results",
+        pass_criterion=(
+            "Every declared recipe exists, ran as an argv list after the last change, exited 0, "
+            "and produced required output"
+        ),
+        message=(
+            "[PROMPT-CHECK-RECIPES] Prompt <path> failed check recipe <recipe>: <detail>. "
+            "Correct the work, then: aw <host> run resume <run-id>"
+        ),
+        action="RETRY, then FAIL ITEM",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=UNBOUND_BY_DEPENDENCY,
+        predicates=(),
+        waiting_on=(
+            "repository check-recipe registry and tracked .prompt.md dispatch "
+            "(blocked sibling backlog item 24qim-bev60, deferred past 2.0.0)"
+        ),
+    ),
+    RunFindingCode(
+        code="PROMPT-COMMIT-POLICY",
+        inspects="Commit field, action-owned delta, commit gateway receipt",
+        pass_criterion=(
+            "`required` has an exact path-scoped commit; `forbidden` has no run-owned commit"
+        ),
+        message=(
+            "[PROMPT-COMMIT-POLICY] Prompt <path> violates Commit: <policy>. Quarantine the item "
+            "and retry through the runner with: aw <host> run <selector>"
+        ),
+        action="FAIL ITEM after containment",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=UNBOUND_BY_DEPENDENCY,
+        predicates=(),
+        waiting_on=(
+            "tracked .prompt.md dispatch and Run contract Commit policy verification "
+            "(blocked sibling backlog item 24qim-bev60, deferred past 2.0.0)"
+        ),
+    ),
+    RunFindingCode(
+        code="PROMPT-UNVERIFIABLE",
+        inspects=(
+            "Absence of a valid contract, original acknowledgement, host completion, and "
+            "aggregate policy"
+        ),
+        pass_criterion=(
+            "Without a contract, final item state is `ran`, verification is `unavailable`, and "
+            "no automatic commit occurs. Default aggregation treats it as non-success; frozen "
+            "`--unverifiable-ok` treats it as neutral only for aggregate exit calculation"
+        ),
+        message=(
+            "[PROMPT-UNVERIFIABLE] Prompt <path> ran, but verification is unavailable. Add a Run "
+            "contract and run again with aw <host> run <selector>, or explicitly accept aggregate "
+            "neutrality with --unverifiable-ok"
+        ),
+        action=(
+            "Final `ran`, verification `unavailable`; exit contribution 1 by default or neutral "
+            "under `--unverifiable-ok`; no retry"
+        ),
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "run_evidence.aggregate_run_exit",
+            "runner_shared.run_exit_code",
+        ),
+        waiting_on="",
+    ),
+)
+
+#: Section 4.11: Research, release, and walkthrough skip verification (3/3 BOUND).
+NONRUN_FINDING_CODES: Tuple[RunFindingCode, ...] = (
+    RunFindingCode(
+        code="NONRUN-TYPE-VALID",
+        inspects="Type-specific parser, status/outcome when present, naming and location",
+        pass_criterion="Record is structurally valid for its non-runnable type",
+        message=(
+            "[NONRUN-TYPE-VALID] <path> is not a valid <type>: <detail>. Repair it and run: "
+            "aw check <type> <selector>"
+        ),
+        action="FAIL ITEM",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=("check_engine.check_type",),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="NONRUN-NO-ATTEMPT",
+        inspects="Run ledger, process events, action-owned delta",
+        pass_criterion=(
+            "No executor or verifier session started and no repository mutation was attributed "
+            "to the item"
+        ),
+        message=(
+            "[NONRUN-NO-ATTEMPT] Non-runnable <type> <path> unexpectedly started work or changed "
+            "<paths>. Quarantine the item and inspect: aw runs evidence <run-id>"
+        ),
+        action="FAIL ITEM after containment",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "runner_shared.refuse_unrunnable_selected_types",
+            "runner_shared.refuse_type_scoping_outside_the_review_sweep",
+        ),
+        waiting_on="",
+    ),
+    RunFindingCode(
+        code="NONRUN-SKIP-REASON",
+        inspects="Per-item outcome",
+        pass_criterion=(
+            "Outcome is `skipped` with stable reason `type_not_runnable` and the type-specific "
+            "guidance"
+        ),
+        message=(
+            "[NONRUN-SKIP-REASON] <path> lacks a valid non-runnable disposition. Rebuild the "
+            "report with: aw runs verify-ledger <run-id>"
+        ),
+        action="FAIL ITEM",
+        abort=ABORT_NEVER,
+        abort_classes=(),
+        binding=BOUND,
+        predicates=(
+            "run_selection_policy.action_for_status",
+            "runner_shared.refuse_unrunnable_selected_types",
+        ),
+        waiting_on="",
+    ),
+)
+
+#: Unified registry of all 69 surviving finding codes in spec `76hik-sih74` Sections 4.2-4.11.
+SPEC_76HIK_FINDING_CODES: Tuple[RunFindingCode, ...] = (
+    RUN_FINDING_CODES
+    + IPD_DEP_FINDING_CODES
+    + IPD_REVIEW_FINDING_CODES
+    + IPD_APPROVAL_FINDING_CODES
+    + IPD_EXEC_FINDING_CODES
+    + IPD_REUSE_FINDING_CODES
+    + SPEC_FINDING_CODES
+    + BACKLOG_FINDING_CODES
+    + PROMPT_FINDING_CODES
+    + NONRUN_FINDING_CODES
+)
+
+#: Code -> row mapping across all 10 finding-code families (69 codes total).
+SPEC_76HIK_FINDING_CODES_BY_CODE: Dict[str, RunFindingCode] = {
+    row.code: row for row in SPEC_76HIK_FINDING_CODES
+}
+
+_OWNER_ID_RE = re.compile(r"\b[0-9]{2}[a-z]{3}-[a-z]{3}[0-9]{2}\b")
+
+
+def validate_all_finding_tables() -> EvidenceValidationResult:
+    """Validate all 10 finding-code family tables and the unified SPEC_76HIK_FINDING_CODES registry.
+
+    Enforces across Sections 4.2 through 4.11 (69 surviving codes):
+      * exact per-family counts and total count (69) matching specification `76hik-sih74`;
+      * code uniqueness across the entire registry and per-family prefix rules (including
+        ``("IPD-HUMAN-", "IPD-AUTO-")`` for Section 4.5);
+      * binding honesty, reachability of every ``BOUND`` predicate via
+        :func:`prove_predicate_reachability`, zero ``UNBOUND_UNBUILT`` entries, and an explicit
+        artifact-ID owner in ``waiting_on`` for every ``UNBOUND_BY_DEPENDENCY`` entry;
+      * mechanical abort-tri-state derivation and spec 4.1 abort-class exhaustiveness;
+      * message code tag and recovery command checks (allowing embedded ``[CODE]`` in
+        Section 4.9 multi-branch/annotated cells and ``"with aw "`` in Section 4.10's
+        ``PROMPT-UNVERIFIABLE`` without relaxing ``validate_finding_table`` or
+        ``validate_ipd_exec_finding_table``).
+    """
+    findings: List[EvidenceFinding] = []
+
+    def _fail(code: str, where: str, message: str, reason: str) -> None:
+        findings.append(EvidenceFinding(code, where, message, reason))
+
+    family_specs: Tuple[
+        Tuple[str, Tuple[RunFindingCode, ...], int, Tuple[str, ...], bool, bool],
+        ...,
+    ] = (
+        ("RUN_FINDING_CODES", RUN_FINDING_CODES, 11, ("RUN-",), False, False),
+        (
+            "IPD_DEP_FINDING_CODES",
+            IPD_DEP_FINDING_CODES,
+            5,
+            ("IPD-DEP-",),
+            False,
+            False,
+        ),
+        (
+            "IPD_REVIEW_FINDING_CODES",
+            IPD_REVIEW_FINDING_CODES,
+            7,
+            ("IPD-REVIEW-",),
+            False,
+            False,
+        ),
+        (
+            "IPD_APPROVAL_FINDING_CODES",
+            IPD_APPROVAL_FINDING_CODES,
+            2,
+            ("IPD-HUMAN-", "IPD-AUTO-"),
+            False,
+            False,
+        ),
+        (
+            "IPD_EXEC_FINDING_CODES",
+            IPD_EXEC_FINDING_CODES,
+            11,
+            ("IPD-EXEC-",),
+            False,
+            False,
+        ),
+        (
+            "IPD_REUSE_FINDING_CODES",
+            IPD_REUSE_FINDING_CODES,
+            3,
+            ("IPD-REUSE-",),
+            False,
+            False,
+        ),
+        ("SPEC_FINDING_CODES", SPEC_FINDING_CODES, 14, ("SPEC-",), False, False),
+        ("BACKLOG_FINDING_CODES", BACKLOG_FINDING_CODES, 6, ("BACKLOG-",), True, False),
+        ("PROMPT_FINDING_CODES", PROMPT_FINDING_CODES, 7, ("PROMPT-",), False, True),
+        ("NONRUN_FINDING_CODES", NONRUN_FINDING_CODES, 3, ("NONRUN-",), False, False),
+    )
+
+    seen: Set[str] = set()
+    combined: List[RunFindingCode] = []
+    for (
+        table_name,
+        table,
+        expected_count,
+        prefixes,
+        allow_embedded,
+        allow_uncolon_aw,
+    ) in family_specs:
+        if len(table) != expected_count:
+            _fail(
+                "RC-COUNT",
+                table_name,
+                f"{table_name} expects {expected_count} codes, table has {len(table)}",
+                "finding-code table size does not match the spec",
+            )
+        for row in table:
+            combined.append(row)
+            where = row.code
+            if row.code in seen:
+                _fail(
+                    "RC-DUPLICATE",
+                    where,
+                    f"duplicate code {row.code!r}",
+                    "duplicate code",
+                )
+            seen.add(row.code)
+            _validate_finding_row(
+                row,
+                _fail,
+                prefixes,
+                allow_embedded_code_prefix=allow_embedded,
+                allow_uncolon_aw_recovery=allow_uncolon_aw,
+            )
+            if row.binding == UNBOUND_UNBUILT:
+                _fail(
+                    "RC-UNBOUND-UNBUILT",
+                    where,
+                    f"code {row.code} is UNBOUND-UNBUILT; every code must be BOUND or cite a live owner",
+                    "no unowned unbuilt finding codes may remain",
+                )
+            elif row.binding == UNBOUND_BY_DEPENDENCY and not _OWNER_ID_RE.search(
+                row.waiting_on
+            ):
+                _fail(
+                    "RC-OWNER-MISSING",
+                    where,
+                    f"UNBOUND-BY-DEPENDENCY code {row.code} waiting_on does not name a durable owner ID",
+                    "every UNBOUND-BY-DEPENDENCY code must name a live durable owner",
+                )
+
+    if len(SPEC_76HIK_FINDING_CODES) != 69:
+        _fail(
+            "RC-COUNT",
+            "SPEC_76HIK_FINDING_CODES",
+            f"spec 76hik-sih74 4.2-4.11 defines 69 surviving codes, registry has {len(SPEC_76HIK_FINDING_CODES)}",
+            "unified finding-code registry size does not match the spec",
+        )
+    if tuple(combined) != SPEC_76HIK_FINDING_CODES:
+        _fail(
+            "RC-REGISTRY-SYNC",
+            "SPEC_76HIK_FINDING_CODES",
+            "SPEC_76HIK_FINDING_CODES does not match the concatenation of the 10 family tables",
+            "unified registry must equal the ordered concatenation of all family tables",
+        )
+
     return EvidenceValidationResult(len(findings) == 0, tuple(findings))
 
 
