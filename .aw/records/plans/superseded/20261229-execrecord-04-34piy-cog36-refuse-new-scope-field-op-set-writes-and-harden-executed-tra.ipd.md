@@ -1,9 +1,11 @@
 ---
 id: 34piy-cog36
-status: reviewed
+status: superseded
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/34piy-cog36.jsonl; use `aw show 34piy-cog36`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Refuse new scope-field op: set writes and harden executed_transition_gate for op: finalize
+
+> RETIRED 2026-12-29: Superseded by 7-child Set execenforce carrier 43qug-wox10 per maintainer OQ-01 resolution on 2026-12-29.
 
 > Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
 
