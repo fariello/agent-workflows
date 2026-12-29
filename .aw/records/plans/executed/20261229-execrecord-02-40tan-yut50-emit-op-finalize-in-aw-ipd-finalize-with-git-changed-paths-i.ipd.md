@@ -1,6 +1,6 @@
 ---
 id: 40tan-yut50
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/40tan-yut50.jsonl; use `aw show 40tan-yut50`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Emit op: finalize in aw ipd finalize with git changed_paths, item digests, and verification flags
