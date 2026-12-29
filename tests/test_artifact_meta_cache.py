@@ -1188,7 +1188,7 @@ def test_log_v6_cache_rebuilds_automatically_to_log_v7_with_declared_id6(
 
     assert meta.LOADER_VERSION.startswith("log_v")
     assert int(meta.LOADER_VERSION.removeprefix("log_v")) >= 7
-    assert len(meta.CACHE_TABLES_4_5A) == 40
+    assert len(meta.CACHE_TABLES_4_5A) == 42
 
     records_root = tmp_path / "repo" / ".aw" / "records"
     state_root = tmp_path / "repo" / ".aw" / "state"
@@ -1451,7 +1451,7 @@ def test_log_v7_cache_rebuilds_automatically_to_log_v8_with_run_index_tables(
 
     assert meta.LOADER_VERSION.startswith("log_v")
     assert int(meta.LOADER_VERSION.removeprefix("log_v")) >= 8
-    assert len(meta.CACHE_TABLES_4_5A) == 40
+    assert len(meta.CACHE_TABLES_4_5A) == 42
     assert list(meta.CACHE_TABLES_4_5A) == sorted(meta.CACHE_TABLES_4_5A)
     expected_run_tables = (
         "attempts",
@@ -1514,7 +1514,7 @@ def test_log_v7_cache_rebuilds_automatically_to_log_v8_with_run_index_tables(
     finally:
         conn1.close()
 
-    # Re-opening must rebuild automatically with all 40 tables, 9 run tables, and 6 run indexes.
+    # Re-opening must rebuild automatically with all 42 tables, 9 run tables, 2 finalize tables, and indexes.
     conn2 = meta.open_cache(records_root, state_root)
     try:
         after_tables = sorted(
@@ -1525,7 +1525,9 @@ def test_log_v7_cache_rebuilds_automatically_to_log_v8_with_run_index_tables(
             if not r[0].startswith("sqlite_")
         )
         assert after_tables == sorted(meta.CACHE_TABLES_4_5A)
-        assert len(after_tables) == 40
+        assert len(after_tables) == 42
+        assert "changed_paths" in after_tables
+        assert "plan_items" in after_tables
 
         indexes = {
             r[0]

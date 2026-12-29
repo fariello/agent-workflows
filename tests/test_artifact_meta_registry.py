@@ -86,8 +86,26 @@ def test_op_schema_review_unknown_payload_key():
         meta.validate_event(ev, artifact_type="ipd")
 
 
-def test_op_schema_finalize_reserved():
-    ev = {
+def test_op_schema_finalize_registered_and_turn_reserved():
+    assert "finalize" in meta.COVERED_OPS
+    assert "finalize" in meta.OP_PAYLOAD_SCHEMAS
+    assert "finalize" not in meta.RESERVED_OPS
+    assert "turn" in meta.RESERVED_OPS
+
+    turn_ev = {
+        "v": 1,
+        "seq": 3,
+        "append": 3,
+        "at": "2026-11-06T12:00:00Z",
+        "actor": {"tool": "runner"},
+        "op": "turn",
+    }
+    with pytest.raises(
+        ValueError, match="no registered payload schema for reserved op 'turn'"
+    ):
+        meta.validate_event(turn_ev, artifact_type="ipd")
+
+    incomplete_finalize_ev = {
         "v": 1,
         "seq": 3,
         "append": 3,
@@ -95,10 +113,8 @@ def test_op_schema_finalize_reserved():
         "actor": {"tool": "finalize"},
         "op": "finalize",
     }
-    with pytest.raises(
-        ValueError, match="no registered payload schema for reserved op 'finalize'"
-    ):
-        meta.validate_event(ev, artifact_type="ipd")
+    with pytest.raises(ValueError, match="missing required key"):
+        meta.validate_event(incomplete_finalize_ev, artifact_type="ipd")
 
 
 def test_op_schema_rename_move_verb_refused():

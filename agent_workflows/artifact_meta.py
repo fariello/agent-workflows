@@ -53,6 +53,7 @@ from agent_workflows import project_context as _proj_ctx
 if TYPE_CHECKING:
     from agent_workflows import attention as _attention_mod
     from agent_workflows import ipd_lifecycle as _ipd_life
+    from agent_workflows import ipd_lint as _ipd_lint
     from agent_workflows import ipd_schema as _ipd_schema
     from agent_workflows import leak_sanitizer as _leak
     from agent_workflows import open_questions as _open_questions
@@ -69,6 +70,7 @@ else:
 
     _attention_mod = _lazy_module("agent_workflows.attention")
     _ipd_life = _lazy_module("agent_workflows.ipd_lifecycle")
+    _ipd_lint = _lazy_module("agent_workflows.ipd_lint")
     _ipd_schema = _lazy_module("agent_workflows.ipd_schema")
     _leak = _lazy_module("agent_workflows.leak_sanitizer")
     _open_questions = _lazy_module("agent_workflows.open_questions")
@@ -96,7 +98,7 @@ SUPPORTED_TYPES: Tuple[str, ...] = (
     "roadmap",
 )
 
-RESERVED_OPS: Tuple[str, ...] = ("finalize", "turn")
+RESERVED_OPS: Tuple[str, ...] = ("turn",)
 
 COVERED_OPS: Tuple[str, ...] = (
     "create",
@@ -114,7 +116,42 @@ COVERED_OPS: Tuple[str, ...] = (
     "oq_revise",
     "oq_resolve",
     "oq_defer",
+    "finalize",
 )
+
+FINALIZE_CHANGE_KINDS: FrozenSet[str] = frozenset(
+    ("added", "modified", "deleted", "renamed")
+)
+FINALIZE_VERIFIER_VERDICTS: FrozenSet[str] = frozenset(
+    ("agrees", "disagrees", "not-checked", "unrecognized")
+)
+FINALIZE_DECIDED_BY: FrozenSet[str] = frozenset(("driver", "verifier", "human"))
+FINALIZE_DECISIONS: FrozenSet[str] = frozenset(
+    ("verified", "refused", "accepted-with-override")
+)
+_FINALIZE_SCOPE_RESULTS: FrozenSet[str] = frozenset(("within", "widened", "exceeded"))
+_FINALIZE_EXEC_ITEM_KEYS: FrozenSet[str] = frozenset(
+    ("item_id", "item_kind", "execution_state")
+)
+_FINALIZE_VALID_ITEM_KEYS: FrozenSet[str] = frozenset(
+    ("item_id", "item_kind", "validates", "result", "verification")
+)
+_FINALIZE_VERIFICATION_KEYS: FrozenSet[str] = frozenset(
+    (
+        "evidence_present",
+        "evidence_digest",
+        "verifier_verdict",
+        "decided_by",
+        "decision",
+    )
+)
+_FINALIZE_PATH_REASON_KEYS: FrozenSet[str] = frozenset(("path", "reason"))
+_FINALIZE_SHA256_RE = re.compile(r"\A[0-9a-f]{64}\Z")
+_FINALIZE_DRIVE_LETTER_RE = re.compile(r"\A[A-Za-z]:")
+_FINALIZE_V_VALIDATES_LIST_RE = re.compile(
+    r"\bvalidates\s+(E-[0-9]{2,}(?:\s*(?:,\s*\band\b|,|/|&|\+|\band\b)\s*E-[0-9]{2,})*)"
+)
+_FINALIZE_E_ID_TOKEN_RE = re.compile(r"\bE-[0-9]{2,}\b")
 
 OQ_OPS: FrozenSet[str] = frozenset(("oq_open", "oq_revise", "oq_resolve", "oq_defer"))
 
@@ -286,7 +323,214 @@ OP_PAYLOAD_SCHEMAS: Dict[str, Dict[str, Tuple[type, bool]]] = {
         "carrier_evidence": (str, False),
         "carrier_declined": (str, False),
     },
+    "finalize": {
+        "changed_paths": (list, True),
+        "scope_result": (str, True),
+        "out_of_scope_paths": (list, True),
+        "widened_paths": (list, True),
+        "items": (list, True),
+        "turns": (list, True),
+    },
 }
+
+
+def is_orchestrator_fields(fields: Mapping[str, Any]) -> bool:
+    """Return True when ``fields`` describe an orchestrator plan (spec 34yef-mak44 OQ-29).
+
+    Matches ``plan_role == 'orchestrator'``, or an absent/empty ``plan_role`` with
+    ``order`` equal to ``0``, ``'0'``, or ``'00'`` (rejecting booleans).
+    """
+    raw_role = fields.get("plan_role")
+    role = raw_role.strip().lower() if isinstance(raw_role, str) else ""
+    if role == "orchestrator":
+        return True
+    if role:
+        return False
+    raw_order = fields.get("order")
+    if isinstance(raw_order, bool):
+        return False
+    if isinstance(raw_order, int):
+        return raw_order == 0
+    if isinstance(raw_order, str):
+        return raw_order.strip() in ("0", "00")
+    return False
+
+
+def normalize_observed_evidence(text: str) -> str:
+    """Normalize ``Observed evidence`` text for deterministic SHA-256 hashing (spec 34yef-mak44 R-02).
+
+    Converts CRLF and bare CR line endings to LF (``\\n``) and strips trailing
+    horizontal whitespace (spaces and tabs) from every line while preserving line
+    boundaries and fenced code blocks.
+    """
+    norm = text.replace("\r\n", "\n").replace("\r", "\n")
+    return "\n".join(line.rstrip(" \t") for line in norm.split("\n"))
+
+
+def observed_evidence_digest(text: str) -> Optional[str]:
+    """Return 64-char lowercase hex SHA-256 of normalized evidence text, or ``None`` if blank."""
+    if not text or not text.strip():
+        return None
+    normalized = normalize_observed_evidence(text)
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
+def _slice_raw_observed_evidence(raw_lines: List[str], leaf_line: int) -> str:
+    """Slice the raw multiline ``Observed evidence`` block under ``leaf_line`` (1-based).
+
+    Preserves line boundaries and CommonMark fenced code block delimiters while following
+    the same indentation and termination rules as ``ipd_lint.parse``.
+    """
+    n = len(raw_lines)
+    idx = leaf_line
+    fence_char = ""
+    fence_len = 0
+    last_block = ""
+    while idx < n:
+        raw = raw_lines[idx]
+        if "`" in raw or "~" in raw:
+            fence_char, fence_len, is_delim = _ipd_lint._fence_step(
+                raw, fence_char, fence_len
+            )
+            if is_delim:
+                idx += 1
+                continue
+        if fence_char:
+            idx += 1
+            continue
+        if raw.startswith("## ") or raw.startswith("### ") or raw.startswith("- ["):
+            break
+        if raw and raw[0].isspace():
+            msf = _ipd_lint._SUBFIELD_RE.match(raw)
+            if msf and msf.group(1).strip() == "Observed evidence":
+                parent_indent = _ipd_lint._indent_width(raw)
+                inline_val = msf.group(2)
+                cont_lines: List[str] = []
+                f_char = ""
+                f_len = 0
+                j = idx + 1
+                while j < n:
+                    cont_raw = raw_lines[j]
+                    if "`" in cont_raw or "~" in cont_raw:
+                        f_char, f_len, is_c_delim = _ipd_lint._fence_step(
+                            cont_raw, f_char, f_len
+                        )
+                        if is_c_delim:
+                            cont_lines.append(cont_raw)
+                            j += 1
+                            continue
+                    if f_char:
+                        cont_lines.append(cont_raw)
+                        j += 1
+                        continue
+                    if not cont_raw.strip():
+                        cont_lines.append(cont_raw)
+                        j += 1
+                        continue
+                    if (
+                        cont_raw[0].isspace()
+                        and _ipd_lint._SUBFIELD_RE.match(cont_raw)
+                        and _ipd_lint._indent_width(cont_raw) <= parent_indent
+                    ):
+                        break
+                    if cont_raw.startswith("- [") or cont_raw.startswith("#"):
+                        break
+                    if not cont_raw[:1].isspace():
+                        break
+                    cont_lines.append(cont_raw)
+                    j += 1
+                while cont_lines and not cont_lines[-1].strip():
+                    cont_lines.pop()
+                if inline_val.strip() and cont_lines:
+                    last_block = "\n".join([inline_val] + cont_lines)
+                elif inline_val.strip():
+                    last_block = inline_val
+                elif cont_lines:
+                    while cont_lines and not cont_lines[0].strip():
+                        cont_lines.pop(0)
+                    last_block = "\n".join(cont_lines)
+                else:
+                    last_block = ""
+                idx = j
+                continue
+        idx += 1
+    return last_block
+
+
+def extract_plan_items_from_text(
+    plan_text: str,
+    *,
+    state: Any = None,
+    path: Optional[Path] = None,
+) -> List[Dict[str, Any]]:
+    """Extract body-ordered ``E-*`` and ``V-*`` checklist item records from ``plan_text``.
+
+    Uses ``ipd_lint.parse`` for fence-aware leaf identification and ``evidence_present``
+    parity, parses all ``E-[0-9]{2,}`` targets from each ``V-*`` validates clause, and
+    slices raw multiline ``Observed evidence`` blocks directly from ``plan_text`` so line
+    breaks and fenced code blocks are preserved in the SHA-256 ``evidence_digest``.
+    """
+    src = plan_text or ""
+    doc = _ipd_lint.parse(src, state=state, path=path)
+    raw_lines = src.splitlines()
+    leaves = [
+        lf
+        for lf in (list(doc.exec_leaves) + list(doc.valid_leaves))
+        if lf.kind in ("E", "V") and lf.ident
+    ]
+    leaves.sort(key=lambda lf: lf.line)
+
+    out: List[Dict[str, Any]] = []
+    for ordinal, lf in enumerate(leaves, start=1):
+        if lf.kind == "E":
+            exec_state = lf.fields.get("Execution state", "").strip() or None
+            out.append(
+                {
+                    "item_id": lf.ident,
+                    "item_kind": "execution",
+                    "ordinal": ordinal,
+                    "validates": None,
+                    "execution_state": exec_state,
+                    "result": None,
+                    "evidence_present": None,
+                    "evidence_digest": None,
+                }
+            )
+        else:
+            m_val = _FINALIZE_V_VALIDATES_LIST_RE.search(lf.text)
+            if m_val:
+                validates_list = list(
+                    dict.fromkeys(_FINALIZE_E_ID_TOKEN_RE.findall(m_val.group(1)))
+                )
+            elif lf.target:
+                validates_list = [lf.target]
+            else:
+                validates_list = []
+
+            parsed_ev = lf.fields.get("Observed evidence", "").strip()
+            evidence_present = bool(parsed_ev)
+            evidence_digest: Optional[str] = None
+            if evidence_present:
+                raw_ev = _slice_raw_observed_evidence(raw_lines, lf.line)
+                evidence_digest = observed_evidence_digest(raw_ev)
+                if evidence_digest is None:
+                    evidence_digest = observed_evidence_digest(parsed_ev)
+
+            res_val = lf.fields.get("Result", "").strip() or None
+            out.append(
+                {
+                    "item_id": lf.ident,
+                    "item_kind": "validation",
+                    "ordinal": ordinal,
+                    "validates": validates_list,
+                    "execution_state": None,
+                    "result": res_val,
+                    "evidence_present": evidence_present,
+                    "evidence_digest": evidence_digest,
+                }
+            )
+    return out
+
 
 # The Field Registry (E-01, 4.2c, 4.5c)
 _COMMON_FIELDS: Dict[str, FieldDef] = {
@@ -961,6 +1205,17 @@ def validate_event(
                         f"{_qschema.MAX_CARRIER_DECLINED_LENGTH} characters"
                     )
 
+    elif op == "finalize":
+        _validate_finalize_event(
+            event,
+            artifact_type=artifact_type,
+            repo_root=None,
+            ruleset=None,
+            include_warn=False,
+            migration_import=False,
+            skip_leak_check=True,
+        )
+
     # Fields validation if present
     if "fields" in event:
         fields = event["fields"]
@@ -1575,6 +1830,442 @@ def _writer_ruleset(repo_root: Path) -> "_leak.Ruleset":
     return ruleset
 
 
+_REPLAY_RULESET_CACHE: Dict[Tuple[Any, ...], "_leak.Ruleset"] = {}
+_REPLAY_RULESET_CACHE_MAX = 64
+
+
+def _replay_ruleset(repo_root: Optional[Path]) -> "_leak.Ruleset":
+    """Return a cached portable fail-only leak ruleset for ``replay()`` (spec 34yef-mak44 R-12).
+
+    Uses ``include_warn=False`` so machine-local username or hostname warn tokens never
+    reject valid committed logs across clones, and works when ``repo_root`` is ``None``.
+    """
+    if repo_root is None:
+        return _leak.Ruleset(
+            fail=dict(_leak._FAIL_PATTERNS),
+            allow_line_substrings=_leak._ALLOWED_LINE_SUBSTRINGS,
+        )
+    cache_key: Optional[Tuple[Any, ...]] = None
+    try:
+        resolved = _core._resolved_root(repo_root)
+        allowlist_path = _leak.resolve_allowlist_path(resolved)
+        hints_path = _leak._config_dir() / _leak.USER_HINTS_FILENAME
+        cache_key = (
+            str(resolved),
+            str(allowlist_path),
+            _stat_sig(allowlist_path),
+            str(hints_path),
+            _stat_sig(hints_path),
+        )
+        cached = _REPLAY_RULESET_CACHE.get(cache_key)
+        if cached is not None:
+            return _leak.Ruleset(
+                fail=dict(cached.fail),
+                warn={},
+                allow_line_substrings=cached.allow_line_substrings,
+            )
+    except Exception:
+        cache_key = None
+
+    rs = _leak.build_ruleset(repo_root, include_warn=False)
+    if cache_key is not None:
+        if len(_REPLAY_RULESET_CACHE) >= _REPLAY_RULESET_CACHE_MAX:
+            _REPLAY_RULESET_CACHE.clear()
+        _REPLAY_RULESET_CACHE[cache_key] = _leak.Ruleset(
+            fail=dict(rs.fail),
+            warn={},
+            allow_line_substrings=rs.allow_line_substrings,
+        )
+    return rs
+
+
+def _validate_finalize_path(
+    p_str: Any,
+    label: str,
+    *,
+    repo_root: Optional[Path] = None,
+    ruleset: Optional["_leak.Ruleset"] = None,
+    include_warn: bool = True,
+    skip_leak_check: bool = False,
+) -> None:
+    """Validate one repository-relative path inside an ``op: finalize`` payload (spec 34yef-mak44 R-12)."""
+    if not isinstance(p_str, str):
+        raise ValueError(f"{label} must be a string")
+    if not p_str or not p_str.strip() or p_str == ".":
+        raise ValueError(f"{label} must be a non-empty relative path (not '.')")
+    if p_str != p_str.strip():
+        raise ValueError(
+            f"{label} must not have leading or trailing whitespace: {p_str!r}"
+        )
+    _check_string_safety(label, p_str, prose=False, migration_import=False)
+    p = Path(p_str)
+    if (
+        p.is_absolute()
+        or p_str.startswith("/")
+        or p_str.startswith("\\")
+        or _FINALIZE_DRIVE_LETTER_RE.match(p_str)
+        or _WINDOWS_DRIVE_RE.match(p_str)
+    ):
+        raise ValueError(f"{label} must be repository-relative: {p_str!r}")
+    if ".." in p.parts or ".." in p_str.replace("\\", "/").split("/"):
+        raise ValueError(f"{label} must not contain '..' segments: {p_str!r}")
+    if repo_root is not None:
+        try:
+            resolved = (repo_root / p).resolve()
+            resolved_root = repo_root.resolve()
+            if resolved_root not in resolved.parents:
+                raise ValueError(
+                    f"{label} must resolve inside repository root: {p_str!r}"
+                )
+        except ValueError:
+            raise
+        except Exception as exc:
+            raise ValueError(f"failed to resolve {label} {p_str!r}: {exc}") from exc
+    if not skip_leak_check and ruleset is not None:
+        _check_leak_sanitizer(p_str, label, ruleset, include_warn=include_warn)
+
+
+def _validate_finalize_event(
+    ev: Mapping[str, Any],
+    *,
+    artifact_type: Optional[str],
+    repo_root: Optional[Path] = None,
+    ruleset: Optional["_leak.Ruleset"] = None,
+    include_warn: bool = True,
+    migration_import: bool = False,
+    skip_leak_check: bool = False,
+) -> None:
+    """Validate structural, schema, and R-12 security/privacy rules for an ``op: finalize`` event."""
+    if artifact_type is not None and artifact_type != "ipd":
+        raise ValueError(
+            f"op 'finalize' is only allowed for artifact_type 'ipd', got {artifact_type!r}"
+        )
+
+    schema = OP_PAYLOAD_SCHEMAS["finalize"]
+    for req_key, (req_type, _required) in schema.items():
+        if req_key not in ev:
+            raise ValueError(f"finalize event missing required key '{req_key}'")
+        val = ev[req_key]
+        if not isinstance(val, req_type):
+            raise ValueError(
+                f"finalize event '{req_key}' must be {req_type.__name__}, "
+                f"got {type(val).__name__}"
+            )
+
+    # 1. changed_paths: strictly sorted unique repo-relative paths with valid change kinds
+    prev_cp_path: Optional[str] = None
+    for idx, cp in enumerate(ev["changed_paths"]):
+        if not isinstance(cp, dict):
+            raise ValueError(
+                f"finalize changed_paths[{idx}] must be a dict, got {type(cp).__name__}"
+            )
+        change = cp.get("change")
+        if not isinstance(change, str) or change not in FINALIZE_CHANGE_KINDS:
+            raise ValueError(
+                f"finalize changed_paths[{idx}] invalid change {change!r}; "
+                f"expected one of {sorted(FINALIZE_CHANGE_KINDS)}"
+            )
+        expected_keys = (
+            frozenset(("path", "change", "from_path"))
+            if change == "renamed"
+            else frozenset(("path", "change"))
+        )
+        cp_keys = frozenset(cp.keys())
+        if cp_keys != expected_keys:
+            missing = sorted(expected_keys - cp_keys)
+            extra = sorted(cp_keys - expected_keys)
+            if change == "renamed" and "from_path" in missing:
+                raise ValueError(
+                    f"finalize changed_paths[{idx}] with change='renamed' requires 'from_path'"
+                )
+            if change != "renamed" and "from_path" in extra:
+                raise ValueError(
+                    f"finalize changed_paths[{idx}] with change={change!r} must not include 'from_path'"
+                )
+            raise ValueError(
+                f"finalize changed_paths[{idx}] invalid keys (missing={missing}, extra={extra})"
+            )
+        cp_path = cp["path"]
+        _validate_finalize_path(
+            cp_path,
+            f"finalize.changed_paths[{idx}].path",
+            repo_root=repo_root,
+            ruleset=ruleset,
+            include_warn=include_warn,
+            skip_leak_check=skip_leak_check,
+        )
+        if prev_cp_path is not None:
+            if cp_path == prev_cp_path:
+                raise ValueError(
+                    f"finalize changed_paths contains duplicate path: {cp_path!r}"
+                )
+            if cp_path < prev_cp_path:
+                raise ValueError(
+                    f"finalize changed_paths must be strictly sorted by path: "
+                    f"{cp_path!r} follows {prev_cp_path!r}"
+                )
+        prev_cp_path = cp_path
+        if change == "renamed":
+            from_path = cp["from_path"]
+            _validate_finalize_path(
+                from_path,
+                f"finalize.changed_paths[{idx}].from_path",
+                repo_root=repo_root,
+                ruleset=ruleset,
+                include_warn=include_warn,
+                skip_leak_check=skip_leak_check,
+            )
+            if from_path == cp_path:
+                raise ValueError(
+                    f"finalize changed_paths[{idx}] renamed 'from_path' must differ from 'path': {cp_path!r}"
+                )
+
+    # 2. scope_result and path-with-reason exception lists
+    sr = ev["scope_result"]
+    if sr not in _FINALIZE_SCOPE_RESULTS:
+        raise ValueError(
+            f"finalize invalid scope_result {sr!r}; "
+            f"expected one of {tuple(sorted(_FINALIZE_SCOPE_RESULTS))}"
+        )
+
+    for list_name in ("out_of_scope_paths", "widened_paths"):
+        for idx, entry in enumerate(ev[list_name]):
+            if not isinstance(entry, dict):
+                raise ValueError(
+                    f"finalize {list_name}[{idx}] must be a dict, got {type(entry).__name__}"
+                )
+            ekeys = frozenset(entry.keys())
+            if ekeys != _FINALIZE_PATH_REASON_KEYS:
+                missing = sorted(_FINALIZE_PATH_REASON_KEYS - ekeys)
+                extra = sorted(ekeys - _FINALIZE_PATH_REASON_KEYS)
+                raise ValueError(
+                    f"finalize {list_name}[{idx}] must have exact keys ('path', 'reason') "
+                    f"(missing={missing}, extra={extra})"
+                )
+            _validate_finalize_path(
+                entry["path"],
+                f"finalize.{list_name}[{idx}].path",
+                repo_root=repo_root,
+                ruleset=ruleset,
+                include_warn=include_warn,
+                skip_leak_check=skip_leak_check,
+            )
+            reason = entry["reason"]
+            if not isinstance(reason, str):
+                raise ValueError(
+                    f"finalize {list_name}[{idx}].reason must be a string, "
+                    f"got {type(reason).__name__}"
+                )
+            _check_string_safety(
+                f"finalize.{list_name}[{idx}].reason",
+                reason,
+                prose=True,
+                migration_import=False,
+            )
+            _check_no_absolute_paths_in_text(
+                f"finalize.{list_name}[{idx}].reason", reason
+            )
+            if not skip_leak_check and ruleset is not None:
+                _check_leak_sanitizer(
+                    reason,
+                    f"finalize.{list_name}[{idx}].reason",
+                    ruleset,
+                    include_warn=include_warn,
+                )
+
+    # 3. items: strict closed-key execution and validation items, zero prose keys
+    seen_item_ids: Set[str] = set()
+    for idx, item in enumerate(ev["items"]):
+        if not isinstance(item, dict):
+            raise ValueError(
+                f"finalize items[{idx}] must be a dict, got {type(item).__name__}"
+            )
+        item_id = item.get("item_id")
+        if not isinstance(item_id, str) or not item_id or item_id != item_id.strip():
+            raise ValueError(
+                f"finalize items[{idx}].item_id must be a non-empty trimmed string"
+            )
+        _check_string_safety(
+            f"finalize.items[{idx}].item_id",
+            item_id,
+            prose=False,
+            migration_import=False,
+        )
+        if item_id in seen_item_ids:
+            raise ValueError(f"finalize items contains duplicate item_id: {item_id!r}")
+        seen_item_ids.add(item_id)
+
+        item_kind = item.get("item_kind")
+        ikeys = frozenset(item.keys())
+        if item_kind == "execution":
+            if ikeys != _FINALIZE_EXEC_ITEM_KEYS:
+                missing = sorted(_FINALIZE_EXEC_ITEM_KEYS - ikeys)
+                extra = sorted(ikeys - _FINALIZE_EXEC_ITEM_KEYS)
+                raise ValueError(
+                    f"finalize items[{idx}] execution item has invalid keys "
+                    f"(missing={missing}, extra={extra})"
+                )
+            exec_state = item["execution_state"]
+            if (
+                not isinstance(exec_state, str)
+                or exec_state not in _ipd_schema.EXEC_STATES
+            ):
+                raise ValueError(
+                    f"finalize items[{idx}] invalid execution_state {exec_state!r}; "
+                    f"expected one of {sorted(_ipd_schema.EXEC_STATES)}"
+                )
+        elif item_kind == "validation":
+            if ikeys != _FINALIZE_VALID_ITEM_KEYS:
+                missing = sorted(_FINALIZE_VALID_ITEM_KEYS - ikeys)
+                extra = sorted(ikeys - _FINALIZE_VALID_ITEM_KEYS)
+                raise ValueError(
+                    f"finalize items[{idx}] validation item has invalid keys "
+                    f"(missing={missing}, extra={extra})"
+                )
+            validates = item["validates"]
+            if not isinstance(validates, list):
+                raise ValueError(
+                    f"finalize items[{idx}].validates must be a list, "
+                    f"got {type(validates).__name__}"
+                )
+            for v_idx, v_target in enumerate(validates):
+                if (
+                    not isinstance(v_target, str)
+                    or not v_target
+                    or v_target != v_target.strip()
+                ):
+                    raise ValueError(
+                        f"finalize items[{idx}].validates[{v_idx}] must be a non-empty trimmed string"
+                    )
+                _check_string_safety(
+                    f"finalize.items[{idx}].validates[{v_idx}]",
+                    v_target,
+                    prose=False,
+                    migration_import=False,
+                )
+            res_val = item["result"]
+            if (
+                not isinstance(res_val, str)
+                or res_val not in _ipd_schema.VALIDATION_RESULTS
+            ):
+                raise ValueError(
+                    f"finalize items[{idx}] invalid result {res_val!r}; "
+                    f"expected one of {sorted(_ipd_schema.VALIDATION_RESULTS)}"
+                )
+            verif = item["verification"]
+            if not isinstance(verif, dict):
+                raise ValueError(
+                    f"finalize items[{idx}].verification must be a dict, "
+                    f"got {type(verif).__name__}"
+                )
+            vkeys = frozenset(verif.keys())
+            if vkeys != _FINALIZE_VERIFICATION_KEYS:
+                missing = sorted(_FINALIZE_VERIFICATION_KEYS - vkeys)
+                extra = sorted(vkeys - _FINALIZE_VERIFICATION_KEYS)
+                raise ValueError(
+                    f"finalize items[{idx}].verification has invalid keys "
+                    f"(missing={missing}, extra={extra})"
+                )
+            ev_present = verif["evidence_present"]
+            if not isinstance(ev_present, bool):
+                raise ValueError(
+                    f"finalize items[{idx}].verification.evidence_present must be bool, "
+                    f"got {type(ev_present).__name__}"
+                )
+            ev_digest = verif["evidence_digest"]
+            if ev_present is False:
+                if ev_digest is not None:
+                    raise ValueError(
+                        f"finalize items[{idx}].verification.evidence_digest must be null "
+                        f"when evidence_present is false, got {ev_digest!r}"
+                    )
+            else:
+                if not isinstance(ev_digest, str) or not _FINALIZE_SHA256_RE.match(
+                    ev_digest
+                ):
+                    raise ValueError(
+                        f"finalize items[{idx}].verification.evidence_digest must be a "
+                        f"64-char lowercase hex SHA-256 string when evidence_present is true, "
+                        f"got {ev_digest!r}"
+                    )
+            vv = verif["verifier_verdict"]
+            if not isinstance(vv, str) or vv not in FINALIZE_VERIFIER_VERDICTS:
+                raise ValueError(
+                    f"finalize items[{idx}].verification invalid verifier_verdict {vv!r}; "
+                    f"expected one of {sorted(FINALIZE_VERIFIER_VERDICTS)}"
+                )
+            db = verif["decided_by"]
+            if not isinstance(db, str) or db not in FINALIZE_DECIDED_BY:
+                raise ValueError(
+                    f"finalize items[{idx}].verification invalid decided_by {db!r}; "
+                    f"expected one of {sorted(FINALIZE_DECIDED_BY)}"
+                )
+            dec = verif["decision"]
+            if not isinstance(dec, str) or dec not in FINALIZE_DECISIONS:
+                raise ValueError(
+                    f"finalize items[{idx}].verification invalid decision {dec!r}; "
+                    f"expected one of {sorted(FINALIZE_DECISIONS)}"
+                )
+        else:
+            raise ValueError(
+                f"finalize items[{idx}] invalid item_kind {item_kind!r}; "
+                "expected 'execution' or 'validation'"
+            )
+
+    # 4. turns: strictly sorted unique positive integers (excluding bool)
+    prev_turn: Optional[int] = None
+    for idx, t_seq in enumerate(ev["turns"]):
+        if isinstance(t_seq, bool) or not isinstance(t_seq, int) or t_seq < 1:
+            raise ValueError(
+                f"finalize turns[{idx}] must be an integer >= 1 (not bool), got {t_seq!r}"
+            )
+        if prev_turn is not None:
+            if t_seq == prev_turn:
+                raise ValueError(f"finalize turns contains duplicate seq: {t_seq}")
+            if t_seq < prev_turn:
+                raise ValueError(
+                    f"finalize turns must be strictly sorted ascending: {t_seq} follows {prev_turn}"
+                )
+        prev_turn = t_seq
+
+
+def _validate_finalize_append_group(
+    artifact_type: str,
+    app_evs: Sequence[Mapping[str, Any]],
+    *,
+    prior_status: Optional[str] = None,
+) -> None:
+    """Enforce per-append placement rules for ``op: finalize`` (spec 34yef-mak44 R-01)."""
+    finalize_evs = [e for e in app_evs if e.get("op") == "finalize"]
+    if not finalize_evs:
+        return
+    if artifact_type != "ipd":
+        raise ValueError(
+            f"op 'finalize' is only allowed for artifact_type 'ipd', got {artifact_type!r}"
+        )
+    if len(finalize_evs) > 1:
+        raise ValueError("at most one 'finalize' event is allowed per append")
+    exec_transitions = [
+        e for e in app_evs if e.get("op") == "transition" and e.get("to") == "executed"
+    ]
+    if not exec_transitions:
+        raise ValueError(
+            "op 'finalize' must be paired with a 'transition' to 'executed' in the same append"
+        )
+    if prior_status is not None and prior_status in _plans.TERMINAL:
+        raise ValueError(
+            f"op 'finalize' is not allowed on an already-terminal plan ({prior_status!r}) "
+            "without reopening first via allow-terminal-reopen"
+        )
+    for t_ev in exec_transitions:
+        from_s = t_ev.get("from")
+        if from_s is None or from_s in _plans.TERMINAL:
+            raise ValueError(
+                f"op 'finalize' requires a 'transition' to 'executed' from a non-terminal "
+                f"status, got from={from_s!r}"
+            )
+
+
 def validate_new_events(
     artifact_type: str,
     events: List[Dict[str, Any]],
@@ -1692,6 +2383,16 @@ def validate_new_events(
                 migration_import=migration_import,
                 skip_leak_check=skip_leak_check,
             )
+        elif ev["op"] == "finalize":
+            _validate_finalize_event(
+                ev,
+                artifact_type=artifact_type,
+                repo_root=repo_root,
+                ruleset=ruleset,
+                include_warn=not migration_import,
+                migration_import=migration_import,
+                skip_leak_check=skip_leak_check,
+            )
 
         # Fields string safety
         fields = ev.get("fields")
@@ -1792,6 +2493,13 @@ def validate_new_events(
                             raise ValueError(
                                 f"fields.{fk} entries must be strings, got {type(elem).__name__}"
                             )
+
+    # Append-group placement checks (e.g. op: finalize pairing, uniqueness, non-terminal source)
+    grouped_new: Dict[int, List[Dict[str, Any]]] = {}
+    for ev in events:
+        grouped_new.setdefault(ev["append"], []).append(ev)
+    for app_evs in grouped_new.values():
+        _validate_finalize_append_group(artifact_type, app_evs)
 
 
 # --------------------------------------------------------------------------------------
@@ -2200,6 +2908,8 @@ def replay(
     reviews_rows: List[Dict[str, Any]] = []
     coverage_rows: List[Dict[str, Any]] = []
     scope_exceptions: List[Dict[str, Any]] = []
+    changed_paths_rows: List[Dict[str, Any]] = []
+    plan_items_rows: List[Dict[str, Any]] = []
     dependencies_rows: List[Dict[str, Any]] = []
     lineage_rows: List[Dict[str, Any]] = []
     graduation_targets_rows: List[Dict[str, Any]] = []
@@ -2208,6 +2918,10 @@ def replay(
     actors_map: Dict[str, Dict[str, Any]] = {}
     oq_states: Dict[str, Dict[str, Any]] = {}
     oq_summaries: Dict[str, str] = {}
+    replay_repo_root: Optional[Path] = (
+        _resolve_repo_root(records_root) if records_root is not None else None
+    )
+    replay_leak_ruleset: Optional["_leak.Ruleset"] = None
 
     current_fields: Dict[str, Any] = {}
     current_status: Optional[str] = None
@@ -2233,6 +2947,9 @@ def replay(
                 and trans_from in ("reviewed", "approved", "auto-approved", "executed")
             )
             or (trans_from == "to-review" and trans_to == "draft")
+        )
+        _validate_finalize_append_group(
+            artifact_type, app_evs, prior_status=current_status
         )
 
         for ev in app_evs:
@@ -2637,6 +3354,100 @@ def replay(
                 cur_oq["resolved_at"] = res.get("resolved_at")
                 cur_oq["resolved_by"] = res.get("resolved_by")
 
+            elif op == "finalize":
+                if replay_leak_ruleset is None:
+                    replay_leak_ruleset = _replay_ruleset(replay_repo_root)
+                _validate_finalize_event(
+                    ev,
+                    artifact_type=artifact_type,
+                    repo_root=replay_repo_root,
+                    ruleset=replay_leak_ruleset,
+                    include_warn=False,
+                    migration_import=migration_import,
+                    skip_leak_check=False,
+                )
+                for fk in ("scope_result", "out_of_scope_paths", "widened_paths"):
+                    fv = ev[fk]
+                    old_v = current_fields.get(fk)
+                    current_fields[fk] = fv
+                    field_changes.append(
+                        {
+                            "id6": id6,
+                            "seq": s,
+                            "field": fk,
+                            "old_value": json.dumps(old_v)
+                            if old_v is not None
+                            else None,
+                            "new_value": json.dumps(fv),
+                            "unset": 0,
+                        }
+                    )
+                oos_map: Dict[str, str] = {
+                    entry["path"]: entry["reason"] for entry in ev["out_of_scope_paths"]
+                }
+                widened_map: Dict[str, str] = {
+                    entry["path"]: entry["reason"] for entry in ev["widened_paths"]
+                }
+                for cp in ev["changed_paths"]:
+                    cp_path = cp["path"]
+                    changed_paths_rows.append(
+                        {
+                            "id6": id6,
+                            "finalize_seq": s,
+                            "path": cp_path,
+                            "change": cp["change"],
+                            "from_path": cp.get("from_path"),
+                            "in_scope": 0 if cp_path in oos_map else 1,
+                            "scope_reason": oos_map.get(cp_path)
+                            or widened_map.get(cp_path)
+                            or None,
+                        }
+                    )
+                new_plan_items: List[Dict[str, Any]] = []
+                for ordinal_idx, it in enumerate(ev["items"], start=1):
+                    if it["item_kind"] == "execution":
+                        new_plan_items.append(
+                            {
+                                "id6": id6,
+                                "item_id": it["item_id"],
+                                "item_kind": "execution",
+                                "ordinal": ordinal_idx,
+                                "validates": None,
+                                "execution_state": it["execution_state"],
+                                "result": None,
+                                "evidence_present": None,
+                                "evidence_digest": None,
+                                "verifier_verdict": None,
+                                "decided_by": None,
+                                "decision": None,
+                                "source": "finalize",
+                                "finalize_seq": s,
+                            }
+                        )
+                    else:
+                        verif = it["verification"]
+                        new_plan_items.append(
+                            {
+                                "id6": id6,
+                                "item_id": it["item_id"],
+                                "item_kind": "validation",
+                                "ordinal": ordinal_idx,
+                                "validates": json.dumps(it["validates"]),
+                                "execution_state": None,
+                                "result": it["result"],
+                                "evidence_present": 1
+                                if verif["evidence_present"]
+                                else 0,
+                                "evidence_digest": verif["evidence_digest"],
+                                "verifier_verdict": verif["verifier_verdict"],
+                                "decided_by": verif["decided_by"],
+                                "decision": verif["decision"],
+                                "source": "finalize",
+                                "finalize_seq": s,
+                            }
+                        )
+                plan_items_rows = new_plan_items
+
         # Post-append invariants check:
         # 1. If transitioning away from approved, approval must not survive!
         if from_approved and "approval" in current_fields:
@@ -2809,6 +3620,8 @@ def replay(
     projection_data: Dict[str, Any] = {
         "scope_paths": sp_list,
         "scope_exceptions": se_list,
+        "changed_paths": changed_paths_rows,
+        "plan_items": plan_items_rows,
         "dependencies": dependencies_rows,
         "lineage": lineage_rows,
         "graduation_targets": graduation_targets_rows,
@@ -3402,7 +4215,10 @@ LAYOUT_VERSION = "layout_v1"
 #: existing SQLite caches rebuild with replayed `reviews.review_ref` bindings.
 #: "log_v10" (99dob-kab27): discards cached `review_staleness_cache` rows computed before the
 #: migrated-baseline fix so pre-fix verdicts are never served and `open_cache` rebuilds `index.db`.
-LOADER_VERSION = "log_v10"
+#: "log_v11" (42buh-dik66, spec 34yef-mak44): adds `changed_paths` and `plan_items` SQLite
+#: cache tables plus `idx_changed_paths_path` for tracked `op: finalize` execution records and
+#: body-indexed plan checklist items, rebuilding pre-existing `log_v10` caches automatically.
+LOADER_VERSION = "log_v11"
 
 RUN_READER_VERSION = "1.0.0"
 
@@ -3418,7 +4234,7 @@ RUN_INDEX_TABLES: Tuple[str, ...] = (
     "turn_steps",
 )
 
-# The cache table set (4.5a core + 68guy-yox20 body/citation/staleness + 93gim-xeb44 open_questions + 87nuf-yiz96 run index): 40 tables
+# The cache table set (4.5a core + 68guy-yox20 body/citation/staleness + 93gim-xeb44 open_questions + 87nuf-yiz96 run index + 42buh-dik66 finalize execution record): 42 tables
 CACHE_TABLES_4_5A: Tuple[str, ...] = (
     "actors",
     "artifact_paths",
@@ -3426,6 +4242,7 @@ CACHE_TABLES_4_5A: Tuple[str, ...] = (
     "attempts",
     "backlog",
     "body_metrics",
+    "changed_paths",
     "dependencies",
     "directories",
     "events",
@@ -3437,6 +4254,7 @@ CACHE_TABLES_4_5A: Tuple[str, ...] = (
     "lineage",
     "meta",
     "open_questions",
+    "plan_items",
     "prompt",
     "release",
     "release_gates",
@@ -3598,6 +4416,33 @@ def generate_schema(registry: Optional[Dict[str, Dict[str, FieldDef]]] = None) -
             exception_kind TEXT,
             source TEXT,
             PRIMARY KEY (id6, ordinal)
+        );""",
+            """CREATE TABLE IF NOT EXISTS changed_paths (
+            id6 TEXT NOT NULL,
+            finalize_seq INTEGER NOT NULL,
+            path TEXT NOT NULL,
+            change TEXT NOT NULL,
+            from_path TEXT,
+            in_scope INTEGER NOT NULL,
+            scope_reason TEXT,
+            PRIMARY KEY (id6, finalize_seq, path)
+        );""",
+            """CREATE TABLE IF NOT EXISTS plan_items (
+            id6 TEXT NOT NULL,
+            item_id TEXT NOT NULL,
+            item_kind TEXT NOT NULL,
+            ordinal INTEGER NOT NULL,
+            validates TEXT,
+            execution_state TEXT,
+            result TEXT,
+            evidence_present INTEGER,
+            evidence_digest TEXT,
+            verifier_verdict TEXT,
+            decided_by TEXT,
+            decision TEXT,
+            source TEXT NOT NULL,
+            finalize_seq INTEGER,
+            PRIMARY KEY (id6, item_id)
         );""",
             """CREATE TABLE IF NOT EXISTS dependencies (
             dependent_id6 TEXT,
@@ -3941,6 +4786,7 @@ def generate_schema(registry: Optional[Dict[str, Dict[str, FieldDef]]] = None) -
             "CREATE INDEX IF NOT EXISTS idx_reviews_subject_kind_seq ON reviews(subject_id6, review_kind, seq);",
             "CREATE INDEX IF NOT EXISTS idx_reviews_source_path ON reviews(source_path);",
             "CREATE INDEX IF NOT EXISTS idx_artifact_paths_path ON artifact_paths(path);",
+            "CREATE INDEX IF NOT EXISTS idx_changed_paths_path ON changed_paths(path);",
             "CREATE INDEX IF NOT EXISTS idx_open_questions_status_blocking ON open_questions(status, blocking);",
             "CREATE INDEX IF NOT EXISTS idx_open_questions_set_status ON open_questions(set_id, status);",
             "CREATE INDEX IF NOT EXISTS idx_open_questions_artifact ON open_questions(artifact_id);",
@@ -5580,6 +6426,11 @@ def _delete_artifact_projection(
     conn.execute("DELETE FROM scope_paths WHERE id6 = ?", (id6,))
     conn.execute("DELETE FROM artifact_paths WHERE id6 = ?", (id6,))
     conn.execute("DELETE FROM scope_exceptions WHERE id6 = ?", (id6,))
+    conn.execute("DELETE FROM changed_paths WHERE id6 = ?", (id6,))
+    conn.execute(
+        "DELETE FROM plan_items WHERE id6 = ? AND source = 'finalize'",
+        (id6,),
+    )
     conn.execute("DELETE FROM dependencies WHERE dependent_id6 = ?", (id6,))
     conn.execute("DELETE FROM lineage WHERE child_id6 = ?", (id6,))
     conn.execute("DELETE FROM graduation_targets WHERE source_id6 = ?", (id6,))
@@ -5738,6 +6589,67 @@ def _project_artifact_body(
                 ) VALUES (?, ?, ?)""",
                 [(path_str, file_id6, tid) for tid in sorted(targets)],
             )
+
+    if is_plan and file_id6:
+        has_finalize_items = (
+            conn.execute(
+                "SELECT 1 FROM plan_items WHERE id6 = ? AND source = 'finalize' LIMIT 1",
+                (file_id6,),
+            ).fetchone()
+            is not None
+        )
+        if not has_finalize_items:
+            conn.execute(
+                "DELETE FROM plan_items WHERE id6 = ? AND source = 'body'",
+                (file_id6,),
+            )
+            body_items = extract_plan_items_from_text(text_s)
+            if body_items:
+                seen_item_ids: Set[str] = set()
+                pi_rows: List[Tuple[Any, ...]] = []
+                for it in body_items:
+                    iid = it["item_id"]
+                    if iid in seen_item_ids:
+                        continue
+                    seen_item_ids.add(iid)
+                    is_val = it["item_kind"] == "validation"
+                    validates_json = (
+                        json.dumps(it["validates"])
+                        if is_val and it["validates"] is not None
+                        else None
+                    )
+                    ev_pres = (
+                        (1 if it["evidence_present"] else 0)
+                        if is_val and it["evidence_present"] is not None
+                        else None
+                    )
+                    pi_rows.append(
+                        (
+                            file_id6,
+                            iid,
+                            it["item_kind"],
+                            it["ordinal"],
+                            validates_json,
+                            it["execution_state"],
+                            it["result"],
+                            ev_pres,
+                            it["evidence_digest"],
+                            None,
+                            None,
+                            None,
+                            "body",
+                            None,
+                        )
+                    )
+                if pi_rows:
+                    conn.executemany(
+                        """INSERT OR REPLACE INTO plan_items (
+                            id6, item_id, item_kind, ordinal, validates,
+                            execution_state, result, evidence_present, evidence_digest,
+                            verifier_verdict, decided_by, decision, source, finalize_seq
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        pi_rows,
+                    )
 
 
 def _recompute_release_gate_targets(conn: sqlite3.Connection) -> None:
@@ -5916,6 +6828,14 @@ def _load_sources(
                 ):
                     if id6:
                         conn.execute(
+                            "DELETE FROM changed_paths WHERE id6 = ?",
+                            (id6,),
+                        )
+                        conn.execute(
+                            "DELETE FROM plan_items WHERE id6 = ? AND source = 'finalize'",
+                            (id6,),
+                        )
+                        conn.execute(
                             "DELETE FROM open_questions WHERE artifact_id = ? AND format = 'v2'",
                             (id6,),
                         )
@@ -5928,6 +6848,10 @@ def _load_sources(
                                 "DELETE FROM open_questions WHERE artifact_id = ?",
                                 (id6,),
                             )
+                            conn.execute(
+                                "DELETE FROM plan_items WHERE id6 = ?",
+                                (id6,),
+                            )
                         else:
                             _sync_body_metrics_oq_counts(conn, id6)
                 elif prior_role in ("artifact", "walkthrough"):
@@ -5936,6 +6860,15 @@ def _load_sources(
                         (oq_src,),
                     )
                     if id6:
+                        has_other_artifact = conn.execute(
+                            "SELECT 1 FROM files WHERE id6 = ? AND file_role = 'artifact' LIMIT 1",
+                            (id6,),
+                        ).fetchone()
+                        if not has_other_artifact:
+                            conn.execute(
+                                "DELETE FROM plan_items WHERE id6 = ? AND source = 'body'",
+                                (id6,),
+                            )
                         _sync_body_metrics_oq_counts(conn, id6)
                 if prior_role == "review":
                     if path_str:
@@ -6050,6 +6983,54 @@ def _load_sources(
                                 se["exception_kind"],
                                 se["source"],
                             ),
+                        )
+                    cp_rows = proj.get("changed_paths") or []
+                    if cp_rows:
+                        conn.executemany(
+                            """INSERT OR REPLACE INTO changed_paths (
+                                id6, finalize_seq, path, change, from_path, in_scope, scope_reason
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                            [
+                                (
+                                    cp["id6"],
+                                    cp["finalize_seq"],
+                                    cp["path"],
+                                    cp["change"],
+                                    cp["from_path"],
+                                    cp["in_scope"],
+                                    cp["scope_reason"],
+                                )
+                                for cp in cp_rows
+                            ],
+                        )
+                    pi_rows = proj.get("plan_items") or []
+                    if pi_rows:
+                        conn.execute("DELETE FROM plan_items WHERE id6 = ?", (id6,))
+                        conn.executemany(
+                            """INSERT OR REPLACE INTO plan_items (
+                                id6, item_id, item_kind, ordinal, validates,
+                                execution_state, result, evidence_present, evidence_digest,
+                                verifier_verdict, decided_by, decision, source, finalize_seq
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                            [
+                                (
+                                    pi["id6"],
+                                    pi["item_id"],
+                                    pi["item_kind"],
+                                    pi["ordinal"],
+                                    pi["validates"],
+                                    pi["execution_state"],
+                                    pi["result"],
+                                    pi["evidence_present"],
+                                    pi["evidence_digest"],
+                                    pi["verifier_verdict"],
+                                    pi["decided_by"],
+                                    pi["decision"],
+                                    pi["source"],
+                                    pi["finalize_seq"],
+                                )
+                                for pi in pi_rows
+                            ],
                         )
                     for dep in proj["dependencies"]:
                         conn.execute(
@@ -8996,6 +9977,142 @@ def clear_review_staleness_cache_rows(*, project_context: Any = None) -> None:
     finally:
         if should_close:
             conn.close()
+
+
+def query_changed_paths(
+    path: Optional[str] = None,
+    *,
+    id6: Optional[str] = None,
+    project_context: Any = None,
+) -> List[Dict[str, Any]]:
+    """Query ``changed_paths`` from the SQLite cache, ordered by ``(id6, finalize_seq, path)``."""
+    ctx, records_root, state_root = _resolve_ctx_and_roots(project_context)
+    scan_repo = _scan_repo_root(ctx, records_root)
+    cache_key = _scan_root_key(records_root, state_root)
+    conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
+    try:
+        _maybe_check_freshness(
+            conn,
+            records_root,
+            state_root,
+            project_context=ctx,
+            repo_root=scan_repo,
+            cache_key=cache_key,
+        )
+        where_clauses: List[str] = []
+        params: List[Any] = []
+        if path is not None:
+            where_clauses.append("path = ?")
+            params.append(path)
+        if id6 is not None:
+            where_clauses.append("id6 = ?")
+            params.append(id6)
+        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+        rows = conn.execute(
+            f"SELECT id6, finalize_seq, path, change, from_path, in_scope, scope_reason "
+            f"FROM changed_paths {where_sql} ORDER BY id6, finalize_seq, path",
+            params,
+        ).fetchall()
+    finally:
+        if should_close:
+            conn.close()
+    return [
+        {
+            "id6": r[0],
+            "finalize_seq": r[1],
+            "path": r[2],
+            "change": r[3],
+            "from_path": r[4],
+            "in_scope": bool(r[5]),
+            "scope_reason": r[6],
+        }
+        for r in rows
+    ]
+
+
+def query_plan_items(
+    *,
+    decision: Optional[str] = None,
+    verifier_verdict: Optional[str] = None,
+    item_kind: Optional[str] = None,
+    id6: Optional[str] = None,
+    source: Optional[str] = None,
+    project_context: Any = None,
+) -> List[Dict[str, Any]]:
+    """Query ``plan_items`` from the SQLite cache, ordered by ``(id6, ordinal)``."""
+    ctx, records_root, state_root = _resolve_ctx_and_roots(project_context)
+    scan_repo = _scan_repo_root(ctx, records_root)
+    cache_key = _scan_root_key(records_root, state_root)
+    conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
+    try:
+        _maybe_check_freshness(
+            conn,
+            records_root,
+            state_root,
+            project_context=ctx,
+            repo_root=scan_repo,
+            cache_key=cache_key,
+        )
+        where_clauses: List[str] = []
+        params: List[Any] = []
+        if decision is not None:
+            where_clauses.append("decision = ?")
+            params.append(decision)
+        if verifier_verdict is not None:
+            where_clauses.append("verifier_verdict = ?")
+            params.append(verifier_verdict)
+        if item_kind is not None:
+            where_clauses.append("item_kind = ?")
+            params.append(item_kind)
+        if id6 is not None:
+            where_clauses.append("id6 = ?")
+            params.append(id6)
+        if source is not None:
+            where_clauses.append("source = ?")
+            params.append(source)
+        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+        rows = conn.execute(
+            f"SELECT id6, item_id, item_kind, ordinal, validates, execution_state, "
+            f"result, evidence_present, evidence_digest, verifier_verdict, "
+            f"decided_by, decision, source, finalize_seq "
+            f"FROM plan_items {where_sql} ORDER BY id6, ordinal",
+            params,
+        ).fetchall()
+    finally:
+        if should_close:
+            conn.close()
+    out: List[Dict[str, Any]] = []
+    for r in rows:
+        raw_validates = r[4]
+        validates_decoded: Optional[List[str]]
+        if raw_validates is None:
+            validates_decoded = None
+        else:
+            try:
+                parsed_v = json.loads(raw_validates)
+                validates_decoded = parsed_v if isinstance(parsed_v, list) else None
+            except ValueError:
+                validates_decoded = None
+        ev_present_val: Optional[bool] = None if r[7] is None else bool(r[7])
+        out.append(
+            {
+                "id6": r[0],
+                "item_id": r[1],
+                "item_kind": r[2],
+                "ordinal": r[3],
+                "validates": validates_decoded,
+                "execution_state": r[5],
+                "result": r[6],
+                "evidence_present": ev_present_val,
+                "evidence_digest": r[8],
+                "verifier_verdict": r[9],
+                "decided_by": r[10],
+                "decision": r[11],
+                "source": r[12],
+                "finalize_seq": r[13],
+            }
+        )
+    return out
 
 
 def query_review_files(

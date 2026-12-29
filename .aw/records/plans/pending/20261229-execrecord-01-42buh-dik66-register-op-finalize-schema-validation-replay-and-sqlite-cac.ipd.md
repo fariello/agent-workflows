@@ -17,30 +17,30 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Schema, validation, replay, and SQLite cache in artifact_meta
 
-- [ ] E-01 Register `op: finalize` constants, schema, and shared item/digest helpers in `agent_workflows/artifact_meta.py` (`34yef-mak44 R-01`, `34yef-mak44 R-02`).
+- [x] E-01 Register `op: finalize` constants, schema, and shared item/digest helpers in `agent_workflows/artifact_meta.py` (`34yef-mak44 R-01`, `34yef-mak44 R-02`).
   - Depends on: none
   - Expected outcome: `"finalize"` moves from `artifact_meta.RESERVED_OPS` to `artifact_meta.COVERED_OPS` while `"turn"` remains in `RESERVED_OPS`. `artifact_meta.OP_PAYLOAD_SCHEMAS["finalize"]` registers `changed_paths` (`list`, required), `scope_result` (`str`, required), `out_of_scope_paths` (`list`, required), `widened_paths` (`list`, required), `items` (`list`, required), and `turns` (`list`, required). Canonical enum constants (`FINALIZE_CHANGE_KINDS`, `FINALIZE_VERIFIER_VERDICTS`, `FINALIZE_DECIDED_BY`, `FINALIZE_DECISIONS`), the orchestrator predicate (`is_orchestrator_fields`), and pure helpers (`normalize_observed_evidence`, `observed_evidence_digest`, `extract_plan_items_from_text`) are exported for reuse by `agent_workflows/ipd_lifecycle.py` and `agent_workflows/meta_cli.py`. `extract_plan_items_from_text` uses `agent_workflows/ipd_lint.py::parse` for fence-aware `E-*`/`V-*` leaf identification and `evidence_present` parity, parses all `E-[0-9]{2,}` targets from each `V-*` row's validates clause into a `List[str]`, and slices the raw multiline `Observed evidence` block from `plan_text` before passing it to `normalize_observed_evidence` and `observed_evidence_digest` so line boundaries and fenced blocks are preserved in the SHA-256 digest.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Implement `op: finalize` structural, lifecycle, and `34yef-mak44 R-12` security/privacy validation in both writer and replay paths of `agent_workflows/artifact_meta.py` (`34yef-mak44 R-01`, `34yef-mak44 R-02`, `34yef-mak44 R-10`, `34yef-mak44 R-12`).
+- [x] E-02 Implement `op: finalize` structural, lifecycle, and `34yef-mak44 R-12` security/privacy validation in both writer and replay paths of `agent_workflows/artifact_meta.py` (`34yef-mak44 R-01`, `34yef-mak44 R-02`, `34yef-mak44 R-10`, `34yef-mak44 R-12`).
   - Depends on: E-01
   - Expected outcome: `validate_event`, `validate_new_events`, and `replay()` enforce all `34yef-mak44 R-01`, `34yef-mak44 R-02`, and `34yef-mak44 R-12` rules for `op: finalize`: required keys and types checked explicitly; IPD-only (`artifact_type == "ipd"`); paired with a `transition` to `executed` from a non-terminal `from` status in the same `append` group (refusing `op: finalize` on an already-terminal plan that was not first reopened via `allow-terminal-reopen`, including `executed -> executed` self-transitions); at most one `op: finalize` per append; strictly sorted unique `changed_paths` with valid change kinds (`added`, `modified`, `deleted`, `renamed` with `from_path` required iff `change == "renamed"` and forbidden otherwise); valid `scope_result` (`within`, `widened`, `exceeded`) and `{path, reason}` entries in `out_of_scope_paths` and `widened_paths`; strict closed-key `items[]` with unique `item_id` values (`{item_id, item_kind, execution_state}` for execution items using `ipd_schema.EXEC_STATES`; `{item_id, item_kind, validates, result, verification}` for validation items using `ipd_schema.VALIDATION_RESULTS`, `verification` exact keys `{evidence_present, evidence_digest, verifier_verdict, decided_by, decision}`, bool `evidence_present`, 64-hex lowercase `evidence_digest` when `True` or `None` when `False`, and zero prose keys); strictly sorted unique integer `turns` (`seq >= 1`, excluding `bool`); repository-relative path safety (no leading `/` or `\`, no `..`, no Windows drive letters, no control characters, plus root containment when `repo_root` is available); and string-safety, no-absolute-path, and leak-sanitizer checks on paths and `reason` strings (full writer ruleset with `include_warn=True` in `validate_new_events`; portable structural `fail`-rule leak-sanitizer in `replay()` that works when `records_root=None` and across clones without machine-local username/hostname false positives). `replay()` preserves `34yef-mak44 R-10` compatibility for pre-cutover checkpoints, historical `45xew-rij49`-era `op: set` scope appends, orchestrator rollup retirements, and existing pre-cutover test fixtures until child `34piy-cog36` enables strict writer and replay refusals together with test fixture migrations.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Add `changed_paths` and `plan_items` SQLite tables, bump `LOADER_VERSION` to `"log_v11"`, and project finalize and body rows in `agent_workflows/artifact_meta.py` (`34yef-mak44 R-07`, `34yef-mak44 R-10`).
+- [x] E-03 Add `changed_paths` and `plan_items` SQLite tables, bump `LOADER_VERSION` to `"log_v11"`, and project finalize and body rows in `agent_workflows/artifact_meta.py` (`34yef-mak44 R-07`, `34yef-mak44 R-10`).
   - Depends on: E-02
   - Expected outcome: `CACHE_TABLES_4_5A` includes `"changed_paths"` and `"plan_items"` in alphabetical order (42 tables total), `LOADER_VERSION` advances from `"log_v10"` to `"log_v11"`, `generate_schema` creates both tables matching specification `34yef-mak44` Section 5.2 columns and primary keys plus `CREATE INDEX IF NOT EXISTS idx_changed_paths_path ON changed_paths(path);`, `_delete_artifact_projection` deletes `changed_paths WHERE id6 = ?` and `plan_items WHERE id6 = ? AND source = 'finalize'` (preserving `source = 'body'` rows when reloading a log without `op: finalize`), `_project_artifact_body` populates `plan_items` with `source = 'body'` and `finalize_seq = NULL` for `plans/` Markdown files only when no `source = 'finalize'` rows exist for `file_id6`, `_load_sources` cleans up stale `plan_items` rows on `role == "removed"` only when no other `file_role = 'artifact'` row remains for `id6` (preserving `git mv` destination rows), and `replay()` / `_load_sources` project `changed_paths`, `plan_items` (`source = 'finalize'`, `finalize_seq = <latest finalize seq>`), `ipd.scope_result`, `field_changes`, and `scope_exceptions` from `op: finalize` (retaining multiple `finalize_seq` sets in `changed_paths` on reopen and re-finalize while updating `plan_items`, `ipd.scope_result`, and `scope_exceptions` to the latest finalize). Read helpers `query_changed_paths` and `query_plan_items` query `.aw/state/index.db` directly with optional filters and decoded `validates` / boolean fields.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Update existing registry and cache-table-count test modules (`tests/test_artifact_meta_registry.py`, `tests/test_artifact_meta_cache.py`, `tests/test_artifact_meta_body_cache.py`, `tests/test_artifact_meta_read.py`, `tests/test_open_questions_index.py`, and `tests/test_run_index_performance.py`) for `op: finalize`, 42 cache tables, and `LOADER_VERSION = "log_v11"` (`34yef-mak44 R-01`, `34yef-mak44 R-07`).
+- [x] E-04 Update existing registry and cache-table-count test modules (`tests/test_artifact_meta_registry.py`, `tests/test_artifact_meta_cache.py`, `tests/test_artifact_meta_body_cache.py`, `tests/test_artifact_meta_read.py`, `tests/test_open_questions_index.py`, and `tests/test_run_index_performance.py`) for `op: finalize`, 42 cache tables, and `LOADER_VERSION = "log_v11"` (`34yef-mak44 R-01`, `34yef-mak44 R-07`).
   - Depends on: E-03
   - Expected outcome: `tests/test_artifact_meta_registry.py::test_op_schema_finalize_reserved` is replaced or updated to verify `finalize` is in `COVERED_OPS` and `OP_PAYLOAD_SCHEMAS` while `turn` remains in `RESERVED_OPS`. All five test modules asserting `len(meta.CACHE_TABLES_4_5A) == 40` (`tests/test_artifact_meta_cache.py`, `tests/test_artifact_meta_body_cache.py`, `tests/test_artifact_meta_read.py`, `tests/test_open_questions_index.py`, and `tests/test_run_index_performance.py`) are updated for the 42-table cache schema (`changed_paths`, `plan_items`, `idx_changed_paths_path`) and `"log_v11"`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Add `tests/test_artifact_meta_finalize.py` covering `op: finalize` schema, placement refusals, `34yef-mak44 R-12` security/privacy validation, cache projections, reopen/re-finalize retention, `log_v10` rebuild, and `34yef-mak44 R-10` historical replay compatibility (`34yef-mak44 R-01`, `34yef-mak44 R-02`, `34yef-mak44 R-07`, `34yef-mak44 R-10`, `34yef-mak44 R-12`).
+- [x] E-05 Add `tests/test_artifact_meta_finalize.py` covering `op: finalize` schema, placement refusals, `34yef-mak44 R-12` security/privacy validation, cache projections, reopen/re-finalize retention, `log_v10` rebuild, and `34yef-mak44 R-10` historical replay compatibility (`34yef-mak44 R-01`, `34yef-mak44 R-02`, `34yef-mak44 R-07`, `34yef-mak44 R-10`, `34yef-mak44 R-12`).
   - Depends on: E-03
   - Expected outcome: New behavioral test module `tests/test_artifact_meta_finalize.py` passes all assertions for `op: finalize` valid/invalid payloads (including missing required keys, duplicate/unsorted `changed_paths`, `from_path` present on non-rename or absent on rename, duplicate `item_id`, multi-target `validates`, multiline `Observed evidence` LF/CRLF and trailing-whitespace digest normalization, and `turns` ordering/uniqueness), `is_orchestrator_fields` (both `plan_role: orchestrator` and absent `plan_role` with `order: 0`/`"0"`/`"00"`), non-IPD / standalone / duplicate / terminal-without-reopen `op: finalize` refusals on writer and replay, `34yef-mak44 R-12` path traversal / absolute path / drive-letter / control-character / leak-sanitizer / evidence-prose refusals on both writer (`validate_new_events`) and replay (`replay()` with and without `records_root`), `changed_paths` (`in_scope`, `scope_reason`, `idx_changed_paths_path`) and `plan_items` (`source='body'` vs `source='finalize'`, `git mv` preservation), reopen + re-finalize retention, `log_v10` to `log_v11` automatic cache rebuild, `query_changed_paths` / `query_plan_items`, and historical `checkpoint` and `45xew-rij49`-era `op: set` log replay compatibility.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -186,30 +186,89 @@ No open questions. Specification `34yef-mak44` resolved `OQ-18`, `OQ-29`, and `O
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_artifact_meta_registry.py tests/test_artifact_meta_finalize.py` output confirming (`34yef-mak44 AC-01`, `34yef-mak44 AC-02`) that `"finalize"` is in `COVERED_OPS` and `OP_PAYLOAD_SCHEMAS`, `"turn"` remains in `RESERVED_OPS`, `is_orchestrator_fields` handles both `plan_role: orchestrator` and absent `plan_role` with `order: 0`/`"0"`/`"00"`, and `normalize_observed_evidence` / `observed_evidence_digest` / `extract_plan_items_from_text` produce deterministic LF-normalized multiline SHA-256 digests (sensitive to line breaks and code fences, insensitive to CRLF and trailing horizontal whitespace) and body-ordered item records with multi-target `validates` lists.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_artifact_meta_registry.py tests/test_artifact_meta_finalize.py
+    Using --randomly-seed=4237936481
+    collected 99 items
+    tests/test_artifact_meta_registry.py .................................... [ 36%]
+    tests/test_artifact_meta_finalize.py ............................................................... [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    99 passed in 1.23s
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_artifact_meta_finalize.py` output proving (`34yef-mak44 AC-01`, `34yef-mak44 AC-02`, `34yef-mak44 AC-08`, `34yef-mak44 AC-09`) that writer (`validate_new_events`) and replay (`replay()` with and without `records_root`) refuse non-`ipd` `op: finalize`, standalone `op: finalize`, duplicate `op: finalize`, terminal-without-reopen `op: finalize` (including `executed -> executed`), missing required keys, duplicate/unsorted `changed_paths`, invalid `from_path`, duplicate `item_id`, invalid `turns`, absolute paths, `..` traversal, drive letters, control characters, leak-sanitizer hits, and evidence prose keys, while replaying historical `checkpoint`, `45xew-rij49`-era `op: set`, and orchestrator rollup logs cleanly.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_artifact_meta_finalize.py
+    Using --randomly-seed=94597240
+    collected 63 items
+    tests/test_artifact_meta_finalize.py ............................................................... [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    63 passed in 0.75s
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_artifact_meta_cache.py tests/test_artifact_meta_finalize.py` output confirming (`34yef-mak44 AC-03`, `34yef-mak44 AC-08`) 42 cache tables, `LOADER_VERSION == "log_v11"`, `idx_changed_paths_path` index existence, `changed_paths` / `plan_items` / `scope_exceptions` projection, `source='finalize'` beating `source='body'` and `git mv` preservation, reopen + re-finalize retention of multiple `finalize_seq` rows in `changed_paths`, `log_v10` rebuild, and `query_changed_paths` / `query_plan_items` results.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_artifact_meta_cache.py tests/test_artifact_meta_finalize.py
+    Using --randomly-seed=1459802126
+    collected 90 items
+    tests/test_artifact_meta_finalize.py ............................................................... [ 70%]
+    tests/test_artifact_meta_cache.py ...........................            [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    90 passed in 1.84s
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_artifact_meta_registry.py tests/test_artifact_meta_cache.py tests/test_artifact_meta_body_cache.py tests/test_artifact_meta_read.py tests/test_open_questions_index.py tests/test_run_index_performance.py` output confirming (`34yef-mak44 AC-08`) 0 failures across all six updated test modules.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_artifact_meta_registry.py tests/test_artifact_meta_cache.py tests/test_artifact_meta_body_cache.py tests/test_artifact_meta_read.py tests/test_open_questions_index.py tests/test_run_index_performance.py
+    Using --randomly-seed=1948250257
+    collected 112 items
+    tests/test_artifact_meta_body_cache.py ...........                       [  9%]
+    tests/test_artifact_meta_read.py ............................            [ 34%]
+    tests/test_artifact_meta_registry.py .................................... [ 66%]
+    tests/test_open_questions_index.py ........                              [ 74%]
+    tests/test_artifact_meta_cache.py ...........................            [ 98%]
+    tests/test_run_index_performance.py ..                                   [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    112 passed in 4.38s
+    ```
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Pasted `python3 -m pytest` (bare core suite), `python3 -m mypy agent_workflows/artifact_meta.py`, `aw check --agent`, and `aw check meta --agent` outputs confirming (`34yef-mak44 AC-01`, `34yef-mak44 AC-02`, `34yef-mak44 AC-03`, `34yef-mak44 AC-08`, `34yef-mak44 AC-09`) all pass with zero errors.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest
+    NOTE: 12361 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3956 passed, 1 skipped, 7 warnings in 26.75s
+    (exit 0)
+
+    $ python3 -m mypy agent_workflows/artifact_meta.py
+    Success: no issues found in 1 source file
+    (exit 0)
+
+    $ aw check --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":49,"findings_by_severity":{"error":0,"warning":0,"info":49},"evidence":["inventory","rules"],"next":"aw ipd board"}
+    (exit 0)
+
+    $ aw check meta --agent
+    {"schema":"aw.agent/v1","kind":"summary","cmd":"check meta","outcome":"clean","exit":0,"total":0,"emitted":0,"omitted":0,"complete":true,"checked":4259,"counts_by_rule":{},"not_applicable":[]}
+    (exit 0)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
