@@ -1,6 +1,6 @@
 ---
 id: 29huc-saj30
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/29huc-saj30.jsonl; use `aw show 29huc-saj30`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Bind RUN-COMMIT-CONTENTS and retire RUN-COMMIT-GATEWAY in spec 76hik-sih74 4.2

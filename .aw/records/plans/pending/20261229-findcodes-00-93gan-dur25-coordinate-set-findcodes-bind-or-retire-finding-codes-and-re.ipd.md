@@ -1,6 +1,6 @@
 ---
 id: 93gan-dur25
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/93gan-dur25.jsonl; use `aw show 93gan-dur25`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set findcodes: bind or retire finding codes and resolve Section 6.2 in spec 76hik-sih74

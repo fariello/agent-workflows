@@ -1,6 +1,6 @@
 ---
 id: 49qed-zoz47
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/49qed-zoz47.jsonl; use `aw show 49qed-zoz47`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Implement SPEC-REVIEW-COMPLETE, SPEC-IMPLEMENTING-TRANSITION, and implementing-to-implemented SPEC finding checks

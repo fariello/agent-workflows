@@ -1,6 +1,6 @@
 ---
 id: 77zav-vaf49
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/77zav-vaf49.jsonl; use `aw show 77zav-vaf49`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Build unified spec 76hik-sih74 finding-code registry, amend spec citations, and resolve Section 6.2 open items

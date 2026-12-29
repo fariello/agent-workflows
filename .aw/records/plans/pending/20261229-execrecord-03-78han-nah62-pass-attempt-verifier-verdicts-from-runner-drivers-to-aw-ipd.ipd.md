@@ -1,6 +1,6 @@
 ---
 id: 78han-nah62
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/78han-nah62.jsonl; use `aw show 78han-nah62`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Pass attempt verifier verdicts from runner drivers to aw ipd finalize

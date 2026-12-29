@@ -1,6 +1,6 @@
 ---
 id: 42buh-dik66
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/42buh-dik66.jsonl; use `aw show 42buh-dik66`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Register op: finalize schema, validation, replay, and SQLite cache tables in artifact_meta
