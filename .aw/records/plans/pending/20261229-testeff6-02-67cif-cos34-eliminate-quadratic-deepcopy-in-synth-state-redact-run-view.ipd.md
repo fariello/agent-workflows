@@ -1,0 +1,161 @@
+---
+id: 67cif-cos34
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/67cif-cos34.jsonl; use `aw show 67cif-cos34`; agents read .aw/AGENT_QUICKSTART.md -->
+# IPD: Eliminate quadratic deepcopy in synth_state redact_run_view, fast-path research_archive plan_transition, and optimize test_synth_finalize
+
+> Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
+
+## Goal
+
+Eliminate two measured shared production hot paths that dominate `tests/test_synth_finalize.py` (36.15s across 20 tests in backlog `24hat-yih93`; 32.64s isolated) and all synthesis finalization workflows:
+
+1. Quadratic `copy.deepcopy` overhead inside `agent_workflows/synth_state.py::redact_run_view` and `agent_workflows/synth_state.py::_sanitize_value`, which currently invokes `agent_workflows/project_context.py::redact_public_context` (itself calling `copy.deepcopy`) once at top level and again on every nested dictionary in the JavaScript Object Notation (JSON) tree while re-resolving `Path(repo_root).resolve()` on every path string.
+2. Double repository scans inside `agent_workflows/research_archive.py::plan_transition`, which currently calls `agent_workflows/research_archive.py::_all_docs` (running `research_root.rglob("*.md")` into `.data` companion trees and calling `agent_workflows/research_index.py::_cached_research_states`), discards the loaded metadata, and then calls `agent_workflows/research_archive.py::plan_transition_for_path` (which calls `_cached_research_states` and reads the file from disk a second time).
+
+Also cache the remaining two uncached subcases (`case2-one-survivor-of-three` and `case4-one-participant-hidden-incumbent`) in `tests/test_synth_finalize.py::test_all_five_not_multi_model_cases_stay_draft_exit_0`, use `copy_function=shutil.copy` where file timestamps are not asserted, add focused behavioral regression tests, and prove unchanged defect detection with two post-commit `tools/mutation_probe.py` runs. This Implementation Plan Document (IPD) is Order 02 of plan Set `testeff6` (orchestrated by `61juv-poc94`), graduating backlog item `24hat-yih93`.
+
+## Detailed Implementation Checklist (TODO)
+
+Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
+
+### Task group 1: Eliminate quadratic deepcopy in `synth_state.py` and double-scan in `research_archive.py`
+
+- [ ] E-01 Capture pre-edit baseline timing for `tests/test_synth_finalize.py`, then remove quadratic `copy.deepcopy` and repeated `Path.resolve()` calls in `agent_workflows/synth_state.py::redact_run_view` and `agent_workflows/synth_state.py::_sanitize_value`:
+  1. Before editing any file, run `python3 -m pytest -m "" tests/test_synth_finalize.py` on the unmodified base commit and record the pass summary and wall-clock duration for `V-03`.
+  2. In `agent_workflows/synth_state.py`, resolve `repo_root_resolved = Path(repo_root).resolve()` at most once in `redact_run_view` (and once when `_sanitize_value` is called directly with `repo_root` without a pre-resolved path) instead of calling `Path(repo_root).resolve()` for every `Path` or absolute-path string inside `_sanitize_value`.
+  3. Replace the redundant top-level `project_context.redact_public_context(copy.deepcopy(dict(payload)))` and per-node `project_context.redact_public_context(cleaned)` calls with a single-pass in-place helper `_redact_public_context_in_place(cleaned)` operating on the freshly constructed `cleaned` dictionary inside `_sanitize_value` (applying the exact six redaction rules of `agent_workflows/project_context.py::redact_public_context`: `target_repo`, `effective_aw_home`, `logical_roots`, `physical_classes`, truthy `permitted_commit_destinations` entries, and path-like `provenance[*]["detail"]` values). Ensure input `payload` and its nested containers are never mutated because `_sanitize_value` builds fresh dictionaries and lists recursively on a single traversal, and preserve `agent_workflows/synth_state.py::_PRIVATE_COMPANION_KEYS` stripping and `_HOME_PATH_RE` redaction identically.
+  - Depends on: none
+  - Expected outcome: `redact_run_view` produces output byte-identical to the prior implementation without mutating inputs, while eliminating `O(N * depth)` `copy.deepcopy` allocations across `mirror_companion_provenance` and `_persist_journal`.
+  - Execution state: pending
+
+- [ ] E-02 Add an O(1) log-backed fast path to `agent_workflows/research_archive.py::plan_transition` and prune `.data` companion directories in `agent_workflows/research_archive.py::_all_docs`:
+  1. In `agent_workflows/research_archive.py::_all_docs`, replace `sorted(research_root.rglob("*.md"))` with `os.walk(research_root, followlinks=False)` pruning non-symlinked directories whose name ends with `agent_workflows/research_contract.py::COMPANION_SUFFIX` and whose stem parses with `agent_workflows/research_contract.py::parse_name(stem + ".md")`, sorting collected Markdown paths deterministically while keeping the `R.companion_owner_stem(p, research_root)` check as a backstop.
+  2. In `agent_workflows/research_archive.py::plan_transition_for_path`, accept an optional keyword argument `state: Optional[artifact_meta.State] = None` (default `None`). When `state` is provided, derive frontmatter via `agent_workflows/research_index.py::_state_to_frontmatter(state, text, parsed=parsed)` without calling `agent_workflows/research_index.py::_cached_research_states(research_root, include_fields=True)` over the entire tree; when `state` is `None`, retain the existing `_cached_research_states` call unchanged.
+  3. In `agent_workflows/research_archive.py::plan_transition`, before calling `_all_docs(research_root)`, attempt a direct single-record lookup when `id6` is a valid artifact identifier (`_core.is_valid_artifact_id(id6)`): resolve `(meta_ctx, records_root, scan_repo)` via `agent_workflows/research_index.py::_meta_context_for_research_root(research_root)`, check `(records_root / "meta" / f"{id6}.jsonl").is_file()`, read `st = artifact_meta.read(id6, project_context=meta_ctx)` inside `with artifact_meta.scan_once(), artifact_meta.ephemeral_if_uninitialized():`, verify `st.type == "research"`, resolve `cand = artifact_meta.source_path(st.path, records_root, scan_repo)`, confirm `cand.is_file()` and `cand.resolve()` lies inside `research_root.resolve()`, confirm `R.companion_owner_stem(cand, research_root) is None`, and confirm `R.parse_name(cand.name)[0]` has `id6 == id6`. When all checks pass, return `plan_transition_for_path(research_root, cand, new_status, state=st)` directly. Whenever any check fails (unlogged legacy file, missing log, moved file, or mismatched path), fall back to `_all_docs(research_root)` and pass the already-loaded `fm` or `state` into `plan_transition_for_path` so `_cached_research_states` is never called twice.
+  - Depends on: E-01
+  - Expected outcome: `plan_transition` resolves log-backed research documents in O(1) without scanning all research documents or rebuilding `_cached_research_states` twice, unlogged legacy files continue to resolve identically through the `_all_docs` fallback, and `_all_docs` skips descending into `.data` companion directories.
+  - Execution state: pending
+
+### Task group 2: Cache remaining subcase fixtures and add behavioral regression tests in `tests/test_synth_finalize.py`
+
+- [ ] E-03 Optimize remaining uncached setups in `tests/test_synth_finalize.py` and add behavioral regression tests without deleting any existing test function, bucket, or assertion:
+  1. In `tests/test_synth_finalize.py::test_all_five_not_multi_model_cases_stay_draft_exit_0`, add worker-cached variant templates (registered via `tests/support.py::register_process_tempdir`) for `case2-one-survivor-of-three` (preserving `surviving_indices=[0]` and `include_matrix=False`) and `case4-one-participant-hidden-incumbent` (preserving the single `opus` participant, `has_hidden_incumbent=True`, and `include_matrix=True`) so all five cases clone from cached templates instead of rebuilding git repositories from scratch.
+  2. In `tests/test_synth_finalize.py::_clone_seeded_spec_run` and `tests/test_synth_finalize.py::_clone_seeded_spec_variant`, pass `copy_function=shutil.copy` to `shutil.copytree` where file timestamps and extended attributes are not asserted, preserving all template-isolation guarantees.
+  3. Add focused behavioral regression tests in `tests/test_synth_finalize.py` (no `inspect`, `ast`, regex, or line-count code-pinning checks) verifying:
+     - (a) `agent_workflows/synth_state.py::redact_run_view` redacts nested `target_repo`, `effective_aw_home`, `logical_roots`, `physical_classes`, `permitted_commit_destinations`, `provenance[*]["detail"]`, private companion keys, and home paths while leaving the caller's input dictionary completely unmutated; and
+     - (b) `agent_workflows/research_archive.py::plan_transition` resolves both a log-backed research document (fast path) and an unlogged legacy research document (fallback path) to identical `Move` targets.
+  - Depends on: E-01, E-02
+  - Expected outcome: All tests in `tests/test_synth_finalize.py` pass with 0 failures, zero deleted test functions, buckets, or assertions, preserved coverage across all 4 fault-injection buckets, all 3 backends (`repository`, `companion`, `home`), and all 5 not-multi-model cases, and measurably lower wall-clock time than the `E-01` baseline.
+  - Execution state: pending
+
+### Task group 3: Commit, verify timings and types, and run post-commit mutation probes
+
+- [ ] E-04 Commit the `E-01` through `E-03` edits across the three declared paths via `aw commit 67cif-cos34 -- agent_workflows/synth_state.py agent_workflows/research_archive.py tests/test_synth_finalize.py` (required because `tools/mutation_probe.py::probe` checks out committed `HEAD` into an isolated worktree). Then run `python3 -m mypy agent_workflows`, bare `python3 -m pytest` (core merge gate), regression suites (`tests/test_research_archive.py`, `tests/test_cutover_log_research_writers.py`, `tests/test_readers_record_modules.py`, `tests/test_record_placement.py`), same-host post-edit `python3 -m pytest -m "" tests/test_synth_finalize.py`, and the two post-commit `tools/mutation_probe.py` JSON checks specified in `V-04`.
+  - Depends on: E-01, E-02, E-03
+  - Expected outcome: `python3 -m mypy agent_workflows` reports 0 issues, bare `python3 -m pytest` and all targeted suites pass with 0 failures and measurable wall-clock reduction against the `E-01` baseline, and both post-commit `tools/mutation_probe.py` JSON outputs report `"head"` matching `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
+  - Execution state: pending
+
+## Project conventions discovered (Step 0)
+
+- Profiling on current HEAD measured `tests/test_synth_finalize.py` at 32.64s across 18 tests `>= 0.5s` (36.15s across 20 tests in backlog `24hat-yih93`), dominated by `test_all_five_not_multi_model_cases_stay_draft_exit_0` (3.48s), `test_fault_injection_after_every_journal_step_and_cancel_after_receipt[0..3]` (3.32s, 2.49s, 2.51s, 3.24s = 11.56s), and `test_soft_limitations_and_accept_limitations_rules` (2.76s).
+- `cProfile` on `test_fault_injection_after_every_journal_step_and_cancel_after_receipt[0]` (5.91s test call) showed:
+  - 52 calls to `agent_workflows/research_archive.py::plan_transition` taking 1.047s (calling `_all_docs` 52 times for 0.718s and `research_index._cached_research_states` 150 times for 1.013s); and
+  - 215 calls to `agent_workflows/synth_state.py::redact_run_view` taking 0.596s (invoked from `mirror_companion_provenance` and `_write_json_clean`) because `project_context.redact_public_context` performs a `copy.deepcopy` on every call and `_sanitize_value` invokes it at every nested dictionary node.
+- `tests/test_synth_finalize.py::test_all_five_not_multi_model_cases_stay_draft_exit_0` still rebuilds `case2-one-survivor-of-three` and `case4-one-participant-hidden-incumbent` from scratch (`_init_repo` + `_seed_spec_run`).
+- `tools/mutation_probe.py::probe` creates its detached worktree from committed `HEAD`, so edits must be committed before running mutation probes.
+- Behavioral tests only (`GEMINI.md` Rule 6 and `AGENTS.md`): no `inspect`, `ast`, regex, or line-count code-pinning checks.
+
+## Findings
+
+| ID | Severity | Remediation Risk | Persona | Finding |
+|---|---|---|---|---|
+| F-01 | High | Low | Performance | `agent_workflows/research_archive.py::plan_transition` walks all research documents via `_all_docs` (using `rglob("*.md")` without pruning `.data` dirs) and then calls `plan_transition_for_path`, triggering `_cached_research_states` twice per transition (1.047s in a single fault-injection bucket). |
+| F-02 | High | Low | Performance | `agent_workflows/synth_state.py::redact_run_view` and `_sanitize_value` call `project_context.redact_public_context` (which calls `copy.deepcopy`) at top level and on every nested dictionary, creating `O(N * depth)` deepcopy overhead (0.596s in a single fault-injection bucket). |
+| F-03 | Low | Low | Performance | `tests/test_synth_finalize.py::test_all_five_not_multi_model_cases_stay_draft_exit_0` leaves 2 of 5 subcases uncached and uses `shutil.copy2` default in template clones. |
+
+## Proposed changes (ordered, validatable)
+
+```mermaid
+flowchart TD
+    PT["plan_transition(research_root, id6, new_status)"] --> VID{"Valid id6 and meta/<id6>.jsonl exists?"}
+    VID -- "Yes" --> READ["artifact_meta.read(id6) and verify research_root containment"]
+    READ --> MATCH{"Type is research, file exists, non-companion, id6 matches?"}
+    MATCH -- "Yes" --> FAST["plan_transition_for_path(..., state=st) in O(1)"]
+    MATCH -- "No" --> FALL["Fallback: _all_docs(research_root) with os.walk pruning .data dirs"]
+    VID -- "No" --> FALL
+    FALL --> PASS["Pass resolved state/fm once into plan_transition_for_path"]
+```
+
+1. **`agent_workflows/synth_state.py` (Remediation Risk: Low):** Replace redundant top-level and per-node `project_context.redact_public_context` deepcopies in `redact_run_view` / `_sanitize_value` with single-pass in-place redaction on newly constructed dictionaries and single `Path(repo_root).resolve()`.
+2. **`agent_workflows/research_archive.py` (Remediation Risk: Low):** Prune non-symlinked valid `.data` companion directories via `os.walk` in `_all_docs`, accept optional `state` in `plan_transition_for_path`, and add an O(1) log-backed fast path in `plan_transition` with automatic fallback to `_all_docs` for unlogged files.
+3. **`tests/test_synth_finalize.py` (Remediation Risk: Low):** Cache the remaining two not-multi-model subcase templates via `tests/support.py::register_process_tempdir`, clone templates with `copy_function=shutil.copy`, and add behavioral regression tests for `redact_run_view` non-mutation/redaction parity and `plan_transition` fast-path/fallback parity.
+4. **Commit, timings, and mutation proof (Remediation Risk: Low):** Commit the three declared paths via `aw commit`, verify `mypy`, regression suites, bare `python3 -m pytest`, and same-host post-edit timings against the `E-01` baseline, and run two post-commit `tools/mutation_probe.py` checks.
+
+## Deferred / out of scope (with reason)
+
+- `tests/slow_allowlist.txt` pruning and whole-Set `make test-all` verification: owned by Set `testeff6` Order 07 (`50kiw-pah77`).
+  - Carrier: 50kiw-pah77
+
+## Scope check
+
+- Over-scope: none. Declared `scope_paths` contain only `agent_workflows/synth_state.py`, `agent_workflows/research_archive.py`, and `tests/test_synth_finalize.py`.
+- Under-scope: none. Covers backlog `24hat-yih93` target file #1 (`tests/test_synth_finalize.py`) and the two measured shared production hot paths (`synth_state.redact_run_view` and `research_archive.plan_transition`), backed by post-commit mutation probes.
+
+## Required tests / validation
+
+- Same-host pre-edit (`E-01`) and post-edit (`E-04`) `python3 -m pytest -m "" tests/test_synth_finalize.py` pass outputs and wall-clock timings, plus `git diff tests/test_synth_finalize.py` confirming zero deleted test functions, buckets, or assertions and zero code-pinning checks.
+- Regression suites: `tests/test_research_archive.py`, `tests/test_cutover_log_research_writers.py`, `tests/test_readers_record_modules.py`, and `tests/test_record_placement.py`.
+- `python3 -m mypy agent_workflows` (0 issues).
+- Bare `python3 -m pytest` (core merge gate, pasting the `N passed` summary line).
+- Two post-commit `tools/mutation_probe.py` JSON runs confirming `"head"` matches `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
+
+## Spec / documentation sync
+
+N/A: optimizes internal redaction traversal, research-transition lookup, and test fixture caching without changing CLI flags, output contracts, specifications, or user documentation.
+
+## Open questions
+
+No open questions. Backlog `24hat-yih93` and executed Wave 5 plan `25tod-qab19` establish all finalization invariants, non-weakening rules, and mutation-probe requirements.
+
+## Validation and cross-check (verify before reporting done)
+
+Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
+
+- [ ] V-01 validates E-01
+  - Required evidence: Paste actual outputs from the new `redact_run_view` behavioral parity and non-mutation test in `tests/test_synth_finalize.py` plus `tests/test_synth_finalize.py` leak-scan and provenance tests confirming 0 failures and exact parity with `project_context.redact_public_context`.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-02 validates E-02
+  - Required evidence: Paste actual outputs from `python3 -m pytest -m "" tests/test_research_archive.py tests/test_cutover_log_research_writers.py tests/test_readers_record_modules.py tests/test_record_placement.py` and the new `plan_transition` fast-path/fallback behavioral test in `tests/test_synth_finalize.py` confirming 0 failures across both log-backed and unlogged research documents.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-03 validates E-03
+  - Required evidence: Paste actual same-host pre-edit (`E-01`) and post-edit (`E-04`) `python3 -m pytest -m "" tests/test_synth_finalize.py` outputs confirming 0 failures and measurable wall-clock reduction, plus `git diff tests/test_synth_finalize.py` confirming zero deleted test functions, buckets, or assertions across all 4 fault-injection buckets, all 3 backends, and all 5 not-multi-model cases, and zero code-pinning checks.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-04 validates E-04
+  - Required evidence: Paste `git rev-parse HEAD` for the post-`E-03` commit, `python3 -m mypy agent_workflows` (0 issues), bare `python3 -m pytest` (including the `N passed` summary line), and actual JSON outputs from both post-commit `tools/mutation_probe.py` runs:
+    1. `python3 tools/mutation_probe.py agent_workflows/synth_state.py::redact_run_view --op return-none --format json -- -n auto -m "" tests/test_synth_finalize.py`, and
+    2. `python3 tools/mutation_probe.py agent_workflows/research_archive.py::plan_transition --op return-none --format json -- -n auto -m "" tests/test_synth_finalize.py`,
+    each showing `"head"` equal to `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
+  - Observed evidence:
+  - Result: pending
+
+## Approval and execution gate
+
+- Size assessment: standard
+- Cohesion rationale: not required
+
+Human review and explicit approval (`aw ipd set approved 67cif-cos34 --by-human --message ...`) are required before execution.
+
+Execution contract:
+1. Open questions: none.
+2. Scope fence: declared `scope_paths` are `agent_workflows/synth_state.py`, `agent_workflows/research_archive.py`, and `tests/test_synth_finalize.py`. Do not expand scope casually; if the work genuinely requires a file outside the fence, make the edit and justify it in the two-way scope reconciliation at finalize with `--scope-reason`, and acknowledge any unmodified declared path with `--scope-ack`.
+3. Honesty rule: you must paste actual command outputs for every `V-*` item; never claim checks passed without running them and pasting their output.
+4. Commit and push: work in an isolated git worktree under `.aw/worktrees/`, commit only your own modified paths through `aw commit 67cif-cos34 -- <paths>`, and never push without explicit human instruction.
+5. Lifecycle transition: finalization is required once all `E-*` items are `performed` and all `V-*` items have pasted passing evidence. When running under a runner (`AW_EXECUTION_ROLE=worker`), the runner owns `aw ipd finalize` and the worker must not call it; in a standalone session, run `aw ipd finalize 67cif-cos34 --actor <agent/model> --message "<summary>" --apply` (never hand-run `git mv` to `executed/`).
