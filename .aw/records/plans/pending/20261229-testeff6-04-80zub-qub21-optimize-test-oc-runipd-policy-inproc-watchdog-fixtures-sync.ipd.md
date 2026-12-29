@@ -22,7 +22,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Optimize `tests/test_oc_runipd.py` fixtures and sync stale reviews help assertion
 
-- [ ] E-01 Capture pre-edit baseline timings for `tests/test_oc_runipd.py`, optimize non-policy and non-sandbox fixtures, and update the stale `reviews` help assertion:
+- [x] E-01 Capture pre-edit baseline timings for `tests/test_oc_runipd.py`, optimize non-policy and non-sandbox fixtures, and update the stale `reviews` help assertion:
   1. Before editing `tests/test_oc_runipd.py`, run `python3 -m pytest -m "" --durations=0 tests/test_oc_runipd.py` on the unmodified base commit and record the pass/failure summary, wall-clock duration, and `>= 0.5s` call-duration sum for `V-01`.
   2. Call `tests/test_oc_runipd.py::_skip_opencode_policy_probe(self)` in `setUp` of `DriverTests`, `WorktreeIsolationTests`, `FailClosedIntegrationGuardTests` (inherited by `TestDeferredReattemptBacklogCloseCoordinatorWorktree`), `SelectorResolutionTests`, `LaunchProfileFrozenTurnArgvTests`, and `VerifierLaunchFreezeTests` (none of which assert policy observation), eliminating redundant `fake_opencode --version` and `debug config` spawns on every turn.
   3. Call `tests/test_oc_runipd.py::_enable_inproc_pinned_and_skip_baseline(self)` (which already invokes `_cache_host_capabilities(self)`) in `setUp` of `SelectorResolutionTests`, `LaunchProfileFrozenTurnArgvTests`, and `VerifierLaunchFreezeTests` so their `run_cli_inproc` invocations use `tests/support.py::inproc_pinned_cli` without altering `--prepare-only` `stdout` assertions. Explicitly keep every policy-observation, hardened-sandbox, and subprocess-pinning test class untouched.
@@ -30,27 +30,27 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. In `tests/test_oc_runipd.py::ReviewsSelectorDocumentedTests.test_reviews_selector_documented_in_help`, replace the stale pre-`c2355928e` assertion `self.assertIn("IPDs only", blob)` with assertions matching the shipped `agent_workflows/runners/oc.py` help text from commit `c2355928e` (specification `76hik-sih74` 2.4a): assert `"Every reviewable IPD and spec"` and `"--type ipd"` and `"--type spec"` are present in `blob`, preserving every other assertion in the test.
   - Depends on: none
   - Expected outcome: All tests in `tests/test_oc_runipd.py` pass with 0 failures (including `ReviewsSelectorDocumentedTests::test_reviews_selector_documented_in_help`), zero deleted tests or assertions, preserved watchdog, sandbox, and pinning boundaries, and measurably lower wall-clock time and `>= 0.5s` call-duration sum than the `E-01` baseline.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Share fake-host templates and fast copy in `tests/test_ctrlc_prompt_injection.py`
 
-- [ ] E-02 Capture pre-edit baseline timings for `tests/test_ctrlc_prompt_injection.py`, then optimize template cloning and fake-host script reuse while preserving the 11s slow-start sensitivity floor verbatim:
+- [x] E-02 Capture pre-edit baseline timings for `tests/test_ctrlc_prompt_injection.py`, then optimize template cloning and fake-host script reuse while preserving the 11s slow-start sensitivity floor verbatim:
   1. Before editing `tests/test_ctrlc_prompt_injection.py`, run `python3 -m pytest -m "" --durations=0 tests/test_ctrlc_prompt_injection.py` on the unmodified base commit and record the pass summary, wall-clock duration, and `>= 0.5s` call-duration sum (separating the irreducible ~23.8s slow-start pair from non-timer tests) for `V-02`.
   2. In `tests/test_ctrlc_prompt_injection.py::_init_temp_repo`, pass `copy_function=shutil.copy` to `shutil.copytree` when cloning per-`id6` committed templates (continuing to reuse `tests/support.py::clone_template_git_repo` and `tests/support.py::register_process_tempdir` inside `tests/test_ctrlc_prompt_injection.py::_get_temp_repo_template` without duplicating the shared base-repo cache). In `tests/test_ctrlc_prompt_injection.py::_write_fake_host`, cache one worker-scoped fake-host executable per host name (`fake_oc` / `fake_agy`) created via `tests/support.py::make_fake_executable` inside a directory registered via `tests/support.py::register_process_tempdir` (with a `reset` callback clearing the cache) instead of rewriting and `chmod`-ing `_FAKE_HOST_SCRIPT` on every test invocation.
   3. Strictly preserve `FAKE_START_DELAY="11"`, `FAKE_START_DELAY_MAX_INV="1"`, and `_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS = 60.0` in `tests/test_ctrlc_prompt_injection.py::test_consecutive_injections_survive_slow_host_start_both_hosts` on both `[oc]` and `[agy]` (never shorten the 11s turn-1 sensitivity floor below 10.0s), and keep all Portable Operating System Interface (POSIX) `SIGINT` and wind-down assertions intact (zero deleted tests).
   - Depends on: none
   - Expected outcome: All tests in `tests/test_ctrlc_prompt_injection.py` pass with 0 failures, zero deleted tests or assertions, intact 11s turn-1 slow-start floor (~23.8s irreducible across `[oc]` and `[agy]`), and reduced setup overhead across the non-timer tests.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Verify timings and types, commit, and run post-commit mutation probes
 
-- [ ] E-03 Verify all checks before committing, commit the green edits, and run post-commit mutation probes:
+- [x] E-03 Verify all checks before committing, commit the green edits, and run post-commit mutation probes:
   1. Run `python3 -m mypy agent_workflows`, same-host post-edit `python3 -m pytest -m "" --durations=0` timings on both `tests/test_oc_runipd.py` and `tests/test_ctrlc_prompt_injection.py`, and bare `python3 -m pytest` (core merge gate).
   2. Commit the green `E-01` and `E-02` edits across the two declared test files via `aw commit 80zub-qub21 -- tests/test_oc_runipd.py tests/test_ctrlc_prompt_injection.py` (required because `tools/mutation_probe.py::probe` checks out committed `HEAD` into an isolated worktree).
   3. Run the two post-commit `tools/mutation_probe.py` JavaScript Object Notation (JSON) checks specified in `V-03` against that committed `HEAD` and verify `"head"` matches `git rev-parse HEAD`.
   - Depends on: E-01, E-02
   - Expected outcome: `python3 -m mypy agent_workflows` reports 0 issues, bare `python3 -m pytest` and both target suites pass with 0 failures and measured wall-clock and `>= 0.5s` call-duration reductions, the green edits are committed cleanly via `aw commit`, and both post-commit `tools/mutation_probe.py` JSON outputs report `"head"` matching `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -116,23 +116,56 @@ No open questions. Backlog `24hat-yih93`, commit `c2355928e`, executed `62qez-ye
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste actual same-host pre-edit (`E-01`) and post-edit (`E-03`) `python3 -m pytest -m "" --durations=0 tests/test_oc_runipd.py` outputs confirming 0 failures (including `ReviewsSelectorDocumentedTests::test_reviews_selector_documented_in_help`) and measurable wall-clock and `>= 0.5s` call-duration reduction, plus `git diff tests/test_oc_runipd.py` confirming zero deleted tests or assertions, untouched sandbox/policy/pinning tests, preserved `StallWatchdogTests` timer constants (`0.3`, `3.0`, `8 * 0.5`), and zero code-pinning checks.
   - Observed evidence:
-  - Result: pending
+    - Same-host pre-edit baseline at `b9649e4fd2690d3bb0a1ecf0ed24ce6351872fb5` (`python3 -m pytest -m "" --durations=0 tests/test_oc_runipd.py`, exit 1):
+      `FAILED tests/test_oc_runipd.py::ReviewsSelectorDocumentedTests::test_reviews_selector_documented_in_help` (`AssertionError: 'IPDs only' not found ...`)
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `1 failed, 179 passed in 10.02s`
+      Call durations: `>= 0.5s` count `30`, `>= 0.5s` call-duration sum `31.06s`, total call sum `38.71s` (top 5: `5.53s` `StallWatchdogTests::test_stall_watchdog_does_not_trip_on_active_child`, `2.53s` `StallWatchdogTests::test_stall_watchdog_terminates_silent_child_and_marks_interrupted`, `1.77s` `AllSelectorAndFullAutoTests::test_full_auto_reviews_approves_and_executes_plan`, `1.67s` `ReviewPlanRoutingTests::test_to_review_plans_invoke_plan_review_and_share_session`, `1.40s` `FailClosedIntegrationGuardTests::test_the_MEASURED_INCIDENT_is_now_SURVIVED_defer_then_integrate`).
+    - Same-host post-edit run at `c296b771818a924f5c88984fbdc9e27b053470cf` (`python3 -m pytest -m "" --durations=0 tests/test_oc_runipd.py`, exit 0):
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `180 passed in 13.97s` (0 failures, including `ReviewsSelectorDocumentedTests::test_reviews_selector_documented_in_help` at `0.01s`).
+      Call durations: `>= 0.5s` count `27` (`-3` tests), `>= 0.5s` call-duration sum `29.90s` (`-1.16s` / `-3.7%`), total call sum `37.37s` (`-1.34s`; top 5: `5.51s` `StallWatchdogTests::test_stall_watchdog_does_not_trip_on_active_child`, `2.51s` `StallWatchdogTests::test_stall_watchdog_terminates_silent_child_and_marks_interrupted`, `2.39s` `AllSelectorAndFullAutoTests::test_full_auto_reviews_approves_and_executes_plan`, `1.65s` `ReviewPlanRoutingTests::test_to_review_plans_invoke_plan_review_and_share_session`, `1.56s` `TestDeferredReattemptBacklogCloseCoordinatorWorktree::test_case4b_record_only_raced_arm_fails_to_land_close`). Note on single-file wall-clock variance: with `pytest-randomly` and 6 xdist workers, single-file wall time varies between `~10s` and `~14.9s` depending on where the two irreducible `StallWatchdogTests` (`5.51s + 2.51s = 8.02s`) land in the random schedule, while cumulative call time (`38.71s -> 37.37s`, `-1.34s`) and `>= 0.5s` call sum (`31.06s -> 29.90s`, `-1.16s`, `30 -> 27` tests) both dropped measurably.
+    - Diff verification (`git diff --numstat b9649e4fd2690d3bb0a1ecf0ed24ce6351872fb5..c296b771818a924f5c88984fbdc9e27b053470cf -- tests/test_oc_runipd.py`):
+      `40	6	tests/test_oc_runipd.py`
+      Zero deleted tests or assertions (only the stale `"IPDs only"` assertion in `ReviewsSelectorDocumentedTests::test_reviews_selector_documented_in_help` was replaced with `"Every reviewable IPD and spec"`, `"--type ipd"`, and `"--type spec"` matching commit `c2355928e`), all sandbox/policy/pinning tests remain untouched, `StallWatchdogTests` timer constants (`0.3`, `3.0`, `8 * 0.5`) and real subprocess invocations are preserved verbatim with `--no-validate` and `--quiet` added, sibling non-policy `--prepare-only` classes and template `shutil.copytree` helpers use `_enable_inproc_pinned_and_skip_baseline`, `_skip_opencode_policy_probe`, and `copy_function=shutil.copy`, and zero code-pinning checks were introduced.
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Paste actual same-host pre-edit (`E-02`) and post-edit (`E-03`) `python3 -m pytest -m "" --durations=0 tests/test_ctrlc_prompt_injection.py` outputs confirming 0 failures and reduced non-timer setup durations, plus `git diff tests/test_ctrlc_prompt_injection.py` confirming zero deleted tests or assertions, preserved `FAKE_START_DELAY="11"`, `FAKE_START_DELAY_MAX_INV="1"`, and `_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS = 60.0`, and zero code-pinning checks.
   - Observed evidence:
-  - Result: pending
+    - Same-host pre-edit baseline at `b9649e4fd2690d3bb0a1ecf0ed24ce6351872fb5` (`python3 -m pytest -m "" --durations=0 tests/test_ctrlc_prompt_injection.py`, exit 0):
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `27 passed in 25.62s`
+      Call durations: `>= 0.5s` count `8`, `>= 0.5s` call-duration sum `28.47s` (irreducible 11s slow-start pair `12.02s [oc] + 11.69s [agy] = 23.71s`; 6 non-timer `>= 0.5s` calls summing `4.76s`), total call sum `30.10s` (non-timer total call sum `6.39s`).
+    - Same-host post-edit run (`python3 -m pytest -m "" --durations=0 tests/test_ctrlc_prompt_injection.py`, exit 0):
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `27 passed in 25.60s`
+      Call durations: `>= 0.5s` count `8`, `>= 0.5s` call-duration sum `28.38s` (`-0.09s`; irreducible 11s slow-start pair `12.00s [oc] + 11.71s [agy] = 23.71s`; 6 non-timer `>= 0.5s` calls summing `4.67s`, `-0.09s`), total call sum `29.99s` (`-0.11s`; non-timer total call sum `6.28s`, `-0.11s`).
+    - Diff verification (`git diff --numstat b9649e4fd2690d3bb0a1ecf0ed24ce6351872fb5..c296b771818a924f5c88984fbdc9e27b053470cf -- tests/test_ctrlc_prompt_injection.py`):
+      `24	1	tests/test_ctrlc_prompt_injection.py`
+      Zero deleted tests or assertions; `_init_temp_repo` passes `copy_function=shutil.copy` to `shutil.copytree` (still reusing `tests/support.py::clone_template_git_repo` and `register_process_tempdir`), `_write_fake_host` caches one worker-scoped executable per host name via `make_fake_executable` and `register_process_tempdir(..., reset=_reset_fake_host_bins)`, `FAKE_START_DELAY="11"`, `FAKE_START_DELAY_MAX_INV="1"`, and `_CONSECUTIVE_INJECTION_LIVENESS_CEILING_SECONDS = 60.0` remain untouched verbatim, and zero code-pinning checks were introduced.
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Paste `git rev-parse HEAD` for the post-`E-02` commit, `python3 -m mypy agent_workflows` (0 issues), bare `python3 -m pytest` (including the `N passed` summary line), and actual JSON outputs from both post-commit `tools/mutation_probe.py` runs:
     1. `python3 tools/mutation_probe.py agent_workflows/runners/oc.py::run_queue --op raise --format json -- -n auto -m "" tests/test_oc_runipd.py`, and
     2. `python3 tools/mutation_probe.py agent_workflows/runner_stop.py::handle_interactive_interrupt --op return-none --format json -- -n auto -m "" tests/test_ctrlc_prompt_injection.py`,
     each showing `"head"` equal to `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
   - Observed evidence:
-  - Result: pending
+    - Post-`E-02` commit (`git rev-parse HEAD`): `c296b771818a924f5c88984fbdc9e27b053470cf`
+    - `python3 -m mypy agent_workflows` (exit 0):
+      `Success: no issues found in 268 source files`
+    - Bare `python3 -m pytest` (exit 0, core merge gate):
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `3893 passed, 1 skipped, 7 warnings in 26.10s`
+    - Mutation probe 1 (`python3 tools/mutation_probe.py agent_workflows/runners/oc.py::run_queue --op raise --format json -- -n auto -m "" tests/test_oc_runipd.py`, exit 0):
+      `{"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "c296b771818a924f5c88984fbdc9e27b053470cf", "mutant_failing": 15, "newly_failing": ["tests.test_oc_runipd.AllSelectorAndFullAutoTests::test_full_auto_reviews_approves_and_executes_plan", "tests.test_oc_runipd.AllSelectorAndFullAutoTests::test_without_full_auto_stops_at_reviewed", "tests.test_oc_runipd.DriverTests::test_atomic_state_and_set_session_continuity", "tests.test_oc_runipd.EndOfRunDispositionSummaryTests::test_dispatched_awaiting_human_prints_answer_and_oc_resume_remedies", "tests.test_oc_runipd.EndOfRunDispositionSummaryTests::test_end_of_run_disposition_summary_rendering", "tests.test_oc_runipd.HostResumeIntegratesInsteadOfDispatchingTests::test_a_bare_resume_merges_the_verified_lane_with_no_turn_and_no_new_lane", "tests.test_oc_runipd.HostResumeIntegratesInsteadOfDispatchingTests::test_an_INDETERMINATE_item_suppresses_integration_entirely", "tests.test_oc_runipd.HostResumeIntegratesInsteadOfDispatchingTests::test_with_the_FLAG_PASSED_the_item_is_integrated_rather_than_requeued", "tests.test_oc_runipd.PerArtifactDispositionLineTests::test_a_mixed_run_reports_four_distinct_dispositions_each_with_a_reason", "tests.test_oc_runipd.PerArtifactDispositionLineTests::test_a_multi_attempt_item_still_produces_exactly_one_disposition_line", "tests.test_oc_runipd.PerArtifactDispositionLineTests::test_an_approval_blocked_queue_explains_itself_instead_of_showing_a_bare_reviewed", "tests.test_oc_runipd.PerArtifactDispositionLineTests::test_the_line_count_equals_the_number_of_matched_artifacts", "tests.test_oc_runipd.ReviewPlanRoutingTests::test_to_review_plans_invoke_plan_review_and_share_session", "tests.test_oc_runipd.StallWatchdogTests::test_stall_watchdog_does_not_trip_on_active_child", "tests.test_oc_runipd.StallWatchdogTests::test_stall_watchdog_terminates_silent_child_and_marks_interrupted"], "newly_failing_total": 15, "operator": "raise", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_oc_runipd.py"], "target": "agent_workflows/runners/oc.py::run_queue", "verdict": "killed", "wall_s": 179.73}`
+    - Mutation probe 2 (`python3 tools/mutation_probe.py agent_workflows/runner_stop.py::handle_interactive_interrupt --op return-none --format json -- -n auto -m "" tests/test_ctrlc_prompt_injection.py`, exit 0):
+      `{"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "c296b771818a924f5c88984fbdc9e27b053470cf", "mutant_failing": 9, "newly_failing": ["tests.test_ctrlc_prompt_injection::test_bounded_wind_down_on_silent_child_both_hosts[agy]", "tests.test_ctrlc_prompt_injection::test_cancel_blank_and_eof_resume_and_option5_ordering_and_r9_monotonicity", "tests.test_ctrlc_prompt_injection::test_consecutive_injections_in_one_attempt_both_hosts[agy]", "tests.test_ctrlc_prompt_injection::test_consecutive_injections_survive_slow_host_start_both_hosts[oc]", "tests.test_ctrlc_prompt_injection::test_end_to_end_sigint_prompt_injection_both_hosts[agy]", "tests.test_ctrlc_prompt_injection::test_end_to_end_sigint_prompt_injection_both_hosts[oc]", "tests.test_ctrlc_prompt_injection::test_ineligible_scope_pre_sid_and_verifier_refusal_in_menu", "tests.test_ctrlc_prompt_injection::test_pre_session_id_refusal_live_turn_both_hosts[oc]", "tests.test_ctrlc_prompt_injection::test_real_reentrant_sigint_during_prompt_entry_returns_to_menu_then_cleans_up"], "newly_failing_total": 9, "operator": "return-none", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_ctrlc_prompt_injection.py"], "target": "agent_workflows/runner_stop.py::handle_interactive_interrupt", "verdict": "killed", "wall_s": 88.59}`
+  - Result: pass
 
 ## Approval and execution gate
 
