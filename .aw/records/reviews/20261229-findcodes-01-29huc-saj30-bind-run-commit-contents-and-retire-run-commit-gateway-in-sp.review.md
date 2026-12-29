@@ -107,3 +107,72 @@ AW-TIER: complex
 | ID | Question | Chosen | Alternatives considered | Basis | Reversible |
 | --- | --- | --- | --- | --- | --- |
 | D-1 | How should `_finalize_precheck_impl` handle mixed ranges containing both untrailered (`unknown`) and trailered commits when calling `verify_run_commit_contents`? | Fail closed when `owned == 0 and foreign > 0 and unknown == 0` with non-empty `owned_paths`, and in `_finalize_precheck_impl` exclude `trailered.unknown_paths` from `committed_owned` when `trailered.unknown > 0` while still failing on any extra unrelated path in an owned commit, any foreign-owned path, or broken parentage. | Require every committed path in `sources.committed` to carry `AW-Item: <plan_id6>` whenever any trailer exists in range (which breaks `tests/test_finalize_trailer_attribution.py::FinalizeTrailerAttributionTests.test_case_1_own_trailer_demands` and `tests/test_finalize_trailer_attribution.py::FinalizeTrailerAttributionTests.test_case_3_foreign_falls_back`). | `agent_workflows/ipd_lifecycle.py::_commit_run_ownership:3619-3648` (fail-closed-on-foreign / never-treat-unknown-as-foreign rule) and `tests/test_finalize_trailer_attribution.py:87-171`. | yes |
+
+## Round 2
+
+Re-reviewed `.aw/records/plans/pending/20261229-findcodes-01-29huc-saj30-bind-run-commit-contents-and-retire-run-commit-gateway-in-sp.ipd.md` after receiving the maintainer's definite decision on `09-29huc-saj30-a1-OQ-01` (`Retire RUN-COMMIT-GATEWAY from specification 76hik-sih74 Section 4.2 and RUN_FINDING_CODES`). Resolved `OQ-01` in `## Open questions` per `.aw/system/workflows/askme/askme.md`, swept all conditional `OQ-01` / Option 2 phrasing across the plan to state the authorized retirement cleanly, cleared stale Round 1 finding `PR-001` as `FIXED`, and fixed one minor execution-contract polish finding (`PR-008`). No `scope_paths`, `item_dependencies`, or `E-*`/`V-*` counts changed.
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+| --- | --- | --- | --- |
+| `## Goal`, `E-02`, `E-03`, `## Findings`, `## Proposed changes` items 2-3, `## Deferred / out of scope`, `V-02`, `## Open questions` (`OQ-01`), `## Approval and execution gate` item 1 | Kept `RUN-COMMIT-GATEWAY` retirement conditional on unresolved `OQ-01` (`Option 1` / `Option 2`) and left `OQ-01` at `Status: open` | Marked `OQ-01` `Status: resolved` with verbatim maintainer decision (`2026-12-29`, `"No reason was given."`) and swept every conditional Option 2 branch into unconditional retirement of `RUN-COMMIT-GATEWAY` citing `29huc-saj30` `OQ-01` | Maintainer resolution of `OQ-01` (`PR-001`) and `steps/_findings.md` 2.4 sweep rule |
+| `## Approval and execution gate` | Omitted explicit human-approval line, `--scope-reason`/`--scope-ack`, and explicit `AW_EXECUTION_ROLE=worker` / never hand-run `git mv` to `executed/` | Added explicit human-approval line, `--scope-reason` and `--scope-ack`, and explicit `AW_EXECUTION_ROLE=worker` / no-hand-`git mv` wording | Execution contract completeness (`steps/s7-finalize.md`, `PR-008`) |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+| --- | --- | --- | --- | --- | --- |
+
+### Step T
+
+1. Yes: amends approved specification `76hik-sih74` Section 4.2 (plus Preamble lines 70-76 and Section 2.1 cross-references), modifies `agent_workflows/run_evidence.py::RUN_FINDING_CODES`, and adds `verify_run_commit_contents` in `agent_workflows/ipd_lifecycle.py` relied upon by sibling plan `77zav-vaf49` and `finalize_precheck`.
+2. Yes: modifies `agent_workflows/ipd_lifecycle.py::_finalize_precheck_impl` (commit ownership and finalize gate) and updates commit-gateway host-capability consistency assertions in `tests/test_host_capability_extension.py`.
+3. Moderate: 4 E-items in 2 task groups touching 2 production modules, 1 approved specification, and 6 test modules (9 `scope_paths`), serving as Order 01 of 3-child Set `findcodes`.
+4. Yes: `scope_paths` explicitly lists all 9 modified files.
+5. Yes: amends an approved specification (now explicitly authorized by maintainer resolution of `OQ-01` on 2026-12-29) and modifies finalize commit-ownership verification.
+
+AW-TIER: complex
+
+### Step R1
+
+- Checked: `agent_workflows/run_evidence.py` (`RUN_FINDING_CODES`, `validate_finding_table`, `bound_run_finding_codes_reachability`), full codebase and `tests/` scan for `RUN-COMMIT-GATEWAY` and `RUN-COMMIT-CONTENTS`, `.aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md` (lines 73-74, 270, 916-964), and `aw check citations` across the revised plan and review record.
+- Verified every remaining reference to `RUN-COMMIT-GATEWAY` in `agent_workflows/` and `tests/` lives inside `29huc-saj30`'s 9 declared `scope_paths` (`agent_workflows/run_evidence.py`, `tests/test_host_capability_extension.py`, `tests/test_run_evidence_completion.py`).
+
+### Step R2
+
+- Checked: E/V 1:1 bijection (`E-01`..`E-04` <-> `V-01`..`V-04`), `scope_paths` (9 files with `Cohesion rationale`), `item_dependencies: none`, `from_spec: 76hik-sih74` (pre-cutover date `20260826 < 20261001`), resolved `OQ-01`, `## Approval and execution gate` execution contract (`PR-008` fixed), and `aw ipd lint --phase review-finalize --agent`.
+
+### Step R3
+
+- Checked: maintainer authorization for retiring `RUN-COMMIT-GATEWAY` from approved specification `76hik-sih74` Section 4.2 is now recorded in `OQ-01` (`2026-12-29`), while `agent_workflows/host_sandbox_profile.py::CAP_COMMIT_GATEWAY` stays declared-never-probed fail-closed and `agent_workflows/runner_shared.py::check_lane_hook_bypass` remains active.
+
+### Step R4
+
+- Checked: `E-01`..`E-04` and `## Proposed changes` items 1-4 remain coherent, unambiguous, and reconciled with Option 1 across `ipd_lifecycle.py`, `run_evidence.py`, specification `76hik-sih74`, and all 6 test modules.
+
+### Step R5
+
+- Checked: all eight reviewer personas (`QA / QC`, `Testing and regression`, `UI / UX`, `Architect`, `Software engineer`, `Power user`, `Novice`, `Stakeholder`) against `.aw/system/workflows/release-review/00-run-protocol.md#Review mindset: the eight reviewer personas`; Stakeholder authorization gap (`PR-001`) is closed by the maintainer's `OQ-01` decision and QA/QC execution-contract polish (`PR-008`) is fixed.
+
+### Step R6
+
+- Checked: scope cohesion across `E-01`..`E-04` and 9 `scope_paths` remains unchanged from Round 1.
+- Split-Recommended: no
+
+### Step R7
+
+- Checked: alignment with Set `findcodes` orchestrator `93gan-dur25` (`reviewed`) and sibling `77zav-vaf49` (`to-review`). Both already assume Option 1 (11 of 11 `RUN-*` codes bound and reachable, 69 surviving codes across Sections 4.2-4.11 in `SPEC_76HIK_FINDING_CODES`), so the maintainer's Option 1 decision brings the entire Set into exact agreement with zero cross-plan drift.
+
+### Step S5
+
+- Checked: `OQ-01` resolved via maintainer answer (`09-29huc-saj30-a1-OQ-01`: `Retire RUN-COMMIT-GATEWAY from specification 76hik-sih74 Section 4.2 and RUN_FINDING_CODES`), preserving `- Blocking: yes` and appending the `RESOLVED 2026-12-29 by the user via /askme: ... No reason was given.` rationale per `.aw/system/workflows/askme/askme.md`. Stale Round 1 finding `PR-001` cleared as `FIXED` in this Round 2 table per `steps/s5-questions.md` escalation return path. Zero open questions remain.
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PR-001 | BLOCKER | IN-SCOPE | S5 (Escalation return path / maintainer resolution of `OQ-01`) | `.aw/records/plans/pending/20261229-findcodes-01-29huc-saj30-bind-run-commit-contents-and-retire-run-commit-gateway-in-sp.ipd.md` (`OQ-01`, `## Goal`, `E-02`, `E-03`, `V-02`); maintainer answer `09-29huc-saj30-a1-OQ-01` (2026-12-29) | Round 1 escalated `PR-001` as blocking `OQ-01` pending maintainer authorization to retire `RUN-COMMIT-GATEWAY` from approved specification `76hik-sih74` Section 4.2 and `agent_workflows/run_evidence.py::RUN_FINDING_CODES`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Maintainer resolved `OQ-01` on 2026-12-29 choosing Option 1 (`Retire RUN-COMMIT-GATEWAY from specification 76hik-sih74 Section 4.2 and RUN_FINDING_CODES`). Recorded resolution in `OQ-01` and swept all conditional Option 2 wording across `## Goal`, `E-02`, `E-03`, `## Findings`, `## Proposed changes`, `## Deferred / out of scope`, `V-02`, and `## Approval and execution gate` item 1. Recommendation strength: very strong. |
+| PR-008 | LOW | IN-SCOPE | R2 (Executability) / S7 (Execution Contract) | `.aw/records/plans/pending/20261229-findcodes-01-29huc-saj30-bind-run-commit-contents-and-retire-run-commit-gateway-in-sp.ipd.md` (`## Approval and execution gate`) | `## Approval and execution gate` omitted the explicit human-approval line (`aw ipd set approved 29huc-saj30 --by-human --message ...`), `--scope-reason`/`--scope-ack` in item 2, and explicit `AW_EXECUTION_ROLE=worker` / never hand-run `git mv` to `executed/` wording in item 5. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Hardened `## Approval and execution gate` with the explicit human-approval line, `--scope-reason`/`--scope-ack`, and explicit `AW_EXECUTION_ROLE=worker` / no-hand-`git mv` wording. Recommendation strength: strong. |
