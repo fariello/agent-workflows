@@ -1,6 +1,6 @@
 ---
 id: 40tan-yut50
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/40tan-yut50.jsonl; use `aw show 40tan-yut50`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Emit op: finalize in aw ipd finalize with git changed_paths, item digests, and verification flags
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Switch `aw ipd finalize` (`agent_workflows/ipd_lifecycle.py`) from writing temporary `45xew-rij49`-era `op: set` scope fields to appending one tracked `op: finalize` event in the same `append` group as the `transition` to `executed` for every plan it finalizes (child and hand-finalized orchestrator alike, per `OQ-29`), capturing git-computed `changed_paths` with rename detection, `scope_result`/`out_of_scope_paths`/`widened_paths`, body-ordered `items[]` with normalized `Observed evidence` SHA-256 digests and verification fields, and `turns[]`. Add optional CLI verification flags (`--verifier-verdict`, `--decided-by`, `--decision`) on `aw ipd finalize` and update `agent_workflows/hooks/executed_transition_gate.py` so real `op: finalize` commits pass the pre-commit hook immediately.
+Switch `aw ipd finalize` (`agent_workflows/ipd_lifecycle.py`) from writing temporary `45xew-rij49`-era `op: set` scope fields to appending one tracked `op: finalize` event in the same `append` group as the `transition` to `executed` for every plan it finalizes (child and hand-finalized orchestrator alike, per specification `34yef-mak44` `OQ-29`), capturing git-computed `changed_paths` with rename detection, `scope_result`/`out_of_scope_paths`/`widened_paths`, body-ordered `items[]` with normalized `Observed evidence` SHA-256 digests and verification fields, and `turns[]`. Add optional Command-Line Interface (CLI) verification flags (`--verifier-verdict`, `--decided-by`, `--decision`) on `aw ipd finalize` and update `agent_workflows/hooks/executed_transition_gate.py` so real `op: finalize` commits pass the pre-commit hook immediately.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -17,29 +17,29 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Emit op: finalize from aw ipd finalize and accept it in executed_transition_gate
 
-- [ ] E-01 Implement git `changed_paths` computation, `items[]` and `turns[]` payload assembly, and `op: finalize` emission in `agent_workflows/ipd_lifecycle.py`.
+- [ ] E-01 Implement git `changed_paths` computation, closed-key `items[]` and `turns[]` payload assembly, and `op: finalize` emission in `agent_workflows/ipd_lifecycle.py` (`34yef-mak44 R-01`, `34yef-mak44 R-02`, `34yef-mak44 R-12`).
   - Depends on: none
-  - Expected outcome: `ipd_lifecycle.py` computes `changed_paths` via `git diff --name-status -M -z <base_head>..HEAD` (mapping `A -> added`, `M`/`T -> modified`, `D -> deleted`, `R* -> renamed` with `from_path`, sorted by `path`, excluding the plan `.md` file and `meta/<id6>.jsonl`), validates that `<base_head>` resolves as a real git commit (`git rev-parse --verify <base_head>^{commit}`) and refuses finalize rather than inventing empty `changed_paths` when the begin receipt or base commit is missing or unreadable. `_build_finalize_transition_inputs` builds `items[]` via `artifact_meta.extract_plan_items_from_text`, populates each V-item's `verification` object (`evidence_present`, `evidence_digest`, `verifier_verdict`, `decided_by`, `decision`, defaulting to `not-checked` / `human` / `verified` for hand finalize), populates `turns` from any existing `op: turn` event `seq` integers in the plan's log (`[]` when none exist), and emits `extra_events = [{"op": "finalize", ...}]` for every finalized plan (including hand-finalized orchestrators per `OQ-29`). `retire_orchestrator` continues to emit `transition` to `executed` with `path` and no `op: finalize`.
+  - Expected outcome: `agent_workflows/ipd_lifecycle.py` computes `changed_paths` in `repo_root` via `git -c core.quotepath=false -c diff.renames=true diff --name-status -M -z <base_head>..HEAD` (mapping `A -> added`, `M`/`T -> modified`, `D -> deleted`, `R* -> renamed` with `from_path`, and defensively handling `C*` two-path records as `added`; sorted by `path`; excluding the plan `.md` pending/executed paths and the plan's metadata log via `is_own_meta_log_path` across both `path` and `from_path`), validates that `<base_head>` resolves as a real git commit (`git rev-parse --verify <base_head>^{commit}`) and refuses finalize rather than inventing empty `changed_paths` when the begin receipt or base commit is missing or unreadable. `_build_finalize_transition_inputs` (called from both the non-git/companion-lane-staged and coordinator-worktree paths in `_finalize_transaction` with `original_bytes`, `plan_path`, `plan_id`, records/log path, and verification parameters) keeps `evidence["finalize_scope_fields"]` intact for existing callers, extracts checklist items from `original_bytes` via `artifact_meta.extract_plan_items_from_text`, projects each extracted row into the exact closed-key `op: finalize` item schema enforced by `42buh-dik66` (`{"item_id", "item_kind", "execution_state"}` for `execution` items, falling back to `"pending"` only if a legacy plan leaves state empty; `{"item_id", "item_kind", "validates", "result", "verification"}` for `validation` items with exact `verification` keys `{"evidence_present", "evidence_digest", "verifier_verdict", "decided_by", "decision"}`, defaulting to `not-checked` / `human` / `verified` for hand finalize, stripping `ordinal` and cross-kind `None` keys), collects sorted prior `op: turn` event `seq` integers directly from `<records_root>/meta/<plan_id>.jsonl` without opening `.aw/state/index.db` (`[]` when absent or none exist), and emits `extra_events = [{"op": "finalize", ...}]` for every finalized plan (including hand-finalized orchestrators per `34yef-mak44 OQ-29`). `retire_orchestrator` continues to emit `transition` to `executed` with `path` and no `op: finalize`.
   - Execution state: pending
 
-- [ ] E-02 Add optional `--verifier-verdict`, `--decided-by`, and `--decision` flags to `aw ipd finalize` in `agent_workflows/cli.py`, `agent_workflows/command_surface.py`, and `agent_workflows/ipd_lifecycle.py`.
+- [ ] E-02 Add optional `--verifier-verdict`, `--decided-by`, and `--decision` flags to `aw ipd finalize` in `agent_workflows/cli.py`, `agent_workflows/command_surface.py`, and `agent_workflows/ipd_lifecycle.py` (`34yef-mak44 R-02`, `34yef-mak44 R-11`).
   - Depends on: E-01
-  - Expected outcome: `aw ipd finalize` (`cli.py`, `command_surface.py`, `ipd_lifecycle.run_finalize`, and `ipd_lifecycle.finalize`) accepts optional `--verifier-verdict` (`agrees|disagrees|not-checked|unrecognized`, default `not-checked`), `--decided-by` (`driver|verifier|human`, default `human`), and `--decision` (`verified|refused|accepted-with-override`, default `verified`), validates values against `artifact_meta` constants, and forwards them into the emitted `op: finalize` event.
+  - Expected outcome: `aw ipd finalize` (`cli.py`, `command_surface.py`, `ipd_lifecycle.run_finalize`, and `ipd_lifecycle.finalize`) accepts optional `--verifier-verdict` (`agrees|disagrees|not-checked|unrecognized`, default `not-checked`), `--decided-by` (`driver|verifier|human`, default `human`), and `--decision` (`verified|refused|accepted-with-override`, default `verified`), validates values against `artifact_meta` constants (`FINALIZE_VERIFIER_VERDICTS`, `FINALIZE_DECIDED_BY`, `FINALIZE_DECISIONS`) returning `EXIT_CANNOT_RUN` (exit 2) before any mutation on invalid Python-level arguments, updates `aw ipd finalize --help` and `command_surface.py` `legacy_flags`, and forwards the validated values into the emitted `op: finalize` event.
   - Execution state: pending
 
-- [ ] E-03 Accept staged `op: finalize` appends in `agent_workflows/hooks/executed_transition_gate.py`.
+- [ ] E-03 Accept staged `op: finalize` appends in `agent_workflows/hooks/executed_transition_gate.py` (`34yef-mak44 R-09`).
   - Depends on: E-01
   - Expected outcome: `executed_transition_gate._log_executed_append_verdict` accepts any staged `transition` to `executed` paired with `op: finalize` in the same `append` group so live `aw ipd finalize` commits pass the opt-in pre-commit hook immediately. (Removing the legacy `_SCOPE_FIELDS` `op: set` branch and tightening the orchestrator-only rollup check happens in child `34piy-cog36` alongside the gate test migration.)
   - Execution state: pending
 
-- [ ] E-04 Update `tests/test_writers_obligations.py` to assert `aw ipd finalize` appends `op: finalize` carrying `scope_result`, `out_of_scope_paths`, and `widened_paths`.
+- [ ] E-04 Update `tests/test_writers_obligations.py` to assert `aw ipd finalize` appends `op: finalize` carrying `scope_result`, `out_of_scope_paths`, and `widened_paths` (`34yef-mak44 R-01`, `34yef-mak44 R-02`).
   - Depends on: E-01
   - Expected outcome: The finalize assertions in `tests/test_writers_obligations.py` verify the emitted `op: finalize` event instead of the retired temporary `op: set` of `scope_result`.
   - Execution state: pending
 
-- [ ] E-05 Add `tests/test_ipd_finalize_record.py` covering `AC-01`, `AC-02`, and `AC-09` for `aw ipd finalize` and `retire_orchestrator`.
+- [ ] E-05 Add `tests/test_ipd_finalize_record.py` covering `34yef-mak44 AC-01`, `34yef-mak44 AC-02`, and `34yef-mak44 AC-09` for `aw ipd finalize` and `retire_orchestrator` (`34yef-mak44 R-01`, `34yef-mak44 R-02`, `34yef-mak44 R-09`, `34yef-mak44 R-12`).
   - Depends on: E-02, E-03
-  - Expected outcome: New test module `tests/test_ipd_finalize_record.py` passes behavioral tests proving: (a) finalizing a child plan and a hand-finalized orchestrator each append one `op: finalize` event in the same `append` as `transition` to `executed` with git-computed `changed_paths` (`added`, `modified`, `deleted`, `renamed` with `from_path`, excluding the plan `.md` and `meta/<id6>.jsonl`), `scope_result`, `out_of_scope_paths`, `widened_paths`, and `turns: []`; (b) missing begin receipt or invalid/missing base commit refuses finalize without writing a partial event or empty `changed_paths`; (c) `retire_orchestrator` appends `transition -> executed` with `path` and no `op: finalize` for both `plan_role: orchestrator` and absent `plan_role` with `order: 0`; (d) `items[]` preserves body order, hand finalize records `not-checked` / `human` / `verified`, explicit `--verifier-verdict` / `--decided-by` / `--decision` flags propagate accurately, absent evidence yields `evidence_present: false` and `evidence_digest: null`, and zero `Observed evidence` prose appears in the JSONL log; and (e) leak-sanitizer / unsafe path checks reject tainted `--scope-reason` values (`AC-09`).
+  - Expected outcome: New test module `tests/test_ipd_finalize_record.py` passes behavioral tests proving: (a) finalizing a child plan and a hand-finalized orchestrator each append one `op: finalize` event in the same `append` as `transition` to `executed` with git-computed `changed_paths` (`added`, `modified`, `deleted`, `renamed` with `from_path`, excluding the plan `.md` and `meta/<id6>.jsonl`), `scope_result`, `out_of_scope_paths`, `widened_paths`, and `turns: []`; (b) missing begin receipt or invalid/missing base commit refuses finalize without writing a partial event or empty `changed_paths`; (c) `retire_orchestrator` appends `transition -> executed` with `path` and no `op: finalize` for both `plan_role: orchestrator` and absent `plan_role` with `order: 0`; (d) `items[]` preserves body order with exact closed keys, captures uncommitted `Observed evidence` edits carried into the lifecycle commit, records `not-checked` / `human` / `verified` for hand finalize, propagates explicit `--verifier-verdict` / `--decided-by` / `--decision` flags (and refuses invalid values with exit 2 before mutation), records `evidence_present: false` and `evidence_digest: null` when evidence is absent, and writes zero `Observed evidence` prose into the JSON Lines (JSONL) log; and (e) leak-sanitizer / unsafe path checks reject tainted `--scope-reason` values (`34yef-mak44 AC-09`).
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
@@ -73,15 +73,15 @@ flowchart TD
 ### Ordered changes
 
 1. **Git diff `changed_paths` and `op: finalize` builder (`agent_workflows/ipd_lifecycle.py`):**
-   - Add `_compute_finalize_changed_paths(repo_root: Path, base_head: str, *, exclude_paths: Collection[str]) -> Tuple[Optional[List[Dict[str, str]]], Optional[str]]`:
-     - Verify `git rev-parse --verify <base_head>^{commit}` succeeds (return error otherwise).
-     - Run `git -c core.quotepath=false diff --name-status -M -z <base_head>..HEAD`; if `rc != 0`, return error (never silently invent `[]`).
-     - Parse NUL-separated records: `A -> added`, `M`/`T -> modified`, `D -> deleted`, `R* -> renamed` (consuming both `from_path` and `path`).
-     - Normalize paths to repo-relative POSIX form, exclude the plan `.md` path (both `plan_rel` and any executed destination path) and the plan's metadata log path (`<records_rel>/meta/<id6>.jsonl`), and sort deterministically by `path`.
+   - Add `_compute_finalize_changed_paths(repo_root: Path, base_head: str, *, plan_rel: str, plan_id: str, exclude_paths: Collection[str]) -> Tuple[Optional[List[Dict[str, str]]], Optional[str]]`:
+     - Verify `git rev-parse --verify <base_head>^{commit}` succeeds in `repo_root` (return error otherwise).
+     - Run `git -c core.quotepath=false -c diff.renames=true diff --name-status -M -z <base_head>..HEAD`; if `rc != 0`, return error (never silently invent `[]`).
+     - Parse NUL-separated records: `A -> added`, `M`/`T -> modified`, `D -> deleted`, `R* -> renamed` (consuming both `from_path` and `path`), and defensively handle `C*` (consuming both paths and mapping destination to `added`).
+     - Normalize paths to repo-relative POSIX form, exclude any entry whose `path` or `from_path` matches `exclude_paths` (the plan's pending and executed `.md` paths) or `is_own_meta_log_path(..., plan_rel, plan_id=plan_id)`, and sort deterministically by `path`.
    - Call `_compute_finalize_changed_paths` in `finalize_precheck` (storing the structured list in `evidence["finalize_changed_paths"]` and failing closed if missing/invalid) so preview and `--apply` agree and no partial event is written on error.
-   - Add helper `_collect_prior_turn_seqs(repo_root: Path, plan_id: str) -> List[int]` reading existing log history via `artifact_meta.history` (or `read_at`) and returning sorted `seq` integers for any `op == "turn"` events (`[]` when none exist).
-   - Update `_build_finalize_transition_inputs` to build `items[]` from the current plan Markdown text using `artifact_meta.extract_plan_items_from_text`, attaching `verification = {"evidence_present": ..., "evidence_digest": ..., "verifier_verdict": verifier_verdict, "decided_by": decided_by, "decision": decision}` on every `validation` item (no evidence prose), and emit `extra_events = [{"op": "finalize", "changed_paths": ..., "scope_result": ..., "out_of_scope_paths": ..., "widened_paths": ..., "items": ..., "turns": ...}]` for every finalized plan (`evidence.get("transition") != "orchestrator-rollup"`).
-   - Add keyword parameters `verifier_verdict: str = "not-checked"`, `decided_by: str = "human"`, `decision: str = "verified"` to `finalize(...)` and `_finalize_transaction(...)`, validating them before any mutation.
+   - Add helper `_collect_prior_turn_seqs(meta_log_path: Optional[Path]) -> List[int]` reading `<records_root>/meta/<plan_id>.jsonl` directly line-by-line via `json.loads` (no `.aw/state/index.db` access, avoiding cross-worktree cache scans inside `_finalize_transaction`) and returning strictly sorted unique `seq` integers for any `op == "turn"` events (`[]` when the file is absent or none exist).
+   - Update `_build_finalize_transition_inputs` (called from both the non-git/companion-lane-staged and coordinator-worktree branches in `_finalize_transaction` with `plan_text=original_bytes`, `plan_path`, `plan_state`, `meta_log_path`, `verifier_verdict`, `decided_by`, and `decision`) to preserve `evidence["finalize_scope_fields"] = scope_fields`, extract items from `original_bytes` using `artifact_meta.extract_plan_items_from_text`, project each extracted row into the exact closed-key `op: finalize` item schema enforced by `42buh-dik66` (`execution`: `{"item_id", "item_kind", "execution_state"}`, falling back to `"pending"` only if a legacy plan leaves state empty; `validation`: `{"item_id", "item_kind", "validates", "result", "verification"}` with `verification = {"evidence_present": ..., "evidence_digest": ..., "verifier_verdict": verifier_verdict, "decided_by": decided_by, "decision": decision}`, stripping `ordinal` and cross-kind `None` keys and storing zero evidence prose), and emit `extra_events = [{"op": "finalize", "changed_paths": ..., "scope_result": ..., "out_of_scope_paths": ..., "widened_paths": ..., "items": ..., "turns": ...}]` for every finalized plan (`evidence.get("transition") != "orchestrator-rollup"`).
+   - Add keyword parameters `verifier_verdict: str = "not-checked"`, `decided_by: str = "human"`, `decision: str = "verified"` to `finalize(...)` and `_finalize_transaction(...)`, validating them against `artifact_meta` constants (`FINALIZE_VERIFIER_VERDICTS`, `FINALIZE_DECIDED_BY`, `FINALIZE_DECISIONS`) and returning `EXIT_CANNOT_RUN` (exit 2) before any mutation on invalid values.
 2. **CLI flags and command surface (`agent_workflows/cli.py`, `agent_workflows/command_surface.py`, `agent_workflows/ipd_lifecycle.py`):**
    - Add `--verifier-verdict`, `--decided-by`, and `--decision` (with `choices` matching `artifact_meta` constants and hand-finalize defaults) to `p_ipd_finalize` in `cli.py`, wire them in `ipd_lifecycle.run_finalize`, and list them in `command_surface.py`'s `ipd finalize` declaration.
 3. **Preliminary hook acceptance (`agent_workflows/hooks/executed_transition_gate.py`):**
@@ -107,9 +107,9 @@ flowchart TD
 
 ## Required tests / validation
 
-- Targeted tests: `python3 -m pytest -o addopts="" tests/test_ipd_finalize_record.py tests/test_writers_obligations.py tests/test_scope_exceeded.py tests/test_ipd_lifecycle_cli.py tests/test_cutover_log_lifecycle_and_hooks.py`
+- Targeted tests: `python3 -m pytest -o addopts="" tests/test_ipd_finalize_record.py tests/test_writers_obligations.py tests/test_writers_scope_fields.py tests/test_scope_exceeded.py tests/test_ipd_lifecycle_cli.py tests/test_command_surface_declarations.py tests/test_cutover_log_lifecycle_and_hooks.py tests/test_executed_transition_gate_e2e.py`
 - Routine core gate: `python3 -m pytest`
-- Type check: `python3 -m mypy agent_workflows/ipd_lifecycle.py agent_workflows/hooks/executed_transition_gate.py`
+- Type check: `python3 -m mypy agent_workflows/ipd_lifecycle.py agent_workflows/hooks/executed_transition_gate.py agent_workflows/cli.py agent_workflows/command_surface.py`
 - Repository checks: `aw check --agent` and `aw check meta --agent`
 
 ## Spec / documentation sync
@@ -126,27 +126,27 @@ No open questions. Per specification `34yef-mak44` Section 2.2 N5 and Section 8 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_ipd_finalize_record.py` output proving `aw ipd finalize` appends `op: finalize` in the same `append` as `transition -> executed` for both child and hand-finalized orchestrator plans, records rename `from_path` and excludes the plan `.md` and meta log, refuses missing receipt/base commit, preserves `retire_orchestrator` without `op: finalize`, and stores zero `Observed evidence` prose in `.jsonl`.
+  - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_ipd_finalize_record.py` output proving (`34yef-mak44 AC-01`, `34yef-mak44 AC-02`, `34yef-mak44 AC-09`) `aw ipd finalize` appends `op: finalize` in the same `append` as `transition -> executed` for both child and hand-finalized orchestrator plans, records rename `from_path` and excludes the plan `.md` and meta log, refuses missing receipt or invalid base commit, preserves `retire_orchestrator` without `op: finalize`, captures uncommitted `Observed evidence` edits into closed-key `items[]`, rejects tainted `--scope-reason` values, and stores zero `Observed evidence` prose in `.jsonl`.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: Pasted `aw ipd finalize --help` excerpt showing `--verifier-verdict`, `--decided-by`, and `--decision`, plus `tests/test_ipd_finalize_record.py` output proving default hand-finalize values and explicit flag propagation.
+  - Required evidence: Pasted `aw ipd finalize --help` excerpt (`34yef-mak44 AC-10`) showing `--verifier-verdict`, `--decided-by`, and `--decision`, plus `python3 -m pytest -o addopts="" tests/test_ipd_finalize_record.py tests/test_ipd_lifecycle_cli.py tests/test_command_surface_declarations.py` output (`34yef-mak44 AC-02`) proving default hand-finalize values, explicit flag propagation, invalid-value refusal (exit 2 before mutation), and CLI command-surface conformance.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_ipd_finalize_record.py tests/test_cutover_log_lifecycle_and_hooks.py tests/test_executed_transition_gate_e2e.py` output proving `executed_transition_gate` accepts staged `op: finalize` commits.
+  - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_ipd_finalize_record.py tests/test_cutover_log_lifecycle_and_hooks.py tests/test_executed_transition_gate_e2e.py` output proving (`34yef-mak44 AC-01`) `executed_transition_gate` accepts staged `op: finalize` commits.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_writers_obligations.py tests/test_scope_exceeded.py` output showing 0 failures.
+  - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_writers_obligations.py tests/test_writers_scope_fields.py tests/test_scope_exceeded.py` output showing 0 failures (`34yef-mak44 AC-01`).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-05 validates E-05
-  - Required evidence: Pasted `python3 -m pytest` (bare core suite), `python3 -m mypy agent_workflows/ipd_lifecycle.py agent_workflows/hooks/executed_transition_gate.py`, `aw check --agent`, and `aw check meta --agent` outputs all passing with zero errors.
+  - Required evidence: Pasted `python3 -m pytest` (bare core suite), `python3 -m mypy agent_workflows/ipd_lifecycle.py agent_workflows/hooks/executed_transition_gate.py agent_workflows/cli.py agent_workflows/command_surface.py`, `aw check --agent`, and `aw check meta --agent` outputs all passing with zero errors (`34yef-mak44 AC-01`, `34yef-mak44 AC-02`, `34yef-mak44 AC-09`).
   - Observed evidence:
   - Result: pending
 
@@ -155,9 +155,11 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
+Human review and explicit approval (`aw ipd set approved 40tan-yut50 --by-human --message ...`) are required before execution.
+
 Execution contract:
 1. Open questions: none. This plan is ready for review and, once approved by a human, execution.
-2. Scope fence: this plan declares `scope_paths` covering `agent_workflows/ipd_lifecycle.py`, `agent_workflows/hooks/executed_transition_gate.py`, `agent_workflows/cli.py`, `agent_workflows/command_surface.py`, `tests/test_writers_obligations.py`, and `tests/test_ipd_finalize_record.py`. Do not expand scope casually; if the work genuinely requires editing a file outside the declared `scope_paths`, make the edit and justify it in the two-way scope reconciliation at finalize (`--scope-reason`). Stop only for an unsafe condition such as an unresolvable conflict with concurrent edits or a missing prerequisite symbol.
+2. Scope fence: this plan declares `scope_paths` covering `agent_workflows/ipd_lifecycle.py`, `agent_workflows/hooks/executed_transition_gate.py`, `agent_workflows/cli.py`, `agent_workflows/command_surface.py`, `tests/test_writers_obligations.py`, and `tests/test_ipd_finalize_record.py`. Do not expand scope casually; if the work genuinely requires editing a file outside the declared `scope_paths`, make the edit and justify it in the two-way scope reconciliation at finalize (`--scope-reason`), and acknowledge any unmodified declared path with `--scope-ack`. Stop only for an unsafe condition such as an unresolvable conflict with concurrent edits or a missing prerequisite symbol.
 3. Honesty rule: paste the ACTUAL runner output for every test and check claimed in `Observed evidence`; never claim un-run tests passed.
 4. Path-scoped commits: commit only this plan's changed files via `aw commit 40tan-yut50 -- <paths>`; never run `git add -A`, bare `git add`, or `git commit -a`, and never push without an explicit human directive.
-5. Terminal transition: after every `E-*` is `performed` and every `V-*` is `pass` with pasted evidence, complete the lifecycle transition via `aw ipd finalize 40tan-yut50 --actor <agent/model> --message "<summary>" --apply` (or report completion in a managed runner lane so the coordinator finalizes).
+5. Terminal transition: finalization is required once every `E-*` is `performed` and every `V-*` is `pass` with pasted evidence. When running under a runner (`AW_EXECUTION_ROLE=worker`), the runner owns `aw ipd finalize` and the worker must not call it; in a standalone session, run `aw ipd finalize 40tan-yut50 --actor <agent/model> --message "<summary>" --apply` (never hand-run `git mv` to `executed/`).
