@@ -36,8 +36,11 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
+import tempfile
 import unittest
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -45,6 +48,7 @@ from unittest import mock
 import pytest
 
 from agent_workflows import (
+    host_sandbox_profile,
     lane_containment,
     lifecycle_style,
     run_state,
@@ -57,37 +61,143 @@ from tests import support
 from tests.record_builder import RecordBuilder, assert_no_field
 from tests.support import coordinator_role
 
+_GIT_TRANSIENT_IGNORE = shutil.ignore_patterns(
+    "maintenance.lock", "gc.pid", "auto-gc.pid"
+)
+_QUESTION_PARKING_BASE_TEMPLATE: Path | None = None
+_FAKE_AGENT_SCRIPT_CACHE: Path | None = None
+_ORIG_DETECT_HOST_CAPABILITIES = host_sandbox_profile.detect_host_capabilities
+_WORKER_HOST_CAPABILITIES_CACHE: dict[
+    tuple[str, str | None], host_sandbox_profile.HostSandboxCapabilities
+] = {}
 
-def _create_test_repo(root: Path) -> Path:
-    """Initialize a git repo with required .aw structure and commit."""
-    repo = root / "repo"
-    repo.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["git", "init", "-b", "main", "-q"], cwd=repo, check=True)
-    subprocess.run(["git", "config", "user.name", "Test User"], cwd=repo, check=True)
-    subprocess.run(
-        ["git", "config", "user.email", "test@example.com"], cwd=repo, check=True
+
+def _reset_question_parking_base_template() -> None:
+    global _QUESTION_PARKING_BASE_TEMPLATE
+    _QUESTION_PARKING_BASE_TEMPLATE = None
+
+
+def _reset_fake_agent_script_cache() -> None:
+    global _FAKE_AGENT_SCRIPT_CACHE
+    _FAKE_AGENT_SCRIPT_CACHE = None
+
+
+def _cached_detect_host_capabilities(
+    host: str,
+    platform_name: str | None = None,
+    *,
+    kiro_registry: Any = None,
+    kiro_version_runner: Any = None,
+    now: Any = None,
+) -> host_sandbox_profile.HostSandboxCapabilities:
+    """Memoize real OS sandbox capability probes once per worker, returning a fresh copy."""
+    if kiro_registry is not None or kiro_version_runner is not None or now is not None:
+        return _ORIG_DETECT_HOST_CAPABILITIES(
+            host,
+            platform_name,
+            kiro_registry=kiro_registry,
+            kiro_version_runner=kiro_version_runner,
+            now=now,
+        )
+    key = (host, platform_name)
+    cached = _WORKER_HOST_CAPABILITIES_CACHE.get(key)
+    if cached is None:
+        cached = _ORIG_DETECT_HOST_CAPABILITIES(host, platform_name)
+        _WORKER_HOST_CAPABILITIES_CACHE[key] = cached
+    return host_sandbox_profile.HostSandboxCapabilities.from_dict(cached.to_dict())
+
+
+@pytest.fixture(autouse=True)
+def _fast_question_parking_runtime() -> Iterator[None]:
+    """Use in-process pinned CLI and worker-cached probes where probing is not under test."""
+    with (
+        support.inproc_pinned_cli(),
+        mock.patch.object(
+            runner_shared,
+            "start_suite_baseline",
+            return_value=(
+                None,
+                runner_shared.suite_baseline_absent(
+                    "disabled in unit fixture", base_commit=""
+                ),
+            ),
+        ),
+        mock.patch.object(
+            oc_runipd,
+            "observe_opencode_policy",
+            return_value=lane_containment.PolicyObservation(result="observed"),
+        ),
+        mock.patch.object(
+            host_sandbox_profile,
+            "detect_host_capabilities",
+            _cached_detect_host_capabilities,
+        ),
+        mock.patch.object(
+            oc_runipd,
+            "detect_host_capabilities",
+            _cached_detect_host_capabilities,
+        ),
+    ):
+        yield
+
+
+def _get_question_parking_base_template() -> Path:
+    """Build one per-worker committed base fixture repo on clone_template_git_repo."""
+    global _QUESTION_PARKING_BASE_TEMPLATE
+    if (
+        _QUESTION_PARKING_BASE_TEMPLATE is not None
+        and (_QUESTION_PARKING_BASE_TEMPLATE / ".git").is_dir()
+    ):
+        return _QUESTION_PARKING_BASE_TEMPLATE
+
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw-qpark-tpl-"))
+    support.register_process_tempdir(
+        tmp_root, reset=_reset_question_parking_base_template
     )
-    subprocess.run(["git", "config", "commit.gpgsign", "false"], cwd=repo, check=True)
+    tpl = support.clone_template_git_repo(
+        tmp_root / "repo", with_commit=False, branch="main"
+    )
 
-    _chain.write_metadata_schema(repo, 2)
-    (repo / ".gitignore").write_text(
+    _chain.write_metadata_schema(tpl, 2)
+    (tpl / ".gitignore").write_text(
         ".aw/state/\n.aw/worktrees/\n.aw/runs/\n.aw/records/runs/\n", encoding="utf-8"
     )
-    (repo / "README.md").write_text("# Test Repo\n", encoding="utf-8")
+    (tpl / "README.md").write_text("# Test Repo\n", encoding="utf-8")
 
-    (repo / ".aw" / "records" / "plans" / "pending").mkdir(parents=True, exist_ok=True)
-    (repo / ".aw" / "records" / "backlog" / "open").mkdir(parents=True, exist_ok=True)
-    (repo / ".aw" / "records" / "releases").mkdir(parents=True, exist_ok=True)
-    (repo / ".aw" / "records" / "plans" / "pending" / ".gitkeep").write_text(
+    (tpl / ".aw" / "records" / "plans" / "pending").mkdir(parents=True, exist_ok=True)
+    (tpl / ".aw" / "records" / "backlog" / "open").mkdir(parents=True, exist_ok=True)
+    (tpl / ".aw" / "records" / "releases").mkdir(parents=True, exist_ok=True)
+    (tpl / ".aw" / "records" / "plans" / "pending" / ".gitkeep").write_text(
         "", encoding="utf-8"
     )
-    (repo / ".aw" / "records" / "backlog" / "open" / ".gitkeep").write_text(
+    (tpl / ".aw" / "records" / "backlog" / "open" / ".gitkeep").write_text(
         "", encoding="utf-8"
     )
 
-    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    c_env = support.clean_git_env()
+    subprocess.run(["git", "add", "."], cwd=tpl, env=c_env, check=True)
     subprocess.run(
-        ["git", "commit", "-qm", "initial repo commit"], cwd=repo, check=True
+        ["git", "commit", "-qm", "initial repo commit"],
+        cwd=tpl,
+        env=c_env,
+        check=True,
+    )
+    _QUESTION_PARKING_BASE_TEMPLATE = tpl
+    return tpl
+
+
+def _create_test_repo(root: Path) -> Path:
+    """Clone the worker-cached git repo with required .aw structure into root/repo."""
+    tpl = _get_question_parking_base_template()
+    repo = root / "repo"
+    repo.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        tpl,
+        repo,
+        symlinks=True,
+        dirs_exist_ok=True,
+        copy_function=shutil.copy,
+        ignore=_GIT_TRANSIENT_IGNORE,
     )
     return repo
 
@@ -139,10 +249,15 @@ def _create_plan_file(
     return plan_path
 
 
-def _make_fake_agent_script(tmp_path: Path) -> Path:
-    """Create a fake agent script that can serve as both opencode and agy."""
-    return support.make_fake_executable(
-        tmp_path / "fake_agent",
+def _make_fake_agent_script(tmp_path: Path | None = None) -> Path:
+    """Create and cache once per worker a fake agent script usable as both opencode and agy."""
+    global _FAKE_AGENT_SCRIPT_CACHE
+    if _FAKE_AGENT_SCRIPT_CACHE is not None and _FAKE_AGENT_SCRIPT_CACHE.is_file():
+        return _FAKE_AGENT_SCRIPT_CACHE
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw-qpark-fake-agent-"))
+    support.register_process_tempdir(tmp_root, reset=_reset_fake_agent_script_cache)
+    _FAKE_AGENT_SCRIPT_CACHE = support.make_fake_executable(
+        tmp_root / "fake_agent",
         r"""#!/usr/bin/env python3
 import json, os, re, subprocess, sys
 from pathlib import Path
@@ -333,6 +448,7 @@ except Exception:
 sys.exit(0)
 """,
     )
+    return _FAKE_AGENT_SCRIPT_CACHE
 
 
 class TestStatusVocabulary(unittest.TestCase):
