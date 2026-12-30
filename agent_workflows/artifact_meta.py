@@ -2307,6 +2307,25 @@ def validate_new_events(
     for ev in events:
         validate_event(ev, artifact_type)
 
+        # Spec 34yef-mak44 R-10: refuse NEW op: set or op: unset of finalize-owned scope fields
+        # (replay() continues accepting historical 45xew-rij49 logs and migration imports).
+        if not migration_import:
+            ev_op = ev.get("op")
+            if ev_op == "set" and isinstance(ev.get("fields"), dict):
+                for fk in ("scope_result", "out_of_scope_paths", "widened_paths"):
+                    if fk in ev["fields"]:
+                        raise ValueError(
+                            f"refuse op 'set' of finalize-owned field {fk!r}; "
+                            "record scope outcomes via op: finalize (spec 34yef-mak44 R-10)"
+                        )
+            elif ev_op == "unset" and isinstance(ev.get("fields"), list):
+                for fk in ev["fields"]:
+                    if fk in ("scope_result", "out_of_scope_paths", "widened_paths"):
+                        raise ValueError(
+                            f"refuse op 'unset' of finalize-owned field {fk!r}; "
+                            "record scope outcomes via op: finalize (spec 34yef-mak44 R-10)"
+                        )
+
         # Actor checks
         actor = ev["actor"]
         for ak, av in actor.items():
@@ -11702,12 +11721,10 @@ def _check_owned_fields(
                     raise ValueError(
                         "set of approval outside transition to approved append"
                     )
-                if (
-                    fk in ("scope_result", "out_of_scope_paths", "widened_paths")
-                    and to_s != "executed"
-                ):
+                if fk in ("scope_result", "out_of_scope_paths", "widened_paths"):
                     raise ValueError(
-                        f"set of {fk!r} outside transition to executed append"
+                        f"refuse op 'set' of finalize-owned field {fk!r}; "
+                        "record scope outcomes via op: finalize (spec 34yef-mak44 R-10)"
                     )
         elif op == "unset":
             for fk in ev.get("fields", []):
@@ -11724,7 +11741,10 @@ def _check_owned_fields(
                         "refuse unset of approval outside transition away from approved"
                     )
                 if fk in ("scope_result", "out_of_scope_paths", "widened_paths"):
-                    raise ValueError(f"refuse unset of finalize-owned field {fk!r}")
+                    raise ValueError(
+                        f"refuse op 'unset' of finalize-owned field {fk!r}; "
+                        "record scope outcomes via op: finalize (spec 34yef-mak44 R-10)"
+                    )
                 unset_fields.add(fk)
     if leaving_approved and record_type == "ipd" and "approval" not in unset_fields:
         raise ValueError(

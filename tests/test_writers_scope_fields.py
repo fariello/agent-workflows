@@ -57,11 +57,67 @@ def _setup_repo_layout(
     return repo_root, records_root, state_root
 
 
+def _finalize_payload(
+    *,
+    scope_result: str = "within",
+    out_of_scope_paths: Any = None,
+    widened_paths: Any = None,
+    changed_paths: Any = None,
+    items: Any = None,
+    turns: Any = None,
+) -> Dict[str, Any]:
+    return {
+        "op": "finalize",
+        "changed_paths": [] if changed_paths is None else changed_paths,
+        "scope_result": scope_result,
+        "out_of_scope_paths": [] if out_of_scope_paths is None else out_of_scope_paths,
+        "widened_paths": [] if widened_paths is None else widened_paths,
+        "items": [] if items is None else items,
+        "turns": [] if turns is None else turns,
+    }
+
+
+def _finalize_event_pair(
+    *,
+    scope_result: str = "within",
+    out_of_scope_paths: Any = None,
+    widened_paths: Any = None,
+    changed_paths: Any = None,
+    seq: int = 1,
+    append: int = 1,
+) -> List[Dict[str, Any]]:
+    return [
+        _base_event(
+            "transition",
+            seq=seq,
+            append=append,
+            **{
+                "from": "approved",
+                "to": "executed",
+                "path": "plans/executed/scp001.ipd.md",
+            },
+        ),
+        _base_event(
+            "finalize",
+            seq=seq + 1,
+            append=append,
+            changed_paths=[] if changed_paths is None else changed_paths,
+            scope_result=scope_result,
+            out_of_scope_paths=(
+                [] if out_of_scope_paths is None else out_of_scope_paths
+            ),
+            widened_paths=[] if widened_paths is None else widened_paths,
+            items=[],
+            turns=[],
+        ),
+    ]
+
+
 @pytest.mark.core
 def test_append_read_and_scope_exceptions_store_repo_relative_paths(
     tmp_path: Path,
 ) -> None:
-    """(1) append(create) + append(transition->executed + set scope fields) projects scope_exceptions."""
+    """(1) append(create) + append(transition->executed + op: finalize) projects scope_exceptions."""
     repo_root, records_root, state_root = _setup_repo_layout(tmp_path)
     ctx = meta.legacy_context(repo_root)
 
@@ -88,24 +144,21 @@ def test_append_read_and_scope_exceptions_store_repo_relative_paths(
                 "to": "executed",
                 "path": "plans/executed/scp001.ipd.md",
             },
-            {
-                "op": "set",
-                "fields": {
-                    "scope_result": "exceeded",
-                    "out_of_scope_paths": [
-                        {
-                            "path": "agent_workflows/x.py",
-                            "reason": "updated helper\nwith multi-line note",
-                        }
-                    ],
-                    "widened_paths": [
-                        {
-                            "path": "tests/test_x.py",
-                            "reason": "added regression test",
-                        }
-                    ],
-                },
-            },
+            _finalize_payload(
+                scope_result="exceeded",
+                out_of_scope_paths=[
+                    {
+                        "path": "agent_workflows/x.py",
+                        "reason": "updated helper\nwith multi-line note",
+                    }
+                ],
+                widened_paths=[
+                    {
+                        "path": "tests/test_x.py",
+                        "reason": "added regression test",
+                    }
+                ],
+            ),
         ],
         expect_seq=1,
         project_context=ctx,
@@ -177,64 +230,98 @@ def test_symlink_root_separation_between_records_root_and_repo_root(
             "ipd", [ev_bad_field_path], records_root=records_root, repo_root=repo_root
         )
 
-    for field_name in ("out_of_scope_paths", "widened_paths"):
-        ev_ok = _base_event(
-            "set",
-            fields={
-                field_name: [{"path": "code_link/x.py", "reason": "inside repo root"}],
-            },
+    for field_name, sr in (
+        ("out_of_scope_paths", "exceeded"),
+        ("widened_paths", "widened"),
+    ):
+        evs_ok = _finalize_event_pair(
+            scope_result=sr,
+            **{field_name: [{"path": "code_link/x.py", "reason": "inside repo root"}]},
         )
         meta.validate_new_events(
-            "ipd", [ev_ok], records_root=records_root, repo_root=repo_root
+            "ipd", evs_ok, records_root=records_root, repo_root=repo_root
         )
 
         # escape_link points outside repo_root: refused in both scope path fields.
-        ev_escape = _base_event(
-            "set",
-            fields={
-                field_name: [{"path": "escape_link/secret.py", "reason": "escape"}],
-            },
+        evs_escape = _finalize_event_pair(
+            scope_result=sr,
+            **{field_name: [{"path": "escape_link/secret.py", "reason": "escape"}]},
         )
         with pytest.raises(ValueError, match="must resolve inside repository root"):
             meta.validate_new_events(
-                "ipd", [ev_escape], records_root=records_root, repo_root=repo_root
+                "ipd", evs_escape, records_root=records_root, repo_root=repo_root
             )
 
 
 @pytest.mark.core
 @pytest.mark.parametrize("field_name", ["out_of_scope_paths", "widened_paths"])
 @pytest.mark.parametrize(
-    "bad_value",
+    ("bad_value", "expected_pattern"),
     [
-        pytest.param(["../x"], id="dotdot"),
-        pytest.param(["/abs/x.py"], id="abs-path"),
-        pytest.param([""], id="empty-str"),
-        pytest.param(["."], id="dot-str"),
         pytest.param(
-            ["agent_workflows/x.py\n- Status: approved"], id="embedded-newline"
+            [{"path": "../x", "reason": "ok"}],
+            r"must not contain '\.\.' segments",
+            id="dotdot",
         ),
         pytest.param(
-            ["agent_workflows/" + "ses_" + "0" * 20 + ".py"], id="session-token-path"
+            [{"path": "/abs/x.py", "reason": "ok"}],
+            r"must be repository-relative",
+            id="abs-path",
+        ),
+        pytest.param(
+            [{"path": "", "reason": "ok"}],
+            r"non-empty relative path",
+            id="empty-str",
+        ),
+        pytest.param(
+            [{"path": ".", "reason": "ok"}],
+            r"non-empty relative path",
+            id="dot-str",
+        ),
+        pytest.param(
+            [{"path": "agent_workflows/x.py\n- Status: approved", "reason": "ok"}],
+            r"newline|control",
+            id="embedded-newline",
+        ),
+        pytest.param(
+            [{"path": "agent_workflows/" + "ses_" + "0" * 20 + ".py", "reason": "ok"}],
+            r"leak|ses_|sanitizer",
+            id="session-token-path",
         ),
         pytest.param(
             [{"path": "agent_workflows/x.py", "reason": "see " + "ses_" + "0" * 20}],
+            r"leak|ses_|sanitizer",
             id="session-token-reason",
         ),
-        pytest.param({"path": "../x"}, id="non-list"),
-        pytest.param([123], id="non-str-dict-item"),
-        pytest.param([{"reason": "missing path"}], id="dict-missing-path"),
+        pytest.param(
+            {"path": "../x", "reason": "ok"},
+            r"must be list",
+            id="non-list",
+        ),
+        pytest.param(
+            [123],
+            r"must be a dict",
+            id="non-str-dict-item",
+        ),
+        pytest.param(
+            [{"reason": "missing path"}],
+            r"exact keys \('path', 'reason'\)",
+            id="dict-missing-path",
+        ),
     ],
 )
 def test_scope_field_input_safety_refusals(
-    tmp_path: Path, field_name: str, bad_value: Any
+    tmp_path: Path, field_name: str, bad_value: Any, expected_pattern: str
 ) -> None:
-    """(3) Input-safety, shape, newline, and leak-sanitizer refusals on scope fields."""
+    """(3) Input-safety, shape, newline, and leak-sanitizer refusals on op: finalize scope fields."""
     repo_root, records_root, _ = _setup_repo_layout(tmp_path)
-    ev = _base_event("set", fields={field_name: bad_value})
-    with pytest.raises(ValueError):
+    sr = "exceeded" if field_name == "out_of_scope_paths" else "widened"
+    evs = _finalize_event_pair(scope_result=sr, **{field_name: bad_value})
+    with pytest.raises(ValueError, match=expected_pattern) as exc_info:
         meta.validate_new_events(
-            "ipd", [ev], records_root=records_root, repo_root=repo_root
+            "ipd", evs, records_root=records_root, repo_root=repo_root
         )
+    assert "R-10" not in str(exc_info.value)
 
 
 @pytest.mark.core
@@ -297,17 +384,13 @@ def test_reason_newlines_allowed_and_log_writer_threads_repo_root(
     log_before = hashlib.sha256(log_path.read_bytes()).hexdigest()
 
     # Raw newlines in reason pass validate_new_events when path resolves inside repo_root.
-    ev_newline_reason = _base_event(
-        "set",
-        fields={
-            "out_of_scope_paths": [
-                {"path": "agent_workflows/x.py", "reason": "line1\nline2"}
-            ],
-            "widened_paths": [{"path": "tests/test_x.py", "reason": "lineA\nlineB"}],
-        },
+    evs_newline_reason = _finalize_event_pair(
+        scope_result="exceeded",
+        out_of_scope_paths=[{"path": "agent_workflows/x.py", "reason": "line1\nline2"}],
+        widened_paths=[{"path": "tests/test_x.py", "reason": "lineA\nlineB"}],
     )
     meta.validate_new_events(
-        "ipd", [ev_newline_reason], records_root=records_root, repo_root=repo_root
+        "ipd", evs_newline_reason, records_root=records_root, repo_root=repo_root
     )
 
     # Refused when escape_link points outside repo_root via artifact_meta.append (dry-run and live).
@@ -320,15 +403,10 @@ def test_reason_newlines_allowed_and_log_writer_threads_repo_root(
             "path": "plans/executed/leg001.ipd.md",
         },
         {"op": "unset", "fields": ["approval"]},
-        {
-            "op": "set",
-            "fields": {
-                "scope_result": "exceeded",
-                "out_of_scope_paths": [
-                    {"path": "escape_link/secret.py", "reason": "bad"}
-                ],
-            },
-        },
+        _finalize_payload(
+            scope_result="exceeded",
+            out_of_scope_paths=[{"path": "escape_link/secret.py", "reason": "bad"}],
+        ),
     ]
     for dry_run in (True, False):
         with pytest.raises(ValueError, match="must resolve inside repository root"):
@@ -362,35 +440,31 @@ def test_nongit_layout_resolves_repo_root_without_collapse_or_climb(
     (repo / "outside_link").symlink_to(outside)
 
     # Succeeds for repo-relative path outside records_root (did not collapse onto records_root).
-    ev_ok = _base_event(
-        "set",
-        fields={
-            "out_of_scope_paths": [{"path": "agent_workflows/x.py", "reason": "ok"}],
-            "widened_paths": ["agent_workflows/y.py"],
-        },
+    evs_ok = _finalize_event_pair(
+        scope_result="exceeded",
+        out_of_scope_paths=[{"path": "agent_workflows/x.py", "reason": "ok"}],
+        widened_paths=[{"path": "agent_workflows/y.py", "reason": "widened ok"}],
     )
-    meta.validate_new_events("ipd", [ev_ok], records_root=records_root, repo_root=None)
+    meta.validate_new_events("ipd", evs_ok, records_root=records_root, repo_root=None)
 
     # Refuses symlink into outer_checkout (did not climb into outer .git checkout).
-    ev_outer = _base_event(
-        "set",
-        fields={
-            "out_of_scope_paths": [{"path": "outer_link/sibling.py", "reason": "climb"}]
-        },
+    evs_outer = _finalize_event_pair(
+        scope_result="exceeded",
+        out_of_scope_paths=[{"path": "outer_link/sibling.py", "reason": "climb"}],
     )
     with pytest.raises(ValueError, match="must resolve inside repository root"):
         meta.validate_new_events(
-            "ipd", [ev_outer], records_root=records_root, repo_root=None
+            "ipd", evs_outer, records_root=records_root, repo_root=None
         )
 
     # Refuses symlink outside outer_checkout as well.
-    ev_outside = _base_event(
-        "set",
-        fields={"widened_paths": ["outside_link/secret.py"]},
+    evs_outside = _finalize_event_pair(
+        scope_result="widened",
+        widened_paths=[{"path": "outside_link/secret.py", "reason": "outside"}],
     )
     with pytest.raises(ValueError, match="must resolve inside repository root"):
         meta.validate_new_events(
-            "ipd", [ev_outside], records_root=records_root, repo_root=None
+            "ipd", evs_outside, records_root=records_root, repo_root=None
         )
 
 
@@ -513,39 +587,60 @@ def _replay_scope_payload_on_log(
     id6: str,
     scope_fields: Dict[str, Any] | None,
 ) -> tuple[meta.State, List[tuple[Any, ...]]]:
-    _, records_root, state_root = _setup_repo_layout(tmp_path / f"wrap_{id6}")
-    ctx = meta.legacy_context(records_root.parent.parent)
-    res_create = meta.create(
-        id6,
-        "ipd",
-        {
-            "status": "approved",
-            "approval": "2026-11-09, human: approved",
-            "set": "demo",
-            "order": 1,
-        },
-        "# Plan\n",
-        destination=f"plans/pending/{id6}.ipd.md",
-        project_context=ctx,
+    """Write a historical 45xew-rij49 JSONL log directly on disk and verify replay()/read()."""
+    repo_root, records_root, state_root = _setup_repo_layout(tmp_path / f"wrap_{id6}")
+    ctx = meta.legacy_context(repo_root)
+    (records_root / "meta").mkdir(parents=True, exist_ok=True)
+    exec_md = records_root / "plans" / "executed" / f"{id6}.ipd.md"
+    exec_md.write_text(
+        meta.render_in_file_mirror(id6, "ipd", "executed") + "# Plan\n",
+        encoding="utf-8",
     )
-    assert res_create["committed"] is True
 
-    events: List[Dict[str, Any]] = [
-        {
-            "op": "transition",
-            "from": "approved",
-            "to": "executed",
-            "path": f"plans/executed/{id6}.ipd.md",
-        },
-        {"op": "unset", "fields": ["approval"]},
+    create_fields: Dict[str, Any] = {
+        "id": id6,
+        "type": "ipd",
+        "status": "approved",
+        "approval": "2026-11-09, human: approved",
+        "set": "demo",
+        "order": 0 if scope_fields is None else 1,
+        "plan_role": "orchestrator" if scope_fields is None else "child",
+    }
+    raw_events: List[Dict[str, Any]] = [
+        _base_event(
+            "create",
+            seq=1,
+            append=1,
+            path=f"plans/pending/{id6}.ipd.md",
+            fields=create_fields,
+        ),
+        _base_event(
+            "transition",
+            seq=2,
+            append=2,
+            **{
+                "from": "approved",
+                "to": "executed",
+                "path": f"plans/executed/{id6}.ipd.md",
+            },
+        ),
+        _base_event("unset", seq=3, append=2, fields=["approval"]),
     ]
     if scope_fields is not None:
-        events.append({"op": "set", "fields": scope_fields})
+        raw_events.append(_base_event("set", seq=4, append=2, fields=scope_fields))
 
-    res_fin = meta.append(id6, events, expect_seq=1, project_context=ctx)
-    assert res_fin["committed"] is True
-    assert res_fin["status"] == "executed"
+    log_path = records_root / "meta" / f"{id6}.jsonl"
+    log_path.write_bytes(
+        "".join(meta.encode_event(ev) for ev in raw_events).encode("utf-8")
+    )
+
+    replayed_state, _, _, _ = meta.replay(
+        id6, "ipd", raw_events, records_root=records_root
+    )
+    assert replayed_state.status == "executed"
+
     state = meta.read(id6, project_context=ctx)
+    assert state.status == "executed"
     rows = _read_scope_exceptions(records_root, state_root, id6)
     return state, rows
 
@@ -964,12 +1059,12 @@ def test_legacy_loader_scope_exceeded_raw_and_metadata_region_boundary(
 def test_owned_scope_field_and_enum_refusals_on_log(
     tmp_path: Path,
 ) -> None:
-    """Post-transition set/unset of scope fields and invalid scope_result raise ValueError with no disk change."""
+    """New op: set/unset of scope fields raise ValueError naming op: finalize (R-10) with no disk change; invalid enum stays refused."""
     repo, records_root, _ = _setup_repo_layout(tmp_path)
     _init_git_repo(repo)
     ctx = meta.legacy_context(repo)
 
-    # Log-backed executed plan on disk
+    # Log-backed executed plan on disk finalized via op: finalize
     log_id = "logref"
     meta.create(
         log_id,
@@ -988,14 +1083,7 @@ def test_owned_scope_field_and_enum_refusals_on_log(
                 "to": "executed",
                 "path": f"plans/executed/{log_id}.ipd.md",
             },
-            {
-                "op": "set",
-                "fields": {
-                    "scope_result": "within",
-                    "out_of_scope_paths": [],
-                    "widened_paths": [],
-                },
-            },
+            _finalize_payload(scope_result="within"),
         ],
         expect_seq=1,
         project_context=ctx,
@@ -1003,27 +1091,121 @@ def test_owned_scope_field_and_enum_refusals_on_log(
     log_path = records_root / "meta" / f"{log_id}.jsonl"
     log_sha_before = hashlib.sha256(log_path.read_bytes()).hexdigest()
 
-    # Post-transition set and unset of each finalize-owned field fail on log
+    # Pending approved plan to prove R-10 refuses even when paired with transition -> executed
+    pair_id = "logpr1"
+    meta.create(
+        pair_id,
+        "ipd",
+        {"status": "approved"},
+        "# Plan\n",
+        destination=f"plans/pending/{pair_id}.ipd.md",
+        project_context=ctx,
+    )
+    pair_path = records_root / "meta" / f"{pair_id}.jsonl"
+    pair_sha_before = hashlib.sha256(pair_path.read_bytes()).hexdigest()
+
     sample_values: Dict[str, Any] = {
         "scope_result": "within",
         "out_of_scope_paths": [{"path": "agent_workflows/x.py", "reason": "late"}],
         "widened_paths": [{"path": "tests/test_x.py", "reason": "late"}],
     }
     for fname, fval in sample_values.items():
-        with pytest.raises(ValueError, match="outside transition to executed append"):
+        # Standalone set/unset via append and validate_new_events
+        with pytest.raises(ValueError, match="op: finalize"):
             meta.append(
                 log_id,
                 [{"op": "set", "fields": {fname: fval}}],
                 expect_seq=3,
                 project_context=ctx,
             )
-        with pytest.raises(ValueError, match="refuse unset of finalize-owned field"):
+        with pytest.raises(ValueError, match="op: finalize"):
             meta.append(
                 log_id,
                 [{"op": "unset", "fields": [fname]}],
                 expect_seq=3,
                 project_context=ctx,
             )
+        with pytest.raises(ValueError, match="op: finalize"):
+            meta.validate_new_events(
+                "ipd",
+                [_base_event("set", fields={fname: fval})],
+                records_root=records_root,
+                repo_root=repo,
+                migration_import=False,
+            )
+        with pytest.raises(ValueError, match="op: finalize"):
+            meta.validate_new_events(
+                "ipd",
+                [_base_event("unset", fields=[fname])],
+                records_root=records_root,
+                repo_root=repo,
+                migration_import=False,
+            )
+
+        # Paired with transition -> executed via append, validate_new_events, and _check_owned_fields
+        trans_payload = {
+            "op": "transition",
+            "from": "approved",
+            "to": "executed",
+            "path": f"plans/executed/{pair_id}.ipd.md",
+        }
+        with pytest.raises(ValueError, match="op: finalize"):
+            meta.append(
+                pair_id,
+                [trans_payload, {"op": "set", "fields": {fname: fval}}],
+                expect_seq=1,
+                project_context=ctx,
+            )
+        with pytest.raises(ValueError, match="op: finalize"):
+            meta.append(
+                pair_id,
+                [trans_payload, {"op": "unset", "fields": [fname]}],
+                expect_seq=1,
+                project_context=ctx,
+            )
+        trans_ev = _base_event(
+            "transition",
+            seq=1,
+            append=1,
+            **{k: v for k, v in trans_payload.items() if k != "op"},
+        )
+        with pytest.raises(ValueError, match="op: finalize"):
+            meta.validate_new_events(
+                "ipd",
+                [trans_ev, _base_event("set", seq=2, append=1, fields={fname: fval})],
+                records_root=records_root,
+                repo_root=repo,
+                migration_import=False,
+            )
+        with pytest.raises(ValueError, match="op: finalize"):
+            meta.validate_new_events(
+                "ipd",
+                [trans_ev, _base_event("unset", seq=2, append=1, fields=[fname])],
+                records_root=records_root,
+                repo_root=repo,
+                migration_import=False,
+            )
+        with pytest.raises(ValueError, match="op: finalize"):
+            meta._check_owned_fields(
+                "ipd",
+                [trans_payload, {"op": "set", "fields": {fname: fval}}],
+                "approved",
+            )
+        with pytest.raises(ValueError, match="op: finalize"):
+            meta._check_owned_fields(
+                "ipd",
+                [trans_payload, {"op": "unset", "fields": [fname]}],
+                "approved",
+            )
+
+        # migration_import=True continues accepting historical op: set imports
+        meta.validate_new_events(
+            "ipd",
+            [trans_ev, _base_event("set", seq=2, append=1, fields={fname: fval})],
+            records_root=records_root,
+            repo_root=repo,
+            migration_import=True,
+        )
 
     # Invalid scope_result enum refuses in validate_event, validate_new_events, and log append
     bad_enum_ev = _base_event("set", fields={"scope_result": "invalid_enum"})
@@ -1060,6 +1242,22 @@ def test_owned_scope_field_and_enum_refusals_on_log(
             expect_seq=1,
             project_context=ctx,
         )
+    with pytest.raises(ValueError, match="invalid scope_result"):
+        meta.append(
+            log_bad_id,
+            [
+                {
+                    "op": "transition",
+                    "from": "approved",
+                    "to": "executed",
+                    "path": f"plans/executed/{log_bad_id}.ipd.md",
+                },
+                _finalize_payload(scope_result="invalid_enum"),
+            ],
+            expect_seq=1,
+            project_context=ctx,
+        )
 
     assert hashlib.sha256(log_path.read_bytes()).hexdigest() == log_sha_before
+    assert hashlib.sha256(pair_path.read_bytes()).hexdigest() == pair_sha_before
     assert hashlib.sha256(log_bad_path.read_bytes()).hexdigest() == log_bad_before

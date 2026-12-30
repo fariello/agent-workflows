@@ -47,17 +47,22 @@ TWO ACCEPTING PATHS (integpath Order 78yow-woc65 added the second):
    carries no matching finalize commit is still REFUSED, and a finalize commit for a DIFFERENT id6
    does not authorize this plan. Absent `MERGE_HEAD` means not-a-merge, hence refuse (fail closed).
 
-THE LOG-FORMAT BRANCH (IPD `28wum-fon85` E-03, spec `45xew-rij49` AC-16 case 2, 5.2 step 4a). A plan whose
-`meta/<id6>.jsonl` log is in the index is judged by the events its log APPENDS in this commit, not by
-the journal or the in-tree commit: the transition into `executed` is accepted only when it arrives as
-a FINALIZE append (a `transition` to `executed` plus a `set` of `scope_result`, `out_of_scope_paths`
-or `widened_paths` in the same append) or an ORCHESTRATOR ROLLUP-RETIREMENT append (a `transition` to
-`executed` that carries `path` and sets none of the three scope fields, spec `95mon-hep29`). Everything
-else is a raw transition and is refused: a mirror flip or a `git mv` into `executed/` with no such
-append, a bare appended `transition`, and replacing an executed file with a different `id`. A valid
-event does not prove which tool wrote it (spec 3c), so this branch is exactly as strong as the event
-shapes it reads. The branch is reached only for a plan that HAS a log in the index, so a legacy-format
-plan, and every plan before the cutover, keeps the two accepting paths above unchanged.
+THE LOG-FORMAT BRANCH (IPD `28wum-fon85` E-03, spec `45xew-rij49` AC-16 case 2, 5.2 step 4a; hardened
+per spec `34yef-mak44` R-09 / OQ-29). A plan whose `meta/<id6>.jsonl` log is in the index is judged by
+the events its log APPENDS in this commit, not by the journal or the in-tree commit: every staged
+append group carrying a `transition` to `executed` is accepted only when it arrives as a FINALIZE
+append (a `transition` to `executed` paired with `op: finalize` in the same append, with no `op: set`
+or `op: unset` of `scope_result`, `out_of_scope_paths`, or `widened_paths`) or an ORCHESTRATOR
+ROLLUP-RETIREMENT append (only when `artifact_meta.is_orchestrator_fields` is True, i.e.
+`plan_role == "orchestrator"` or absent `plan_role` with `order == 0`, carrying a non-empty trimmed
+`path` and neither `op: finalize` nor scope-field `op: set`/`unset`, spec `95mon-hep29`). Corrupt
+staged `ipd` logs fail closed. Everything else is a raw transition and is refused: a mirror flip or a
+`git mv` into `executed/` with no such append, a bare appended `transition`, a non-orchestrator
+`transition` carrying `path`, staged scope-field `op: set`/`unset` appends without `op: finalize`, and
+replacing an executed file with a different `id`. A valid event does not prove which tool wrote it
+(spec 3c), so this branch is exactly as strong as the event shapes it reads. The branch is reached only
+for a plan that HAS a log in the index, so a legacy-format plan, and every plan before the cutover,
+keeps the two accepting paths above unchanged.
 """
 
 from __future__ import annotations
@@ -469,6 +474,12 @@ def _staged_log_only_executed_transitions(
                             f"{_REUSABLE_REASON_PREFIX}staged metadata log transitions reusable plan to executed",
                         )
                     )
+                elif (
+                    staged.kind == "corrupt"
+                    and head_state is not None
+                    and head_state.type == "ipd"
+                ):
+                    found.append((rel, stem, "log transitions to executed"))
                 continue
             if staged.state.type != "ipd":
                 continue
@@ -512,33 +523,57 @@ def _log_executed_append_verdict(
     for ev in staged.history:
         if int(ev.get("seq", 0)) > head_seq:
             groups.setdefault(ev.get("append"), []).append(ev)
-    for evs in groups.values():
-        trans = next(
-            (
-                e
-                for e in evs
-                if e.get("op") == "transition" and e.get("to") == "executed"
-            ),
-            None,
-        )
-        if trans is None:
+    accepted_detail: Optional[str] = None
+    is_orchestrator = _meta.is_orchestrator_fields(staged.state.fields)
+    for app_id, evs in groups.items():
+        exec_transitions = [
+            e for e in evs if e.get("op") == "transition" and e.get("to") == "executed"
+        ]
+        if not exec_transitions:
             continue
-        if any(e.get("op") == "finalize" for e in evs):
-            return True, "finalize append"
-        scope_set = any(
-            e.get("op") == "set"
-            and isinstance(e.get("fields"), dict)
-            and _SCOPE_FIELDS & set(e["fields"])
+        has_scope_write = any(
+            (
+                e.get("op") == "set"
+                and isinstance(e.get("fields"), dict)
+                and bool(_SCOPE_FIELDS & set(e["fields"]))
+            )
+            or (
+                e.get("op") == "unset"
+                and isinstance(e.get("fields"), list)
+                and bool(_SCOPE_FIELDS & set(e["fields"]))
+            )
             for e in evs
         )
-        if scope_set:
-            return True, "finalize append"
-        if trans.get("path"):
-            return True, "orchestrator rollup-retirement append"
-        return False, (
-            f"append {trans.get('append')} transitions to executed with neither the finalize "
-            "scope fields nor a rollup-retirement `path`"
+        has_finalize = any(e.get("op") == "finalize" for e in evs)
+        if has_scope_write:
+            return False, (
+                f"append {app_id} transitions to executed with `op: set`/`unset` of "
+                "finalize-owned scope fields; record scope fields via `op: finalize` "
+                "(spec 34yef-mak44 R-09/R-10)"
+            )
+        if has_finalize:
+            accepted_detail = "finalize append"
+            continue
+        if not is_orchestrator:
+            return False, (
+                f"append {app_id} transitions non-orchestrator plan {plan_id} to executed "
+                "without `op: finalize` (rollup retirement is restricted to orchestrators)"
+            )
+        all_have_path = all(
+            isinstance(t.get("path"), str)
+            and bool(t["path"].strip())
+            and t["path"] == t["path"].strip()
+            for t in exec_transitions
         )
+        if all_have_path:
+            accepted_detail = "orchestrator rollup-retirement append"
+            continue
+        return False, (
+            f"append {app_id} transitions orchestrator plan {plan_id} to executed "
+            "without `op: finalize` or a non-empty rollup-retirement `path`"
+        )
+    if accepted_detail is not None:
+        return True, accepted_detail
     return False, (
         f"`meta/{plan_id}.jsonl` appends no transition to executed in this commit "
         "(a mirror flip, `git mv`, or file replacement)"

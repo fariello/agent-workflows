@@ -22,30 +22,30 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Writer R-10 refusal, R-09 gate hardening, and scope/gate test updates
 
-- [ ] E-01 Enforce `34yef-mak44 R-10` writer refusal of new `op: set` and `op: unset` writes to `scope_result`, `out_of_scope_paths`, and `widened_paths` in `agent_workflows/artifact_meta.py::validate_new_events` and align legacy helper `agent_workflows/artifact_meta.py::_check_owned_fields`, while preserving historical `agent_workflows/artifact_meta.py::replay` acceptance.
+- [x] E-01 Enforce `34yef-mak44 R-10` writer refusal of new `op: set` and `op: unset` writes to `scope_result`, `out_of_scope_paths`, and `widened_paths` in `agent_workflows/artifact_meta.py::validate_new_events` and align legacy helper `agent_workflows/artifact_meta.py::_check_owned_fields`, while preserving historical `agent_workflows/artifact_meta.py::replay` acceptance.
   - Depends on: none
   - Expected outcome: When `migration_import` is `False`, `agent_workflows/artifact_meta.py::validate_new_events` runs after `agent_workflows/artifact_meta.py::validate_event` (preserving invalid `scope_result` enum refusals) and raises `ValueError` referencing `op: finalize` for any `op: set` (dict `fields`) or `op: unset` (list `fields`) touching `scope_result`, `out_of_scope_paths`, or `widened_paths`, even when paired with a `transition` to `executed`. When `migration_import` is `True`, `validate_new_events` continues accepting migration imports. Legacy helper `agent_workflows/artifact_meta.py::_check_owned_fields` remains in place (preserving existing citations) and is aligned to refuse `op: set` and `op: unset` of those three scope fields referencing `op: finalize`. `agent_workflows/artifact_meta.py::replay` continues accepting pre-`34yef-mak44` `checkpoint` and `45xew-rij49`-era `op: set` scope appends (`34yef-mak44 R-10`) without enabling strict bare `transition -> executed` refusal yet (owned by Order 07 child `87mof-biw64`).
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Harden `agent_workflows/hooks/executed_transition_gate.py::_log_executed_append_verdict` and `agent_workflows/hooks/executed_transition_gate.py::_staged_log_only_executed_transitions` per `34yef-mak44 R-09` and `34yef-mak44 OQ-29`.
+- [x] E-02 Harden `agent_workflows/hooks/executed_transition_gate.py::_log_executed_append_verdict` and `agent_workflows/hooks/executed_transition_gate.py::_staged_log_only_executed_transitions` per `34yef-mak44 R-09` and `34yef-mak44 OQ-29`.
   - Depends on: E-01
   - Expected outcome: `agent_workflows/hooks/executed_transition_gate.py::_log_executed_append_verdict` removes the temporary `45xew-rij49` `_SCOPE_FIELDS` acceptance branch and inspects every staged `append` group carrying a `transition` to `executed` (failing closed if any such group is invalid, rather than returning early on the first valid group). It refuses any staged `transition` to `executed` group that includes `op: set` or `op: unset` of `_SCOPE_FIELDS` (`scope_result`, `out_of_scope_paths`, or `widened_paths`) without `op: finalize`, even on an orchestrator carrying `path`. It accepts a staged `transition` to `executed` group only when (a) the same `append` group contains `op: finalize` (and no scope-field `op: set`/`unset`), or (b) `agent_workflows/artifact_meta.py::is_orchestrator_fields(staged.state.fields)` is `True` (covering both `plan_role == "orchestrator"` and absent `plan_role` with `order == 0`), `trans.get("path")` is a non-empty trimmed string (`isinstance(path, str) and bool(path.strip())`), and the group contains neither `op: finalize` nor scope-field `op: set`/`unset`. All other staged `transition` to `executed` appends (including non-orchestrator `transition` carrying `path`, orchestrator `transition` carrying neither `op: finalize` nor non-empty `path`, and `op: set`/`unset` scope appends without `op: finalize`) return `(False, detail)` naming the missing `op: finalize` or non-orchestrator status. In `agent_workflows/hooks/executed_transition_gate.py::_staged_log_only_executed_transitions`, when a staged `meta/<id6>.jsonl` log fails replay (`staged.kind == "corrupt"`) for a plan whose `HEAD` log is type `ipd`, emit `(rel, stem, "log transitions to executed")` instead of skipping it so `_log_executed_append_verdict` fails closed (preventing a silent bypass once Order 07 `87mof-biw64` refuses bare `transition -> executed` in `replay()`). Update the module docstring of `agent_workflows/hooks/executed_transition_gate.py` so the log-format branch description matches this rule.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Migrate all new-append and `validate_new_events` tests in `tests/test_writers_scope_fields.py` to `op: finalize`, preserve `34yef-mak44 R-10` historical `replay()` coverage, and add `34yef-mak44 R-10` writer-refusal assertions.
+- [x] E-03 Migrate all new-append and `validate_new_events` tests in `tests/test_writers_scope_fields.py` to `op: finalize`, preserve `34yef-mak44 R-10` historical `replay()` coverage, and add `34yef-mak44 R-10` writer-refusal assertions.
   - Depends on: E-01
   - Expected outcome: All new-append and `validate_new_events` tests in `tests/test_writers_scope_fields.py` are migrated to `op: finalize`: (1) `tests/test_writers_scope_fields.py::test_append_read_and_scope_exceptions_store_repo_relative_paths`, `tests/test_writers_scope_fields.py::test_symlink_root_separation_between_records_root_and_repo_root`, `tests/test_writers_scope_fields.py::test_scope_field_input_safety_refusals`, `tests/test_writers_scope_fields.py::test_reason_newlines_allowed_and_log_writer_threads_repo_root`, `tests/test_writers_scope_fields.py::test_nongit_layout_resolves_repo_root_without_collapse_or_climb`, and `tests/test_writers_scope_fields.py::test_owned_scope_field_and_enum_refusals_on_log` append or validate `op: finalize` (paired with a `transition` to `executed` in the same `append` group as required by `agent_workflows/artifact_meta.py::_validate_finalize_append_group`, and using `{"path": ..., "reason": ...}` dicts for `out_of_scope_paths` and `widened_paths` per `agent_workflows/artifact_meta.py::_validate_finalize_event` so `test_scope_field_input_safety_refusals` continues exercising real path, newline, leak-sanitizer, and shape refusals instead of tripping the `R-10` `op: set` refusal). (2) `tests/test_writers_scope_fields.py::_replay_scope_payload_on_log` (called by `exceeded`, `widened`, `within`, and `tests/test_writers_scope_fields.py::test_phase_b_retire_orchestrator_rollup_and_log_replay`) writes historical `45xew-rij49`-era JSON Lines (JSONL) logs directly on disk and verifies `meta.read()` / `meta.replay()` and `scope_exceptions` projection without calling `meta.append` (preserving `34yef-mak44 R-10` historical replay coverage, and seeding `plan_role: "orchestrator"` with `order: 0` when `scope_fields is None` so Order 07 `87mof-biw64` stays green). (3) `test_owned_scope_field_and_enum_refusals_on_log` updates its writer-refusal assertions to prove `meta.append` and `meta.validate_new_events` (with `migration_import=False`) raise `ValueError` referencing `op: finalize` on any new `op: set` or `op: unset` of `scope_result`, `out_of_scope_paths`, or `widened_paths` (both standalone and paired with `transition` to `executed`) while leaving on-disk logs unchanged, and preserves invalid `scope_result` enum refusal checks on `validate_event`, `validate_new_events`, and `append`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Migrate `tests/test_cutover_log_gates.py`, `tests/test_companion_doctor_and_carriers.py`, `tests/test_readers_read_at_gates.py`, and `tests/test_writers_create_summary.py` to `op: finalize` and add full `34yef-mak44 R-09` gate tests in `tests/test_cutover_log_gates.py`.
+- [x] E-04 Migrate `tests/test_cutover_log_gates.py`, `tests/test_companion_doctor_and_carriers.py`, `tests/test_readers_read_at_gates.py`, and `tests/test_writers_create_summary.py` to `op: finalize` and add full `34yef-mak44 R-09` gate tests in `tests/test_cutover_log_gates.py`.
   - Depends on: E-02
   - Expected outcome: All four test modules are migrated and cover `34yef-mak44 R-09`: (1) In `tests/test_cutover_log_gates.py`, `tests/test_cutover_log_gates.py::_finalize_payloads` emits `op: finalize`; `tests/test_cutover_log_gates.py::test_executed_rollup_retirement_append_on_log_format_is_accepted` uses orchestrator plan fixtures (covering both `plan_role: "orchestrator"` and absent `plan_role` with `order: 0`); and new gate tests prove `agent_workflows/hooks/executed_transition_gate.py::check` accepts `op: finalize` (child and orchestrator) and orchestrator rollup retirement with non-empty `path`, while refusing child `transition -> executed` carrying `path`, orchestrator `transition -> executed` with neither `op: finalize` nor non-empty `path`, staged `op: set` scope appends without `op: finalize` (for both child and orchestrator carrying `path`), and corrupt staged log-only `ipd` logs. (2) In `tests/test_companion_doctor_and_carriers.py::TestCompanionHooksStagedGatesAndRunDiscovery.test_executed_transition_gate_companion_raw_finalize_marker_and_target_isolation`, simulate the raw log flip by appending a raw JSONL event directly to `records/meta/log001.jsonl` (so future Order 07 writer refusal cannot preempt the gate check) and use `op: finalize` for the accepted finalize append. (3) In `tests/test_readers_read_at_gates.py`, migrate all three `transition -> executed` append sites (`tests/test_readers_read_at_gates.py::test_check_engine_lane_carrier_is_executed_plan_and_spec`, `tests/test_readers_read_at_gates.py::test_hook_ipd_executed_gate_cli_accepts_journal_and_followup_edit`, and `tests/test_readers_read_at_gates.py::test_read_at_merge_stages_and_predicted_tree`) to include `op: finalize`; in `test_read_at_merge_stages_and_predicted_tree`, omit `"path"` on the `transition` event so `mg0001` stays in `plans/pending/` and preserves the 3-way merge conflict on both log and mirror. (4) In `tests/test_writers_create_summary.py::test_describe_log_format_post_cutover_set_and_clear`, replace `op: set` of `scope_result` with `op: finalize`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Add `34yef-mak44 R-09` terminal-log tests for `op: finalize` and `turn` in `tests/test_meta_log_append_gate.py`.
+- [x] E-05 Add `34yef-mak44 R-09` terminal-log tests for `op: finalize` and `turn` in `tests/test_meta_log_append_gate.py`.
   - Depends on: E-02
   - Expected outcome: New behavioral tests in `tests/test_meta_log_append_gate.py` prove that: (1) `agent_workflows/hooks/meta_log_append_gate.py::check` refuses staging `op: finalize` on an already-terminal `executed` plan log without `allow-terminal-reopen` (covering both standalone `op: finalize` and `executed -> executed` paired with `op: finalize`), (2) `agent_workflows/hooks/meta_log_append_gate.py::check` accepts a plan reopened via `allow-terminal-reopen` that subsequently appends a new `transition -> executed` paired with `op: finalize`, and (3) `agent_workflows/hooks/meta_log_append_gate.py::_terminal_append_refusal` returns `None` for a `turn` event on a terminal `executed` plan log (verifying `turn` stays permitted in `agent_workflows/hooks/meta_log_append_gate.py::_TERMINAL_FREE_OPS` ready for tracked-turn sibling specification `11dih-koc76`).
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -129,30 +129,95 @@ No open questions. Maintainer resolution of `OQ-01` on `34piy-cog36` (2026-12-29
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_writers_scope_fields.py tests/test_artifact_meta_finalize.py` and `python3 -m mypy agent_workflows/artifact_meta.py` outputs showing 0 failures and proving (`34yef-mak44 AC-08`) `validate_new_events` and `append` refuse new `op: set`/`unset` of `scope_result`, `out_of_scope_paths`, and `widened_paths` while `replay()` still accepts pre-`34yef-mak44` historical logs.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_writers_scope_fields.py tests/test_artifact_meta_finalize.py
+    Using --randomly-seed=3552117909
+    collected 96 items
+    tests/test_writers_scope_fields.py .................................     [ 34%]
+    tests/test_artifact_meta_finalize.py ................................... [ 70%]
+    ............................                                             [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 96 passed in 2.85s ==============================
 
-- [ ] V-02 validates E-02
+    $ python3 -m mypy agent_workflows/artifact_meta.py
+    Success: no issues found in 1 source file
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_cutover_log_gates.py tests/test_executed_transition_gate.py tests/test_executed_transition_gate_e2e.py` and `python3 -m mypy agent_workflows/hooks/executed_transition_gate.py` outputs showing 0 failures and proving (`34yef-mak44 AC-01`) `executed_transition_gate` accepts `op: finalize` and orchestrator rollup retirement with non-empty trimmed `path` only, refuses child `path`-only transitions, missing-path orchestrator transitions, staged `op: set` scope appends without `op: finalize` (both child and orchestrator), and corrupt staged log-only `ipd` logs.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_cutover_log_gates.py tests/test_executed_transition_gate.py tests/test_executed_transition_gate_e2e.py
+    Using --randomly-seed=2469501923
+    collected 41 items
+    tests/test_executed_transition_gate.py ............                      [ 29%]
+    tests/test_executed_transition_gate_e2e.py .......                       [ 46%]
+    tests/test_cutover_log_gates.py ......................                   [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 41 passed in 7.52s ==============================
 
-- [ ] V-03 validates E-03
+    $ python3 -m mypy agent_workflows/hooks/executed_transition_gate.py
+    Success: no issues found in 1 source file
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_writers_scope_fields.py` output showing 0 failures and covering `op: finalize` appends, `op: finalize` input-safety/symlink/newline validation, historical `replay()` preservation via raw JSONL logs, and `34yef-mak44 R-10` writer refusals (`34yef-mak44 AC-08`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_writers_scope_fields.py
+    Using --randomly-seed=3810804094
+    collected 33 items
+    tests/test_writers_scope_fields.py .................................     [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 33 passed in 2.77s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_cutover_log_gates.py tests/test_companion_doctor_and_carriers.py tests/test_readers_read_at_gates.py tests/test_writers_create_summary.py` output showing 0 failures across all four migrated test modules (`34yef-mak44 AC-01`, `34yef-mak44 AC-08`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_cutover_log_gates.py tests/test_companion_doctor_and_carriers.py tests/test_readers_read_at_gates.py tests/test_writers_create_summary.py
+    Using --randomly-seed=2828357616
+    collected 139 items
+    tests/test_cutover_log_gates.py ......................                   [ 15%]
+    tests/test_writers_create_summary.py ................................... [ 41%]
+    ............................................                             [ 72%]
+    tests/test_readers_read_at_gates.py ..................                   [ 85%]
+    tests/test_companion_doctor_and_carriers.py ....................         [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 139 passed in 27.35s =============================
+    ```
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_meta_log_append_gate.py`, bare `python3 -m pytest`, `aw check --agent`, and `aw check meta --agent` outputs all passing with 0 errors (`34yef-mak44 AC-01`, `34yef-mak44 AC-08`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_meta_log_append_gate.py
+    Using --randomly-seed=1084989336
+    collected 27 items
+    tests/test_meta_log_append_gate.py ...........................           [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 27 passed in 5.71s ==============================
+
+    $ python3 -m pytest
+    NOTE: 12447 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3988 passed, 1 skipped, 7 warnings in 27.39s
+
+    $ aw check --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":49,"findings_by_severity":{"error":0,"warning":0,"info":49},"evidence":["inventory","rules"],...,"next":"aw ipd board"}
+
+    $ aw check meta --agent
+    {"schema":"aw.agent/v1","kind":"summary","cmd":"check meta","outcome":"clean","exit":0,"total":0,"emitted":0,"omitted":0,"complete":true,"checked":4288,"counts_by_rule":{},"not_applicable":[]}
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

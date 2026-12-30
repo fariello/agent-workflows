@@ -876,3 +876,176 @@ def test_terminal_non_oq_append_remains_accepted_for_spec_backlog_research(
     _git(repo, "add", f".aw/records/meta/{id6}.jsonl")
     rc, msgs = gate.check(repo)
     assert rc == 0, msgs
+
+
+# --------------------------------------------------------------------------------------
+# Spec 34yef-mak44 R-09: Terminal-log op: finalize and turn handling in meta_log_append_gate
+# --------------------------------------------------------------------------------------
+
+
+def _finalize_event(
+    seq: int,
+    append: int,
+    *,
+    at: str = "2026-12-29T12:05:00Z",
+) -> Dict[str, Any]:
+    return {
+        "v": 1,
+        "seq": seq,
+        "append": append,
+        "at": at,
+        "actor": {"tool": "aw ipd finalize", "model": "test-model"},
+        "op": "finalize",
+        "changed_paths": [],
+        "scope_result": "within",
+        "out_of_scope_paths": [],
+        "widened_paths": [],
+        "items": [],
+        "turns": [],
+    }
+
+
+def _executed_plan_base_events(id6: str) -> List[Dict[str, Any]]:
+    return [
+        _create_event(id6),
+        _transition_event(seq=2, append=2, from_status="draft", to_status="to-review"),
+        _transition_event(
+            seq=3, append=3, from_status="to-review", to_status="reviewed"
+        ),
+        _transition_event(
+            seq=4, append=4, from_status="reviewed", to_status="approved"
+        ),
+        {
+            "v": 1,
+            "seq": 5,
+            "append": 5,
+            "at": "2026-12-29T12:04:00Z",
+            "actor": {"tool": "aw ipd finalize", "model": "test-model"},
+            "op": "transition",
+            "from": "approved",
+            "to": "executed",
+            "path": f"plans/executed/20261109-demo-01-{id6}-sample.ipd.md",
+        },
+        _finalize_event(seq=6, append=5, at="2026-12-29T12:04:00Z"),
+    ]
+
+
+@pytest.mark.core
+def test_terminal_log_refuses_finalize_without_reopen_and_accepts_reopen_refinalize(
+    tmp_path: Path,
+) -> None:
+    """meta_log_append_gate refuses op: finalize on an already-terminal executed log without reopen and accepts reopen + re-finalize (34yef-mak44 R-09)."""
+    from agent_workflows.hooks import meta_log_append_gate as gate
+
+    repo = _init_git_repo(tmp_path)
+    id6 = "fin901"
+    base = _executed_plan_base_events(id6)
+    log_file = _seed_committed_log(repo, id6, base)
+    rel_log = f".aw/records/meta/{id6}.jsonl"
+
+    # 1a. Standalone op: finalize on already-terminal executed log without reopen -> refused
+    standalone_fin = _finalize_event(seq=7, append=7)
+    _write_lf(log_file, "".join(meta.encode_event(e) for e in [*base, standalone_fin]))
+    _git(repo, "add", rel_log)
+    rc_standalone, msgs_standalone = gate.check(repo)
+    assert rc_standalone == 1 and msgs_standalone
+
+    # Direct terminal_append_refusal check also refuses standalone op: finalize on executed log
+    direct_refusal = gate._terminal_append_refusal(
+        rel_log, "executed", [standalone_fin], record_type="ipd"
+    )
+    assert direct_refusal is not None and "finalize" in direct_refusal
+
+    # 1b. executed -> executed paired with op: finalize without allow-terminal-reopen -> refused
+    exec_to_exec = {
+        "v": 1,
+        "seq": 7,
+        "append": 7,
+        "at": "2026-12-29T12:06:00Z",
+        "actor": {"tool": "aw ipd finalize", "model": "test-model"},
+        "op": "transition",
+        "from": "executed",
+        "to": "executed",
+        "path": f"plans/executed/20261109-demo-01-{id6}-sample.ipd.md",
+    }
+    paired_fin = _finalize_event(seq=8, append=7, at="2026-12-29T12:06:00Z")
+    _write_lf(
+        log_file,
+        "".join(meta.encode_event(e) for e in [*base, exec_to_exec, paired_fin]),
+    )
+    _git(repo, "add", rel_log)
+    rc_paired, msgs_paired = gate.check(repo)
+    assert rc_paired == 1 and msgs_paired
+
+    # 2. Reopen via allow-terminal-reopen then transition -> executed + op: finalize -> accepted
+    reopen_and_refinalize = [
+        {
+            "v": 1,
+            "seq": 7,
+            "append": 7,
+            "at": "2026-12-29T12:07:00Z",
+            "actor": {"tool": "aw ipd set"},
+            "op": "transition",
+            "from": "executed",
+            "to": "to-review",
+            "path": f"plans/pending/20261109-demo-01-{id6}-sample.ipd.md",
+            "overrides": ["allow-terminal-reopen"],
+        },
+        _transition_event(
+            seq=8,
+            append=8,
+            from_status="to-review",
+            to_status="reviewed",
+            at="2026-12-29T12:08:00Z",
+        ),
+        _transition_event(
+            seq=9,
+            append=9,
+            from_status="reviewed",
+            to_status="approved",
+            at="2026-12-29T12:09:00Z",
+        ),
+        {
+            "v": 1,
+            "seq": 10,
+            "append": 10,
+            "at": "2026-12-29T12:10:00Z",
+            "actor": {"tool": "aw ipd finalize", "model": "test-model"},
+            "op": "transition",
+            "from": "approved",
+            "to": "executed",
+            "path": f"plans/executed/20261109-demo-01-{id6}-sample.ipd.md",
+        },
+        _finalize_event(seq=11, append=10, at="2026-12-29T12:10:00Z"),
+    ]
+    _write_lf(
+        log_file,
+        "".join(meta.encode_event(e) for e in [*base, *reopen_and_refinalize]),
+    )
+    _git(repo, "add", rel_log)
+    rc_ok, msgs_ok = gate.check(repo)
+    assert rc_ok == 0, msgs_ok
+
+
+@pytest.mark.core
+def test_terminal_append_refusal_permits_turn_event_on_executed_plan() -> None:
+    """_terminal_append_refusal returns None for a turn event on a terminal executed plan log (34yef-mak44 R-09)."""
+    from agent_workflows.hooks import meta_log_append_gate as gate
+
+    turn_ev = {
+        "v": 1,
+        "seq": 7,
+        "append": 7,
+        "at": "2026-12-29T12:11:00Z",
+        "actor": {"tool": "aw runner"},
+        "op": "turn",
+    }
+    assert (
+        gate._terminal_append_refusal(
+            ".aw/records/meta/fin902.jsonl",
+            "executed",
+            [turn_ev],
+            record_type="ipd",
+        )
+        is None
+    )

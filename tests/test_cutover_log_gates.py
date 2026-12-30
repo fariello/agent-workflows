@@ -28,6 +28,8 @@ from tests.record_builder import RecordBuilder
 _AT = "2026-11-09T12:00:00Z"
 _PENDING = "plans/pending/20261109-demo-01-{id6}-sample.ipd.md"
 _EXECUTED = "plans/executed/20261109-demo-01-{id6}-sample.ipd.md"
+_ORCH_PENDING = "plans/pending/20261109-demo-00-{id6}-sample.ipd.md"
+_ORCH_EXECUTED = "plans/executed/20261109-demo-00-{id6}-sample.ipd.md"
 _ARCHIVED = "plans/executed/2026/w45/20261109-demo-01-{id6}-sample.ipd.md"
 
 
@@ -105,6 +107,7 @@ def _approved_log(id6: str) -> _Log:
                 "id": id6,
                 "type": "ipd",
                 "status": "draft",
+                "plan_role": "child",
                 "set": "demo",
                 "order": 1,
             },
@@ -119,32 +122,64 @@ def _approved_log(id6: str) -> _Log:
     return log
 
 
-def _finalize_payloads(id6: str) -> List[Dict[str, Any]]:
+def _approved_orchestrator_log(id6: str, *, omit_plan_role: bool = False) -> _Log:
+    fields: Dict[str, Any] = {
+        "id": id6,
+        "type": "ipd",
+        "status": "draft",
+        "set": "demo",
+        "order": 0,
+    }
+    if not omit_plan_role:
+        fields["plan_role"] = "orchestrator"
+    log = _Log(id6)
+    log.append(
+        {
+            "op": "create",
+            "path": _ORCH_PENDING.format(id6=id6),
+            "fields": fields,
+        }
+    )
+    for frm, to in (
+        ("draft", "to-review"),
+        ("to-review", "reviewed"),
+        ("reviewed", "approved"),
+    ):
+        log.append({"op": "transition", "from": frm, "to": to})
+    return log
+
+
+def _finalize_payloads(
+    id6: str, *, exec_template: str = _EXECUTED
+) -> List[Dict[str, Any]]:
     return [
         {
             "op": "transition",
             "from": "approved",
             "to": "executed",
-            "path": _EXECUTED.format(id6=id6),
+            "path": exec_template.format(id6=id6),
         },
         {
-            "op": "set",
-            "fields": {
-                "scope_result": "within",
-                "out_of_scope_paths": [],
-                "widened_paths": [],
-            },
+            "op": "finalize",
+            "changed_paths": [],
+            "scope_result": "within",
+            "out_of_scope_paths": [],
+            "widened_paths": [],
+            "items": [],
+            "turns": [],
         },
     ]
 
 
-def _rollup_payloads(id6: str) -> List[Dict[str, Any]]:
+def _rollup_payloads(
+    id6: str, *, exec_template: str = _ORCH_EXECUTED
+) -> List[Dict[str, Any]]:
     return [
         {
             "op": "transition",
             "from": "approved",
             "to": "executed",
-            "path": _EXECUTED.format(id6=id6),
+            "path": exec_template.format(id6=id6),
         }
     ]
 
@@ -181,14 +216,20 @@ def _seed_executed(repo: Path, id6: str) -> _Log:
     return log
 
 
-def _move_to_executed(repo: Path, id6: str) -> str:
+def _move_to_executed(
+    repo: Path,
+    id6: str,
+    *,
+    pending_template: str = _PENDING,
+    exec_template: str = _EXECUTED,
+) -> str:
     _git(
         repo,
         "mv",
-        f".aw/records/{_PENDING.format(id6=id6)}",
-        f".aw/records/{_EXECUTED.format(id6=id6)}",
+        f".aw/records/{pending_template.format(id6=id6)}",
+        f".aw/records/{exec_template.format(id6=id6)}",
     )
-    return _write(repo, _EXECUTED.format(id6=id6), _plan_text(id6, "executed"))
+    return _write(repo, exec_template.format(id6=id6), _plan_text(id6, "executed"))
 
 
 def _rules(drift: List[Any]) -> List[str]:
@@ -244,18 +285,183 @@ def test_check_engine_rules_are_registered_errors():
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize(
+    ("id6", "omit_plan_role"),
+    [
+        pytest.param("cd12ae", False, id="explicit-orchestrator"),
+        pytest.param("cd12af", True, id="absent-role-order-0"),
+    ],
+)
 def test_executed_rollup_retirement_append_on_log_format_is_accepted(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, id6: str, omit_plan_role: bool
 ):
-    """An orchestrator rollup-retirement append (transition with `path`, no scope) is accepted."""
+    """An orchestrator rollup-retirement append (transition with `path`, no op: finalize) is accepted."""
     repo = _init_repo(tmp_path, monkeypatch)
-    log = _approved_log("cd12ae")
-    _seed(repo, log, _PENDING.format(id6="cd12ae"), "approved")
-    log.append(*_rollup_payloads("cd12ae"))
-    md = _move_to_executed(repo, "cd12ae")
+    log = _approved_orchestrator_log(id6, omit_plan_role=omit_plan_role)
+    _seed(repo, log, _ORCH_PENDING.format(id6=id6), "approved")
+    log.append(*_rollup_payloads(id6))
+    md = _move_to_executed(
+        repo, id6, pending_template=_ORCH_PENDING, exec_template=_ORCH_EXECUTED
+    )
     _git(repo, "add", "--", md, _write_log(repo, log))
 
     assert executed_transition_gate.check(repo) == (0, [])
+
+
+@pytest.mark.parametrize(
+    ("id6", "is_orchestrator"),
+    [
+        pytest.param("cd12ba", False, id="child"),
+        pytest.param("cd12bb", True, id="orchestrator"),
+    ],
+)
+def test_executed_finalize_append_on_log_format_is_accepted(
+    tmp_path, monkeypatch, id6: str, is_orchestrator: bool
+):
+    """A staged transition -> executed paired with op: finalize is accepted for both child and orchestrator plans."""
+    repo = _init_repo(tmp_path, monkeypatch)
+    if is_orchestrator:
+        log = _approved_orchestrator_log(id6)
+        p_tpl, e_tpl = _ORCH_PENDING, _ORCH_EXECUTED
+    else:
+        log = _approved_log(id6)
+        p_tpl, e_tpl = _PENDING, _EXECUTED
+    _seed(repo, log, p_tpl.format(id6=id6), "approved")
+    log.append(*_finalize_payloads(id6, exec_template=e_tpl))
+    md = _move_to_executed(repo, id6, pending_template=p_tpl, exec_template=e_tpl)
+    _git(repo, "add", "--", md, _write_log(repo, log))
+
+    assert executed_transition_gate.check(repo) == (0, [])
+
+
+def test_executed_child_transition_with_path_without_finalize_is_refused(
+    tmp_path, monkeypatch
+):
+    """A non-orchestrator transition -> executed carrying path without op: finalize is refused (34yef-mak44 R-09)."""
+    repo = _init_repo(tmp_path, monkeypatch)
+    log = _approved_log("cd12ca")
+    _seed(repo, log, _PENDING.format(id6="cd12ca"), "approved")
+    log.append(*_rollup_payloads("cd12ca", exec_template=_EXECUTED))
+    md = _move_to_executed(repo, "cd12ca")
+    _git(repo, "add", "--", md, _write_log(repo, log))
+
+    rc, msgs = executed_transition_gate.check(repo)
+    assert rc == 1 and len(msgs) == 1
+    assert "non-orchestrator" in msgs[0]
+    assert "op: finalize" in msgs[0]
+
+
+@pytest.mark.parametrize(
+    ("id6", "path_value"),
+    [
+        pytest.param("cd12da", None, id="missing-path"),
+        pytest.param("cd12db", "   ", id="whitespace-path"),
+    ],
+)
+def test_executed_orchestrator_transition_without_finalize_or_path_is_refused(
+    tmp_path, monkeypatch, id6: str, path_value: Optional[str]
+):
+    """An orchestrator transition -> executed with neither op: finalize nor a non-empty trimmed path is refused."""
+    repo = _init_repo(tmp_path, monkeypatch)
+    log = _approved_orchestrator_log(id6)
+    _seed(repo, log, _ORCH_PENDING.format(id6=id6), "approved")
+    trans: Dict[str, Any] = {"op": "transition", "from": "approved", "to": "executed"}
+    if path_value is not None:
+        trans["path"] = path_value
+    log.append(trans)
+    md = _move_to_executed(
+        repo, id6, pending_template=_ORCH_PENDING, exec_template=_ORCH_EXECUTED
+    )
+    _git(repo, "add", "--", md, _write_log(repo, log))
+
+    rc, msgs = executed_transition_gate.check(repo)
+    assert rc == 1 and len(msgs) == 1
+    assert "op: finalize" in msgs[0]
+
+
+@pytest.mark.parametrize(
+    ("id6", "is_orchestrator"),
+    [
+        pytest.param("cd12ea", False, id="child-scope-set"),
+        pytest.param("cd12eb", True, id="orchestrator-path-plus-scope-set"),
+    ],
+)
+def test_executed_staged_scope_set_without_finalize_is_refused(
+    tmp_path, monkeypatch, id6: str, is_orchestrator: bool
+):
+    """Staged op: set of scope fields without op: finalize is refused for both child and orchestrator carrying path."""
+    repo = _init_repo(tmp_path, monkeypatch)
+    if is_orchestrator:
+        log = _approved_orchestrator_log(id6)
+        p_tpl, e_tpl = _ORCH_PENDING, _ORCH_EXECUTED
+    else:
+        log = _approved_log(id6)
+        p_tpl, e_tpl = _PENDING, _EXECUTED
+    _seed(repo, log, p_tpl.format(id6=id6), "approved")
+    log.append(
+        {
+            "op": "transition",
+            "from": "approved",
+            "to": "executed",
+            "path": e_tpl.format(id6=id6),
+        },
+        {
+            "op": "set",
+            "fields": {
+                "scope_result": "within",
+                "out_of_scope_paths": [],
+                "widened_paths": [],
+            },
+        },
+    )
+    md = _move_to_executed(repo, id6, pending_template=p_tpl, exec_template=e_tpl)
+    _git(repo, "add", "--", md, _write_log(repo, log))
+
+    rc, msgs = executed_transition_gate.check(repo)
+    assert rc == 1 and len(msgs) == 1
+    assert "op: finalize" in msgs[0]
+
+
+def test_executed_multi_append_second_invalid_transition_is_refused(
+    tmp_path, monkeypatch
+):
+    """Every staged append group transitioning to executed is validated; a valid first group cannot mask an invalid second group."""
+    repo = _init_repo(tmp_path, monkeypatch)
+    id6 = "cd12fa"
+    log = _approved_log(id6)
+    _seed(repo, log, _PENDING.format(id6=id6), "approved")
+    log.append(*_finalize_payloads(id6))
+    log.append(
+        {
+            "op": "transition",
+            "from": "executed",
+            "to": "approved",
+            "overrides": ["allow-terminal-reopen"],
+        }
+    )
+    log.append(*_rollup_payloads(id6, exec_template=_EXECUTED))
+    md = _move_to_executed(repo, id6)
+    _git(repo, "add", "--", md, _write_log(repo, log))
+
+    rc, msgs = executed_transition_gate.check(repo)
+    assert rc == 1 and len(msgs) == 1
+    assert "non-orchestrator" in msgs[0]
+
+
+def test_executed_corrupt_staged_log_only_ipd_fails_closed(tmp_path, monkeypatch):
+    """A corrupt staged meta/<id6>.jsonl for a HEAD ipd log with no .md change staged fails closed."""
+    repo = _init_repo(tmp_path, monkeypatch)
+    id6 = "cd12ga"
+    log = _approved_log(id6)
+    _seed(repo, log, _PENDING.format(id6=id6), "approved")
+
+    rel_log = _write(repo, f"meta/{id6}.jsonl", log.text() + "{not valid json\n")
+    _git(repo, "add", "--", rel_log)
+
+    rc, msgs = executed_transition_gate.check(repo)
+    assert rc == 1 and len(msgs) == 1
+    assert msgs[0].startswith(f"{rel_log} ({id6}): raw plan->executed transition")
+    assert "does not replay" in msgs[0]
 
 
 # --------------------------------------------------------------------------------------

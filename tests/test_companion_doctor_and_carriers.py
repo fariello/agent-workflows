@@ -2416,8 +2416,8 @@ class TestCompanionHooksStagedGatesAndRunDiscovery(unittest.TestCase):
                 marker_file.unlink()
                 support.git(companion, "reset", "--hard", "HEAD")
 
-                # 2. Log-format plan in companion: log-only transition without scope_result refused,
-                #    target-repo code commit unaffected, finalize append accepted.
+                # 2. Log-format plan in companion: raw log-only transition without op: finalize refused,
+                #    target-repo code commit unaffected, op: finalize append accepted.
                 p_log = RecordBuilder(target).plan(
                     id6="log001",
                     set="cmp",
@@ -2430,19 +2430,29 @@ class TestCompanionHooksStagedGatesAndRunDiscovery(unittest.TestCase):
                 support.git(companion, "commit", "-m", "add log-format companion plan")
 
                 ctx = artifact_meta.legacy_context(target)
-                # Bare transition to executed in records/meta/log001.jsonl -> refused
-                artifact_meta.append(
-                    "log001",
-                    [
-                        {
-                            "op": "transition",
-                            "from": "approved",
-                            "to": "executed",
-                            "message": "raw log flip",
-                        }
-                    ],
-                    project_context=ctx,
-                    actor={"tool": "test"},
+                # Raw bare transition to executed written directly to records/meta/log001.jsonl -> refused
+                log_file = companion / "records" / "meta" / "log001.jsonl"
+                existing_lines = [
+                    ln
+                    for ln in log_file.read_text(encoding="utf-8").splitlines()
+                    if ln.strip()
+                ]
+                next_seq = len(existing_lines) + 1
+                raw_ev = artifact_meta.encode_event(
+                    {
+                        "v": 1,
+                        "seq": next_seq,
+                        "append": next_seq,
+                        "at": "2026-11-24T12:00:00Z",
+                        "actor": {"tool": "test"},
+                        "op": "transition",
+                        "from": "approved",
+                        "to": "executed",
+                        "message": "raw log flip",
+                    }
+                )
+                log_file.write_bytes(
+                    ("\n".join(existing_lines) + "\n" + raw_ev).encode("utf-8")
                 )
                 support.git(companion, "add", "records/meta/log001.jsonl")
                 rc_log_bad, msgs_log_bad = executed_transition_gate.check(companion)
@@ -2456,7 +2466,7 @@ class TestCompanionHooksStagedGatesAndRunDiscovery(unittest.TestCase):
                 support.git(target, "reset", "HEAD", "--", "app.py")
                 (target / "app.py").write_text("VALUE = 1\n", encoding="utf-8")
 
-                # Reset and stage a valid finalize append (transition + scope_result) -> accepted
+                # Reset and stage a valid op: finalize append -> accepted
                 support.git(companion, "reset", "--hard", "HEAD")
                 exec_dest = companion / "records" / "plans" / "executed" / p_log.name
                 artifact_meta.append(
@@ -2470,8 +2480,13 @@ class TestCompanionHooksStagedGatesAndRunDiscovery(unittest.TestCase):
                             "message": "finalized",
                         },
                         {
-                            "op": "set",
-                            "fields": {"scope_result": "within"},
+                            "op": "finalize",
+                            "changed_paths": [],
+                            "scope_result": "within",
+                            "out_of_scope_paths": [],
+                            "widened_paths": [],
+                            "items": [],
+                            "turns": [],
                         },
                     ],
                     project_context=ctx,

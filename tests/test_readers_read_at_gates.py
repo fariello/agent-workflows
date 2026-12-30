@@ -568,6 +568,15 @@ def test_check_engine_lane_carrier_is_executed_plan_and_spec(tmp_path: Path) -> 
                 "path": "plans/executed/20261101-demo-01-pl0006-carrier.ipd.md",
                 "message": "done",
             },
+            {
+                "op": "finalize",
+                "changed_paths": [],
+                "scope_result": "within",
+                "out_of_scope_paths": [],
+                "widened_paths": [],
+                "items": [],
+                "turns": [],
+            },
         ],
         project_context=ctx,
         actor={"tool": "test"},
@@ -637,12 +646,13 @@ def test_hook_ipd_executed_gate_cli_accepts_journal_and_followup_edit(
                 "message": "finalized",
             },
             {
-                "op": "set",
-                "fields": {
-                    "scope_result": "within",
-                    "out_of_scope_paths": [],
-                    "widened_paths": [],
-                },
+                "op": "finalize",
+                "changed_paths": [],
+                "scope_result": "within",
+                "out_of_scope_paths": [],
+                "widened_paths": [],
+                "items": [],
+                "turns": [],
             },
         ],
         project_context=ctx,
@@ -1112,11 +1122,27 @@ def test_read_at_merge_stages_and_predicted_tree(tmp_path: Path) -> None:
     )
     _git(tmp_path, "commit", "-q", "-am", "lane reviewed")
 
-    # Main: change status to executed (creates a genuine 3-way conflict on both log and mirror)
+    # Main: change status to executed (omits path to keep mg0001 in plans/pending/ for 3-way conflict)
     _git(tmp_path, "checkout", "-q", "main")
     meta.append(
         "mg0001",
-        [{"op": "transition", "from": "approved", "to": "executed", "message": "main"}],
+        [
+            {
+                "op": "transition",
+                "from": "approved",
+                "to": "executed",
+                "message": "main",
+            },
+            {
+                "op": "finalize",
+                "changed_paths": [],
+                "scope_result": "within",
+                "out_of_scope_paths": [],
+                "widened_paths": [],
+                "items": [],
+                "turns": [],
+            },
+        ],
         project_context=ctx_live,
         actor={"tool": "test"},
     )
