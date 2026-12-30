@@ -706,13 +706,15 @@ def test_invalid_staged_record_fails_closed_parity(
         f"{combined!r}"
     )
 
-    # Verify corrupt staged blob left no valid rev_log_states entry for target_id.
+    # Verify corrupt staged blob left no rev_log_states entry (a pre-existing valid HEAD blob is fine).
     db_path = repo / ".aw" / "state" / "index.db"
     if db_path.is_file() and corrupt_mode == "corrupt_meta_log":
+        corrupt_blob_sha = _git(repo, "rev-parse", f":{log_rel}")
         conn = sqlite3.connect(str(db_path))
         try:
             rows = conn.execute(
-                "SELECT id6 FROM rev_log_states WHERE id6 = ?", (target_id,)
+                "SELECT id6 FROM rev_log_states WHERE log_blob_sha = ?",
+                (corrupt_blob_sha,),
             ).fetchall()
         finally:
             conn.close()

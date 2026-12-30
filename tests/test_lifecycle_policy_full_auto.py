@@ -745,7 +745,14 @@ class MultiHostFullAutoPolicyClosedAndOverrideTests(unittest.TestCase):
             ):
                 run_dir = host_mod.initialize_run(args)
 
-            mock_lock.assert_not_called()
+            non_turn_lock_calls = [
+                c
+                for c in mock_lock.call_args_list
+                if not str(c.kwargs.get("holder_label") or "").startswith(
+                    "turn-recording:"
+                )
+            ]
+            self.assertEqual(non_turn_lock_calls, [])
             self.assertEqual(_git(repo, "rev-parse", "HEAD"), head_before)
             self.assertEqual(_record_status(repo, id6), "reviewed")
 
@@ -812,7 +819,14 @@ class MultiHostFullAutoPolicyClosedAndOverrideTests(unittest.TestCase):
                     full_auto=True,
                 )
 
-            mock_lock.assert_not_called()
+            non_turn_lock_calls = [
+                c
+                for c in mock_lock.call_args_list
+                if not str(c.kwargs.get("holder_label") or "").startswith(
+                    "turn-recording:"
+                )
+            ]
+            self.assertEqual(non_turn_lock_calls, [])
             self.assertEqual(_record_status(repo, id6), "reviewed")
 
             # Must NOT re-dispatch to execute/queued.

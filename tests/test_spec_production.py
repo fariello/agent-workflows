@@ -1182,6 +1182,9 @@ class TestSpecProductionE08(unittest.TestCase):
                         )
                         return 0, "session", rdir / "log.txt", ["cmd"]
 
+                    base_head = subprocess.check_output(
+                        ["git", "rev-parse", "HEAD"], cwd=repo, text=True
+                    ).strip()
                     with _patch_host_agent(mod, fake_agent_omit):
                         with (
                             contextlib.redirect_stdout(buf),
@@ -1197,9 +1200,9 @@ class TestSpecProductionE08(unittest.TestCase):
                     refusal = item.get("refusal") or {}
                     self.assertEqual(refusal.get("code"), "SPEC-PLAN-GATE-CARRY")
 
-                    # Reset committed produced plan file from test repo
+                    # Reset committed produced plan file and any trailing turn-record commit.
                     subprocess.run(
-                        ["git", "reset", "--hard", "HEAD~1"], cwd=repo, check=True
+                        ["git", "reset", "--hard", base_head], cwd=repo, check=True
                     )
 
                     # Gated spec with matching gate -> executed

@@ -691,6 +691,19 @@ class TestSpecReviewApprovalAndScopeE08(unittest.TestCase):
                     self.assertIn("?? extra_unrelated_file.txt", status_res.stdout)
 
                     # Last commit should contain the legacy-named spec and the review record
+                    head_subj = subprocess.run(
+                        ["git", "log", "-1", "--format=%s", "HEAD"],
+                        cwd=repo,
+                        capture_output=True,
+                        text=True,
+                        check=True,
+                    ).stdout.strip()
+                    review_ref = (
+                        "HEAD~1"
+                        if head_subj.startswith("aw: record ")
+                        and " turn #" in head_subj
+                        else "HEAD"
+                    )
                     commit_files = subprocess.run(
                         [
                             "git",
@@ -698,7 +711,7 @@ class TestSpecReviewApprovalAndScopeE08(unittest.TestCase):
                             "--no-commit-id",
                             "--name-only",
                             "-r",
-                            "HEAD",
+                            review_ref,
                         ],
                         cwd=repo,
                         capture_output=True,

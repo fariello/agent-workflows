@@ -2432,16 +2432,29 @@ class TestSection94NoGoClearing(unittest.TestCase):
             self.assertEqual(att.get("nogo_clearing_outcome"), "targeted-rereview")
             self.assertEqual(att.get("session_id"), "ses-fresh-targeted")
             self.assertEqual(state["set_sessions"]["revsteps2"], "ses-fresh-targeted")
-            head_subj = subprocess.run(
-                ["git", "log", "-1", "--format=%s"],
+            review_ref = "HEAD"
+            for _ in range(10):
+                subj = subprocess.run(
+                    ["git", "log", "-1", "--format=%s", review_ref],
+                    cwd=repo,
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                ).stdout.strip()
+                if subj.startswith("aw: record ") and " turn #" in subj:
+                    review_ref = f"{review_ref}~1"
+                else:
+                    break
+            review_subj = subprocess.run(
+                ["git", "log", "-1", "--format=%s", review_ref],
                 cwd=repo,
                 capture_output=True,
                 text=True,
                 check=True,
             ).stdout.strip()
             self.assertTrue(
-                head_subj.startswith("plan-review:"),
-                f"Expected targeted-rereview fallback commit to start with 'plan-review:', got {head_subj!r}",
+                review_subj.startswith("plan-review:"),
+                f"Expected targeted-rereview fallback commit to start with 'plan-review:', got {review_subj!r}",
             )
 
     def test_nogo_cleared_shared_commit_does_not_overwrite_plan_review_baseline(

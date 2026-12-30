@@ -1075,9 +1075,10 @@ class CompleteQueryTests(_DynamicRepoFixture):
             "a Set id under the READING noun",
             ["aw", "runs", "t"],
             2,
-            (("equals", ["tabcomp"]),),
+            (("equals", ["tabcomp", "turns"]),),
             "the Set id comes from the plans' `- Set:` FRONT MATTER, not from the resolver; target "
-            "completion lives on the reading noun after the runnamecollapse (74koy-sar61 E-08) split",
+            "completion lives on the reading noun after the runnamecollapse (74koy-sar61 E-08) split; "
+            "`turns` is the `aw runs turns` subcommand added by 66cut-mow28",
         ),
         (
             "a run id under the READING noun",

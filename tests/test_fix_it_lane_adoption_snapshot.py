@@ -662,13 +662,21 @@ class TestRunnerSharedLaneAdoptionAndSnapshots(unittest.TestCase):
 
         expected_ref = f"refs/aw/snapshots/{state['run_id']}/{id6}-attempt1"
         self.assertEqual(att2.get("lane_snapshot_ref"), expected_ref)
-        self.assertEqual(att2.get("lane_snapshot_head"), attempt1_head[0])
-
-        # Snapshot ref survives integration and lane teardown, pointing at attempt 1's HEAD.
+        # Driver op: turn commit (11dih-koc76) may sit directly above attempt1_head[0].
+        snap_head = str(att2.get("lane_snapshot_head") or "")
         self.assertEqual(
             _git_checked(repo, "rev-parse", "--verify", expected_ref),
-            attempt1_head[0],
+            snap_head,
         )
+        if snap_head != attempt1_head[0]:
+            self.assertEqual(
+                _git_checked(repo, "rev-parse", f"{snap_head}~1"),
+                attempt1_head[0],
+            )
+            self.assertIn(
+                " turn #",
+                _git_checked(repo, "log", "-1", "--format=%s", snap_head),
+            )
         # Main carries attempt 2's committed file content.
         self.assertEqual(
             (repo / "work.txt").read_text(encoding="utf-8"), "attempt 2 fixed\n"
@@ -681,7 +689,7 @@ class TestRunnerSharedLaneAdoptionAndSnapshots(unittest.TestCase):
         self.assertEqual(snap_events[0]["id6"], id6)
         self.assertEqual(snap_events[0]["prior_attempt"], 1)
         self.assertEqual(snap_events[0]["snapshot_ref"], expected_ref)
-        self.assertEqual(snap_events[0]["snapshot_head"], attempt1_head[0])
+        self.assertEqual(snap_events[0]["snapshot_head"], snap_head)
 
         adopted_alloc = [
             e
@@ -691,7 +699,7 @@ class TestRunnerSharedLaneAdoptionAndSnapshots(unittest.TestCase):
         ]
         self.assertEqual(len(adopted_alloc), 1)
         self.assertEqual(adopted_alloc[0].get("snapshot_ref"), expected_ref)
-        self.assertEqual(adopted_alloc[0].get("snapshot_head"), attempt1_head[0])
+        self.assertEqual(adopted_alloc[0].get("snapshot_head"), snap_head)
 
     def test_retryable_finalize_refusal_reuses_lane_and_snapshots_oc(self) -> None:
         self._run_finalize_refusal_retry_for_host("oc", oc_runipd)
@@ -758,8 +766,17 @@ class TestRunnerSharedLaneAdoptionAndSnapshots(unittest.TestCase):
         ref2 = f"refs/aw/snapshots/{state['run_id']}/mret01-attempt2"
         self.assertEqual(final_item["attempts"][1].get("lane_snapshot_ref"), ref1)
         self.assertEqual(final_item["attempts"][2].get("lane_snapshot_ref"), ref2)
-        self.assertEqual(_git_checked(repo, "rev-parse", "--verify", ref1), heads[0])
-        self.assertEqual(_git_checked(repo, "rev-parse", "--verify", ref2), heads[1])
+        snap1 = _git_checked(repo, "rev-parse", "--verify", ref1)
+        snap2 = _git_checked(repo, "rev-parse", "--verify", ref2)
+        for snap_sha, expected_head in ((snap1, heads[0]), (snap2, heads[1])):
+            if snap_sha != expected_head:
+                self.assertEqual(
+                    _git_checked(repo, "rev-parse", f"{snap_sha}~1"), expected_head
+                )
+                self.assertIn(
+                    " turn #",
+                    _git_checked(repo, "log", "-1", "--format=%s", snap_sha),
+                )
         self.assertNotEqual(heads[0], heads[1])
 
     def test_missing_prior_session_id_adopts_by_default_and_falls_back_when_opted_in(
@@ -871,11 +888,17 @@ class TestRunnerSharedLaneAdoptionAndSnapshots(unittest.TestCase):
         self.assertNotEqual(dirs_opt[0], dirs_opt[1])
         self.assertIn("_attempt2", str(att2_opt.get("worktree_branch")))
         self.assertIsNone(att2_opt.get("lane_snapshot_ref"))
-        # Prior lane branch tip untouched and no snapshot ref created.
-        self.assertEqual(
-            _git_checked(repo_opt, "rev-parse", str(att1_opt["worktree_branch"])),
-            prior_head_opt[0],
-        )
+        # Prior lane branch tip untouched (beyond any trailing driver op: turn commit) and no snapshot ref created.
+        opt_tip = _git_checked(repo_opt, "rev-parse", str(att1_opt["worktree_branch"]))
+        if opt_tip != prior_head_opt[0]:
+            self.assertEqual(
+                _git_checked(repo_opt, "rev-parse", f"{opt_tip}~1"),
+                prior_head_opt[0],
+            )
+            self.assertIn(
+                " turn #",
+                _git_checked(repo_opt, "log", "-1", "--format=%s", opt_tip),
+            )
         self.assertEqual(
             _git_checked(repo_opt, "for-each-ref", "refs/aw/snapshots/"), ""
         )
@@ -1087,17 +1110,23 @@ class TestRunnerSharedLaneAdoptionAndSnapshots(unittest.TestCase):
         self.assertNotEqual(work_dirs[0], work_dirs[1])
         self.assertIn("_attempt2", str(att2.get("worktree_branch")))
 
-        # Prior lane branch tip was never mutated (if branch still exists).
+        # Prior lane branch tip was never mutated (beyond any trailing driver op: turn commit).
         if (
             _git_run(
                 repo, "rev-parse", "--verify", str(att1["worktree_branch"])
             ).returncode
             == 0
         ):
-            self.assertEqual(
-                _git_checked(repo, "rev-parse", str(att1["worktree_branch"])),
-                prior_branch_tip[0],
-            )
+            actual_tip = _git_checked(repo, "rev-parse", str(att1["worktree_branch"]))
+            if actual_tip != prior_branch_tip[0]:
+                self.assertEqual(
+                    _git_checked(repo, "rev-parse", f"{actual_tip}~1"),
+                    prior_branch_tip[0],
+                )
+                self.assertIn(
+                    " turn #",
+                    _git_checked(repo, "log", "-1", "--format=%s", actual_tip),
+                )
         # Prior working tree file was never mutated if the directory still exists.
         prior_wt_path = Path(str(att1["worktree"]))
         if prior_wt_path.is_dir() and (prior_wt_path / "work.txt").is_file():

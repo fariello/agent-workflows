@@ -2325,11 +2325,11 @@ IPD_EXEC_FINDING_CODES: Tuple[RunFindingCode, ...] = (
         binding=UNBOUND_BY_DEPENDENCY,
         predicates=(),
         waiting_on=(
-            "structured execution-record action receipts and artifact bindings (graduated backlog "
-            "20pic-dex34, Set execrecord, specification 34yef-mak44). `ipd_lint.check_checkpoint` "
-            "emits not 'performed' at pre-transition and `ipd_schema.execution_row_error` "
-            "enforces checkbox agreement (IPD-S401), but nothing checks whether an E item has "
-            "an action receipt or artifact binding"
+            "semantic action-receipt and artifact-binding checks in ipd_lint.check_checkpoint "
+            "(live backlog 98vek-hot86; structural op: finalize records already shipped via "
+            "20pic-dex34 / 34yef-mak44). `ipd_lint.check_checkpoint` emits not 'performed' at "
+            "pre-transition and `ipd_schema.execution_row_error` enforces checkbox agreement "
+            "(IPD-S401), but nothing checks whether an E item has an action receipt or artifact binding"
         ),
     ),
     RunFindingCode(
@@ -2352,13 +2352,13 @@ IPD_EXEC_FINDING_CODES: Tuple[RunFindingCode, ...] = (
         binding=UNBOUND_BY_DEPENDENCY,
         predicates=(),
         waiting_on=(
-            "structured execution-record evidence IDs and concrete evidence validation (graduated "
-            "backlog 20pic-dex34, Set execrecord, specification 34yef-mak44). "
-            "`ipd_lint.check_checkpoint` checks non-empty observed evidence and 'pass' result, "
-            "`ipd_schema.validation_row_error` enforces checkbox agreement (IPD-S402), and "
-            "`ipd_schema.cross_state_error` checks E/V state consistency (IPD-S403), but nothing "
-            "inspects evidence IDs, captured commands/artifacts, or validates that evidence is "
-            "concrete rather than arbitrary text"
+            "concrete evidence-ID and non-gibberish validation in ipd_lint.check_checkpoint "
+            "(live backlog 98vek-hot86; structural op: finalize records already shipped via "
+            "20pic-dex34 / 34yef-mak44). `ipd_lint.check_checkpoint` checks non-empty observed "
+            "evidence and 'pass' result, `ipd_schema.validation_row_error` enforces checkbox "
+            "agreement (IPD-S402), and `ipd_schema.cross_state_error` checks E/V state consistency "
+            "(IPD-S403), but nothing inspects evidence IDs, captured commands/artifacts, or validates "
+            "that evidence is concrete rather than arbitrary text"
         ),
     ),
     RunFindingCode(

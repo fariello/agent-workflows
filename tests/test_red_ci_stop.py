@@ -794,7 +794,8 @@ def test_case_g_and_g2_within_n_runs_and_stale_record_crossing_n_refused(
     )
     assert rc_g2 != 2
     assert _spawn_count(spawn_log) > count_after_g
-    assert "5 commit(s)" in err_g2
+    # Preceding run appends 1 driver op: turn commit (11dih-koc76), so 5 -> 6.
+    assert "6 commit(s)" in err_g2
     assert shas[1][:7] in err_g2
     assert "RUN-RED-CI" in err_g2
 
@@ -863,7 +864,8 @@ def test_case_h_and_i_both_hosts_parity_agent_mode_and_full_auto_non_override(
     assert rec_ref["outcome"] == "ok"
     assert "red_ci_warning" in rec_ref
     assert pass_short in rec_ref["red_ci_warning"]
-    assert "3 commit(s)" in rec_ref["red_ci_warning"]
+    # Preceding --full-auto run appends 1 driver op: turn commit (11dih-koc76), so 3 -> 4.
+    assert "4 commit(s)" in rec_ref["red_ci_warning"]
 
     # (h) --agent with --allow-red-ci override runs and emits aw.agent/v1 record carrying override
     _rc_ag_ov, out_ag_ov, _err_ag_ov = _run_host_main(

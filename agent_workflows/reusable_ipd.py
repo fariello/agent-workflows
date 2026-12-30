@@ -1276,10 +1276,31 @@ def verify_reusable_instance_record(
         if not commit_res.ok:
             _add("commits", commit_res.detail, run_id_override=effective_run_id)
         elif commit_res.commit_shas:
+
+            def _is_driver_turn_sha(commit_sha: str) -> bool:
+                rc_s, out_s, _ = _git_text(
+                    work_root, ["log", "-1", "--format=%s", commit_sha]
+                )
+                subj = out_s.strip() if rc_s == 0 else ""
+                if not (subj.startswith("aw: record ") and " turn #" in subj):
+                    return False
+                rc_p, out_p, _ = _git_text(
+                    work_root,
+                    ["diff-tree", "--no-commit-id", "--name-only", "-r", commit_sha],
+                )
+                if rc_p != 0:
+                    return False
+                changed = [
+                    ln.strip().replace("\\", "/")
+                    for ln in out_p.splitlines()
+                    if ln.strip()
+                ]
+                return changed == [f".aw/records/meta/{plan_id}.jsonl"]
+
             missing_trailered = [
                 sha
                 for sha in commit_res.commit_shas
-                if sha not in resolved_norm_commits
+                if sha not in resolved_norm_commits and not _is_driver_turn_sha(sha)
             ]
             if missing_trailered:
                 _add(

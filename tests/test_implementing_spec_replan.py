@@ -448,8 +448,20 @@ class TestImplementingSpecReplan(unittest.TestCase):
                     )
 
                     # Git log shows note commit touching only spec record / metadata log
+                    # (skipping any trailing driver op: turn commit from 11dih-koc76).
+                    head_subj = subprocess.check_output(
+                        ["git", "log", "-1", "--format=%s", "HEAD"],
+                        cwd=repo,
+                        text=True,
+                    ).strip()
+                    note_ref = (
+                        "HEAD~1"
+                        if head_subj.startswith("aw: record ")
+                        and " turn #" in head_subj
+                        else "HEAD"
+                    )
                     log_res = subprocess.check_output(
-                        ["git", "log", "-n", "1", "--stat", "--oneline"],
+                        ["git", "log", "-n", "1", "--stat", "--oneline", note_ref],
                         cwd=repo,
                         text=True,
                     )

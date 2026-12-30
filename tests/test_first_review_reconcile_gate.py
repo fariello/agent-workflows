@@ -515,4 +515,16 @@ def test_non_isolated_incomplete_first_review_does_not_auto_commit_to_main(
 
     assert item["status"] == "fail-gate"
     assert item.get("review_integrated") is False
-    assert _git(repo, "rev-parse", "main") == main_before
+    # Only a driver op: turn metadata commit (11dih-koc76 R-02(c)) may land on main.
+    main_after = _git(repo, "rev-parse", "main")
+    if main_after != main_before:
+        subjs = _git(
+            repo, "log", "--format=%s", f"{main_before}..{main_after}"
+        ).splitlines()
+        assert subjs and all(
+            s.startswith("aw: record ") and " turn #" in s for s in subjs
+        ), f"unexpected commit(s) on main: {subjs}"
+        changed = _git(
+            repo, "diff", "--name-only", f"{main_before}..{main_after}"
+        ).splitlines()
+        assert changed == [".aw/records/meta/ni0001.jsonl"], changed

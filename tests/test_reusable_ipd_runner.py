@@ -759,7 +759,19 @@ class TestReusableIpdRunnerExecution:
         binding = _make_binding(driver_mod, _spawn_readonly)
         runner_shared.execute_item_core(run_dir, state, item, False, binding=binding)
         assert item["status"] == "executed"
-        assert _git(repo, "rev-parse", "HEAD") == head_before
+        # Only a driver op: turn metadata commit (11dih-koc76 R-02(c)) may land on main.
+        head_after = _git(repo, "rev-parse", "HEAD")
+        if head_after != head_before:
+            subjs = _git(
+                repo, "log", "--format=%s", f"{head_before}..{head_after}"
+            ).splitlines()
+            assert subjs and all(
+                s.startswith("aw: record ") and " turn #" in s for s in subjs
+            ), f"unexpected commit(s) on main: {subjs}"
+            changed = _git(
+                repo, "diff", "--name-only", f"{head_before}..{head_after}"
+            ).splitlines()
+            assert changed == [".aw/records/meta/reu431.jsonl"], changed
         assert reusable_plan.read_bytes() == orig_bytes
         assert ipd_lifecycle.read_receipt(repo, "reu431") is None
         assert not lane_paths[0].exists(), "clean zero-commit lane must be torn down"

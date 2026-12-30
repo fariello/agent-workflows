@@ -1138,6 +1138,12 @@ class TestFixFirstEndToEnd(unittest.TestCase):
         idB = f"prp2{host_tag}"
         idC = f"prp3{host_tag}"
         repo = _make_test_repo(self.root / f"repo_prop_{host_label}")
+        cfg_dir = repo / ".aw" / "config"
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+        (cfg_dir / "project.json").write_text(
+            json.dumps({"metadata_schema": 2}, indent=2) + "\n",
+            encoding="utf-8",
+        )
         planA = _write_plan(repo, id6=idA, order=1)
         planB = _write_plan(repo, id6=idB, order=2)
         # B depends on A
@@ -1286,8 +1292,18 @@ class TestFixFirstEndToEnd(unittest.TestCase):
         self.assertEqual(finalC["status"], "executed")
 
         # 3. Main branch contains exactly one proposal record; lane tip branch does not contain main
+        # (skip any trailing driver op: turn commit from 11dih-koc76).
+        log_ref = "main"
+        for _ in range(5):
+            subj = subprocess.check_output(
+                ["git", "log", "-1", "--format=%s", log_ref], cwd=repo, text=True
+            ).strip()
+            if subj.startswith("aw: record ") and " turn #" in subj:
+                log_ref = f"{log_ref}~1"
+            else:
+                break
         log_out = subprocess.check_output(
-            ["git", "log", "-1", "--name-status", "main"], cwd=repo, text=True
+            ["git", "log", "-1", "--name-status", log_ref], cwd=repo, text=True
         )
         self.assertIn(".agents/backlog/open", log_out)
 

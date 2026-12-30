@@ -5595,6 +5595,9 @@ def park_refused_review_off_sweep_lane(
     rc_st, st_out, _ = _run_git(wt_path, ["status", "--porcelain"])
     if rc_st != 0 or st_out.strip():
         return None
+    driver_turn_only = _is_driver_turn_only_range(
+        wt_path, base_tip, head, str(item.get("id6") or "")
+    )
     parked = f"aw/parked/{str(state.get('run_id') or '')}/{item['id6']}"
     rc_br, _, _ = _run_git(wt_path, ["branch", "-f", parked, head])
     if rc_br != 0:
@@ -5608,8 +5611,12 @@ def park_refused_review_off_sweep_lane(
         else [RETENTION_REVIEW_INTEGRATION_REFUSED]
     )
     preserved_reason = (
-        f"review {item['id6']} did not integrate, so its commits were moved to {parked} "
-        f"and the shared review lane was reset so later reviews are not blocked by it: {reason}"
+        reason
+        if driver_turn_only
+        else (
+            f"review {item['id6']} did not integrate, so its commits were moved to {parked} "
+            f"and the shared review lane was reset so later reviews are not blocked by it: {reason}"
+        )
     )
     item["preserved_branch"] = parked
     item["preserved_worktree"] = str(wt_path)
@@ -60429,6 +60436,51 @@ def integrate_verified_split_lane(
     return VERIFIED_SPLIT_STATUS
 
 
+def _is_driver_turn_only_commit(
+    subject: str, paths: Sequence[str], plan_id: str
+) -> bool:
+    """True when a commit is solely a driver ``op: turn`` append for ``plan_id``."""
+    clean_subj = subject.strip()
+    if not (clean_subj.startswith("aw: record ") and " turn #" in clean_subj):
+        return False
+    expected_meta = f".aw/records/meta/{plan_id}.jsonl"
+    norm_paths = [p.strip().replace("\\", "/") for p in paths if p.strip()]
+    return norm_paths == [expected_meta]
+
+
+def _is_driver_turn_only_range(
+    wt_path: Path, base_tip: str, head: str, plan_id: str
+) -> bool:
+    """True when every commit in ``base_tip..head`` is a driver ``op: turn`` append."""
+    if not plan_id or not base_tip or not head or base_tip == head:
+        return False
+    rc, out, _err = _run_git(
+        wt_path,
+        [
+            "log",
+            "--no-merges",
+            "--no-renames",
+            "--format=%x1e%s%x1f",
+            "--name-only",
+            f"{base_tip}..{head}",
+        ],
+    )
+    if rc != 0 or not out.strip():
+        return False
+    seen = 0
+    for rec in out.split("\x1e"):
+        if not rec.strip():
+            continue
+        seen += 1
+        parts = rec.split("\x1f", 1)
+        subj = parts[0].strip() if parts else ""
+        body = parts[1] if len(parts) > 1 else ""
+        paths = [ln.strip() for ln in body.splitlines() if ln.strip()]
+        if not _is_driver_turn_only_commit(subj, paths, plan_id):
+            return False
+    return seen > 0
+
+
 def _collect_reusable_run_commits_and_paths(
     target_dir: Path,
     base_head: str,
@@ -60443,7 +60495,9 @@ def _collect_reusable_run_commits_and_paths(
     Prefers commits carrying ``AW-Item: <plan_id>`` (and matching ``AW-Run: <run_id>`` when
     an ``AW-Run`` trailer is present). For an isolated lane dedicated to this item, falls back
     to untrailered lane commits in ``base_head..HEAD`` when zero trailered commits exist.
-    Returns ``([], [])`` for clean read-only runs with zero commits beyond ``base_head``.
+    Driver ``op: turn`` metadata commits are excluded so reusable instance commit lists
+    reflect only run-owned work. Returns ``([], [])`` for clean read-only runs with zero
+    commits beyond ``base_head``.
     """
     from agent_workflows import ipd_lifecycle
     from agent_workflows.git_commit_helper import TRAILER_KEY_ITEM, TRAILER_KEY_RUN
@@ -60454,7 +60508,8 @@ def _collect_reusable_run_commits_and_paths(
     fmt = (
         f"%x1e%H%x00"
         f"%(trailers:key={TRAILER_KEY_ITEM},valueonly,separator=%x2C)%x00"
-        f"%(trailers:key={TRAILER_KEY_RUN},valueonly,separator=%x2C)%x1f"
+        f"%(trailers:key={TRAILER_KEY_RUN},valueonly,separator=%x2C)%x00"
+        f"%s%x1f"
     )
     rc, out, _err = _run_git(
         target_dir,
@@ -60482,19 +60537,22 @@ def _collect_reusable_run_commits_and_paths(
         parts = rec.split("\x1f", 1)
         header = parts[0]
         body = parts[1] if len(parts) > 1 else ""
-        h_parts = header.split("\x00", 2)
+        h_parts = header.split("\x00", 3)
         sha = h_parts[0].strip() if len(h_parts) > 0 else ""
         raw_item = h_parts[1].strip() if len(h_parts) > 1 else ""
         raw_run = h_parts[2].strip() if len(h_parts) > 2 else ""
+        subject = h_parts[3].strip() if len(h_parts) > 3 else ""
         if not sha:
             continue
+        raw_paths = [
+            ln.strip().replace("\\", "/") for ln in body.splitlines() if ln.strip()
+        ]
+        if _is_driver_turn_only_commit(subject, raw_paths, plan_id):
+            continue
         commit_paths = [
-            ln.strip().replace("\\", "/")
-            for ln in body.splitlines()
-            if ln.strip()
-            and not ipd_lifecycle._is_implicitly_allowed(
-                ln.strip().replace("\\", "/"), source_path, plan_id=plan_id
-            )
+            p
+            for p in raw_paths
+            if not ipd_lifecycle._is_implicitly_allowed(p, source_path, plan_id=plan_id)
         ]
         classification = ipd_lifecycle._classify_item_trailer_value(raw_item, plan_id)
         if classification == "owned":
@@ -61199,6 +61257,38 @@ def complete_reusable_ipd_instance(
                         lane_containment.clear_preserved_lane_state(item)
                     wt_handle = None
                 else:
+                    if not run_owned_commits and "unknown-untracked-file" in set(
+                        td.reason_codes
+                    ):
+                        dirty_reason = _redact_absolute_paths(
+                            f"read-only reusable IPD lane has unclassified dirty files: {td.reason}"
+                        )
+                        record_refusal(
+                            item,
+                            code="reusable-lane-unclassified-dirty",
+                            reason=dirty_reason,
+                            remedy="inspect the preserved lane worktree and commit or remove unexpected files",
+                        )
+                        lane_containment.record_lane_preserved(
+                            run_dir=run_dir,
+                            item=item,
+                            handle=wt_handle,
+                            reason=dirty_reason,
+                            reason_codes=td.reason_codes,
+                            detail=td.inventory.as_dict(),
+                        )
+                        attempt["disposition"] = "fail-gate"
+                        item["status"] = "fail-gate"
+                        save_state(run_dir, state)
+                        print(
+                            pal(
+                                f"  ! IPD {id6} read-only reusable lane PRESERVED (unclassified dirty files): "
+                                f"{dirty_reason}",
+                                "yellow",
+                            ),
+                            file=sys.stderr,
+                        )
+                        return "fail-gate", None
                     lane_containment.record_lane_preserved(
                         run_dir=run_dir,
                         item=item,
@@ -61795,14 +61885,6 @@ def try_adopt_fix_it_lane(
     ):
         return None
 
-    from agent_workflows import turn_recording as _tr
-
-    if not _tr.is_lane_adoptable(item, prev_attempt):
-        attempt["fix_it_lane"] = (
-            "fresh: prior lane was flushed to main and is non-adoptable"
-        )
-        return None
-
     prior_wt = prev_attempt.get("worktree")
     prior_branch = prev_attempt.get("worktree_branch")
     prior_lane_id = prev_attempt.get("worktree_lane_id") or item.get("id6")
@@ -61811,6 +61893,18 @@ def try_adopt_fix_it_lane(
     resume_session_opt = bool(
         (state.get("options") or {}).get("resume_correction_session")
     )
+
+    from agent_workflows import turn_recording as _tr
+
+    if (
+        prior_wt
+        and Path(prior_wt).is_dir()
+        and not _tr.is_lane_adoptable(item, prev_attempt)
+    ):
+        attempt["fix_it_lane"] = (
+            "fresh: prior lane was flushed to main and is non-adoptable"
+        )
+        return None
 
     can_resume = False
     fallback_reason = ""
@@ -62569,7 +62663,9 @@ def _execute_validate_item(
     )
     validate_turn_emitted = False
 
-    def _emit_validate_turn_to_main(outcome_str: str) -> None:
+    def _emit_validate_turn_to_main(
+        outcome_str: str, *, preserve_on_lane: bool = False
+    ) -> None:
         nonlocal validate_turn_emitted
         if validate_turn_emitted:
             return
@@ -62583,17 +62679,45 @@ def _execute_validate_item(
             overwrite=True,
         )
         save_state(run_dir, state)
-        _emit_attempt_turns(
-            repo=repo,
-            run_dir=run_dir,
-            state=state,
-            item=item,
-            attempt=attempt,
-            attempt_no=attempt_no,
-            actor_tool=host_labels.id,
-            target="main",
-            lane_root=None,
+        use_lane = (
+            preserve_on_lane
+            and isolate
+            and wt_handle is not None
+            and Path(wt_handle.path).is_dir()
         )
+        if use_lane:
+            try:
+                _emit_attempt_turns(
+                    repo=repo,
+                    run_dir=run_dir,
+                    state=state,
+                    item=item,
+                    attempt=attempt,
+                    attempt_no=attempt_no,
+                    actor_tool=host_labels.id,
+                    target="lane",
+                    lane_root=Path(wt_handle.path),
+                )
+            except ValueError as exc:
+                print(
+                    pal(
+                        f"  ! IPD {item['id6']} validate turn not appended to preserved lane log ({exc})",
+                        "yellow",
+                    ),
+                    file=sys.stderr,
+                )
+        else:
+            _emit_attempt_turns(
+                repo=repo,
+                run_dir=run_dir,
+                state=state,
+                item=item,
+                attempt=attempt,
+                attempt_no=attempt_no,
+                actor_tool=host_labels.id,
+                target="main",
+                lane_root=None,
+            )
 
     try:
         exit_code, session_id, log_path, argv = spawn_executor(
@@ -62720,7 +62844,7 @@ def _execute_validate_item(
                 reason=mutation_reason,
                 reason_codes=("validate-disallowed-mutation",),
             )
-        _emit_validate_turn_to_main("refused")
+        _emit_validate_turn_to_main("refused", preserve_on_lane=True)
         _finish(
             "fail-verify",
             "failed",
@@ -62739,7 +62863,6 @@ def _execute_validate_item(
         if exit_code != 0 and outcome_error:
             err_msg = f"{err_msg}; {outcome_error}"
         attempt["validate_error"] = err_msg
-        _emit_validate_turn_to_main("failed")
         if isolate and wt_handle is not None:
             if committed_paths or dirty_paths:
                 lane_containment.record_lane_preserved(
@@ -62749,8 +62872,12 @@ def _execute_validate_item(
                     reason=f"validate turn failed with unlanded lane changes: {err_msg}",
                     reason_codes=("validate-turn-unverified",),
                 )
+                _emit_validate_turn_to_main("failed", preserve_on_lane=True)
             else:
+                _emit_validate_turn_to_main("failed")
                 _teardown_or_preserve(wt_handle)
+        else:
+            _emit_validate_turn_to_main("failed")
         _finish(
             "fail-verify",
             "unverified",
@@ -62782,7 +62909,7 @@ def _execute_validate_item(
                 f"lane committed changes: {', '.join(committed_paths)}"
             )
             attempt["validate_error"] = contra_reason
-            _emit_validate_turn_to_main("refused")
+            _emit_validate_turn_to_main("refused", preserve_on_lane=True)
             lane_containment.record_lane_preserved(
                 run_dir=run_dir,
                 item=item,
@@ -62825,7 +62952,7 @@ def _execute_validate_item(
                         + (f": {diag_summary}" if diag_summary else "")
                     )
                     attempt["validate_error"] = lint_reason
-                    _emit_validate_turn_to_main("failed")
+                    _emit_validate_turn_to_main("failed", preserve_on_lane=True)
                     lane_containment.record_lane_preserved(
                         run_dir=run_dir,
                         item=item,
@@ -62856,7 +62983,7 @@ def _execute_validate_item(
             )
             if not integrated:
                 attempt["integration_error"] = int_reason
-                _emit_validate_turn_to_main("failed")
+                _emit_validate_turn_to_main("failed", preserve_on_lane=True)
                 lane_containment.record_lane_preserved(
                     run_dir=run_dir,
                     item=item,
@@ -72522,10 +72649,7 @@ def execute_item_core(
                         INTEGRATION_DEFERRED_STATUS,
                         "interrupted",
                     )
-                    or (
-                        disposition == INTEGRATION_BLOCKED_STATUS
-                        and bool(item.get("preserved_branch"))
-                    )
+                    or bool(item.get("preserved_branch"))
                     or item.get("recovery_next")
                 )
                 wt_p = Path(wt_handle.path)
@@ -72566,17 +72690,35 @@ def execute_item_core(
                     )
                     save_state(run_dir, state)
             elif wt_handle is None and not is_parked_review:
-                _emit_attempt_turns(
-                    repo=repo,
-                    run_dir=run_dir,
-                    state=state,
-                    item=item,
-                    attempt=attempt,
-                    attempt_no=attempt_no,
-                    actor_tool=host_labels.id,
-                    target="main",
-                    lane_root=None,
-                )
+                _preserved_wt_str = str(item.get("preserved_worktree") or "").strip()
+                if (
+                    item.get("preserved_branch")
+                    and _preserved_wt_str
+                    and Path(_preserved_wt_str).is_dir()
+                ):
+                    _emit_attempt_turns(
+                        repo=repo,
+                        run_dir=run_dir,
+                        state=state,
+                        item=item,
+                        attempt=attempt,
+                        attempt_no=attempt_no,
+                        actor_tool=host_labels.id,
+                        target="lane",
+                        lane_root=Path(_preserved_wt_str),
+                    )
+                else:
+                    _emit_attempt_turns(
+                        repo=repo,
+                        run_dir=run_dir,
+                        state=state,
+                        item=item,
+                        attempt=attempt,
+                        attempt_no=attempt_no,
+                        actor_tool=host_labels.id,
+                        target="main",
+                        lane_root=None,
+                    )
 
         full_auto = state.get("options", {}).get("full_auto", False)
         auto_approved = False

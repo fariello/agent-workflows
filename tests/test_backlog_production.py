@@ -1632,8 +1632,20 @@ class TestBacklogProductionE08(unittest.TestCase):
                         cwd=repo,
                     ).returncode
                     self.assertEqual(rc_anc, 0)
+                    # Trailing commit may be the driver's op: turn append (11dih-koc76).
+                    head_subj = subprocess.check_output(
+                        ["git", "log", "-1", "--format=%s", "HEAD"],
+                        cwd=repo,
+                        text=True,
+                    ).strip()
+                    tx_ref = (
+                        "HEAD~1"
+                        if head_subj.startswith("aw: record ")
+                        and " turn #" in head_subj
+                        else "HEAD"
+                    )
                     show_out = subprocess.check_output(
-                        ["git", "show", "--name-status", "-M", "--format=%s", "HEAD"],
+                        ["git", "show", "--name-status", "-M", "--format=%s", tx_ref],
                         cwd=repo,
                         text=True,
                     )

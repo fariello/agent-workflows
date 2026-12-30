@@ -1012,7 +1012,12 @@ def test_quick_policy_denial_stops_at_reviewed_and_emits_refusal(
             full_auto=False,
         )
 
-    mock_lock_pr.assert_not_called()
+    non_turn_lock_calls = [
+        c
+        for c in mock_lock_pr.call_args_list
+        if not str(c.kwargs.get("holder_label") or "").startswith("turn-recording:")
+    ]
+    assert non_turn_lock_calls == []
     assert _record_status(repo_pr, "pd0002") == "reviewed"
     assert item_pr["action"] == "review"
     assert item_pr["status"] == "reviewed"
