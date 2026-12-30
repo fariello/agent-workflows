@@ -78,7 +78,7 @@ def _get_template_repo() -> Tuple[Path, str]:
     cached = _TEMPLATE_CACHE.get("repo")
     if cached is not None and cached[0].is_dir():
         return cached
-    base = Path(tempfile.mkdtemp(prefix="aw-synth-fin-tpl-"))
+    base = Path(tempfile.mkdtemp(prefix="aw-synth-fin-tpl-")).resolve()
     support.register_process_tempdir(base, reset=_TEMPLATE_CACHE.clear)
     repo = base / "repo"
     repo.mkdir(parents=True, exist_ok=True)
@@ -123,7 +123,7 @@ def _get_seeded_spec_run_template(
     cached = _SEEDED_SPEC_RUN_CACHE.get(include_rejected_candidate)
     if cached is not None and cached[0].is_dir():
         return cached
-    base = Path(tempfile.mkdtemp(prefix="aw-synth-fin-seed-"))
+    base = Path(tempfile.mkdtemp(prefix="aw-synth-fin-seed-")).resolve()
     support.register_process_tempdir(
         base,
         reset=lambda k=include_rejected_candidate: _SEEDED_SPEC_RUN_CACHE.pop(k, None),
@@ -394,7 +394,7 @@ def _get_seeded_spec_variant_template(
     cached = _SEEDED_SPEC_VARIANT_CACHE.get(variant_key)
     if cached is not None and cached[0].is_dir():
         return cached
-    base = Path(tempfile.mkdtemp(prefix=f"aw-synth-fin-var-{variant_key}-"))
+    base = Path(tempfile.mkdtemp(prefix=f"aw-synth-fin-var-{variant_key}-")).resolve()
     support.register_process_tempdir(
         base,
         reset=lambda k=variant_key: _SEEDED_SPEC_VARIANT_CACHE.pop(k, None),
@@ -502,7 +502,7 @@ def _get_seeded_research_run_template(
     cached = _SEEDED_RESEARCH_RUN_CACHE.get(key)
     if cached is not None and cached[0].is_dir():
         return cached
-    base = Path(tempfile.mkdtemp(prefix="aw-synth-fin-res-seed-"))
+    base = Path(tempfile.mkdtemp(prefix="aw-synth-fin-res-seed-")).resolve()
     support.register_process_tempdir(
         base,
         reset=lambda k=key: _SEEDED_RESEARCH_RUN_CACHE.pop(k, None),
@@ -555,8 +555,9 @@ def _clone_seeded_research_run(
     repo = tmp_path / name
     shutil.copytree(tpl_repo, repo, ignore=_GIT_COPY_IGNORE, copy_function=shutil.copy)
 
-    run_dir = repo / tpl_fx["run_dir"].relative_to(tpl_repo)
-    comp = repo / tpl_fx["comp"].relative_to(tpl_repo)
+    tpl_repo_resolved = tpl_repo.resolve()
+    run_dir = repo / tpl_fx["run_dir"].resolve().relative_to(tpl_repo_resolved)
+    comp = repo / tpl_fx["comp"].resolve().relative_to(tpl_repo_resolved)
     fx: Dict[str, Any] = {
         **copy.deepcopy(
             {k: v for k, v in tpl_fx.items() if k not in ("run_dir", "comp")}
