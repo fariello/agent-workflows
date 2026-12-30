@@ -1433,6 +1433,17 @@ def test_r01_replay_refuses_bare_non_orchestrator_and_pathless_orchestrator_exec
             append=2,
             path="plans/executed/20261229-set1-01-66kek-kak66-plan.ipd.md",
         ),
+        {
+            "v": 1,
+            "seq": 2,
+            "append": 2,
+            "at": "2026-12-29T12:00:00Z",
+            "actor": {"tool": "test"},
+            "op": "transition",
+            "from": "approved",
+            "to": " executed ",
+            "path": "plans/executed/20261229-set1-01-66kek-kak66-plan.ipd.md",
+        },
     ):
         with pytest.raises(ValueError, match="op: finalize"):
             meta.replay(

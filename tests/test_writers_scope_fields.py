@@ -1301,6 +1301,12 @@ def test_writer_refuses_bare_executed_transitions_and_accepts_finalize_or_rollup
             "to": "executed",
             "path": f"plans/executed/{child_id}.ipd.md",
         },
+        {
+            "op": "transition",
+            "from": "approved",
+            "to": " executed ",
+            "path": f"plans/executed/{child_id}.ipd.md",
+        },
     ):
         with pytest.raises(ValueError, match="op: finalize"):
             meta.append(child_id, [bare_ev], expect_seq=1, project_context=ctx)

@@ -129,6 +129,18 @@ def _transition_plan(
             "fields": ["approval"],
         },
     ]
+    if to_status == "executed":
+        events.append(
+            {
+                "op": "finalize",
+                "changed_paths": [],
+                "scope_result": "within",
+                "out_of_scope_paths": [],
+                "widened_paths": [],
+                "items": [],
+                "turns": [],
+            }
+        )
     ctx = artifact_meta.legacy_context(repo)
     with artifact_meta.ephemeral_if_uninitialized():
         artifact_meta.append(

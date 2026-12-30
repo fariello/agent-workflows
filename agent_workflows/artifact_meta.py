@@ -3499,7 +3499,9 @@ def replay(
             exec_transitions = [
                 e
                 for e in app_evs
-                if e.get("op") == "transition" and e.get("to") == "executed"
+                if e.get("op") == "transition"
+                and isinstance(e.get("to"), str)
+                and _plans.normalize_status(e["to"]) == "executed"
             ]
             if exec_transitions:
                 has_finalize = any(e.get("op") == "finalize" for e in app_evs)
