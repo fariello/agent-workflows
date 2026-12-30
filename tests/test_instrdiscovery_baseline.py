@@ -353,10 +353,15 @@ def test_capture_baseline_snapshot_read_only_sanitized_and_isolated(
     }
 
     # 1. With fake PATH containing codex (ok with home path) and opencode (error), others absent.
+    probe_env = {"PATH": str(fake_bin), "HOME": str(fake_home)}
+    if os.name == "nt":
+        for key in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP"):
+            if key in os.environ:
+                probe_env[key] = os.environ[key]
     snap_probed = wb.capture_baseline_snapshot(
         target_repo,
         probe_hosts=True,
-        env={"PATH": str(fake_bin), "HOME": str(fake_home)},
+        env=probe_env,
         home_dir=fake_home,
     )
     serialized = json.dumps(snap_probed)

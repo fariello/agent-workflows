@@ -804,7 +804,7 @@ class RetiredScaffoldReadmeHashesTests(unittest.TestCase):
 
             v1_text = "# Plans Template v1\n\nShipped initial plans README.\n"
             v1_hash = manifest.hash_content(v1_text)
-            template_path.write_text(v1_text, encoding="utf-8", newline="\n")
+            template_path.write_bytes(v1_text.encode("utf-8"))
 
             add_v1 = support.git(
                 tmp_repo,
@@ -817,7 +817,7 @@ class RetiredScaffoldReadmeHashesTests(unittest.TestCase):
             v1_sha = support.git(tmp_repo, "rev-parse", "HEAD").stdout.strip()
 
             v2_text = "# Plans Template v2\n\nUpdated shipped plans README.\n"
-            template_path.write_text(v2_text, encoding="utf-8", newline="\n")
+            template_path.write_bytes(v2_text.encode("utf-8"))
 
             uncommitted_current = _load_current_bytes_by_key(
                 tmp_repo, source_workflows, plans_spec
@@ -1314,7 +1314,7 @@ class RetiredScaffoldReadmeHashesTests(unittest.TestCase):
 
             v1_text = "# Research README v1\n\nInitial research README.\n"
             v1_hash = manifest.hash_content(v1_text)
-            template_path.write_text(v1_text, encoding="utf-8", newline="\n")
+            template_path.write_bytes(v1_text.encode("utf-8"))
 
             add_v1 = support.git(
                 tmp_repo,
@@ -1327,7 +1327,7 @@ class RetiredScaffoldReadmeHashesTests(unittest.TestCase):
             v1_sha = support.git(tmp_repo, "rev-parse", "HEAD").stdout.strip()
 
             v2_text = "# Research README v2\n\nUpdated research README.\n"
-            template_path.write_text(v2_text, encoding="utf-8", newline="\n")
+            template_path.write_bytes(v2_text.encode("utf-8"))
 
             current_bytes = _load_current_bytes_by_key(
                 tmp_repo, source_workflows, research_spec

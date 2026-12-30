@@ -203,7 +203,7 @@ def test_conftest_restore_home_sandbox_scrubs_notify_state_and_env(
             "-p",
             "no:cacheprovider",
             "-v",
-            str(probe_module),
+            str(probe_module.resolve()),
         ],
         cwd=_REPO_ROOT,
         env=env,

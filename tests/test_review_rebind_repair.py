@@ -79,21 +79,17 @@ def _write_doc_and_log(
 ) -> Tuple[Path, Path]:
     doc_p = repo / ".aw" / "records" / rel_path
     doc_p.parent.mkdir(parents=True, exist_ok=True)
-    doc_p.write_text(
-        f"---\nid: {id6}\nstatus: {status}\n---\n"
-        f"<!-- aw-managed: metadata lives in .aw/records/meta/{id6}.jsonl; "
-        f"use `aw show {id6}`; agents read .aw/AGENT_QUICKSTART.md -->\n"
-        f"# Sample {art_type} {id6}\n",
-        encoding="utf-8",
-        newline="\n",
+    doc_p.write_bytes(
+        (
+            f"---\nid: {id6}\nstatus: {status}\n---\n"
+            f"<!-- aw-managed: metadata lives in .aw/records/meta/{id6}.jsonl; "
+            f"use `aw show {id6}`; agents read .aw/AGENT_QUICKSTART.md -->\n"
+            f"# Sample {art_type} {id6}\n"
+        ).encode("utf-8")
     )
     log_p = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
     log_p.parent.mkdir(parents=True, exist_ok=True)
-    log_p.write_text(
-        "".join(meta.encode_event(ev) for ev in events),
-        encoding="utf-8",
-        newline="\n",
-    )
+    log_p.write_bytes("".join(meta.encode_event(ev) for ev in events).encode("utf-8"))
     return doc_p, log_p
 
 
@@ -122,7 +118,7 @@ def _write_review_file(
             f"\n## Round {rnd}\n\n### Findings\n\n| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |\n"
             f"| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
         )
-    rf_p.write_text("\n".join(body_parts) + "\n", encoding="utf-8", newline="\n")
+    rf_p.write_bytes(("\n".join(body_parts) + "\n").encode("utf-8"))
     return rf_p
 
 
