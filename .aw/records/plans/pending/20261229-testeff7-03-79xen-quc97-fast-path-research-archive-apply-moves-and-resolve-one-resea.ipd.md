@@ -1,6 +1,6 @@
 ---
 id: 79xen-quc97
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/79xen-quc97.jsonl; use `aw show 79xen-quc97`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fast-path research_archive apply_moves and _resolve_one_research and deduplicate research_cmd run_set_outcome
@@ -24,19 +24,30 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 1: Add O(1) single-log fast paths in `agent_workflows/research_archive.py`
 
 - [ ] E-01 Capture pre-edit baseline timings for `tests/test_synth_finalize.py`, then replace the unconditional `_cached_research_states` scan in `agent_workflows/research_archive.py::apply_moves` and add an O(1) single-log fast path to `agent_workflows/research_archive.py::_resolve_one_research`:
-  1. Before editing any file, run `python3 -m pytest -m "" --durations=0 tests/test_synth_finalize.py` on the unmodified base commit and record the pass summary, wall-clock duration, and `>= 0.5s` call-duration sum for `V-03`.
-  2. In `agent_workflows/research_archive.py::apply_moves`, remove the unconditional full-tree `RI._cached_research_states(research_root, repo_root=repo_root, include_fields=True)` call. For each `Move` `m` in `moves`, determine `meta_id6 = artifact_meta.file_id6(m.old_path, m.id6 or None)` and attempt an O(1) single-log read when `_core.is_valid_artifact_id(meta_id6)` and `log_path = meta_records / "meta" / f"{meta_id6}.jsonl"` exists as a regular file: inside `try ... except (OSError, ValueError):`, read `lines` and replay `st, _, _, _ = artifact_meta.replay(meta_id6, "research", lines, records_root=meta_records)` to obtain `raw_status` (preserving `st.legacy_raw_status if (st.created_at is None and st.legacy_raw_status is not None) else st.status` when `st.type == "research"`). Whenever the log file is absent, invalid, or non-research, fall back to the existing `artifact_meta.read_text(m.old_path.read_text(encoding="utf-8"), record_type="research")` status read identically.
-  3. In `agent_workflows/research_archive.py::_resolve_one_research`, before calling `_resolve_research_for_mutation`, attempt an O(1) single-log lookup mirroring `agent_workflows/research_archive.py::plan_transition` when `_core.is_valid_artifact_id(selector)` is true: resolve `(_meta_ctx, records_root, scan_repo)` via `agent_workflows/research_index.py::_meta_context_for_research_root(research_root, repo_root=repo_root)` and check `log_path = records_root / "meta" / f"{selector}.jsonl"` exists as a regular file. Inside `try ... except (OSError, ValueError):`, replay `st, _, _, _ = artifact_meta.replay(selector, "research", lines, records_root=records_root)`, verify `st.type == "research"` and `isinstance(st.path, str) and bool(st.path)`, resolve `cand = artifact_meta.source_path(st.path, records_root, scan_repo)`, confirm `cand.is_file()`, verify containment (`cand_res = cand.resolve()`, `rroot_res = research_root.resolve()`, `cand_res != rroot_res`, `rel = cand_res.relative_to(rroot_res)`), construct `cand_path = research_root / rel` preserving caller prefix, confirm `R.companion_owner_stem(cand_path, research_root) is None`, and confirm `R.parse_name(cand_path.name)` succeeds with `parsed.id6 == selector` (or `allow_name_invalid=True`). Return `(cand_path, None)` on match; fall back to `_resolve_research_for_mutation` on any miss, ambiguity risk, or error so unlogged legacy files, non-id6 selectors, and error messages behave identically.
+  1. Before editing any file, run `python3 -m pytest -m "" --durations=0 tests/test_synth_finalize.py` on the unmodified base commit. Record the pass summary, wall-clock duration, and `>= 0.5s` call-duration sum for `V-03`.
+  2. In `agent_workflows/research_archive.py::apply_moves`, remove the unconditional full-tree `RI._cached_research_states(research_root, repo_root=repo_root, include_fields=True)` call and compute `scan_repo = artifact_meta._scan_repo_root(meta_ctx, meta_records)`. For each `Move` `m` in `moves`:
+     - Compute `meta_id6 = artifact_meta.file_id6(m.old_path, m.id6 or None)` once and reuse it for both status lookup and `artifact_meta.append`.
+     - If `_core.is_valid_artifact_id(meta_id6)` and `log_path = meta_records / "meta" / f"{meta_id6}.jsonl"` is a regular file, attempt an O(1) single-log read inside `try ... except (OSError, ValueError):`: read `lines`, replay `st, _, _, _ = artifact_meta.replay(meta_id6, "research", lines, records_root=meta_records)`, and accept `st` only when `st.type == "research"`, `isinstance(st.path, str) and bool(st.path)`, and `artifact_meta.source_path(st.path, meta_records, scan_repo).resolve() == m.old_path.resolve()`.
+     - When accepted, read `raw_status = st.legacy_raw_status if (st.created_at is None and st.legacy_raw_status is not None) else st.status`.
+     - Whenever the log file is absent, invalid, non-research, or points to a different path, fall back to `rt = artifact_meta.read_text(m.old_path.read_text(encoding="utf-8"), record_type="research")` and `raw_status = rt.legacy_raw_status if rt.legacy_raw_status is not None else rt.status` identically.
+  3. In `agent_workflows/research_archive.py::_resolve_one_research`, before calling `_resolve_research_for_mutation`, attempt an O(1) single-log lookup mirroring `agent_workflows/research_archive.py::plan_transition` when `research_root.is_dir()` and `_core.is_valid_artifact_id(selector)` are true:
+     - Resolve `(_meta_ctx, records_root, scan_repo)` via `agent_workflows/research_index.py::_meta_context_for_research_root(research_root, repo_root=repo_root)` and check `log_path = records_root / "meta" / f"{selector}.jsonl"` is a regular file.
+     - Inside `try ... except (OSError, ValueError):`, replay `st, _, _, _ = artifact_meta.replay(selector, "research", lines, records_root=records_root)`, verify `st.type == "research"` and `isinstance(st.path, str) and bool(st.path)`, resolve `cand = artifact_meta.source_path(st.path, records_root, scan_repo)`, and confirm `cand.is_file()`.
+     - Verify containment (`cand_res = cand.resolve()`, `rroot_res = research_root.resolve()`, `cand_res != rroot_res`, `rel = cand_res.relative_to(rroot_res)`) and construct `cand_path = research_root / rel` preserving caller prefix.
+     - Confirm `cand_path.name != "README.md"`, `R.companion_owner_stem(cand_path, research_root) is None`, and `R.parse_name(cand_path.name)` succeeds with `parsed.id6 == selector`. Return `(cand_path, None)` on match.
+     - Fall back to `_resolve_research_for_mutation` on any miss, `parsed is None` (including when `allow_name_invalid=True`, so `_log_backed_research_state` remains the sole validator for name-invalid files), non-id6 selector, or error so unlogged legacy files, malformed names, and error messages behave identically.
   - Depends on: none
-  - Expected outcome: `apply_moves` and `_resolve_one_research` avoid full-tree SQLite/selector scans for log-backed research documents while preserving exact fallback behavior for unlogged legacy files, malformed names, and relative/symlinked `research_root` paths.
+  - Expected outcome: `apply_moves` and `_resolve_one_research` avoid full-tree SQLite and selector scans for valid log-backed research documents while preserving exact fallback behavior for unlogged legacy files, mismatched paths, `README.md`, malformed names (`allow_name_invalid=True`), and relative or symlinked `research_root` paths.
   - Execution state: pending
 
 ### Task group 2: Eliminate duplicate `dry_run=True` + `dry_run=False` work in `agent_workflows/research_cmd.py`
 
 - [ ] E-02 Deduplicate metadata writes in `agent_workflows/research_cmd.py::run_set_outcome` and `agent_workflows/research_cmd.py::run_set_priority`:
-  1. In `agent_workflows/research_cmd.py`, extract shared validation and target-resolution helpers (`_resolve_set_outcome_target` and `_resolve_set_priority_target`) that validate arguments and call `agent_workflows/research_archive.py::_resolve_one_research` without writing or running `dry_run=True`.
+  1. In `agent_workflows/research_cmd.py`, extract two shared validation and target-resolution helpers without calling `_apply_research_meta_events`:
+     - `_resolve_set_outcome_target` validates `outcome in R.OUTCOMES` (when provided), checks every `consumed_by` token with `_refuse_unsafe_descriptive`, resolves `target` via `agent_workflows/research_archive.py::_resolve_one_research(..., verb="set-outcome")`, builds `fields = _outcome_update_fields(outcome, consumed_by, clear_consumed)`, rejects empty `fields` (`"nothing to set (provide --to and/or --consumed-by)"`), and returns `(target, fields, err)`.
+     - `_resolve_set_priority_target` validates `to` against `backlog.PRIORITIES` (unless `to in (None, "-")`), resolves `target` via `agent_workflows/research_archive.py::_resolve_one_research(..., verb="set-priority")`, builds `events = _priority_events(to)`, and returns `(target, events, err)`.
   2. Keep `plan_set_outcome` and `plan_set_priority` calling those helpers followed by `_apply_research_meta_events(..., dry_run=True)` so their public signatures and return values remain unchanged for all callers and tests.
-  3. Update `run_set_outcome` and `run_set_priority` so preview mode (`not apply`) runs `plan_set_outcome` / `plan_set_priority` once (preserving exact `--- would update ... ---` output and error messages) while apply mode (`apply=True`) calls the shared validation/target-resolution helper once and then calls `_apply_research_meta_events(..., dry_run=False)` once (eliminating the redundant `dry_run=True` `artifact_meta.append` pass while keeping exact exit codes, `error:` diagnostics, and `updated <rel>` output).
+  3. Update `run_set_outcome` and `run_set_priority` so preview mode (`not apply`) runs `plan_set_outcome` / `plan_set_priority` once (preserving exact `--- would update ... ---` output, dry-run metadata validation, and error messages) while apply mode (`apply=True`) calls the shared validation/target-resolution helper once and then calls `_apply_research_meta_events(..., dry_run=False)` once (eliminating the redundant `dry_run=True` `artifact_meta.append` pass while keeping exact exit codes, `error:` diagnostics, and `updated <rel>` output).
   - Depends on: E-01
   - Expected outcome: Apply-mode `run_set_outcome` and `run_set_priority` execute `_apply_research_meta_events` once instead of twice per call while preserving identical validation, preview output, and error reporting.
   - Execution state: pending
@@ -46,7 +57,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - [ ] E-03 Add focused behavioral regression tests in `tests/test_synth_finalize.py` without deleting any existing test function, fault-injection bucket, backend, or assertion:
   1. Add behavioral regression tests in `tests/test_synth_finalize.py` (zero `inspect`, `ast`, regex, or line-count code-pinning checks) verifying:
      - (a) `agent_workflows/research_archive.py::apply_moves` transitions status, outcome, and consumed-by accurately for both log-backed research documents (O(1) replay path) and unlogged legacy research documents (front-matter fallback path), leaving the file at its expected destination with matching metadata state; and
-     - (b) `agent_workflows/research_archive.py::_resolve_one_research` resolves both a log-backed research `id6` (including under a relative `research_root`) and an unlogged legacy research `id6` identically, and `agent_workflows/research_cmd.py::run_set_outcome` returns identical validation errors on invalid inputs and persists updated `outcome` and `consumed_by` accurately under `--apply` while leaving disk untouched in preview mode.
+     - (b) `agent_workflows/research_archive.py::_resolve_one_research` resolves both a log-backed research `id6` (including under a relative `research_root`) and an unlogged legacy research `id6` identically, and both `agent_workflows/research_cmd.py::run_set_outcome` and `agent_workflows/research_cmd.py::run_set_priority` return identical validation errors on invalid inputs, leave disk untouched in preview mode, and persist updated fields (`outcome`, `consumed_by`, and `priority`) accurately under `--apply`.
   2. Keep every existing test function, all 4 fault-injection buckets, all 3 backends (`repository`, `companion`, `home`), and all 5 not-multi-model cases in `tests/test_synth_finalize.py` 100% intact (zero deleted tests or assertions).
   - Depends on: E-01, E-02
   - Expected outcome: All tests in `tests/test_synth_finalize.py` pass with 0 failures, zero deleted tests or assertions, and measurable wall-clock and `>= 0.5s` call-duration reduction compared to the `E-01` baseline.
@@ -55,7 +66,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 4: Verify timings and types, commit, and run post-commit mutation probes
 
 - [ ] E-04 Verify all checks before committing, commit the green edits, and run post-commit mutation probes:
-  1. Run `python3 -m mypy agent_workflows`, targeted regression suites (`tests/test_research_archive.py`, `tests/test_research_cmd.py`, `tests/test_research_companion.py`, `tests/test_cutover_log_research_writers.py`, `tests/test_readers_record_modules.py`, `tests/test_record_placement.py`), same-host post-edit `python3 -m pytest -m "" --durations=0 tests/test_synth_finalize.py`, and bare `python3 -m pytest` (core merge gate).
+  1. Run `python3 -m mypy agent_workflows`, targeted regression suites (`tests/test_research_archive.py`, `tests/test_research_cmd_create.py`, `tests/test_research_priority.py`, `tests/test_research_descriptive_safety.py`, `tests/test_research_companion.py`, `tests/test_cutover_log_research_writers.py`, `tests/test_readers_record_modules.py`, `tests/test_record_placement.py`), same-host post-edit `python3 -m pytest -m "" --durations=0 tests/test_synth_finalize.py`, and bare `python3 -m pytest` (core merge gate).
   2. Commit the green edits across the three declared paths via `aw commit 79xen-quc97 -- agent_workflows/research_archive.py agent_workflows/research_cmd.py tests/test_synth_finalize.py` (required because `tools/mutation_probe.py::probe` checks out committed `HEAD` into an isolated worktree).
   3. Run the two post-commit `tools/mutation_probe.py` JavaScript Object Notation (JSON) checks specified in `V-04` against that committed `HEAD` and verify `"head"` matches `git rev-parse HEAD`.
   - Depends on: E-01, E-02, E-03
@@ -69,6 +80,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - 41 calls to `agent_workflows/research_archive.py::apply_moves` taking 0.925s, driven by 46 calls to `agent_workflows/research_index.py::_cached_research_states` (0.376s);
   - 30 calls to `agent_workflows/research_cmd.py::run_set_outcome` taking 0.872s, driven by 30 calls to `agent_workflows/research_archive.py::_resolve_one_research` -> `agent_workflows/selectors.py::resolve_for_mutation` (0.417s) and 60 calls (2 per invocation) to `agent_workflows/research_cmd.py::_apply_research_meta_events` (0.385s).
 - Executed Wave 6 plan `67cif-cos34` already proved the exact O(1) single-log `artifact_meta.replay` + `research_root / rel` prefix-preservation pattern inside `agent_workflows/research_archive.py::plan_transition`.
+- `agent_workflows/research_archive.py::_log_backed_research_state` enforces additional metadata checks (`set`, `research_kind`, integer `order in 0..999`) for name-invalid files under `allow_name_invalid=True`, so `_resolve_one_research` must fall back to `_resolve_research_for_mutation` whenever `R.parse_name(cand_path.name)` fails.
 - `tools/mutation_probe.py::probe` creates its detached worktree from committed `HEAD`, so edits must be committed before running mutation probes.
 - Behavioral tests only (`GEMINI.md` Rule 6 and `AGENTS.md`): no `inspect`, `ast`, regex, or line-count code-pinning checks.
 
@@ -86,21 +98,21 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 flowchart TD
     SO["research_cmd.run_set_outcome / run_set_priority"] --> RES["research_archive._resolve_one_research"]
     RES --> LOG{"Valid id6 and meta/<id6>.jsonl exists?"}
-    LOG -- "Yes" --> O1["O(1) artifact_meta.replay + containment check"]
+    LOG -- "Yes" --> O1["O(1) artifact_meta.replay + valid-name & containment check"]
     LOG -- "No" --> SEL["Fallback: _resolve_research_for_mutation"]
     O1 --> MODE{"apply=True?"}
     SEL --> MODE
     MODE -- "No (preview)" --> DRY["Single _apply_research_meta_events(dry_run=True)"]
     MODE -- "Yes (apply)" --> APP["Single _apply_research_meta_events(dry_run=False)"]
     AM["research_archive.apply_moves"] --> MLOG{"Per-move meta/<id6>.jsonl exists?"}
-    MLOG -- "Yes" --> MO1["O(1) artifact_meta.replay status read"]
+    MLOG -- "Yes" --> MO1["O(1) artifact_meta.replay + stored-path match"]
     MLOG -- "No" --> MFB["Fallback: artifact_meta.read_text"]
 ```
 
-1. **`agent_workflows/research_archive.py` (Remediation Risk: Low):** Replace the unconditional `_cached_research_states` query in `apply_moves` with per-move O(1) single-log `artifact_meta.replay` (with `read_text` fallback), and add an O(1) single-log fast path to `_resolve_one_research` (mirroring `plan_transition`, with `_resolve_research_for_mutation` fallback).
+1. **`agent_workflows/research_archive.py` (Remediation Risk: Low):** Replace the unconditional `_cached_research_states` query in `apply_moves` with per-move O(1) single-log `artifact_meta.replay` plus stored-path verification (with `read_text` fallback), and add an O(1) single-log fast path to `_resolve_one_research` (mirroring `plan_transition` for valid-named files, with `_resolve_research_for_mutation` fallback for unlogged, non-id6, or name-invalid cases).
 2. **`agent_workflows/research_cmd.py` (Remediation Risk: Low):** Extract shared target-resolution helpers so `run_set_outcome` and `run_set_priority` execute `_apply_research_meta_events` once per call (either `dry_run=True` for preview or `dry_run=False` for apply) while keeping `plan_set_outcome` and `plan_set_priority` unchanged.
-3. **`tests/test_synth_finalize.py` (Remediation Risk: Low):** Add behavioral regression tests covering `apply_moves` log-backed vs unlogged parity, `_resolve_one_research` O(1) vs fallback parity (including relative `research_root`), and `run_set_outcome` preview vs apply parity.
-4. **Verify, commit, and run mutation probes (Remediation Risk: Low):** Verify `mypy`, regression suites, bare `python3 -m pytest`, and same-host before/after `--durations=0` timings; commit the three declared paths via `aw commit`; and run two post-commit `tools/mutation_probe.py` checks against committed `HEAD`.
+3. **`tests/test_synth_finalize.py` (Remediation Risk: Low):** Add behavioral regression tests covering `apply_moves` log-backed vs unlogged parity, `_resolve_one_research` O(1) vs fallback parity (including relative `research_root`), and `run_set_outcome` / `run_set_priority` preview vs apply parity.
+4. **Verify, commit, and run mutation probes (Remediation Risk: Low):** Verify `mypy`, regression suites (`tests/test_research_archive.py`, `tests/test_research_cmd_create.py`, `tests/test_research_priority.py`, `tests/test_research_descriptive_safety.py`, `tests/test_research_companion.py`, `tests/test_cutover_log_research_writers.py`, `tests/test_readers_record_modules.py`, `tests/test_record_placement.py`), bare `python3 -m pytest`, and same-host before/after `--durations=0` timings; commit the three declared paths via `aw commit`; and run two post-commit `tools/mutation_probe.py` checks against committed `HEAD`.
 
 ## Deferred / out of scope (with reason)
 
@@ -115,7 +127,7 @@ flowchart TD
 ## Required tests / validation
 
 - Same-host pre-edit (`E-01`) and post-edit (`E-04`) `python3 -m pytest -m "" --durations=0 tests/test_synth_finalize.py` pass outputs, wall-clock timings, and `>= 0.5s` call-duration sums, plus `git diff tests/test_synth_finalize.py` confirming zero deleted tests, buckets, backends, or assertions and zero code-pinning checks.
-- Regression suites: `tests/test_research_archive.py`, `tests/test_research_cmd.py`, `tests/test_research_companion.py`, `tests/test_cutover_log_research_writers.py`, `tests/test_readers_record_modules.py`, and `tests/test_record_placement.py`.
+- Regression suites: `tests/test_research_archive.py`, `tests/test_research_cmd_create.py`, `tests/test_research_priority.py`, `tests/test_research_descriptive_safety.py`, `tests/test_research_companion.py`, `tests/test_cutover_log_research_writers.py`, `tests/test_readers_record_modules.py`, and `tests/test_record_placement.py`.
 - `python3 -m mypy agent_workflows` (0 issues).
 - Bare `python3 -m pytest` (core merge gate, pasting the `N passed` summary line).
 - Two post-commit `tools/mutation_probe.py` JSON runs confirming `"head"` matches `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
@@ -137,7 +149,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
   - Result: pending
 - [ ] V-02 validates E-02
-  - Required evidence: Paste actual outputs from `python3 -m pytest -m "" tests/test_research_cmd.py` and the new `run_set_outcome` preview vs apply behavioral test in `tests/test_synth_finalize.py` confirming 0 failures, identical validation errors, untouched disk on preview, and persisted `outcome` and `consumed_by` under `--apply`.
+  - Required evidence: Paste actual outputs from `python3 -m pytest -m "" tests/test_research_cmd_create.py tests/test_research_priority.py tests/test_research_descriptive_safety.py` and the new `run_set_outcome` and `run_set_priority` preview vs apply behavioral tests in `tests/test_synth_finalize.py` confirming 0 failures, identical validation errors, untouched disk on preview, and persisted `outcome`, `consumed_by`, and `priority` under `--apply`.
   - Observed evidence:
   - Result: pending
 
