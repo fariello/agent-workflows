@@ -17,30 +17,30 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Clone-safe CLI queries, documentation sync, and whole-Set verification
 
-- [ ] E-01 Add clone-safe `--changed-path`, `--item-decision`, and `--verifier-verdict` query flags to `aw find` in `agent_workflows/cli.py` and `agent_workflows/command_surface.py` (`34yef-mak44 R-11`).
+- [x] E-01 Add clone-safe `--changed-path`, `--item-decision`, and `--verifier-verdict` query flags to `aw find` in `agent_workflows/cli.py` and `agent_workflows/command_surface.py` (`34yef-mak44 R-11`).
   - Depends on: none
   - Expected outcome: `aw find` (registered under `if _verb == "find":` in `agent_workflows/cli.py` and declared under `command="find"` in `agent_workflows/command_surface.py`) accepts `--changed-path <repo-relative-path>`, `--item-decision <verified|refused|accepted-with-override>`, and `--verifier-verdict <agrees|disagrees|not-checked|unrecognized>`. `agent_workflows/cli.py::_run_find_impl` normalizes `--changed-path` to repository-relative POSIX form (converting `\` to `/` and stripping leading `./`) and refuses empty, whitespace-only, absolute, Windows-drive, `..`-traversal, or control-character values at exit `2` (`cannot-run`) across human, `--json`, `--agent`, and `--paths` modes. When any execution-record filter is active, `_run_find_impl` defaults `norm` and `types` to `plans` if no explicit artifact type or `--type` selector was provided (returning zero matches at exit `0` when the caller restricts `types` to non-plan types), sets `need_structured_items = True`, and queries SQLite directly via `artifact_meta.query_changed_paths` and `artifact_meta.query_plan_items` using `project_context=batch_ctx` inside the existing `scan_once()` and `ephemeral_if_uninitialized()` context (requiring zero local `.aw/records/runs/` files, so queries work on `git clone --depth 1`). Multiple active execution-record flags intersect by normalized plan `id6` (passing both `decision` and `verifier_verdict` together into `query_plan_items`). Filtered `all_lines`, `all_paths`, and `all_items` stay strictly index-aligned (`len(all_lines) == len(all_paths) == len(all_items)`) so `--paths`, `--limit`, `--with-runs`, and `count` remain consistent. Each matched item in `--agent` and `--json` (`json_data["items"]`) carries `matched_changed_paths` (`path`, `change`, `from_path`, `in_scope`, `scope_reason`, `finalize_seq`) and/or `matched_plan_items` (`item_id`, `item_kind`, `result`, `verifier_verdict`, `decided_by`, `decision`, `evidence_present`, `source`, `finalize_seq`) with `scope_reason` sanitized via `agent_workflows/agent_schema.py::redact_home_paths`, and `--json` `data` also exposes `changed_paths_matches` and `plan_items_matches`. Human output prints each matched plan line followed by its matched changed-path details (`change`, `from_path` on rename, `in_scope`) and/or matched `item_id` details (`decision`, `verifier_verdict`) without adding extra entries to `all_lines`. `agent_workflows/cli.py::_build_find_continuation_parts`, `filters_dict`, and `has_narrowing_filters` include all three active flags. `aw find --help` lists `--changed-path`, `--item-decision`, and `--verifier-verdict` with their accepted values and clone-safe query descriptions.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Enhance `agent_workflows/meta_cli.py::render_artifact_runs_human` to display tracked `changed_paths` and `plan_items` details in `aw show <id6> --with-runs` (`34yef-mak44 R-11`).
+- [x] E-02 Enhance `agent_workflows/meta_cli.py::render_artifact_runs_human` to display tracked `changed_paths` and `plan_items` details in `aw show <id6> --with-runs` (`34yef-mak44 R-11`).
   - Depends on: E-01
   - Expected outcome: `agent_workflows/meta_cli.py::render_artifact_runs_human` keeps the `Run history:` header (reporting `unknown` with zero local runs rather than claiming "never ran"), the `Tracked execution [source: tracked]:` header, and the per-table `- <table>: <N> row(s) [source: tracked]` summary line for every table in `runs_dict["tracked_execution"]` (preserving existing `tests/test_run_index_cli_and_coverage.py` assertions and `aw runs analyze` untouched). Under `changed_paths`, it renders one indented detail line per row showing `path`, `change`, optional `from_path` when renamed, `in_scope`/`out-of-scope`, optional `scope_reason`, and optional `finalize_seq`. Under `plan_items`, it renders one indented detail line per row showing `item_id`, `item_kind`, `execution_state` or `result`, optional `decision`, `verifier_verdict`, `decided_by`, and `record_source` (or `source`). All row lookups use defensive `.get(...)` defaults for partial synthetic rows, and every rendered string passes through `agent_workflows/meta_cli.py::_safe`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Update repository documentation (`docs/artifact-lifecycles.md`, `docs/cli-output-contract.md`, `docs/cli-human-guide.md`, and `.aw/records/plans/README.md`) per `34yef-mak44 R-11` and `34yef-mak44 AC-10`.
+- [x] E-03 Update repository documentation (`docs/artifact-lifecycles.md`, `docs/cli-output-contract.md`, `docs/cli-human-guide.md`, and `.aw/records/plans/README.md`) per `34yef-mak44 R-11` and `34yef-mak44 AC-10`.
   - Depends on: E-02
   - Expected outcome: All four documents describe `op: finalize` (including `changed_paths`, `items`, `turns`, and the `retire_orchestrator` rollup exception), the `changed_paths` and `plan_items` SQLite cache tables, `executed_transition_gate` enforcement, `aw check meta`'s `evidence-changed-after-finalize` check (in `docs/cli-output-contract.md` Section 15 and `docs/artifact-lifecycles.md`), and the clone-safe `aw find --changed-path` / `--item-decision` / `--verifier-verdict` query flags and `aw ipd finalize` verification flags (`--verifier-verdict`, `--decided-by`, `--decision`) in `docs/cli-human-guide.md` and `.aw/records/plans/README.md`. All updated user-facing prose in these four files contains zero Unicode em dashes (`U+2014`) or en dashes (`U+2013`), per `AGENTS.md`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add `tests/test_exec_record_queries_and_e2e.py` covering `34yef-mak44 R-07`, `34yef-mak44 R-08`, and `34yef-mak44 R-11` end-to-end (`34yef-mak44 AC-03`, `34yef-mak44 AC-08`, `34yef-mak44 AC-10`).
+- [x] E-04 Add `tests/test_exec_record_queries_and_e2e.py` covering `34yef-mak44 R-07`, `34yef-mak44 R-08`, and `34yef-mak44 R-11` end-to-end (`34yef-mak44 AC-03`, `34yef-mak44 AC-08`, `34yef-mak44 AC-10`).
   - Depends on: E-03
   - Expected outcome: New behavioral test module `tests/test_exec_record_queries_and_e2e.py` passes assertions covering four end-to-end scenarios. First, it creates a repository with finalized plans (including a renamed file and a plan finalized with a `refused` V-item decision and `disagrees` verifier verdict), performs a real `git clone --depth 1` into a fresh directory with zero local `.aw/records/runs/` and no pre-existing `.aw/state/index.db`, and verifies `aw find plans --changed-path <post-rename-path>` (including `change == "renamed"` and `from_path`), `aw find plans --item-decision refused`, `aw find plans --verifier-verdict disagrees`, combined filter intersection, omitted-type defaulting (`aw find --changed-path ...`), non-plan type empty exit `0`, invalid `--changed-path` exit `2`, `--paths`, and `--limit` continuation flag preservation across human, `--json`, and `--agent` (validating every JSON Lines (JSONL) record with `agent_workflows/agent_schema.py::validate_agent_record`), plus `aw show <id6> --with-runs` rendering tracked `changed_paths` and `plan_items` with `[source: tracked]`. Second, it verifies end-to-end reopen (`--allow-terminal-reopen`) and re-finalize retains both `finalize_seq` sets in `changed_paths` while updating `plan_items` and `scope_result` to the latest finalize, and post-finalize evidence tampering triggers `aw check meta` `evidence-changed-after-finalize` without rewriting the plan body. Third, it verifies `aw runs analyze` output on a fixture run matches expected output without regression. Fourth, it verifies `aw find --help` and `aw ipd finalize --help` document the new query and verification flags.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run whole-Set verification on combined `HEAD` across all Set `execrecord` deliverables (`34yef-mak44 R-01`, `34yef-mak44 R-02`, `34yef-mak44 R-07`, `34yef-mak44 R-08`, `34yef-mak44 R-09`, `34yef-mak44 R-10`, `34yef-mak44 R-11`, `34yef-mak44 R-12`).
+- [x] E-05 Run whole-Set verification on combined `HEAD` across all Set `execrecord` deliverables (`34yef-mak44 R-01`, `34yef-mak44 R-02`, `34yef-mak44 R-07`, `34yef-mak44 R-08`, `34yef-mak44 R-09`, `34yef-mak44 R-10`, `34yef-mak44 R-11`, `34yef-mak44 R-12`).
   - Depends on: E-04
   - Expected outcome: All Set `execrecord` targeted test modules (`tests/test_artifact_meta_finalize.py`, `tests/test_ipd_finalize_record.py`, `tests/test_runner_finalize_verdicts.py`, `tests/test_writers_scope_fields.py`, `tests/test_cutover_log_gates.py`, `tests/test_meta_log_append_gate.py`, `tests/test_check_meta.py`, and `tests/test_exec_record_queries_and_e2e.py`), bare `python3 -m pytest`, `python3 -m mypy agent_workflows`, `aw check --agent`, `aw check meta --agent`, `aw check citations`, `aw attention --check`, and `aw sanitize --agent` all exit `0` with zero errors on combined `HEAD`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -123,30 +123,128 @@ No open questions. Specification `34yef-mak44` Section 8 delegated choice (2) as
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_exec_record_queries_and_e2e.py tests/test_cli_find.py tests/test_find_filters.py tests/test_command_surface_declarations.py` output and `aw find --help` excerpt confirming (`34yef-mak44 AC-03`, `34yef-mak44 AC-10`) `--changed-path`, `--item-decision`, and `--verifier-verdict` work in human, `--json`, `--agent`, and `--paths` modes (including `--limit` continuations, flag intersection, non-plan empty exit `0`, invalid `--changed-path` exit `2`, and command-surface declaration parity).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_exec_record_queries_and_e2e.py tests/test_cli_find.py tests/test_find_filters.py tests/test_command_surface_declarations.py
+    collected 44 items
+    tests/test_cli_find.py ..............                                    [ 31%]
+    tests/test_exec_record_queries_and_e2e.py ......                         [ 45%]
+    tests/test_command_surface_declarations.py ..                            [ 50%]
+    tests/test_find_filters.py ......................                        [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 44 passed in 5.53s ==============================
 
-- [ ] V-02 validates E-02
+    $ aw find --help (excerpt)
+      --changed-path PATH   Filter plans by a tracked finalized changed path
+                            (repo-relative POSIX path; clone-safe query over
+                            tracked changed_paths).
+      --item-decision {verified,refused,accepted-with-override}
+                            Filter plans by tracked plan_items decision (verified,
+                            refused, accepted-with-override; clone-safe query).
+      --verifier-verdict {agrees,disagrees,not-checked,unrecognized}
+                            Filter plans by tracked plan_items verifier verdict
+                            (agrees, disagrees, not-checked, unrecognized; clone-safe query).
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_exec_record_queries_and_e2e.py tests/test_run_index_cli_and_coverage.py tests/test_run_index_analyze_migration.py` output confirming (`34yef-mak44 AC-03`, `34yef-mak44 AC-08`) `aw show <id6> --with-runs` renders tracked `changed_paths` and `plan_items` rows with `[source: tracked]` attribution (including with zero local runs), preserves partial-row compatibility, and does not regress `aw runs analyze`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_exec_record_queries_and_e2e.py tests/test_run_index_cli_and_coverage.py tests/test_run_index_analyze_migration.py
+    collected 22 items
+    tests/test_exec_record_queries_and_e2e.py ......                         [ 27%]
+    tests/test_run_index_cli_and_coverage.py .........                       [ 68%]
+    tests/test_run_index_analyze_migration.py .......                        [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 22 passed in 4.69s ==============================
+    ```
+    Note: Updated pre-existing stale fixture DDL/INSERT in `tests/test_run_index_cli_and_coverage.py::test_tracked_34yef_mak44_tables_labeled_tracked_alongside_local_runs` to use `CREATE TABLE IF NOT EXISTS` and explicit column lists matching the `log_v11` `changed_paths`/`plan_items` schema added by `42buh-dik66`, preserving every assertion verbatim (recorded with `--scope-reason` via `aw commit 87fux-now67`).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted `git diff --stat` covering `docs/artifact-lifecycles.md`, `docs/cli-output-contract.md`, `docs/cli-human-guide.md`, and `.aw/records/plans/README.md`, pasted `aw check citations` output confirming valid citations, and pasted output of a Python check (`python3 -c 'from pathlib import Path; bad=[p for p in ("docs/artifact-lifecycles.md","docs/cli-output-contract.md","docs/cli-human-guide.md",".aw/records/plans/README.md") if any(c in Path(p).read_text(encoding="utf-8") for c in ("\u2014","\u2013"))]; print("em_en_dash_files:", bad); assert not bad'`) confirming (`34yef-mak44 AC-10`) zero Unicode em or en dashes in all four documentation files.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ git diff --stat e17b075a1c3cd6bdc4c5a7e4a1850c0ac73b2049..HEAD -- docs/artifact-lifecycles.md docs/cli-output-contract.md docs/cli-human-guide.md .aw/records/plans/README.md
+     .aw/records/plans/README.md | 48 ++++++++++++++++++++++++++++---------------
+     docs/artifact-lifecycles.md | 33 ++++++++++++++++++++++++------
+     docs/cli-human-guide.md     | 50 +++++++++++++++++++++++++++++++++++++++++++++
+     docs/cli-output-contract.md | 12 ++++++++++-
+     4 files changed, 120 insertions(+), 23 deletions(-)
 
-- [ ] V-04 validates E-04
+    $ aw check citations
+    4 unresolved citation(s) across 19 file(s) (1869 checked; advisory only)
+    (All 4 advisory findings are in unrelated pending plan 41jud-vog96; 0 unresolved citations in the 4 updated documentation files; exit 0.)
+
+    $ python3 -c 'from pathlib import Path; bad=[p for p in ("docs/artifact-lifecycles.md","docs/cli-output-contract.md","docs/cli-human-guide.md",".aw/records/plans/README.md") if any(c in Path(p).read_text(encoding="utf-8") for c in ("\u2014","\u2013"))]; print("em_en_dash_files:", bad); assert not bad'
+    em_en_dash_files: []
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_exec_record_queries_and_e2e.py` output confirming (`34yef-mak44 AC-03`, `34yef-mak44 AC-08`, `34yef-mak44 AC-10`) real `git clone --depth 1` queries (`--changed-path` including rename `from_path`, `--item-decision refused`, `--verifier-verdict disagrees`, combined intersection, `--paths`, `--limit` continuation, invalid `--changed-path` exit `2`, and `validate_agent_record`), end-to-end reopen plus re-finalize retention, `aw check meta` tamper detection, `aw runs analyze` non-regression, and `--help` assertions all pass.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_exec_record_queries_and_e2e.py
+    collected 6 items
+    tests/test_exec_record_queries_and_e2e.py ......                         [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 6 passed in 2.80s ===============================
+    ```
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Pasted outputs on combined `HEAD` covering every Set `execrecord` deliverable unit (`tests/test_artifact_meta_finalize.py`, `tests/test_ipd_finalize_record.py`, `tests/test_runner_finalize_verdicts.py`, `tests/test_writers_scope_fields.py`, `tests/test_cutover_log_gates.py`, `tests/test_meta_log_append_gate.py`, `tests/test_check_meta.py`, and `tests/test_exec_record_queries_and_e2e.py`), plus bare `python3 -m pytest`, `python3 -m mypy agent_workflows`, `aw check --agent`, `aw check meta --agent`, `aw check citations`, `aw attention --check`, and `aw sanitize --agent`, all passing with zero errors (`34yef-mak44 AC-01`, `34yef-mak44 AC-02`, `34yef-mak44 AC-03`, `34yef-mak44 AC-08`, `34yef-mak44 AC-09`, `34yef-mak44 AC-10`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_artifact_meta_finalize.py tests/test_ipd_finalize_record.py tests/test_runner_finalize_verdicts.py tests/test_writers_scope_fields.py tests/test_cutover_log_gates.py tests/test_meta_log_append_gate.py tests/test_check_meta.py tests/test_exec_record_queries_and_e2e.py
+    collected 244 items
+    tests/test_writers_scope_fields.py ..................................    [ 13%]
+    tests/test_exec_record_queries_and_e2e.py ......                         [ 16%]
+    tests/test_check_meta.py ..............................                  [ 28%]
+    tests/test_artifact_meta_finalize.py ................................... [ 43%]
+    ..............................                                           [ 55%]
+    tests/test_meta_log_append_gate.py ...........................           [ 66%]
+    tests/test_cutover_log_gates.py ......................                   [ 75%]
+    tests/test_runner_finalize_verdicts.py ................................. [ 88%]
+    ....                                                                     [ 90%]
+    tests/test_ipd_finalize_record.py .......................                [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 244 passed in 24.33s =============================
+
+    $ python3 -m pytest
+    NOTE: 12451 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3993 passed, 1 skipped, 7 warnings in 29.69s
+    (exit 0, within 30.00s core tier budget)
+
+    $ python3 -m mypy agent_workflows
+    Success: no issues found in 269 source files
+    (exit 0)
+
+    $ aw check --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":50,"findings_by_severity":{"error":0,"warning":0,"info":50},"evidence":["inventory","rules"],...}
+    (exit 0)
+
+    $ aw check meta --agent
+    {"schema":"aw.agent/v1","kind":"summary","cmd":"check meta","outcome":"clean","exit":0,"total":0,"emitted":0,"omitted":0,"complete":true,"checked":4288,"counts_by_rule":{},"not_applicable":[]}
+    (exit 0)
+
+    $ aw check citations
+    4 unresolved citation(s) across 19 file(s) (1869 checked; advisory only; 0 in modified docs; exit 0)
+
+    $ aw attention --check
+    aw attention --check: the view is valid. 4249 items checked, 0 violations.
+    (exit 0)
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":13016,"findings":0,"evidence":["leak-scan"],"next":null}
+    (exit 0)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
