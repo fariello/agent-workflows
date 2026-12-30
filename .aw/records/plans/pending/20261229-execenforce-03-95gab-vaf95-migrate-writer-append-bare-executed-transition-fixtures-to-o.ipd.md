@@ -17,20 +17,20 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Migrate six writer-append test modules to op: finalize
 
-- [ ] E-01 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_federation_runners.py` and `tests/test_gradcover_end_to_end.py` to include a valid `op: finalize` event in the same `append` group (`34yef-mak44 R-01`).
+- [x] E-01 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_federation_runners.py` and `tests/test_gradcover_end_to_end.py` to include a valid `op: finalize` event in the same `append` group (`34yef-mak44 R-01`).
   - Depends on: none
   - Expected outcome: `tests/test_federation_runners.py::_move_plan_to_executed` and `tests/test_gradcover_end_to_end.py::TestGradcoverEndToEnd.test_e01_e06_e07_success_path_graduate_review_orchestrate` (the RUN C setup loop over `chd001` and `chd002`) pair their `transition` to `executed` event with a schema-valid `op: finalize` event (`changed_paths: []`, `scope_result: "within"`, `out_of_scope_paths: []`, `widened_paths: []`, `items: []`, `turns: []`) in the same `append` call, preserving all existing test assertions.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_ipd_log_format.py` and `tests/test_lane_rule_break_detection.py` to include a valid `op: finalize` event in the same `append` group (`34yef-mak44 R-01`).
+- [x] E-02 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_ipd_log_format.py` and `tests/test_lane_rule_break_detection.py` to include a valid `op: finalize` event in the same `append` group (`34yef-mak44 R-01`).
   - Depends on: none
   - Expected outcome: `tests/test_ipd_log_format.py::test_lint_file_log_format_pre_transition_and_post_transition` and `tests/test_lane_rule_break_detection.py::LaneRuleBreakDetectionTests.test_hook_bypass_rename_inside_executed_passes_under_real_gate` pair their `transition` to `executed` event with a schema-valid `op: finalize` event in the same `append` call, preserving all existing linter and hook-bypass test assertions.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_multi_from_backlog_cli_and_runner.py` and `tests/test_oc_runipd.py` to include a valid `op: finalize` event in the same `append` group (`34yef-mak44 R-01`).
+- [x] E-03 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_multi_from_backlog_cli_and_runner.py` and `tests/test_oc_runipd.py` to include a valid `op: finalize` event in the same `append` group (`34yef-mak44 R-01`).
   - Depends on: none
   - Expected outcome: `tests/test_multi_from_backlog_cli_and_runner.py::TestMultiFromBacklogRunnerClose.test_partial_then_complete_multi_id_close_without_double_close` and `tests/test_oc_runipd.py::TestDeferredReattemptBacklogCloseCoordinatorWorktree._mark_sibling_executed` pair their `transition` to `executed` event with a schema-valid `op: finalize` event in the same `append` call, preserving all existing runner and multi-backlog test assertions.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -78,20 +78,55 @@ No open questions. Specification `34yef-mak44` is `approved` and the 7-child spl
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_federation_runners.py tests/test_gradcover_end_to_end.py` output showing 0 failures (`34yef-mak44 AC-01`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_federation_runners.py tests/test_gradcover_end_to_end.py
+    Using --randomly-seed=2710495435
+    collected 18 items
+    tests/test_gradcover_end_to_end.py .....                                 [ 27%]
+    tests/test_federation_runners.py .............                           [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 18 passed in 23.42s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_ipd_log_format.py tests/test_lane_rule_break_detection.py` output showing 0 failures (`34yef-mak44 AC-01`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_ipd_log_format.py tests/test_lane_rule_break_detection.py
+    Using --randomly-seed=20420912
+    collected 22 items
+    tests/test_lane_rule_break_detection.py ..........                       [ 45%]
+    tests/test_ipd_log_format.py ............                                [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 22 passed in 15.18s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_multi_from_backlog_cli_and_runner.py tests/test_oc_runipd.py` and bare `python3 -m pytest` outputs showing 0 failures (`34yef-mak44 AC-01`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_multi_from_backlog_cli_and_runner.py tests/test_oc_runipd.py
+    Using --randomly-seed=2524957485
+    collected 194 items
+    tests/test_oc_runipd.py ....                                             [  2%]
+    tests/test_multi_from_backlog_cli_and_runner.py ..............           [  9%]
+    tests/test_oc_runipd.py ................................................ [ 34%]
+    ........................................................................ [ 71%]
+    ........................................................                 [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 194 passed in 47.88s =============================
+
+    $ python3 -m pytest
+    NOTE: 12447 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3988 passed, 1 skipped, 7 warnings in 27.56s
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

@@ -946,7 +946,16 @@ class TestMultiFromBacklogRunnerClose:
                     "from": "approved",
                     "to": "executed",
                     "path": f"plans/executed/{p2.name}",
-                }
+                },
+                {
+                    "op": "finalize",
+                    "changed_paths": [],
+                    "scope_result": "within",
+                    "out_of_scope_paths": [],
+                    "widened_paths": [],
+                    "items": [],
+                    "turns": [],
+                },
             ],
             actor={"tool": "test"},
             project_context=ctx,
