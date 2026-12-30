@@ -1394,9 +1394,68 @@ def _run_show(args: argparse.Namespace) -> int:
         for name, p in evaluation.predicates.items()
     }
 
+    from agent_workflows import artifact_core as _core
+    from agent_workflows import reusable_ipd as _reusable_ipd
+
+    reusable_summaries: List[Dict[str, Any]] = []
+    for rec in _reusable_ipd.list_reusable_instance_records(ledger_file.parent):
+        plan_id = str(rec.get("plan_id") or "").strip()
+        if not plan_id or not _core.is_valid_artifact_id(plan_id):
+            continue
+        rec_run_id = str(rec.get("run_id") or run_id).strip()
+        raw_source = str(rec.get("source_path") or "").strip()
+        try:
+            source_path = _reusable_ipd.validate_repo_relative_path(
+                raw_source, label="source_path"
+            )
+        except ValueError:
+            source_path = (
+                agent_schema.normalize_repo_path(raw_source, repo_dir)
+                if raw_source
+                else ""
+            )
+        source_sha = str(rec.get("source_bytes_sha256") or "").strip()
+        raw_v = rec.get("v_items")
+        v_total = len(raw_v) if isinstance(raw_v, Mapping) else 0
+        v_passed = (
+            sum(
+                1
+                for v in raw_v.values()
+                if isinstance(v, Mapping)
+                and str(v.get("result") or "").strip().lower() == "pass"
+            )
+            if isinstance(raw_v, Mapping)
+            else 0
+        )
+        raw_scope = rec.get("scope_delta")
+        scope_result = (
+            str(raw_scope.get("scope_result") or "").strip()
+            if isinstance(raw_scope, Mapping)
+            else ""
+        )
+        raw_commits = rec.get("commits")
+        commits = (
+            [str(c).strip() for c in raw_commits if isinstance(c, str) and c.strip()]
+            if isinstance(raw_commits, list)
+            else []
+        )
+        reusable_summaries.append(
+            {
+                "plan_id": plan_id,
+                "run_id": rec_run_id,
+                "source_path": source_path,
+                "source_bytes_sha256": source_sha,
+                "v_passed": v_passed,
+                "v_total": v_total,
+                "scope_result": scope_result,
+                "commits": commits,
+                "instance_path": f"instances/{plan_id}.json",
+            }
+        )
+
     rc = 0 if evaluation.is_complete else 1
     if machine:
-        payload = {
+        payload: Dict[str, Any] = {
             "run_id": run_id,
             "repo": repo,
             "head": head,
@@ -1411,6 +1470,8 @@ def _run_show(args: argparse.Namespace) -> int:
             "unresolved_blockers": list(evaluation.unresolved_blockers),
             "reasons": list(evaluation.reasons),
         }
+        if reusable_summaries:
+            payload["reusable_instances"] = reusable_summaries
         _emit_result(args, payload, rc)
     else:
         _print_human(f"Run: {run_id}")
@@ -1423,6 +1484,20 @@ def _run_show(args: argparse.Namespace) -> int:
         _print_human(f"Steps Attempted: {len(step_attempts)}")
         _print_human(f"Verifier Decisions: {len(verifier_decisions)}")
         _print_human(f"Evidence Envelopes: {len(evidence_envelopes)}")
+        if reusable_summaries:
+            _print_human(f"\nReusable IPD instances ({len(reusable_summaries)}):")
+            for inst in reusable_summaries:
+                sha_short = (
+                    inst["source_bytes_sha256"][:12]
+                    if inst["source_bytes_sha256"]
+                    else "-"
+                )
+                _print_human(
+                    f"  - {inst['plan_id']}: V {inst['v_passed']}/{inst['v_total']} pass, "
+                    f"scope={inst['scope_result'] or '-'}, commits={len(inst['commits'])}, "
+                    f"sha256={sha_short}, source={inst['source_path'] or '-'}, "
+                    f"record={inst['instance_path']}"
+                )
         _print_human("\nCompletion Predicates:")
         for name, p in evaluation.predicates.items():
             status_tag = "PASS" if p.satisfied else "FAIL"

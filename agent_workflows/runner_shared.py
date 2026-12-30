@@ -14332,6 +14332,103 @@ def build_hook_bypass_notice(item: Mapping[str, Any], recovery: bool) -> str:
     )
 
 
+#: Per-item retry counter key for retryable ``IPD-REUSE-INSTANCE`` validation failures.
+REUSABLE_INSTANCE_RETRY_COUNT_KEY: str = "reusable_instance_retry_count"
+
+#: Explicit item-level refusal payload key read by :func:`build_reusable_instance_retry_notice`.
+#: Stored on ``item`` rather than solely under ``Prior attempt:`` because
+#: ``lane_containment.prior_attempt_summary`` filters unknown keys on isolated turns.
+REUSABLE_INSTANCE_REFUSAL_KEY: str = "reusable_instance_refusal"
+
+
+def _is_reusable_prompt_item(item: Mapping[str, Any], plan_path: Path) -> bool:
+    """Return True when ``item`` or ``plan_path`` targets a standing reusable IPD."""
+    return (
+        str(item.get("initial_status") or "").strip().lower() == "reusable"
+        or plan_bucket(plan_path) == "reusable"
+    )
+
+
+def build_reusable_instance_retry_notice(
+    item: Mapping[str, Any],
+    recovery: bool,
+    *,
+    lane_root: Path | None = None,
+) -> str:
+    """Render an actionable ``IPD-REUSE-INSTANCE`` correction packet for a recovery turn.
+
+    Reads the explicit item-level refusal payload (``item["reusable_instance_refusal"]``)
+    so isolated turns never lose diagnostic detail through ``prior_attempt_summary``.
+    Scrubs out-of-lane paths when ``lane_root`` is provided and emits pure ASCII.
+    """
+    if not recovery:
+        return ""
+    raw_refusal = item.get(REUSABLE_INSTANCE_REFUSAL_KEY)
+    if not raw_refusal:
+        return ""
+
+    att_num = int(item.get(REUSABLE_INSTANCE_RETRY_COUNT_KEY) or 1)
+    budget = 2
+    reason = ""
+    findings: list[str] = []
+    if isinstance(raw_refusal, Mapping):
+        reason = str(raw_refusal.get("reason") or "").strip()
+        raw_findings = raw_refusal.get("findings") or []
+        if isinstance(raw_findings, (list, tuple)):
+            findings = [str(f).strip() for f in raw_findings if str(f).strip()]
+        if raw_refusal.get("attempt") is not None:
+            with contextlib.suppress(ValueError, TypeError):
+                att_num = int(raw_refusal["attempt"])
+        if raw_refusal.get("budget") is not None:
+            with contextlib.suppress(ValueError, TypeError):
+                budget = int(raw_refusal["budget"])
+    else:
+        reason = str(raw_refusal).strip()
+
+    if not reason and not findings:
+        return ""
+
+    lines = [
+        f"This is reusable instance correction attempt {att_num} of {budget}.",
+        "The previous attempt failed `IPD-REUSE-INSTANCE` validation and was NOT integrated.",
+    ]
+    if reason:
+        lines.extend(["", f"Refusal summary: {_redact_absolute_paths(reason)}"])
+    if findings:
+        lines.extend(["", "Specific gaps to fix:"])
+        for detail in findings:
+            lines.append(f"  - {_redact_absolute_paths(detail)}")
+    lines.extend(
+        [
+            "",
+            "How to fix this attempt:",
+            "  1. Keep the standing plan under `.aw/records/plans/reusable/` completely untouched "
+            "(no edits, no status transitions, no move to `executed/`).",
+            "  2. Supply a complete `reusable_instance` object in your outcome JSON with every `E-*` "
+            'entry set to `{"execution_state": "performed"}` and every `V-*` entry set to '
+            '`{"result": "pass", "observed_evidence": "...", "evidence_bindings": '
+            '[{"kind": "command|tool|artifact|verifier", "ref": "...", "sha256": "..."}]}`.',
+            "  3. Run any missing checks, bind their real output/digests, and provide `scope_reasons` "
+            "for any justified out-of-scope file changes.",
+        ]
+    )
+    evidence = _ascii_sanitize("\n".join(lines))
+    notice = build_fix_it_notice(
+        "Reusable IPD instance validation failed (IPD-REUSE-INSTANCE)",
+        evidence,
+        att_num,
+        budget,
+        recovery=recovery,
+        include_rule=False,
+    )
+    notice = _ascii_sanitize(notice)
+    if lane_root is not None:
+        from agent_workflows import lane_containment
+
+        notice = lane_containment.scrub_out_of_lane_paths(notice, lane_root)
+    return notice
+
+
 def check_lane_hook_bypass(lane_dir: Path, base: str, head: str) -> tuple[bool, str]:
     """Re-run configured pre-commit hooks over lane net changes in a disposable worktree (18fuk-faj77 E-03).
 
@@ -51556,6 +51653,75 @@ VERIFIER_REQUIRED_EVIDENCE_RULE: str = (
     "command and result is a correction; return `CORRECTION_REQUIRED` and name the item."
 )
 
+#: Reusable IPD counterpart to `V_ITEM_REQUIRED_EVIDENCE_RULE`: directs V-* results into the
+#: outcome JSON `reusable_instance.v_items` map rather than mutating the standing source file.
+#: Plain ASCII only (`tests/test_driver_prompt_ascii.py`).
+REUSABLE_V_ITEM_REQUIRED_EVIDENCE_RULE: str = (
+    "Each `V-*` item's `Required evidence` decides which command to run and which result "
+    "counts; `aw suite` is the default full-suite command only when the item names no "
+    "specific command. `aw suite` does not satisfy a demand for bare `python3 -m pytest`, "
+    "because `suite_cache.build_suite_child_env` sets `AW_CORE_BUDGET_ENFORCE=0` and "
+    "disables the core wall-time budget that the bare run enforces. Record every `V-*` "
+    "result inside `reusable_instance.v_items` in your outcome JSON (never edit the standing "
+    "plan file). When the required result was not observed, record the actual output in "
+    '`observed_evidence` and set `result` to `"failed"` (the observed result contradicts '
+    'the expected outcome and no outside cause is shown) or `"blocked"` (the result could '
+    "not be obtained, or a named condition outside this plan prevents it; name that condition "
+    'in `observed_evidence`), and never `"pass"`, even when the cause is outside this plan.'
+)
+
+#: Verifier-only enforcement clause for standing reusable IPD `reusable_instance.v_items`.
+#: Plain ASCII only (`tests/test_driver_prompt_ascii.py`).
+REUSABLE_VERIFIER_REQUIRED_EVIDENCE_RULE: str = (
+    'A `V-*` entry marked `"pass"` in `reusable_instance.v_items` whose `observed_evidence` '
+    "or `evidence_bindings` does not show the required command and result is a correction; "
+    "return `CORRECTION_REQUIRED` and name the item."
+)
+
+
+def _build_reusable_execution_rules_notice(outcome: str, id6: str) -> str:
+    """Return the pure-ASCII reusable IPD execution rules block for `build_prompt`."""
+    return (
+        "## Reusable IPD execution rules\n"
+        "\n"
+        "This assignment is a STANDING REUSABLE IPD stored under `.aw/records/plans/reusable/`.\n"
+        "The standing source file MUST remain byte-for-byte untouched throughout this turn:\n"
+        "- Do NOT edit the standing plan file (no checkbox marks, no `Execution state:`, "
+        "`Observed evidence:`, or `Result:` edits inside the standing file).\n"
+        "- Do NOT run `aw ipd begin`, `aw ipd finalize`, or `aw ipd set` on this plan, and do NOT "
+        "rename, copy, or move it into `.aw/records/plans/executed/`.\n"
+        "- Any mutation of the standing source triggers immediate non-retryable containment "
+        "(`IPD-REUSE-SOURCE-STABLE`), and any move or transition to `executed/` triggers immediate "
+        "non-retryable containment (`IPD-REUSE-NO-TERMINAL-MOVE`).\n"
+        "- Instead of calling `aw ipd finalize`, the runner freezes a separate instance execution "
+        f"record keyed by run ID under `<run_dir>/instances/{id6}.json` after verification passes.\n"
+        "\n"
+        f"Report your per-item execution and validation results in the `reusable_instance` object "
+        f"inside `{outcome}`:\n"
+        "- `e_items`: map every `E-*` ID declared in the standing plan to "
+        '`{"execution_state": "performed"}`.\n'
+        "- `v_items`: map every `V-*` ID declared in the standing plan to "
+        '`{"result": "pass", "observed_evidence": "<actual command output>", '
+        '"evidence_bindings": [{"kind": "command|tool|artifact|verifier", '
+        '"ref": "<command, tool event, or artifact ref>", '
+        '"sha256": "<non-empty digest>"}]}`.\n'
+        "- Optional `scope_reasons`: map any justified out-of-scope repo-relative path to a short "
+        "non-empty reason (omit when all changes are in scope or the run is read-only).\n"
+    )
+
+
+def _build_reusable_verifier_lifecycle_notice(id6: str) -> str:
+    """Return the pure-ASCII reusable IPD lifecycle notice for `build_verifier_prompt`."""
+    return (
+        "## Standing reusable IPD lifecycle\n"
+        "\n"
+        "This plan is a STANDING REUSABLE IPD under `.aw/records/plans/reusable/`. The runner "
+        "validates and persists a separate frozen instance execution record under "
+        f"`<run_dir>/instances/{id6}.json` instead of calling `aw ipd finalize`.\n"
+        "Do NOT run `aw ipd begin`, `aw ipd finalize`, or `aw ipd set` on this plan, and do NOT "
+        "edit or move the standing file under `.aw/records/plans/reusable/`.\n"
+    )
+
 
 def build_verifier_prompt(
     item: dict[str, Any],
@@ -51637,11 +51803,15 @@ def build_verifier_prompt(
             verify_outcome=verify_outcome,
             diff_basis=diff_basis,
         )
-    role_notice = ipd_lifecycle.runner_owns_lifecycle_notice(
-        bool(state.get("options", {}).get("self_finalize", True)),
-        run_id=str(state.get("run_id") or "") or None,
-    )
-    role_block = f"{role_notice}\n" if role_notice else ""
+    is_reusable = _is_reusable_prompt_item(item, plan_path)
+    if is_reusable:
+        role_block = f"{_build_reusable_verifier_lifecycle_notice(str(item['id6']))}\n"
+    else:
+        role_notice = ipd_lifecycle.runner_owns_lifecycle_notice(
+            bool(state.get("options", {}).get("self_finalize", True)),
+            run_id=str(state.get("run_id") or "") or None,
+        )
+        role_block = f"{role_notice}\n" if role_notice else ""
     human_answers = _recorded_human_gating_answers_for_item(
         run_dir, str(item.get("id6") or "")
     )
@@ -51655,6 +51825,71 @@ def build_verifier_prompt(
             )
             ha_lines.append(f"- Question `{qid_clean}`: {ans_clean}")
         human_answers_block = "\n".join(ha_lines) + "\n"
+    if is_reusable:
+        return f"""# Independent Rigorous Verification of Standing Reusable IPD Instance
+
+Plan: `{plan_path}`
+Id: `{item["id6"]}`
+Set: `{item["setid"]}`
+Run ID: `{state["run_id"]}`
+Execution Outcome JSON: `{outcome}`
+Verification Outcome JSON to write: `{verify_outcome}`
+{human_answers_block}
+## Concurrent Work
+
+Other agents may modify this repository concurrently. Work only on files required for your task. Ignore unrelated changes, commits, and untracked files.
+
+Do not alter, revert, stage, or commit another agent's work. Stage only your files; never use `git add .` or `git add -A`.
+
+Before EVERY commit, verify what you are actually about to commit: run `git diff --cached --name-only` and confirm every path listed is one YOU modified for this task; `git restore --staged <path>` anything that is not yours. Path-scoping is NOT by itself sufficient, because `git commit -- <paths>` still commits whatever is ALREADY STAGED for those paths, including a co-worker's edits to the same file.
+
+Stop only if another agent changes a file you are editing or must edit and the changes cannot be safely combined. Never discard their work.
+
+You are an independent, skeptical verifier running in a fresh {labels.product} session to audit
+this standing reusable IPD instance run. Your goal is to rigorously verify whether the candidate
+repository diff, test output, and the worker's `reusable_instance` object in `{outcome}` satisfy
+every requirement in the standing source plan while keeping the standing source file untouched.
+
+## Verification Requirements:
+
+1. **Inspect Standing Source Stability & Concrete Diffs**:
+   - Verify that the standing source plan under `.aw/records/plans/reusable/` was NOT edited, renamed, or moved to `.aw/records/plans/executed/` and retains status `reusable`. If the standing source file in `reusable/` was edited or moved, FAIL verification (`CORRECTION_REQUIRED` or `BLOCKED`) and name the violation.
+   - Inspect the git commits and working tree diffs produced for this instance run (zero product commits is valid for a read-only runbook).
+   - Ensure all referenced files and symbols in the standing plan's Scope-Paths match the requirements executed.
+
+2. **Instance Execution & Validation Evidence (`reusable_instance` in `{outcome}`)**:
+   - Validate every Execution item (`E-*`) and every Validation item (`V-*`) declared in the standing source plan against the candidate repository diff, test output, and the worker's `reusable_instance` object in `{outcome}` (do NOT expect in-plan edits to the standing file).
+   - Confirm every `E-*` entry reports `"execution_state": "performed"` and every `V-*` entry reports `"result": "pass"` with concrete `observed_evidence` and structured `evidence_bindings`.
+   - {REUSABLE_V_ITEM_REQUIRED_EVIDENCE_RULE}
+   - {REUSABLE_VERIFIER_REQUIRED_EVIDENCE_RULE}
+
+3. **Run and Verify Test Suite**:
+   - Run the required tests and validation commands for this IPD{test_tool}: run narrowed checks with `python3 -m pytest <test_file>`; run the FULL suite with `aw suite` (cached when the tree has not changed, bounded worker count); paste its output.
+   - Paste the actual runner output with exit code.
+   - Confirm that tests are genuine and testing real assertions (not trivial passes).
+
+4. **In-Scope Fixes**:
+   - If you discover safely correctable defects, regressions, or missing test cases within the approved scope (never editing the standing reusable plan file), fix them, re-run validation, and commit through `aw commit <plan> -- <paths>` (or `aw commit --no-plan -m <msg> -- <paths>` when no plan governs the change), limited to the paths you name. Never push.
+   - If any unresolvable defect or scope gap remains, report it clearly.
+
+5. **Write Verification Outcome**:
+   Before exiting, write valid JSON to `{verify_outcome}`:
+   {{
+     "schema_version": 1,
+     "id6": "{item["id6"]}",
+     "verdict": "{render_advertised_verdicts()}",
+     "summary": "...",
+     "evidence": [],
+     "tests_run": [],
+     "corrections_made": []
+   }}
+
+6. **When `VERIFIED_SPLIT` Is Legal**:
+   - Emit `"VERIFIED_SPLIT"` ONLY when a recorded human answer to a gating question in this run authorized splitting this IPD into prerequisite child plans, the original IPD remains unfinalized with all newly authored prerequisite plan IDs wired in `Item-Dependencies`, and `aw ipd lint`, `aw backlog check`, `aw attention --check`, and the test suite pass on the lane.
+   - Otherwise emit `"VERIFIED"`, `"CORRECTION_REQUIRED"`, or `"BLOCKED"`.
+
+{role_block}Begin independent verification now.
+{reporting_contract.prompt_block()}"""
     return f"""# Independent Rigorous Verification of Executed IPD
 
 Plan: `{plan_path}`
@@ -52105,14 +52340,36 @@ def build_prompt(
                 "Set's shared home when this lane integrates cleanly to `main` "
                 "(existing shared files are never overwritten)."
             )
+    is_reusable = _is_reusable_prompt_item(item, plan_path)
     # WHO OWNS THE TRANSITION is a RUN OPTION, read here exactly as the dispatcher reads it before
     # calling `driver_begin` (`state["options"]["self_finalize"]`, defaulting True), so the prompt can
-    # never claim an ownership the run does not have.
-    role_notice = ipd_lifecycle.runner_owns_lifecycle_notice(
-        bool(state.get("options", {}).get("self_finalize", True)),
-        run_id=str(state.get("run_id") or "") or None,
-    )
-    role_block = f"\n{role_notice}" if role_notice else ""
+    # never claim an ownership the run does not have. For standing reusable IPDs, suppress the
+    # one-off finalize clause and emit the dedicated Reusable IPD execution rules instead.
+    if is_reusable:
+        role_block = (
+            f"\n{_build_reusable_execution_rules_notice(outcome, str(item['id6']))}"
+        )
+        v_item_evidence_rule = REUSABLE_V_ITEM_REQUIRED_EVIDENCE_RULE
+        reusable_instance_schema = (
+            '  "reusable_instance": {\n'
+            '    "e_items": {"E-01": {"execution_state": "performed"}},\n'
+            '    "v_items": {\n'
+            '      "V-01": {\n'
+            '        "result": "pass",\n'
+            '        "observed_evidence": "...",\n'
+            '        "evidence_bindings": [{"kind": "command", "ref": "...", "sha256": "..."}]\n'
+            "      }\n"
+            "    }\n"
+            "  },\n"
+        )
+    else:
+        role_notice = ipd_lifecycle.runner_owns_lifecycle_notice(
+            bool(state.get("options", {}).get("self_finalize", True)),
+            run_id=str(state.get("run_id") or "") or None,
+        )
+        role_block = f"\n{role_notice}" if role_notice else ""
+        v_item_evidence_rule = V_ITEM_REQUIRED_EVIDENCE_RULE
+        reusable_instance_schema = ""
     budget_notice = build_turn_budget_notice(state)
     budget_block = f"\n\n{budget_notice}" if budget_notice else ""
     # retrywire (`71kiv-tin73`) E-04: the CORRECTION packet, reaching the agent through the prompt.
@@ -52132,6 +52389,7 @@ def build_prompt(
         + build_hook_finalize_notice(item, recovery)
         + build_untooled_status_notice(item, recovery)
         + build_hook_bypass_notice(item, recovery)
+        + build_reusable_instance_retry_notice(item, recovery, lane_root=lane_root)
     )
     # fixfirst Order 03 (25meb-fun28) E-02: append FIX_IT_RULE_TEXT once to the concatenated notice block
     if raw_notices:
@@ -52240,7 +52498,7 @@ minutes in this repository. Never end your turn while waiting for a command you 
 command genuinely cannot finish in this turn, treat that as a deferred question and record the
 preserved state, rather than exiting with the work outstanding. Run narrowed checks with `python3 -m pytest <test_file>`; run the FULL suite with `aw suite` (cached when the tree has not changed, bounded worker count); paste its output.
 
-{V_ITEM_REQUIRED_EVIDENCE_RULE}{budget_block}
+{v_item_evidence_rule}{budget_block}
 {role_block}
 Before exiting, write valid JSON to {outcome} with at least:
 {{
@@ -52259,7 +52517,7 @@ Before exiting, write valid JSON to {outcome} with at least:
   "decision_ids": [],
   "deferred_question_ids": [],
   "incomplete_requirements": [],
-{defect_report_schema_literal()}
+{reusable_instance_schema}{defect_report_schema_literal()}
 {proposal_schema_literal()}
 {questions_schema_literal(artifact_id6=str(item["id6"]), set_id=str(setid))}
   "partial_work_location": null,
@@ -59572,6 +59830,898 @@ def integrate_verified_split_lane(
     return VERIFIED_SPLIT_STATUS
 
 
+def _collect_reusable_run_commits_and_paths(
+    target_dir: Path,
+    base_head: str,
+    plan_id: str,
+    run_id: str,
+    *,
+    isolated_lane: bool,
+    source_path: str,
+) -> tuple[list[str], list[str]]:
+    """Collect run-owned commit SHAs and changed repo-relative paths in ``base_head..HEAD``.
+
+    Prefers commits carrying ``AW-Item: <plan_id>`` (and matching ``AW-Run: <run_id>`` when
+    an ``AW-Run`` trailer is present). For an isolated lane dedicated to this item, falls back
+    to untrailered lane commits in ``base_head..HEAD`` when zero trailered commits exist.
+    Returns ``([], [])`` for clean read-only runs with zero commits beyond ``base_head``.
+    """
+    from agent_workflows import ipd_lifecycle
+    from agent_workflows.git_commit_helper import TRAILER_KEY_ITEM, TRAILER_KEY_RUN
+
+    if not base_head or base_head == "unversioned":
+        return [], []
+
+    fmt = (
+        f"%x1e%H%x00"
+        f"%(trailers:key={TRAILER_KEY_ITEM},valueonly,separator=%x2C)%x00"
+        f"%(trailers:key={TRAILER_KEY_RUN},valueonly,separator=%x2C)%x1f"
+    )
+    rc, out, _err = _run_git(
+        target_dir,
+        [
+            "log",
+            "--no-merges",
+            "--no-renames",
+            "--reverse",
+            f"--format={fmt}",
+            "--name-only",
+            f"{base_head}..HEAD",
+        ],
+    )
+    if rc != 0 or not out.strip():
+        return [], []
+
+    owned_shas: list[str] = []
+    owned_paths: set[str] = set()
+    untrailered_shas: list[str] = []
+    untrailered_paths: set[str] = set()
+
+    for rec in out.split("\x1e"):
+        if not rec.strip():
+            continue
+        parts = rec.split("\x1f", 1)
+        header = parts[0]
+        body = parts[1] if len(parts) > 1 else ""
+        h_parts = header.split("\x00", 2)
+        sha = h_parts[0].strip() if len(h_parts) > 0 else ""
+        raw_item = h_parts[1].strip() if len(h_parts) > 1 else ""
+        raw_run = h_parts[2].strip() if len(h_parts) > 2 else ""
+        if not sha:
+            continue
+        commit_paths = [
+            ln.strip().replace("\\", "/")
+            for ln in body.splitlines()
+            if ln.strip()
+            and not ipd_lifecycle._is_implicitly_allowed(
+                ln.strip().replace("\\", "/"), source_path, plan_id=plan_id
+            )
+        ]
+        classification = ipd_lifecycle._classify_item_trailer_value(raw_item, plan_id)
+        if classification == "owned":
+            run_tokens = [t.strip() for t in re.split(r"[,\s]+", raw_run) if t.strip()]
+            if run_tokens and run_id and run_id not in run_tokens:
+                continue
+            owned_shas.append(sha)
+            owned_paths.update(commit_paths)
+        elif classification == "unknown":
+            untrailered_shas.append(sha)
+            untrailered_paths.update(commit_paths)
+
+    if owned_shas:
+        return owned_shas, sorted(owned_paths)
+    if isolated_lane and untrailered_shas:
+        return untrailered_shas, sorted(untrailered_paths)
+    return [], []
+
+
+def _reconcile_reusable_scope_delta(
+    repo: Path,
+    plan_id: str,
+    receipt: Mapping[str, Any],
+    changed_paths: Sequence[str],
+    raw_reusable: Mapping[str, Any],
+) -> tuple[dict[str, Any], list[str]]:
+    """Reconcile changed paths against the begin receipt's frozen ``scope_paths``.
+
+    Returns ``(scope_delta, validation_errors)``. Never raises on malformed worker input.
+    """
+    from agent_workflows import ipd_lifecycle, reusable_ipd
+
+    errors: list[str] = []
+    scope_paths = [
+        str(p).strip().replace("\\", "/")
+        for p in (receipt.get("scope_paths") or [])
+        if str(p).strip()
+    ]
+    in_scope: list[str] = []
+    out_of_scope: list[str] = []
+    for raw_p in changed_paths:
+        try:
+            norm_p = reusable_ipd.validate_repo_relative_path(
+                raw_p, label="changed_path"
+            )
+        except ValueError as exc:
+            errors.append(str(exc))
+            continue
+        if any(ipd_lifecycle._scope_match(norm_p, pat) for pat in scope_paths):
+            if norm_p not in in_scope:
+                in_scope.append(norm_p)
+        else:
+            if norm_p not in out_of_scope:
+                out_of_scope.append(norm_p)
+
+    scope_reasons: dict[str, str] = {}
+    with contextlib.suppress(Exception):
+        for rk, rv in ipd_lifecycle.read_scope_reasons(repo, plan_id).items():
+            if isinstance(rk, str) and isinstance(rv, str) and rv.strip():
+                with contextlib.suppress(ValueError):
+                    scope_reasons[reusable_ipd.validate_repo_relative_path(rk)] = (
+                        rv.strip()
+                    )
+
+    raw_worker_reasons: Any = raw_reusable.get("scope_reasons")
+    if raw_worker_reasons is None and isinstance(
+        raw_reusable.get("scope_delta"), Mapping
+    ):
+        raw_worker_reasons = raw_reusable["scope_delta"].get("scope_reasons")
+    if raw_worker_reasons is not None:
+        if not isinstance(raw_worker_reasons, Mapping):
+            errors.append("reusable_instance.scope_reasons must be an object")
+        else:
+            for rk, rv in raw_worker_reasons.items():
+                if not isinstance(rk, str) or not isinstance(rv, str) or not rv.strip():
+                    errors.append(
+                        f"reusable_instance.scope_reasons[{rk!r}] must map a repo-relative path to a non-empty string"
+                    )
+                    continue
+                try:
+                    norm_rk = reusable_ipd.validate_repo_relative_path(
+                        rk, label="scope_reasons key"
+                    )
+                except ValueError as exc:
+                    errors.append(str(exc))
+                    continue
+                scope_reasons[norm_rk] = rv.strip()
+
+    if not out_of_scope:
+        scope_result = "clean"
+    elif all(p in scope_reasons and scope_reasons[p].strip() for p in out_of_scope):
+        scope_result = "reconciled"
+    else:
+        scope_result = "out-of-scope"
+
+    scope_delta: dict[str, Any] = {
+        "in_scope_paths": sorted(in_scope),
+        "out_of_scope_paths": sorted(out_of_scope),
+        "widened_paths": [],
+        "scope_result": scope_result,
+    }
+    if scope_reasons:
+        scope_delta["scope_reasons"] = dict(sorted(scope_reasons.items()))
+    return scope_delta, errors
+
+
+def _contain_reusable_source_violation(
+    *,
+    repo: Path,
+    run_dir: Path,
+    state: dict[str, Any],
+    item: dict[str, Any],
+    attempt: dict[str, Any],
+    attempt_no: int,
+    action: str,
+    exit_code: int,
+    session_id: str | None,
+    verify_disp: Any,
+    wt_handle: Any,
+    work_dir: Any,
+    host_labels: HostLabels,
+    check_result: Any,
+    save_state: Callable[..., Any],
+    append_jsonl: Callable[..., Any],
+    git_head: Callable[[Path], Any],
+    git_status: Callable[[Path], Any],
+    emit_finished: bool = True,
+) -> str:
+    """Enforce immediate non-retryable containment on ``IPD-REUSE-NO-TERMINAL-MOVE`` / ``IPD-REUSE-SOURCE-STABLE``.
+
+    Preserves/quarantines the lane without integrating to ``main``, records the redacted refusal,
+    marks the item ``fail-gate`` (non-retryable), saves state, and (when ``emit_finished`` is True)
+    emits ``ipd-finished`` so ``run_queue_core`` cascades dependents on the next iteration.
+    """
+    from agent_workflows import lane_containment, reusable_ipd
+
+    pal = Palette(should_color(sys.stdout))
+    id6 = str(item["id6"])
+    cli_host = resolve_cli_host(host_labels)
+    finding_details = [
+        _redact_absolute_paths(str(f.detail))
+        for f in (getattr(check_result, "findings", None) or ())
+        if getattr(f, "detail", None)
+    ]
+    detail_summary = "; ".join(finding_details)
+    redacted_msg = _redact_absolute_paths(
+        reusable_ipd.format_reuse_failure_message(
+            check_result.code,
+            id6,
+            host=cli_host,
+            detail=detail_summary or None,
+        )
+    )
+    if check_result.code == reusable_ipd.CODE_REUSE_NO_TERMINAL_MOVE:
+        remedy = (
+            f"quarantine the lane, keep the standing plan in `.aw/records/plans/reusable/`, "
+            f"then re-run `aw {cli_host} run {id6}`"
+        )
+    else:
+        remedy = (
+            f"quarantine the lane, restore the standing source under `.aw/records/plans/reusable/`, "
+            f"then re-run `aw {cli_host} run {id6}`"
+        )
+
+    record_refusal(
+        item,
+        code=check_result.code,
+        reason=redacted_msg,
+        remedy=remedy,
+    )
+    attempt["reusable_containment_refused"] = redacted_msg
+    attempt["reusable_containment_code"] = check_result.code
+    item["reusable_containment_refusal"] = {
+        "code": check_result.code,
+        "reason": redacted_msg,
+        "findings": finding_details,
+    }
+    item.pop("recovery_next", None)
+    item.pop(REUSABLE_INSTANCE_REFUSAL_KEY, None)
+
+    if work_dir:
+        _record_lane_ending_facts(
+            attempt,
+            work_dir,
+            git_head_fn=git_head,
+            git_status_fn=git_status,
+        )
+    with contextlib.suppress(Exception):
+        attempt["ending_head"] = git_head(repo)
+    with contextlib.suppress(Exception):
+        attempt["ending_status"] = git_status(repo)
+
+    if wt_handle is not None:
+        lane_containment.record_lane_preserved(
+            run_dir=run_dir,
+            item=item,
+            handle=wt_handle,
+            reason=(
+                f"reusable IPD containment violation ({check_result.code}): "
+                "lane quarantined without integrating to main"
+            ),
+            reason_codes=(check_result.code,),
+        )
+
+    attempt["disposition"] = "fail-gate"
+    item["status"] = "fail-gate"
+    completed_at = utc_now()
+    if emit_finished:
+        attempt["completed_at"] = completed_at
+        item["completed_at"] = completed_at
+    save_state(run_dir, state)
+    append_jsonl(
+        run_dir / "events.jsonl",
+        {
+            "at": completed_at,
+            "event": "reusable-containment-refused",
+            "id6": id6,
+            "attempt": attempt_no,
+            "code": check_result.code,
+            "findings": finding_details,
+        },
+    )
+    if emit_finished:
+        append_jsonl(
+            run_dir / "events.jsonl",
+            {
+                "at": completed_at,
+                "event": "ipd-finished",
+                "id6": id6,
+                "action": action,
+                "attempt": attempt_no,
+                "exit_code": exit_code,
+                "status": "fail-gate",
+                "session_id": session_id,
+                "verification_status": verify_disp,
+            },
+        )
+    print(
+        pal(f"  ! IPD {id6} {redacted_msg}", "red"),
+        file=sys.stderr,
+    )
+    return "fail-gate"
+
+
+def complete_reusable_ipd_instance(
+    *,
+    repo: Path,
+    run_dir: Path,
+    state: dict[str, Any],
+    item: dict[str, Any],
+    attempt: dict[str, Any],
+    attempt_no: int,
+    outcome: Mapping[str, Any] | None,
+    wt_handle: Any,
+    work_dir: Any,
+    validate: bool,
+    host_labels: HostLabels,
+    save_state: Callable[..., Any],
+    append_jsonl: Callable[..., Any],
+    integrate_lane_branch: Callable[..., Any],
+    make_validation_runner: Callable[..., Any],
+    run_suite_check: Callable[..., Any],
+    git_head: Callable[[Path], Any],
+    git_status: Callable[[Path], Any],
+) -> tuple[str, Any]:
+    """Verify, persist, and integrate a standing reusable IPD instance without calling ``driver_finalize``.
+
+    Enforces all three specification ``76hik-sih74`` Section 4.7 predicates in order:
+      1. ``reusable_ipd.verify_reusable_no_terminal_move`` (non-retryable containment)
+      2. ``reusable_ipd.verify_reusable_source_stable`` (non-retryable containment)
+      3. ``reusable_ipd.verify_reusable_instance_record`` (bounded retry via ``frozen_retry_budget``,
+         then ``FINALIZE_RETRY_EXHAUSTED_STATUS`` with lane preserved and no merge)
+
+    When all three predicates pass:
+      - Integrates product commits via ``integrate_under_repository_lock`` / ``integrate_lane_branch``
+        when an isolated lane has commits beyond ``wt_handle.base_commit`` (refusing and keeping
+        the begin receipt on integration failure);
+      - Tears down a clean zero-commit lane via ``lane_containment.teardown_lane_if_classified``
+        for read-only runbooks (preserving and refusing if unclassified dirty files remain);
+      - Consumes the single control-root begin receipt via ``ipd_lifecycle.consume_begin_receipt``;
+      - Records ``reusable_instance_path``, ``reusable_instance_digest``, and
+        ``reusable_instance_verified = True`` on both ``attempt`` and ``item``, emits
+        ``reusable-instance-verified``, and marks the queue item ``executed`` (skipping autoclose).
+
+    Returns ``(disposition, remaining_wt_handle)``.
+    """
+    from agent_workflows import ipd_lifecycle, lane_containment, reusable_ipd
+
+    pal = Palette(should_color(sys.stdout))
+    id6 = str(item["id6"])
+    run_id = str(state.get("run_id") or run_dir.name).strip()
+    cli_host = resolve_cli_host(host_labels)
+    target_dir = Path(work_dir) if work_dir else repo
+    active_wt_handle = wt_handle
+
+    def _fail_instance(
+        finding_details: Sequence[str],
+        *,
+        detail_summary: str | None = None,
+    ) -> tuple[str, Any]:
+        clean_details = [
+            _redact_absolute_paths(str(d).strip())
+            for d in finding_details
+            if str(d).strip()
+        ]
+        summary = (
+            _redact_absolute_paths(detail_summary.strip())
+            if detail_summary and detail_summary.strip()
+            else "; ".join(clean_details)
+        )
+        redacted_msg = _redact_absolute_paths(
+            reusable_ipd.format_reuse_failure_message(
+                reusable_ipd.CODE_REUSE_INSTANCE,
+                id6,
+                host=cli_host,
+                run_id=run_id,
+                detail=summary or None,
+            )
+        )
+        used = int(item.get(REUSABLE_INSTANCE_RETRY_COUNT_KEY) or 0)
+        budget = frozen_retry_budget(state)
+        attempt["reusable_instance_refused"] = redacted_msg
+        item[REUSABLE_INSTANCE_REFUSAL_KEY] = {
+            "code": reusable_ipd.CODE_REUSE_INSTANCE,
+            "reason": redacted_msg,
+            "findings": clean_details,
+            "attempt": used + 1,
+            "budget": budget,
+        }
+        if work_dir:
+            _record_lane_ending_facts(
+                attempt,
+                work_dir,
+                git_head_fn=git_head,
+                git_status_fn=git_status,
+            )
+        with contextlib.suppress(Exception):
+            attempt["ending_head"] = git_head(repo)
+        with contextlib.suppress(Exception):
+            attempt["ending_status"] = git_status(repo)
+
+        if wt_handle is not None:
+            lane_containment.record_lane_preserved(
+                run_dir=run_dir,
+                item=item,
+                handle=wt_handle,
+                reason=(
+                    f"reusable IPD instance validation failed ({reusable_ipd.CODE_REUSE_INSTANCE}); "
+                    "lane preserved without integrating to main"
+                ),
+                reason_codes=(reusable_ipd.CODE_REUSE_INSTANCE,),
+            )
+
+        if used < budget:
+            item[REUSABLE_INSTANCE_RETRY_COUNT_KEY] = used + 1
+            item["status"] = "queued"
+            item["recovery_next"] = True
+            attempt["disposition"] = "queued"
+            attempt["reusable_instance_retry_scheduled"] = True
+            record_refusal(
+                item,
+                code=reusable_ipd.CODE_REUSE_INSTANCE,
+                reason=redacted_msg,
+                remedy=(
+                    f"supply a complete `reusable_instance` object in the outcome JSON and "
+                    f"re-run missing checks (attempt {used + 1} of {budget})"
+                ),
+            )
+            save_state(run_dir, state)
+            append_jsonl(
+                run_dir / "events.jsonl",
+                {
+                    "at": utc_now(),
+                    "event": "reusable-instance-sent-back",
+                    "id6": id6,
+                    "attempt": attempt_no,
+                    "used": used + 1,
+                    "budget": budget,
+                    "findings": clean_details,
+                },
+            )
+            print(
+                pal(
+                    f"  -> IPD {id6} reusable instance incomplete ({reusable_ipd.CODE_REUSE_INSTANCE}); "
+                    f"sending back for correction (attempt {used + 1} of {budget})",
+                    "cyan",
+                ),
+                file=sys.stderr,
+            )
+            return "queued", None
+
+        item["status"] = FINALIZE_RETRY_EXHAUSTED_STATUS
+        item.pop("recovery_next", None)
+        attempt["disposition"] = FINALIZE_RETRY_EXHAUSTED_STATUS
+        attempt["reusable_instance_retry_scheduled"] = False
+        exhausted_reason = (
+            f"{redacted_msg} (correction budget exhausted: {used} of {budget} spent)"
+        )
+        record_refusal(
+            item,
+            code=reusable_ipd.CODE_REUSE_INSTANCE,
+            reason=exhausted_reason,
+            remedy=f"inspect the preserved lane and re-run `aw {cli_host} run resume {run_id}`",
+        )
+        save_state(run_dir, state)
+        append_jsonl(
+            run_dir / "events.jsonl",
+            {
+                "at": utc_now(),
+                "event": "reusable-instance-exhausted",
+                "id6": id6,
+                "attempt": attempt_no,
+                "used": used,
+                "budget": budget,
+                "findings": clean_details,
+            },
+        )
+        print(
+            pal(
+                f"  ! IPD {id6} FAILED: reusable instance correction budget exhausted "
+                f"({used} of {budget} spent): {summary}",
+                "red",
+            ),
+            file=sys.stderr,
+        )
+        return FINALIZE_RETRY_EXHAUSTED_STATUS, None
+
+    receipt = ipd_lifecycle.read_receipt(repo, id6)
+    if receipt is None:
+        return _fail_instance(
+            ["begin receipt missing for standing reusable IPD"],
+            detail_summary="begin receipt missing for standing reusable IPD",
+        )
+
+    # Defensive re-check: catch any standing-source mutation or terminal move introduced during verification.
+    no_move_res = reusable_ipd.verify_reusable_no_terminal_move(
+        repo, id6, receipt, target_dir=target_dir
+    )
+    if not no_move_res.ok:
+        disp = _contain_reusable_source_violation(
+            repo=repo,
+            run_dir=run_dir,
+            state=state,
+            item=item,
+            attempt=attempt,
+            attempt_no=attempt_no,
+            action=str(item.get("action") or "execute"),
+            exit_code=int(attempt.get("exit_code") or 0),
+            session_id=attempt.get("session_id"),
+            verify_disp=attempt.get("verification_status"),
+            wt_handle=wt_handle,
+            work_dir=work_dir,
+            host_labels=host_labels,
+            check_result=no_move_res,
+            save_state=save_state,
+            append_jsonl=append_jsonl,
+            git_head=git_head,
+            git_status=git_status,
+            emit_finished=False,
+        )
+        return disp, None
+
+    stable_res = reusable_ipd.verify_reusable_source_stable(
+        repo, id6, receipt, target_dir=target_dir
+    )
+    if not stable_res.ok:
+        disp = _contain_reusable_source_violation(
+            repo=repo,
+            run_dir=run_dir,
+            state=state,
+            item=item,
+            attempt=attempt,
+            attempt_no=attempt_no,
+            action=str(item.get("action") or "execute"),
+            exit_code=int(attempt.get("exit_code") or 0),
+            session_id=attempt.get("session_id"),
+            verify_disp=attempt.get("verification_status"),
+            wt_handle=wt_handle,
+            work_dir=work_dir,
+            host_labels=host_labels,
+            check_result=stable_res,
+            save_state=save_state,
+            append_jsonl=append_jsonl,
+            git_head=git_head,
+            git_status=git_status,
+            emit_finished=False,
+        )
+        return disp, None
+
+    # Defensive validation of worker-supplied outcome["reusable_instance"].
+    if not isinstance(outcome, Mapping):
+        return _fail_instance(
+            ["execution outcome JSON is missing or not an object"],
+            detail_summary="execution outcome JSON is missing or not an object",
+        )
+    raw_inst = outcome.get("reusable_instance")
+    if not isinstance(raw_inst, Mapping):
+        return _fail_instance(
+            [
+                "outcome JSON is missing required `reusable_instance` object "
+                f"(got {type(raw_inst).__name__ if raw_inst is not None else 'missing'})"
+            ],
+            detail_summary="outcome JSON is missing required `reusable_instance` object",
+        )
+
+    raw_e_items = raw_inst.get("e_items")
+    raw_v_items = raw_inst.get("v_items")
+    shape_errors: list[str] = []
+    if not isinstance(raw_e_items, Mapping):
+        shape_errors.append(
+            f"reusable_instance.e_items must be an object (got {type(raw_e_items).__name__})"
+        )
+    else:
+        for ek, ev in raw_e_items.items():
+            if not isinstance(ek, str) or not isinstance(ev, Mapping):
+                shape_errors.append(
+                    f"reusable_instance.e_items[{ek!r}] must be an object"
+                )
+    if not isinstance(raw_v_items, Mapping):
+        shape_errors.append(
+            f"reusable_instance.v_items must be an object (got {type(raw_v_items).__name__})"
+        )
+    else:
+        for vk, vv in raw_v_items.items():
+            if not isinstance(vk, str) or not isinstance(vv, Mapping):
+                shape_errors.append(
+                    f"reusable_instance.v_items[{vk!r}] must be an object"
+                )
+    if shape_errors:
+        return _fail_instance(shape_errors)
+
+    source_path = (
+        str(receipt.get("source_path") or receipt.get("plan_path") or "")
+        .strip()
+        .replace("\\", "/")
+    )
+    base_head = str(receipt.get("base_head") or "").strip()
+    source_bytes_sha256 = str(receipt.get("source_bytes_sha256") or "").strip()
+    frozen_region_digest = str(receipt.get("frozen_region_digest") or "").strip()
+
+    run_owned_commits, changed_paths = _collect_reusable_run_commits_and_paths(
+        target_dir,
+        base_head,
+        id6,
+        run_id,
+        isolated_lane=wt_handle is not None,
+        source_path=source_path,
+    )
+    scope_delta, scope_errors = _reconcile_reusable_scope_delta(
+        repo, id6, receipt, changed_paths, raw_inst
+    )
+    if scope_errors:
+        return _fail_instance(scope_errors)
+
+    fin_verifier_verdict, _decided_by, _decision = finalize_verification_from_attempt(
+        attempt, verify_ran=bool(validate)
+    )
+    try:
+        record = reusable_ipd.build_reusable_instance_record(
+            run_id=run_id,
+            plan_id=id6,
+            source_path=source_path,
+            source_bytes_sha256=source_bytes_sha256,
+            frozen_region_digest=frozen_region_digest,
+            base_head=base_head,
+            e_items=raw_e_items,
+            v_items=raw_v_items,
+            scope_delta=scope_delta,
+            commits=run_owned_commits,
+            verifier_verdict=fin_verifier_verdict,
+        )
+        inst_file = reusable_ipd.write_reusable_instance_record(
+            run_dir, record, repo_root=repo
+        )
+    except ValueError as exc:
+        return _fail_instance([str(exc)], detail_summary=str(exc))
+
+    inst_res = reusable_ipd.verify_reusable_instance_record(
+        repo,
+        run_dir,
+        id6,
+        receipt,
+        expected_commits=run_owned_commits,
+        target_dir=target_dir,
+    )
+    if not inst_res.ok:
+        return _fail_instance(
+            [f.detail for f in inst_res.findings],
+            detail_summary="; ".join(f.detail for f in inst_res.findings),
+        )
+
+    # All three Section 4.7 predicates passed. Integrate product commits or tear down a clean zero-commit lane.
+    if wt_handle is not None and work_dir:
+        commits_ahead = len(run_owned_commits)
+        rc_cnt, cnt_out, _cnt_err = _run_git(
+            Path(work_dir), ["rev-list", "--count", f"{wt_handle.base_commit}..HEAD"]
+        )
+        if rc_cnt == 0 and cnt_out.strip().isdigit():
+            commits_ahead = int(cnt_out.strip())
+
+        matched_attempts = lane_containment.item_lane_attempt_numbers(item, wt_handle)
+        if not matched_attempts and attempt.get("number") is not None:
+            matched_attempts = (int(attempt["number"]),)
+
+        if commits_ahead > 0:
+            val_runner = make_validation_runner(
+                state, run_dir, item, suite_check=run_suite_check
+            )
+
+            def _publish_reusable(_item: Any, _handle: Any) -> tuple[bool, str, str]:
+                return integrate_lane_branch(repo, _handle, _item["id6"], val_runner)
+
+            integrated, integ_reason, integ_kind = integrate_under_repository_lock(
+                repo,
+                item,
+                wt_handle,
+                state=state,
+                holder_label=integration_lock_holder_label(state),
+                integrate=_publish_reusable,
+                progress=integration_lock_progress_reporter(),
+                run_checked=globals()["run_checked"],
+            )
+            if not integrated:
+                _record_lane_ending_facts(
+                    attempt,
+                    work_dir,
+                    git_head_fn=git_head,
+                    git_status_fn=git_status,
+                )
+                decision = record_integration_refusal(
+                    run_dir=run_dir,
+                    state=state,
+                    item=item,
+                    attempt=attempt,
+                    integ_kind=integ_kind,
+                    integ_reason=integ_reason,
+                    branch=wt_handle.branch,
+                    save_state=save_state,
+                    append_jsonl=append_jsonl,
+                )
+                operator_reason = (
+                    item.get("integration_deferral")
+                    or read_integration_cause(integ_reason)[2]
+                )
+                render_record_integration_refusal(
+                    item,
+                    code=decision.status,
+                    reason=operator_reason,
+                    branch=wt_handle.branch,
+                )
+                lane_containment.record_lane_preserved(
+                    run_dir=run_dir,
+                    item=item,
+                    handle=wt_handle,
+                    reason=(
+                        f"reusable IPD instance commits failed integration ({decision.status}): "
+                        "lane preserved without consuming begin receipt"
+                    ),
+                    reason_codes=("not-integrated",),
+                )
+                save_state(run_dir, state)
+                print(
+                    pal(
+                        f"  ! IPD {id6} reusable instance verified on lane {wt_handle.branch} "
+                        f"but NOT integrated to main ({decision.status}): {operator_reason}",
+                        "yellow",
+                    ),
+                    file=sys.stderr,
+                )
+                return decision.status, None
+
+            _record_lane_ending_facts(
+                attempt,
+                work_dir,
+                git_head_fn=git_head,
+                git_status_fn=git_status,
+            )
+            attempt["ending_head"] = git_head(repo)
+            attempt["ending_status"] = git_status(repo)
+            attempt["integrated"] = integ_reason
+            if lane_containment.lane_preserved_for_missing_input(item):
+                missing_input_reason = (
+                    "a missing-input report was refused; the lane is preserved and "
+                    "paused (spec 50wuq-buw14 R3.2) so its evidence is not destroyed"
+                )
+                lane_containment.record_preserved_lane_state(
+                    item=item,
+                    handle=wt_handle,
+                    reason=missing_input_reason,
+                    reason_codes=("missing-input-refused",),
+                )
+            else:
+                td = lane_containment.teardown_lane_if_classified(
+                    repo=repo,
+                    handle=wt_handle,
+                    run_dir=run_dir,
+                    item=item,
+                    attempts=matched_attempts or None,
+                )
+                if td.torn_down:
+                    if _preserved_state_matches_handle(item, wt_handle):
+                        lane_containment.clear_preserved_lane_state(item)
+                    wt_handle = None
+                else:
+                    lane_containment.record_lane_preserved(
+                        run_dir=run_dir,
+                        item=item,
+                        handle=wt_handle,
+                        reason=td.reason,
+                        reason_codes=td.reason_codes,
+                        detail=td.inventory.as_dict(),
+                    )
+        else:
+            # Zero commits beyond base (read-only audit runbook): skip merge and tear down iff clean.
+            _record_lane_ending_facts(
+                attempt,
+                work_dir,
+                git_head_fn=git_head,
+                git_status_fn=git_status,
+            )
+            attempt["ending_head"] = git_head(repo)
+            attempt["ending_status"] = git_status(repo)
+            td = lane_containment.teardown_lane_if_classified(
+                repo=repo,
+                handle=wt_handle,
+                run_dir=run_dir,
+                item=item,
+                attempts=matched_attempts or None,
+            )
+            if not td.torn_down:
+                dirty_reason = _redact_absolute_paths(
+                    f"read-only reusable IPD lane has unclassified dirty files: {td.reason}"
+                )
+                record_refusal(
+                    item,
+                    code="reusable-lane-unclassified-dirty",
+                    reason=dirty_reason,
+                    remedy="inspect the preserved lane worktree and commit or remove unexpected files",
+                )
+                lane_containment.record_lane_preserved(
+                    run_dir=run_dir,
+                    item=item,
+                    handle=wt_handle,
+                    reason=dirty_reason,
+                    reason_codes=td.reason_codes,
+                    detail=td.inventory.as_dict(),
+                )
+                attempt["disposition"] = "fail-gate"
+                item["status"] = "fail-gate"
+                save_state(run_dir, state)
+                print(
+                    pal(
+                        f"  ! IPD {id6} read-only reusable lane PRESERVED (unclassified dirty files): "
+                        f"{dirty_reason}",
+                        "yellow",
+                    ),
+                    file=sys.stderr,
+                )
+                return "fail-gate", None
+            if _preserved_state_matches_handle(item, wt_handle):
+                lane_containment.clear_preserved_lane_state(item)
+            wt_handle = None
+    else:
+        with contextlib.suppress(Exception):
+            attempt["ending_head"] = git_head(repo)
+        with contextlib.suppress(Exception):
+            attempt["ending_status"] = git_status(repo)
+
+    # Consume the single shared control-root begin receipt only after verification + integration/teardown succeed.
+    ipd_lifecycle.consume_begin_receipt(repo, id6)
+
+    inst_rel = f"instances/{id6}.json"
+    inst_digest = hashlib.sha256(inst_file.read_bytes()).hexdigest()
+    item.pop(REUSABLE_INSTANCE_REFUSAL_KEY, None)
+    item.pop("recovery_next", None)
+    existing_ref = refusal_of_item(item)
+    if (
+        existing_ref is not None
+        and existing_ref.code == reusable_ipd.CODE_REUSE_INSTANCE
+    ):
+        item.pop(REFUSAL_KEY, None)
+
+    attempt["reusable_instance_path"] = inst_rel
+    attempt["reusable_instance_digest"] = inst_digest
+    attempt["reusable_instance_verified"] = True
+    attempt["disposition"] = "executed"
+
+    item["reusable_instance_path"] = inst_rel
+    item["reusable_instance_digest"] = inst_digest
+    item["reusable_instance_verified"] = True
+    item["status"] = "executed"
+    with contextlib.suppress(DriverError):
+        item["last_plan_path"] = str(
+            resolve_plan_path(repo, item.get("configured_file", ""), id6)
+        )
+
+    teardown_superseded_sibling_lanes(
+        repo,
+        run_dir,
+        item,
+        active_handle=active_wt_handle,
+    )
+    save_state(run_dir, state)
+    append_jsonl(
+        run_dir / "events.jsonl",
+        {
+            "at": utc_now(),
+            "event": "reusable-instance-verified",
+            "id6": id6,
+            "setid": item.get("setid", ""),
+            "run_id": run_id,
+            "instance_path": inst_rel,
+            "instance_digest": inst_digest,
+            "source_bytes_sha256": source_bytes_sha256,
+            "commits": list(run_owned_commits),
+        },
+    )
+    print(
+        pal(
+            f"  \u2713 IPD {id6} reusable instance verified ({inst_rel}; standing source untouched)",
+            "green",
+        )
+    )
+    return "executed", None
+
+
 # Mapping from runner action names ('execute', 'review', 'plan') onto host-capability
 # contract action classes in `host_sandbox_profile.ACTION_CLASSES`.
 #
@@ -60034,7 +61184,16 @@ def try_adopt_fix_it_lane(
         and prev_attempt.get("finalize_retry_scheduled") is not False
         and prev_attempt.get("disposition") != FINALIZE_RETRY_EXHAUSTED_STATUS
     )
-    if not (is_turn_correction or is_retryable_finalize_refusal):
+    is_reusable_instance_retry = (
+        bool(prev_attempt.get("reusable_instance_refused"))
+        and prev_attempt.get("reusable_instance_retry_scheduled") is True
+        and prev_attempt.get("disposition") != FINALIZE_RETRY_EXHAUSTED_STATUS
+    )
+    if not (
+        is_turn_correction
+        or is_retryable_finalize_refusal
+        or is_reusable_instance_retry
+    ):
         return None
 
     prior_wt = prev_attempt.get("worktree")
@@ -61956,6 +63115,12 @@ def execute_item_core(
         pass
 
     self_finalize = options.get("self_finalize", True)
+    is_reusable = (
+        not is_review
+        and not is_production
+        and not is_prompt_execution
+        and _is_reusable_prompt_item(item, plan_path)
+    )
     effective_action = (
         "review" if is_review else ("plan" if is_production else "execute")
     )
@@ -63958,6 +65123,50 @@ def execute_item_core(
                         "failed": collection.get("failed"),
                     },
                 )
+
+        # reuseipd-02 (`43kim-mis86` E-02): immediate pre-remand containment check for standing
+        # reusable IPDs BEFORE `check_status_untooled_range`, `check_lane_hook_bypass`, verifier
+        # remand, and integration gates so a source mutation or terminal move is never re-queued.
+        if is_reusable:
+            from agent_workflows import ipd_lifecycle as _reuse_lc
+            from agent_workflows import reusable_ipd as _reuse_mod
+
+            reuse_receipt = _reuse_lc.read_receipt(repo, item["id6"])
+            if reuse_receipt is not None:
+                reuse_target_dir = Path(work_dir) if work_dir else repo
+                no_move_res = _reuse_mod.verify_reusable_no_terminal_move(
+                    repo, item["id6"], reuse_receipt, target_dir=reuse_target_dir
+                )
+                failed_reuse_res = (
+                    no_move_res
+                    if not no_move_res.ok
+                    else _reuse_mod.verify_reusable_source_stable(
+                        repo, item["id6"], reuse_receipt, target_dir=reuse_target_dir
+                    )
+                )
+                if not failed_reuse_res.ok:
+                    _contain_reusable_source_violation(
+                        repo=repo,
+                        run_dir=run_dir,
+                        state=state,
+                        item=item,
+                        attempt=attempt,
+                        attempt_no=attempt_no,
+                        action=action,
+                        exit_code=exit_code,
+                        session_id=session_id,
+                        verify_disp=None,
+                        wt_handle=wt_handle,
+                        work_dir=work_dir,
+                        host_labels=host_labels,
+                        check_result=failed_reuse_res,
+                        save_state=save_state,
+                        append_jsonl=append_jsonl,
+                        git_head=git_head,
+                        git_status=git_status,
+                        emit_finished=True,
+                    )
+                    return
 
         # fixfirst-07 (18fuk-faj77) E-02 & E-03: detect untooled status changes and hook-skipping commits in lane
         if not is_review and not is_production and not is_prompt_execution:
@@ -68822,7 +70031,28 @@ def execute_item_core(
                 "substantially-complete",
             )
         ):
-            if (
+            if is_reusable and self_finalize and integration.earned:
+                disposition, wt_handle = complete_reusable_ipd_instance(
+                    repo=repo,
+                    run_dir=run_dir,
+                    state=state,
+                    item=item,
+                    attempt=attempt,
+                    attempt_no=attempt_no,
+                    outcome=outcome,
+                    wt_handle=wt_handle,
+                    work_dir=work_dir,
+                    validate=bool(validate),
+                    host_labels=host_labels,
+                    save_state=save_state,
+                    append_jsonl=append_jsonl,
+                    integrate_lane_branch=integrate_lane_branch,
+                    make_validation_runner=make_integration_validation_runner,
+                    run_suite_check=run_suite_check,
+                    git_head=git_head,
+                    git_status=git_status,
+                )
+            elif (
                 self_finalize
                 and work_dir
                 and wt_handle is not None
@@ -70124,7 +71354,7 @@ def execute_item_core(
                             save_state=save_state,
                             append_jsonl=append_jsonl,
                         )
-            if disposition == "executed":
+            if disposition == "executed" and not is_reusable:
                 if not (item.get("backlog_close") or {}).get("closed"):
                     process_backlog_close(run_dir, state, item)
                 executed_plan_evidence: str | None = None
@@ -70213,6 +71443,13 @@ def execute_item_core(
             if is_production and not attempt.get("turn_failure_kind"):
                 attempt["turn_retry_skipped"] = (
                     "production turn without turn_failure_kind (owned by production Set correction loop)"
+                )
+            elif is_reusable and (
+                attempt.get("reusable_instance_refused") is not None
+                or attempt.get("reusable_containment_code") is not None
+            ):
+                attempt["turn_retry_skipped"] = (
+                    "reusable IPD instance/containment failure (owned by reusable instance loop)"
                 )
             else:
                 disposition = handle_turn_failure_retry(
@@ -75916,6 +77153,11 @@ def edge_satisfied(
             except Exception:
                 field = None
             effective = field
+        if bucket == "reusable" or effective == "reusable":
+            return False, (
+                f"{tok}: target {edge.id6} is a standing reusable plan "
+                f"(directory {bucket!r}) and cannot satisfy an executed: dependency"
+            )
         if effective not in allowed:
             return False, (
                 f"{tok}: target {edge.id6} is {effective!r} "
@@ -76170,6 +77412,21 @@ def cascade_dependency_blocked(
                 if entry is None:
                     continue
                 st = entry.get("status")
+                # Guard: a standing reusable IPD never transitions to terminal on-disk `executed/`;
+                # its in-queue `executed` status records one verified instance run and MUST NEVER
+                # satisfy an `executed:<id6>` dependency edge.
+                if (
+                    edge.kind == "executed"
+                    and entry.get("initial_status") == "reusable"
+                ):
+                    if st in TERMINAL_STATES:
+                        tok = edge.canonical()
+                        dead.append(tok)
+                        reasons[tok] = (
+                            f"target {edge.id6} is a standing reusable plan "
+                            f"(in-run status {st!r}) and cannot satisfy an executed: dependency"
+                        )
+                    continue
                 # SAME action-aware bar as `edge_satisfied`; do NOT hardcode
                 # EXECUTION_SUCCESS_STATES here (that made a review-mode Set run impossible).
                 required = (

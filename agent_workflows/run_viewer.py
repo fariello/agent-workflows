@@ -264,6 +264,7 @@ class RunSummary:
     discarded_user_config: list[dict[str, Any]] = field(default_factory=list)
     allow_unavailable_peers: str | None = None
     ledger: dict[str, Any] | None = None
+    reusable_instances: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def timestamp_dt(self) -> datetime | None:
@@ -1054,7 +1055,100 @@ def _normalize_report_cell(raw: str) -> str:
     return raw.replace("`", "").strip()
 
 
-def _load_ledger_run_summary(run_dir: Path, ledger_file: Path) -> RunSummary | None:
+def _summarize_reusable_instances(
+    run_dir: Path, repo_root: Path = Path(".")
+) -> list[dict[str, Any]]:
+    """Build compact, leak-safe summaries for persisted reusable IPD instance records."""
+    from agent_workflows import reusable_ipd
+
+    raw_records = reusable_ipd.list_reusable_instance_records(run_dir)
+    summaries: list[dict[str, Any]] = []
+    for rec in raw_records:
+        plan_id = str(rec.get("plan_id") or "").strip()
+        if not plan_id or not _core.is_valid_artifact_id(plan_id):
+            continue
+        rec_run_id = str(rec.get("run_id") or run_dir.name).strip()
+        raw_source = str(rec.get("source_path") or "").strip()
+        try:
+            source_path = reusable_ipd.validate_repo_relative_path(
+                raw_source, label="source_path"
+            )
+        except ValueError:
+            source_path = (
+                _agent_schema.normalize_repo_path(raw_source, repo_root)
+                if raw_source
+                else ""
+            )
+        source_sha = str(rec.get("source_bytes_sha256") or "").strip()
+        raw_v = rec.get("v_items")
+        v_total = len(raw_v) if isinstance(raw_v, Mapping) else 0
+        v_passed = (
+            sum(
+                1
+                for v in raw_v.values()
+                if isinstance(v, Mapping)
+                and str(v.get("result") or "").strip().lower() == "pass"
+            )
+            if isinstance(raw_v, Mapping)
+            else 0
+        )
+        raw_scope = rec.get("scope_delta")
+        scope_result = (
+            str(raw_scope.get("scope_result") or "").strip()
+            if isinstance(raw_scope, Mapping)
+            else ""
+        )
+        raw_commits = rec.get("commits")
+        commits = (
+            [str(c).strip() for c in raw_commits if isinstance(c, str) and c.strip()]
+            if isinstance(raw_commits, list)
+            else []
+        )
+        summaries.append(
+            {
+                "plan_id": plan_id,
+                "run_id": rec_run_id,
+                "source_path": source_path,
+                "source_bytes_sha256": source_sha,
+                "v_passed": v_passed,
+                "v_total": v_total,
+                "scope_result": scope_result,
+                "commits": commits,
+                "instance_path": f"instances/{plan_id}.json",
+            }
+        )
+    return summaries
+
+
+def _format_reusable_instances_lines(
+    instances: Sequence[Mapping[str, Any]], *, indent: str = "  "
+) -> list[str]:
+    """Render a compact human-readable reusable IPD instances block (pure ASCII)."""
+    if not instances:
+        return []
+    lines = [f"{indent}Reusable IPD instances ({len(instances)}):"]
+    for inst in instances:
+        plan_id = str(inst.get("plan_id") or "")
+        v_passed = int(inst.get("v_passed") or 0)
+        v_total = int(inst.get("v_total") or 0)
+        scope_res = str(inst.get("scope_result") or "-")
+        commits = inst.get("commits")
+        commit_cnt = len(commits) if isinstance(commits, list) else 0
+        sha = str(inst.get("source_bytes_sha256") or "")
+        sha_short = sha[:12] if sha else "-"
+        src = str(inst.get("source_path") or "-")
+        rec_path = str(inst.get("instance_path") or f"instances/{plan_id}.json")
+        lines.append(
+            f"{indent}  - {plan_id}: V {v_passed}/{v_total} pass, "
+            f"scope={scope_res}, commits={commit_cnt}, sha256={sha_short}, "
+            f"source={src}, record={rec_path}"
+        )
+    return lines
+
+
+def _load_ledger_run_summary(
+    run_dir: Path, ledger_file: Path, repo_root: Path = Path(".")
+) -> RunSummary | None:
     """Reconstruct a RunSummary for a ledger-only run directory (`27bay-dan32` / `64rak-ziv35` E-02).
 
     Reads and verifies `ledger.jsonl` via `RunLedgerStore.read_records(verify=True)` (read-only;
@@ -1121,6 +1215,7 @@ def _load_ledger_run_summary(run_dir: Path, ledger_file: Path) -> RunSummary | N
         runtime_seconds=runtime_seconds,
         runtime_str=runtime_str,
         ledger=ledger_payload,
+        reusable_instances=_summarize_reusable_instances(run_dir, repo_root),
     )
 
 
@@ -1133,7 +1228,7 @@ def load_run_summary(run_dir: Path, repo_root: Path = Path(".")) -> RunSummary |
     report_file = run_dir / "execution-report.md"
     ledger_file = run_dir / "ledger.jsonl"
     if not state_file.is_file() and not report_file.is_file() and ledger_file.is_file():
-        return _load_ledger_run_summary(run_dir, ledger_file)
+        return _load_ledger_run_summary(run_dir, ledger_file, repo_root)
 
     run_id = run_dir.name
     created_at = None
@@ -1646,6 +1741,7 @@ def load_run_summary(run_dir: Path, repo_root: Path = Path(".")) -> RunSummary |
         discarded_user_config_keys=discarded_user_config_keys(discarded_events),
         discarded_user_config=discarded_events,
         allow_unavailable_peers=allow_unavailable_peers,
+        reusable_instances=_summarize_reusable_instances(run_dir, repo_root),
     )
 
 
@@ -3023,6 +3119,8 @@ def format_run_human(
         cancel_reason = run.ledger.get("cancellation_reason")
         if cancel_reason:
             lines.append(f"  cancellation: {cancel_reason}")
+        if run.reusable_instances:
+            lines.extend(_format_reusable_instances_lines(run.reusable_instances))
         lines.append(
             f"  inspect: aw runs status {run.run_id} | aw runs show {run.run_id}"
         )
@@ -3108,6 +3206,9 @@ def format_run_human(
             lines.append(tbl)
         if detail:
             lines.extend(render_step_details(run.steps, term))
+
+    if run.reusable_instances:
+        lines.extend(_format_reusable_instances_lines(run.reusable_instances))
 
     return "\n".join(lines)
 
@@ -4515,6 +4616,8 @@ def _run_viewer_cli_impl(args: argparse.Namespace, repo_root: Path) -> int:
                 r_dict["run_dir"] = _agent_schema.normalize_repo_path(
                     r_dict["run_dir"], repo_root
                 )
+                if not r_dict.get("reusable_instances"):
+                    r_dict.pop("reusable_instances", None)
             if len(summaries) > 1:
                 payload["summary"] = build_multi_run_summary_dict(summaries)
             if excluded_data:
@@ -4550,6 +4653,8 @@ def _run_viewer_cli_impl(args: argparse.Namespace, repo_root: Path) -> int:
                 s_dict["run_dir"] = _agent_schema.normalize_repo_path(
                     s_dict["run_dir"], repo_root
                 )
+                if not s_dict.get("reusable_instances"):
+                    s_dict.pop("reusable_instances", None)
                 raw_items.append(s_dict)
 
         for item_payload in raw_items:

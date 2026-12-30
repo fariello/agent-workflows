@@ -21,16 +21,16 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Reusable worker and verifier prompts and shared runner completion path
 
-- [ ] E-01 Update `agent_workflows/runner_shared.py::build_prompt` and `agent_workflows/runner_shared.py::build_verifier_prompt` for standing reusable IPDs
+- [x] E-01 Update `agent_workflows/runner_shared.py::build_prompt` and `agent_workflows/runner_shared.py::build_verifier_prompt` for standing reusable IPDs
   - Depends on: none
   - Expected outcome: When `item.get("initial_status") == "reusable"` (or `plan_bucket(plan_path) == "reusable"`), emit pure-ASCII reusable prompt instructions without contradicting them with one-off finalize or in-plan edit directives:
     1. `build_prompt` emits a dedicated `## Reusable IPD execution rules` notice stating that the standing plan under `.aw/records/plans/reusable/` must remain untouched (no edits, no status transitions, no move to `executed/`) and specifies the required `reusable_instance` object in the outcome JSON (`e_items` mapping each `E-*` ID to `{"execution_state": "performed"}` and `v_items` mapping each `V-*` ID to `{"result": "pass", "observed_evidence": "...", "evidence_bindings": [{"kind": "...", "ref": "...", "sha256": "..."}]}`). For reusable plans, suppress or replace the conflicting one-off `ipd_lifecycle.runner_owns_lifecycle_notice` finalize clause and in-plan `Observed evidence:` / `Result:` mutation wording in `V_ITEM_REQUIRED_EVIDENCE_RULE` so the worker receives one consistent rulebook.
     2. `build_prompt` wires a `build_reusable_instance_retry_notice(item, recovery)` helper into its `raw_notices` chain reading an explicit item-level refusal payload (`item["reusable_instance_refusal"]`, not `Prior attempt:` which `lane_containment.prior_attempt_summary` filters on isolated turns) and scrubbing out-of-lane paths via `lane_containment.scrub_out_of_lane_paths` when `lane_root is not None`, so retryable `IPD-REUSE-INSTANCE` failures supply an actionable correction packet naming missing or failing V-items, missing evidence bindings, or scope-delta gaps.
     3. `build_verifier_prompt` (when `audit=False` and the item is reusable) replaces the one-off finalize notice and in-plan `Observed evidence:` wording with instructions telling the independent verifier to validate the standing source plan's requirements against the candidate repository diff, test output, and the worker's `reusable_instance` object in `{outcome}`, and to fail verification if the standing source file in `reusable/` was edited or moved.
     One-off `approved` and `auto-approved` prompts (and `audit=True` prompts) remain byte-identical, and all emitted prompts remain pure ASCII (`tests/test_driver_prompt_ascii.py`).
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Implement `complete_reusable_ipd_instance` (proposed) and wire containment, completion, and dependency-edge guards in `agent_workflows/runner_shared.py`
+- [x] E-02 Implement `complete_reusable_ipd_instance` (proposed) and wire containment, completion, and dependency-edge guards in `agent_workflows/runner_shared.py`
   - Depends on: E-01
   - Expected outcome: `agent_workflows/runner_shared.py` defines `complete_reusable_ipd_instance(...)` (importing `reusable_ipd` and `ipd_lifecycle` function-locally per `runner_shared.py` module convention) and wires reusable execution through two phases in `execute_item_core` whenever `is_reusable = item.get("initial_status") == "reusable"` (never calling `driver_finalize` for a reusable plan):
     1. **Immediate containment check (BEFORE `check_status_untooled_range`, `check_lane_hook_bypass`, verifier remand, and integration gates):** after lane submissions are collected, if `is_reusable` is True and a begin receipt exists (`ipd_lifecycle.read_receipt(repo, id6)`), run `reusable_ipd.verify_reusable_no_terminal_move(repo, id6, receipt, target_dir=target_dir)` first and `reusable_ipd.verify_reusable_source_stable(repo, id6, receipt, target_dir=target_dir)` second (where `target_dir = Path(work_dir) if work_dir else repo`). If either fails, immediately emit the exact redacted `[IPD-REUSE-NO-TERMINAL-MOVE]` or `[IPD-REUSE-SOURCE-STABLE]` refusal via `record_refusal` (using repo-relative paths and `_redact_absolute_paths`), preserve/quarantine the lane without integrating to `main` (`lane_containment.record_lane_preserved` when `wt_handle is not None`), mark `disposition = "fail-gate"`, `attempt["disposition"] = "fail-gate"`, and `item["status"] = "fail-gate"` (non-retryable `FAIL ITEM after containment`), save state, emit `ipd-finished`, and return so `run_queue_core` cascades dependents via `cascade_dependency_blocked` on its next iteration instead of letting `check_status_untooled_range`, `check_lane_hook_bypass`, `handle_verification_refusal`, or `handle_turn_failure_retry` re-queue the violation.
@@ -43,18 +43,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
        - Call `ipd_lifecycle.consume_begin_receipt(repo, id6)` (one shared control-root receipt per `sync_receipt_into_worktree`) once verification and any required integration succeed so subsequent run instances start cleanly.
        - Record `reusable_instance_path` (relative to `run_dir`, `instances/<id6>.json`), `reusable_instance_digest`, and `reusable_instance_verified = True` on `attempt` and `item`; append a `reusable-instance-verified` event to `events.jsonl`; mark the queue item `executed` (matching `agent_workflows/artifact_audit.py`'s existing `("reusable", "reusable")` rule for completed `execute` items); and gate the post-arm `if disposition == "executed":` autoclose block in `execute_item_core` on `not is_reusable` so `process_backlog_close`, `process_autoclose`, and `report_discharged_gate_backlog_items` are never invoked for a reusable plan.
     4. **Dependency-edge and cascade protection:** ensure `edge_satisfied` (which already checks on-disk disposition for `executed:<id6>`) explicitly rejects a reusable target with a clear reason and guard `cascade_dependency_blocked` so an in-run queue item whose `initial_status == "reusable"` never counts as satisfying an `executed:<id6>` dependency edge even when its queue status is `executed`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Run inspection surface and end-to-end runner integration tests
 
-- [ ] E-03 Surface reusable instance records in `agent_workflows/run_viewer.py` (`aw runs`) and `agent_workflows/run_cli.py` (`aw runs show`)
+- [x] E-03 Surface reusable instance records in `agent_workflows/run_viewer.py` (`aw runs`) and `agent_workflows/run_cli.py` (`aw runs show`)
   - Depends on: E-02
   - Expected outcome: Both run inspection surfaces read recorded reusable instances via `reusable_ipd.list_reusable_instance_records(...)` with repo-relative `source_path` and run-dir-relative `instance_path` (`instances/<id6>.json`), never leaking absolute filesystem paths:
     1. **`agent_workflows/run_viewer.py`** (driver runs inspected by `aw runs <target>`, `aw runs list`, and `aw show runs`): add `reusable_instances: list[dict[str, Any]] = field(default_factory=list)` to `RunSummary` and populate it in `load_run_summary` from `reusable_ipd.list_reusable_instance_records(run_dir)` with summary entries (`plan_id`, `run_id`, `source_path`, `source_bytes_sha256`, `v_passed`, `v_total`, `scope_result`, `commits`, `instance_path`). In `_run_viewer_cli_impl`, omit `"reusable_instances"` from `--json` and `--agent` run dictionaries when empty (sanitizing via `_sanitize_agent_value` under `--agent`) so existing runs with zero reusable instances stay unchanged, and render a compact reusable-instances summary block in `format_run_human` only when `run.reusable_instances` is non-empty.
     2. **`agent_workflows/run_cli.py::_run_show`** (hash-chained `ledger.jsonl` runs inspected by `aw runs show <target>`): check `reusable_ipd.list_reusable_instance_records(ledger_file.parent)`; include `"reusable_instances"` in `--json` and `--agent` output when non-empty and render the matching compact reusable-instances summary block in human output when non-empty, without altering output for ledger runs that executed no reusable IPDs or changing `_run_show`'s refusal for driver runs that lack `ledger.jsonl`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add end-to-end runner integration tests in `tests/test_reusable_ipd_runner.py` (proposed) and run validation
+- [x] E-04 Add end-to-end runner integration tests in `tests/test_reusable_ipd_runner.py` (proposed) and run validation
   - Depends on: E-01, E-02, E-03
   - Expected outcome: `tests/test_reusable_ipd_runner.py` executes real `execute_item_core` / `run_queue_core` / viewer / CLI scenarios against temporary git repositories with standing `reusable/` plans (zero source-inspection code-pinning):
     - Prompt and verifier prompt checks: reusable execute/verifier prompts are pure ASCII, omit conflicting one-off finalize/in-plan-edit directives, forbid standing-file edits, declare `reusable_instance`, render `IPD-REUSE-INSTANCE` correction packets via `build_reusable_instance_retry_notice` (with out-of-lane paths scrubbed), and leave one-off `approved` and `audit=True` prompts byte-identical.
@@ -67,7 +67,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - Run inspection surfaces: `aw runs <run-id>` (`run_viewer`, human / `--json` / `--agent`) renders the recorded reusable instance summary for a real driver run and leaves runs without reusable instances unchanged; `aw runs show <ledger-run>` (`run_cli._run_show`, human / `--json` / `--agent`) renders the summary for a ledger-backed run directory carrying `instances/<id6>.json` and leaves runs without reusable instances unchanged.
     - `agent_workflows/run_evidence.py::prove_predicate_reachability` returns `reachable` for `reusable_ipd.verify_reusable_source_stable`, `reusable_ipd.verify_reusable_instance_record`, `reusable_ipd.verify_reusable_no_terminal_move`, `reusable_ipd.write_reusable_instance_record`, and `runner_shared.complete_reusable_ipd_instance`.
     All targeted tests, bare `python3 -m pytest`, `python3 -m mypy agent_workflows`, and `aw check --agent` pass.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -146,24 +146,24 @@ No open questions. Prompt structure, retry budget (`frozen_retry_budget`), conta
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted output of `python3 -m pytest -o addopts="" tests/test_reusable_ipd_runner.py tests/test_driver_prompt_ascii.py` asserting that reusable execute/verifier prompts are pure ASCII, omit conflicting one-off finalize/in-plan-edit directives, forbid standing-file edits, declare `reusable_instance`, render scrubbed `IPD-REUSE-INSTANCE` correction packets via `build_reusable_instance_retry_notice`, and leave one-off `approved` and `audit=True` prompts byte-identical.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" tests/test_reusable_ipd_runner.py tests/test_driver_prompt_ascii.py` (seed 1777186648) -> `20 passed in 15.95s` (exit 0); re-ran `python3 -m pytest -o addopts="" tests/test_reusable_ipd_runner.py` after core-tier marker split (seed 2746036869) -> `17 passed in 15.55s` (exit 0).
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Pasted output of `python3 -m pytest -o addopts="" tests/test_reusable_ipd_runner.py tests/test_already_landed_dispatch.py tests/test_artifact_audit.py` confirming end-to-end execution of mutating and read-only reusable IPDs, consecutive multi-run execution, immediate pre-remand containment on `IPD-REUSE-SOURCE-STABLE` and `IPD-REUSE-NO-TERMINAL-MOVE` (including with `--validate` enabled and untooled/hook-bypass moves), bounded retry on incomplete or malformed `IPD-REUSE-INSTANCE` records, `process_backlog_close`/`process_autoclose`/`report_discharged_gate_backlog_items` skipping, and `executed:<id6>` dependency-edge and cascade protection.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" tests/test_reusable_ipd_runner.py tests/test_already_landed_dispatch.py tests/test_artifact_audit.py` (seed 2007571277) -> `59 passed in 21.31s` (exit 0); combined targeted suite `python3 -m pytest -o addopts="" tests/test_reusable_ipd_runner.py tests/test_reusable_ipd_records.py tests/test_finidem_reusable_not_finalized.py tests/test_already_landed_dispatch.py tests/test_action_table_runner_parity.py tests/test_artifact_audit.py tests/test_driver_prompt_ascii.py tests/test_run_viewer.py` (seed 1792181016) -> `151 passed in 32.39s` (exit 0).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted output of `python3 -m pytest -o addopts="" tests/test_reusable_ipd_runner.py tests/test_run_viewer.py` confirming `aw runs <run-id>` (`run_viewer`, human / `--json` / `--agent`) renders recorded reusable instance summaries for driver runs, `aw runs show <ledger-run>` (`run_cli._run_show`, human / `--json` / `--agent`) renders summaries for ledger-backed runs carrying `instances/<id6>.json`, and runs without reusable instances remain unchanged.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" tests/test_reusable_ipd_runner.py tests/test_run_viewer.py` (seed 948613704) -> `82 passed in 18.22s` (exit 0).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Pasted output of `python3 -c "from agent_workflows import run_evidence as re; print({p: re.prove_predicate_reachability(p) for p in ('reusable_ipd.verify_reusable_source_stable', 'reusable_ipd.verify_reusable_instance_record', 'reusable_ipd.verify_reusable_no_terminal_move', 'reusable_ipd.write_reusable_instance_record', 'runner_shared.complete_reusable_ipd_instance')})"` confirming every predicate reports `'reachable'`, plus pasted output of bare `python3 -m pytest`, `python3 -m mypy agent_workflows`, and `aw check --agent`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran reachability check -> `{'reusable_ipd.verify_reusable_source_stable': 'reachable', 'reusable_ipd.verify_reusable_instance_record': 'reachable', 'reusable_ipd.verify_reusable_no_terminal_move': 'reachable', 'reusable_ipd.write_reusable_instance_record': 'reachable', 'runner_shared.complete_reusable_ipd_instance': 'reachable'}` (exit 0); ran bare `python3 -m pytest` -> `3986 passed, 1 skipped, 7 warnings in 27.30s` (exit 0, within 30.00s core tier budget; 0 unlisted slow tests); ran `python3 -m mypy agent_workflows` -> `Success: no issues found in 269 source files` (exit 0); ran `aw check --agent` -> `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":49,"findings_by_severity":{"error":0,"warning":0,"info":49}}` (exit 0).
+  - Result: pass
 
 
 ## Approval and execution gate
