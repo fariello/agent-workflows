@@ -1,6 +1,6 @@
 ---
 id: 20yuw-hud44
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/20yuw-hud44.jsonl; use `aw show 20yuw-hud44`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Register op: turn schema, privacy validation, replay, and SQLite turns cache tables
