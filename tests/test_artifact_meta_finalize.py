@@ -174,8 +174,9 @@ def _make_exec_transition(
 
 def test_finalize_op_registration_and_constants():
     assert "finalize" in meta.COVERED_OPS
-    assert "finalize" not in meta.RESERVED_OPS
-    assert "turn" in meta.RESERVED_OPS
+    assert "turn" in meta.COVERED_OPS
+    assert "turn" in meta.OP_PAYLOAD_SCHEMAS
+    assert meta.RESERVED_OPS == ()
     assert meta.OP_PAYLOAD_SCHEMAS["finalize"] == {
         "changed_paths": (list, True),
         "scope_result": (str, True),
@@ -884,11 +885,13 @@ def test_finalize_r12_symlink_containment_and_replay_portability(tmp_path: Path)
 
 
 def test_schema_log_v11_tables_index_and_log_v10_rebuild(tmp_path: Path):
-    assert meta.LOADER_VERSION == "log_v11"
-    assert len(meta.CACHE_TABLES_4_5A) == 42
+    assert meta.LOADER_VERSION == "log_v12"
+    assert len(meta.CACHE_TABLES_4_5A) == 44
     assert list(meta.CACHE_TABLES_4_5A) == sorted(meta.CACHE_TABLES_4_5A)
     assert "changed_paths" in meta.CACHE_TABLES_4_5A
     assert "plan_items" in meta.CACHE_TABLES_4_5A
+    assert "turns" in meta.CACHE_TABLES_4_5A
+    assert "turn_items" in meta.CACHE_TABLES_4_5A
 
     repo = tmp_path / "repo"
     _make_ctx(repo)
@@ -937,7 +940,7 @@ def test_schema_log_v11_tables_index_and_log_v10_rebuild(tmp_path: Path):
             ).fetchall()
         )
         assert tables == sorted(meta.CACHE_TABLES_4_5A)
-        assert len(tables) == 42
+        assert len(tables) == 44
 
         cp_info = conn2.execute("PRAGMA table_info(changed_paths)").fetchall()
         assert [r[1] for r in cp_info] == [

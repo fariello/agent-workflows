@@ -15,8 +15,10 @@ import contextvars
 import dataclasses
 import datetime
 from datetime import timezone
+from decimal import Decimal, InvalidOperation
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -49,6 +51,7 @@ from agent_workflows import layout as _layout
 from agent_workflows import lifecycle_dirs as _life_dirs
 from agent_workflows import plan_readiness as _plan_read
 from agent_workflows import project_context as _proj_ctx
+from agent_workflows import turn_telemetry as _turn_telemetry
 
 if TYPE_CHECKING:
     from agent_workflows import attention as _attention_mod
@@ -98,7 +101,7 @@ SUPPORTED_TYPES: Tuple[str, ...] = (
     "roadmap",
 )
 
-RESERVED_OPS: Tuple[str, ...] = ("turn",)
+RESERVED_OPS: Tuple[str, ...] = ()
 
 COVERED_OPS: Tuple[str, ...] = (
     "create",
@@ -117,6 +120,28 @@ COVERED_OPS: Tuple[str, ...] = (
     "oq_resolve",
     "oq_defer",
     "finalize",
+    "turn",
+)
+
+TURN_ARTIFACT_TYPES: FrozenSet[str] = frozenset(
+    ("ipd", "spec", "backlog", "prompt", "research")
+)
+TURN_OUTCOMES: FrozenSet[str] = frozenset(
+    ("succeeded", "failed", "refused", "stalled", "interrupted")
+)
+TURN_COST_SOURCES: FrozenSet[str] = frozenset(("host-recorded", "priced"))
+TURN_TOKEN_KEYS: FrozenSet[str] = frozenset(
+    ("input", "output", "cache_read", "cache_write", "reasoning", "total")
+)
+_TURN_ROLES_SET: FrozenSet[str] = frozenset(_turn_telemetry.TURN_ROLES)
+_TURN_COST_KEYS: FrozenSet[str] = frozenset(("amount", "currency"))
+_TURN_ITEM_REQUIRED_KEYS: FrozenSet[str] = frozenset(("item_id", "step_count"))
+_TURN_ITEM_OPTIONAL_KEYS: FrozenSet[str] = frozenset(("tokens", "cost", "wall_seconds"))
+_TURN_ITEM_ALL_KEYS: FrozenSet[str] = (
+    _TURN_ITEM_REQUIRED_KEYS | _TURN_ITEM_OPTIONAL_KEYS
+)
+_ENVELOPE_KEYS: FrozenSet[str] = frozenset(
+    ("v", "seq", "append", "at", "actor", "op", "by_human", "overrides", "message")
 )
 
 FINALIZE_CHANGE_KINDS: FrozenSet[str] = frozenset(
@@ -250,8 +275,8 @@ class FieldDef(NamedTuple):
     allowed_values: Optional[FrozenSet[str]] = None
 
 
-# Per-op payload schemas (E-18): maps op -> dict of {payload_key: (type, required)}
-OP_PAYLOAD_SCHEMAS: Dict[str, Dict[str, Tuple[type, bool]]] = {
+# Per-op payload schemas (E-18): maps op -> dict of {payload_key: (type_or_tuple, required)}
+OP_PAYLOAD_SCHEMAS: Dict[str, Dict[str, Tuple[Union[type, Tuple[type, ...]], bool]]] = {
     "create": {
         "fields": (dict, False),
         "path": (str, True),
@@ -334,7 +359,37 @@ OP_PAYLOAD_SCHEMAS: Dict[str, Dict[str, Tuple[type, bool]]] = {
         "items": (list, True),
         "turns": (list, True),
     },
+    "turn": {
+        "run_id": (str, True),
+        "item_position": (int, True),
+        "attempt": (int, True),
+        "turn_role": (str, True),
+        "turn_index": (int, True),
+        "host": (str, True),
+        "started_at": (str, True),
+        "step_count": (int, True),
+        "outcome": (str, True),
+        "items": (list, True),
+        "attribution": (str, True),
+        "attribution_errors": (int, True),
+        "model": (str, False),
+        "requested_model": (str, False),
+        "variant": (str, False),
+        "ended_at": (str, False),
+        "wall_seconds": ((int, float), False),
+        "tokens": (dict, False),
+        "cost": (dict, False),
+        "cost_source": (str, False),
+        "price_rate_set": (str, False),
+    },
 }
+
+
+def _format_type_spec(type_spec: Union[type, Tuple[type, ...]]) -> str:
+    """Format a single type or tuple of types from OP_PAYLOAD_SCHEMAS for diagnostics."""
+    if isinstance(type_spec, tuple):
+        return " or ".join(t.__name__ for t in type_spec)
+    return type_spec.__name__
 
 
 def is_orchestrator_fields(fields: Mapping[str, Any]) -> bool:
@@ -1232,6 +1287,15 @@ def validate_event(
             skip_leak_check=True,
         )
 
+    elif op == "turn":
+        _validate_turn_event(
+            event,
+            artifact_type=artifact_type,
+            ruleset=None,
+            include_warn=False,
+            skip_leak_check=True,
+        )
+
     # Fields validation if present
     if "fields" in event:
         fields = event["fields"]
@@ -1964,7 +2028,7 @@ def _validate_finalize_event(
         val = ev[req_key]
         if not isinstance(val, req_type):
             raise ValueError(
-                f"finalize event '{req_key}' must be {req_type.__name__}, "
+                f"finalize event '{req_key}' must be {_format_type_spec(req_type)}, "
                 f"got {type(val).__name__}"
             )
 
@@ -2252,6 +2316,483 @@ def _validate_finalize_event(
         prev_turn = t_seq
 
 
+def _turn_identity_key(ev: Mapping[str, Any]) -> Tuple[str, int, int, str, int]:
+    """Return the unique turn-identity 5-tuple for an ``op: turn`` event (spec 11dih-koc76 R-01)."""
+    return (
+        str(ev["run_id"]),
+        int(ev["item_position"]),
+        int(ev["attempt"]),
+        str(ev["turn_role"]),
+        int(ev["turn_index"]),
+    )
+
+
+def _parse_turn_utc_timestamp(label: str, value: Any) -> datetime.datetime:
+    """Validate and parse a UTC ISO-8601 timestamp string for ``op: turn``."""
+    if not isinstance(value, str) or not _RFC3339_RE.match(value):
+        raise ValueError(
+            f"turn event '{label}' must be a valid UTC ISO-8601 timestamp, got {value!r}"
+        )
+    try:
+        parsed = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError(
+            f"turn event '{label}' is not a valid calendar ISO-8601 timestamp: {value!r}"
+        ) from exc
+    if parsed.utcoffset() != datetime.timedelta(0):
+        raise ValueError(
+            f"turn event '{label}' must be in UTC (Z or +00:00), got {value!r}"
+        )
+    return parsed
+
+
+def _validate_turn_string(
+    label: str,
+    value: Any,
+    *,
+    ruleset: Optional["_leak.Ruleset"] = None,
+    include_warn: bool = True,
+    skip_leak_check: bool = False,
+) -> str:
+    """Validate a required or present optional metadata string on an ``op: turn`` event."""
+    if not isinstance(value, str) or not value or value != value.strip():
+        raise ValueError(f"{label} must be a non-empty trimmed string, got {value!r}")
+    _check_string_safety(label, value, prose=False, migration_import=False)
+    _check_no_absolute_paths_in_text(label, value)
+    if not skip_leak_check and ruleset is not None:
+        _check_leak_sanitizer(value, label, ruleset, include_warn=include_warn)
+    return value
+
+
+def _validate_turn_money(
+    label: str,
+    obj: Any,
+    *,
+    ruleset: Optional["_leak.Ruleset"] = None,
+    include_warn: bool = True,
+    skip_leak_check: bool = False,
+) -> Tuple[Decimal, str]:
+    """Validate a canonical base-10 ``{amount, currency}`` money dict for ``op: turn``."""
+    if not isinstance(obj, dict):
+        raise ValueError(f"{label} must be a dict, got {type(obj).__name__}")
+    ckeys = frozenset(obj.keys())
+    if ckeys != _TURN_COST_KEYS:
+        missing = sorted(_TURN_COST_KEYS - ckeys)
+        extra = sorted(ckeys - _TURN_COST_KEYS)
+        raise ValueError(
+            f"{label} must have exact keys ('amount', 'currency') "
+            f"(missing={missing}, extra={extra})"
+        )
+    raw_amount = obj["amount"]
+    if not isinstance(
+        raw_amount, str
+    ) or not _turn_telemetry.CANONICAL_DECIMAL_RE.match(raw_amount):
+        raise ValueError(
+            f"{label}.amount must be a canonical non-negative base-10 decimal string "
+            f"(no floats, no scientific notation, no trailing fractional zeros), got {raw_amount!r}"
+        )
+    try:
+        dec_amount = Decimal(raw_amount)
+    except InvalidOperation as exc:
+        raise ValueError(
+            f"{label}.amount is not a valid decimal: {raw_amount!r}"
+        ) from exc
+    raw_currency = obj["currency"]
+    if not isinstance(raw_currency, str) or not _turn_telemetry.ISO_4217_RE.match(
+        raw_currency
+    ):
+        raise ValueError(
+            f"{label}.currency must be a 3-letter uppercase ISO 4217 code, got {raw_currency!r}"
+        )
+    _validate_turn_string(
+        f"{label}.currency",
+        raw_currency,
+        ruleset=ruleset,
+        include_warn=include_warn,
+        skip_leak_check=skip_leak_check,
+    )
+    return dec_amount, raw_currency
+
+
+def _validate_turn_event(
+    ev: Mapping[str, Any],
+    *,
+    artifact_type: Optional[str],
+    ruleset: Optional["_leak.Ruleset"] = None,
+    include_warn: bool = True,
+    skip_leak_check: bool = False,
+) -> None:
+    """Validate schema, numeric/currency/item invariants, and R-08 privacy for ``op: turn``."""
+    if artifact_type is not None and artifact_type not in TURN_ARTIFACT_TYPES:
+        raise ValueError(
+            f"op 'turn' is not allowed for artifact_type {artifact_type!r}; "
+            f"expected one of {sorted(TURN_ARTIFACT_TYPES)}"
+        )
+
+    # Actor rules (11dih-koc76 R-01): actor.tool required, actor.model strictly absent.
+    actor = ev.get("actor")
+    if not isinstance(actor, dict):
+        raise ValueError(
+            f"op 'turn' requires an 'actor' object, got {type(actor).__name__}"
+        )
+    actor_tool = actor.get("tool")
+    if (
+        not isinstance(actor_tool, str)
+        or not actor_tool
+        or actor_tool != actor_tool.strip()
+    ):
+        raise ValueError(
+            "op 'turn' requires 'actor.tool' to be a non-empty trimmed driver/importer identifier"
+        )
+    _check_string_safety(
+        "turn.actor.tool", actor_tool, prose=False, migration_import=False
+    )
+    _check_no_absolute_paths_in_text("turn.actor.tool", actor_tool)
+    if "model" in actor:
+        raise ValueError(
+            "op 'turn' forbids 'actor.model'; record the executed model in payload key 'model'"
+        )
+
+    schema = OP_PAYLOAD_SCHEMAS["turn"]
+    allowed_top_keys = _ENVELOPE_KEYS | frozenset(schema.keys())
+    for k in ev:
+        if k not in allowed_top_keys:
+            raise ValueError(f"unknown payload key '{k}' for op 'turn'")
+
+    for key, (req_type, is_required) in schema.items():
+        if key not in ev:
+            if is_required:
+                raise ValueError(f"turn event missing required key '{key}'")
+            continue
+        val = ev[key]
+        if val is None:
+            if is_required:
+                raise ValueError(f"turn event '{key}' must not be null")
+            raise ValueError(
+                f"turn event optional key '{key}' must be omitted rather than null"
+            )
+        if isinstance(val, bool) or not isinstance(val, req_type):
+            raise ValueError(
+                f"turn event '{key}' must be {_format_type_spec(req_type)} (not bool), "
+                f"got {type(val).__name__}"
+            )
+
+    # Required and optional metadata strings (R-08).
+    _validate_turn_string(
+        "turn.run_id",
+        ev["run_id"],
+        ruleset=ruleset,
+        include_warn=include_warn,
+        skip_leak_check=skip_leak_check,
+    )
+    _validate_turn_string(
+        "turn.host",
+        ev["host"],
+        ruleset=ruleset,
+        include_warn=include_warn,
+        skip_leak_check=skip_leak_check,
+    )
+    for opt_str_key in ("model", "requested_model", "variant"):
+        if opt_str_key in ev:
+            _validate_turn_string(
+                f"turn.{opt_str_key}",
+                ev[opt_str_key],
+                ruleset=ruleset,
+                include_warn=include_warn,
+                skip_leak_check=skip_leak_check,
+            )
+
+    # Positive / non-negative integer invariants.
+    for pos_key in ("item_position", "attempt", "turn_index"):
+        if ev[pos_key] < 1:
+            raise ValueError(
+                f"turn event '{pos_key}' must be >= 1, got {ev[pos_key]!r}"
+            )
+    turn_step_count: int = ev["step_count"]
+    if turn_step_count < 0:
+        raise ValueError(
+            f"turn event 'step_count' must be >= 0, got {turn_step_count!r}"
+        )
+    if ev["attribution_errors"] < 0:
+        raise ValueError(
+            f"turn event 'attribution_errors' must be >= 0, got {ev['attribution_errors']!r}"
+        )
+
+    # Closed enums.
+    if ev["turn_role"] not in _TURN_ROLES_SET:
+        raise ValueError(
+            f"turn event invalid turn_role {ev['turn_role']!r}; "
+            f"expected one of {list(_turn_telemetry.TURN_ROLES)}"
+        )
+    if ev["outcome"] not in TURN_OUTCOMES:
+        raise ValueError(
+            f"turn event invalid outcome {ev['outcome']!r}; "
+            f"expected one of {sorted(TURN_OUTCOMES)}"
+        )
+    if ev["attribution"] != "self-reported":
+        raise ValueError(
+            f"turn event 'attribution' must be 'self-reported', got {ev['attribution']!r}"
+        )
+
+    # UTC timestamps and wall_seconds coupling.
+    started_dt = _parse_turn_utc_timestamp("started_at", ev["started_at"])
+    has_ended_at = "ended_at" in ev
+    if has_ended_at:
+        ended_dt = _parse_turn_utc_timestamp("ended_at", ev["ended_at"])
+        if ended_dt < started_dt:
+            raise ValueError(
+                f"turn event 'ended_at' ({ev['ended_at']!r}) must be >= 'started_at' ({ev['started_at']!r})"
+            )
+
+    turn_wall_seconds: Optional[Union[int, float]] = None
+    if "wall_seconds" in ev:
+        if not has_ended_at:
+            raise ValueError(
+                "turn event 'wall_seconds' must be omitted when 'ended_at' is absent"
+            )
+        ws = ev["wall_seconds"]
+        if not math.isfinite(ws) or ws < 0:
+            raise ValueError(
+                f"turn event 'wall_seconds' must be a finite non-negative number, got {ws!r}"
+            )
+        turn_wall_seconds = ws
+
+    # Turn tokens: strict key allowlist, non-empty when present, non-negative ints.
+    turn_tokens: Optional[Dict[str, int]] = None
+    if "tokens" in ev:
+        raw_tokens = ev["tokens"]
+        if not raw_tokens:
+            raise ValueError(
+                "turn event 'tokens' must be omitted rather than an empty dict"
+            )
+        checked_tokens: Dict[str, int] = {}
+        for tk, tval in raw_tokens.items():
+            if not isinstance(tk, str) or tk not in TURN_TOKEN_KEYS:
+                raise ValueError(
+                    f"turn event unknown token key {tk!r}; "
+                    f"expected subset of {sorted(TURN_TOKEN_KEYS)}"
+                )
+            if isinstance(tval, bool) or not isinstance(tval, int) or tval < 0:
+                raise ValueError(
+                    f"turn event tokens.{tk} must be a non-negative integer (not bool), "
+                    f"got {tval!r}"
+                )
+            checked_tokens[tk] = tval
+        turn_tokens = checked_tokens
+
+    # Cost, cost_source, and price_rate_set invariants (11dih-koc76 R-04).
+    has_cost = "cost" in ev
+    has_cost_source = "cost_source" in ev
+    if has_cost != has_cost_source:
+        raise ValueError(
+            "turn event 'cost' and 'cost_source' must appear together or both be omitted"
+        )
+    turn_cost_dec: Optional[Decimal] = None
+    turn_cost_currency: Optional[str] = None
+    if has_cost:
+        turn_cost_dec, turn_cost_currency = _validate_turn_money(
+            "turn.cost",
+            ev["cost"],
+            ruleset=ruleset,
+            include_warn=include_warn,
+            skip_leak_check=skip_leak_check,
+        )
+        cs = ev["cost_source"]
+        if cs not in TURN_COST_SOURCES:
+            raise ValueError(
+                f"turn event invalid cost_source {cs!r}; "
+                f"expected one of {sorted(TURN_COST_SOURCES)}"
+            )
+        if cs == "priced":
+            if "price_rate_set" not in ev:
+                raise ValueError(
+                    "turn event requires 'price_rate_set' when cost_source is 'priced'"
+                )
+            _validate_turn_string(
+                "turn.price_rate_set",
+                ev["price_rate_set"],
+                ruleset=ruleset,
+                include_warn=include_warn,
+                skip_leak_check=skip_leak_check,
+            )
+        else:
+            if "price_rate_set" in ev:
+                raise ValueError(
+                    "turn event forbids 'price_rate_set' when cost_source is 'host-recorded'"
+                )
+    elif "price_rate_set" in ev:
+        raise ValueError(
+            "turn event forbids 'price_rate_set' when 'cost' and 'cost_source' are absent"
+        )
+
+    # Items array and exact reconciliation (11dih-koc76 R-03).
+    items = ev["items"]
+    if not items:
+        raise ValueError("turn event 'items' must be a non-empty list")
+
+    turn_token_key_set: Optional[FrozenSet[str]] = (
+        frozenset(turn_tokens.keys()) if turn_tokens is not None else None
+    )
+    seen_item_ids: Set[str] = set()
+    sum_steps = 0
+    sum_tokens: Dict[str, int] = (
+        {tk: 0 for tk in turn_tokens} if turn_tokens is not None else {}
+    )
+    sum_cost = Decimal("0")
+    sum_wall_dec = Decimal("0")
+    sum_wall_float = 0.0
+
+    for idx, item in enumerate(items):
+        if not isinstance(item, dict):
+            raise ValueError(
+                f"turn event items[{idx}] must be a dict, got {type(item).__name__}"
+            )
+        ikeys = frozenset(item.keys())
+        missing_ik = sorted(_TURN_ITEM_REQUIRED_KEYS - ikeys)
+        extra_ik = sorted(ikeys - _TURN_ITEM_ALL_KEYS)
+        if missing_ik or extra_ik:
+            raise ValueError(
+                f"turn event items[{idx}] has invalid keys "
+                f"(missing={missing_ik}, extra={extra_ik})"
+            )
+
+        item_id = _validate_turn_string(
+            f"turn.items[{idx}].item_id",
+            item["item_id"],
+            ruleset=ruleset,
+            include_warn=include_warn,
+            skip_leak_check=skip_leak_check,
+        )
+        if item_id != "unattributed" and not _turn_telemetry.VALID_AW_ITEM_ID_RE.match(
+            item_id
+        ):
+            raise ValueError(
+                f"turn event items[{idx}].item_id must be 'E-*', 'V-*', or 'unattributed', "
+                f"got {item_id!r}"
+            )
+        if item_id in seen_item_ids:
+            raise ValueError(
+                f"turn event items contains duplicate item_id: {item_id!r}"
+            )
+        seen_item_ids.add(item_id)
+
+        it_steps = item["step_count"]
+        if isinstance(it_steps, bool) or not isinstance(it_steps, int) or it_steps < 0:
+            raise ValueError(
+                f"turn event items[{idx}].step_count must be a non-negative integer (not bool), "
+                f"got {it_steps!r}"
+            )
+        sum_steps += it_steps
+
+        # items[].tokens
+        if turn_token_key_set is None:
+            if "tokens" in item:
+                raise ValueError(
+                    f"turn event items[{idx}] must omit 'tokens' when turn 'tokens' is absent"
+                )
+        else:
+            if "tokens" not in item:
+                raise ValueError(
+                    f"turn event items[{idx}] requires 'tokens' matching turn 'tokens' keys"
+                )
+            it_tok = item["tokens"]
+            if not isinstance(it_tok, dict):
+                raise ValueError(
+                    f"turn event items[{idx}].tokens must be a dict, got {type(it_tok).__name__}"
+                )
+            it_tok_keys = frozenset(it_tok.keys())
+            if it_tok_keys != turn_token_key_set:
+                missing_tk = sorted(turn_token_key_set - it_tok_keys)
+                extra_tk = sorted(it_tok_keys - turn_token_key_set)
+                raise ValueError(
+                    f"turn event items[{idx}].tokens keys must match turn tokens keys "
+                    f"(missing={missing_tk}, extra={extra_tk})"
+                )
+            for tk, tval in it_tok.items():
+                if isinstance(tval, bool) or not isinstance(tval, int) or tval < 0:
+                    raise ValueError(
+                        f"turn event items[{idx}].tokens.{tk} must be a non-negative integer "
+                        f"(not bool), got {tval!r}"
+                    )
+                sum_tokens[tk] += tval
+
+        # items[].cost
+        if turn_cost_dec is None:
+            if "cost" in item:
+                raise ValueError(
+                    f"turn event items[{idx}] must omit 'cost' when turn 'cost' is absent"
+                )
+        else:
+            if "cost" not in item:
+                raise ValueError(
+                    f"turn event items[{idx}] requires 'cost' when turn 'cost' is present"
+                )
+            it_cost_dec, it_cost_cur = _validate_turn_money(
+                f"turn.items[{idx}].cost",
+                item["cost"],
+                ruleset=ruleset,
+                include_warn=include_warn,
+                skip_leak_check=skip_leak_check,
+            )
+            if it_cost_cur != turn_cost_currency:
+                raise ValueError(
+                    f"turn event items[{idx}].cost.currency ({it_cost_cur!r}) must match "
+                    f"turn cost.currency ({turn_cost_currency!r})"
+                )
+            sum_cost += it_cost_dec
+
+        # items[].wall_seconds
+        if turn_wall_seconds is None:
+            if "wall_seconds" in item:
+                raise ValueError(
+                    f"turn event items[{idx}] must omit 'wall_seconds' when turn 'wall_seconds' is absent"
+                )
+        else:
+            if "wall_seconds" not in item:
+                raise ValueError(
+                    f"turn event items[{idx}] requires 'wall_seconds' when turn 'wall_seconds' is present"
+                )
+            it_ws = item["wall_seconds"]
+            if (
+                isinstance(it_ws, bool)
+                or not isinstance(it_ws, (int, float))
+                or not math.isfinite(it_ws)
+                or it_ws < 0
+            ):
+                raise ValueError(
+                    f"turn event items[{idx}].wall_seconds must be a finite non-negative number "
+                    f"(not bool), got {it_ws!r}"
+                )
+            sum_wall_dec += Decimal(repr(it_ws))
+            sum_wall_float += float(it_ws)
+
+    # Exact totals reconciliation.
+    if sum_steps != turn_step_count:
+        raise ValueError(
+            f"turn event items step_count sum ({sum_steps}) does not equal turn step_count ({turn_step_count})"
+        )
+    if turn_tokens is not None:
+        for tk, expected_tval in turn_tokens.items():
+            if sum_tokens[tk] != expected_tval:
+                raise ValueError(
+                    f"turn event items tokens.{tk} sum ({sum_tokens[tk]}) does not equal "
+                    f"turn tokens.{tk} ({expected_tval})"
+                )
+    if turn_cost_dec is not None and sum_cost != turn_cost_dec:
+        raise ValueError(
+            f"turn event items cost sum ({sum_cost}) does not equal turn cost ({turn_cost_dec})"
+        )
+    if turn_wall_seconds is not None:
+        turn_wall_dec = Decimal(repr(turn_wall_seconds))
+        if sum_wall_dec != turn_wall_dec and not math.isclose(
+            sum_wall_float, float(turn_wall_seconds), rel_tol=0.0, abs_tol=1e-6
+        ):
+            raise ValueError(
+                f"turn event items wall_seconds sum ({sum_wall_float}) does not equal "
+                f"turn wall_seconds ({turn_wall_seconds})"
+            )
+
+
 def _validate_finalize_append_group(
     artifact_type: str,
     app_evs: Sequence[Mapping[str, Any]],
@@ -2306,6 +2847,8 @@ def validate_new_events(
     # Build ruleset with include_warn=True once per call (or reuse caller-supplied ruleset)
     if ruleset is None:
         ruleset = _writer_ruleset(repo_root)
+
+    seen_turn_identities: Set[Tuple[str, int, int, str, int]] = set()
 
     for ev in events:
         validate_event(ev, artifact_type)
@@ -2435,6 +2978,22 @@ def validate_new_events(
                 migration_import=migration_import,
                 skip_leak_check=skip_leak_check,
             )
+        elif ev["op"] == "turn":
+            _validate_turn_event(
+                ev,
+                artifact_type=artifact_type,
+                ruleset=ruleset,
+                include_warn=not migration_import,
+                skip_leak_check=skip_leak_check,
+            )
+            tid = _turn_identity_key(ev)
+            if tid in seen_turn_identities:
+                raise ValueError(
+                    f"duplicate turn identity in batch: "
+                    f"(run_id={tid[0]!r}, item_position={tid[1]}, attempt={tid[2]}, "
+                    f"turn_role={tid[3]!r}, turn_index={tid[4]})"
+                )
+            seen_turn_identities.add(tid)
 
         # Fields string safety
         fields = ev.get("fields")
@@ -2952,6 +3511,9 @@ def replay(
     scope_exceptions: List[Dict[str, Any]] = []
     changed_paths_rows: List[Dict[str, Any]] = []
     plan_items_rows: List[Dict[str, Any]] = []
+    turns_rows: List[Dict[str, Any]] = []
+    turn_items_rows: List[Dict[str, Any]] = []
+    seen_turn_identities: Dict[Tuple[str, int, int, str, int], int] = {}
     dependencies_rows: List[Dict[str, Any]] = []
     lineage_rows: List[Dict[str, Any]] = []
     graduation_targets_rows: List[Dict[str, Any]] = []
@@ -3490,6 +4052,91 @@ def replay(
                         )
                 plan_items_rows = new_plan_items
 
+            elif op == "turn":
+                _validate_turn_event(
+                    ev,
+                    artifact_type=artifact_type,
+                    ruleset=None,
+                    include_warn=False,
+                    skip_leak_check=True,
+                )
+                tid = _turn_identity_key(ev)
+                if tid in seen_turn_identities:
+                    raise ValueError(
+                        f"duplicate turn identity in log {id6!r} at seq {s} "
+                        f"(already recorded at seq {seen_turn_identities[tid]}): "
+                        f"(run_id={tid[0]!r}, item_position={tid[1]}, attempt={tid[2]}, "
+                        f"turn_role={tid[3]!r}, turn_index={tid[4]})"
+                    )
+                seen_turn_identities[tid] = s
+                tok = ev.get("tokens") or {}
+                cost_obj = ev.get("cost")
+                cost_amount = cost_obj["amount"] if isinstance(cost_obj, dict) else None
+                cost_currency = (
+                    cost_obj["currency"] if isinstance(cost_obj, dict) else None
+                )
+                wall_val = float(ev["wall_seconds"]) if "wall_seconds" in ev else None
+                turns_rows.append(
+                    {
+                        "id6": id6,
+                        "seq": s,
+                        "run_id": ev["run_id"],
+                        "item_position": ev["item_position"],
+                        "attempt": ev["attempt"],
+                        "turn_role": ev["turn_role"],
+                        "turn_index": ev["turn_index"],
+                        "host": ev["host"],
+                        "model": ev.get("model"),
+                        "requested_model": ev.get("requested_model"),
+                        "variant": ev.get("variant"),
+                        "started_at": ev["started_at"],
+                        "ended_at": ev.get("ended_at"),
+                        "wall_seconds": wall_val,
+                        "step_count": ev["step_count"],
+                        "tokens_input": tok.get("input"),
+                        "tokens_output": tok.get("output"),
+                        "tokens_cache_read": tok.get("cache_read"),
+                        "tokens_cache_write": tok.get("cache_write"),
+                        "tokens_reasoning": tok.get("reasoning"),
+                        "tokens_total": tok.get("total"),
+                        "cost_amount": cost_amount,
+                        "cost_currency": cost_currency,
+                        "cost_source": ev.get("cost_source"),
+                        "price_rate_set": ev.get("price_rate_set"),
+                        "outcome": ev["outcome"],
+                        "attribution_errors": ev["attribution_errors"],
+                    }
+                )
+                for it in ev["items"]:
+                    it_tok = it.get("tokens") or {}
+                    it_cost = it.get("cost")
+                    it_cost_amount = (
+                        it_cost["amount"] if isinstance(it_cost, dict) else None
+                    )
+                    it_cost_currency = (
+                        it_cost["currency"] if isinstance(it_cost, dict) else None
+                    )
+                    it_wall = (
+                        float(it["wall_seconds"]) if "wall_seconds" in it else None
+                    )
+                    turn_items_rows.append(
+                        {
+                            "id6": id6,
+                            "turn_seq": s,
+                            "item_id": it["item_id"],
+                            "step_count": it["step_count"],
+                            "tokens_input": it_tok.get("input"),
+                            "tokens_output": it_tok.get("output"),
+                            "tokens_cache_read": it_tok.get("cache_read"),
+                            "tokens_cache_write": it_tok.get("cache_write"),
+                            "tokens_reasoning": it_tok.get("reasoning"),
+                            "tokens_total": it_tok.get("total"),
+                            "cost_amount": it_cost_amount,
+                            "cost_currency": it_cost_currency,
+                            "wall_seconds": it_wall,
+                        }
+                    )
+
         # Post-append invariants check:
         # 1. Spec 34yef-mak44 R-01 / OQ-29: every IPD transition to 'executed' (except
         #    migration imports, historical 45xew-rij49 op: set scope appends per R-10,
@@ -3702,6 +4349,8 @@ def replay(
         "scope_exceptions": se_list,
         "changed_paths": changed_paths_rows,
         "plan_items": plan_items_rows,
+        "turns": turns_rows,
+        "turn_items": turn_items_rows,
         "dependencies": dependencies_rows,
         "lineage": lineage_rows,
         "graduation_targets": graduation_targets_rows,
@@ -4298,7 +4947,10 @@ LAYOUT_VERSION = "layout_v1"
 #: "log_v11" (42buh-dik66, spec 34yef-mak44): adds `changed_paths` and `plan_items` SQLite
 #: cache tables plus `idx_changed_paths_path` for tracked `op: finalize` execution records and
 #: body-indexed plan checklist items, rebuilding pre-existing `log_v10` caches automatically.
-LOADER_VERSION = "log_v11"
+#: "log_v12" (20yuw-hud44, spec 11dih-koc76): adds `turns` and `turn_items` SQLite cache tables
+#: plus unique `idx_turns_identity` and `idx_turn_items_item_id` for tracked `op: turn` events,
+#: rebuilding pre-existing `log_v11` caches automatically.
+LOADER_VERSION = "log_v12"
 
 RUN_READER_VERSION = "1.0.0"
 
@@ -4314,7 +4966,7 @@ RUN_INDEX_TABLES: Tuple[str, ...] = (
     "turn_steps",
 )
 
-# The cache table set (4.5a core + 68guy-yox20 body/citation/staleness + 93gim-xeb44 open_questions + 87nuf-yiz96 run index + 42buh-dik66 finalize execution record): 42 tables
+# The cache table set (4.5a core + 68guy-yox20 body/citation/staleness + 93gim-xeb44 open_questions + 87nuf-yiz96 run index + 42buh-dik66 finalize execution record + 20yuw-hud44 tracked turns): 44 tables
 CACHE_TABLES_4_5A: Tuple[str, ...] = (
     "actors",
     "artifact_paths",
@@ -4356,7 +5008,9 @@ CACHE_TABLES_4_5A: Tuple[str, ...] = (
     "scope_exceptions",
     "scope_paths",
     "spec",
+    "turn_items",
     "turn_steps",
+    "turns",
     "walkthrough",
 )
 
@@ -4523,6 +5177,52 @@ def generate_schema(registry: Optional[Dict[str, Dict[str, FieldDef]]] = None) -
             source TEXT NOT NULL,
             finalize_seq INTEGER,
             PRIMARY KEY (id6, item_id)
+        );""",
+            """CREATE TABLE IF NOT EXISTS turns (
+            id6 TEXT NOT NULL,
+            seq INTEGER NOT NULL,
+            run_id TEXT NOT NULL,
+            item_position INTEGER NOT NULL,
+            attempt INTEGER NOT NULL,
+            turn_role TEXT NOT NULL,
+            turn_index INTEGER NOT NULL,
+            host TEXT,
+            model TEXT,
+            requested_model TEXT,
+            variant TEXT,
+            started_at TEXT,
+            ended_at TEXT,
+            wall_seconds REAL,
+            step_count INTEGER,
+            tokens_input INTEGER,
+            tokens_output INTEGER,
+            tokens_cache_read INTEGER,
+            tokens_cache_write INTEGER,
+            tokens_reasoning INTEGER,
+            tokens_total INTEGER,
+            cost_amount TEXT,
+            cost_currency TEXT,
+            cost_source TEXT,
+            price_rate_set TEXT,
+            outcome TEXT,
+            attribution_errors INTEGER,
+            PRIMARY KEY (id6, seq)
+        );""",
+            """CREATE TABLE IF NOT EXISTS turn_items (
+            id6 TEXT NOT NULL,
+            turn_seq INTEGER NOT NULL,
+            item_id TEXT NOT NULL,
+            step_count INTEGER NOT NULL,
+            tokens_input INTEGER,
+            tokens_output INTEGER,
+            tokens_cache_read INTEGER,
+            tokens_cache_write INTEGER,
+            tokens_reasoning INTEGER,
+            tokens_total INTEGER,
+            cost_amount TEXT,
+            cost_currency TEXT,
+            wall_seconds REAL,
+            PRIMARY KEY (id6, turn_seq, item_id)
         );""",
             """CREATE TABLE IF NOT EXISTS dependencies (
             dependent_id6 TEXT,
@@ -4867,6 +5567,8 @@ def generate_schema(registry: Optional[Dict[str, Dict[str, FieldDef]]] = None) -
             "CREATE INDEX IF NOT EXISTS idx_reviews_source_path ON reviews(source_path);",
             "CREATE INDEX IF NOT EXISTS idx_artifact_paths_path ON artifact_paths(path);",
             "CREATE INDEX IF NOT EXISTS idx_changed_paths_path ON changed_paths(path);",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_turns_identity ON turns(run_id, item_position, attempt, turn_role, turn_index);",
+            "CREATE INDEX IF NOT EXISTS idx_turn_items_item_id ON turn_items(item_id);",
             "CREATE INDEX IF NOT EXISTS idx_open_questions_status_blocking ON open_questions(status, blocking);",
             "CREATE INDEX IF NOT EXISTS idx_open_questions_set_status ON open_questions(set_id, status);",
             "CREATE INDEX IF NOT EXISTS idx_open_questions_artifact ON open_questions(artifact_id);",
@@ -6511,6 +7213,8 @@ def _delete_artifact_projection(
         "DELETE FROM plan_items WHERE id6 = ? AND source = 'finalize'",
         (id6,),
     )
+    conn.execute("DELETE FROM turns WHERE id6 = ?", (id6,))
+    conn.execute("DELETE FROM turn_items WHERE id6 = ?", (id6,))
     conn.execute("DELETE FROM dependencies WHERE dependent_id6 = ?", (id6,))
     conn.execute("DELETE FROM lineage WHERE child_id6 = ?", (id6,))
     conn.execute("DELETE FROM graduation_targets WHERE source_id6 = ?", (id6,))
@@ -6916,6 +7620,14 @@ def _load_sources(
                             (id6,),
                         )
                         conn.execute(
+                            "DELETE FROM turns WHERE id6 = ?",
+                            (id6,),
+                        )
+                        conn.execute(
+                            "DELETE FROM turn_items WHERE id6 = ?",
+                            (id6,),
+                        )
+                        conn.execute(
                             "DELETE FROM open_questions WHERE artifact_id = ? AND format = 'v2'",
                             (id6,),
                         )
@@ -6971,6 +7683,7 @@ def _load_sources(
             if role == "log":
                 # Load jsonl log (normalize CRLF -> LF like read_text() in append/repair so
                 # Windows checkouts with core.autocrlf=true do not trip decode_line).
+                sp_active = False
                 try:
                     lines = _split_lf_lines_keepends(
                         pre_bytes.decode("utf-8").replace("\r\n", "\n")
@@ -6984,6 +7697,9 @@ def _load_sources(
                     state, f_changes, a_paths, proj = replay(
                         id6, art_type, lines, records_root=records_root
                     )
+
+                    conn.execute("SAVEPOINT load_log_proj")
+                    sp_active = True
 
                     # Insert artifacts row
                     conn.execute(
@@ -7110,6 +7826,104 @@ def _load_sources(
                                     pi["finalize_seq"],
                                 )
                                 for pi in pi_rows
+                            ],
+                        )
+                    turns_rows = proj.get("turns") or []
+                    if turns_rows:
+                        for tr in turns_rows:
+                            try:
+                                conn.execute(
+                                    """INSERT INTO turns (
+                                        id6, seq, run_id, item_position, attempt, turn_role,
+                                        turn_index, host, model, requested_model, variant,
+                                        started_at, ended_at, wall_seconds, step_count,
+                                        tokens_input, tokens_output, tokens_cache_read,
+                                        tokens_cache_write, tokens_reasoning, tokens_total,
+                                        cost_amount, cost_currency, cost_source, price_rate_set,
+                                        outcome, attribution_errors
+                                    ) VALUES (
+                                        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                                    )""",
+                                    (
+                                        tr["id6"],
+                                        tr["seq"],
+                                        tr["run_id"],
+                                        tr["item_position"],
+                                        tr["attempt"],
+                                        tr["turn_role"],
+                                        tr["turn_index"],
+                                        tr["host"],
+                                        tr["model"],
+                                        tr["requested_model"],
+                                        tr["variant"],
+                                        tr["started_at"],
+                                        tr["ended_at"],
+                                        tr["wall_seconds"],
+                                        tr["step_count"],
+                                        tr["tokens_input"],
+                                        tr["tokens_output"],
+                                        tr["tokens_cache_read"],
+                                        tr["tokens_cache_write"],
+                                        tr["tokens_reasoning"],
+                                        tr["tokens_total"],
+                                        tr["cost_amount"],
+                                        tr["cost_currency"],
+                                        tr["cost_source"],
+                                        tr["price_rate_set"],
+                                        tr["outcome"],
+                                        tr["attribution_errors"],
+                                    ),
+                                )
+                            except sqlite3.IntegrityError as ie:
+                                existing = conn.execute(
+                                    """SELECT id6, seq FROM turns
+                                       WHERE run_id = ? AND item_position = ? AND attempt = ?
+                                         AND turn_role = ? AND turn_index = ?""",
+                                    (
+                                        tr["run_id"],
+                                        tr["item_position"],
+                                        tr["attempt"],
+                                        tr["turn_role"],
+                                        tr["turn_index"],
+                                    ),
+                                ).fetchone()
+                                if existing is not None:
+                                    other_id6, other_seq = existing[0], existing[1]
+                                    raise ValueError(
+                                        f"turn-identity-collision: turn "
+                                        f"(run_id={tr['run_id']!r}, item_position={tr['item_position']}, "
+                                        f"attempt={tr['attempt']}, turn_role={tr['turn_role']!r}, "
+                                        f"turn_index={tr['turn_index']}) in artifact {id6!r} "
+                                        f"(seq {tr['seq']}) conflicts with existing artifact "
+                                        f"{other_id6!r} (seq {other_seq})"
+                                    ) from ie
+                                raise
+                    ti_rows = proj.get("turn_items") or []
+                    if ti_rows:
+                        conn.executemany(
+                            """INSERT INTO turn_items (
+                                id6, turn_seq, item_id, step_count,
+                                tokens_input, tokens_output, tokens_cache_read,
+                                tokens_cache_write, tokens_reasoning, tokens_total,
+                                cost_amount, cost_currency, wall_seconds
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                            [
+                                (
+                                    ti["id6"],
+                                    ti["turn_seq"],
+                                    ti["item_id"],
+                                    ti["step_count"],
+                                    ti["tokens_input"],
+                                    ti["tokens_output"],
+                                    ti["tokens_cache_read"],
+                                    ti["tokens_cache_write"],
+                                    ti["tokens_reasoning"],
+                                    ti["tokens_total"],
+                                    ti["cost_amount"],
+                                    ti["cost_currency"],
+                                    ti["wall_seconds"],
+                                )
+                                for ti in ti_rows
                             ],
                         )
                     for dep in proj["dependencies"]:
@@ -7294,8 +8108,14 @@ def _load_sources(
                             None,
                         ),
                     )
+                    conn.execute("RELEASE SAVEPOINT load_log_proj")
+                    sp_active = False
 
                 except Exception as exc:
+                    if sp_active:
+                        conn.execute("ROLLBACK TO SAVEPOINT load_log_proj")
+                        conn.execute("RELEASE SAVEPOINT load_log_proj")
+                        sp_active = False
                     err_msg = str(exc)
                     if id6:
                         _sync_body_metrics_oq_counts(conn, id6, only_if_present=True)
@@ -10193,6 +11013,172 @@ def query_plan_items(
             }
         )
     return out
+
+
+def query_turns(
+    *,
+    id6: Optional[str] = None,
+    run_id: Optional[str] = None,
+    turn_role: Optional[str] = None,
+    host: Optional[str] = None,
+    model: Optional[str] = None,
+    project_context: Any = None,
+) -> List[Dict[str, Any]]:
+    """Query tracked ``turns`` rows from the SQLite cache, ordered by ``(id6, seq)``."""
+    ctx, records_root, state_root = _resolve_ctx_and_roots(project_context)
+    scan_repo = _scan_repo_root(ctx, records_root)
+    cache_key = _scan_root_key(records_root, state_root)
+    conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
+    try:
+        _maybe_check_freshness(
+            conn,
+            records_root,
+            state_root,
+            project_context=ctx,
+            repo_root=scan_repo,
+            cache_key=cache_key,
+        )
+        where_clauses: List[str] = []
+        params: List[Any] = []
+        if id6 is not None:
+            where_clauses.append("id6 = ?")
+            params.append(id6)
+        if run_id is not None:
+            where_clauses.append("run_id = ?")
+            params.append(run_id)
+        if turn_role is not None:
+            where_clauses.append("turn_role = ?")
+            params.append(turn_role)
+        if host is not None:
+            where_clauses.append("host = ?")
+            params.append(host)
+        if model is not None:
+            where_clauses.append("model = ?")
+            params.append(model)
+        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+        rows = conn.execute(
+            f"SELECT id6, seq, run_id, item_position, attempt, turn_role, turn_index, "
+            f"host, model, requested_model, variant, started_at, ended_at, wall_seconds, "
+            f"step_count, tokens_input, tokens_output, tokens_cache_read, "
+            f"tokens_cache_write, tokens_reasoning, tokens_total, cost_amount, "
+            f"cost_currency, cost_source, price_rate_set, outcome, attribution_errors "
+            f"FROM turns {where_sql} ORDER BY id6, seq",
+            params,
+        ).fetchall()
+    finally:
+        if should_close:
+            conn.close()
+    return [
+        {
+            "id6": r[0],
+            "seq": r[1],
+            "run_id": r[2],
+            "item_position": r[3],
+            "attempt": r[4],
+            "turn_role": r[5],
+            "turn_index": r[6],
+            "host": r[7],
+            "model": r[8],
+            "requested_model": r[9],
+            "variant": r[10],
+            "started_at": r[11],
+            "ended_at": r[12],
+            "wall_seconds": r[13],
+            "step_count": r[14],
+            "tokens_input": r[15],
+            "tokens_output": r[16],
+            "tokens_cache_read": r[17],
+            "tokens_cache_write": r[18],
+            "tokens_reasoning": r[19],
+            "tokens_total": r[20],
+            "cost_amount": r[21],
+            "cost_currency": r[22],
+            "cost_source": r[23],
+            "price_rate_set": r[24],
+            "outcome": r[25],
+            "attribution_errors": r[26],
+        }
+        for r in rows
+    ]
+
+
+def query_turn_items(
+    *,
+    id6: Optional[str] = None,
+    item_id: Optional[str] = None,
+    item_prefix: Optional[str] = None,
+    turn_role: Optional[str] = None,
+    project_context: Any = None,
+) -> List[Dict[str, Any]]:
+    """Query tracked ``turn_items`` rows from the SQLite cache, ordered by ``(id6, turn_seq, item_id)``."""
+    ctx, records_root, state_root = _resolve_ctx_and_roots(project_context)
+    scan_repo = _scan_repo_root(ctx, records_root)
+    cache_key = _scan_root_key(records_root, state_root)
+    conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
+    try:
+        _maybe_check_freshness(
+            conn,
+            records_root,
+            state_root,
+            project_context=ctx,
+            repo_root=scan_repo,
+            cache_key=cache_key,
+        )
+        join_sql = (
+            "JOIN turns t ON t.id6 = ti.id6 AND t.seq = ti.turn_seq"
+            if turn_role is not None
+            else ""
+        )
+        where_clauses: List[str] = []
+        params: List[Any] = []
+        if id6 is not None:
+            where_clauses.append("ti.id6 = ?")
+            params.append(id6)
+        if item_id is not None:
+            where_clauses.append("ti.item_id = ?")
+            params.append(item_id)
+        if item_prefix is not None:
+            escaped_prefix = (
+                item_prefix.replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_")
+            )
+            where_clauses.append("ti.item_id LIKE ? ESCAPE '\\'")
+            params.append(f"{escaped_prefix}%")
+        if turn_role is not None:
+            where_clauses.append("t.turn_role = ?")
+            params.append(turn_role)
+        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+        rows = conn.execute(
+            f"SELECT ti.id6, ti.turn_seq, ti.item_id, ti.step_count, "
+            f"ti.tokens_input, ti.tokens_output, ti.tokens_cache_read, "
+            f"ti.tokens_cache_write, ti.tokens_reasoning, ti.tokens_total, "
+            f"ti.cost_amount, ti.cost_currency, ti.wall_seconds "
+            f"FROM turn_items ti {join_sql} {where_sql} "
+            f"ORDER BY ti.id6, ti.turn_seq, ti.item_id",
+            params,
+        ).fetchall()
+    finally:
+        if should_close:
+            conn.close()
+    return [
+        {
+            "id6": r[0],
+            "turn_seq": r[1],
+            "item_id": r[2],
+            "step_count": r[3],
+            "tokens_input": r[4],
+            "tokens_output": r[5],
+            "tokens_cache_read": r[6],
+            "tokens_cache_write": r[7],
+            "tokens_reasoning": r[8],
+            "tokens_total": r[9],
+            "cost_amount": r[10],
+            "cost_currency": r[11],
+            "wall_seconds": r[12],
+        }
+        for r in rows
+    ]
 
 
 def query_review_files(

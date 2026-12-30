@@ -1224,7 +1224,7 @@ def test_log_v6_cache_rebuilds_automatically_to_log_v7_with_declared_id6(
 
     assert meta.LOADER_VERSION.startswith("log_v")
     assert int(meta.LOADER_VERSION.removeprefix("log_v")) >= 7
-    assert len(meta.CACHE_TABLES_4_5A) == 42
+    assert len(meta.CACHE_TABLES_4_5A) == 44
 
     records_root = tmp_path / "repo" / ".aw" / "records"
     state_root = tmp_path / "repo" / ".aw" / "state"
@@ -1487,7 +1487,7 @@ def test_log_v7_cache_rebuilds_automatically_to_log_v8_with_run_index_tables(
 
     assert meta.LOADER_VERSION.startswith("log_v")
     assert int(meta.LOADER_VERSION.removeprefix("log_v")) >= 8
-    assert len(meta.CACHE_TABLES_4_5A) == 42
+    assert len(meta.CACHE_TABLES_4_5A) == 44
     assert list(meta.CACHE_TABLES_4_5A) == sorted(meta.CACHE_TABLES_4_5A)
     expected_run_tables = (
         "attempts",
@@ -1561,9 +1561,11 @@ def test_log_v7_cache_rebuilds_automatically_to_log_v8_with_run_index_tables(
             if not r[0].startswith("sqlite_")
         )
         assert after_tables == sorted(meta.CACHE_TABLES_4_5A)
-        assert len(after_tables) == 42
+        assert len(after_tables) == 44
         assert "changed_paths" in after_tables
         assert "plan_items" in after_tables
+        assert "turns" in after_tables
+        assert "turn_items" in after_tables
 
         indexes = {
             r[0]

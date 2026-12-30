@@ -1266,7 +1266,7 @@ def test_log_v4_cache_rebuilds_cleanly_to_log_v5(tmp_path: Path):
 
     assert meta.LOADER_VERSION.startswith("log_v")
     assert int(meta.LOADER_VERSION.removeprefix("log_v")) >= 5
-    assert len(meta.CACHE_TABLES_4_5A) == 42
+    assert len(meta.CACHE_TABLES_4_5A) == 44
 
     records_root = tmp_path / "records"
     state_root = tmp_path / "state"

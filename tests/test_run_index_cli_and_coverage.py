@@ -894,8 +894,8 @@ def test_tracked_34yef_mak44_tables_labeled_tracked_alongside_local_runs(
     db_path = repo / ".aw" / "state" / "index.db"
     conn = sqlite3.connect(str(db_path))
     try:
-        # Create sibling spec 11dih-koc76 tables if absent; spec 34yef-mak44 tables
-        # (`changed_paths`, `plan_items`) already exist in log_v11 index.db.
+        # Spec 11dih-koc76 (`turns`, `turn_items`) and spec 34yef-mak44 (`changed_paths`,
+        # `plan_items`) tables already exist in log_v12 index.db; keep IF NOT EXISTS for safety.
         conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS turns (
@@ -936,11 +936,11 @@ def test_tracked_34yef_mak44_tables_labeled_tracked_alongside_local_runs(
             """
         )
         conn.execute(
-            "INSERT INTO turns VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO turns (id6, seq, run_id, item_position, attempt, turn_role, turn_index, outcome) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             ("11bab-bob22", 10, run_id, 1, 1, "execute", 1, "succeeded"),
         )
         conn.execute(
-            "INSERT INTO turn_items VALUES (?, ?, ?, ?)",
+            "INSERT INTO turn_items (id6, turn_seq, item_id, step_count) VALUES (?, ?, ?, ?)",
             ("11bab-bob22", 10, "E-01", 3),
         )
         conn.execute(

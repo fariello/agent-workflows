@@ -316,7 +316,7 @@ def test_loader_version_monotonic_and_historical_caches_rebuild_cleanly(
     assert meta.LOADER_VERSION.startswith("log_v")
     loader_num = int(meta.LOADER_VERSION.removeprefix("log_v"))
     assert loader_num >= 8
-    assert len(meta.CACHE_TABLES_4_5A) == 42
+    assert len(meta.CACHE_TABLES_4_5A) == 44
 
     historical_versions = ["log_v3", "log_v7"]
     if loader_num > 8:
