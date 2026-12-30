@@ -224,7 +224,7 @@ def test_runs_answer_help(tmp_path: Path) -> None:
     # aw runs --help names answer among the exceptions
     proc_family = _run_cli(repo, ["runs", "--help"])
     assert proc_family.returncode == 0
-    assert "with FIVE exceptions" in proc_family.stdout
+    assert "with SIX exceptions" in proc_family.stdout
     assert "aw runs answer" in proc_family.stdout
     assert "MUTATES: answer open questions" in proc_family.stdout
 

@@ -677,7 +677,8 @@ class ParserRegistrationTests(_RepoFixture):
 
         expected_named = sorted(mutating)
         self.assertEqual(
-            expected_named, ["analyze", "answer", "export", "repair", "submit"]
+            expected_named,
+            ["analyze", "answer", "export", "import-turns", "repair", "submit"],
         )
         for verb in expected_named:
             self.assertIn(
@@ -685,11 +686,12 @@ class ParserRegistrationTests(_RepoFixture):
                 text,
                 f"the `aw runs` help does not NAME its mutating verb {verb!r}",
             )
-        self.assertIn("FIVE exceptions", text)
+        self.assertIn("SIX exceptions", text)
         # Every superseded count must be gone, not merely supplemented.
         self.assertNotIn("with ONE exception", text)
         self.assertNotIn("TWO exceptions", text)
         self.assertNotIn("FOUR exceptions", text)
+        self.assertNotIn("FIVE exceptions", text)
 
     def test_runs_help_advertises_both_analytics_leaves(self):
         out, err, rc = _run(["runs", "--help"])

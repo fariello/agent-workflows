@@ -447,6 +447,82 @@ def render_artifact_runs_human(runs_dict: Dict[str, Any]) -> str:
                     if rec_source:
                         parts.append(f"source={_safe(str(rec_source))}")
                     lines.append("      " + " ".join(parts))
+            elif tbl == "turns":
+                for row in row_list:
+                    if not isinstance(row, Mapping):
+                        continue
+                    seq_val = row.get("seq")
+                    seq_str = _safe(str(seq_val)) if seq_val is not None else "-"
+                    role_str = _safe(str(row.get("turn_role") or "-"))
+                    tidx_val = row.get("turn_index")
+                    tidx_str = _safe(str(tidx_val)) if tidx_val is not None else "-"
+                    outcome_str = _safe(str(row.get("outcome") or "-"))
+                    parts = [
+                        f"seq={seq_str}",
+                        f"role={role_str}",
+                        f"turn_index={tidx_str}",
+                        f"outcome={outcome_str}",
+                    ]
+                    host_val = row.get("host")
+                    if host_val is not None and str(host_val):
+                        parts.append(f"host={_safe(str(host_val))}")
+                    model_val = row.get("model")
+                    if model_val is not None and str(model_val):
+                        parts.append(f"model={_safe(str(model_val))}")
+                    step_count_val = row.get("step_count")
+                    if step_count_val is not None:
+                        parts.append(f"steps={_safe(str(step_count_val))}")
+                    tokens_total_val = row.get("tokens_total")
+                    if tokens_total_val is not None:
+                        parts.append(f"tokens={_safe(str(tokens_total_val))}")
+                    cost_amt = row.get("cost_amount")
+                    cost_cur = row.get("cost_currency")
+                    if cost_amt is not None and str(cost_amt):
+                        cost_part = f"cost={_safe(str(cost_amt))}"
+                        if cost_cur is not None and str(cost_cur):
+                            cost_part += f" {_safe(str(cost_cur))}"
+                        cost_src = row.get("cost_source")
+                        if cost_src is not None and str(cost_src):
+                            cost_part += f" ({_safe(str(cost_src))})"
+                        parts.append(cost_part)
+                    wall_val = row.get("wall_seconds")
+                    if wall_val is not None:
+                        parts.append(f"wall_seconds={_safe(str(wall_val))}")
+                    parts.append("[source: tracked]")
+                    lines.append("      " + " ".join(parts))
+            elif tbl == "turn_items":
+                for row in row_list:
+                    if not isinstance(row, Mapping):
+                        continue
+                    tseq_val = row.get("turn_seq")
+                    tseq_str = _safe(str(tseq_val)) if tseq_val is not None else "-"
+                    item_id_str = _safe(str(row.get("item_id") or "-"))
+                    step_count_val = row.get("step_count")
+                    step_count_str = (
+                        _safe(str(step_count_val))
+                        if step_count_val is not None
+                        else "-"
+                    )
+                    parts = [
+                        f"turn_seq={tseq_str}",
+                        f"item={item_id_str}",
+                        f"steps={step_count_str}",
+                    ]
+                    tokens_total_val = row.get("tokens_total")
+                    if tokens_total_val is not None:
+                        parts.append(f"tokens={_safe(str(tokens_total_val))}")
+                    cost_amt = row.get("cost_amount")
+                    cost_cur = row.get("cost_currency")
+                    if cost_amt is not None and str(cost_amt):
+                        cost_part = f"cost={_safe(str(cost_amt))}"
+                        if cost_cur is not None and str(cost_cur):
+                            cost_part += f" {_safe(str(cost_cur))}"
+                        parts.append(cost_part)
+                    wall_val = row.get("wall_seconds")
+                    if wall_val is not None:
+                        parts.append(f"wall_seconds={_safe(str(wall_val))}")
+                    parts.append("[self-reported]")
+                    lines.append("      " + " ".join(parts))
     return "\n".join(lines)
 
 

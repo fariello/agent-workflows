@@ -380,13 +380,15 @@ _DESCRIPTIONS = {
         "'aw runs' renders the run table, and the leaves are 'show' (run state and completion "
         "predicates), 'status', 'next', 'resume', 'evidence' (captured provenance envelopes and tool "
         "events), 'verify-ledger' (hash chain integrity and evidence validity), 'decisions', "
-        "'questions', 'list', the analytics pair 'analyze' and 'query', the data-sharing pair "
-        "'export' and 'submit', and 'answer'. Read-only, with FIVE exceptions, named rather than counted: "
+        "'questions', 'list', 'turns' (clone-safe tracked turn and per-item telemetry query), "
+        "the analytics pair 'analyze' and 'query', the data-sharing pair 'export' and 'submit', "
+        "'answer', and 'import-turns'. Read-only, with SIX exceptions, named rather than counted: "
         "the opt-in 'repair' verb; 'analyze', which updates the analytics cache and publishes the local "
         "report inside the reserved, gitignored analytics/ namespace; 'export', which writes a "
         "sensitivity-tiered bundle there (previewing by default, writing only under --apply); "
         "'submit', which would transmit one and today refuses as unavailable because no endpoint is "
-        "approved; and 'answer', which writes human answers to a live or finished run's open questions."
+        "approved; 'answer', which writes human answers to a live or finished run's open questions; "
+        "and 'import-turns', which idempotently imports missing tracked op: turn events after a crash."
     ),
     "runs show": (
         "Inspect a workflow run's ledger, steps, verifier decisions, and completion predicate status. "
@@ -4526,8 +4528,10 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "  aw runs repair <run-id>          # MUTATES: reconcile a crashed run's `running` step\n"
         "  aw runs repair --help            # what repair decides, and what it refuses to do\n"
         "  aw runs answer [<run-id>] [<qid>] # MUTATES: answer a live or finished run's open questions\n"
+        "  aw runs import-turns <run-id>    # MUTATES: idempotently import missing tracked turns after a crash\n"
         "\n"
-        "ANALYTICS\n"
+        "ANALYTICS & TRACKED TURNS\n"
+        "  aw runs turns                    # clone-safe query over tracked turns and self-reported turn items\n"
         "  aw runs analyze [<target> ...]   # MUTATES: update the analytics cache, publish the report\n"
         "  aw runs analyze --path           # print the latest report path (writes nothing)\n"
         "  aw runs analyze --list           # list report/snapshot artifacts and the cache summary\n"
@@ -4566,7 +4570,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "summary of the ending status of each IPD step in each run, and inspect run LEDGERS "
         "(show/status/next/resume/evidence/verify-ledger/decisions/questions). This is the READING "
         "half of the run surface; the writing verbs live under `aw run` "
-        "(start/record/cancel/finalize). Read-only, with FIVE exceptions, named rather than counted. "
+        "(start/record/cancel/finalize). Read-only, with SIX exceptions, named rather than counted. "
         "First, the `repair` verb "
         "(`aw runs repair <run-id>`) durably reconciles a run abandoned without a terminal status, "
         "so a step a crashed driver left as `running` stops being reported `abandoned?`; run "
@@ -4580,7 +4584,10 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "approves no endpoint, retention policy or deletion method; it writes only a local receipt. "
         "Fifth, `aw runs answer` records human answers to a live or finished run's open questions, "
         "writing only through the shared question-and-answer inbox writer. "
-        "`aw runs query` is read-only. No bundle is anonymous and nothing is ever submitted for you."
+        "Sixth, `aw runs import-turns` idempotently imports missing tracked `op: turn` events from "
+        "durable local run records after a driver crash (refusing live runs). "
+        "`aw runs query` and `aw runs turns` are read-only. No bundle is anonymous and nothing is "
+        "ever submitted for you."
     )
 
     # The sibling VIEWER parser. It owns `targets` and, via the shared parent, every viewer flag.
@@ -5318,6 +5325,119 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         type=int,
         default=None,
         help="1-based option number to select (1 selects Option 1).",
+    )
+
+    _p_runs_import_turns = runs_sub.add_parser(
+        "import-turns",
+        parents=[common],
+        help="MUTATES: idempotently import missing tracked op: turn events after a crash.",
+        description=(
+            "Idempotently import missing tracked op: turn events from durable local run records "
+            "after a driver crash (specification 11dih-koc76 R-02). Refuses to race a live run "
+            "whose driver.lock is held or unprobeable, skips untracked adhoc-prompt runs cleanly "
+            "with zero writes, deduplicates across active lanes, parked review-sweep branches, "
+            "and main, and records cut-off turns with outcome 'interrupted'."
+        ),
+        formatter_class=_AlphaHelpFormatter,
+        epilog=(
+            "EXAMPLES\n"
+            "  aw runs import-turns run-20261229T120000Z-12345\n"
+            "  aw runs import-turns run-20261229T120000Z-12345 --dry-run\n"
+            "  aw runs import-turns run-20261229T120000Z-12345 --agent\n"
+            "  aw runs import-turns run-20261229T120000Z-12345 --dir /path/to/repo\n"
+            "\n"
+            "OUTPUT & EXITS\n"
+            "  Exit codes: 0 imported, already present, dry-run preview, or adhoc-prompt skipped;\n"
+            "              1 refused (live driver.lock, missing/ambiguous/corrupt run directory, or lock error);\n"
+            "              2 usage error (missing <run-id> or conflicting output flags).\n"
+            "  Agent mode: --agent emits aw.agent/v1 JSONL result/error record.\n"
+        ),
+    )
+    _p_runs_import_turns.add_argument(
+        "run_id",
+        nargs="?",
+        default=None,
+        metavar="run-id",
+        help="Run ID, unique substring, or path to a local run directory (required).",
+    )
+    _p_runs_import_turns.add_argument(
+        "--dir",
+        "--repo",
+        dest="dir",
+        default=argparse.SUPPRESS,
+        help="Target Git repository root (default: current directory).",
+    )
+    _p_runs_import_turns.add_argument(
+        "--dry-run",
+        action="store_true",
+        default=False,
+        help="Preview turns that would be imported without writing metadata logs or committing.",
+    )
+
+    _p_runs_turns = runs_sub.add_parser(
+        "turns",
+        parents=[common],
+        help="Query tracked turns and self-reported per-item tokens, time, and cost (clone-safe).",
+        description=(
+            "Clone-safe read-only query over git-tracked op: turn events and self-reported "
+            "AW-ITEM per-item splits from .aw/records/meta/*.jsonl (specification 11dih-koc76 "
+            "R-03, R-04, R-07). Requires zero local .aw/records/runs/ files and no pre-existing "
+            ".aw/state/index.db (works on git clone --depth 1). Computes exact NULL-skipping "
+            "medians and totals for tokens, wall_seconds, and exact Decimal costs, labels every "
+            "per-item figure self-reported, converts display currencies strictly offline from "
+            ".aw/config/project.json ('currency_exchange_rates') with rate/source/date labels "
+            "only when converted, and refuses missing exchange rates or mixed-currency totals "
+            "and medians without --currency."
+        ),
+        formatter_class=_AlphaHelpFormatter,
+        epilog=(
+            "EXAMPLES\n"
+            "  aw runs turns                              # summary across all tracked turns and items\n"
+            "  aw runs turns --item-kind V                # median tokens and cost per V-item (self-reported)\n"
+            "  aw runs turns --id6 66cut-mow28 --role verify\n"
+            "  aw runs turns --item-kind V --currency EUR # offline conversion from .aw/config/project.json\n"
+            "  aw runs turns --item-kind E --agent        # aw.agent/v1 JSONL result record\n"
+            "\n"
+            "OUTPUT & EXITS\n"
+            "  Exit codes: 0 query succeeded;\n"
+            "              1 refused (missing offline exchange rate, malformed currency config, or mixed currencies without --currency);\n"
+            "              2 usage error (unknown --role, invalid --item-kind, malformed --currency, or conflicting output flags).\n"
+            "  Agent mode: --agent emits aw.agent/v1 JSONL result/error record.\n"
+        ),
+    )
+    _p_runs_turns.add_argument(
+        "--id6",
+        "--ipd",
+        dest="ipd",
+        default=argparse.SUPPRESS,
+        metavar="ID",
+        help="Filter turns and items to a single artifact id6/id10.",
+    )
+    _p_runs_turns.add_argument(
+        "--role",
+        default=None,
+        metavar="ROLE",
+        help="Filter turns and items by canonical turn_role (for example execute, verify, correction).",
+    )
+    _p_runs_turns.add_argument(
+        "--item-kind",
+        dest="item_kind",
+        default="all",
+        metavar="{all,E,V,unattributed}",
+        help="Filter per-item rows by kind: all (default), E (E-*), V (V-*), or unattributed.",
+    )
+    _p_runs_turns.add_argument(
+        "--currency",
+        default=None,
+        metavar="ISO4217",
+        help="Display costs in a 3-letter uppercase ISO 4217 currency using offline .aw/config/ rates.",
+    )
+    _p_runs_turns.add_argument(
+        "--dir",
+        "--repo",
+        dest="dir",
+        default=argparse.SUPPRESS,
+        help="Target Git repository root (default: current directory).",
     )
 
     p_research = sub.add_parser(
@@ -33137,6 +33257,14 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             from agent_workflows import runs_watch
 
             return runs_watch.run_watch_cli(args)
+        if runs_cmd == "import-turns":
+            from agent_workflows import turn_cli
+
+            return turn_cli.run_import_turns(args)
+        if runs_cmd == "turns":
+            from agent_workflows import turn_cli
+
+            return turn_cli.run_turns_query(args)
         if runs_cmd in ("analyze", "query", "export", "submit"):
             from agent_workflows import run_analytics_cli
 
