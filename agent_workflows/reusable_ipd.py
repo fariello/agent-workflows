@@ -1224,7 +1224,8 @@ def verify_reusable_instance_record(
                 run_id_override=effective_run_id,
             )
 
-    if norm_commits and rec_base_head and rec_base_head != "unversioned":
+    if rec_base_head and rec_base_head != "unversioned":
+        resolved_norm_commits: Set[str] = set()
         for sha in norm_commits:
             rc_t, out_t, _err_t = _git_text(work_root, ["cat-file", "-t", sha])
             if rc_t != 0 or out_t.strip() != "commit":
@@ -1234,6 +1235,12 @@ def verify_reusable_instance_record(
                     run_id_override=effective_run_id,
                 )
                 continue
+            rc_rp, out_rp, _err_rp = _git_text(
+                work_root, ["rev-parse", "--verify", f"{sha}^{{commit}}"]
+            )
+            resolved_norm_commits.add(
+                out_rp.strip() if rc_rp == 0 and out_rp.strip() else sha
+            )
             rc_anc, _o1, _e1 = _git_text(
                 work_root, ["merge-base", "--is-ancestor", sha, "HEAD"]
             )
@@ -1268,6 +1275,19 @@ def verify_reusable_instance_record(
         }
         if not commit_res.ok:
             _add("commits", commit_res.detail, run_id_override=effective_run_id)
+        elif commit_res.commit_shas:
+            missing_trailered = [
+                sha
+                for sha in commit_res.commit_shas
+                if sha not in resolved_norm_commits
+            ]
+            if missing_trailered:
+                _add(
+                    "commits",
+                    f"run-owned trailered commit(s) missing from instance record commits: "
+                    f"{', '.join(missing_trailered)}",
+                    run_id_override=effective_run_id,
+                )
 
     if not findings:
         return ReuseCheckResult(True, CODE_REUSE_INSTANCE, "", (), evidence)

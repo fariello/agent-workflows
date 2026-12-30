@@ -305,6 +305,37 @@ class ReusableIpdBeginAndFinalizeTests(unittest.TestCase):
         self.assertIn(RI.CODE_REUSE_SOURCE_STABLE, res.findings)
         self.assertIsNone(LC.read_receipt(self.root, "reu105"))
 
+        # YAML front-matter mirror disagreeing with metadata log must also fail closed
+        mirror_drift = Path(
+            RecordBuilder(self.root).plan(
+                plan_id="reu106",
+                set_name="reudemo",
+                order=6,
+                when="2026-12-29",
+                slug="mirror-drift",
+                status="reusable",
+                disposition="reusable",
+                scope_paths="agent_workflows/demo.py",
+                item_dependencies="none",
+            )
+        )
+        txt = mirror_drift.read_text(encoding="utf-8")
+        self.assertIn("status: reusable", txt)
+        mirror_drift.write_text(
+            txt.replace("status: reusable", "status: executed", 1), encoding="utf-8"
+        )
+        _commit_all(self.root, "add mirror-drifted reusable plan")
+        res_drift = LC.begin(
+            self.root,
+            mirror_drift,
+            "codex/gpt-5",
+            timestamp="2026-12-29T00:00:00Z",
+        )
+        self.assertEqual(res_drift.exit_code, LC.EXIT_FINDINGS, res_drift.message)
+        self.assertIn(RI.CODE_REUSE_SOURCE_STABLE, res_drift.findings)
+        self.assertIn("disagrees with mirror status", res_drift.message)
+        self.assertIsNone(LC.read_receipt(self.root, "reu106"))
+
     def test_finalize_and_finalize_precheck_refuse_reusable_terminalization(
         self,
     ) -> None:
@@ -863,6 +894,22 @@ class ReusableIpdPredicatesAndStorageTests(unittest.TestCase):
         )
         self.assertFalse(bad_commits.ok)
         self.assertIn("commits", bad_commits.message)
+
+        # Claiming commits=[] while a trailered AW-Item commit exists fails even without expected_commits
+        omitted_commit_rec = self._build_valid_record(
+            commits=[],
+            scope_delta=_valid_scope_delta(in_scope=["agent_workflows/demo.py"]),
+        )
+        RI.write_reusable_instance_record(self.run_dir, omitted_commit_rec)
+        res_omitted = RI.verify_reusable_instance_record(
+            self.root,
+            self.run_dir,
+            self.REUSE_ID,
+            self.receipt,
+        )
+        self.assertFalse(res_omitted.ok)
+        self.assertEqual(res_omitted.code, RI.CODE_REUSE_INSTANCE)
+        self.assertIn(commit_sha, res_omitted.message)
 
     def test_verify_reusable_no_terminal_move_positive_and_negative_paths(self) -> None:
         # 1. Clean execution passes

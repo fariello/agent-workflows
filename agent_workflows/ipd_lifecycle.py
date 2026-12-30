@@ -1948,11 +1948,15 @@ def _detect_reusable_plan(
     *,
     plan_state: Optional[Any] = None,
     doc: Optional[Any] = None,
+    plan_text: Optional[str] = None,
 ) -> Tuple[bool, Optional[str], Optional[str], Optional[str]]:
-    """Inspect ``plan_path`` bucket and parsed/logged status for standing reusable IPDs.
+    """Inspect ``plan_path`` bucket, metadata log status, and in-file mirror status.
 
-    Returns ``(is_reusable_candidate, bucket, state_status, doc_status)``.
+    Returns ``(is_reusable_candidate, bucket, state_status, mirror_status)``.
+    Reads the raw YAML front-matter mirror status when ``plan_text`` carries a front-matter
+    block so ``plan_state`` overlay in ``ipd_lint.parse`` cannot mask log-vs-mirror drift.
     """
+    from agent_workflows import artifact_meta as _meta
     from agent_workflows import plans as _plans
     from agent_workflows import runner_shared as _rs
 
@@ -1962,15 +1966,27 @@ def _detect_reusable_plan(
         if plan_state is not None
         else None
     )
-    doc_status = (
-        _plans.normalize_status(doc.meta_fields.get("Status"))
-        if doc is not None
-        else None
-    )
+    mirror_status: Optional[str] = None
+    if plan_text is not None:
+        stripped = plan_text.lstrip("\ufeff")
+        if stripped.startswith("---"):
+            try:
+                parsed_mirror = _meta.parse_artifact_mirror(
+                    stripped, allow_statusless=True
+                )
+                raw_m = parsed_mirror.get("status")
+                if raw_m is not None:
+                    mirror_status = _plans.normalize_status(str(raw_m))
+            except ValueError:
+                mirror_status = None
+    if mirror_status is None and doc is not None:
+        mirror_status = _plans.normalize_status(doc.meta_fields.get("Status"))
     is_candidate = (
-        bucket == "reusable" or state_status == "reusable" or doc_status == "reusable"
+        bucket == "reusable"
+        or state_status == "reusable"
+        or mirror_status == "reusable"
     )
-    return is_candidate, bucket, state_status, doc_status
+    return is_candidate, bucket, state_status, mirror_status
 
 
 # --------------------------------------------------------------------------------------
@@ -2635,7 +2651,9 @@ def begin(
 
     # 2b. Standing reusable IPD path/status alignment check (fail closed on mismatch).
     is_reusable_plan, reuse_bucket, reuse_state_status, reuse_doc_status = (
-        _detect_reusable_plan(plan_path, plan_state=plan_state, doc=doc)
+        _detect_reusable_plan(
+            plan_path, plan_state=plan_state, doc=doc, plan_text=plan_text
+        )
     )
     if is_reusable_plan:
         effective_reuse_status = reuse_state_status or reuse_doc_status
@@ -4762,7 +4780,7 @@ def _finalize_precheck_impl(
     # weakened here - but they now carry DISTINCT finding ids and say what is actually true, so the
     # driver's finalize step can be idempotent (E-04) without ever keying on receipt ABSENCE.
     is_reusable_plan, _rb, _rs_st, _rd_st = _detect_reusable_plan(
-        plan_path, plan_state=plan_state, doc=doc
+        plan_path, plan_state=plan_state, doc=doc, plan_text=plan_text
     )
     receipt = read_receipt(repo_root, plan_id)
     if is_reusable_plan and (receipt is not None or without_receipt is not None):
@@ -7949,7 +7967,9 @@ def finalize(
     _fin_state = _resolve_plan_state(plan_path, _fin_text, repo_root=repo_root)
     _fin_doc = _fin_lint.parse(_fin_text, state=_fin_state, path=plan_path)
     _fin_is_reusable, _fin_bucket, _fin_st_status, _fin_doc_status = (
-        _detect_reusable_plan(plan_path, plan_state=_fin_state, doc=_fin_doc)
+        _detect_reusable_plan(
+            plan_path, plan_state=_fin_state, doc=_fin_doc, plan_text=_fin_text
+        )
     )
     if _fin_is_reusable:
         _fin_plan_id = (
