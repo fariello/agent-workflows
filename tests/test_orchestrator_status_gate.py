@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -21,20 +22,44 @@ import pytest
 
 from agent_workflows import agent_schema, artifact_meta, coverage_record
 from agent_workflows.migrations import chain as _chain
+from tests import support
 from tests.test_ipd_lint import _CONFORMING_CHILD_BODY
 from tests.record_builder import RecordBuilder, assert_field, assert_no_field
+
+_ORCH_GATE_BASE_TEMPLATE: Path | None = None
+
+
+def _reset_orch_gate_base_template() -> None:
+    global _ORCH_GATE_BASE_TEMPLATE
+    _ORCH_GATE_BASE_TEMPLATE = None
+
+
+def _get_orch_gate_base_template() -> Path:
+    global _ORCH_GATE_BASE_TEMPLATE
+    if _ORCH_GATE_BASE_TEMPLATE is not None and _ORCH_GATE_BASE_TEMPLATE.is_dir():
+        return _ORCH_GATE_BASE_TEMPLATE
+
+    tpl_root = Path(tempfile.mkdtemp(prefix="aw_test_orch_gate_tpl_")).resolve()
+    support.register_process_tempdir(tpl_root, reset=_reset_orch_gate_base_template)
+    tpl = support.clone_template_git_repo(tpl_root / "repo", with_commit=False)
+    (tpl / ".aw" / "records" / "plans" / "pending").mkdir(parents=True, exist_ok=True)
+    (tpl / ".aw" / "records" / "plans" / "executed").mkdir(parents=True, exist_ok=True)
+    _chain.write_metadata_schema(tpl, 2)
+    _ORCH_GATE_BASE_TEMPLATE = tpl
+    return tpl
 
 
 def _init_repo(tmp_dir: Path) -> Path:
     repo = tmp_dir.resolve()
-    subprocess.run(["git", "init", "-q", str(repo)], check=True)
-    subprocess.run(
-        ["git", "config", "user.email", "test@example.com"], cwd=repo, check=True
+    tpl = _get_orch_gate_base_template()
+    shutil.copytree(
+        tpl,
+        repo,
+        symlinks=True,
+        dirs_exist_ok=True,
+        copy_function=shutil.copy,
+        ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
     )
-    subprocess.run(["git", "config", "user.name", "Test User"], cwd=repo, check=True)
-    (repo / ".aw" / "records" / "plans" / "pending").mkdir(parents=True, exist_ok=True)
-    (repo / ".aw" / "records" / "plans" / "executed").mkdir(parents=True, exist_ok=True)
-    _chain.write_metadata_schema(repo, 2)
     return repo
 
 
@@ -182,13 +207,8 @@ def _make_child(
     return child_path
 
 
-def _run_cli(repo: Path, args: list[str]) -> subprocess.CompletedProcess[str]:
-    env = dict(os.environ)
-    env["PYTHONPATH"] = str(Path.cwd())
-    cmd = ["python3", "-m", "agent_workflows"] + args + ["--dir", str(repo)]
-    return subprocess.run(
-        cmd, cwd=repo, capture_output=True, text=True, env=env, check=False
-    )
+def _run_cli(repo: Path, args: list[str]) -> support.RunResult:
+    return support.run_cli_inproc([*args, "--dir", str(repo)], cwd=repo)
 
 
 class TestOrchestratorStatusGate(unittest.TestCase):

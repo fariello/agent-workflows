@@ -24,11 +24,13 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 import filelock
 import pytest
 
-from agent_workflows import artifact_meta
+from agent_workflows import artifact_meta, coverage_record, host_sandbox_profile
+from agent_workflows.runners import oc as oc_runner
 from tests.record_builder import RecordBuilder, assert_field
 from tests.support import (
     REPO_ROOT,
@@ -36,6 +38,7 @@ from tests.support import (
     clone_template_git_repo,
     make_fake_executable,
     register_process_tempdir,
+    run_cli_inproc,
 )
 
 pytestmark = pytest.mark.slow
@@ -112,6 +115,10 @@ import subprocess
 import sys
 
 args = sys.argv[1:]
+if not any(flag in args for flag in ("--", "-p")):
+    sys.stdout.write("{}\n")
+    sys.stdout.flush()
+    sys.exit(0)
 if "--" in args:
     prompt = args[args.index("--") + 1]
     is_oc = True
@@ -295,13 +302,47 @@ else:
 
 _RUNFRESH_BASE_TEMPLATE: Path | None = None
 _RUNFRESH_SESSION_CACHE_DIR: Path | None = None
+_RUNFRESH_FIXTURE_TEMPLATES: dict[
+    tuple[str, str, str, bool], tuple[Path, Path, Path, Path]
+] = {}
 _PREPARE_ONLY_OPTIONS_CACHE: dict[str, dict[str, Any]] = {}
+_ORIG_DETECT_HOST_CAPABILITIES = host_sandbox_profile.detect_host_capabilities
+_WORKER_HOST_CAPABILITIES_CACHE: dict[
+    tuple[str, str | None], host_sandbox_profile.HostSandboxCapabilities
+] = {}
+
+
+def _cached_detect_host_capabilities(
+    host: str,
+    platform_name: str | None = None,
+    *,
+    kiro_registry: Any = None,
+    kiro_version_runner: Any = None,
+    now: Any = None,
+) -> host_sandbox_profile.HostSandboxCapabilities:
+    """Memoize real OS sandbox capability probes once per worker, returning a fresh copy."""
+    if kiro_registry is not None or kiro_version_runner is not None or now is not None:
+        return _ORIG_DETECT_HOST_CAPABILITIES(
+            host,
+            platform_name,
+            kiro_registry=kiro_registry,
+            kiro_version_runner=kiro_version_runner,
+            now=now,
+        )
+    key = (host, platform_name)
+    cached = _WORKER_HOST_CAPABILITIES_CACHE.get(key)
+    if cached is None:
+        cached = _ORIG_DETECT_HOST_CAPABILITIES(host, platform_name)
+        _WORKER_HOST_CAPABILITIES_CACHE[key] = cached
+    return host_sandbox_profile.HostSandboxCapabilities.from_dict(cached.to_dict())
 
 
 def _reset_runfresh_caches() -> None:
     global _RUNFRESH_BASE_TEMPLATE
     _RUNFRESH_BASE_TEMPLATE = None
+    _RUNFRESH_FIXTURE_TEMPLATES.clear()
     _PREPARE_ONLY_OPTIONS_CACHE.clear()
+    _WORKER_HOST_CAPABILITIES_CACHE.clear()
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -347,11 +388,7 @@ def _build_runfresh_base_template(target: Path) -> Path:
         env=c_env,
         check=True,
     )
-    workers = min(4, os.cpu_count() or 1)
-    try:
-        compileall.compile_dir(str(tpl / "agent_workflows"), quiet=1, workers=workers)
-    except PermissionError:
-        compileall.compile_dir(str(tpl / "agent_workflows"), quiet=1)
+    compileall.compile_dir(str(tpl / "agent_workflows"), quiet=1, workers=1)
     return tpl
 
 
@@ -397,39 +434,19 @@ def _get_runfresh_base_template() -> Path:
     return tpl
 
 
-def make_runfresh_fixture(
-    root: Path,
+def _seed_runfresh_plans(
+    repo: Path,
     *,
-    setid: str = "rfset1",
-    orch_id6: str = "orc001",
-    child_id6: str = "chd001",
-    mutate_restart_decision: bool = False,
-) -> tuple[Path, Path, Path, Path]:
-    """Create a temporary git repository toolkit checkout holding a runfresh Set."""
-    fixture = root.resolve()
-    tpl = _get_runfresh_base_template()
-    shutil.copytree(tpl, fixture, symlinks=True, dirs_exist_ok=True)
-
-    mutate_active = (
-        mutate_restart_decision
-        or os.environ.get("RUNFRESH_MUTATE_RESTART_DECISION") == "1"
-    )
-    if mutate_active:
-        rs_path = fixture / "agent_workflows" / "runner_shared.py"
-        rs_text = rs_path.read_text(encoding="utf-8")
-        rs_text = rs_text.replace(
-            "def restart_decision(",
-            'def restart_decision(*_args, **_kwargs):\n    return "none"\n\ndef _orig_restart_decision(',
-        )
-        rs_path.write_text(rs_text, encoding="utf-8")
-
-    pending_dir = fixture / ".aw" / "records" / "plans" / "pending"
+    setid: str,
+    orch_id6: str,
+    child_id6: str,
+) -> tuple[Path, Path]:
+    """Seed approved orchestrator and child plans, review records, and passing coverage."""
+    pending_dir = repo / ".aw" / "records" / "plans" / "pending"
     pending_dir.mkdir(parents=True, exist_ok=True)
-    (fixture / ".aw" / "records" / "plans" / "executed").mkdir(
-        parents=True, exist_ok=True
-    )
+    (repo / ".aw" / "records" / "plans" / "executed").mkdir(parents=True, exist_ok=True)
 
-    builder = RecordBuilder(fixture)
+    builder = RecordBuilder(repo)
     orch_path = Path(
         builder.plan(
             id6=orch_id6,
@@ -513,23 +530,185 @@ def make_runfresh_fixture(
         readiness="go",
     )
 
-    from agent_workflows import coverage_record
-
     coverage_record.write(
         str(orch_path), verdict=coverage_record.COVERAGE_PASS, commit=False
     )
+    return orch_path, child_path
 
-    fake_host = make_fake_executable(fixture / "fake_agent", _FAKE_HOST_SCRIPT)
 
+def _build_runfresh_fixture_template(
+    target: Path,
+    *,
+    setid: str,
+    orch_id6: str,
+    child_id6: str,
+    mutate_active: bool,
+) -> tuple[Path, Path, Path, Path]:
+    """Populate and commit one fixture template repository at ``target``."""
+    base_tpl = _get_runfresh_base_template()
+    shutil.copytree(
+        base_tpl,
+        target,
+        symlinks=True,
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
+    )
+
+    if mutate_active:
+        rs_path = target / "agent_workflows" / "runner_shared.py"
+        rs_text = rs_path.read_text(encoding="utf-8")
+        rs_text = rs_text.replace(
+            "def restart_decision(",
+            'def restart_decision(*_args, **_kwargs):\n    return "none"\n\ndef _orig_restart_decision(',
+        )
+        rs_path.write_text(rs_text, encoding="utf-8")
+
+    orch_path, child_path = _seed_runfresh_plans(
+        target,
+        setid=setid,
+        orch_id6=orch_id6,
+        child_id6=child_id6,
+    )
+    fake_host = make_fake_executable(target / "fake_agent", _FAKE_HOST_SCRIPT)
+
+    c_env = clean_git_env()
     stage_paths = [".aw", fake_host.name]
     if mutate_active:
         stage_paths.append("agent_workflows/runner_shared.py")
-    subprocess.run(["git", "add", "--", *stage_paths], cwd=fixture, check=True)
     subprocess.run(
-        ["git", "commit", "-qm", "initial fixture commit"], cwd=fixture, check=True
+        ["git", "add", "--", *stage_paths], cwd=target, env=c_env, check=True
+    )
+    subprocess.run(
+        ["git", "commit", "-qm", "initial fixture commit"],
+        cwd=target,
+        env=c_env,
+        check=True,
     )
 
-    return fixture, fake_host, orch_path, child_path
+    return (
+        target,
+        fake_host.relative_to(target),
+        orch_path.relative_to(target),
+        child_path.relative_to(target),
+    )
+
+
+def _get_runfresh_fixture_template(
+    *,
+    setid: str,
+    orch_id6: str,
+    child_id6: str,
+    mutate_active: bool,
+) -> tuple[Path, Path, Path, Path]:
+    """Build or reuse one cached committed fixture template per parameter tuple.
+
+    Shares read-only templates across xdist workers via ``_RUNFRESH_SESSION_CACHE_DIR``
+    under pytest and falls back to a process tempdir registered with
+    :func:`register_process_tempdir` outside pytest.
+    """
+    key = (setid, orch_id6, child_id6, mutate_active)
+    cached = _RUNFRESH_FIXTURE_TEMPLATES.get(key)
+    if cached is not None and cached[0].is_dir():
+        return cached
+
+    if _RUNFRESH_SESSION_CACHE_DIR is not None:
+        cache_dir = (
+            _RUNFRESH_SESSION_CACHE_DIR
+            / f"fix_{setid}_{orch_id6}_{child_id6}_{int(mutate_active)}"
+        )
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        tpl = cache_dir / "repo"
+        ready = cache_dir / ".ready.json"
+        if ready.is_file() and tpl.is_dir():
+            rels = json.loads(ready.read_text(encoding="utf-8"))
+            entry = (tpl, Path(rels["fake"]), Path(rels["orch"]), Path(rels["child"]))
+            _RUNFRESH_FIXTURE_TEMPLATES[key] = entry
+            return entry
+        with filelock.FileLock(str(cache_dir / ".build.lock")):
+            if ready.is_file() and tpl.is_dir():
+                rels = json.loads(ready.read_text(encoding="utf-8"))
+                entry = (
+                    tpl,
+                    Path(rels["fake"]),
+                    Path(rels["orch"]),
+                    Path(rels["child"]),
+                )
+                _RUNFRESH_FIXTURE_TEMPLATES[key] = entry
+                return entry
+            staging = Path(tempfile.mkdtemp(dir=cache_dir, prefix="staging_"))
+            try:
+                built, fake_rel, orch_rel, child_rel = _build_runfresh_fixture_template(
+                    staging / "repo",
+                    setid=setid,
+                    orch_id6=orch_id6,
+                    child_id6=child_id6,
+                    mutate_active=mutate_active,
+                )
+                if tpl.exists():
+                    shutil.rmtree(tpl)
+                os.replace(built, tpl)
+                ready.write_text(
+                    json.dumps(
+                        {
+                            "fake": str(fake_rel),
+                            "orch": str(orch_rel),
+                            "child": str(child_rel),
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+            finally:
+                shutil.rmtree(staging, ignore_errors=True)
+        entry = (tpl, fake_rel, orch_rel, child_rel)
+        _RUNFRESH_FIXTURE_TEMPLATES[key] = entry
+        return entry
+
+    tpl_root = Path(tempfile.mkdtemp(prefix="aw_runfresh_fix_tpl_")).resolve()
+    register_process_tempdir(tpl_root, reset=_reset_runfresh_caches)
+    entry = _build_runfresh_fixture_template(
+        tpl_root / "repo",
+        setid=setid,
+        orch_id6=orch_id6,
+        child_id6=child_id6,
+        mutate_active=mutate_active,
+    )
+    _RUNFRESH_FIXTURE_TEMPLATES[key] = entry
+    return entry
+
+
+def make_runfresh_fixture(
+    root: Path,
+    *,
+    setid: str = "rfset1",
+    orch_id6: str = "orc001",
+    child_id6: str = "chd001",
+    mutate_restart_decision: bool = False,
+) -> tuple[Path, Path, Path, Path]:
+    """Create a temporary git repository toolkit checkout holding a runfresh Set."""
+    fixture = root.resolve()
+    mutate_active = (
+        mutate_restart_decision
+        or os.environ.get("RUNFRESH_MUTATE_RESTART_DECISION") == "1"
+    )
+    tpl_repo, fake_rel, orch_rel, child_rel = _get_runfresh_fixture_template(
+        setid=setid,
+        orch_id6=orch_id6,
+        child_id6=child_id6,
+        mutate_active=mutate_active,
+    )
+    shutil.copytree(
+        tpl_repo,
+        fixture,
+        symlinks=True,
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
+    )
+    return (
+        fixture,
+        fixture / fake_rel,
+        fixture / orch_rel,
+        fixture / child_rel,
+    )
 
 
 def _clean_driver_env(
@@ -789,17 +968,34 @@ class RunfreshEndToEndTests(unittest.TestCase):
                 setid = f"rf{host}"
                 orch_id6 = "orcoc1" if host == "oc" else "oragy1"
                 child_id6 = "chdoc1" if host == "oc" else "chagy1"
-                fixture_root, _unused_fake, _orch, _chd = make_runfresh_fixture(
-                    Path(td),
+                light_repo = clone_template_git_repo(
+                    Path(td) / "repo", with_commit=True, branch="main"
+                )
+                (light_repo / ".gitignore").write_text(
+                    ".aw/records/runs/\n.aw/state/\n.aw/worktrees/\n",
+                    encoding="utf-8",
+                )
+                _seed_runfresh_plans(
+                    light_repo,
                     setid=setid,
                     orch_id6=orch_id6,
                     child_id6=child_id6,
                 )
+                c_env = clean_git_env()
+                subprocess.run(
+                    ["git", "add", "--", ".gitignore", ".aw/records"],
+                    cwd=light_repo,
+                    env=c_env,
+                    check=True,
+                )
+                subprocess.run(
+                    ["git", "commit", "-qm", "seed plans"],
+                    cwd=light_repo,
+                    env=c_env,
+                    check=True,
+                )
                 host_flag = "--opencode" if host == "oc" else "--agy"
-                cmd = [
-                    sys.executable,
-                    "-m",
-                    "agent_workflows",
+                argv = [
                     host,
                     "run",
                     "start",
@@ -811,16 +1007,35 @@ class RunfreshEndToEndTests(unittest.TestCase):
                     host_flag,
                     str(fake_host),
                 ]
-                env = _clean_driver_env(fixture_root)
-                proc = subprocess.run(
-                    cmd, cwd=fixture_root, env=env, capture_output=True, text=True
-                )
+                env = dict(os.environ)
+                for key in (
+                    "AW_NO_REEXEC",
+                    "AW_REEXEC_FROM",
+                    "AW_EXECUTION_ROLE",
+                    "AW_PINNED_CHILD",
+                    "AW_PIN_KEEP_ROOT",
+                    "AW_NO_DRIVER_RESTART",
+                ):
+                    env.pop(key, None)
+                with (
+                    mock.patch.object(
+                        host_sandbox_profile,
+                        "detect_host_capabilities",
+                        _cached_detect_host_capabilities,
+                    ),
+                    mock.patch.object(
+                        oc_runner,
+                        "detect_host_capabilities",
+                        _cached_detect_host_capabilities,
+                    ),
+                ):
+                    proc = run_cli_inproc(argv, cwd=light_repo, env=env)
                 self.assertEqual(
                     proc.returncode,
                     0,
                     f"prepare-only failed:\n{proc.stdout}\n{proc.stderr}",
                 )
-                run_dir = _find_single_run_dir(fixture_root)
+                run_dir = _find_single_run_dir(light_repo)
                 state = json.loads((run_dir / "state.json").read_text(encoding="utf-8"))
                 cached = state.get("options", {})
                 _PREPARE_ONLY_OPTIONS_CACHE[host] = copy.deepcopy(cached)

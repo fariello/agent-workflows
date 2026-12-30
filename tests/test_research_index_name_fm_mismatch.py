@@ -10,6 +10,7 @@ and front matter for:
 
 from __future__ import annotations
 
+import os
 import shutil
 import tempfile
 import unittest
@@ -19,38 +20,36 @@ from agent_workflows import artifact_meta as _meta
 from agent_workflows import research_contract as R
 from tests import support
 
+_RESEARCH_MISMATCH_TEMPLATE: Path | None = None
 
-class ResearchIndexNameFmMismatchTests(unittest.TestCase):
-    def setUp(self):
-        self.tmp_dir = Path(tempfile.mkdtemp(prefix="aw_test_rfm_")).resolve()
-        self.addCleanup(shutil.rmtree, self.tmp_dir, ignore_errors=True)
 
-        self.repo_dir = self.tmp_dir / "repo"
-        support.init_repo(self.repo_dir)
+def _reset_research_mismatch_template() -> None:
+    global _RESEARCH_MISMATCH_TEMPLATE
+    _RESEARCH_MISMATCH_TEMPLATE = None
 
-        import os
 
-        self.env = {
-            **os.environ,
-            "HOME": str(self.tmp_dir),
-            "XDG_CONFIG_HOME": str(self.tmp_dir / ".config"),
-            "AW_NO_REEXEC": "1",
-        }
+def _get_research_mismatch_template() -> Path:
+    """Build one worker-cached installed-and-seeded repo template in an isolated env."""
+    global _RESEARCH_MISMATCH_TEMPLATE
+    if _RESEARCH_MISMATCH_TEMPLATE is not None and _RESEARCH_MISMATCH_TEMPLATE.is_dir():
+        return _RESEARCH_MISMATCH_TEMPLATE
 
-        # Install agent-workflows into target repo
-        support.run_cli(
-            "install",
-            ".",
-            "-y",
-            "--preset",
-            "private-target",
-            cwd=self.repo_dir,
-            env=self.env,
-        )
+    tpl_root = Path(tempfile.mkdtemp(prefix="aw_test_rfm_tpl_")).resolve()
+    support.register_process_tempdir(tpl_root, reset=_reset_research_mismatch_template)
+    tpl_repo = tpl_root / "repo"
+    support.init_repo(tpl_repo)
 
-        # Create two research files in set 'tst' using 'research new --apply' subprocess
-        # 1. Plain file (order 01)
-        support.run_cli(
+    tpl_env = {
+        **os.environ,
+        "HOME": str(tpl_root),
+        "XDG_CONFIG_HOME": str(tpl_root / ".config"),
+        "AW_NO_REEXEC": "1",
+    }
+    tpl_env.pop("AW_HOME", None)
+
+    for cmd in (
+        ["install", ".", "-y", "--preset", "private-target"],
+        [
             "research",
             "new",
             "--set",
@@ -60,11 +59,8 @@ class ResearchIndexNameFmMismatchTests(unittest.TestCase):
             "--kind",
             "research-report",
             "--apply",
-            cwd=self.repo_dir,
-            env=self.env,
-        )
-        # 2. Model file (will be order 02 with .gpt56. facet)
-        support.run_cli(
+        ],
+        [
             "research",
             "new",
             "--set",
@@ -76,9 +72,42 @@ class ResearchIndexNameFmMismatchTests(unittest.TestCase):
             "--model",
             "gpt56",
             "--apply",
-            cwd=self.repo_dir,
-            env=self.env,
+        ],
+        ["research", "index"],
+    ):
+        proc = support.run_cli_inproc(cmd, cwd=tpl_repo, env=tpl_env)
+        if proc.returncode != 0:
+            raise RuntimeError(
+                f"template setup command {cmd!r} failed (exit {proc.returncode}):\n"
+                f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
+            )
+
+    _RESEARCH_MISMATCH_TEMPLATE = tpl_repo
+    return tpl_repo
+
+
+class ResearchIndexNameFmMismatchTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp_dir = Path(tempfile.mkdtemp(prefix="aw_test_rfm_")).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp_dir, ignore_errors=True)
+
+        tpl_repo = _get_research_mismatch_template()
+        self.repo_dir = self.tmp_dir / "repo"
+        shutil.copytree(
+            tpl_repo,
+            self.repo_dir,
+            symlinks=True,
+            copy_function=shutil.copy,
+            ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
         )
+
+        self.env = {
+            **os.environ,
+            "HOME": str(self.tmp_dir),
+            "XDG_CONFIG_HOME": str(self.tmp_dir / ".config"),
+            "AW_NO_REEXEC": "1",
+        }
+        self.env.pop("AW_HOME", None)
 
         rroot = self.repo_dir / ".aw" / "records" / "research"
         plain_files = list(rroot.glob("*plaindoc.research-report.md"))
@@ -90,13 +119,9 @@ class ResearchIndexNameFmMismatchTests(unittest.TestCase):
         self.assertEqual(len(model_files), 1)
         self.model_file = model_files[0]
 
-        # Generate initial index
-        proc = support.run_cli("research", "index", cwd=self.repo_dir, env=self.env)
-        self.assertEqual(proc.returncode, 0, f"index failed: {proc.stderr}")
-
     def _check(self):
-        return support.run_cli(
-            "research", "index", "--check", cwd=self.repo_dir, env=self.env
+        return support.run_cli_inproc(
+            ["research", "index", "--check"], cwd=self.repo_dir, env=self.env
         )
 
     def _mutate_meta(self, path: Path, fields: dict) -> None:
@@ -162,6 +187,19 @@ class ResearchIndexNameFmMismatchTests(unittest.TestCase):
         self.assertNotIn("name-frontmatter-mismatch", output)
         self.assertIn("index --check: clean", output)
 
+        # Retain one real subprocess CLI smoke check for end-to-end wiring
+        sub_proc = support.run_cli(
+            "research", "index", "--check", cwd=self.repo_dir, env=self.env
+        )
+        sub_output = sub_proc.stdout + sub_proc.stderr
+        self.assertEqual(
+            sub_proc.returncode,
+            0,
+            f"expected clean subprocess check, got: {sub_output}",
+        )
+        self.assertNotIn("name-frontmatter-mismatch", sub_output)
+        self.assertIn("index --check: clean", sub_output)
+
     def test_clean_kind_alias(self):
         # Legacy kind alias 'research' normalizes to 'research-report'
         self._mutate_meta(self.plain_file, {"research_kind": "research"})
@@ -175,7 +213,10 @@ class ResearchIndexNameFmMismatchTests(unittest.TestCase):
     def test_clean_model_on_name_without_model_facet(self):
         # Spec Section 4.4: front matter model without filename model facet is legal
         self._mutate_meta(self.plain_file, {"model": "gpt56"})
-        support.run_cli("research", "index", cwd=self.repo_dir, env=self.env)
+        idx = support.run_cli_inproc(
+            ["research", "index"], cwd=self.repo_dir, env=self.env
+        )
+        self.assertEqual(idx.returncode, 0, f"index failed: {idx.stderr}")
 
         proc = self._check()
         output = proc.stdout + proc.stderr
