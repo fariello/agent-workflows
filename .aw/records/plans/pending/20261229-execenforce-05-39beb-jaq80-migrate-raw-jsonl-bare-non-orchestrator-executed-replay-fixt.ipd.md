@@ -1,6 +1,6 @@
 ---
 id: 39beb-jaq80
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/39beb-jaq80.jsonl; use `aw show 39beb-jaq80`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Migrate raw-JSONL bare non-orchestrator executed replay fixtures to op: finalize (batch 1)
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Migrate batch 1 of six raw JSON Lines (JSONL) replay test modules (`tests/test_artifact_meta_cache.py`, `tests/test_artifact_meta_read.py`, `tests/test_artifact_meta_replay.py`, `tests/test_federation_core.py`, `tests/test_history_order.py`, and `tests/test_ipd_lint.py`) from bare non-orchestrator `transition -> executed` replay fixtures to valid same-`append` `op: finalize` fixtures so child `87mof-biw64` can enable strict `34yef-mak44 R-01` / `34yef-mak44 AC-01` replay refusal without breaking tests (backlog `43qug-wox10`).
+Migrate batch 1 of six test modules (`tests/test_artifact_meta_cache.py`, `tests/test_artifact_meta_read.py`, `tests/test_artifact_meta_replay.py`, `tests/test_federation_core.py`, `tests/test_history_order.py`, and `tests/test_ipd_lint.py`) from bare non-orchestrator `transition -> executed` fixtures to valid `op: finalize` fixtures under execution-record specification `34yef-mak44` (`34yef-mak44 R-01`, `34yef-mak44 AC-01`) and backlog item `43qug-wox10` (splitting `34yef-mak44 R-01` enforcement). Five modules update raw JSON Lines (JSONL) replay fixtures to include same-`append` `op: finalize` events so downstream Order 07 child `87mof-biw64` can enable strict replay refusal without breaking tests, and `tests/test_ipd_lint.py` aligns its in-memory `_PlanFixture` executed-history helpers with the post-`34yef-mak44` event sequence.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -17,31 +17,34 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Migrate six raw-JSONL replay test modules to op: finalize
 
-- [ ] E-01 Migrate raw-JSONL bare `transition -> executed` replay fixtures in `tests/test_artifact_meta_cache.py` and `tests/test_artifact_meta_read.py` to include a same-`append` `op: finalize` event (`34yef-mak44 R-01`).
+- [ ] E-01 Migrate raw-JSONL bare `transition -> executed` replay fixtures and helpers in `tests/test_artifact_meta_cache.py` and `tests/test_artifact_meta_read.py` to include a same-`append` `op: finalize` event (`34yef-mak44 R-01`).
   - Depends on: none
-  - Expected outcome: `tests/test_artifact_meta_cache.py::test_freshness_disposition_mv` and `tests/test_artifact_meta_read.py::test_read_at_rename_case` append a matching `op: finalize` event (consecutive `seq: 6`, shared `append: 5`, identical `at` and `actor`, `changed_paths: []`, `scope_result: "within"`, `out_of_scope_paths: []`, `widened_paths: []`, `items: []`, `turns: []`) alongside their `seq: 5` `transition -> executed` event, preserving all freshness and rename assertions.
+  - Expected outcome: In `tests/test_artifact_meta_cache.py`, `_create_sample_record` (exercised with `status="executed"` by `test_freshness_dangling_target_appearing`) appends a matching same-`append` `op: finalize` event whenever `target == "executed"`, `test_freshness_dangling_target_appearing` asserts `q2.incomplete == []`, and `test_freshness_disposition_mv` appends a `seq: 6, append: 5` `op: finalize` event alongside its `seq: 5, append: 5` `transition -> executed` event. In `tests/test_artifact_meta_read.py`, `_create_plan_log` appends a matching same-`append` `op: finalize` event whenever `target == "executed"`, and `test_read_at_rename_case` appends a `seq: 6, append: 5` `op: finalize` event alongside its `seq: 5, append: 5` `transition -> executed` event. Every added `op: finalize` event uses consecutive `seq`, shared `append`, identical `at` and `actor`, `changed_paths: []`, `scope_result: "within"`, `out_of_scope_paths: []`, `widened_paths: []`, `items: []`, and `turns: []`, preserving all freshness, cache, and rename assertions.
   - Execution state: pending
 
 - [ ] E-02 Migrate raw-JSONL bare `transition -> executed` replay fixtures in `tests/test_artifact_meta_replay.py` and `tests/test_federation_core.py` to include a same-`append` `op: finalize` event (`34yef-mak44 R-01`, `34yef-mak44 R-10`).
   - Depends on: none
-  - Expected outcome: `tests/test_artifact_meta_replay.py::test_replay_terminal_reopen_transition` pairs its `seq: 3, append: 3` `transition -> executed` event with a `seq: 4, append: 3` `op: finalize` event (shifting `reopen_ev` to `seq: 5, append: 5`) while leaving `tests/test_artifact_meta_replay.py::test_owned_fields_coverage_and_scope` intact (`replay()` still rejects `op: set` of `scope_result` outside `transition -> executed`). `tests/test_federation_core.py::test_ref_reader_working_tree_isolation_meta_replay_and_utf8_framing` pairs its `seq: 2, append: 2` `transition -> executed` event with a `seq: 3, append: 2` `op: finalize` event (same `at` and `actor`), preserving all federation replay assertions.
+  - Expected outcome: In `tests/test_artifact_meta_replay.py`, `test_replay_terminal_reopen_transition` pairs its `seq: 3, append: 3` `transition -> executed` event with a `seq: 4, append: 3` `op: finalize` event (identical `at` and `actor`, empty `changed_paths`/`out_of_scope_paths`/`widened_paths`/`items`/`turns`, `scope_result: "within"`) and shifts `reopen_ev` to `seq: 5, append: 5`. Both `test_replay_refusal_illegal_transition` (`draft -> executed` illegal-transition rejection) and `test_owned_fields_coverage_and_scope` (`op: set` of `scope_result` outside `transition -> executed`) remain unchanged. In `tests/test_federation_core.py`, `test_ref_reader_working_tree_isolation_meta_replay_and_utf8_framing` pairs its `seq: 2, append: 2` `transition -> executed` event with a `seq: 3, append: 2` `op: finalize` event (identical `at` and `actor`), preserving all federation replay assertions.
   - Execution state: pending
 
-- [ ] E-03 Migrate raw-JSONL bare `transition -> executed` replay fixtures in `tests/test_history_order.py` and `tests/test_ipd_lint.py` to include same-`append` `op: finalize` events (`34yef-mak44 R-01`).
+- [ ] E-03 Migrate raw-JSONL bare `transition -> executed` replay fixtures in `tests/test_history_order.py` and align in-memory executed-history helpers in `tests/test_ipd_lint.py` to include `op: finalize` events (`34yef-mak44 R-01`).
   - Depends on: none
-  - Expected outcome: In `tests/test_history_order.py`, `test_plan_status_event_groups_from_history_collapsed_legacy_seeds_from_status` (`full_events`, `seq: 3, append: 3`) and `test_schema2_check_lifecycle_transitions_unauthorized_terminal` (`seq: 4, append: 4`) add a matching same-`append` `op: finalize` event (identical `at` and `actor`, consecutive `seq`) so `replay()` succeeds and `check_lifecycle_transitions` continues reaching and reporting `"unauthorized terminal transition"`; `test_schema2_check_lifecycle_transitions_replay_rejected_illegal_transition` continues testing `illegal-transition:` cleanly. In `tests/test_ipd_lint.py`, every log-backed or fixture-backed child `transition -> executed` (`_executed_child_fixture`, `_plan`, and `_executed_with`) pairs `transition -> executed` with `op: finalize` where persisted or replayed without breaking `ipd_lint` history-event assertions.
+  - Expected outcome: In `tests/test_history_order.py`, `ArtifactMetaHistoryMigrationTests.test_plan_status_event_groups_from_history_collapsed_legacy_seeds_from_status` (`full_events`, `seq: 3, append: 3`) adds a `seq: 4, append: 3` `op: finalize` event, and `ArtifactMetaHistoryMigrationTests.test_schema2_check_lifecycle_transitions_unauthorized_terminal` (`seq: 4, append: 4`) adds a `seq: 5, append: 4` `op: finalize` event (each using identical `at` and `actor: {"tool": "aw set"}` with empty `changed_paths`/`out_of_scope_paths`/`widened_paths`/`items`/`turns` and `scope_result: "within"`). Both tests still replay cleanly so `check_lifecycle_transitions` reaches and reports `"unauthorized terminal transition"`, while `ArtifactMetaHistoryMigrationTests.test_schema2_check_lifecycle_transitions_replay_rejected_illegal_transition` continues testing `illegal-transition:` unchanged. In `tests/test_ipd_lint.py`, `_executed_child_fixture` and `PostTransitionExecutedHistoryTests._executed_with` (in-memory `_PlanFixture` helpers) append a companion `op: finalize` dict immediately after their `transition -> executed` dict so `ipd_lint` `post-transition` checks (`C_EXEC_HISTORY` and `C_EXEC_ATTRIBUTION`) exercise the post-`34yef-mak44` event sequence without breaking assertions.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
 
 - `agent_workflows/artifact_meta.py::replay` enforces contiguous `append` runs where every event sharing `append` must carry identical `at` and `actor` values and consecutive `seq` integers starting at `append`.
-- In `tests/test_history_order.py`, `test_plan_status_event_groups_from_history_collapsed_legacy_seeds_from_status` and `test_schema2_check_lifecycle_transitions_unauthorized_terminal` write raw JSONL logs to test `check_lifecycle_transitions` catching unauthorized actor `{"tool": "aw set"}`; pairing the `transition -> executed` event with a same-`append` `op: finalize` event (using the same `actor: {"tool": "aw set"}` and `at`) keeps `replay()` valid so the unauthorized-actor rule still triggers.
-- In `tests/test_ipd_lint.py`, check whether `_executed_child_fixture`, `_plan`, and `_executed_with` pass events through `RecordBuilder` / `artifact_meta.replay` vs in-memory `_PlanFixture` dicts; update any log-backed or replayed fixture so `op: finalize` shares the `transition -> executed` append group.
+- `agent_workflows/artifact_meta.py::OP_PAYLOAD_SCHEMAS` requires six keys on every `op: finalize` event: `changed_paths` (`list`), `scope_result` (`"within"`, `"widened"`, or `"exceeded"`), `out_of_scope_paths` (`list`), `widened_paths` (`list`), `items` (`list`), and `turns` (`list`).
+- In `tests/test_history_order.py`, `ArtifactMetaHistoryMigrationTests.test_plan_status_event_groups_from_history_collapsed_legacy_seeds_from_status` and `ArtifactMetaHistoryMigrationTests.test_schema2_check_lifecycle_transitions_unauthorized_terminal` write raw JSONL logs to test `check_lifecycle_transitions` catching unauthorized actor `{"tool": "aw set"}`. Pairing `transition -> executed` with a same-`append` `op: finalize` event using the same `actor: {"tool": "aw set"}` and `at` keeps `replay()` valid, and `agent_workflows/ipd_lifecycle.py::_plan_status_event_groups_from_history` ignores `op: finalize`, so the unauthorized-actor rule still triggers.
+- In `tests/test_ipd_lint.py`, static inspection verified zero log-backed or replayed bare `transition -> executed` fixtures. `_executed_child_fixture`, `ReadinessRequiredTests._plan`, and `PostTransitionExecutedHistoryTests._executed_with` construct in-memory `_PlanFixture` instances passed to `ipd_lint.lint_text(..., _history_loader=...)` without calling `artifact_meta.replay()`, and `SharedLifecycleRenderingTests._render` writes `status="executed"` via `op: create` through `RecordBuilder` without emitting `history_events`. Pairing a companion `op: finalize` dict in `_executed_child_fixture` and `PostTransitionExecutedHistoryTests._executed_with` verifies `agent_workflows/ipd_lint.py::_newest_executed_history` skips a trailing `op: finalize` event when locating `transition -> executed`.
 
 ## Findings
 
-- `tests/test_artifact_meta_replay.py::test_replay_terminal_reopen_transition` hardcodes `reopen_ev` at `seq: 4, append: 4` right after `seq: 3, append: 3` (`transition -> executed`); inserting `op: finalize` at `seq: 4, append: 3` requires shifting `reopen_ev` to `seq: 5, append: 5` so `replay()` does not raise `seq-duplicate`.
-- `tests/test_history_order.py::ArtifactMetaHistoryMigrationTests.test_schema2_single_owner_authority_and_inline_history_ignored` injects `injected_events` via `mock.patch.object(artifact_meta, "history", ...)` without invoking `replay()`, so it does not require log migration.
+- `tests/test_artifact_meta_cache.py::_create_sample_record` builds a non-orchestrator (`order: 1`) log via a `ladder` loop ending at `"executed"` without `op: finalize`, and `tests/test_artifact_meta_cache.py::test_freshness_dangling_target_appearing` calls `_create_sample_record(records_root, "tgt999", "executed")` before `meta.query(project_context=ctx, depends_on="tgt999")`. Updating `_create_sample_record` (and asserting `q2.incomplete == []`) prevents `tgt999.jsonl` from failing replay once `87mof-biw64` enables strict `34yef-mak44 R-01` refusal. `tests/test_artifact_meta_read.py::_create_plan_log` has the same `ladder` loop (currently called only with `"draft"` or `"approved"`) and is updated in E-01 to remove the latent bare-transition generator.
+- `tests/test_artifact_meta_replay.py::test_replay_terminal_reopen_transition` hardcodes `reopen_ev` at `seq: 4, append: 4` right after `seq: 3, append: 3` (`transition -> executed`); inserting `op: finalize` at `seq: 4, append: 3` requires shifting `reopen_ev` to `seq: 5, append: 5` so `replay()` does not raise `seq-duplicate`. `tests/test_artifact_meta_replay.py::test_replay_refusal_illegal_transition` mutates `events[1]["to"] = "executed"` from `"draft"` to test `illegal-transition` refusal and stays unchanged.
+- `tests/test_history_order.py::ArtifactMetaHistoryMigrationTests.test_plan_status_event_groups_from_history_collapsed_legacy_seeds_from_status` passes `with_post_cutover` directly to `_plan_status_event_groups_from_history` in memory without calling `replay()`, so only its `full_events` disk log needs `op: finalize`. `tests/test_history_order.py::ArtifactMetaHistoryMigrationTests.test_schema2_single_owner_authority_and_inline_history_ignored` injects `injected_events` via `mock.patch.object(artifact_meta, "history", ...)` without invoking `replay()`, so it needs no log migration.
+- `tests/test_ipd_lint.py::ReadinessRequiredTests.CASES` row `"executed in terminal directory with absent Readiness"` passes a single `review` dict to `ReadinessRequiredTests._plan` and lints at `author` phase in `executed/`, short-circuiting to `legacy` before inspecting `history_events`; it stays unchanged.
 
 ## Proposed changes (ordered, validatable)
 
@@ -49,21 +52,24 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ```mermaid
 flowchart TD
-    S["Inspect raw-JSONL transition to executed in test file"] --> I{"Testing illegal-transition replay rejection (draft -> executed)?"}
-    I -->|"Yes (test_schema2_check_lifecycle_transitions_replay_rejected_illegal_transition)"| Keep["Keep illegal transition edge unchanged"]
-    I -->|"No"| Add["Add op: finalize with consecutive seq, SAME append, SAME at, and SAME actor"]
+    S["Inspect executed transition fixture in batch 1 test module"] --> I{"Testing illegal-transition replay rejection (draft -> executed)?"}
+    I -->|"Yes (test_replay_refusal_illegal_transition, test_schema2_check_lifecycle_transitions_replay_rejected_illegal_transition)"| Keep["Keep illegal transition edge unchanged"]
+    I -->|"No"| M{"In-memory _PlanFixture history dict in tests/test_ipd_lint.py?"}
+    M -->|"Yes (_executed_child_fixture, _executed_with)"| PairMem["Append companion op: finalize dict after transition -> executed"]
+    M -->|"No (raw JSONL log or ladder helper)"| Add["Add op: finalize with consecutive seq, SAME append, SAME at, and SAME actor"]
     Add --> Shift{"Do later events follow in the same list?"}
-    Shift -->|"Yes (e.g. reopen_ev in test_artifact_meta_replay.py)"| Renum["Shift subsequent event seq/append numbers by +1"]
-    Shift -->|"No"| Run["Run targeted pytest on all 6 migrated test modules"]
+    Shift -->|"Yes (reopen_ev in test_artifact_meta_replay.py)"| Renum["Shift subsequent event seq/append numbers by +1"]
+    Shift -->|"No"| Run["Run targeted pytest on all 6 migrated test modules and bare python3 -m pytest"]
     Renum --> Run
+    PairMem --> Run
     Keep --> Run
 ```
 
 ### Ordered changes
 
-1. **`tests/test_artifact_meta_cache.py` and `tests/test_artifact_meta_read.py`:** Append `seq: 6, append: 5` `op: finalize` alongside `seq: 5, append: 5` `transition -> executed` in `test_freshness_disposition_mv` and `test_read_at_rename_case`.
-2. **`tests/test_artifact_meta_replay.py` and `tests/test_federation_core.py`:** Add `seq: 4, append: 3` `op: finalize` and shift `reopen_ev` to `seq: 5, append: 5` in `test_replay_terminal_reopen_transition`; add `seq: 3, append: 2` `op: finalize` in `test_ref_reader_working_tree_isolation_meta_replay_and_utf8_framing`.
-3. **`tests/test_history_order.py` and `tests/test_ipd_lint.py`:** Add same-`append` `op: finalize` events to the two raw-JSONL unauthorized-terminal fixtures in `test_history_order.py` and migrate any replayed child `transition -> executed` fixtures in `test_ipd_lint.py` (`_executed_child_fixture`, `_plan`, `_executed_with`).
+1. **`tests/test_artifact_meta_cache.py` and `tests/test_artifact_meta_read.py`:** Update `_create_sample_record` (and assert `q2.incomplete == []` in `test_freshness_dangling_target_appearing`) and `_create_plan_log` to emit a same-`append` `op: finalize` event when `target == "executed"`; append `seq: 6, append: 5` `op: finalize` alongside `seq: 5, append: 5` `transition -> executed` in `test_freshness_disposition_mv` and `test_read_at_rename_case`.
+2. **`tests/test_artifact_meta_replay.py` and `tests/test_federation_core.py`:** Add `seq: 4, append: 3` `op: finalize` and shift `reopen_ev` to `seq: 5, append: 5` in `test_replay_terminal_reopen_transition` (leaving `test_replay_refusal_illegal_transition` and `test_owned_fields_coverage_and_scope` intact); add `seq: 3, append: 2` `op: finalize` in `test_ref_reader_working_tree_isolation_meta_replay_and_utf8_framing`.
+3. **`tests/test_history_order.py` and `tests/test_ipd_lint.py`:** Add same-`append` `op: finalize` events to `full_events` in `ArtifactMetaHistoryMigrationTests.test_plan_status_event_groups_from_history_collapsed_legacy_seeds_from_status` (`seq: 4, append: 3`) and `ArtifactMetaHistoryMigrationTests.test_schema2_check_lifecycle_transitions_unauthorized_terminal` (`seq: 5, append: 4`) in `tests/test_history_order.py`; append a companion `op: finalize` dict after `transition -> executed` in `_executed_child_fixture` and `PostTransitionExecutedHistoryTests._executed_with` in `tests/test_ipd_lint.py`.
 
 ## Deferred / out of scope (with reason)
 
@@ -75,7 +81,7 @@ flowchart TD
 ## Scope check
 
 - Over-scope: none. Only the 6 declared test modules are touched.
-- Under-scope: none. Every raw-JSONL bare non-orchestrator `transition -> executed` replay fixture in these 6 modules is covered.
+- Under-scope: none. Every raw-JSONL bare non-orchestrator `transition -> executed` replay fixture and helper in the five log-backed modules, plus the executed-history `_PlanFixture` helpers in `tests/test_ipd_lint.py`, are covered.
 
 ## Required tests / validation
 
@@ -88,24 +94,24 @@ flowchart TD
 
 ## Open questions
 
-No open questions. Specification `34yef-mak44` is `approved` and the 7-child split under Set `execenforce` was authorized by maintainer resolution of `OQ-01` on `34piy-cog36` (2026-12-29).
+No open questions. Specification `34yef-mak44` is `approved` and the 7-child split under Set `execenforce` was authorized by maintainer resolution of `OQ-01` on superseded plan `34piy-cog36` (2026-12-29).
 
 ## Validation and cross-check (verify before reporting done)
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_artifact_meta_cache.py tests/test_artifact_meta_read.py` output showing 0 failures (`34yef-mak44 AC-01`).
+  - Required evidence: Pasted `git diff -- tests/test_artifact_meta_cache.py tests/test_artifact_meta_read.py` confirming same-`append` `op: finalize` events were added to `_create_sample_record`, `test_freshness_disposition_mv`, `_create_plan_log`, and `test_read_at_rename_case` (plus `q2.incomplete == []` in `test_freshness_dangling_target_appearing`), and pasted `python3 -m pytest -o addopts="" tests/test_artifact_meta_cache.py tests/test_artifact_meta_read.py` output showing 0 failures (`34yef-mak44 AC-01`).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_artifact_meta_replay.py tests/test_federation_core.py` output showing 0 failures (`34yef-mak44 AC-01`, `34yef-mak44 AC-08`).
+  - Required evidence: Pasted `git diff -- tests/test_artifact_meta_replay.py tests/test_federation_core.py` confirming same-`append` `op: finalize` events were added to `test_replay_terminal_reopen_transition` (with `reopen_ev` shifted to `seq: 5, append: 5`) and `test_ref_reader_working_tree_isolation_meta_replay_and_utf8_framing` while `test_replay_refusal_illegal_transition` and `test_owned_fields_coverage_and_scope` remain unchanged, and pasted `python3 -m pytest -o addopts="" tests/test_artifact_meta_replay.py tests/test_federation_core.py` output showing 0 failures (`34yef-mak44 AC-01`, `34yef-mak44 AC-08`).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_history_order.py tests/test_ipd_lint.py` and bare `python3 -m pytest` outputs showing 0 failures (`34yef-mak44 AC-01`).
+  - Required evidence: Pasted `git diff -- tests/test_history_order.py tests/test_ipd_lint.py` confirming same-`append` `op: finalize` events were added to `full_events` in `ArtifactMetaHistoryMigrationTests.test_plan_status_event_groups_from_history_collapsed_legacy_seeds_from_status` and to `ArtifactMetaHistoryMigrationTests.test_schema2_check_lifecycle_transitions_unauthorized_terminal` (leaving `ArtifactMetaHistoryMigrationTests.test_schema2_check_lifecycle_transitions_replay_rejected_illegal_transition` unchanged) and companion `op: finalize` dicts were added to `_executed_child_fixture` and `PostTransitionExecutedHistoryTests._executed_with`, plus pasted `python3 -m pytest -o addopts="" tests/test_history_order.py tests/test_ipd_lint.py` and bare `python3 -m pytest` outputs showing 0 failures (`34yef-mak44 AC-01`).
   - Observed evidence:
   - Result: pending
 
