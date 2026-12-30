@@ -1,6 +1,6 @@
 ---
 id: 16noj-qer52
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/16noj-qer52.jsonl; use `aw show 16noj-qer52`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Memoize manifest hash_content, walk-optimize engine collect_target_framework_files, and batch optional install git adds
@@ -9,11 +9,11 @@ status: to-review
 
 ## Goal
 
-Eliminate three measured installer hot paths that dominate `tests/test_installer.py` (ranked #1 in backlog `46fuz-mey44` at 35.81s across 42 slow tests; 39.37s across 42 tests `>= 0.5s` isolated on current HEAD):
+Eliminate three measured installer hot paths that dominate `tests/test_installer.py` (ranked #1 in backlog item `46fuz-mey44` at 35.81s across 42 slow tests; 39.37s across 42 tests `>= 0.5s` isolated on current HEAD):
 
 1. Repeated pure-function normalization and Secure Hash Algorithm 256 (SHA-256) hashing inside `agent_workflows/manifest.py::hash_content` (3,181 calls taking 0.278s across two tests alone because identical shipped framework files are re-hashed on every install).
-2. `Path.rglob("*")` traversal and repeated `project_system_dir` lookups inside `agent_workflows/engine.py::collect_target_framework_files` (9 calls taking 0.459s across two tests alone), plus 5 to 7 sequential `_git_add_optional_batch` / `git_add_optional` subprocess spawns per install inside `agent_workflows/engine.py::_install_into_repo_impl` (10+ `git add` subprocesses per install).
-3. Repeated cold fresh installs inside `tests/test_installer.py::InstallerEndToEndTests` methods that only test post-install behaviors (such as idempotence, prune, diff, rollback, and backup pruning) instead of cloning the worker-cached installed template via `tests/test_installer.py::_copy_installed_engine_repo`, and remaining `shutil.copytree` calls using default `shutil.copy2` where timestamps are not asserted.
+2. `Path.rglob("*")` traversal and repeated `project_system_dir` lookups inside `agent_workflows/engine.py::collect_target_framework_files` (9 calls taking 0.459s across two tests alone), plus sequential `_git_add_optional_batch` and `git_add_optional` subprocess spawns per install inside `agent_workflows/engine.py::_install_into_repo_impl` (10+ `git add` subprocesses per install).
+3. Eager per-test `init_repo` calls inside `tests/test_installer.py::InstallerEndToEndTests.setUp` that are immediately discarded by the seven test methods calling `self._installed_repo(...)` and by `test_ignored_and_companion_preset_project_json_not_staged`.
 
 Add focused behavioral regression tests and prove unchanged defect detection with two post-commit `tools/mutation_probe.py` checks. This Implementation Plan Document (IPD) is Order 01 of plan Set `testeff7` (orchestrated by `42tus-fij77`), graduating backlog item `46fuz-mey44`.
 
@@ -31,22 +31,22 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Execution state: pending
 
 - [ ] E-02 Optimize `agent_workflows/engine.py::collect_target_framework_files` with `os.walk` and coalesce optional `git add` subprocesses inside `agent_workflows/engine.py::_install_into_repo_impl`:
-  1. In `agent_workflows/engine.py::collect_target_framework_files`, accept an optional keyword argument `sys_dir_override: Optional[Path] = None` (defaulting to `agent_workflows/project_context.py::project_system_dir(repo_root)` when `None`, preserving full backward compatibility for direct callers). Replace `workflows_dir.rglob("*")` and `skills_dir.rglob("*")` with `os.walk(..., followlinks=False)` that prunes ignored directory names in-place (`dirnames[:] = [...]` skipping any directory where `agent_workflows/engine.py::is_ignored_source_path` is true, and under `skills_dir` pruning top-level subdirectories that are neither in `generated_skill_packages`, nor in `agent_workflows/engine.py::RETIRED_SKILL_PACKAGES`, nor referenced by `manifest` prefixes) while preserving exact symlink and `is_file()` handling and returning the exact same `set[str]`. Thread `sys_dir_override` from `agent_workflows/engine.py::prune_stale` and `agent_workflows/engine.py::_install_into_repo_impl`.
-  2. Inside `agent_workflows/engine.py::_install_into_repo_impl`, coalesce the sequential optional git-staging batches invoked by `ensure_plans_readmes`, `ensure_docs_readmes`, `ensure_prompts_readmes`, `create_setup_artifacts`, `migrate_local_lanes_to_untracked`, and `AW_GITIGNORE_PATH` staging into one batched `agent_workflows/engine.py::_git_add_optional_batch` call flushed inside the existing `_batch_git_adds(plan.repo_root)` scope (immediately before `_flush_deferred_git_adds`). Preserve the exact `git_add_optional is not _DEFAULT_GIT_ADD_OPTIONAL` fallback for unit tests that monkeypatch `engine.git_add_optional`, preserve ignored-path tolerance and error reporting verbatim, and keep every helper's existing public signature backward-compatible (via an optional `deferred_optional_stage: Optional[list[str]] = None` parameter or a scoped optional-add queue inside `_batch_git_adds`).
+  1. In `agent_workflows/engine.py::collect_target_framework_files` and `agent_workflows/engine.py::prune_stale`, accept an optional keyword argument `sys_dir_override: Optional[Path] = None` (defaulting to `agent_workflows/project_context.py::project_system_dir(repo_root)` when `None`, preserving full backward compatibility for direct callers). Replace `workflows_dir.rglob("*")` and `skills_dir.rglob("*")` with `os.walk(..., followlinks=False)` that prunes ignored directory names in-place (`dirnames[:] = [...]` skipping `__pycache__`, `SOURCE_EXCLUDED_NAMES`, and `:Zone.Identifier` entries matching `agent_workflows/engine.py::is_ignored_source_path`, and when walking top-level `skills_dir` pruning `dirnames[:]` not in `generated_skill_packages | RETIRED_SKILL_PACKAGES | manifest_skill_dirs` where `manifest_skill_dirs` extracts the first path segment under `skills_prefix` from `manifest.files`, while still checking top-level `filenames` against `_is_framework_owned_skill_path`). Preserve exact symlink and `os.path.isfile(...)` parity (excluding broken symlinks and directories) and return the exact same `set[str]`. Compute `sys_dir` once in `agent_workflows/engine.py::_install_into_repo_impl` when `target_layout == "aw"` and thread `sys_dir_override` into `prune_stale`.
+  2. Inside `agent_workflows/engine.py::_install_into_repo_impl`, coalesce the sequential return-value-discarding optional git-staging batches invoked by `ensure_plans_readmes`, `ensure_docs_readmes`, `ensure_prompts_readmes`, `ensure_quickstarts`, `create_setup_artifacts`, and `AW_GITIGNORE_PATH` staging into one deduplicated `agent_workflows/engine.py::_git_add_optional_batch` flush inside the existing `_batch_git_adds(plan.repo_root)` scope (flushing before any non-`add` `git_run` call and immediately before `_flush_deferred_git_adds`). Keep `ensure_inbox_readme`'s `if not git_add_optional(...)` ignored-path classification branch intact, preserve the exact `git_add_optional is not _DEFAULT_GIT_ADD_OPTIONAL` fallback for unit tests that monkeypatch `engine.git_add_optional`, preserve ignored-path tolerance and error reporting verbatim, and keep every helper's existing public signature backward-compatible.
   - Depends on: E-01
-  - Expected outcome: `collect_target_framework_files` avoids `rglob("*")` stat overhead and ignored-directory descent, `_install_into_repo_impl` collapses 5 to 7 sequential optional `git add` subprocesses into one batched invocation, and all installer, uninstall, commit, and record-placement suites pass with 0 failures.
+  - Expected outcome: `collect_target_framework_files` avoids `rglob("*")` stat overhead and ignored-directory descent, `_install_into_repo_impl` collapses sequential optional `git add` subprocesses into one batched invocation, and all installer, uninstall, commit, and record-placement suites pass with 0 failures.
   - Execution state: pending
 
-### Task group 2: Reuse cached templates in `tests/test_installer.py` and add behavioral regression tests
+### Task group 2: Eliminate eager `init_repo` waste in `tests/test_installer.py` and add behavioral regression tests
 
-- [ ] E-03 Reuse `tests/test_installer.py::_copy_installed_engine_repo` for post-install tests in `InstallerEndToEndTests`, use `copy_function=shutil.copy` on remaining `shutil.copytree` calls, and add behavioral regression tests without deleting any test or assertion:
-  1. In `tests/test_installer.py::InstallerEndToEndTests`, update post-install test methods that currently start with a fresh clean install only to exercise subsequent rerun, prune, no-prune, shim-README preservation, diff, rollback, or backup-pruning behavior (`test_idempotent_rerun`, `test_prune_removes_legacy_assess_shims`, `test_no_prune_keeps_stale`, `test_shim_readme_is_not_pruned`, `test_diff_mode`, `test_rollback_undo`, and `test_backup_auto_pruning`) to seed their starting repository via `tests/test_installer.py::_copy_installed_engine_repo` where the pre-condition matches an unmodified initial install. Keep `test_fresh_install` (real subprocess `run_installer`), `test_dry_run_makes_no_changes`, `test_legacy_layout_migration`, `test_gitignored_opencode_does_not_abort`, `test_readme_templates_are_created_on_a_fresh_install`, `test_fresh_install_creates_no_repo_root_workflow_artifacts_dir`, `test_installer_summary_names_no_repo_root_run_scratch_path`, and `test_native_agent_files_mirroring` exercising genuine fresh installs untouched.
-  2. Pass `copy_function=shutil.copy` on any remaining `shutil.copytree` calls in `tests/test_installer.py` where file timestamps are not asserted.
-  3. Add focused behavioral regression tests in `tests/test_installer.py` (zero `inspect`, `ast`, regex, or line-count code-pinning checks) verifying:
-     - (a) `agent_workflows/manifest.py::hash_content` returns identical digests across repeated calls, line-ending variants, and `description:` wording differences while changing on substantive content edits; and
-     - (b) `agent_workflows/engine.py::collect_target_framework_files` (with and without `sys_dir_override`) collects nested workflow files, skips ignored directories (`__pycache__`), includes generated, retired, and manifest-tracked skill packages, and excludes unrelated user skill directories.
+- [ ] E-03 Make `tests/test_installer.py::InstallerEndToEndTests` fresh-repo creation lazy and add behavioral regression tests without deleting any test or assertion:
+  1. In `tests/test_installer.py::InstallerEndToEndTests`, avoid calling `init_repo(...)` eagerly in `setUp()` for the eight methods that immediately replace `self.repo` via `self._installed_repo(...)` (`test_idempotent_rerun`, `test_prune_removes_legacy_assess_shims`, `test_no_prune_keeps_stale`, `test_shim_readme_is_not_pruned`, `test_tool_scripts_are_executable_and_staged`, `test_rollback_undo`, and `test_backup_auto_pruning`) or construct their own `sub_repo`s (`test_ignored_and_companion_preset_project_json_not_staged`) by providing `self.repo` lazily on first access (or via a cached property initialized only when read before assignment). Keep `test_fresh_install` (real subprocess `run_installer`), `test_dry_run_makes_no_changes`, `test_diff_mode` (which tests `--diff` on an uninstalled repo), `test_legacy_layout_migration`, `test_gitignored_opencode_does_not_abort`, `test_readme_templates_are_created_on_a_fresh_install`, `test_fresh_install_creates_no_repo_root_workflow_artifacts_dir`, `test_installer_summary_names_no_repo_root_run_scratch_path`, and `test_native_agent_files_mirroring` untouched on fresh uninstalled repos.
+  2. Add focused behavioral regression tests in `tests/test_installer.py` (zero `inspect`, `ast`, regex, or line-count code-pinning checks) verifying:
+     - (a) `agent_workflows/manifest.py::hash_content` returns identical digests across repeated calls, line-ending variants, and `description:` wording differences while changing on substantive content edits;
+     - (b) `agent_workflows/engine.py::collect_target_framework_files` (with and without `sys_dir_override`) collects nested workflow files, skips ignored directories (`__pycache__`) and broken symlinks, includes generated, retired, and manifest-tracked skill packages (plus manifest-tracked top-level skill files), and excludes unrelated user skill directories; and
+     - (c) coalesced optional `git add` staging inside `agent_workflows/engine.py::_install_into_repo_impl` stages non-ignored paths, tolerates `.gitignore`-ignored paths without aborting, and honors monkeypatched `agent_workflows/engine.py::git_add_optional`.
   - Depends on: E-01, E-02
-  - Expected outcome: `tests/test_installer.py` passes with 0 failures, zero deleted tests or assertions, untouched fresh-install and version-resolution coverage, and measurable wall-clock and `>= 0.5s` call-duration reduction compared to the `E-01` baseline.
+  - Expected outcome: `tests/test_installer.py` passes with 0 failures, zero deleted tests or assertions, untouched fresh-install, diff-mode, and version-resolution coverage, and measurable wall-clock and `>= 0.5s` call-duration reduction compared to the `E-01` baseline.
   - Execution state: pending
 
 ### Task group 3: Verify timings and types, commit, and run post-commit mutation probes
@@ -75,8 +75,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | ID | Severity | Remediation Risk | Persona | Finding |
 |---|---|---|---|---|
 | F-01 | High | Low | Performance | `agent_workflows/manifest.py::hash_content` re-normalizes and re-hashes identical framework file contents thousands of times per test run (3,181 calls / 0.278s in two installer tests alone). |
-| F-02 | High | Low | Performance | `agent_workflows/engine.py::collect_target_framework_files` uses `rglob("*")` without pruning ignored or unowned directories (0.459s across 9 calls), and `_install_into_repo_impl` spawns 5 to 7 separate optional `git add` subprocesses across README and setup helpers. |
-| F-03 | Medium | Low | Performance | Seven post-install tests in `tests/test_installer.py::InstallerEndToEndTests` repeat fresh installs from scratch instead of cloning `tests/test_installer.py::_copy_installed_engine_repo`. |
+| F-02 | High | Low | Performance | `agent_workflows/engine.py::collect_target_framework_files` uses `rglob("*")` without pruning ignored or unowned directories (0.459s across 9 calls), and `_install_into_repo_impl` spawns sequential optional `git add` subprocesses across `ensure_plans_readmes`, `ensure_docs_readmes`, `ensure_prompts_readmes`, `ensure_quickstarts`, `create_setup_artifacts`, and `AW_GITIGNORE_PATH` staging. |
+| F-03 | Medium | Low | Performance | `tests/test_installer.py::InstallerEndToEndTests.setUp` eagerly calls `init_repo(...)` for every test even though seven methods immediately overwrite `self.repo = self._installed_repo(...)` and `test_ignored_and_companion_preset_project_json_not_staged` creates its own `sub_repo`s. |
 
 ## Proposed changes (ordered, validatable)
 
@@ -87,8 +87,8 @@ flowchart TD
     I0 --> B["Coalesce optional git add batches inside _batch_git_adds"]
     B --> M{"git_add_optional monkeypatched?"}
     M -- "Yes" --> FB["Fallback to per-path git_add_optional"]
-    M -- "No" --> FL["Single _git_add_optional_batch flush before _flush_deferred_git_adds"]
-    H --> T["tests/test_installer.py: reuse _copy_installed_engine_repo + behavioral regression tests"]
+    M -- "No" --> FL["Single deduplicated _git_add_optional_batch flush before _flush_deferred_git_adds"]
+    H --> T["tests/test_installer.py: lazy InstallerEndToEndTests.repo + behavioral regression tests"]
     W --> T
     FL --> T
     FB --> T
@@ -96,8 +96,8 @@ flowchart TD
 ```
 
 1. **`agent_workflows/manifest.py` (Remediation Risk: Low):** Memoize `hash_content` with a bounded `functools.lru_cache` while keeping `normalize_for_hash` and `hash_content` behavior identical.
-2. **`agent_workflows/engine.py` (Remediation Risk: Low):** Replace `rglob("*")` in `collect_target_framework_files` with `os.walk(..., followlinks=False)` and optional `sys_dir_override`, and coalesce sequential optional `git add` calls inside `_install_into_repo_impl` into one batched flush while preserving the `_DEFAULT_GIT_ADD_OPTIONAL` monkeypatch fallback.
-3. **`tests/test_installer.py` (Remediation Risk: Low):** Reuse `_copy_installed_engine_repo` in the seven post-install `InstallerEndToEndTests` methods, use `copy_function=shutil.copy` on remaining non-timestamp `shutil.copytree` calls, and add behavioral regression tests for `hash_content` and `collect_target_framework_files`.
+2. **`agent_workflows/engine.py` (Remediation Risk: Low):** Replace `rglob("*")` in `collect_target_framework_files` with `os.walk(..., followlinks=False)` and optional `sys_dir_override` (threaded through `prune_stale`), and coalesce sequential return-value-discarding optional `git add` calls inside `_install_into_repo_impl` into one deduplicated flush while preserving `ensure_inbox_readme`'s return-value branch and the `_DEFAULT_GIT_ADD_OPTIONAL` monkeypatch fallback.
+3. **`tests/test_installer.py` (Remediation Risk: Low):** Make `InstallerEndToEndTests` fresh-repo setup lazy so tests calling `_installed_repo(...)` or creating `sub_repo`s skip eager `init_repo(...)`, and add behavioral regression tests for `hash_content`, `collect_target_framework_files`, and coalesced optional `git add` staging.
 4. **Verify, commit, and run mutation probes (Remediation Risk: Low):** Verify `mypy`, regression suites, bare `python3 -m pytest`, and same-host before/after `--durations=0` timings; commit the three declared paths via `aw commit`; and run two post-commit `tools/mutation_probe.py` checks against committed `HEAD`.
 
 ## Deferred / out of scope (with reason)
