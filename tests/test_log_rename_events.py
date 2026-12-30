@@ -304,7 +304,16 @@ def _executed_plan_log() -> str:
             "from": "approved",
             "to": "executed",
             "path": _PLAN_EXECUTED,
-        }
+        },
+        {
+            "op": "finalize",
+            "changed_paths": [],
+            "scope_result": "within",
+            "out_of_scope_paths": [],
+            "widened_paths": [],
+            "items": [],
+            "turns": [],
+        },
     )
     return "".join(meta.encode_event(e) for e in events)
 

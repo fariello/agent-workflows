@@ -17,20 +17,20 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Migrate five replay and builder test modules to op: finalize
 
-- [ ] E-01 Migrate bare `transition -> executed` raw-JSONL fixtures in `tests/test_log_rename_events.py` and `tests/test_meta_repair_cli.py` to include a same-`append` `op: finalize` event (`34yef-mak44 R-01`).
+- [x] E-01 Migrate bare `transition -> executed` raw-JSONL fixtures in `tests/test_log_rename_events.py` and `tests/test_meta_repair_cli.py` to include a same-`append` `op: finalize` event (`34yef-mak44 R-01`).
   - Depends on: none
   - Expected outcome: In `tests/test_log_rename_events.py::_executed_plan_log`, pass a minimal valid `op: finalize` dict (`changed_paths: []`, `scope_result: "within"`, `out_of_scope_paths: []`, `widened_paths: []`, `items: []`, `turns: []`) as the second positional argument to the existing variadic `add(...)` call alongside `transition -> executed`, so both share `append: 5`, `_AT`, and `actor: {"tool": "aw test"}` with `seq: 5` and `seq: 6`. In `tests/test_meta_repair_cli.py::test_move_repair_completes_pending_move_without_new_event`, append a `seq: 3, append: 2` `op: finalize` event sharing `at: "2026-11-09T12:10:00Z"` and `actor: {"tool": "test"}` with `seq: 2`. All rename and repair assertions pass unchanged.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Migrate bare `transition -> executed` fixtures in `tests/test_readers_ipd_lint.py` and `tests/test_review_split.py` to include a same-`append` `op: finalize` event (`34yef-mak44 R-01`).
+- [x] E-02 Migrate bare `transition -> executed` fixtures in `tests/test_readers_ipd_lint.py` and `tests/test_review_split.py` to include a same-`append` `op: finalize` event (`34yef-mak44 R-01`).
   - Depends on: none
   - Expected outcome: In `tests/test_readers_ipd_lint.py`, `test_ipd_s405_conforming` and `test_ipd_m105_conforming` add a minimal valid `op: finalize` dict (`changed_paths: []`, `scope_result: "within"`, `out_of_scope_paths: []`, `widened_paths: []`, `items: []`, `turns: []`) to `history_events` immediately after `transition -> executed`, which `tests/record_builder.py::RecordBuilder` writes in one `artifact_meta.append` call. In `tests/test_review_split.py::ReviewSplitTransactionTests.test_apply_split_graph_transfer_dependencies_and_carrier_closability`, the `artifact_meta.append` event list (covering both `norc01` and `nchl01`) appends the same minimal valid `op: finalize` dict immediately after `approved -> executed`. All linter and split-carrier assertions pass unchanged.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Migrate the raw-JSONL bare `transition -> executed` fixture in `tests/test_show_history_renamed_citations.py` to include a same-`append` `op: finalize` event (`34yef-mak44 R-01`).
+- [x] E-03 Migrate the raw-JSONL bare `transition -> executed` fixture in `tests/test_show_history_renamed_citations.py` to include a same-`append` `op: finalize` event (`34yef-mak44 R-01`).
   - Depends on: none
   - Expected outcome: `tests/test_show_history_renamed_citations.py::_write_moved_plan` emits a `seq: 3` `op: finalize` event via `_ev(3, "finalize", append=2, at="2026-11-09T12:00:02Z", changed_paths=[], scope_result="within", out_of_scope_paths=[], widened_paths=[], items=[], turns=[])` sharing `append: 2`, `at: "2026-11-09T12:00:02Z"`, and `actor: {"tool": "aw migrate metadata"}` with `seq: 2`, preserving all renamed-citation history assertions.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -92,20 +92,186 @@ No open questions. Specification `34yef-mak44` is `approved` and the 7-child spl
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted `git diff -- tests/test_log_rename_events.py tests/test_meta_repair_cli.py` confirming same-`append` `op: finalize` events were added to `_executed_plan_log` and `test_move_repair_completes_pending_move_without_new_event`, and pasted `python3 -m pytest -o addopts="" tests/test_log_rename_events.py tests/test_meta_repair_cli.py` output showing 0 failures (`34yef-mak44 AC-01`).
   - Observed evidence:
-  - Result: pending
+    ```diff
+    $ git diff -- tests/test_log_rename_events.py tests/test_meta_repair_cli.py
+    diff --git a/tests/test_log_rename_events.py b/tests/test_log_rename_events.py
+    index 2cbad3236..3f9d56e5d 100644
+    --- a/tests/test_log_rename_events.py
+    +++ b/tests/test_log_rename_events.py
+    @@ -304,7 +304,16 @@ def _executed_plan_log() -> str:
+                 "from": "approved",
+                 "to": "executed",
+                 "path": _PLAN_EXECUTED,
+    -        }
+    +        },
+    +        {
+    +            "op": "finalize",
+    +            "changed_paths": [],
+    +            "scope_result": "within",
+    +            "out_of_scope_paths": [],
+    +            "widened_paths": [],
+    +            "items": [],
+    +            "turns": [],
+    +        },
+         )
+         return "".join(meta.encode_event(e) for e in events)
 
-- [ ] V-02 validates E-02
+    diff --git a/tests/test_meta_repair_cli.py b/tests/test_meta_repair_cli.py
+    index 3c2272c11..9cbbb0e93 100644
+    --- a/tests/test_meta_repair_cli.py
+    +++ b/tests/test_meta_repair_cli.py
+    @@ -213,6 +213,20 @@ def test_move_repair_completes_pending_move_without_new_event(tmp_path: Path) ->
+                     "to": "executed",
+                     "path": new_rel,
+                 },
+    +            {
+    +                "v": 1,
+    +                "seq": 3,
+    +                "append": 2,
+    +                "at": "2026-11-09T12:10:00Z",
+    +                "actor": {"tool": "test"},
+    +                "op": "finalize",
+    +                "changed_paths": [],
+    +                "scope_result": "within",
+    +                "out_of_scope_paths": [],
+    +                "widened_paths": [],
+    +                "items": [],
+    +                "turns": [],
+    +            },
+             ],
+         )
+         _commit_all(repo)
+    ```
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_log_rename_events.py tests/test_meta_repair_cli.py
+    Using --randomly-seed=4119692798
+    collected 12 items
+    tests/test_meta_repair_cli.py .......                                    [ 58%]
+    tests/test_log_rename_events.py .....                                    [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 12 passed in 1.36s ==============================
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: Pasted `git diff -- tests/test_readers_ipd_lint.py tests/test_review_split.py` confirming minimal valid `op: finalize` events were added alongside `transition -> executed` in `test_ipd_s405_conforming`, `test_ipd_m105_conforming`, and `ReviewSplitTransactionTests.test_apply_split_graph_transfer_dependencies_and_carrier_closability`, and pasted `python3 -m pytest -o addopts="" tests/test_readers_ipd_lint.py tests/test_review_split.py` output showing 0 failures (`34yef-mak44 AC-01`).
   - Observed evidence:
-  - Result: pending
+    ```diff
+    $ git diff -- tests/test_readers_ipd_lint.py tests/test_review_split.py
+    diff --git a/tests/test_readers_ipd_lint.py b/tests/test_readers_ipd_lint.py
+    index e9a5c6452..5bc6c06a1 100644
+    --- a/tests/test_readers_ipd_lint.py
+    +++ b/tests/test_readers_ipd_lint.py
+    @@ -167,6 +167,15 @@ def test_ipd_s405_conforming(tmp_path: Path) -> None:
+                     "actor": {"tool": "tester", "model": "model"},
+                     "message": "completed sample step.",
+                 },
+    +            {
+    +                "op": "finalize",
+    +                "changed_paths": [],
+    +                "scope_result": "within",
+    +                "out_of_scope_paths": [],
+    +                "widened_paths": [],
+    +                "items": [],
+    +                "turns": [],
+    +            },
+             ),
+             e_checked=True,
+             e_state="performed",
+    @@ -443,6 +452,15 @@ def test_ipd_m105_conforming(tmp_path: Path) -> None:
+                     "actor": {"tool": "tester", "model": "model"},
+                     "message": "done.",
+                 },
+    +            {
+    +                "op": "finalize",
+    +                "changed_paths": [],
+    +                "scope_result": "within",
+    +                "out_of_scope_paths": [],
+    +                "widened_paths": [],
+    +                "items": [],
+    +                "turns": [],
+    +            },
+             ),
+         )
+         res_file = L.lint_file(plan_path, checkpoint="author")
+    diff --git a/tests/test_review_split.py b/tests/test_review_split.py
+    index 990431cf9..8395da2ab 100644
+    --- a/tests/test_review_split.py
+    +++ b/tests/test_review_split.py
+    @@ -1134,6 +1134,15 @@ class ReviewSplitTransactionTests(unittest.TestCase):
+                                 "to": "executed",
+                                 "path": f"plans/executed/{np.name}",
+                             },
+    +                        {
+    +                            "op": "finalize",
+    +                            "changed_paths": [],
+    +                            "scope_result": "within",
+    +                            "out_of_scope_paths": [],
+    +                            "widened_paths": [],
+    +                            "items": [],
+    +                            "turns": [],
+    +                        },
+                         ],
+                         project_context=ctx,
+                         actor={"tool": "test"},
+    ```
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_readers_ipd_lint.py tests/test_review_split.py
+    Using --randomly-seed=1450692287
+    collected 35 items
+    tests/test_review_split.py ........................                      [ 68%]
+    tests/test_readers_ipd_lint.py ...........                               [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 35 passed in 12.06s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted `git diff -- tests/test_show_history_renamed_citations.py` confirming `seq: 3, append: 2` `op: finalize` with matching `at: "2026-11-09T12:00:02Z"` was added to `_write_moved_plan`, plus pasted `python3 -m pytest -o addopts="" tests/test_show_history_renamed_citations.py` and bare `python3 -m pytest` outputs showing 0 failures (`34yef-mak44 AC-01`).
   - Observed evidence:
-  - Result: pending
+    ```diff
+    $ git diff -- tests/test_show_history_renamed_citations.py
+    diff --git a/tests/test_show_history_renamed_citations.py b/tests/test_show_history_renamed_citations.py
+    index 3bb800f8c..b27af0754 100644
+    --- a/tests/test_show_history_renamed_citations.py
+    +++ b/tests/test_show_history_renamed_citations.py
+    @@ -177,6 +177,18 @@ def _write_moved_plan(repo: Path) -> None:
+                     path=f"plans/executed/{MOVED_NAME}",
+                     **{"from": "approved", "to": "executed"},
+                 ),
+    +            _ev(
+    +                3,
+    +                "finalize",
+    +                append=2,
+    +                at="2026-11-09T12:00:02Z",
+    +                changed_paths=[],
+    +                scope_result="within",
+    +                out_of_scope_paths=[],
+    +                widened_paths=[],
+    +                items=[],
+    +                turns=[],
+    +            ),
+             ],
+             "executed",
+         )
+    ```
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_show_history_renamed_citations.py
+    Using --randomly-seed=2920856610
+    collected 15 items
+    tests/test_show_history_renamed_citations.py ...............             [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 15 passed in 0.68s ==============================
+
+    $ python3 -m pytest
+    NOTE: 12447 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3988 passed, 1 skipped, 7 warnings in 26.71s
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

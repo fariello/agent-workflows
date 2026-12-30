@@ -177,6 +177,18 @@ def _write_moved_plan(repo: Path) -> None:
                 path=f"plans/executed/{MOVED_NAME}",
                 **{"from": "approved", "to": "executed"},
             ),
+            _ev(
+                3,
+                "finalize",
+                append=2,
+                at="2026-11-09T12:00:02Z",
+                changed_paths=[],
+                scope_result="within",
+                out_of_scope_paths=[],
+                widened_paths=[],
+                items=[],
+                turns=[],
+            ),
         ],
         "executed",
     )

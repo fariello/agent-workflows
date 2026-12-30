@@ -213,6 +213,20 @@ def test_move_repair_completes_pending_move_without_new_event(tmp_path: Path) ->
                 "to": "executed",
                 "path": new_rel,
             },
+            {
+                "v": 1,
+                "seq": 3,
+                "append": 2,
+                "at": "2026-11-09T12:10:00Z",
+                "actor": {"tool": "test"},
+                "op": "finalize",
+                "changed_paths": [],
+                "scope_result": "within",
+                "out_of_scope_paths": [],
+                "widened_paths": [],
+                "items": [],
+                "turns": [],
+            },
         ],
     )
     _commit_all(repo)
