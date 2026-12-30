@@ -1,6 +1,6 @@
 ---
 id: 26puj-bew94
-status: open
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/26puj-bew94.jsonl; use `aw show 26puj-bew94`; agents read .aw/AGENT_QUICKSTART.md -->
 
