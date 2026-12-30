@@ -445,14 +445,26 @@ def _executed_child_fixture(
             {"op": "create", "actor": {"tool": "tester"}, "message": "created."}
         ]
         if include_executed_history:
-            eff_events.append(
-                {
-                    "op": "transition",
-                    "from": "approved",
-                    "to": "executed",
-                    "actor": {"tool": "tester"},
-                    "message": "executed.",
-                }
+            eff_events.extend(
+                [
+                    {
+                        "op": "transition",
+                        "from": "approved",
+                        "to": "executed",
+                        "actor": {"tool": "tester"},
+                        "message": "executed.",
+                    },
+                    {
+                        "op": "finalize",
+                        "actor": {"tool": "tester"},
+                        "changed_paths": [],
+                        "scope_result": "within",
+                        "out_of_scope_paths": [],
+                        "widened_paths": [],
+                        "items": [],
+                        "turns": [],
+                    },
+                ]
             )
     else:
         eff_events = [dict(ev) for ev in history_events]
@@ -1661,6 +1673,7 @@ class PostTransitionExecutedHistoryTests(unittest.TestCase):
         ``scope_paths`` declares a real (post-cutoff) or ``grandfathered`` (pre-cutoff) allowlist, or
         is None to omit the field entirely, which is also pre-cutoff.
         """
+        actor_dict = _actor_dict(actor)
         return _executed_child_fixture(
             scope_paths=scope_paths,
             history_events=[
@@ -1669,8 +1682,18 @@ class PostTransitionExecutedHistoryTests(unittest.TestCase):
                     "op": "transition",
                     "from": "approved",
                     "to": "executed",
-                    "actor": _actor_dict(actor),
+                    "actor": actor_dict,
                     "message": msg,
+                },
+                {
+                    "op": "finalize",
+                    "actor": actor_dict,
+                    "changed_paths": [],
+                    "scope_result": "within",
+                    "out_of_scope_paths": [],
+                    "widened_paths": [],
+                    "items": [],
+                    "turns": [],
                 },
             ],
         )

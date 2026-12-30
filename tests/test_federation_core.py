@@ -1112,18 +1112,34 @@ def test_ref_reader_working_tree_isolation_meta_replay_and_utf8_framing(tmp_path
     assert plan_at_ref_before_commit.status == "approved"
 
     # (b) Committing the move + meta transition updates the ref inventory to executed
-    meta_events.append(
-        {
-            "v": 1,
-            "seq": 2,
-            "append": 2,
-            "at": "2026-12-11T11:00:00+00:00",
-            "actor": {"tool": "aw ipd finalize"},
-            "op": "transition",
-            "from": "approved",
-            "to": "executed",
-            "path": f"plans/executed/2026-W50/{pending_file.name}",
-        }
+    meta_events.extend(
+        [
+            {
+                "v": 1,
+                "seq": 2,
+                "append": 2,
+                "at": "2026-12-11T11:00:00+00:00",
+                "actor": {"tool": "aw ipd finalize"},
+                "op": "transition",
+                "from": "approved",
+                "to": "executed",
+                "path": f"plans/executed/2026-W50/{pending_file.name}",
+            },
+            {
+                "v": 1,
+                "seq": 3,
+                "append": 2,
+                "at": "2026-12-11T11:00:00+00:00",
+                "actor": {"tool": "aw ipd finalize"},
+                "op": "finalize",
+                "changed_paths": [],
+                "scope_result": "within",
+                "out_of_scope_paths": [],
+                "widened_paths": [],
+                "items": [],
+                "turns": [],
+            },
+        ]
     )
     meta_file.write_text(
         "\n".join(json.dumps(ev, ensure_ascii=False) for ev in meta_events) + "\n",

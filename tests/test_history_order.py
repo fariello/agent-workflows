@@ -1096,6 +1096,20 @@ class ArtifactMetaHistoryMigrationTests(unittest.TestCase):
                 "from": "approved",
                 "to": "executed",
             },
+            {
+                "v": 1,
+                "seq": 4,
+                "append": 3,
+                "op": "finalize",
+                "at": "2026-12-04T12:00:00+00:00",
+                "actor": {"tool": "aw set"},
+                "changed_paths": [],
+                "scope_result": "within",
+                "out_of_scope_paths": [],
+                "widened_paths": [],
+                "items": [],
+                "turns": [],
+            },
         ]
         with tempfile.TemporaryDirectory() as tmpdir:
             repo = Path(tmpdir)
@@ -1251,6 +1265,20 @@ class ArtifactMetaHistoryMigrationTests(unittest.TestCase):
                 "actor": {"tool": "aw set"},
                 "from": "approved",
                 "to": "executed",
+            },
+            {
+                "v": 1,
+                "seq": 5,
+                "append": 4,
+                "op": "finalize",
+                "at": "2026-12-10T09:15:00+00:00",
+                "actor": {"tool": "aw set"},
+                "changed_paths": [],
+                "scope_result": "within",
+                "out_of_scope_paths": [],
+                "widened_paths": [],
+                "items": [],
+                "turns": [],
             },
         ]
         with tempfile.TemporaryDirectory() as tmpdir:

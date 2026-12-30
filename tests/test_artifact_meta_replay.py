@@ -199,13 +199,27 @@ def test_replay_terminal_reopen_transition():
             "to": "executed",
             "path": "plans/executed/test.ipd.md",
         },
+        {
+            "v": 1,
+            "seq": 4,
+            "append": 3,
+            "at": "2026-11-06T12:02:00Z",
+            "actor": {"tool": "test"},
+            "op": "finalize",
+            "changed_paths": [],
+            "scope_result": "within",
+            "out_of_scope_paths": [],
+            "widened_paths": [],
+            "items": [],
+            "turns": [],
+        },
     ]
 
     # Without overrides, executed -> approved is refused
     reopen_ev = {
         "v": 1,
-        "seq": 4,
-        "append": 4,
+        "seq": 5,
+        "append": 5,
         "at": "2026-11-06T12:03:00Z",
         "actor": {"tool": "status_set"},
         "op": "transition",

@@ -132,20 +132,40 @@ def _create_sample_record(
     if status in ladder:
         idx = ladder.index(status)
         for target in ladder[1 : idx + 1]:
+            append_id = seq
+            at = f"2026-11-06T12:0{append_id}:00Z"
             events.append(
                 {
                     "v": 1,
                     "seq": seq,
-                    "append": seq,
-                    "at": f"2026-11-06T12:0{seq}:00Z",
+                    "append": append_id,
+                    "at": at,
                     "actor": {"tool": "test"},
                     "op": "transition",
                     "from": cur,
                     "to": target,
                 }
             )
-            cur = target
             seq += 1
+            if target == "executed":
+                events.append(
+                    {
+                        "v": 1,
+                        "seq": seq,
+                        "append": append_id,
+                        "at": at,
+                        "actor": {"tool": "test"},
+                        "op": "finalize",
+                        "changed_paths": [],
+                        "scope_result": "within",
+                        "out_of_scope_paths": [],
+                        "widened_paths": [],
+                        "items": [],
+                        "turns": [],
+                    }
+                )
+                seq += 1
+            cur = target
     elif status != "draft":
         events.append(
             {
@@ -310,8 +330,23 @@ def test_freshness_disposition_mv(tmp_path: Path):
         "to": "executed",
         "path": "plans/executed/mv1234.ipd.md",
     }
+    fin_ev = {
+        "v": 1,
+        "seq": 6,
+        "append": 5,
+        "at": "2026-11-06T12:05:00Z",
+        "actor": {"tool": "test"},
+        "op": "finalize",
+        "changed_paths": [],
+        "scope_result": "within",
+        "out_of_scope_paths": [],
+        "widened_paths": [],
+        "items": [],
+        "turns": [],
+    }
     with open(log_p, "a", encoding="utf-8") as f:
         f.write(meta.encode_event(ev))
+        f.write(meta.encode_event(fin_ev))
 
     # Next query should see executed status and path without explicit rebuild
     q2 = meta.query(project_context=ctx, status="executed")
@@ -398,6 +433,7 @@ def test_freshness_dangling_target_appearing(tmp_path: Path):
     q2 = meta.query(project_context=ctx, depends_on="tgt999")
     assert len(q2) == 1
     assert q2[0].id6 == "plna01"
+    assert q2.incomplete == []
 
 
 def test_freshness_new_nested_directory(tmp_path: Path):

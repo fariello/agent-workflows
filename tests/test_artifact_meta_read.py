@@ -63,20 +63,40 @@ def _create_plan_log(
     if status in ladder:
         idx = ladder.index(status)
         for target in ladder[1 : idx + 1]:
+            append_id = seq
+            at = f"2026-11-06T12:0{append_id}:00Z"
             events.append(
                 {
                     "v": 1,
                     "seq": seq,
-                    "append": seq,
-                    "at": f"2026-11-06T12:0{seq}:00Z",
+                    "append": append_id,
+                    "at": at,
                     "actor": {"tool": "test"},
                     "op": "transition",
                     "from": cur,
                     "to": target,
                 }
             )
-            cur = target
             seq += 1
+            if target == "executed":
+                events.append(
+                    {
+                        "v": 1,
+                        "seq": seq,
+                        "append": append_id,
+                        "at": at,
+                        "actor": {"tool": "test"},
+                        "op": "finalize",
+                        "changed_paths": [],
+                        "scope_result": "within",
+                        "out_of_scope_paths": [],
+                        "widened_paths": [],
+                        "items": [],
+                        "turns": [],
+                    }
+                )
+                seq += 1
+            cur = target
 
     log_p.write_bytes("".join(meta.encode_event(e) for e in events).encode("utf-8"))
     return log_p
@@ -409,7 +429,7 @@ def test_read_at_rename_case(tmp_path: Path):
     subprocess.run(["git", "add", "."], cwd=repo_dir, check=True)
     subprocess.run(["git", "commit", "-m", "initial commit"], cwd=repo_dir, check=True)
 
-    # Commit 2: Transition from approved to executed at new path (seq 5)
+    # Commit 2: Transition from approved to executed at new path (seq 5..6)
     ev2 = {
         "v": 1,
         "seq": 5,
@@ -421,8 +441,23 @@ def test_read_at_rename_case(tmp_path: Path):
         "to": "executed",
         "path": "plans/executed/rn0001.ipd.md",
     }
+    ev2_finalize = {
+        "v": 1,
+        "seq": 6,
+        "append": 5,
+        "at": "2026-11-06T12:05:00Z",
+        "actor": {"tool": "test"},
+        "op": "finalize",
+        "changed_paths": [],
+        "scope_result": "within",
+        "out_of_scope_paths": [],
+        "widened_paths": [],
+        "items": [],
+        "turns": [],
+    }
     with open(log_p, "a", encoding="utf-8", newline="\n") as f:
         f.write(meta.encode_event(ev2))
+        f.write(meta.encode_event(ev2_finalize))
     new_md = records_root / "plans" / "executed" / "rn0001.ipd.md"
     new_md.parent.mkdir(parents=True, exist_ok=True)
     old_md.unlink()
