@@ -7165,6 +7165,33 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
                 default=False,
                 help="Include local run-index counts and explicit run coverage metadata (runs_indexed, runs_root, coverage_status).",
             )
+            _p.add_argument(
+                "--changed-path",
+                default=None,
+                metavar="PATH",
+                help=(
+                    "Filter plans by a tracked finalized changed path "
+                    "(repo-relative POSIX path; clone-safe query over tracked changed_paths)."
+                ),
+            )
+            _p.add_argument(
+                "--item-decision",
+                default=None,
+                choices=("verified", "refused", "accepted-with-override"),
+                help=(
+                    "Filter plans by tracked plan_items decision "
+                    "(verified, refused, accepted-with-override; clone-safe query)."
+                ),
+            )
+            _p.add_argument(
+                "--verifier-verdict",
+                default=None,
+                choices=("agrees", "disagrees", "not-checked", "unrecognized"),
+                help=(
+                    "Filter plans by tracked plan_items verifier verdict "
+                    "(agrees, disagrees, not-checked, unrecognized; clone-safe query)."
+                ),
+            )
         elif _verb not in ("search", "find", "check"):
             _p.add_argument(
                 "type",
@@ -25439,7 +25466,61 @@ def _build_find_continuation_parts(
         parts.append(f"--disposition {_sanitize(args.disposition)}")
     if getattr(args, "with_runs", False):
         parts.append("--with-runs")
+    if getattr(args, "changed_path", None) is not None:
+        parts.append(f"--changed-path {_sanitize(str(args.changed_path))}")
+    if getattr(args, "item_decision", None):
+        parts.append(f"--item-decision {_sanitize(str(args.item_decision))}")
+    if getattr(args, "verifier_verdict", None):
+        parts.append(f"--verifier-verdict {_sanitize(str(args.verifier_verdict))}")
     return parts
+
+
+_FIND_CHANGED_PATH_DRIVE_RE = re.compile(r"^[A-Za-z]:")
+_FIND_CHANGED_PATH_BIDI_CHARS = frozenset(
+    "\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+)
+
+
+def _normalize_changed_path_filter(raw_val: str) -> str:
+    """Validate and normalize ``--changed-path`` into a repo-relative POSIX path."""
+    from pathlib import PurePosixPath
+
+    if any(
+        ord(ch) < 32
+        or ord(ch) == 127
+        or (0x80 <= ord(ch) <= 0x9F)
+        or ch in _FIND_CHANGED_PATH_BIDI_CHARS
+        for ch in raw_val
+    ):
+        raise ValueError("--changed-path must not contain control characters.")
+    if not raw_val or not raw_val.strip():
+        raise ValueError("--changed-path must be a non-empty repository-relative path.")
+    norm = raw_val.replace("\\", "/")
+    if norm.startswith("/") or _FIND_CHANGED_PATH_DRIVE_RE.match(norm):
+        raise ValueError(
+            f"--changed-path must be a repository-relative path (got {raw_val!r})."
+        )
+    while norm.startswith("./"):
+        norm = norm[2:]
+    if not norm or norm == ".":
+        raise ValueError(
+            f"--changed-path must be a non-empty repository-relative path (got {raw_val!r})."
+        )
+    if any(seg == ".." for seg in norm.split("/")):
+        raise ValueError(
+            f"--changed-path must not contain '..' traversal segments (got {raw_val!r})."
+        )
+    posix_norm = PurePosixPath(norm).as_posix()
+    if (
+        not posix_norm
+        or posix_norm == "."
+        or posix_norm.startswith("/")
+        or ".." in posix_norm.split("/")
+    ):
+        raise ValueError(
+            f"--changed-path must be a repository-relative path (got {raw_val!r})."
+        )
+    return posix_norm
 
 
 def _run_find(
@@ -25479,7 +25560,8 @@ def _run_find_impl(
     raw_type = getattr(args, "type", None)
     raw_selector = list(getattr(args, "selector", None) or [])
 
-    if at.is_type_token(raw_type):
+    explicit_positional_type = at.is_type_token(raw_type)
+    if explicit_positional_type:
         norm = at.normalize_type(raw_type)
         selectors = raw_selector
     else:
@@ -25533,6 +25615,53 @@ def _run_find_impl(
             return 2
         term.status("fail", f"aw find: {err_msg}")
         return 2
+
+    raw_changed_path = getattr(args, "changed_path", None)
+    norm_changed_path: Optional[str] = None
+    if raw_changed_path is not None:
+        try:
+            norm_changed_path = _normalize_changed_path_filter(str(raw_changed_path))
+        except ValueError as exc:
+            from agent_workflows import agent_schema as _cp_schema
+
+            err_msg = _cp_schema.redact_home_paths(str(exc))
+            if ctx.is_agent or ctx.is_json:
+                res = CommandResult(
+                    command="find",
+                    status="cannot-run",
+                    exit_code=2,
+                    summary=err_msg,
+                    verified=False,
+                    complete=False,
+                    next_actions=[
+                        NextAction(
+                            command="aw find --help",
+                            description="see valid options",
+                        )
+                    ],
+                )
+                return get_renderer(ctx).emit(res, ctx)
+            if getattr(args, "paths", False):
+                Term(stream=sys.stderr, color=term.color, unicode=term.unicode).status(
+                    "fail", f"aw find: {err_msg}"
+                )
+                return 2
+            term.status("fail", f"aw find: {err_msg}")
+            return 2
+
+    item_decision: Optional[str] = getattr(args, "item_decision", None)
+    verifier_verdict: Optional[str] = getattr(args, "verifier_verdict", None)
+    has_exec_record_filter = bool(
+        norm_changed_path is not None
+        or item_decision is not None
+        or verifier_verdict is not None
+    )
+    if (
+        has_exec_record_filter
+        and not explicit_positional_type
+        and not selector_spec.types
+    ):
+        norm = "plans"
 
     base_types = at.ARTIFACT_TYPES if norm == "all" else (norm,)
     types = tuple(
@@ -25806,7 +25935,9 @@ def _run_find_impl(
         )
 
         want_runs = bool(getattr(args, "with_runs", False))
-        need_structured_items = bool(ctx.is_agent or ctx.is_json or want_runs)
+        need_structured_items = bool(
+            ctx.is_agent or ctx.is_json or want_runs or has_exec_record_filter
+        )
         for t in types:
             res = _find_type_records(
                 repo_root_res,
@@ -25844,6 +25975,115 @@ def _run_find_impl(
             all_paths = [all_paths[i] for i in kept_idx]
             if all_items:
                 all_items = [all_items[i] for i in kept_idx]
+
+        changed_paths_matches_out: List[Dict[str, Any]] = []
+        plan_items_matches_out: List[Dict[str, Any]] = []
+        if has_exec_record_filter:
+            if "plans" not in types:
+                all_lines = []
+                all_paths = []
+                all_items = []
+            else:
+                changed_paths_by_id6: Dict[str, List[Dict[str, Any]]] = {}
+                plan_items_by_id6: Dict[str, List[Dict[str, Any]]] = {}
+                matched_id_sets: List[set[str]] = []
+                if norm_changed_path is not None:
+                    cp_rows = _batch_meta.query_changed_paths(
+                        path=norm_changed_path,
+                        project_context=batch_ctx,
+                    )
+                    cp_ids: set[str] = set()
+                    for row in cp_rows:
+                        raw_id = str(row.get("id6") or "")
+                        norm_id = (
+                            _find_core.normalize_artifact_id_lookup(raw_id)
+                            or raw_id.strip()
+                        )
+                        if not norm_id:
+                            continue
+                        cp_ids.add(norm_id)
+                        raw_reason = row.get("scope_reason")
+                        clean_reason = (
+                            _find_schema.redact_home_paths(raw_reason)
+                            if isinstance(raw_reason, str)
+                            else raw_reason
+                        )
+                        cp_entry: Dict[str, Any] = {
+                            "path": row.get("path"),
+                            "change": row.get("change"),
+                            "from_path": row.get("from_path"),
+                            "in_scope": bool(row.get("in_scope")),
+                            "scope_reason": clean_reason,
+                            "finalize_seq": row.get("finalize_seq"),
+                        }
+                        changed_paths_by_id6.setdefault(norm_id, []).append(cp_entry)
+                    matched_id_sets.append(cp_ids)
+
+                if item_decision is not None or verifier_verdict is not None:
+                    pi_rows = _batch_meta.query_plan_items(
+                        decision=item_decision,
+                        verifier_verdict=verifier_verdict,
+                        project_context=batch_ctx,
+                    )
+                    pi_ids: set[str] = set()
+                    for row in pi_rows:
+                        raw_id = str(row.get("id6") or "")
+                        norm_id = (
+                            _find_core.normalize_artifact_id_lookup(raw_id)
+                            or raw_id.strip()
+                        )
+                        if not norm_id:
+                            continue
+                        pi_ids.add(norm_id)
+                        pi_entry: Dict[str, Any] = {
+                            "item_id": row.get("item_id"),
+                            "item_kind": row.get("item_kind"),
+                            "result": row.get("result"),
+                            "verifier_verdict": row.get("verifier_verdict"),
+                            "decided_by": row.get("decided_by"),
+                            "decision": row.get("decision"),
+                            "evidence_present": row.get("evidence_present"),
+                            "source": row.get("source"),
+                            "finalize_seq": row.get("finalize_seq"),
+                        }
+                        plan_items_by_id6.setdefault(norm_id, []).append(pi_entry)
+                    matched_id_sets.append(pi_ids)
+
+                intersected_ids: set[str] = (
+                    set.intersection(*matched_id_sets) if matched_id_sets else set()
+                )
+                exec_kept_idx: List[int] = []
+                exec_kept_ids: List[str] = []
+                for idx_it, it in enumerate(all_items):
+                    if it.get("type") != "plans":
+                        continue
+                    raw_it_id = str(it.get("id6") or "")
+                    norm_it_id = (
+                        _find_core.normalize_artifact_id_lookup(raw_it_id)
+                        or raw_it_id.strip()
+                    )
+                    if norm_it_id in intersected_ids:
+                        exec_kept_idx.append(idx_it)
+                        exec_kept_ids.append(norm_it_id)
+
+                all_lines = [all_lines[i] for i in exec_kept_idx]
+                all_paths = [all_paths[i] for i in exec_kept_idx]
+                all_items = [all_items[i] for i in exec_kept_idx]
+                for it, norm_it_id in zip(all_items, exec_kept_ids):
+                    if norm_changed_path is not None:
+                        cp_list = changed_paths_by_id6.get(norm_it_id, [])
+                        it["matched_changed_paths"] = cp_list
+                        for cp_entry in cp_list:
+                            changed_paths_matches_out.append(
+                                {"id6": norm_it_id, **cp_entry}
+                            )
+                    if item_decision is not None or verifier_verdict is not None:
+                        pi_list = plan_items_by_id6.get(norm_it_id, [])
+                        it["matched_plan_items"] = pi_list
+                        for pi_entry in pi_list:
+                            plan_items_matches_out.append(
+                                {"id6": norm_it_id, **pi_entry}
+                            )
 
         run_coverage_dict: Optional[Dict[str, Any]] = None
         run_by_id6: Dict[str, Dict[str, Any]] = {}
@@ -25894,6 +26134,7 @@ def _run_find_impl(
         or explicit_flags.id
         or explicit_flags.topic
         or explicit_flags.disposition
+        or has_exec_record_filter
     )
     surfaced_log_only: List[str] = []
     if norm == "all" and not has_narrowing_filters:
@@ -25958,6 +26199,12 @@ def _run_find_impl(
         filters_dict["status"] = ",".join(raw_status_tokens)
     if raw_not_tokens:
         filters_dict["status_not"] = ",".join(raw_not_tokens)
+    if norm_changed_path is not None:
+        filters_dict["changed_path"] = norm_changed_path
+    if item_decision is not None:
+        filters_dict["item_decision"] = item_decision
+    if verifier_verdict is not None:
+        filters_dict["verifier_verdict"] = verifier_verdict
 
     if selectors:
         next_cmd = f"aw find {norm}" if norm != "all" else "aw find"
@@ -26320,6 +26567,12 @@ def _run_find_impl(
             "count": len(all_lines),
             "filters": filters_dict,
         }
+        if has_exec_record_filter:
+            json_data["items"] = all_items
+            if norm_changed_path is not None:
+                json_data["changed_paths_matches"] = changed_paths_matches_out
+            if item_decision is not None or verifier_verdict is not None:
+                json_data["plan_items_matches"] = plan_items_matches_out
         if want_runs and run_coverage_dict is not None:
             json_data["run_coverage"] = run_coverage_dict
             json_data["items"] = all_items
@@ -26422,6 +26675,61 @@ def _run_find_impl(
                 f"attempts={it.get('local_attempt_count', 0)}]"
             )
         term.line(line)
+        if has_exec_record_filter and idx < len(all_items):
+            from agent_workflows import attention_contract as _find_hum_ac
+
+            it = all_items[idx]
+            for cp in it.get("matched_changed_paths") or ():
+                cp_path = _find_hum_ac.neutralize_control_characters(
+                    str(cp.get("path") or "-")
+                )
+                cp_change = _find_hum_ac.neutralize_control_characters(
+                    str(cp.get("change") or "-")
+                )
+                cp_from = cp.get("from_path")
+                from_part = (
+                    f" (from {_find_hum_ac.neutralize_control_characters(str(cp_from))})"
+                    if cp_from
+                    else ""
+                )
+                scope_part = "in_scope" if cp.get("in_scope") else "out-of-scope"
+                cp_reason = cp.get("scope_reason")
+                reason_part = (
+                    f" reason={_find_hum_ac.neutralize_control_characters(str(cp_reason))}"
+                    if cp_reason
+                    else ""
+                )
+                cp_seq = cp.get("finalize_seq")
+                seq_part = f" seq={cp_seq}" if cp_seq is not None else ""
+                term.line(
+                    f"    changed_path: {cp_path}{from_part} "
+                    f"[{cp_change}, {scope_part}{reason_part}{seq_part}]"
+                )
+            for pi in it.get("matched_plan_items") or ():
+                pi_parts = [
+                    f"item={_find_hum_ac.neutralize_control_characters(str(pi.get('item_id') or '-'))}"
+                ]
+                if pi.get("item_kind"):
+                    pi_parts.append(
+                        f"kind={_find_hum_ac.neutralize_control_characters(str(pi['item_kind']))}"
+                    )
+                if pi.get("result"):
+                    pi_parts.append(
+                        f"result={_find_hum_ac.neutralize_control_characters(str(pi['result']))}"
+                    )
+                if pi.get("decision"):
+                    pi_parts.append(
+                        f"decision={_find_hum_ac.neutralize_control_characters(str(pi['decision']))}"
+                    )
+                if pi.get("verifier_verdict"):
+                    pi_parts.append(
+                        f"verifier_verdict={_find_hum_ac.neutralize_control_characters(str(pi['verifier_verdict']))}"
+                    )
+                if pi.get("decided_by"):
+                    pi_parts.append(
+                        f"decided_by={_find_hum_ac.neutralize_control_characters(str(pi['decided_by']))}"
+                    )
+                term.line(f"    plan_item: {' '.join(pi_parts)}")
 
     if want_runs and run_coverage_dict is not None:
         term.line("")

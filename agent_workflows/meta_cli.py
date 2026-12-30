@@ -395,7 +395,58 @@ def render_artifact_runs_human(runs_dict: Dict[str, Any]) -> str:
     if tracked:
         lines.append("Tracked execution [source: tracked]:")
         for tbl, rows in tracked.items():
-            lines.append(f"  - {tbl}: {len(rows)} row(s) [source: tracked]")
+            row_list = list(rows or ())
+            lines.append(
+                f"  - {_safe(str(tbl))}: {len(row_list)} row(s) [source: tracked]"
+            )
+            if tbl == "changed_paths":
+                for row in row_list:
+                    if not isinstance(row, Mapping):
+                        continue
+                    cp_path = _safe(str(row.get("path") or "-"))
+                    cp_change = _safe(str(row.get("change") or "-"))
+                    parts = [cp_path, f"change={cp_change}"]
+                    from_path = row.get("from_path")
+                    if from_path:
+                        parts.append(f"from={_safe(str(from_path))}")
+                    in_scope_val = row.get("in_scope")
+                    if in_scope_val is not None:
+                        parts.append(
+                            "in_scope" if bool(in_scope_val) else "out-of-scope"
+                        )
+                    scope_reason = row.get("scope_reason")
+                    if scope_reason:
+                        parts.append(f"scope_reason={_safe(str(scope_reason))}")
+                    finalize_seq = row.get("finalize_seq")
+                    if finalize_seq is not None:
+                        parts.append(f"finalize_seq={_safe(str(finalize_seq))}")
+                    lines.append("      " + " ".join(parts))
+            elif tbl == "plan_items":
+                for row in row_list:
+                    if not isinstance(row, Mapping):
+                        continue
+                    item_id = _safe(str(row.get("item_id") or "-"))
+                    item_kind = _safe(str(row.get("item_kind") or "-"))
+                    parts = [item_id, f"kind={item_kind}"]
+                    exec_state = row.get("execution_state")
+                    res_val = row.get("result")
+                    if exec_state is not None and str(exec_state):
+                        parts.append(f"execution_state={_safe(str(exec_state))}")
+                    if res_val is not None and str(res_val):
+                        parts.append(f"result={_safe(str(res_val))}")
+                    decision = row.get("decision")
+                    if decision:
+                        parts.append(f"decision={_safe(str(decision))}")
+                    verdict = row.get("verifier_verdict")
+                    if verdict:
+                        parts.append(f"verifier_verdict={_safe(str(verdict))}")
+                    decided_by = row.get("decided_by")
+                    if decided_by:
+                        parts.append(f"decided_by={_safe(str(decided_by))}")
+                    rec_source = row.get("record_source") or row.get("source")
+                    if rec_source:
+                        parts.append(f"source={_safe(str(rec_source))}")
+                    lines.append("      " + " ".join(parts))
     return "\n".join(lines)
 
 

@@ -382,13 +382,20 @@ tool-driven, citation-safe act (the plan body and recorded execution history sta
 ## The plans cache and monthly shards
 
 - `aw index rebuild` rebuilds the local metadata cache `.aw/state/index.db` from the tracked event
-  logs (`.aw/records/meta/*.jsonl`). `aw index plans` is an alias of `aw index rebuild` (with no
-  `--check` flag and no generated `INDEX` files) and prints one notice saying so. The cache is
-  gitignored and disposable: deleting it changes no command output, because the next read rebuilds
-  it from the logs. Query plans with `aw find plans` and inspect the board with `aw ipd board`.
+  logs (`.aw/records/meta/*.jsonl`), including the `changed_paths` (indexed on `path`) and
+  `plan_items` tables projected from `op: finalize` events. `aw index plans` is an alias of
+  `aw index rebuild` (with no `--check` flag and no generated `INDEX` files) and prints one notice
+  saying so. The cache is gitignored and disposable: deleting it changes no command output, because
+  the next read rebuilds it from the logs. Query plans with `aw find plans` (including clone-safe
+  `--changed-path <repo-relative-path>`, `--item-decision <verified|refused|accepted-with-override>`,
+  and `--verifier-verdict <agrees|disagrees|not-checked|unrecognized>` filters that work on a
+  `git clone --depth 1` without local `.aw/records/runs/` files), inspect tracked execution rows
+  with `aw show <id6> --with-runs`, and inspect the board with `aw ipd board`.
 - No command writes INDEX.json, INDEX.md, or STATUS.md; all generated index files and
   STATUS.md were retired at the metadata cutover. Run `aw check plans` to validate plan rules and
-  `aw check meta` to verify log-to-mirror alignment.
+  `aw check meta` to verify log-to-mirror alignment and post-finalize evidence integrity
+  (`evidence-changed-after-finalize`, which flags edits to `Observed evidence` or `E-*`/`V-*` items
+  on finalized `executed` plans without rewriting plan bodies).
 - `aw group plans` and `aw rename plans` assign a plan's Set/Order or rename it to the clustering
   grammar, appending a `rename` event to `.aw/records/meta/<id6>.jsonl`, keeping the `id6`, and
   rewriting citations.
@@ -523,17 +530,26 @@ hand to any agent from its path alone:
    never `git add -A`, bare `git add`, or `git commit -a`; never push without an explicit human
    request or directive to do so.
 5. The lifecycle transition on completion: run
-   `aw ipd finalize <plan> --actor <agent/model> --message <summary> --apply`, which runs the
-   pre/post-transition gates, verifies the changed paths stayed within the reviewed `scope_paths`
-   against the `aw ipd begin` receipt's frozen base, appends the `transition` to `executed` and the
-   finalize scope fields (`scope_result`, `out_of_scope_paths`, `widened_paths`) to
-   `.aw/records/meta/<id6>.jsonl`, updates the front-matter `status` mirror, moves the plan into
-   `executed/`, and makes the path-scoped lifecycle commit (see
-   `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`). There is NO ungated bypass:
-   `aw set executed <plan>` / `aw ipd set executed <plan>` (and the `done` alias) transparently
-   DELEGATE into `aw ipd finalize` (they require `--actor <agent/model>`), so a plan cannot reach
-   `executed` without the gates. Plan RETIREMENT (`superseded` or `not-executed`) uses
-   `aw ipd set superseded|not-executed <id6> -m "<reason>"` (finalize does not perform retirement).
+   `aw ipd finalize <plan> --actor <agent/model> --message <summary> --apply` (optionally with
+   verification flags `--verifier-verdict agrees|disagrees|not-checked|unrecognized`,
+   `--decided-by driver|verifier|human`, and `--decision verified|refused|accepted-with-override`),
+   which runs the pre/post-transition gates, verifies the changed paths stayed within the reviewed
+   `scope_paths` against the `aw ipd begin` receipt's frozen base, appends the `transition` to
+   `executed` together with one `op: finalize` event (carrying git-computed `changed_paths` with
+   rename `from_path`, body-ordered `items` with LF-normalized `Observed evidence` SHA-256 digests
+   and verification fields, `scope_result`, `out_of_scope_paths`, `widened_paths`, and `turns`) to
+   `.aw/records/meta/<id6>.jsonl`, projects `changed_paths` and `plan_items` into `.aw/state/index.db`,
+   updates the front-matter `status` mirror, moves the plan into `executed/`, and makes the
+   path-scoped lifecycle commit (see `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`). There is
+   NO ungated bypass: `aw set executed <plan>` / `aw ipd set executed <plan>` (and the `done` alias)
+   transparently DELEGATE into `aw ipd finalize` (they require `--actor <agent/model>`), so a plan
+   cannot reach `executed` without the gates. Orchestrator rollup retirement
+   (`ipd_lifecycle.retire_orchestrator`) is the sole path that transitions an orchestrator plan
+   (`plan_role: orchestrator` or order `00`) to `executed` without `op: finalize`, and the local
+   `executed_transition_gate` hook enforces that every commit reaching `executed` carries either
+   `op: finalize` evidence or a valid orchestrator rollup retirement. Plan RETIREMENT (`superseded`
+   or `not-executed`) uses `aw ipd set superseded|not-executed <id6> -m "<reason>"` (finalize does
+   not perform retirement).
 
 This restates, at the plan level, the standing `AGENTS.md` execution contract (see the managed block
 in `AGENTS.md` and `CONTRIBUTING.md`); `/aw-plan-review` verifies it is present

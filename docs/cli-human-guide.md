@@ -115,6 +115,9 @@ in your own scripts for "the command could not run at all".
 | That board ordered by dependency, prerequisites first | `aw next -o depth` |
 | Only the fields you care about (agent) | `aw check plans --agent --fields findings` |
 | Bounded output with a continuation hint | `aw find plans --agent --limit 20` |
+| Find finalized plans that touched a file (clone-safe) | `aw find plans --changed-path <repo-relative-path>` |
+| Find finalized plans with refused V-items or disagreeing verdicts (clone-safe) | `aw find plans --item-decision refused` / `aw find plans --verifier-verdict disagrees` |
+| Show an artifact's tracked finalize record and local runs | `aw show <id6> --with-runs` |
 | Launch an IPD with a saved model alias | `aw run as gem <selector>` |
 | Run the test suite with tree-keyed caching (core tier by default, or --thorough) | `aw suite` |
 | List blocking open questions across the repository | `aw oq list --blocking` |
@@ -154,6 +157,53 @@ By default, `aw suite` runs the core test tier (budgeted at 30.00s wall time on 
 The cache key (`digest`) is a SHA-256 over the working-tree git tree (including tracked edits and untracked non-ignored files), the normalized argv after the interpreter (excluding `-n`), `sys.version` and `sys.executable`, the sorted `name==version` installed distributions, and behavior-changing environment variables (`PYTEST_ADDOPTS`, `PYTHONPATH`, `AW_NO_REEXEC`, `NO_COLOR`, `FORCE_COLOR`, `TERM`, and `AW_EXECUTION_ROLE`; inspect with `aw suite --explain`). Because the normalized argv is part of the key, core and thorough results never collide. State outside the key (wall clock, network, or `.aw/state`) is bounded by default marker deselection (`slow` and `livecorpus`), per-test `AW_HOME`/`XDG_CONFIG_HOME` sandboxing, and the 14-day record expiry; pass `--no-cache` to force a fresh run and update the stored entry. A cached failure is advisory for `aw suite` only and never reaches a runner gate (every gate failure and gate re-check is always an observed live run).
 
 Cache misses serialize across all runs on the machine using a slot lock under `AW_SUITE_LOCK_DIR` (defaults to `$XDG_RUNTIME_DIR/agent-workflows` or `/tmp/agent-workflows-<uid>`). The number of slots defaults to `max(1, cpus // 6)` and can be configured with `AW_SUITE_SLOTS`. When all slots are busy, `aw suite` prints periodic waiting lines showing holder pids and elapsed wait time. Waiting never fails a suite: if the wait exceeds `AW_SUITE_SLOT_TIMEOUT` (default 3600s), `aw suite` prints a warning and runs anyway without a slot. While waiting or running a suite inside a driver turn, `aw suite` touches a machine-wide heartbeat file every 60 seconds to signal ongoing progress to the runner stall watchdog; turns configured with a `--stall-timeout` below 60s are not protected by this heartbeat.
+
+## Tracked finalize execution records and clone-safe queries
+
+Every plan finalized through `aw ipd finalize` appends one tracked `op: finalize` event in the same
+write as its `transition` to `executed` inside `.aw/records/meta/<id6>.jsonl` (specification
+`34yef-mak44`). That event records:
+
+- `changed_paths`: git-computed paths modified since the `aw ipd begin` receipt base commit
+  (including `from_path` on renames, `in_scope`, and any `--scope-reason` explanation).
+- `items`: every `E-*` and `V-*` checklist item in body order, with LF-normalized `Observed
+  evidence` SHA-256 digests and verification fields.
+- `turns`: linked pre-finalize turn event sequence numbers (`[]` until sibling specification
+  `11dih-koc76` ships).
+
+Orchestrator rollup retirement (`ipd_lifecycle.retire_orchestrator`) is the sole exception that
+transitions an orchestrator plan (`plan_role: orchestrator` or order `00`) to `executed` without an
+`op: finalize` event. The local pre-commit gate (`executed_transition_gate`) accepts only commits
+carrying matching `op: finalize` evidence or a valid orchestrator rollup retirement.
+
+`artifact_meta` projects `op: finalize` into two rebuildable SQLite cache tables in
+`.aw/state/index.db`: `changed_paths` (indexed on `path`) and `plan_items`. Because both tables are
+rebuilt from tracked `.aw/records/meta/*.jsonl` logs on demand (or in memory when `.aw/state/index.db`
+does not yet exist), queries work on a fresh `git clone --depth 1` with zero local
+`.aw/records/runs/` files:
+
+- `aw find plans --changed-path <repo-relative-path>`: list finalized plans whose tracked
+  `changed_paths` include `<repo-relative-path>` (normalizes `\` to `/` and strips leading `./`;
+  exits `2` on empty, absolute, Windows-drive, `..`-traversal, or control-character paths).
+- `aw find plans --item-decision <verified|refused|accepted-with-override>`: list finalized plans
+  with matching `plan_items` decisions and display the matched `item_id` details.
+- `aw find plans --verifier-verdict <agrees|disagrees|not-checked|unrecognized>`: list finalized
+  plans with matching `plan_items` verifier verdicts (combine with `--changed-path` or
+  `--item-decision` to intersect by plan `id6`; omit `plans` to default to `plans`).
+- `aw show <id6> --with-runs`: display local run history alongside tracked `changed_paths` and
+  `plan_items` rows labeled `[source: tracked]` (reporting local run history as `unknown` when zero
+  local runs exist rather than claiming the plan never ran).
+
+When finalizing a plan, pass verification flags to `aw ipd finalize` as needed (runner drivers
+populate these automatically from attempt verdicts):
+
+- `--verifier-verdict <agrees|disagrees|not-checked|unrecognized>`
+- `--decided-by <driver|verifier|human>`
+- `--decision <verified|refused|accepted-with-override>`
+
+Run `aw check meta` to verify post-finalize integrity: its `evidence-changed-after-finalize` check
+detects any post-finalize change to `Observed evidence` text or `E-*`/`V-*` checklist items on a
+finalized `executed` plan without modifying the plan body.
 
 ## Open questions
 

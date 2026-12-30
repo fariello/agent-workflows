@@ -210,13 +210,34 @@ while the plan still reads `approved`.
    `aw commit <plan> -- <paths>`.
 5. **Finalize** (`approved` -> `executed`).
    `aw ipd finalize <plan> --actor <agent/model> -m "<summary>" --apply` checks the receipt, runs
-   the `pre-transition` lint, and reconciles scope in both directions. Every changed path outside
+   the `pre-transition` lint, computes git `changed_paths` (with `-M` rename `from_path`, excluding
+   the plan Markdown file and its metadata log, and failing closed when the begin receipt or base
+   commit is missing), and reconciles scope in both directions. Every changed path outside
    `scope_paths` needs `--scope-reason path=why`, and every declared path left unchanged needs
-   `--scope-ack path`. It then appends the `transition` to `executed` and finalize scope fields
-   (`scope_result`, `out_of_scope_paths`, `widened_paths`) to `.aw/records/meta/<id6>.jsonl`,
-   updates the front-matter `status` mirror, moves the file to `executed/`, makes the lifecycle
-   commit, and runs the `post-transition` lint. `aw set executed` simply hands off to this command.
-   There is no other way to reach `executed`.
+   `--scope-ack path`. It also accepts optional verification flags (`--verifier-verdict
+   agrees|disagrees|not-checked|unrecognized`, `--decided-by driver|verifier|human`, and
+   `--decision verified|refused|accepted-with-override`) that runner drivers populate from attempt
+   verdicts. In the same append as the `transition` to `executed`, `aw ipd finalize` writes one
+   `op: finalize` event to `.aw/records/meta/<id6>.jsonl` carrying `changed_paths`, body-ordered
+   `items` (with LF-normalized `Observed evidence` SHA-256 digests and verification fields),
+   `scope_result`, `out_of_scope_paths`, `widened_paths`, and `turns` (`[]` until sibling
+   specification `11dih-koc76` ships). `artifact_meta` projects `op: finalize` into the rebuildable
+   `changed_paths` (indexed on `path`) and `plan_items` SQLite cache tables in `.aw/state/index.db`,
+   enabling clone-safe queries (`aw find plans --changed-path <path>`, `aw find plans
+   --item-decision <decision>`, `aw find plans --verifier-verdict <verdict>`, and
+   `aw show <id6> --with-runs`) without local `.aw/records/runs/` files. It then updates the
+   front-matter `status` mirror, moves the file to `executed/`, makes the lifecycle commit, and runs
+   the `post-transition` lint. `aw set executed` simply hands off to this command. The sole
+   exception that transitions a plan to `executed` without an `op: finalize` event is orchestrator
+   rollup retirement (`agent_workflows/ipd_lifecycle.py::retire_orchestrator`), which writes
+   `transition` to `executed` with `path` only when the plan is an orchestrator (`plan_role ==
+   "orchestrator"`, or absent with order `00`). The local pre-commit gate
+   (`agent_workflows/hooks/executed_transition_gate.py::check`) enforces that every plan commit
+   reaching `executed` carries either `op: finalize` evidence or a valid orchestrator rollup
+   retirement, and `aw check meta` verifies post-finalize integrity via the
+   `evidence-changed-after-finalize` check (flagging post-finalize edits to `Observed evidence` or
+   `E-*`/`V-*` items on finalized `executed` plans without rewriting plan bodies). There is no other
+   way to reach `executed`.
 6. **Retire** (any non-terminal status -> `superseded` or `not-executed`). Transition the plan with
    `aw ipd set superseded <id6> -m "<reason>"` or `aw ipd set not-executed <id6> -m "<reason>"`,
    which append the transition event, update the front-matter mirror, and move the file. Never file

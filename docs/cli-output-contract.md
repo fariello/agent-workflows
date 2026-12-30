@@ -499,6 +499,7 @@ Commands whose primary purpose is path discovery and artifact lookup (e.g. `aw f
 - **`--paths` (`-p`) Flag**: Query and discovery verbs support `--paths` to emit bare repo-relative file paths on `stdout`, one per line, with no column headers, ANSI formatting, or summary boilerplate. Passing `aw find --limit <N>` bounds every row-printing surface to the first `N` matches: the `--agent` stream reports counts in its `summary`, the human listing prints an omitted notice and continuation, and `--paths` keeps stdout pure and reports the notice on stderr; `--json` remains the full unbounded dictionary.
 - **`--agent` Mode for Discovery**: When `--agent` is passed to `aw find`, it emits a canonical `aw.agent/v1` stream: one `item` record per match followed by a terminal `summary` record. This allows token-bounded queries via `--limit` and field projection via `--fields`. While full unconstrained listings cost more than bare paths (measured on this repository at 1329 plans: 158031 bytes for bare paths versus 239238 bytes for path-only items (1.51x) or 329319 bytes for five-field records (2.08x)), bounded queries dramatically reduce token consumption (for example, `--limit 20` requires only 4809 bytes, or 3.0 percent of the bare full listing). Callers requiring bare paths use `--paths`, while callers requiring the full unstreamed dictionary use explicit `--json`.
 - **Exit Classification**: If one or more matching paths are found, the command exits `0`. If an empty result set occurs, the exit code follows the Section 11.1 standing-question discriminator (governed by spec `76hik-sih74` Sections 2.3 and 2.4a, with `aw runs`, `aw attention`, and `aw find` conforming): listing an empty unfiltered set or asking a standing vocabulary question exits `0`, while a specific selector asserting a named artifact that matches zero paths is treated as an unresolved selector refusal and exits `2` with `outcome: "cannot-run"`. On `--paths`, a refusal prints diagnostic text to `stderr` while `stdout` remains empty (0 bytes).
+- **Clone-Safe Execution-Record Queries on `aw find`**: `aw find` accepts `--changed-path <repo-relative-path>`, `--item-decision <verified|refused|accepted-with-override>`, and `--verifier-verdict <agrees|disagrees|not-checked|unrecognized>` to query the tracked `changed_paths` and `plan_items` SQLite cache tables projected from `op: finalize` events (specification `34yef-mak44` R-11). These queries require zero local `.aw/records/runs/` files and work on shallow clones (`git clone --depth 1`) before `.aw/state/index.db` exists on disk. `--changed-path` normalizes to repository-relative POSIX form (`\` to `/`, stripping leading `./`) and refuses empty, whitespace-only, absolute, Windows-drive, `..`-traversal, or control-character values at exit `2` (`cannot-run`) across human, `--json`, `--agent`, and `--paths` modes. When any execution-record filter is active and no explicit type or `--type` selector is given, `aw find` defaults to `plans` (restricting to non-plan types returns zero matches at exit `0`). Multiple active flags intersect by plan `id6`. Matched items in `--agent` and `--json` (`data.items`) carry `matched_changed_paths` and/or `matched_plan_items` (with `scope_reason` home-path redacted), `--json` `data` also exposes `changed_paths_matches` and `plan_items_matches`, and `--limit` continuation commands preserve all active flags.
 
 ## 13. Metadata Reads: `aw show --history`, `aw show --format json`, `aw index rebuild`
 
@@ -584,7 +585,16 @@ artifact's metadata log.
   `artifact_meta.query`: in-file `id` and `status` mirrors, filename facets (`Set`, order `NN`,
   `id6`, date, and D177 `ace`/`model` attribution), research filename facets, disposition directory
   alignment, logged `path` alignment, review round headings against cached review rows, and orphan
-  or invalid logs and records.
+  or invalid logs and records. For finalized `executed` plans carrying an `op: finalize` event
+  (specification `34yef-mak44` R-08; carrying `changed_paths`, `items`, and `turns` projected into
+  the rebuildable `changed_paths` and `plan_items` SQLite cache tables, with
+  `ipd_lifecycle.retire_orchestrator` rollup retirements exempt and `executed_transition_gate`
+  enforcing commit-time finalize evidence), `aw check meta` also runs the
+  `evidence-changed-after-finalize` check. It recomputes LF-normalized `Observed evidence` SHA-256
+  digests and `E-*`/`V-*` item sets from the plan body and reports any post-finalize edit, addition,
+  deletion, or duplicate as `evidence-changed-after-finalize` without rewriting the plan body. When
+  `evidence-changed-after-finalize` is the only finding class (no repairable mirror or log drift),
+  `aw check meta` omits `aw meta repair <id6>` from `next_actions`.
   - **Reserved `check` target**: `meta` is a reserved word on `aw check <type>`, dispatched before
     standard artifact-type validation.
   - **Output modes**: Under `--agent`, emits streaming `aw.agent/v1` `item` records carrying

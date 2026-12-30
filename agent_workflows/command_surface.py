@@ -669,7 +669,14 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         agent_record_kind="result",
         mutation_gate="none",
         empty_error_renderer="shared_empty_result",
-        legacy_flags=("--json", "--agent", "--with-runs"),
+        legacy_flags=(
+            "--json",
+            "--agent",
+            "--with-runs",
+            "--changed-path",
+            "--item-decision",
+            "--verifier-verdict",
+        ),
         exit_contract=(0, 2),
     ),
     CommandDeclaration(

@@ -894,9 +894,11 @@ def test_tracked_34yef_mak44_tables_labeled_tracked_alongside_local_runs(
     db_path = repo / ".aw" / "state" / "index.db"
     conn = sqlite3.connect(str(db_path))
     try:
+        # Create sibling spec 11dih-koc76 tables if absent; spec 34yef-mak44 tables
+        # (`changed_paths`, `plan_items`) already exist in log_v11 index.db.
         conn.executescript(
             """
-            CREATE TABLE turns (
+            CREATE TABLE IF NOT EXISTS turns (
                 id6 TEXT NOT NULL,
                 seq INTEGER NOT NULL,
                 run_id TEXT,
@@ -907,14 +909,14 @@ def test_tracked_34yef_mak44_tables_labeled_tracked_alongside_local_runs(
                 outcome TEXT,
                 PRIMARY KEY (id6, seq)
             );
-            CREATE TABLE turn_items (
+            CREATE TABLE IF NOT EXISTS turn_items (
                 id6 TEXT NOT NULL,
                 turn_seq INTEGER NOT NULL,
                 item_id TEXT NOT NULL,
                 step_count INTEGER,
                 PRIMARY KEY (id6, turn_seq, item_id)
             );
-            CREATE TABLE changed_paths (
+            CREATE TABLE IF NOT EXISTS changed_paths (
                 id6 TEXT NOT NULL,
                 finalize_seq INTEGER NOT NULL,
                 path TEXT NOT NULL,
@@ -922,10 +924,11 @@ def test_tracked_34yef_mak44_tables_labeled_tracked_alongside_local_runs(
                 in_scope INTEGER,
                 PRIMARY KEY (id6, finalize_seq, path)
             );
-            CREATE TABLE plan_items (
+            CREATE TABLE IF NOT EXISTS plan_items (
                 id6 TEXT NOT NULL,
                 item_id TEXT NOT NULL,
                 item_kind TEXT,
+                ordinal INTEGER NOT NULL DEFAULT 0,
                 result TEXT,
                 source TEXT,
                 PRIMARY KEY (id6, item_id)
@@ -941,12 +944,12 @@ def test_tracked_34yef_mak44_tables_labeled_tracked_alongside_local_runs(
             ("11bab-bob22", 10, "E-01", 3),
         )
         conn.execute(
-            "INSERT INTO changed_paths VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO changed_paths (id6, finalize_seq, path, change, in_scope) VALUES (?, ?, ?, ?, ?)",
             ("11bab-bob22", 11, "agent_workflows/run_index.py", "modified", 1),
         )
         conn.execute(
-            "INSERT INTO plan_items VALUES (?, ?, ?, ?, ?)",
-            ("11bab-bob22", "V-01", "validation", "pass", "finalize"),
+            "INSERT INTO plan_items (id6, item_id, item_kind, ordinal, result, source) VALUES (?, ?, ?, ?, ?, ?)",
+            ("11bab-bob22", "V-01", "validation", 0, "pass", "finalize"),
         )
         conn.commit()
     finally:
