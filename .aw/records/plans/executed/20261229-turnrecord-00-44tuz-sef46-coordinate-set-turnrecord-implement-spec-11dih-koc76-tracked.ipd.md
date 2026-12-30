@@ -1,6 +1,6 @@
 ---
 id: 44tuz-sef46
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/44tuz-sef46.jsonl; use `aw show 44tuz-sef46`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set turnrecord: implement spec 11dih-koc76 tracked turn events
@@ -19,6 +19,9 @@ Coordinate six child Implementation Plan Documents (IPDs) in plan Set `turnrecor
 - Child `87xec-raz90` (Order 06, depends on `41ziz-tup75` and `66cut-mow28`) updates the managed `AGENTS.md` block within the 8,192-byte budget via `agent_workflows/engine.py` and `tools.regen_agents_block`, updates `docs/run-analytics.md`, `docs/cli-human-guide.md`, and `docs/cli-output-contract.md`, runs `git clone --depth 1` end-to-end and deterministic pilot measurements (deterministic-fixture `unattributed` step share plus executed-Set JSON Lines (JSONL) byte growth and write cost), and runs whole-Set verification on combined `HEAD`.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
