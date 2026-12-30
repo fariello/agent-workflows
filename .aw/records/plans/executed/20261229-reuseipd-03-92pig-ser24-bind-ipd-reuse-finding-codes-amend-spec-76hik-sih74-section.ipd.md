@@ -1,6 +1,6 @@
 ---
 id: 92pig-ser24
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/92pig-ser24.jsonl; use `aw show 92pig-ser24`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Bind IPD_REUSE_FINDING_CODES, amend spec 76hik-sih74 Section 4.7 and docs, and run whole-Set verification
