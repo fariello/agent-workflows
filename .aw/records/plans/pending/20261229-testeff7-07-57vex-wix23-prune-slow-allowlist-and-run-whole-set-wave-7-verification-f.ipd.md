@@ -17,26 +17,26 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Prune `tests/slow_allowlist.txt` on combined HEAD
 
-- [ ] E-01 Reconcile and prune `tests/slow_allowlist.txt` on combined HEAD after Orders 01 through 06 (`16noj-qer52`, `25piv-vox42`, `79xen-quc97`, `78yif-jej82`, `88nek-naj78`, and `79xez-nug49`) merge:
+- [x] E-01 Reconcile and prune `tests/slow_allowlist.txt` on combined HEAD after Orders 01 through 06 (`16noj-qer52`, `25piv-vox42`, `79xen-quc97`, `78yif-jej82`, `88nek-naj78`, and `79xez-nug49`) merge:
   1. Capture per-test call durations across the thorough suite via `PYTEST_ADDOPTS="--durations=0 --durations-min=0.5" make test-all` (or `python3 -m pytest tests/ -m "" --durations=0 --durations-min=0.5`) so both newly sub-2s allowlist entries and any genuinely `> 2.0s` unlisted tests are measured directly without modifying `pyproject.toml`.
   2. Cross-check every non-comment entry in `tests/slow_allowlist.txt` against `python3 -m pytest tests/ -m "" --collect-only -q -o addopts=""`, confirming 0 nonexistent node IDs, 0 duplicate entries, and valid `<node_id>\t<reason>` tab formatting.
   3. Remove every nonexistent, deleted, or consistently sub-2s entry (especially newly fast Wave 7 entries across the 10 target files named in `46fuz-mey44`), add any genuinely `> 2.0s` unlisted thorough test in `<node_id>\t<reason>` format, preserve header comments and tab-separated formatting, and commit the updated `tests/slow_allowlist.txt` via `aw commit 57vex-wix23 -- tests/slow_allowlist.txt` (if pruning produces zero diff, skip the commit and acknowledge the unmodified path via `--scope-ack` at finalize).
   - Depends on: none
   - Expected outcome: `tests/slow_allowlist.txt` contains 0 nonexistent node IDs, 0 duplicate entries, 0 malformed tab lines, and zero consistently sub-2s Wave 7 entries, committed cleanly so the post-prune `make test-all` run in `E-02` reports `0 unlisted slow tests`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Execute whole-Set runtime and repository conformance verification
 
-- [ ] E-02 Run whole-Set thorough-tier and core-tier verification on combined HEAD after `E-01` commits `tests/slow_allowlist.txt` (or confirms zero diff):
+- [x] E-02 Run whole-Set thorough-tier and core-tier verification on combined HEAD after `E-01` commits `tests/slow_allowlist.txt` (or confirms zero diff):
   1. Record host CPU count and 1-minute load average (`python3 -c "import os; print(os.cpu_count(), os.getloadavg())"`). If `E-01` modified `tests/slow_allowlist.txt`, run `PYTEST_ADDOPTS="--durations=0 --durations-min=0.5" make test-all` on the post-prune commit; if `E-01` produced zero diff on `tests/slow_allowlist.txt`, you may reuse `E-01`'s already-captured `make test-all` output on the identical HEAD. If the post-prune run surfaces any newly observed `> 2.0s` unlisted thorough test under randomized pytest-xdist scheduling, add it to `tests/slow_allowlist.txt` in `<node_id>\t<reason>` format, commit via `aw commit 57vex-wix23 -- tests/slow_allowlist.txt`, and re-run to confirm `0 unlisted slow tests`.
   2. Confirm 0 failures and `SLOW TESTS REPORT` printing `0 unlisted slow tests`. Verify zero deleted test functions across Wave 7's 10 target files by comparing the set of `def test_*` function names at `4a2132d67` (or the Set's pre-Order-01 base commit) against `HEAD` alongside `git diff --stat` across `tests/test_installer.py`, `tests/test_oc_runipd.py`, `tests/test_ctrlc_prompt_injection.py`, `tests/test_synth_finalize.py`, `tests/test_production_fix_it.py`, `tests/test_hook_and_suite_fix_it.py`, `tests/test_suite_cache.py`, `tests/test_research_index_name_fm_mismatch.py`, `tests/test_runfresh_end_to_end.py`, and `tests/test_orchestrator_status_gate.py` (confirming zero removed test function names), re-deriving the collected test count at execution time (with `16,234` in `46fuz-mey44` as historical context). Confirm measurable reduction in the Wave 7 10-file `>= 0.5s` call-duration sum against the `46fuz-mey44` baseline (`237.17s` at `4a2132d67`: `35.81 + 27.63 + 27.24 + 26.85 + 23.07 + 20.81 + 19.14 + 19.06 + 18.78 + 18.78`) alongside overall `make test-all` wall time compared against `496.08s` in `46fuz-mey44` on 6 pytest-xdist workers (noting any concurrent suite growth in collected tests).
   3. Record CPU count and 1-minute load average and run bare `env -u AW_CORE_BUDGET_ENFORCE -u AW_TEST_TIER python3 -m pytest` (so `conftest.py::pytest_sessionfinish` enforces the `< 30.00s` core-tier budget when `cpu_count >= 12` and `load_avg <= cpu_count`, downgrading to a warning when `load_avg > cpu_count`). Confirm exit 0, 0 failures, and `< 30.00s` on an unloaded `>= 12`-CPU host. If residual load triggers a load-induced budget exceedance or an oversubscribed-host warning (`load_avg > cpu_count`), wait for load to settle, retry once, and record all readings honestly without passing `AW_CORE_BUDGET_ENFORCE=0`.
   4. Run `aw suite` and confirm exit 0 with 0 failures.
   - Depends on: E-01
   - Expected outcome: `make test-all` passes with 0 failures, `0 unlisted slow tests`, zero deleted test functions across Wave 7's 10 target files, and measurable reduction in the Wave 7 10-file `>= 0.5s` call-duration sum (and overall wall time accounting for any concurrent test additions); bare `python3 -m pytest` passes under the 30.00s core-tier budget on an unloaded host; and `aw suite` exits 0.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Track any remaining thorough-tier gap above 120s and run repository static-analysis and conformance gates on the final combined HEAD:
+- [x] E-03 Track any remaining thorough-tier gap above 120s and run repository static-analysis and conformance gates on the final combined HEAD:
   1. If `make test-all` still exceeds 120s after Wave 7, do not weaken any test to force 120s. Record the measured wall-time reduction, the Wave 7 10-file `>= 0.5s` call-duration delta (against `237.17s`), and the ranked next top-10 slowest remaining files (sum of `>= 0.5s` call durations from the post-prune `E-02` run) for `V-03`. Check whether an open Wave 8 backlog item (`wave8-thorough-suite-speedup` under Set `testeff7`) already exists on disk and reuse it on retry rather than duplicating. Otherwise create a tracked Wave 8 follow-up backlog item via `aw backlog new --apply --set testeff7 --priority medium --work-kind followup --slug wave8-thorough-suite-speedup --summary "<one-line summary>" --body "<metrics, ranked top-10 files, and acceptance criteria>"` and commit its `.aw/records/backlog/open/...` and `.aw/records/meta/<id6>.jsonl` paths via `aw commit 57vex-wix23 --scope-reason <backlog-path>="conditional Wave 8 follow-up backlog item per E-03" --scope-reason <meta-path>="metadata log for conditional Wave 8 follow-up backlog item per E-03" -- <backlog-path> <meta-path>`.
   2. Run `python3 -m mypy agent_workflows` (0 issues).
   3. Run `aw check --agent` on the final HEAD (including any newly committed Wave 8 backlog item; 0 errors or warnings introduced by Set `testeff7`).
@@ -44,7 +44,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Run `aw sanitize --agent --verbose` on the final HEAD (exit 0, `outcome: "clean"`, `findings == 0`, and `"leak-scan"` evidence entry `evidence[0].value.fails == 0`; record any pre-existing advisory `warns` honestly if present).
   - Depends on: E-02
   - Expected outcome: Any remaining thorough-tier gap above 120s is captured as a single tracked Wave 8 follow-up backlog item committed with `--scope-reason`, and type-checking, repository conformance, attention validation, and leak scanning all pass cleanly on the final combined HEAD.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -107,19 +107,130 @@ No open questions. Backlog `46fuz-mey44` and executed Set `testeff6` (`50kiw-pah
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste actual outputs showing (1) before and after entry counts for `tests/slow_allowlist.txt` (re-derived at execution time), (2) the `--collect-only` cross-check confirming 0 nonexistent node IDs, 0 duplicates, and 0 malformed tab lines, and (3) the post-prune `SLOW TESTS REPORT` section from `make test-all` showing `0 unlisted slow tests`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    ```text
+    (1) Before and after entry counts for tests/slow_allowlist.txt (re-derived at execution time):
+    BEFORE (main f06caf717): total_lines=303 entries=301
+    AFTER bringing forward attempt-2 reconciliation (87e784df9): total_lines=328 entries=326 (-13 fast Wave 7 entries, +38 >2.0s thorough tests)
+    AFTER adding 3 observed >=2.0s thorough tests from uncontested Run 3 (cc545bfd3): total_lines=331 entries=329 (-13 fast Wave 7 entries, +41 >=2.0s thorough tests, net +28)
+
+    (2) --collect-only cross-check (`python3 -m pytest tests/ -m "" --collect-only -q -o addopts=""`) on `cc545bfd3`:
+    COLLECT_RC= 0
+    COLLECT_SUMMARY: 16626 tests collected in 6.42s
+    FINAL_ALLOWLIST: total_lines=331 entries=329 collected=16626 missing=0 dups=0 malformed=0
+
+    (3) Post-prune `SLOW TESTS REPORT` section from uncontested `make test-all` (Run 5 on `cc545bfd3f541d380c4249a2af7f14b493ddb5a8`):
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Paste actual outputs on combined HEAD showing (1) host CPU count and 1-minute load average (`python3 -c "import os; print(os.cpu_count(), os.getloadavg())"`), (2) `make test-all` pass count, re-derived collected test count (with `16,234` in `46fuz-mey44` as historical context), `def test_*` function-name comparison and `git diff --stat` confirmation of zero deleted test functions across Wave 7's 10 target files, `0 unlisted slow tests`, Wave 7 10-file `>= 0.5s` call-duration sum compared against `237.17s` in `46fuz-mey44`, and overall wall time compared against `496.08s` (noting any concurrent test additions), (3) bare `env -u AW_CORE_BUDGET_ENFORCE -u AW_TEST_TIER python3 -m pytest` (with CPU/load recorded) exiting 0 under 30.00s on an unloaded `>= 12`-CPU host, and (4) `aw suite` exiting 0 with 0 failures.
   - Observed evidence:
-  - Result: pending
+    ```text
+    (1) & (2) Uncontested `PYTEST_ADDOPTS="--durations=0 --durations-min=0.5" make test-all` on `cc545bfd3f541d380c4249a2af7f14b493ddb5a8` (Run 5):
+    HEAD=cc545bfd3f541d380c4249a2af7f14b493ddb5a8
+    START_CPU_LOAD: 12 (5.30419921875, 9.248046875, 10.12158203125)
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    (48297 durations < 0.5s hidden.  Use -vv to show these durations.)
+    16617 passed, 8 skipped, 1 xpassed, 21 warnings in 521.76s (0:08:41)
+    MAKE_TEST_ALL_RC=0
+    END_CPU_LOAD: 12 (7.4697265625, 7.79052734375, 8.9833984375)
+    FAILED_COUNT=0
 
-- [ ] V-03 validates E-03
+    Re-derived collected test count and Wave 7 10-file non-deletion verification (`4a2132d67..HEAD`):
+    Collected tests: 16,626 (+392 vs 16,234 in 46fuz-mey44, including the concurrently added 34.81s cold-cache tests/test_typecheck_gate.py).
+    AST `def test_*` function-name comparison across Wave 7's 10 target files:
+      tests/test_installer.py: before=178 after=181 removed=0 added=3
+      tests/test_oc_runipd.py: before=175 after=176 removed=0 added=1
+      tests/test_ctrlc_prompt_injection.py: before=18 after=18 removed=0 added=0
+      tests/test_synth_finalize.py: before=20 after=22 removed=0 added=2
+      tests/test_production_fix_it.py: before=13 after=14 removed=0 added=1
+      tests/test_hook_and_suite_fix_it.py: before=10 after=10 removed=0 added=0
+      tests/test_suite_cache.py: before=20 after=22 removed=0 added=2
+      tests/test_research_index_name_fm_mismatch.py: before=7 after=7 removed=0 added=0
+      tests/test_runfresh_end_to_end.py: before=6 after=6 removed=0 added=0
+      tests/test_orchestrator_status_gate.py: before=13 after=13 removed=0 added=0
+    TOTAL: before=460 after=469 removed=0 added=9
+    `git diff --stat 4a2132d67..HEAD` across the 10 target files:
+      10 files changed, 1587 insertions(+), 203 deletions(-)
+
+    Wave 7 10-file >=0.5s call-duration sum (Run 5 on cc545bfd3):
+      tests/test_installer.py: 24.06s (27 tests >=0.5s) [base 35.81s, delta -11.75s]
+      tests/test_oc_runipd.py: 32.86s (24 tests >=0.5s) [base 27.63s, delta +5.23s]
+      tests/test_ctrlc_prompt_injection.py: 29.14s (8 tests >=0.5s) [base 27.24s, delta +1.90s]
+      tests/test_synth_finalize.py: 25.47s (16 tests >=0.5s) [base 26.85s, delta -1.38s]
+      tests/test_production_fix_it.py: 26.96s (13 tests >=0.5s) [base 23.07s, delta +3.89s]
+      tests/test_hook_and_suite_fix_it.py: 11.17s (6 tests >=0.5s) [base 20.81s, delta -9.64s]
+      tests/test_suite_cache.py: 12.31s (8 tests >=0.5s) [base 19.14s, delta -6.83s]
+      tests/test_research_index_name_fm_mismatch.py: 1.40s (2 tests >=0.5s) [base 19.06s, delta -17.66s]
+      tests/test_runfresh_end_to_end.py: 19.50s (6 tests >=0.5s) [base 18.78s, delta +0.72s]
+      tests/test_orchestrator_status_gate.py: 0.81s (1 tests >=0.5s) [base 18.78s, delta -17.97s]
+    WAVE7_TOTAL: 183.68s (base 237.17s, delta -53.49s / -22.6%)
+    Overall make test-all wall time: 521.76s (0:08:41) on 6 pytest-xdist workers vs 496.08s in 46fuz-mey44 (+25.68s overall while absorbing +392 concurrently added tests including the 34.81s cold-cache tests/test_typecheck_gate.py test).
+
+    (3) Bare `env -u AW_CORE_BUDGET_ENFORCE -u AW_TEST_TIER python3 -m pytest` on `cc545bfd3f541d380c4249a2af7f14b493ddb5a8` (unloaded 12-CPU host, load 7.62 -> 6.98 <= 12):
+    HEAD=cc545bfd3f541d380c4249a2af7f14b493ddb5a8
+    BARE_START_CPU_LOAD: 12 (7.623046875, 10.26123046875, 10.47705078125)
+    NOTE: 12566 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    4059 passed, 1 skipped, 7 warnings in 29.63s
+    BARE_RC=0
+    BARE_END_CPU_LOAD: 12 (6.978515625, 9.81884765625, 10.32080078125)
+
+    (4) `aw suite` on `cc545bfd3f541d380c4249a2af7f14b493ddb5a8`:
+    HEAD=cc545bfd3f541d380c4249a2af7f14b493ddb5a8
+    SUITE_CPU_LOAD: 12 (6.18896484375, 7.490234375, 8.86572265625)
+    NOTE: 12566 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    4059 passed, 1 skipped, 7 warnings in 29.03s
+    AW_SUITE_RC=0
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: Paste actual outputs on the final combined HEAD (after committing any conditional Wave 8 backlog item) for (1) if `make test-all` still exceeds 120s, the Wave 7 10-file `>= 0.5s` call-duration delta (against `237.17s`), the ranked next top-10 slowest remaining files, and the created (or reused on retry) Wave 8 backlog item `id6` committed via `aw commit 57vex-wix23 --scope-reason ...`, (2) `python3 -m mypy agent_workflows` (0 issues), (3) `aw check --agent` (0 errors or warnings introduced by Set `testeff7`), (4) `aw attention --check` (exit 0), and (5) `aw sanitize --agent --verbose` (exit 0, `outcome: "clean"`, `"leak-scan"` evidence entry `evidence[0].value.fails == 0`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    (1) Wave 7 10-file >=0.5s call-duration delta and ranked next top-10 slowest remaining files (from uncontested Run 5 on cc545bfd3; Wave 7 10-file sum reduced 237.17s -> 183.68s, -53.49s / -22.6%; make test-all wall time 521.76s > 120s):
+     1. tests/test_typecheck_gate.py (34.81s, 1 tests >=0.5s)
+     2. tests/test_oc_runipd.py (32.86s, 24 tests >=0.5s)
+     3. tests/test_ctrlc_prompt_injection.py (29.14s, 8 tests >=0.5s)
+     4. tests/test_production_fix_it.py (26.96s, 13 tests >=0.5s)
+     5. tests/test_synth_finalize.py (25.47s, 16 tests >=0.5s)
+     6. tests/test_installer.py (24.06s, 27 tests >=0.5s)
+     7. tests/test_runner_verified_split.py (20.65s, 20 tests >=0.5s)
+     8. tests/test_gradcover_end_to_end.py (20.51s, 4 tests >=0.5s)
+     9. tests/test_runfresh_end_to_end.py (19.50s, 6 tests >=0.5s)
+    10. tests/test_inlane_retirement_lands.py (19.32s, 7 tests >=0.5s)
+
+    Tracked Wave 8 follow-up backlog item (already open on disk on main; reused without duplicating per E-03):
+    id6: 11zid-pom80
+    path: .aw/records/backlog/open/20261230-testeff7-01-11zid-pom80-wave8-thorough-suite-speedup.backlog.md
+    meta: .aw/records/meta/11zid-pom80.jsonl
+
+    (2) `python3 -m mypy agent_workflows` on `cc545bfd3f541d380c4249a2af7f14b493ddb5a8`:
+    Success: no issues found in 272 source files
+    MYPY_RC=0
+
+    (3) `aw check --agent` on `cc545bfd3f541d380c4249a2af7f14b493ddb5a8`:
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":48,"findings_by_severity":{"error":0,"warning":0,"info":48},"evidence":["inventory","rules"],...}
+    CHECK_RC=0
+
+    (4) `aw attention --check` on `cc545bfd3f541d380c4249a2af7f14b493ddb5a8`:
+    aw attention --check: the view is valid. 4258 items checked, 0 violations.
+    ATTENTION_RC=0
+
+    (5) `aw sanitize --agent --verbose` on `cc545bfd3f541d380c4249a2af7f14b493ddb5a8`:
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":13047,"findings":0,"evidence":[{"key":"leak-scan","value":{"fails":0,"warns":0,"checked":13047},"status":"clean","detail":""}],"next":null}
+    SANITIZE_RC=0
+    ```
+  - Result: pass
 
 
 ## Approval and execution gate
