@@ -183,6 +183,7 @@ def test_conftest_restore_home_sandbox_scrubs_notify_state_and_env(
     for idx, key in enumerate(_NOTIFY_ENV_KEYS):
         env[key] = f"ambient-shell-{idx}"
 
+    resolved_tmp = tmp_path.resolve()
     proc = subprocess.run(
         [
             sys.executable,
@@ -191,7 +192,9 @@ def test_conftest_restore_home_sandbox_scrubs_notify_state_and_env(
             "-c",
             str(_REPO_ROOT / "pyproject.toml"),
             "--rootdir",
-            str(_REPO_ROOT),
+            str(resolved_tmp),
+            "--confcutdir",
+            str(resolved_tmp),
             "-o",
             "addopts=",
             "-p",
@@ -205,7 +208,7 @@ def test_conftest_restore_home_sandbox_scrubs_notify_state_and_env(
             "-v",
             str(probe_module.resolve()),
         ],
-        cwd=_REPO_ROOT,
+        cwd=resolved_tmp,
         env=env,
         capture_output=True,
         text=True,
