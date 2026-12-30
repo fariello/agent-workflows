@@ -86,9 +86,20 @@ class _ContainmentRepoTestCase(unittest.TestCase):
         date_compact = date_arg.replace("-", "")
         # Arithmetically compute candidate destination
         candidate = (self.draft_dir / f"{date_compact}-test.spec.md").resolve()
+        if Path(date_arg).is_absolute():
+            # When TMPDIR itself contains hyphens (e.g. aw suite's aw-st-* sandbox),
+            # stripping "-" from date_arg alters the tmp_base prefix too.
+            resolved_arg = Path(date_arg).resolve()
+            self.assertTrue(
+                resolved_arg.is_relative_to(self.tmp_base),
+                f"SAFETY VIOLATION: absolute target {resolved_arg} escapes temp base {self.tmp_base}",
+            )
+            expected_base = Path(str(self.tmp_base).replace("-", "")).resolve()
+        else:
+            expected_base = self.tmp_base
         self.assertTrue(
-            candidate.is_relative_to(self.tmp_base),
-            f"SAFETY VIOLATION: traversal target {candidate} escapes temp base {self.tmp_base}",
+            candidate.is_relative_to(expected_base),
+            f"SAFETY VIOLATION: traversal target {candidate} escapes temp base {expected_base}",
         )
         return candidate
 
