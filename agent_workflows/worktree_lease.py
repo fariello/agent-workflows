@@ -1355,7 +1355,18 @@ def rmtree_with_nfs_retry(
     if not target.exists() and not target.is_symlink():
         return
 
+    target_abs = os.path.abspath(os.fspath(target))
+
     def _clear_readonly_and_retry(func: Any, entry: Any, _exc: Any) -> None:
+        entry_str = os.fspath(entry)
+        parent = os.path.dirname(entry_str)
+        if parent:
+            parent_abs = os.path.abspath(parent)
+            try:
+                if os.path.commonpath([parent_abs, target_abs]) == target_abs:
+                    os.chmod(parent, stat.S_IRWXU)
+            except (OSError, ValueError):
+                pass
         try:
             mode = (
                 stat.S_IRWXU

@@ -45848,7 +45848,16 @@ def remove_suite_baseline_checkout(
         if p.exists():
             import stat
 
+            p_abs = os.path.abspath(os.fspath(p))
+
             def _clear_and_retry(func: Any, target: Any, _exc: Any) -> None:
+                target_str = os.fspath(target)
+                parent = os.path.dirname(target_str)
+                if parent:
+                    parent_abs = os.path.abspath(parent)
+                    with contextlib.suppress(OSError, ValueError):
+                        if os.path.commonpath([parent_abs, p_abs]) == p_abs:
+                            os.chmod(parent, stat.S_IRWXU)
                 try:
                     mode = (
                         stat.S_IRWXU

@@ -54,9 +54,24 @@ def rmtree_readonly(path: Path | str, *, ignore_errors: bool = False) -> None:
     """Remove a directory tree, clearing Windows read-only bits (e.g. .git/objects)."""
     import stat
 
+    root_abs = os.path.abspath(os.fspath(path))
+
     def _clear_readonly(func: Any, target: str, _exc: Any) -> None:
+        parent = os.path.dirname(os.fspath(target))
+        if parent:
+            parent_abs = os.path.abspath(parent)
+            try:
+                if os.path.commonpath([parent_abs, root_abs]) == root_abs:
+                    os.chmod(parent, stat.S_IRWXU)
+            except (OSError, ValueError):
+                pass
         try:
-            os.chmod(target, stat.S_IWRITE | stat.S_IREAD)
+            mode = (
+                stat.S_IRWXU
+                if os.path.isdir(target) and not os.path.islink(target)
+                else stat.S_IWRITE | stat.S_IREAD
+            )
+            os.chmod(target, mode)
         except OSError:
             pass
         func(target)

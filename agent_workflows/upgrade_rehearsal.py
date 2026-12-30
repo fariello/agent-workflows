@@ -1283,7 +1283,18 @@ def _rmtree_sandbox(path: Path) -> None:
 
     import stat
 
+    path_abs = os.path.abspath(os.fspath(path))
+
     def _clear_and_retry(func, target, _exc) -> None:
+        target_str = os.fspath(target)
+        parent = os.path.dirname(target_str)
+        if parent:
+            parent_abs = os.path.abspath(parent)
+            try:
+                if os.path.commonpath([parent_abs, path_abs]) == path_abs:
+                    os.chmod(parent, stat.S_IRWXU)
+            except (OSError, ValueError):
+                pass
         try:
             mode = (
                 stat.S_IRWXU
