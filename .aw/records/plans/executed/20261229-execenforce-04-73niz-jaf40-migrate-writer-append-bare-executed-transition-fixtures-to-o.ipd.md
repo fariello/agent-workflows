@@ -1,6 +1,6 @@
 ---
 id: 73niz-jaf40
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/73niz-jaf40.jsonl; use `aw show 73niz-jaf40`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Migrate writer-append bare executed transition fixtures to op: finalize (batch 3)
