@@ -1,6 +1,6 @@
 ---
 id: 48nej-nif97
-status: open
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/48nej-nif97.jsonl; use `aw show 48nej-nif97`; agents read .aw/AGENT_QUICKSTART.md -->
 
