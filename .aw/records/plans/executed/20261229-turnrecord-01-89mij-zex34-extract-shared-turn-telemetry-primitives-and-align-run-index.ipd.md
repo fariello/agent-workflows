@@ -1,6 +1,6 @@
 ---
 id: 89mij-zex34
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/89mij-zex34.jsonl; use `aw show 89mij-zex34`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Extract shared turn_telemetry primitives and align run_index turn_steps parity
