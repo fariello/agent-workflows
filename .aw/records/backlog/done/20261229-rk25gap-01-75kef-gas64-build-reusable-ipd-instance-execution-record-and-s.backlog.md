@@ -1,6 +1,6 @@
 ---
 id: 75kef-gas64
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/75kef-gas64.jsonl; use `aw show 75kef-gas64`; agents read .aw/AGENT_QUICKSTART.md -->
 
