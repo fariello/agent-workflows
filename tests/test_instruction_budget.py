@@ -268,8 +268,8 @@ def test_unreadable_eligible_file_simulated_permission_error(tmp_path: Path) -> 
     sub.mkdir()
     root_agents = repo / "AGENTS.md"
     sub_agents = sub / "AGENTS.md"
-    root_agents.write_text("root instructions\n", encoding="utf-8")
-    sub_agents.write_text("sub instructions\n", encoding="utf-8")
+    root_agents.write_text("root instructions\n", encoding="utf-8", newline="\n")
+    sub_agents.write_text("sub instructions\n", encoding="utf-8", newline="\n")
 
     def fake_reader(path: Path) -> bytes:
         if path.resolve() == root_agents.resolve():

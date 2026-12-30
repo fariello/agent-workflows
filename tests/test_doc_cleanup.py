@@ -522,7 +522,7 @@ def test_safety_gates_dirty_untracked_non_git_and_machine_confirmation(
     assert plans_readme.read_bytes() == dirty_bytes
 
     # 5. Non-git directory (remove .git) -> exit 1, zero files modified.
-    shutil.rmtree(repo / ".git")
+    support.rmtree_readonly(repo / ".git")
     nongit_res = support.run_cli_inproc(
         ["docs", "cleanup", "--apply", "--yes", "--json"], cwd=repo
     )

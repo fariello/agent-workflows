@@ -2020,7 +2020,10 @@ def test_representative_projects_stay_visible_under_32768_byte_codex_cutoff(
 
     # 1. Checked-out agent-workflows AGENTS.md (LF and CRLF).
     repo_agents_raw = (REPO_ROOT / "AGENTS.md").read_bytes()
-    repo_measured = walktest_baseline.measure_instruction_bytes(repo_agents_raw)
+    # Normalize checkout EOLs before measuring the LF aw-block budget; CRLF cutoff is tested below.
+    repo_measured = walktest_baseline.measure_instruction_bytes(
+        repo_agents_raw.replace(b"\r\n", b"\n")
+    )
     assert repo_measured["status"] == "ok"
     assert repo_measured["aw_block_bytes"] is not None
     assert repo_measured["aw_block_bytes"] <= 8192

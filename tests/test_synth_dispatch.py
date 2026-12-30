@@ -8,9 +8,7 @@ import json
 import os
 import shutil
 import signal
-import stat
 import subprocess
-import sys
 import tempfile
 import threading
 import time
@@ -138,13 +136,7 @@ def _make_valid_outbox(
 
 
 def _write_ace_double(tmp_path: Path, name: str, script_body: str) -> Path:
-    script_path = tmp_path / name
-    script_path.write_text(
-        f"#!{sys.executable}\n{script_body}\n",
-        encoding="utf-8",
-    )
-    script_path.chmod(script_path.stat().st_mode | stat.S_IEXEC)
-    return script_path
+    return support.make_fake_executable(tmp_path / name, script_body)
 
 
 def _make_oc_export_launcher(

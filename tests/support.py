@@ -50,6 +50,27 @@ def register_process_tempdir(
     return path_obj
 
 
+def rmtree_readonly(path: Path | str, *, ignore_errors: bool = False) -> None:
+    """Remove a directory tree, clearing Windows read-only bits (e.g. .git/objects)."""
+    import stat
+
+    def _clear_readonly(func: Any, target: str, _exc: Any) -> None:
+        try:
+            os.chmod(target, stat.S_IWRITE | stat.S_IREAD)
+        except OSError:
+            pass
+        func(target)
+
+    try:
+        if sys.version_info >= (3, 12):
+            shutil.rmtree(path, onexc=_clear_readonly)
+        else:
+            shutil.rmtree(path, onerror=_clear_readonly)
+    except OSError:
+        if not ignore_errors:
+            raise
+
+
 def cleanup_process_tempdirs() -> list[Path]:
     """Remove all registered process-cached temporary directories and run reset callbacks."""
     with _PROCESS_TEMPDIRS_LOCK:
@@ -64,7 +85,8 @@ def cleanup_process_tempdirs() -> list[Path]:
             except Exception:
                 pass
         try:
-            shutil.rmtree(path_obj, ignore_errors=True)
+            if path_obj.exists():
+                rmtree_readonly(path_obj, ignore_errors=True)
         except Exception:
             pass
         cleaned.append(path_obj)

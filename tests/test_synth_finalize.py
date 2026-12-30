@@ -181,9 +181,10 @@ def _clone_seeded_spec_run(
     repo = tmp_path / name
     shutil.copytree(tpl_repo, repo, ignore=_GIT_COPY_IGNORE, copy_function=shutil.copy)
 
-    run_dir = repo / tpl_fx["run_dir"].relative_to(tpl_repo)
-    comp = repo / tpl_fx["comp"].relative_to(tpl_repo)
-    brief_path = repo / tpl_fx["brief_path"].relative_to(tpl_repo)
+    tpl_repo_resolved = tpl_repo.resolve()
+    run_dir = repo / tpl_fx["run_dir"].resolve().relative_to(tpl_repo_resolved)
+    comp = repo / tpl_fx["comp"].resolve().relative_to(tpl_repo_resolved)
+    brief_path = repo / tpl_fx["brief_path"].resolve().relative_to(tpl_repo_resolved)
     fx: Dict[str, Any] = {
         **copy.deepcopy(
             {
@@ -441,9 +442,10 @@ def _clone_seeded_spec_variant(
     repo = tmp_path / name
     shutil.copytree(tpl_repo, repo, ignore=_GIT_COPY_IGNORE, copy_function=shutil.copy)
 
-    run_dir = repo / tpl_fx["run_dir"].relative_to(tpl_repo)
-    comp = repo / tpl_fx["comp"].relative_to(tpl_repo)
-    brief_path = repo / tpl_fx["brief_path"].relative_to(tpl_repo)
+    tpl_repo_resolved = tpl_repo.resolve()
+    run_dir = repo / tpl_fx["run_dir"].resolve().relative_to(tpl_repo_resolved)
+    comp = repo / tpl_fx["comp"].resolve().relative_to(tpl_repo_resolved)
+    brief_path = repo / tpl_fx["brief_path"].resolve().relative_to(tpl_repo_resolved)
     fx: Dict[str, Any] = {
         **copy.deepcopy(
             {

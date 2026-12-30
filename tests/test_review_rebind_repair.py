@@ -85,12 +85,14 @@ def _write_doc_and_log(
         f"use `aw show {id6}`; agents read .aw/AGENT_QUICKSTART.md -->\n"
         f"# Sample {art_type} {id6}\n",
         encoding="utf-8",
+        newline="\n",
     )
     log_p = repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"
     log_p.parent.mkdir(parents=True, exist_ok=True)
     log_p.write_text(
         "".join(meta.encode_event(ev) for ev in events),
         encoding="utf-8",
+        newline="\n",
     )
     return doc_p, log_p
 
@@ -120,7 +122,7 @@ def _write_review_file(
             f"\n## Round {rnd}\n\n### Findings\n\n| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |\n"
             f"| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
         )
-    rf_p.write_text("\n".join(body_parts) + "\n", encoding="utf-8")
+    rf_p.write_text("\n".join(body_parts) + "\n", encoding="utf-8", newline="\n")
     return rf_p
 
 

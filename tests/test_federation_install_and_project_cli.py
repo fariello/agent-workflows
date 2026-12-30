@@ -8,7 +8,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 from typing import Any, List, Tuple
 
@@ -21,6 +20,7 @@ from agent_workflows import install_wizard
 from agent_workflows import project_context
 from agent_workflows import project_registry
 from agent_workflows.term import Term
+from tests import support
 
 
 # --------------------------------------------------------------------------------------
@@ -680,7 +680,7 @@ def test_project_list_and_prune_and_peers_all_modes(
         )
 
     # Remove doomed repo from disk; project list without --prune must keep it and mark [missing]
-    shutil.rmtree(doomed)
+    support.rmtree_readonly(doomed)
 
     rc, out, err = _run_cli(["project", "list"], capsys)
     assert rc == 0, err

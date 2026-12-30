@@ -9289,7 +9289,7 @@ def create_setup_artifacts(
                         )
                         backup_path.parent.mkdir(parents=True, exist_ok=True)
                         shutil.copy2(target, backup_path)
-                    target.write_text(content, encoding="utf-8")
+                    target.write_text(content, encoding="utf-8", newline="\n")
                     if use_git and _is_dest_in_repo(target, repo_root):
                         deferred_add.append(rel)
                     if installed is not None:

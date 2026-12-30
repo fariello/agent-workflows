@@ -600,6 +600,11 @@ time.sleep(60)
         except PermissionError:
             alive = False
             break
+        except OSError as exc:
+            if os.name == "nt" and getattr(exc, "winerror", None) == 87:
+                alive = False
+                break
+            raise
         time.sleep(0.02)
     if alive:
         try:
@@ -760,7 +765,7 @@ print(json.dumps({{
         "type": "command_execution",
         "command": "python3 scripts/audit_cobalt_checksum.py --strict # {raw_home_path} {raw_ses}",
         "exit_code": proc.returncode,
-        "aggregated_output": proc.stdout + " token={raw_secret} gh={raw_gh} home={str(home_dir)}",
+        "aggregated_output": proc.stdout + " token={raw_secret} gh={raw_gh} home=" + {str(home_dir)!r},
     }},
 }}))
 print(json.dumps({{

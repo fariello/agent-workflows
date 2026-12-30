@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 
 from agent_workflows import engine, reporting_contract, walktest_baseline as wb
+from tests import support
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BASELINE_CONTROL_PATH = (
@@ -333,13 +334,17 @@ def test_capture_baseline_snapshot_read_only_sanitized_and_isolated(
     (target_repo / "nested" / "AGENTS.md").write_text("# Nested\n", encoding="utf-8")
 
     # Fake codex binary that prints a path containing fake_home to prove sanitization.
-    _make_fake_cli(
-        fake_bin,
-        "codex",
-        f'echo "codex-cli 0.99.0 (loaded from {fake_home}/.codex/bin)"',
+    fake_bin.mkdir(parents=True, exist_ok=True)
+    codex_line = f"codex-cli 0.99.0 (loaded from {fake_home}/.codex/bin)"
+    support.make_fake_executable(
+        fake_bin / "codex",
+        f"print({codex_line!r})\n",
     )
     # Fake opencode binary that exits non-zero to prove graceful error handling.
-    _make_fake_cli(fake_bin, "opencode", 'echo "boom" >&2; exit 1')
+    support.make_fake_executable(
+        fake_bin / "opencode",
+        "import sys\nprint('boom', file=sys.stderr)\nraise SystemExit(1)\n",
+    )
 
     before_state = {
         p.relative_to(target_repo).as_posix(): p.read_bytes()
