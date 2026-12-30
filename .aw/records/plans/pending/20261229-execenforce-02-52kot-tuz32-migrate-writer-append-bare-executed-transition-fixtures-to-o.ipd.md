@@ -17,20 +17,20 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Migrate six writer-append test modules to op: finalize
 
-- [ ] E-01 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_agy_runipd_cli.py` and `tests/test_backlog_already_complete.py` to include a valid `op: finalize` event in the same `append` group (`34yef-mak44 R-01`).
+- [x] E-01 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_agy_runipd_cli.py` and `tests/test_backlog_already_complete.py` to include a valid `op: finalize` event in the same `append` group (`34yef-mak44 R-01`).
   - Depends on: none
   - Expected outcome: `tests/test_agy_runipd_cli.py::AgyFailClosedIntegrationGuardTests.test_deferred_reattempt_backlog_close_reaches_coordinator_worktree_performer` and `tests/test_backlog_already_complete.py::_mark_plan_executed` pair their `transition` to `executed` event with a schema-valid `op: finalize` event (`changed_paths: []`, `scope_result: "within"`, `out_of_scope_paths: []`, `widened_paths: []`, `items: []`, `turns: []`) in the same `append` call, preserving all existing test assertions.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_companion_ipd_lifecycle.py` and `tests/test_companion_runner_integration.py` to include a valid `op: finalize` event in the same `append` group (`34yef-mak44 R-01`).
+- [x] E-02 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_companion_ipd_lifecycle.py` and `tests/test_companion_runner_integration.py` to include a valid `op: finalize` event in the same `append` group (`34yef-mak44 R-01`).
   - Depends on: none
   - Expected outcome: `tests/test_companion_ipd_lifecycle.py::TestUntooledExecutedMoveGate._run_untooled_lane_case` (`mode == "meta-log-executed"` inside `_fake_worker`, keeping `"path"` omitted on the `transition` event so the plan file stays in `plans/pending/` while mutating only the lane metadata log) and `tests/test_companion_runner_integration.py::TestCompanionRunnerBugFixes.test_backlog_close_release_gated_companion_closes_post_integration_via_coordinator` pair their `transition` to `executed` event with a schema-valid `op: finalize` event in the same `append` call (so `_fake_worker` still succeeds at mutating the lane metadata log for `runner_shared` to catch the unauthorized worker-side transition to `executed`, and the companion runner integration fixture cleanly reaches `executed`), preserving all existing test assertions.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_federation_e2e.py` and `tests/test_federation_orchestrator.py` to include a valid `op: finalize` event in the same `append` group (`34yef-mak44 R-01`).
+- [x] E-03 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_federation_e2e.py` and `tests/test_federation_orchestrator.py` to include a valid `op: finalize` event in the same `append` group (`34yef-mak44 R-01`).
   - Depends on: none
   - Expected outcome: `tests/test_federation_e2e.py::_move_plan_to_executed` and `tests/test_federation_orchestrator.py::test_execute_set_peer_gates_d2_collision_and_zero_peer_lanes` pair their `transition` to `executed` event with a schema-valid `op: finalize` event in the same `append` call, preserving all existing federation test assertions.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -78,20 +78,58 @@ No open questions. Specification `34yef-mak44` is `approved` and the 7-child spl
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_agy_runipd_cli.py tests/test_backlog_already_complete.py` output showing 0 failures (`34yef-mak44 AC-01`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_agy_runipd_cli.py tests/test_backlog_already_complete.py
+    Using --randomly-seed=268368196
+    collected 72 items
+    tests/test_backlog_already_complete.py .........                         [ 12%]
+    tests/test_agy_runipd_cli.py ....                                        [ 18%]
+    tests/test_backlog_already_complete.py ....                              [ 23%]
+    tests/test_agy_runipd_cli.py ........................................... [ 83%]
+    ............                                                             [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 72 passed in 34.47s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_companion_ipd_lifecycle.py tests/test_companion_runner_integration.py` output showing 0 failures (`34yef-mak44 AC-01`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_companion_ipd_lifecycle.py tests/test_companion_runner_integration.py
+    Using --randomly-seed=559132643
+    collected 41 items
+    tests/test_companion_runner_integration.py .                             [  2%]
+    tests/test_companion_ipd_lifecycle.py .                                  [  4%]
+    tests/test_companion_runner_integration.py ...................           [ 51%]
+    tests/test_companion_ipd_lifecycle.py ....................               [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 41 passed in 24.56s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_federation_e2e.py tests/test_federation_orchestrator.py` and bare `python3 -m pytest` outputs showing 0 failures (`34yef-mak44 AC-01`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_federation_e2e.py tests/test_federation_orchestrator.py
+    Using --randomly-seed=2119994798
+    collected 33 items
+    tests/test_federation_e2e.py .                                           [  3%]
+    tests/test_federation_orchestrator.py .................                  [ 54%]
+    tests/test_federation_e2e.py ...............                             [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 33 passed in 11.13s ==============================
+
+    $ python3 -m pytest
+    NOTE: 12447 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3988 passed, 1 skipped, 7 warnings in 28.04s
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

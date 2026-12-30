@@ -1156,7 +1156,16 @@ def test_execute_set_peer_gates_d2_collision_and_zero_peer_lanes(
                 "from": "approved",
                 "to": "executed",
                 "path": f"plans/executed/{alpha_plan.name}",
-            }
+            },
+            {
+                "op": "finalize",
+                "changed_paths": [],
+                "scope_result": "within",
+                "out_of_scope_paths": [],
+                "widened_paths": [],
+                "items": [],
+                "turns": [],
+            },
         ],
         project_context=artifact_meta.legacy_context(alpha),
         message="executed in alpha",

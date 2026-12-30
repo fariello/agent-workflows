@@ -2023,6 +2023,15 @@ class TestCompanionRunnerBugFixes(unittest.TestCase):
                             "message": "finalized in lane",
                         },
                         {
+                            "op": "finalize",
+                            "changed_paths": [],
+                            "scope_result": "within",
+                            "out_of_scope_paths": [],
+                            "widened_paths": [],
+                            "items": [],
+                            "turns": [],
+                        },
+                        {
                             "op": "unset",
                             "fields": ["approval"],
                         },
