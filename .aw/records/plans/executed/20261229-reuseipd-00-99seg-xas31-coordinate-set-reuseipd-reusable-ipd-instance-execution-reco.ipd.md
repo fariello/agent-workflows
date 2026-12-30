@@ -1,6 +1,6 @@
 ---
 id: 99seg-xas31
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/99seg-xas31.jsonl; use `aw show 99seg-xas31`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set reuseipd: reusable IPD instance execution record and source-stability verification
@@ -16,6 +16,9 @@ Coordinate three child Implementation Plan Documents (IPDs) in plan Set `reuseip
 - Child `92pig-ser24` (Order 03) runs after both `62yub-xeq40` and `43kim-mis86` reach `executed`. It promotes all three rows of `agent_workflows/run_evidence.py::IPD_REUSE_FINDING_CODES` from `UNBOUND_BY_DEPENDENCY` to `BOUND` with verified resolving, reachable predicates, and amends specification `76hik-sih74`'s document preamble and Section 4.7. It updates `.aw/system/workflows/templates/plans-reusable-README.md`, mirrors it to `.aw/records/plans/reusable/README.md`, retires the prior template hash in `agent_workflows/engine.py`, updates `docs/artifact-lifecycles.md` and `tests/test_all_finding_codes_registry.py`, and runs whole-Set verification on combined `HEAD`.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
