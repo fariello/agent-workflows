@@ -1,6 +1,6 @@
 ---
 id: 34yef-mak44
-status: approved
+status: implemented
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/34yef-mak44.jsonl; use `aw show 34yef-mak44`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Execution record: tracked finalize events, changed paths, and verification integrity
