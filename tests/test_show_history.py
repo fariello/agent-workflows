@@ -400,7 +400,16 @@ def test_record_still_shown_after_git_mv_between_dispositions(tmp_path: Path) ->
                 "from": "approved",
                 "to": "executed",
                 "path": f"plans/executed/{PLAN_NAME}",
-            }
+            },
+            {
+                "op": "finalize",
+                "changed_paths": [],
+                "scope_result": "within",
+                "out_of_scope_paths": [],
+                "widened_paths": [],
+                "items": [],
+                "turns": [],
+            },
         ],
         dry_run=False,
         project_context=ctx,

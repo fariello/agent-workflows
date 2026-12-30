@@ -703,6 +703,7 @@ def test_rollup_retirement_strips_approval_records_finalize_actor_and_replays_lo
                     "op": "transition",
                     "from": "approved",
                     "to": "executed",
+                    "path": "plans/executed/20261109-retset-00-orc011-orch.ipd.md",
                     "message": expected_msg,
                 },
                 {"op": "unset", "fields": ["approval"]},

@@ -483,6 +483,15 @@ def _mark_plan_executed(repo: Path, plan_path: Path, id6: str) -> Path:
                 "message": "executed in test",
             },
             {
+                "op": "finalize",
+                "changed_paths": [],
+                "scope_result": "within",
+                "out_of_scope_paths": [],
+                "widened_paths": [],
+                "items": [],
+                "turns": [],
+            },
+            {
                 "op": "set",
                 "fields": {"path": dest.relative_to(repo).as_posix()},
             },

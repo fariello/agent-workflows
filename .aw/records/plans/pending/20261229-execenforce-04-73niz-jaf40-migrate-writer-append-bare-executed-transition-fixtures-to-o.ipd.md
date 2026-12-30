@@ -17,20 +17,20 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Migrate six writer-append test modules to op: finalize or orchestrator rollup path
 
-- [ ] E-01 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_post_split_orchestrator_readiness.py` and `tests/test_runfresh_end_to_end.py` to valid `op: finalize` appends (`34yef-mak44 R-01`).
+- [x] E-01 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_post_split_orchestrator_readiness.py` and `tests/test_runfresh_end_to_end.py` to valid `op: finalize` appends (`34yef-mak44 R-01`).
   - Depends on: none
   - Expected outcome: `tests/test_post_split_orchestrator_readiness.py::_mark_plan_executed` and both sites in `tests/test_runfresh_end_to_end.py` (`tests/test_runfresh_end_to_end.py::_FAKE_HOST_SCRIPT` and `tests/test_runfresh_end_to_end.py::RunfreshEndToEndTests.test_e01_pre_run_linter_drift`, keeping `"path"` omitted on `orc002`'s `transition` so `scratch_orch` stays in `pending/` for the subsequent edit) pair their `transition` to `executed` event with a schema-valid `op: finalize` event (`changed_paths: []`, `scope_result: "within"`, `out_of_scope_paths: []`, `widened_paths: []`, `items: []`, `turns: []`) in the same `append` call, preserving all existing test assertions.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_runner_runnable_frontier.py` and `tests/test_runner_verified_split.py` to include a valid `op: finalize` event in the same `append` group (`34yef-mak44 R-01`).
+- [x] E-02 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_runner_runnable_frontier.py` and `tests/test_runner_verified_split.py` to include a valid `op: finalize` event in the same `append` group (`34yef-mak44 R-01`).
   - Depends on: none
   - Expected outcome: `tests/test_runner_runnable_frontier.py::_transition_plan_to_executed` and `tests/test_runner_verified_split.py::test_artifact_audit_verified_split_pending_resolved_and_retired` pair their `transition` to `executed` event with a schema-valid `op: finalize` event in the same `append` call, preserving all existing runnable-frontier and verified-split assertions.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_show_history.py` and `tests/test_writers_obligations.py` per `34yef-mak44 R-01` and `34yef-mak44 OQ-29`.
+- [x] E-03 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_show_history.py` and `tests/test_writers_obligations.py` per `34yef-mak44 R-01` and `34yef-mak44 OQ-29`.
   - Depends on: none
   - Expected outcome: `tests/test_show_history.py::test_record_still_shown_after_git_mv_between_dispositions` pairs its `transition` to `executed` event with a schema-valid `op: finalize` event in the same `append` call. `tests/test_writers_obligations.py::test_rollup_retirement_strips_approval_records_finalize_actor_and_replays_log` (which tests orchestrator `orc011` rollup retirement with `plan_role: "orchestrator"`, `order: "0"`) includes `"path": "plans/executed/20261109-retset-00-orc011-orch.ipd.md"` on its `transition` to `executed` event (matching `ipd_lifecycle.retire_orchestrator` rollup retirement per `34yef-mak44 R-01` and `34yef-mak44 OQ-29`), preserving all existing assertions on `replayed_state.status`, `approval`, and `events[-2:]`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -90,20 +90,52 @@ No open questions. Specification `34yef-mak44` is `approved` and the 7-child spl
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_post_split_orchestrator_readiness.py tests/test_runfresh_end_to_end.py` output showing 0 failures (`34yef-mak44 AC-01`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_post_split_orchestrator_readiness.py tests/test_runfresh_end_to_end.py
+    Using --randomly-seed=2990253988
+    collected 15 items
+    tests/test_runfresh_end_to_end.py ......                                 [ 40%]
+    tests/test_post_split_orchestrator_readiness.py .........                [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 15 passed in 19.99s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_runner_runnable_frontier.py tests/test_runner_verified_split.py` output showing 0 failures (`34yef-mak44 AC-01`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_runner_runnable_frontier.py tests/test_runner_verified_split.py
+    Using --randomly-seed=1140074752
+    collected 52 items
+    tests/test_runner_runnable_frontier.py ...........................       [ 51%]
+    tests/test_runner_verified_split.py .........................            [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 52 passed in 24.03s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_show_history.py tests/test_writers_obligations.py` and bare `python3 -m pytest` outputs showing 0 failures (`34yef-mak44 AC-01`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_show_history.py tests/test_writers_obligations.py
+    Using --randomly-seed=4032721105
+    collected 34 items
+    tests/test_show_history.py .................                             [ 50%]
+    tests/test_writers_obligations.py .................                      [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 34 passed in 3.69s ==============================
+
+    $ python3 -m pytest
+    NOTE: 12447 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3988 passed, 1 skipped, 7 warnings in 27.85s
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
