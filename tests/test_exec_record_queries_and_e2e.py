@@ -524,7 +524,6 @@ def test_shallow_clone_find_queries_and_show_with_runs(tmp_path: Path) -> None:
     )
 
 
-@pytest.mark.core
 def test_invalid_changed_path_refused_exit_2_across_all_modes(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path, "invalid_cp_repo")
     _commit_all(repo, "initial")
