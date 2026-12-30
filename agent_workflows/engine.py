@@ -2165,6 +2165,42 @@ def git_is_tracked(repo_root: Path, relative_posix: str) -> bool:
 
 
 _DEFERRED_GIT_ADDS: dict[str, list[str]] | None = None
+_DEFERRED_OPTIONAL_GIT_ADDS: dict[str, list[str]] | None = None
+
+
+def _flush_deferred_optional_git_adds(repo_root: Path | None = None) -> None:
+    """Flush queued optional `git add --` paths for `repo_root` (or all repos if None)."""
+    if not _DEFERRED_OPTIONAL_GIT_ADDS:
+        return
+    if repo_root is None:
+        keys = list(_DEFERRED_OPTIONAL_GIT_ADDS.keys())
+    else:
+        key = str(repo_root.resolve())
+        keys = [key] if key in _DEFERRED_OPTIONAL_GIT_ADDS else []
+    for key in keys:
+        paths = _DEFERRED_OPTIONAL_GIT_ADDS.pop(key, None)
+        if not paths:
+            continue
+        deduped = list(dict.fromkeys(paths))
+        _git_add_optional_batch(Path(key), deduped)
+
+
+def _queue_optional_git_adds(repo_root: Path, paths: Sequence[str]) -> None:
+    """Queue return-value-discarding optional `git add` paths inside `_batch_git_adds`.
+
+    Falls back immediately to `_git_add_optional_batch` when outside `_batch_git_adds`
+    or when `git_add_optional` has been monkeypatched.
+    """
+    if not paths:
+        return
+    if (
+        _DEFERRED_OPTIONAL_GIT_ADDS is not None
+        and git_add_optional is _DEFAULT_GIT_ADD_OPTIONAL
+    ):
+        key = str(repo_root.resolve())
+        _DEFERRED_OPTIONAL_GIT_ADDS.setdefault(key, []).extend(paths)
+        return
+    _git_add_optional_batch(repo_root, list(dict.fromkeys(paths)))
 
 
 def _flush_deferred_git_adds(repo_root: Path | None = None) -> None:
@@ -2197,17 +2233,20 @@ def _flush_deferred_git_adds(repo_root: Path | None = None) -> None:
 
 @contextlib.contextmanager
 def _batch_git_adds(repo_root: Path):
-    """Coalesce consecutive required `git_run(..., ['add', '--', ...])` calls into batched runs."""
-    global _DEFERRED_GIT_ADDS
+    """Coalesce consecutive required `git_run(..., ['add', '--', ...])` and optional git add calls into batched runs."""
+    global _DEFERRED_GIT_ADDS, _DEFERRED_OPTIONAL_GIT_ADDS
     if _DEFERRED_GIT_ADDS is not None:
         yield
         return
     _DEFERRED_GIT_ADDS = {}
+    _DEFERRED_OPTIONAL_GIT_ADDS = {}
     try:
         yield
+        _flush_deferred_optional_git_adds(repo_root)
         _flush_deferred_git_adds(repo_root)
     finally:
         _DEFERRED_GIT_ADDS = None
+        _DEFERRED_OPTIONAL_GIT_ADDS = None
 
 
 def git_run(repo_root: Path, args: list[str]) -> None:
@@ -2220,6 +2259,8 @@ def git_run(repo_root: Path, args: list[str]) -> None:
         key = str(repo_root.resolve())
         _DEFERRED_GIT_ADDS.setdefault(key, []).extend(args[2:])
         return
+    if _DEFERRED_OPTIONAL_GIT_ADDS:
+        _flush_deferred_optional_git_adds(repo_root)
     if _DEFERRED_GIT_ADDS:
         _flush_deferred_git_adds(repo_root)
     result = subprocess.run(
@@ -3115,12 +3156,25 @@ def _is_framework_owned_skill_path(
     return pkg_name in generated_skill_packages or pkg_name in RETIRED_SKILL_PACKAGES
 
 
+def _is_ignored_walk_filename(fname: str) -> bool:
+    """Return True if a leaf filename matches `is_ignored_source_path` exclusion rules."""
+    if fname in SOURCE_EXCLUDED_NAMES or fname.endswith(":Zone.Identifier"):
+        return True
+    if fname.endswith((".pyc", ".pyo")) and os.path.splitext(fname)[1] in (
+        ".pyc",
+        ".pyo",
+    ):
+        return True
+    return False
+
+
 def collect_target_framework_files(
     repo_root: Path,
     target_layout: str = "aw",
     *,
     manifest: Optional[manifest_mod.Manifest] = None,
     generated_skill_packages: frozenset[str] = frozenset(),
+    sys_dir_override: Optional[Path] = None,
 ) -> set[str]:
     """Framework-namespace files currently present in the target (prune candidates).
 
@@ -3134,31 +3188,66 @@ def collect_target_framework_files(
     present: set[str] = set()
 
     if target_layout == "aw":
-        from agent_workflows.project_context import project_system_dir
+        if sys_dir_override is not None:
+            sys_dir = sys_dir_override
+        else:
+            from agent_workflows.project_context import project_system_dir
 
-        sys_dir = project_system_dir(repo_root)
+            sys_dir = project_system_dir(repo_root)
         workflows_dir = sys_dir / "workflows"
         if workflows_dir.is_dir():
-            for path in workflows_dir.rglob("*"):
-                if not path.is_file():
-                    continue
-                if is_ignored_source_path(path):
-                    continue
-                rel_posix = path.relative_to(workflows_dir).as_posix()
-                present.add(f"{AW_SYSTEM_DIR}/workflows/{rel_posix}")
+            workflows_root_str = str(workflows_dir)
+            workflows_prefix = f"{AW_SYSTEM_DIR}/workflows/"
+            for dirpath, dirnames, filenames in os.walk(
+                workflows_root_str, followlinks=False
+            ):
+                dirnames[:] = [
+                    d
+                    for d in dirnames
+                    if d != "__pycache__"
+                    and d not in SOURCE_EXCLUDED_NAMES
+                    and not d.endswith(":Zone.Identifier")
+                ]
+                rel_dir = os.path.relpath(dirpath, workflows_root_str)
+                rel_dir_posix = (
+                    "" if rel_dir == "." else rel_dir.replace(os.sep, "/") + "/"
+                )
+                for fname in filenames:
+                    if _is_ignored_walk_filename(fname):
+                        continue
+                    if not os.path.isfile(os.path.join(dirpath, fname)):
+                        continue
+                    present.add(f"{workflows_prefix}{rel_dir_posix}{fname}")
 
         version_path = sys_dir / VERSION_FILE
         if version_path.is_file():
             present.add(f"{AW_SYSTEM_DIR}/{VERSION_FILE}")
     else:
-        workflows_dir = repo_root / resolve_workflows_dir(target_layout)
+        workflows_rel = resolve_workflows_dir(target_layout)
+        workflows_dir = repo_root / workflows_rel
         if workflows_dir.is_dir():
-            for path in workflows_dir.rglob("*"):
-                if not path.is_file():
-                    continue
-                if is_ignored_source_path(path):
-                    continue
-                present.add(path.relative_to(repo_root).as_posix())
+            workflows_root_str = str(workflows_dir)
+            workflows_prefix = workflows_rel.rstrip("/") + "/"
+            for dirpath, dirnames, filenames in os.walk(
+                workflows_root_str, followlinks=False
+            ):
+                dirnames[:] = [
+                    d
+                    for d in dirnames
+                    if d != "__pycache__"
+                    and d not in SOURCE_EXCLUDED_NAMES
+                    and not d.endswith(":Zone.Identifier")
+                ]
+                rel_dir = os.path.relpath(dirpath, workflows_root_str)
+                rel_dir_posix = (
+                    "" if rel_dir == "." else rel_dir.replace(os.sep, "/") + "/"
+                )
+                for fname in filenames:
+                    if _is_ignored_walk_filename(fname):
+                        continue
+                    if not os.path.isfile(os.path.join(dirpath, fname)):
+                        continue
+                    present.add(f"{workflows_prefix}{rel_dir_posix}{fname}")
 
         version_path = repo_root / WORKFLOWS_DIR / VERSION_FILE
         if version_path.is_file():
@@ -3177,16 +3266,45 @@ def collect_target_framework_files(
     # carries no-longer-generated members (e.g. a legacy `<name>/scripts/verify_digest.py`,
     # dropped by IPD 64pew-gep81) and prune is what removes them. User-authored files outside
     # framework ownership are excluded so prune never deletes them.
-    skills_dir = repo_root / resolve_skills_dir(target_layout)
+    skills_rel = resolve_skills_dir(target_layout)
+    skills_dir = repo_root / skills_rel
     if skills_dir.is_dir():
-        for path in skills_dir.rglob("*"):
-            if not path.is_file():
-                continue
-            if is_ignored_source_path(path):
-                continue
-            rel = path.relative_to(repo_root).as_posix()
-            if _is_framework_owned_skill_path(rel, manifest, generated_skill_packages):
-                present.add(rel)
+        skills_root_str = str(skills_dir)
+        skills_prefix = skills_rel.rstrip("/") + "/"
+        manifest_skill_dirs: set[str] = set()
+        if manifest is not None:
+            for m_path in manifest.files:
+                if m_path.startswith(skills_prefix):
+                    sub = m_path[len(skills_prefix) :]
+                    if "/" in sub:
+                        pkg = sub.split("/", 1)[0]
+                        if pkg:
+                            manifest_skill_dirs.add(pkg)
+        owned_skill_dirs = (
+            generated_skill_packages | RETIRED_SKILL_PACKAGES | manifest_skill_dirs
+        )
+        for dirpath, dirnames, filenames in os.walk(skills_root_str, followlinks=False):
+            is_top = dirpath == skills_root_str
+            dirnames[:] = [
+                d
+                for d in dirnames
+                if d != "__pycache__"
+                and d not in SOURCE_EXCLUDED_NAMES
+                and not d.endswith(":Zone.Identifier")
+                and (not is_top or d in owned_skill_dirs)
+            ]
+            rel_dir = os.path.relpath(dirpath, skills_root_str)
+            rel_dir_posix = "" if rel_dir == "." else rel_dir.replace(os.sep, "/") + "/"
+            for fname in filenames:
+                if _is_ignored_walk_filename(fname):
+                    continue
+                if not os.path.isfile(os.path.join(dirpath, fname)):
+                    continue
+                rel = f"{skills_prefix}{rel_dir_posix}{fname}"
+                if _is_framework_owned_skill_path(
+                    rel, manifest, generated_skill_packages
+                ):
+                    present.add(rel)
 
     return present
 
@@ -3197,6 +3315,8 @@ def prune_stale(
     shim_members: dict[str, str],
     use_git: bool,
     target_layout: str = "aw",
+    *,
+    sys_dir_override: Optional[Path] = None,
 ) -> list[str]:
     """Remove framework files in the target that are no longer in the source."""
 
@@ -3218,6 +3338,7 @@ def prune_stale(
         target_layout=target_layout,
         manifest=plan.manifest,
         generated_skill_packages=generated_skill_packages,
+        sys_dir_override=sys_dir_override,
     )
     orphans = sorted(present - desired)
 
@@ -8864,7 +8985,7 @@ def ensure_plans_readmes(
             deferred_add.append(rel_path)
         installed.append(f"{rel_path} [install]")
     if deferred_add:
-        _git_add_optional_batch(plan.repo_root, deferred_add)
+        _queue_optional_git_adds(plan.repo_root, deferred_add)
 
 
 def ensure_docs_readmes(
@@ -8915,7 +9036,7 @@ def ensure_docs_readmes(
             deferred_add.append(rel_path)
         installed.append(f"{rel_path} [install]")
     if deferred_add:
-        _git_add_optional_batch(plan.repo_root, deferred_add)
+        _queue_optional_git_adds(plan.repo_root, deferred_add)
 
 
 def ensure_prompts_readmes(
@@ -8968,7 +9089,7 @@ def ensure_prompts_readmes(
             deferred_add.append(rel_path)
         installed.append(f"{rel_path} [install]")
     if deferred_add:
-        _git_add_optional_batch(plan.repo_root, deferred_add)
+        _queue_optional_git_adds(plan.repo_root, deferred_add)
 
 
 def ensure_inbox_readme(
@@ -9034,7 +9155,7 @@ def ensure_quickstarts(
             deferred_add.append(rel_path)
         installed.append(f"{rel_path} [install]")
     if deferred_add:
-        _git_add_optional_batch(plan.repo_root, deferred_add)
+        _queue_optional_git_adds(plan.repo_root, deferred_add)
 
 
 def create_setup_artifacts(
@@ -9170,7 +9291,7 @@ def create_setup_artifacts(
                         shutil.copy2(target, backup_path)
                     target.write_text(content, encoding="utf-8")
                     if use_git and _is_dest_in_repo(target, repo_root):
-                        git_add_optional(repo_root, rel)
+                        deferred_add.append(rel)
                     if installed is not None:
                         installed.append(f"{rel} [overwrite]")
                     continue
@@ -9185,7 +9306,7 @@ def create_setup_artifacts(
         )
 
     if use_git and deferred_add:
-        _git_add_optional_batch(repo_root, deferred_add)
+        _queue_optional_git_adds(repo_root, deferred_add)
 
     # awuntrackedfix Order 01 (PR-002): rename any existing `local/` lane to `untracked/` FIRST, so a
     # populated lane is cleanly renamed/merged BEFORE we mkdir the empty `untracked/<sub>` dirs (which
@@ -9986,6 +10107,11 @@ def _install_into_repo_impl(
             migrate_root_workflow_artifacts(repo_root, use_git=use_git, dry_run=dry_run)
         )
     migrated.extend(migrate_root_state_records(repo_root, dry_run=dry_run))
+    sys_dir: Optional[Path] = None
+    if target_layout == "aw":
+        from agent_workflows.project_context import project_system_dir
+
+        sys_dir = project_system_dir(plan.repo_root)
     with _batch_git_adds(plan.repo_root):
         installed, skipped, _ = install_all(
             plan,
@@ -9995,7 +10121,12 @@ def _install_into_repo_impl(
             target_layout=target_layout,
         )
         pruned = prune_stale(
-            plan, body_members, generated_members, use_git, target_layout=target_layout
+            plan,
+            body_members,
+            generated_members,
+            use_git,
+            target_layout=target_layout,
+            sys_dir_override=sys_dir,
         )
         timestamp = plan.backup_timestamp or allocate_backup_timestamp(plan.repo_root)
         if clean:
@@ -10029,9 +10160,9 @@ def _install_into_repo_impl(
         )
         if not clean and not dry_run and (repo_root / AW_GITIGNORE_PATH).is_file():
             if _ensure_aw_gitignore(repo_root) and use_git:
-                git_add_optional(repo_root, AW_GITIGNORE_PATH)
+                _queue_optional_git_adds(repo_root, [AW_GITIGNORE_PATH])
             elif use_git and not git_is_tracked(repo_root, AW_GITIGNORE_PATH):
-                git_add_optional(repo_root, AW_GITIGNORE_PATH)
+                _queue_optional_git_adds(repo_root, [AW_GITIGNORE_PATH])
         if not clean:
             ensure_inbox_readme(plan, use_git, installed, skipped)
             ensure_quickstarts(plan, use_git, installed, skipped)
@@ -10052,7 +10183,8 @@ def _install_into_repo_impl(
             and _resolve_records_backend(repo_root) == "companion"
         ):
             if ensure_companion_records_ignore(repo_root) and use_git:
-                git_add_optional(repo_root, AW_GITIGNORE_PATH)
+                _queue_optional_git_adds(repo_root, [AW_GITIGNORE_PATH])
+        _flush_deferred_optional_git_adds(plan.repo_root)
         _flush_deferred_git_adds(plan.repo_root)
     # wslayout Order 04 (40dub-tam60), spec 69pev-qin86 Section 6.1: emit the machine-readable layout document
     # + its schema for non-Python consumers. Deliberately INSIDE this shared core rather than in a

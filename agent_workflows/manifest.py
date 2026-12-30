@@ -24,6 +24,7 @@ Stdlib only.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import os
@@ -98,6 +99,7 @@ def normalize_for_hash(text: str) -> str:
     return "\n".join(lines)
 
 
+@functools.lru_cache(maxsize=2048)
 def hash_content(text: str) -> str:
     """sha256 (hex) of the normalized content. Deterministic across line endings /
     trailing whitespace / description wording."""

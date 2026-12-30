@@ -1221,7 +1221,17 @@ class InstallerEndToEndTests(unittest.TestCase):
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
-        self.repo = init_repo(Path(self._tmp.name) / "repo")
+        self._repo: Path | None = None
+
+    @property
+    def repo(self) -> Path:
+        if self._repo is None:
+            self._repo = init_repo(Path(self._tmp.name) / "repo")
+        return self._repo
+
+    @repo.setter
+    def repo(self, value: Path) -> None:
+        self._repo = value
 
     def tearDown(self):
         self._tmp.cleanup()
@@ -1430,7 +1440,7 @@ class InstallerEndToEndTests(unittest.TestCase):
         )
         for label, payload, expect_staged in cases:
             sub_repo = clone_template_git_repo(
-                self.repo.parent / f"policy_staging_{label}", with_commit=False
+                Path(self._tmp.name) / f"policy_staging_{label}", with_commit=False
             )
             proj_file = sub_repo / ".aw" / "config" / "project.json"
             proj_file.parent.mkdir(parents=True)
@@ -8557,6 +8567,272 @@ class RecordsDirOverrideAndAwGitignoreBatchCommitTests(unittest.TestCase):
                     INS._records_member_destination(repo, non_records_rel),
                     repo / non_records_rel,
                 )
+
+
+class InstallerHotPathRegressionTests(unittest.TestCase):
+    """Behavioral regression tests for hash_content memoization, os.walk target collection,
+    and coalesced optional git staging (IPD 16noj-qer52)."""
+
+    def test_hash_content_memoized_determinism_and_normalization_equivalence(self):
+        """hash_content returns identical SHA-256 digests across repeated calls, line-ending
+        variants, whitespace differences, and description: wording changes, while changing on
+        substantive edits."""
+        import hashlib
+        from agent_workflows import manifest as M
+
+        base_lf = "---\ndescription: First wording\n---\n\n# Heading\n  line one  \n\nline two\n"
+        same_crlf = (
+            "---\r\ndescription: Different wording entirely\r\n---\r\n\r\n"
+            "  # Heading\r\nline one\r\n\r\n  line two  \r\n"
+        )
+        edited = (
+            "---\ndescription: First wording\n---\n\n# Heading\nline one\nline THREE\n"
+        )
+
+        expected = hashlib.sha256(
+            M.normalize_for_hash(base_lf).encode("utf-8")
+        ).hexdigest()
+
+        first = M.hash_content(base_lf)
+        second = M.hash_content(base_lf)
+        crlf_digest = M.hash_content(same_crlf)
+        edited_digest = M.hash_content(edited)
+
+        self.assertEqual(first, expected)
+        self.assertEqual(second, first)
+        self.assertEqual(crlf_digest, first)
+        self.assertNotEqual(edited_digest, first)
+        # Re-querying earlier inputs after other distinct keys remains deterministic.
+        self.assertEqual(M.hash_content(base_lf), first)
+        self.assertEqual(M.hash_content(edited), edited_digest)
+
+    def test_collect_target_framework_files_os_walk_parity_and_sys_dir_override(self):
+        """collect_target_framework_files collects nested workflow files, respects
+        sys_dir_override, skips ignored directories/files and broken symlinks, includes
+        generated/retired/manifest-tracked skills (including top-level manifest files),
+        and excludes unrelated user skill directories."""
+        from agent_workflows import manifest as M
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            sys_dir = repo / ".aw" / "system"
+            wf_dir = sys_dir / "workflows"
+            (wf_dir / "nested" / "deep").mkdir(parents=True)
+            (wf_dir / "index.md").write_text("index\n", encoding="utf-8")
+            (wf_dir / "nested" / "deep" / "rule.md").write_text(
+                "rule\n", encoding="utf-8"
+            )
+            (sys_dir / "VERSION").write_text("1.2.3\n", encoding="utf-8")
+
+            # Ignored entries inside workflows tree must be skipped.
+            (wf_dir / "__pycache__").mkdir(parents=True)
+            (wf_dir / "__pycache__" / "mod.pyc").write_bytes(b"pyc")
+            (wf_dir / "__pycache__" / "stray.md").write_text(
+                "ignore\n", encoding="utf-8"
+            )
+            (wf_dir / "install-workflows.py").write_text(
+                "#!/usr/bin/env python3\n", encoding="utf-8"
+            )
+            (wf_dir / "note.md:Zone.Identifier").write_text(
+                "[ZoneTransfer]\n", encoding="utf-8"
+            )
+            (wf_dir / "compiled.pyc").write_bytes(b"pyc")
+            (wf_dir / "compiled.pyo").write_bytes(b"pyo")
+
+            # Valid file symlink included; broken symlink excluded.
+            valid_symlink_rel = ".aw/system/workflows/linked.md"
+            symlink_created = False
+            try:
+                os.symlink(wf_dir / "index.md", wf_dir / "linked.md")
+                os.symlink(wf_dir / "does-not-exist.md", wf_dir / "broken.md")
+                symlink_created = True
+            except OSError:
+                pass
+
+            # Command shim.
+            (repo / ".opencode" / "commands").mkdir(parents=True)
+            (repo / ".opencode" / "commands" / "aw-assess.md").write_text(
+                "shim\n", encoding="utf-8"
+            )
+
+            # Skills tree: generated, retired, manifest-tracked package, manifest top-level,
+            # and unrelated user skill directory.
+            skills_dir = repo / ".agents" / "skills"
+            (skills_dir / "gen-skill" / "reference").mkdir(parents=True)
+            (skills_dir / "gen-skill" / "SKILL.md").write_text(
+                "gen\n", encoding="utf-8"
+            )
+            (skills_dir / "gen-skill" / "reference" / "guide.md").write_text(
+                "guide\n", encoding="utf-8"
+            )
+            (skills_dir / "gen-skill" / "__pycache__").mkdir(parents=True)
+            (skills_dir / "gen-skill" / "__pycache__" / "x.pyc").write_bytes(b"pyc")
+
+            (skills_dir / "aw").mkdir(parents=True)
+            (skills_dir / "aw" / "SKILL.md").write_text("retired\n", encoding="utf-8")
+
+            (skills_dir / "manifest-pkg").mkdir(parents=True)
+            (skills_dir / "manifest-pkg" / "tracked.md").write_text(
+                "tracked\n", encoding="utf-8"
+            )
+            (skills_dir / "manifest-pkg" / "untracked.md").write_text(
+                "untracked\n", encoding="utf-8"
+            )
+
+            (skills_dir / "top-tracked.md").write_text(
+                "top-tracked\n", encoding="utf-8"
+            )
+            (skills_dir / "top-untracked.md").write_text(
+                "top-untracked\n", encoding="utf-8"
+            )
+
+            (skills_dir / "user-custom-skill" / "sub").mkdir(parents=True)
+            (skills_dir / "user-custom-skill" / "SKILL.md").write_text(
+                "user\n", encoding="utf-8"
+            )
+            (skills_dir / "user-custom-skill" / "sub" / "notes.md").write_text(
+                "notes\n", encoding="utf-8"
+            )
+
+            man = M.Manifest()
+            man.record(".agents/skills/manifest-pkg/tracked.md", "tracked\n")
+            man.record(".agents/skills/top-tracked.md", "top-tracked\n")
+
+            expected = {
+                ".aw/system/workflows/index.md",
+                ".aw/system/workflows/nested/deep/rule.md",
+                ".aw/system/VERSION",
+                ".opencode/commands/aw-assess.md",
+                ".agents/skills/gen-skill/SKILL.md",
+                ".agents/skills/gen-skill/reference/guide.md",
+                ".agents/skills/aw/SKILL.md",
+                ".agents/skills/manifest-pkg/tracked.md",
+                ".agents/skills/top-tracked.md",
+            }
+            if symlink_created:
+                expected.add(valid_symlink_rel)
+
+            without_override = INS.collect_target_framework_files(
+                repo,
+                target_layout="aw",
+                manifest=man,
+                generated_skill_packages=frozenset({"gen-skill"}),
+            )
+            with_override = INS.collect_target_framework_files(
+                repo,
+                target_layout="aw",
+                manifest=man,
+                generated_skill_packages=frozenset({"gen-skill"}),
+                sys_dir_override=sys_dir,
+            )
+            self.assertEqual(without_override, expected)
+            self.assertEqual(with_override, expected)
+
+            # An explicit external sys_dir_override is honored without touching repo/.aw/system.
+            alt_sys = root / "external-system"
+            (alt_sys / "workflows" / "ext").mkdir(parents=True)
+            (alt_sys / "workflows" / "ext" / "only-ext.md").write_text(
+                "ext\n", encoding="utf-8"
+            )
+            (alt_sys / "VERSION").write_text("9.9.9\n", encoding="utf-8")
+            with_ext = INS.collect_target_framework_files(
+                repo,
+                target_layout="aw",
+                manifest=man,
+                generated_skill_packages=frozenset({"gen-skill"}),
+                sys_dir_override=alt_sys,
+            )
+            self.assertIn(".aw/system/workflows/ext/only-ext.md", with_ext)
+            self.assertIn(".aw/system/VERSION", with_ext)
+            self.assertNotIn(".aw/system/workflows/index.md", with_ext)
+
+            # Legacy layout walk parity.
+            legacy_repo = root / "legacy-repo"
+            (legacy_repo / ".agents" / "workflows" / "sub").mkdir(parents=True)
+            (legacy_repo / ".agents" / "workflows" / "sub" / "doc.md").write_text(
+                "doc\n", encoding="utf-8"
+            )
+            (legacy_repo / ".agents" / "workflows" / "VERSION").write_text(
+                "1.0.0\n", encoding="utf-8"
+            )
+            (legacy_repo / ".agents" / "workflows" / "__pycache__").mkdir(parents=True)
+            (
+                legacy_repo / ".agents" / "workflows" / "__pycache__" / "junk.pyc"
+            ).write_bytes(b"pyc")
+            legacy_files = INS.collect_target_framework_files(
+                legacy_repo, target_layout="legacy"
+            )
+            self.assertEqual(
+                legacy_files,
+                {
+                    ".agents/workflows/sub/doc.md",
+                    ".agents/workflows/VERSION",
+                },
+            )
+
+    def test_coalesced_optional_git_adds_stages_non_ignored_tolerates_ignored_and_honors_monkeypatch(
+        self,
+    ):
+        """Coalesced optional git adds inside _install_into_repo_impl stage non-ignored
+        paths, tolerate .gitignore-ignored paths without aborting, and honor monkeypatched
+        engine.git_add_optional."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            # 1. Non-ignored optional paths stage cleanly while a .gitignore-ignored optional
+            #    path is written to disk and skipped without aborting the install.
+            repo_ig = clone_template_git_repo(root / "ignored_case", with_commit=True)
+            (repo_ig / ".gitignore").write_text(".aw/QUICKSTART.md\n", encoding="utf-8")
+            git(repo_ig, "add", ".gitignore")
+            git(repo_ig, "commit", "-q", "-m", "ignore quickstart")
+
+            INS.install_into_repo(repo_ig, SOURCE_WORKFLOWS, yes=True, no_color=True)
+
+            self.assertTrue((repo_ig / ".aw" / "QUICKSTART.md").is_file())
+            staged = set(
+                git(repo_ig, "diff", "--cached", "--name-only").stdout.splitlines()
+            )
+            self.assertNotIn(".aw/QUICKSTART.md", staged)
+            for expected_path in (
+                ".aw/AGENT_QUICKSTART.md",
+                ".aw/records/README.md",
+                ".aw/records/plans/README.md",
+                ".aw/records/research/README.md",
+                ".aw/records/prompts/README.md",
+                ".aw/.gitignore",
+                ".gitleaksignore",
+            ):
+                self.assertIn(expected_path, staged)
+
+            # 2. Monkeypatching engine.git_add_optional bypasses deferred batching and invokes
+            #    the patched function for optional staging paths across ensurers and setup.
+            repo_mp = clone_template_git_repo(
+                root / "monkeypatch_case", with_commit=True
+            )
+            called: list[str] = []
+            real_git_add_optional = INS.git_add_optional
+
+            def _spy_git_add_optional(repo_root: Path, rel: str) -> bool:
+                called.append(rel)
+                return real_git_add_optional(repo_root, rel)
+
+            with mock.patch.object(
+                INS, "git_add_optional", side_effect=_spy_git_add_optional
+            ):
+                INS.install_into_repo(
+                    repo_mp, SOURCE_WORKFLOWS, yes=True, no_color=True
+                )
+
+            for expected_path in (
+                ".aw/records/plans/README.md",
+                ".aw/records/research/README.md",
+                ".aw/records/prompts/README.md",
+                ".aw/AGENT_QUICKSTART.md",
+                ".aw/.gitignore",
+                ".gitleaksignore",
+            ):
+                self.assertIn(expected_path, called)
 
 
 if __name__ == "__main__":
