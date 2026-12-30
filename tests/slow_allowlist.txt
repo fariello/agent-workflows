@@ -50,6 +50,7 @@ tests/test_carrier_finished_verification.py::CarrierFinishedVerificationTests::t
 tests/test_carrier_finished_verification.py::CarrierFinishedVerificationTests::test_no_verification_turn_when_no_carrier_obligation	Subprocess CLI execution and isolated worktree integration boundary
 tests/test_check_engine.py::CollisionTests::test_one_pass_reports_exactly_the_collisions_present	Repository diagnostics and check engine evaluation across fixture
 tests/test_check_next_actions_order.py::TestCheckNextActionsOrder::test_a_subprocess_pythonhashseed_determinism_all_modes	Subprocess PYTHONHASHSEED determinism check across --agent, --json, and human output
+tests/test_clean_target_control_state.py::TestCleanTargetControlState::test_c_e04_allocate_worktree_and_lanes_cli	Subprocess CLI execution allocating isolated worktrees and lanes for clean target control state
 tests/test_clean_target_control_state.py::TestCleanTargetControlState::test_g_inner_aw_from_external_lane	Subprocess CLI execution from external worktree lane verifying clean target control state
 tests/test_clean_target_recognition.py::TestCleanTargetRecognition::test_e_doctor_and_status_subprocesses	Subprocess CLI execution and isolated worktree integration boundary
 tests/test_clean_target_zero_delta_e2e.py::TestCleanTargetZeroDeltaE2E::test_completely_clean_target_ordinary_use	Subprocess CLI execution and isolated worktree integration boundary
@@ -116,6 +117,7 @@ tests/test_installed_text_current.py::InstalledTextCurrentTests::test_upgrade_re
 tests/test_installed_version_reporting.py::InstalledVersionReportingTests::test_e2e_wheel_build_installed_version_reporting	Wheel build and installation packaging verification
 tests/test_installer.py::InstallPreservationTests::test_every_existing_file_state_is_handled_without_clobbering	Full repo install/uninstall filesystem fixture tree lifecycle
 tests/test_installer.py::UntrackedGitignoreInstallTests::test_the_users_gitignore_is_managed_without_being_clobbered	Full repo install/uninstall filesystem fixture tree lifecycle
+tests/test_ipd_dependency_check.py::GrandfatheringTests::test_current_repo_not_mass_failed	Live corpus dependency grandfathering sweep across repository records
 tests/test_ipd_exec_finding_codes.py::IpdExecFindingCodesTests::test_accessors_and_validator_e03	First-call finding-table reachability proof cold start under randomized test order
 tests/test_ipd_exec_finding_codes.py::IpdExecFindingCodesTests::test_binding_honesty_e05	First-call finding-table reachability proof cold start under randomized test order
 tests/test_ipd_exec_finding_codes.py::IpdExecFindingCodesTests::test_non_regression_e06	Integration boundary validation under multi-process environment
@@ -287,6 +289,7 @@ tests/test_selector_type_containment.py::test_corpus_sweep_zero_false_refusals	L
 tests/test_shared_flag_honored.py::test_fields_flag_honored_mutation[suite]	Integration boundary validation under multi-process environment
 tests/test_shared_flag_honored.py::test_json_flag_honored_mutation[suite]	Integration boundary validation under multi-process environment
 tests/test_spec_finding_codes.py::TestSpecFindingReachability::test_all_six_predicates_reachable	Spec finding-code reachability sweep across all six spec linter predicates
+tests/test_spec_production.py::TestSpecProductionLifecycleArmAndReportE09::test_review_style_integration_asserted	Spec production lifecycle arm and review-style integration boundary across isolated worktree
 tests/test_spec_rereview_dispatch.py::TestSpecReviewAndRereviewDispatch::test_bare_review_sweep_includes_to_review_ipds_and_specs_all_hosts	Multi-host bare review sweep integration boundary across IPDs and specs
 tests/test_statusline_behavior.py::TestStatuslineBoxInvariants::test_box_renderer_invariants_exhaustive_sweep	Combinatorial terminal UI renderer and ANSI sequence sweep
 tests/test_suite_baseline_mode_gate.py::SuiteBaselineModeGateTests::test_validation_off_starts_and_collects_suite_baseline	Test runner suite cache lifecycle and seam integration
