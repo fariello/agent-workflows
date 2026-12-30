@@ -45664,7 +45664,12 @@ def remove_suite_baseline_checkout(
 
             def _clear_and_retry(func: Any, target: Any, _exc: Any) -> None:
                 try:
-                    os.chmod(target, stat.S_IWRITE | stat.S_IREAD)
+                    mode = (
+                        stat.S_IRWXU
+                        if os.path.isdir(target) and not os.path.islink(target)
+                        else stat.S_IWRITE | stat.S_IREAD
+                    )
+                    os.chmod(target, mode)
                 except OSError:
                     pass
                 with contextlib.suppress(Exception):

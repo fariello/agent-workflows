@@ -1285,7 +1285,12 @@ def _rmtree_sandbox(path: Path) -> None:
 
     def _clear_and_retry(func, target, _exc) -> None:
         try:
-            os.chmod(target, stat.S_IWRITE | stat.S_IREAD)
+            mode = (
+                stat.S_IRWXU
+                if os.path.isdir(target) and not os.path.islink(target)
+                else stat.S_IWRITE | stat.S_IREAD
+            )
+            os.chmod(target, mode)
         except OSError:
             pass
         func(target)

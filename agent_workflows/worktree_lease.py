@@ -1357,7 +1357,12 @@ def rmtree_with_nfs_retry(
 
     def _clear_readonly_and_retry(func: Any, entry: Any, _exc: Any) -> None:
         try:
-            os.chmod(entry, stat.S_IWRITE | stat.S_IREAD)
+            mode = (
+                stat.S_IRWXU
+                if os.path.isdir(entry) and not os.path.islink(entry)
+                else stat.S_IWRITE | stat.S_IREAD
+            )
+            os.chmod(entry, mode)
         except OSError:
             pass
         func(entry)
