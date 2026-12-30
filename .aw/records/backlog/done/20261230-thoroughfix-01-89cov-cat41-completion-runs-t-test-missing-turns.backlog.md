@@ -1,6 +1,6 @@
 ---
 id: 89cov-cat41
-status: open
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/89cov-cat41.jsonl; use `aw show 89cov-cat41`; agents read .aw/AGENT_QUICKSTART.md -->
 
