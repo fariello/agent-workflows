@@ -117,7 +117,10 @@ in your own scripts for "the command could not run at all".
 | Bounded output with a continuation hint | `aw find plans --agent --limit 20` |
 | Find finalized plans that touched a file (clone-safe) | `aw find plans --changed-path <repo-relative-path>` |
 | Find finalized plans with refused V-items or disagreeing verdicts (clone-safe) | `aw find plans --item-decision refused` / `aw find plans --verifier-verdict disagrees` |
-| Show an artifact's tracked finalize record and local runs | `aw show <id6> --with-runs` |
+| Show an artifact's tracked finalize record, turns, and local runs | `aw show <id6> --with-runs` |
+| Query tracked turn and per-item V-item medians (clone-safe, self-reported) | `aw runs turns --item-kind V` |
+| Query tracked turns converted offline to Euro (EUR) from `.aw/config/project.json` | `aw runs turns --item-kind V --currency EUR` |
+| Preview or run idempotent crash-recovery turn import for a stopped run | `aw runs import-turns <run-id> [--dry-run]` |
 | Launch an IPD with a saved model alias | `aw run as gem <selector>` |
 | Run the test suite with tree-keyed caching (core tier by default, or --thorough) | `aw suite` |
 | List blocking open questions across the repository | `aw oq list --blocking` |
@@ -168,8 +171,9 @@ write as its `transition` to `executed` inside `.aw/records/meta/<id6>.jsonl` (s
   (including `from_path` on renames, `in_scope`, and any `--scope-reason` explanation).
 - `items`: every `E-*` and `V-*` checklist item in body order, with LF-normalized `Observed
   evidence` SHA-256 digests and verification fields.
-- `turns`: linked pre-finalize turn event sequence numbers (`[]` until sibling specification
-  `11dih-koc76` ships).
+- `turns`: linked pre-finalize `op: turn` event sequence numbers (specification `11dih-koc76`;
+  post-finalize turns such as `audit` or `merge-conflict` append after `op: finalize` without
+  modifying `op: finalize.turns`).
 
 Orchestrator rollup retirement (`ipd_lifecycle.retire_orchestrator`) is the sole exception that
 transitions an orchestrator plan (`plan_role: orchestrator` or order `00`) to `executed` without an
@@ -190,9 +194,43 @@ does not yet exist), queries work on a fresh `git clone --depth 1` with zero loc
 - `aw find plans --verifier-verdict <agrees|disagrees|not-checked|unrecognized>`: list finalized
   plans with matching `plan_items` verifier verdicts (combine with `--changed-path` or
   `--item-decision` to intersect by plan `id6`; omit `plans` to default to `plans`).
-- `aw show <id6> --with-runs`: display local run history alongside tracked `changed_paths` and
-  `plan_items` rows labeled `[source: tracked]` (reporting local run history as `unknown` when zero
-  local runs exist rather than claiming the plan never ran).
+- `aw show <id6> --with-runs`: display local run history alongside tracked `changed_paths`,
+  `plan_items`, `turns`, and `turn_items` rows labeled `[source: tracked]` (with per-item
+  `turn_items` rows labeled `[self-reported]`, and reporting local run history as `unknown` when
+  zero local runs exist rather than claiming the plan never ran).
+
+### Tracked turn queries (`aw runs turns`) and crash import (`aw runs import-turns`)
+
+Specification `11dih-koc76` stores one tracked `op: turn` event per agent turn in
+`.aw/records/meta/<id6>.jsonl` and projects `turns` and `turn_items` into `.aw/state/index.db`
+(or an ephemeral in-memory cache when `.aw/state/index.db` is absent). Both commands work inside
+the `(0, 1, 2)` exit contract:
+
+- **Clone-safe per-turn and per-item queries (`aw runs turns`):** Works on a fresh
+  `git clone --depth 1` with zero local `.aw/records/runs/` files. Computes `NULL`-skipping
+  medians and totals for tokens, wall time, and exact base-10 decimal costs, and labels every
+  per-item figure `[self-reported]` because per-item splits come from agent-emitted
+  `AW-ITEM: <id>` lines:
+  ```sh
+  aw runs turns                              # summary across all tracked turns and items
+  aw runs turns --item-kind V                # median tokens and cost per V-item (self-reported)
+  aw runs turns --item-kind V --currency EUR # offline conversion to Euro (EUR) from .aw/config/project.json
+  aw runs turns --id6 <id6> --role verify    # filter to one artifact and canonical turn_role
+  ```
+  Offline `--currency <ISO4217>` conversion reads `currency_exchange_rates` from
+  `.aw/config/project.json` (with optional `.aw/config/local.json` overrides), makes zero network
+  calls, labels converted amounts `[converted: rate=... source=... date=...]`, and refuses (exit
+  `1`) when a required exchange rate is absent or when mixed currencies are summed without
+  `--currency`.
+- **Idempotent crash recovery (`aw runs import-turns <run-id>`):** Recovers missing tracked
+  `op: turn` events from durable local run records after a driver crash (cut-off turns are
+  recorded with `outcome: interrupted` and skipped on repeat runs for zero duplicates):
+  ```sh
+  aw runs import-turns <run-id> --dry-run    # preview missing turns without writing logs or committing
+  aw runs import-turns <run-id>              # append missing turns once to active lane, parked branch, or main
+  ```
+  Refuses (exit `1`) to import a currently live run whose `driver.lock` is held or unprobeable,
+  and skips untracked `adhoc-prompt` runs cleanly with exit `0` and zero writes.
 
 When finalizing a plan, pass verification flags to `aw ipd finalize` as needed (runner drivers
 populate these automatically from attempt verdicts):

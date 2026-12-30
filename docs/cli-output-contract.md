@@ -184,7 +184,7 @@ Readers can inspect `artifact_types.EXIT_CANNOT_RUN` for the shared cannot-run c
 
 Commands in the run-execution family (`aw run`, `aw runs`, `aw oc runipd`, `aw agy runipd`, `aw kiro runipd`, `aw codex runipd`, and `aw ipd execute-set`) manage and inspect multi-step orchestration runs, ledgers, and execution queues. Under `--agent`, every `aw run`/`aw runs` ledger leaf answer that exits 0 or 1 is an `aw.agent/v1` `kind: "result"` record (`outcome` `ok` for 0, `findings` for 1) that keeps the leaf's existing payload keys and honors `--fields`. `aw run`/`aw runs` refusals under `--agent` are `aw.agent/v1` records for exit 2 (`kind: "error"`) and exit 1 (`kind: "result"`, `outcome: "fail"`), both also carrying `ok` and `exit_code` and honoring `--fields`; refusals exiting 3 to 7 are deliberately bare JSON because `aw.agent/v1` cannot carry those codes without renumbering them (spec `76hik-sih74` 5.6 row 4) or giving up exit parity and the {0, 1, 2} bound (Section 4), and either change would be an `aw.agent/v2` change under Section 8. Execution manifests and every `--json` payload keep the bare shape. These commands use a wider exit code vocabulary to distinguish operational, corruption, and workflow states.
 
-The `aw runs` viewer's read paths (bare `aw runs` and its identical leaf `aw runs list`) return exit `0` or `2`, and its opt-in mutating `aw runs repair` may also return `1`, so the viewer stays inside the three-state vocabulary and is not part of either wider table below. Under `--agent`, `aw runs` and `aw runs list` emit `aw.agent/v1` `kind: "item"` records followed by a terminal `kind: "summary"` record carrying `total`, `emitted`, `omitted`, `findings`, `filters`, and optional `excluded_runs` (or a single `kind: "summary"` record when zero items match), and emit `kind: "error"` (`outcome: "cannot-run"`, `exit: 2`) records on target, flag-conflict, and `--since` refusals. The `findings` field on the terminal summary reports the count of issue records and does not alter `outcome: "clean"` or `exit: 0`. Under `--json`, `aw runs` preserves the bare `{"runs": [...]}` success payload (with repo-relative `artifact_discrepancies[*].actual_path` and `collisions` strings) and emits the pretty-printed `kind: "error"` record on refusals.
+The `aw runs` viewer's read paths (bare `aw runs` and its identical leaf `aw runs list`) return exit `0` or `2`, and its opt-in mutating `aw runs repair` may also return `1`, so the viewer stays inside the three-state vocabulary and is not part of either wider table below. The tracked turn subcommands `aw runs turns` and `aw runs import-turns` likewise stay strictly inside the three-state `(0, 1, 2)` vocabulary; their `--json`, `--agent`, and exit contracts are defined in Section 19. Under `--agent`, `aw runs` and `aw runs list` emit `aw.agent/v1` `kind: "item"` records followed by a terminal `kind: "summary"` record carrying `total`, `emitted`, `omitted`, `findings`, `filters`, and optional `excluded_runs` (or a single `kind: "summary"` record when zero items match), and emit `kind: "error"` (`outcome: "cannot-run"`, `exit: 2`) records on target, flag-conflict, and `--since` refusals. The `findings` field on the terminal summary reports the count of issue records and does not alter `outcome: "clean"` or `exit: 0`. Under `--json`, `aw runs` preserves the bare `{"runs": [...]}` success payload (with repo-relative `artifact_discrepancies[*].actual_path` and `collisions` strings) and emits the pretty-printed `kind: "error"` record on refusals.
 
 Two distinct live exit tables govern these verbs and disagree on the meaning of codes `3` and `4`. They are not reconciled into a single table:
 
@@ -941,3 +941,67 @@ artifact and format the refusal with the closure kind first
   3. Every effective `--policy-allow` override is recorded in the metadata log `actor` string,
      transition message, and `overrides` (`event_overrides`) list so every loosening relaxation is
      auditable via `aw show <id6> --history`.
+
+---
+
+## 19. Tracked Turn Query (`aw runs turns`) and Crash Import (`aw runs import-turns`) Contracts
+
+Specification `11dih-koc76` adds two `aw runs` subcommands (`agent_workflows/turn_cli.py`) that
+both conform strictly to the three-state `(0, 1, 2)` exit contract and emit `aw.agent/v1` records
+under `--agent` (honoring `--fields`) and structured JSON objects under `--json`.
+
+### 19.1 `aw runs turns` (clone-safe tracked turn and per-item queries)
+
+- **Exit contract `(0, 1, 2)`:**
+  - `0`: query succeeded (including zero matching tracked turns).
+  - `1`: refused because a required offline exchange rate is missing, currency configuration in
+    `.aw/config/` is malformed, or matching rows contain mixed currencies without `--currency`.
+  - `2`: usage error (unknown `--role`, invalid `--item-kind`, malformed `--currency` outside
+    3-letter uppercase ISO 4217, or conflicting output flags).
+- **Structured `--agent` (`aw.agent/v1`) shape:**
+  - Exit `0`: single `kind: "result"` record with `cmd: "runs turns"`, `outcome: "ok"`, `exit: 0`,
+    `verified: true`, `complete: true`, `next: null`, `filters` (`{id6, role, item_kind, currency}`),
+    `turn_summary` (`{count, tokens, wall_seconds, cost}`), `item_summary`
+    (`{count, tokens, wall_seconds, cost, attribution: "self-reported"}`), `turns` (each row
+    tagged `source: "tracked"` and `display_cost`), and `turn_items` (each row tagged
+    `source: "tracked"`, `attribution: "self-reported"`, and `display_cost`).
+  - Exit `1`: `kind: "result"`, `cmd: "runs turns"`, `outcome: "fail"`, `exit: 1`,
+    `verified: false`, `complete: false`, `error`, and `next`.
+  - Exit `2`: `kind: "error"`, `cmd: "runs turns"`, `outcome: "cannot-run"`, `exit: 2`,
+    `verified: false`, `complete: false`, `error`, and `next`.
+- **Structured `--json` shape:**
+  - Exit `0`: `{"cmd": "runs turns", "ok": true, "exit": 0, "filters": ..., "turn_summary": ..., "item_summary": ..., "turns": [...], "turn_items": [...]}`.
+  - Exit `1` or `2`: `{"cmd": "runs turns", "ok": false, "exit": 1|2, "error": ..., "next": ...}`.
+- **`self-reported` and `converted` labels:**
+  - Every per-item summary (`item_summary.attribution`) and every per-item row
+    (`turn_items[].attribution`) carries `"self-reported"`, and human output labels every per-item
+    metric and row `[self-reported]`.
+  - Every non-null cost object (`display_cost`, `cost.total`, `cost.median`) carries exact
+    canonical base-10 decimal `amount`, ISO 4217 `currency`, and boolean `converted`. When
+    converted offline via `--currency <ISO4217>`, `converted` is `true` and the object includes
+    `rate`, `source`, `date` (for single-rate conversion), and `rates_applied`; human output labels
+    each converted value `[converted: rate=... source=... date=...]`.
+
+### 19.2 `aw runs import-turns <run-id>` (idempotent crash-recovery importer)
+
+- **Exit contract `(0, 1, 2)`:**
+  - `0`: missing turns imported, all turns already present (idempotent repeat), `--dry-run`
+    preview completed with zero writes, or untracked `adhoc-prompt` run skipped cleanly.
+  - `1`: refused because `driver.lock` is held or unprobeable (live run), the run directory is
+    missing, ambiguous, or corrupt, or the repository integration lock could not be acquired.
+  - `2`: usage error (missing `<run-id>` argument or conflicting output flags).
+- **Structured `--agent` (`aw.agent/v1`) shape:**
+  - Exit `0`: single `kind: "result"` record with `cmd: "runs import-turns"`, `exit: 0`,
+    `verified: true`, `outcome` (`"ok"` with `applied: true, complete: true` on import or
+    idempotent no-op; `"preview"` with `applied: false, complete: false` on `--dry-run`;
+    `"skipped"` with `applied: false, complete: true` on `adhoc-prompt`), `next`, `run_id`,
+    `imported`, `skipped_existing`, `skipped_adhoc`, `targets`, `dry_run`, and optional
+    `skipped_reason` or `skipped_missing_log`.
+  - Exit `1`: `kind: "result"`, `cmd: "runs import-turns"`, `outcome: "fail"`, `exit: 1`,
+    `verified: false`, `complete: false`, `error`, `next`, `run_id`, plus `refused_live: true`
+    when refused due to a live or unprobeable `driver.lock`.
+  - Exit `2`: `kind: "error"`, `cmd: "runs import-turns"`, `outcome: "cannot-run"`, `exit: 2`,
+    `verified: false`, `complete: false`, `error`, `next`.
+- **Structured `--json` shape:**
+  - Exit `0`: `{"cmd": "runs import-turns", "ok": true, "exit": 0, "outcome": ..., "applied": ..., "run_id": ..., "imported": ..., "skipped_existing": ..., "skipped_adhoc": ..., "targets": [...], "dry_run": ...}`.
+  - Exit `1` or `2`: `{"cmd": "runs import-turns", "ok": false, "exit": 1|2, "error": ..., "next": ...}` (including `run_id` and `refused_live: true` on live-run refusal).

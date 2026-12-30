@@ -62,7 +62,7 @@ indexed run corpus:
 - `run_telemetry`: one row per resource telemetry `start` or `end` record.
 - `turn_steps`: one row per model step from local host session logs, sharing the `turn_role`,
   `turn_index`, deduplication, `AW-ITEM`, and canonical decimal cost rules of specification
-  `34yef-mak44`.
+  `11dih-koc76`.
 - `run_files`: relative path, role, byte size, and SHA-256 content digest for uncopied text files
   (prompts, session logs, and markdown reports), excluding `driver.lock` and `analytics/`.
 
@@ -107,6 +107,8 @@ shown before anything is unlinked.
 | `aw runs analyze --keep-snapshot LABEL` | yes | also publish an immutable labeled snapshot |
 | `aw runs analyze --since WHEN --until WHEN` | yes | publish a report covering only runs started in that window |
 | `aw runs query <view>` | no | structured facts, findings and refusals |
+| `aw runs turns` | no (ephemeral in-memory cache when `.aw/state/index.db` is absent) | clone-safe query over tracked `turns` and `turn_items` (`self-reported` per-item medians/totals and offline `--currency` conversion) |
+| `aw runs import-turns <run-id>` | yes (no writes with `--dry-run`) | idempotently import missing tracked `op: turn` events from durable local run records after a driver crash; refuses live runs |
 | `aw runs export` | only with `--apply` | build an inspectable, tiered bundle |
 | `aw runs submit` | writes a local receipt | would transmit a bundle; refuses today |
 | `aw index rebuild` | yes, inside `.aw/state/index.db` only | rebuild tracked artifact metadata and refresh all nine SQLite run tables |
@@ -130,9 +132,10 @@ Command-Line Interface (CLI) join and rebuild surfaces follow three explicit rul
 Every command or Application Programming Interface (API) answer reading the nine run tables states
 `runs_indexed` and the resolved `runs_root` explicitly. When `runs_indexed == 0` (for example in a
 fresh clone or an isolated worktree with no local runs), the coverage status is reported as `unknown`,
-never "never ran". When tracked execution tables from specification `34yef-mak44` (`turns`,
-`turn_items`, `changed_paths`, `plan_items`) are present, those rows carry an explicit `tracked` label
-to distinguish them from local run-index rows.
+never "never ran". When tracked execution tables are present (`turns` and `turn_items` from specification
+`11dih-koc76`; `changed_paths` and `plan_items` from specification `34yef-mak44`), those rows carry
+an explicit `tracked` label to distinguish them from local run-index rows (and per-item `turn_items`
+rows carry `self-reported`).
 
 Flag precedence on `analyze` is deliberate: `--path` and `--list` are read-only and are honored FIRST,
 so asking where the report is never triggers a sweep.
@@ -222,6 +225,77 @@ correct a name, add an override to `.aw/config/project.json`; the variant is sti
   "uri/its_direct/pt3-claude-opus-5.5-1m-us": "Claude Opus 5.5"
 }
 ```
+
+## Tracked turn events, per-host token mapping, currencies, and `AW-ITEM` splits
+
+Specification `11dih-koc76` records one git-tracked `op: turn` event per agent turn in
+`.aw/records/meta/<id6>.jsonl` and projects `turns` and `turn_items` into `.aw/state/index.db`.
+Because both tables rebuild from tracked metadata logs, `aw runs turns` and
+`aw show <selector> --with-runs` work on a fresh `git clone --depth 1` with zero local
+`.aw/records/runs/` files.
+
+### Per-host token mapping (`op: turn`)
+
+Drivers normalize host usage records into six canonical token keys (`input`, `output`, `cache_read`,
+`cache_write`, `reasoning`, `total`), omitting unreported components (stored as `NULL` in SQLite,
+never `0`):
+
+| Host | Mapping rules |
+| --- | --- |
+| OpenCode (`oc`) | Maps `input` and `output`, maps `cache.read` to `cache_read` and `cache.write` to `cache_write` (a single scalar `cache` maps to `cache_read`), and maps `reasoning` to `reasoning`. |
+| Antigravity (`agy`) | Maps `input_tokens` to `input`, records `output_tokens` unchanged as `output`, maps `cache_read_tokens` to `cache_read`, maps `thinking_tokens` to `reasoning`, and derives fallback `total = input + output` without double-counting `thinking_tokens` (because Antigravity reports thinking inside `output_tokens`). |
+| Codex (`codex`) | Maps `cached_input_tokens` to `cache_read`, computes uncached `input = max(0, input_tokens - cached_input_tokens)`, maps `output_tokens` to `output`, maps `cache_write_tokens` to `cache_write`, and maps `reasoning_tokens` to `reasoning`. |
+| Kiro (`kiro`) and generic usage keys | Maps snake_case and camelCase usage keys (`input_tokens`/`inputTokens`/`prompt_tokens`/`input`, `output_tokens`/`outputTokens`/`completion_tokens`/`output`, `cache_read_tokens`/`cacheReadTokens`/`cached_input_tokens`/`cache_tokens`/`cacheTokens`/`cache.read`, `cache_write_tokens`/`cacheWriteTokens`/`cache.write`, `reasoning_tokens`/`reasoningTokens`/`thinking_tokens`/`thinkingTokens`/`reasoning`, `total_tokens`/`totalTokens`/`total`), matching `agent_workflows/run_index.py`. |
+
+### Exact decimal currencies and offline display conversion
+
+Every stored turn `cost` and per-item `items[].cost` is an object `{"amount": "<decimal>", "currency": "<ISO4217>"}`:
+
+- `amount` is an exact non-negative canonical base-10 decimal string with no JSON float, no
+  scientific notation, and no redundant trailing fractional zeros (for example `5e-05` becomes
+  `"0.00005"`, `1.50` becomes `"1.5"`, and `0.0` becomes `"0"`).
+- `currency` is a 3-letter uppercase ISO 4217 currency code (for example `USD` or `EUR`).
+- Bare numeric host costs store `currency: "USD"` and `cost_source: "host-recorded"` with no
+  `price_rate_set`. Values derived through `run_analytics_pricing` store `cost_source: "priced"` and
+  `price_rate_set`. When a host reports no cost and no price entry applies, `cost`, `cost_source`,
+  and `price_rate_set` are all omitted (`NULL` in SQLite).
+- Stored amounts are never converted at storage time. Offline display conversion
+  (`aw runs turns --currency <ISO4217>`) reads exchange rates strictly from `.aw/config/project.json`
+  under `currency_exchange_rates` (with optional machine-local overrides in `.aw/config/local.json`)
+  and makes zero network calls:
+
+```json
+{
+  "currency_exchange_rates": {
+    "USD->EUR": {
+      "rate": "0.92",
+      "source": "ECB",
+      "date": "2026-12-28"
+    }
+  }
+}
+```
+
+- Every converted figure is labelled `converted` alongside its `rate`, `source`, and `date`.
+- `aw runs turns` refuses (exit `1`) when a required exchange rate is absent, when exchange-rate
+  configuration is malformed, or when matching rows contain mixed currencies without an explicit
+  `--currency` conversion.
+
+### `AW-ITEM` self-reported per-item splits
+
+During execute, verify, and correction turns, agents emit a standalone line `AW-ITEM: <id>` outside
+fenced code blocks whenever starting work on an `E-*` or `V-*` checklist item:
+
+- Following model steps are charged to `<id>` until the next `AW-ITEM:` line or turn end, without
+  colliding with final-line markers (`AW-REVIEW: AGAIN|DONE`, `AW-TIER:`).
+- Steps before the first marker, steps on non-checklist artifacts, and steps after an unknown item
+  identifier (not present in the plan's checklist) are charged to `unattributed`. Each unknown item
+  identifier increments `attribution_errors`.
+- Any rounding or step-sum residual against host-recorded turn totals is absorbed into `unattributed`
+  so per-item entries sum exactly to the turn totals. Unreported token components stay omitted
+  (`NULL` in SQLite), never `0`.
+- Every per-item split carries `attribution: "self-reported"`, and every rendered per-item figure is
+  labelled `self-reported` (host-recorded turn totals are unaffected).
 
 ## Review cost: per-attempt analysis
 
@@ -315,7 +389,9 @@ For artifact-to-run joins, agents can call `aw index rebuild`, `aw show <selecto
 `aw find --with-runs` with `--json`, `--agent`, or text output. Every join output reports
 `runs_indexed`, `runs_root`, and coverage status (`unknown` whenever `runs_indexed == 0`, never
 "never ran"), surfaces `incomplete_runs` and ambiguous `(run_id, attempt)` joins explicitly, and marks
-`34yef-mak44` tracked execution rows with the `tracked` label when present.
+tracked execution rows (`turns` and `turn_items` from specification `11dih-koc76`; `changed_paths`
+and `plan_items` from specification `34yef-mak44`) with the `tracked` label when present (and
+`turn_items` rows with `self-reported`).
 
 ## Reading a number honestly
 
