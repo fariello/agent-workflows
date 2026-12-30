@@ -2294,7 +2294,7 @@ def _run_research_citation_check(
         else f"- {o.id} ({o.section}): {o.text}"
         for o in obligations
     )
-    input_digest = f"sha256:{_synth_state.sha256_text(
+    input_hex = _synth_state.sha256_text(
         json.dumps(
             {
                 "stage": "verify",
@@ -2305,7 +2305,8 @@ def _run_research_citation_check(
             },
             sort_keys=True,
         )
-    )}"
+    )
+    input_digest = f"sha256:{input_hex}"
     input_files: Dict[str, Union[str, bytes]] = {
         "brief.md": brief_body,
         "obligations.md": ob_text,
@@ -2976,7 +2977,7 @@ def _execute_stage_machine(
                     if p_obligations
                     else obligations_text
                 )
-                input_digest = f"sha256:{_synth_state.sha256_text(
+                input_hex = _synth_state.sha256_text(
                     json.dumps(
                         {
                             "brief_body": brief_body,
@@ -2989,7 +2990,8 @@ def _execute_stage_machine(
                         sort_keys=True,
                         separators=(",", ":"),
                     )
-                )}"
+                )
+                input_digest = f"sha256:{input_hex}"
                 staged_paths: Optional[Dict[str, str]] = None
                 if h.runner == "agy":
                     prefix = _synth_templates.synth_inputs_dir_for(did)
@@ -3312,7 +3314,7 @@ def _execute_stage_machine(
                     u_ctx = _synth_loops.build_unit_assignment_context(
                         uplan, unit, all_obligations=obligations
                     )
-                    input_digest = f"sha256:{_synth_state.sha256_text(
+                    input_hex = _synth_state.sha256_text(
                         json.dumps(
                             {
                                 "brief": brief_body,
@@ -3322,7 +3324,8 @@ def _execute_stage_machine(
                             },
                             sort_keys=True,
                         )
-                    )}"
+                    )
+                    input_digest = f"sha256:{input_hex}"
                     staged_paths = None
                     if h.runner == "agy":
                         prefix = _synth_templates.synth_inputs_dir_for(did)
