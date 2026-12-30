@@ -31,7 +31,12 @@ import pytest
 
 from agent_workflows import question_inbox, runner_shared
 from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
-from agent_workflows.notify import config, core as notify_core, registry
+from agent_workflows.notify import (
+    config,
+    core as notify_core,
+    registry,
+    telegram as notify_telegram,
+)
 from agent_workflows.notify.core import OutboundBatch, OutboundQuestion
 from agent_workflows.notify.telegram import (
     TelegramChannel,
@@ -40,12 +45,26 @@ from agent_workflows.notify.telegram import (
     ensure_receiver,
     read_offset,
     save_offset,
+    stop_receiver,
     truncate_utf16,
     utf16_len,
 )
 from tests.fake_telegram import run_fake_telegram
 from tests.support import coordinator_role
 from tests.record_builder import RecordBuilder
+
+
+@pytest.fixture(autouse=True)
+def _per_test_aw_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Isolate AW_HOME notification state and stop any Telegram receiver per test."""
+    monkeypatch.setenv("AW_HOME", str(tmp_path / "aw_home"))
+    try:
+        yield
+    finally:
+        try:
+            stop_receiver(timeout=2.0)
+        finally:
+            notify_telegram._CURRENT_RECEIVER = None
 
 
 # -----------------------------------------------------------------------------

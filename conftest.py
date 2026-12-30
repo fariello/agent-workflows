@@ -434,6 +434,21 @@ os.environ.pop("AW_NONINTERACTIVE", None)
 for _zellij_key in ("ZELLIJ", "ZELLIJ_SESSION_NAME", "ZELLIJ_PANE_ID"):
     os.environ.pop(_zellij_key, None)
 
+# Scrub inherited notification environment variables so ambient shell settings or bot tokens
+# never leak into test runs (IPD `45kas-kab59`, backlog `76zud-raf26`).
+_NOTIFY_ENV_KEYS = (
+    "AW_NOTIFY_WEBHOOK_URL",
+    "AW_NOTIFY_COMMAND",
+    "AW_NOTIFY_TELEGRAM_BASE_URL",
+    "AW_NOTIFY_TELEGRAM_POLL_TIMEOUT",
+    "AW_NOTIFY_TELEGRAM_TOKEN",
+    "AW_NOTIFY_TELEGRAM_USER_ID",
+    "AW_NOTIFY_TELEGRAM_CHAT_ID",
+    "AW_NOTIFY_TELEGRAM_MODE",
+)
+for _notify_key in _NOTIFY_ENV_KEYS:
+    os.environ.pop(_notify_key, None)
+
 # --------------------------------------------------------------------------------------
 # Tree-relative import root: guarantee the test session and its subprocesses measure THIS
 # repository tree, not an editable install pin to another checkout (IPD `99fut-mij16`).
@@ -509,8 +524,12 @@ def _restore_home_sandbox():
 
     Re-points `AW_HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `AW_PROJECT_CEILING`,
     and `AW_SUITE_LOCK_DIR` (backlog `74dod-vaz90`, following per-file fixes
-    `27yid-wig47` and `34tak-toc33`) at the process-private sandbox and recreates
-    `_AW_TEST_SUITE_LOCK_DIR` with `0o700` permissions if a test deleted it.
+    `27yid-wig47` and `34tak-toc33`) at the process-private sandbox, scrubs
+    notification environment variables (`_NOTIFY_ENV_KEYS`), stops any loaded
+    Telegram receiver singleton on teardown, removes notification state under
+    `_AW_TEST_SANDBOX` (`notify.json`, `.notify.json.tmp.*`, `notify/`), and
+    recreates `_AW_TEST_SUITE_LOCK_DIR` with `0o700` permissions if a test
+    deleted it.
     """
     if not os.path.exists(_AW_TEST_SUITE_LOCK_DIR):
         os.makedirs(_AW_TEST_SUITE_LOCK_DIR, mode=0o700, exist_ok=True)
@@ -522,6 +541,8 @@ def _restore_home_sandbox():
     os.environ.pop("AW_INVOCATION_START_WALL", None)
     for _zellij_key in ("ZELLIJ", "ZELLIJ_SESSION_NAME", "ZELLIJ_PANE_ID"):
         os.environ.pop(_zellij_key, None)
+    for _notify_key in _NOTIFY_ENV_KEYS:
+        os.environ.pop(_notify_key, None)
     yield
     if not os.path.exists(_AW_TEST_SUITE_LOCK_DIR):
         os.makedirs(_AW_TEST_SUITE_LOCK_DIR, mode=0o700, exist_ok=True)
@@ -533,10 +554,41 @@ def _restore_home_sandbox():
     os.environ.pop("AW_INVOCATION_START_WALL", None)
     for _zellij_key in ("ZELLIJ", "ZELLIJ_SESSION_NAME", "ZELLIJ_PANE_ID"):
         os.environ.pop(_zellij_key, None)
+    for _notify_key in _NOTIFY_ENV_KEYS:
+        os.environ.pop(_notify_key, None)
+    _tg_mod = sys.modules.get("agent_workflows.notify.telegram")
+    if _tg_mod is not None and getattr(_tg_mod, "_CURRENT_RECEIVER", None) is not None:
+        try:
+            _stop_fn = getattr(_tg_mod, "stop_receiver", None)
+            if callable(_stop_fn):
+                _stop_fn(timeout=2.0)
+        except Exception:
+            pass
+        finally:
+            try:
+                _tg_mod._CURRENT_RECEIVER = None
+            except Exception:
+                pass
     for _xdg_key in ("XDG_CONFIG_HOME", "XDG_DATA_HOME"):
         _xdg_dir = _SANDBOX_ENV[_xdg_key]
         if os.path.exists(_xdg_dir):
             _shutil.rmtree(_xdg_dir, ignore_errors=True)
+    if os.path.isdir(_AW_TEST_SANDBOX):
+        try:
+            with os.scandir(_AW_TEST_SANDBOX) as _entries:
+                for _entry in _entries:
+                    if _entry.name == "notify.json" or _entry.name.startswith(
+                        ".notify.json.tmp."
+                    ):
+                        try:
+                            os.unlink(_entry.path)
+                        except OSError:
+                            pass
+        except OSError:
+            pass
+        _notify_dir = os.path.join(_AW_TEST_SANDBOX, "notify")
+        if os.path.exists(_notify_dir):
+            _shutil.rmtree(_notify_dir, ignore_errors=True)
 
 
 @pytest.fixture(scope="session", autouse=True)
