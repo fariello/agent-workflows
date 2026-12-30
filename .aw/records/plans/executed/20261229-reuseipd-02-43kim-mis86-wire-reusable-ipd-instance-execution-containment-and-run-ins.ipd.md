@@ -1,6 +1,6 @@
 ---
 id: 43kim-mis86
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/43kim-mis86.jsonl; use `aw show 43kim-mis86`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Wire reusable IPD instance execution, containment, and run inspection into runner_shared and run_cli
