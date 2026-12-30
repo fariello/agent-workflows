@@ -597,7 +597,7 @@ def test_s408_and_coverage_qualified_peer_present_and_unavailable(
     assert "child-unauthored" not in out_lint
 
     # Restore clean working tree in alpha and confirm HEAD/status untouched by read-only inspection.
-    alpha_plan.write_text(orig_alpha_text, encoding="utf-8")
+    alpha_plan.write_bytes(orig_alpha_text.encode("utf-8"))
     assert _git_snapshot(alpha) == (alpha_head_before, "")
 
     # 2. Move alpha away -> declared peer is unavailable -> info note only (NEVER child-unauthored), exit 0.

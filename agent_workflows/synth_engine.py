@@ -1164,7 +1164,9 @@ def _parse_candidate_spec(raw: str, *, repo_root: Path) -> Dict[str, Any]:
             detail={"label": label},
         )
     try:
-        text = fpath.read_bytes().decode("utf-8")
+        text = (
+            fpath.read_bytes().decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+        )
     except (OSError, UnicodeDecodeError) as exc:
         raise SynthEngineError(
             "candidate-file-unreadable",

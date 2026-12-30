@@ -326,7 +326,7 @@ def _seed_baseline_repo(
         ]
     ).rstrip("\n")
     agents_text = f"{user_before}\n{rendered_block}\n\n{user_after}"
-    (repo / "AGENTS.md").write_text(agents_text, encoding="utf-8")
+    (repo / "AGENTS.md").write_bytes(agents_text.encode("utf-8"))
 
     manifest = manifest_mod.Manifest()
     manifest.record(
@@ -624,7 +624,7 @@ def test_missing_section_without_tombstone_restores_only_absent_section(
     ).rstrip("\n")
     agents_text = f"{USER_BEFORE_PROSE}\n{single_block}\n\n{USER_AFTER_PROSE}"
     agents_path = repo / "AGENTS.md"
-    agents_path.write_text(agents_text, encoding="utf-8")
+    agents_path.write_bytes(agents_text.encode("utf-8"))
 
     manifest = manifest_mod.Manifest()
     manifest.record(
@@ -765,7 +765,7 @@ def test_native_instruction_files_mirror_only_when_present(tmp_path: Path) -> No
     claude_before = "# Claude Local Rules\n\nKeep these Claude-specific guidelines.\n"
     claude_after = "## Claude Footer\n\nExact footer bytes.\n"
     claude_seeded = f"{claude_before}\n{baseline['block']}\n\n{claude_after}"
-    (repo / "CLAUDE.md").write_text(claude_seeded, encoding="utf-8")
+    (repo / "CLAUDE.md").write_bytes(claude_seeded.encode("utf-8"))
 
     manifest = manifest_mod.Manifest()
     manifest.record(
@@ -800,7 +800,7 @@ def test_native_instruction_files_mirror_only_when_present(tmp_path: Path) -> No
 
     # Now create GEMINI.md with user prose only and re-run: GEMINI.md receives mirrored block.
     gemini_user = "# Gemini Local Rules\n\nPreserve every byte of these rules.\n"
-    (repo / "GEMINI.md").write_text(gemini_user, encoding="utf-8")
+    (repo / "GEMINI.md").write_bytes(gemini_user.encode("utf-8"))
     _, out2 = _run_update_pointer_inproc(repo)
     assert "has manual modifications" not in out2
 
@@ -824,12 +824,11 @@ def test_uninstall_strips_only_managed_block_and_leaves_user_bytes_identical(
 
     # Place user prose before & after aw:block in AGENTS.md and seed both native mirrors.
     live_block = engine.agents_managed_block(target_layout="aw").rstrip("\n")
-    (repo / "AGENTS.md").write_text(
-        f"{USER_BEFORE_PROSE}\n{live_block}\n\n{USER_AFTER_PROSE}",
-        encoding="utf-8",
+    (repo / "AGENTS.md").write_bytes(
+        f"{USER_BEFORE_PROSE}\n{live_block}\n\n{USER_AFTER_PROSE}".encode("utf-8")
     )
-    (repo / "CLAUDE.md").write_text(claude_user_only, encoding="utf-8")
-    (repo / "GEMINI.md").write_text(gemini_user_only, encoding="utf-8")
+    (repo / "CLAUDE.md").write_bytes(claude_user_only.encode("utf-8"))
+    (repo / "GEMINI.md").write_bytes(gemini_user_only.encode("utf-8"))
     _run_update_pointer_inproc(repo, use_git=True)
     support.git(repo, "add", "AGENTS.md", "CLAUDE.md", "GEMINI.md")
     support.git(repo, "commit", "-q", "-m", "seed user prose with native mirrors")
@@ -864,7 +863,7 @@ def test_uninstall_keeps_absent_native_files_absent_and_preserves_agents_user_by
         tmp_path / "uninstall_no_native", with_commit=False
     )
     agents_user_only = f"{USER_BEFORE_PROSE}\n{USER_AFTER_PROSE}"
-    (repo_no_native / "AGENTS.md").write_text(agents_user_only, encoding="utf-8")
+    (repo_no_native / "AGENTS.md").write_bytes(agents_user_only.encode("utf-8"))
     _run_update_pointer_inproc(repo_no_native)
     assert "<!-- aw:block -->" in (repo_no_native / "AGENTS.md").read_text(
         encoding="utf-8"

@@ -1011,9 +1011,10 @@ def test_ref_reader_working_tree_isolation_meta_replay_and_utf8_framing(tmp_path
             },
         }
     ]
-    meta_file.write_text(
-        "\n".join(json.dumps(ev, ensure_ascii=False) for ev in meta_events) + "\n",
-        encoding="utf-8",
+    meta_file.write_bytes(
+        (
+            "\n".join(json.dumps(ev, ensure_ascii=False) for ev in meta_events) + "\n"
+        ).encode("utf-8")
     )
 
     # 2. Pre-cutover legacy spec (no meta/<id>.jsonl) with multi-byte UTF-8 and legacy header bullets
@@ -1141,9 +1142,10 @@ def test_ref_reader_working_tree_isolation_meta_replay_and_utf8_framing(tmp_path
             },
         ]
     )
-    meta_file.write_text(
-        "\n".join(json.dumps(ev, ensure_ascii=False) for ev in meta_events) + "\n",
-        encoding="utf-8",
+    meta_file.write_bytes(
+        (
+            "\n".join(json.dumps(ev, ensure_ascii=False) for ev in meta_events) + "\n"
+        ).encode("utf-8")
     )
     _git(peer, "add", "-A", ".aw/records")
     _git(peer, "commit", "-q", "-m", "finalize plan to executed shard")

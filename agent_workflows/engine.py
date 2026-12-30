@@ -3603,7 +3603,7 @@ def update_agents_pointer(
             backup.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(agents_path, backup)
         agents_path.parent.mkdir(parents=True, exist_ok=True)
-        agents_path.write_text(new_agents, encoding="utf-8")
+        agents_path.write_bytes(new_agents.encode("utf-8"))
         if use_git:
             git_run(plan.repo_root, ["add", "--", rel_agents])
         results[rel_agents] = verb
@@ -3647,7 +3647,7 @@ def update_agents_pointer(
                 backup = create_backup_path(plan.repo_root, Path(native_rel), timestamp)
                 backup.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(native_path, backup)
-            native_path.write_text(new_native, encoding="utf-8")
+            native_path.write_bytes(new_native.encode("utf-8"))
             if use_git:
                 git_run(plan.repo_root, ["add", "--", native_rel])
             results[native_rel] = verb
@@ -8589,7 +8589,7 @@ def _create_if_absent(
     if target.exists():
         return
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(content, encoding="utf-8")
+    target.write_bytes(content.encode("utf-8"))
     if use_git and _is_dest_in_repo(target, repo_root):
         if deferred_add is not None:
             deferred_add.append(rel)
@@ -9618,7 +9618,7 @@ def emit_layout_artifacts(repo_root: Path, *, dry_run: bool = False) -> list[str
             continue
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(content, encoding="utf-8")
+            target.write_bytes(content.encode("utf-8"))
             target.chmod(0o644)
         except OSError as exc:
             print(

@@ -775,6 +775,10 @@ def test_worktree_cleanup_and_stale_reclamation(tmp_path: Path) -> None:
 # ==================================================================================================
 
 
+@pytest.mark.skipif(
+    os.name == "nt",
+    reason="os.kill(pid, SIGINT) terminates the pytest-xdist worker process on Windows",
+)
 def test_sigint_terminates_active_dispatch_restores_handler_and_exits_1(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -2068,6 +2072,10 @@ def test_copy_outbox_safely_leaves_no_partial_files_on_late_symlink(
     assert not dst_outbox.exists()
 
 
+@pytest.mark.skipif(
+    os.name == "nt",
+    reason="os.kill(pid, SIGINT) terminates the pytest-xdist worker process on Windows",
+)
 def test_sigint_interrupts_real_retry_backoff_immediately(tmp_path: Path) -> None:
     repo, commit, run_id, run_dir, comp = _setup_run(tmp_path)
     digest = "sha256:" + "7" * 64

@@ -154,7 +154,9 @@ def test_install_register_auto_and_no_auto_derive_and_no_register(
     assert len(reg_data["projects"]) == 1
     entry1 = next(iter(reg_data["projects"].values()))
     assert entry1["federation_name"] is None
-    assert str(repo_unnamed.resolve()) in entry1["target_paths"]
+    assert repo_unnamed.resolve().as_posix() in [
+        Path(p).as_posix() for p in entry1["target_paths"]
+    ]
 
     # Tracked project.json must not have an auto-derived federation block
     proj1 = json.loads(
@@ -847,7 +849,7 @@ def test_project_peers_local_binding_sibling_ambiguous_ahead_and_public_redactio
 
     assert by_name["dup-peer"]["status"] == "ambiguous-peer"
     assert len(by_name["dup-peer"]["candidates"]) == 2
-    assert str(dup1.resolve()) in by_name["dup-peer"]["reason"]
+    assert dup1.resolve().as_posix() in by_name["dup-peer"]["reason"].replace("\\", "/")
 
     assert by_name["broken-pin"]["status"] == "unavailable"
     assert broken_pin_path in by_name["broken-pin"]["reason"]

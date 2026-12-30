@@ -1,3 +1,6 @@
 # Keep unified patch files in LF line endings across platforms (including Windows core.autocrlf=true)
 # so `git apply --cached` matches LF blobs in the git index without CR trailing-whitespace failures.
 *.patch text eol=lf
+# Keep Markdown files in LF line endings across platforms so byte-budget checks (e.g. 8 KiB aw:block)
+# and artifact hashes match the committed git index blobs on Windows.
+*.md text eol=lf

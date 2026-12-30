@@ -1609,6 +1609,10 @@ def test_e2e_scenario3b_research_uninvestigated_question_limitations(
 # ==================================================================================================
 
 
+@pytest.mark.skipif(
+    os.name == "nt",
+    reason="os.kill(pid, SIGINT) terminates the pytest-xdist worker process on Windows",
+)
 def test_e2e_scenario4a_sigint_interrupted_recovery(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -261,7 +261,7 @@ def test_clean_repo_shortened_aw_block_parity_across_all_modes(
         + "\n## Local Rules\n\n"
         + f"Keep {PRIVATE_PROSE_SENTINEL} private.\n"
     )
-    (repo / "AGENTS.md").write_text(agents_text, encoding="utf-8")
+    (repo / "AGENTS.md").write_bytes(agents_text.encode("utf-8"))
     _commit_all(repo, "add compact AGENTS.md")
 
     expected_total = len((repo / "AGENTS.md").read_bytes())
@@ -362,7 +362,7 @@ def test_warning_aw_excess_frozen_baseline_parity_privacy_and_readonly(
         + "\n\n## Project Rules\n"
         + f"Do not print {PRIVATE_PROSE_SENTINEL}.\n"
     )
-    (repo / "AGENTS.md").write_text(agents_text, encoding="utf-8")
+    (repo / "AGENTS.md").write_bytes(agents_text.encode("utf-8"))
     _commit_all(repo, "commit overweight frozen AW block")
 
     expected_total = len((repo / "AGENTS.md").read_bytes())
@@ -457,9 +457,8 @@ def test_warning_project_owned_excess_remedy_and_parity(
 
     aw_block = _make_aw_block_bytes(4096).decode("utf-8")
     project_padding = f"{PRIVATE_PROSE_SENTINEL}\n" + ("p" * 30000) + "\n"
-    (repo / "AGENTS.md").write_text(
-        "# AGENTS\n\n" + aw_block + "\n\n" + project_padding,
-        encoding="utf-8",
+    (repo / "AGENTS.md").write_bytes(
+        ("# AGENTS\n\n" + aw_block + "\n\n" + project_padding).encode("utf-8")
     )
     _commit_all(repo, "add long project-owned AGENTS.md")
 
@@ -523,9 +522,8 @@ def test_warning_combined_excess_remedy_and_parity(
     # total ~38,000 bytes (excess ~5,232 > 3,808) -> primary_cause == "combined".
     aw_block = _make_aw_block_bytes(12000).decode("utf-8")
     project_body = f"{PRIVATE_PROSE_SENTINEL}\n" + ("q" * 26000) + "\n"
-    (repo / "AGENTS.md").write_text(
-        "# AGENTS\n\n" + aw_block + "\n\n" + project_body,
-        encoding="utf-8",
+    (repo / "AGENTS.md").write_bytes(
+        ("# AGENTS\n\n" + aw_block + "\n\n" + project_body).encode("utf-8")
     )
     _commit_all(repo, "add combined excess AGENTS.md")
 
