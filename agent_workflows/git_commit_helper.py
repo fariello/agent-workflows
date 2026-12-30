@@ -474,6 +474,15 @@ def _ensure_essential_os_env(target: Dict[str, str]) -> None:
                 target[key] = os.environ[key]
 
 
+_POSIX_ERE_SPECIAL = frozenset(r".^$*+?()[]{}\|")
+
+
+def _escape_posix_ere(literal: str) -> str:
+    """Escape POSIX Extended Regular Expression metacharacters for ``git config --get-regexp``."""
+
+    return "".join(f"\\{ch}" if ch in _POSIX_ERE_SPECIAL else ch for ch in literal)
+
+
 def _git_config_get(
     repo_root: Path,
     key: str,
@@ -516,6 +525,86 @@ def _git_config_get(
     except Exception:
         return None
     return None
+
+
+_DEFAULT_GIT_CONFIG_GET = _git_config_get
+
+
+def _git_config_get_many(
+    repo_root: Path,
+    keys: Sequence[str],
+    *,
+    env: Optional[Mapping[str, str]] = None,
+) -> Dict[str, Optional[str]]:
+    """Read multiple git config keys in one ``git config --get-regexp --null`` call.
+
+    Preserves exact ``git config --get`` last-value-wins precedence, including empty
+    and valueless overrides (a later empty ``user.signingkey =`` clears an earlier
+    value to ``None``). Uses ``_REAL_POPEN`` for parity with :func:`_git_config_get`.
+    """
+
+    if not keys:
+        return {}
+
+    result: Dict[str, Optional[str]] = {k: None for k in keys}
+    lower_to_keys: Dict[str, List[str]] = {}
+    for k in keys:
+        lower_to_keys.setdefault(k.lower(), []).append(k)
+
+    cwd_path: Optional[str] = None
+    try:
+        if repo_root and repo_root.is_dir():
+            cwd_path = str(repo_root)
+        elif repo_root and repo_root.parent.is_dir():
+            cwd_path = str(repo_root.parent)
+    except OSError:
+        cwd_path = None
+
+    proc_env: Optional[Dict[str, str]] = None
+    if env is not None:
+        proc_env = dict(env)
+        _ensure_essential_os_env(proc_env)
+
+    pattern = "^(" + "|".join(_escape_posix_ere(k) for k in lower_to_keys) + ")$"
+    proc: Optional[subprocess.Popen[str]] = None
+    try:
+        proc = _REAL_POPEN(
+            ["git", "config", "--get-regexp", "--null", pattern],
+            cwd=cwd_path,
+            env=proc_env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        out, _err = proc.communicate(timeout=5)
+    except subprocess.TimeoutExpired:
+        if proc is not None:
+            try:
+                proc.kill()
+                proc.wait(timeout=5)
+            except Exception:
+                pass
+        return result
+    except Exception:
+        return result
+
+    if proc.returncode != 0 or not out:
+        return result
+
+    for rec in out.split("\0"):
+        if not rec:
+            continue
+        key, sep, raw_val = rec.partition("\n")
+        k = key.strip().lower()
+        orig_keys = lower_to_keys.get(k)
+        if not orig_keys:
+            continue
+        val = raw_val.strip() if sep else ""
+        resolved: Optional[str] = val if val else None
+        for orig_key in orig_keys:
+            result[orig_key] = resolved
+
+    return result
 
 
 _EXISTING_AW_TRAILER_KEY_RE = re.compile(r"(?m)^(AW-Runner|AW-Run|AW-Item)[ \t]*:")
@@ -577,10 +666,21 @@ def agent_commit_identity(
 
     env_in: Dict[str, str] = dict(os.environ if base_env is None else base_env)
 
-    cfg_name = _git_config_get(repo_root, "user.name", env=env_in)
-    cfg_email = _git_config_get(repo_root, "user.email", env=env_in)
-    cfg_gpgsign = _git_config_get(repo_root, "commit.gpgsign", env=env_in)
-    cfg_signingkey = _git_config_get(repo_root, "user.signingkey", env=env_in)
+    if _git_config_get is _DEFAULT_GIT_CONFIG_GET:
+        cfg = _git_config_get_many(
+            repo_root,
+            ("user.name", "user.email", "commit.gpgsign", "user.signingkey"),
+            env=env_in,
+        )
+        cfg_name = cfg.get("user.name")
+        cfg_email = cfg.get("user.email")
+        cfg_gpgsign = cfg.get("commit.gpgsign")
+        cfg_signingkey = cfg.get("user.signingkey")
+    else:
+        cfg_name = _git_config_get(repo_root, "user.name", env=env_in)
+        cfg_email = _git_config_get(repo_root, "user.email", env=env_in)
+        cfg_gpgsign = _git_config_get(repo_root, "commit.gpgsign", env=env_in)
+        cfg_signingkey = _git_config_get(repo_root, "user.signingkey", env=env_in)
 
     author_name = (env_in.get("GIT_AUTHOR_NAME") or "").strip() or cfg_name or None
     raw_email = (env_in.get("GIT_AUTHOR_EMAIL") or "").strip() or cfg_email or None

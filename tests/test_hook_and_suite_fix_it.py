@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -22,7 +23,7 @@ import unittest
 from typing import Any
 from unittest import mock
 
-from agent_workflows import runner_shared
+from agent_workflows import host_sandbox_profile, runner_shared
 from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests import support
 from tests.record_builder import RecordBuilder
@@ -33,6 +34,114 @@ _MODULES = {
     "agy_runipd": agy_runipd,
     "runner_shared": runner_shared,
 }
+
+_GIT_TRANSIENT_IGNORE = shutil.ignore_patterns(
+    "maintenance.lock", "gc.pid", "auto-gc.pid"
+)
+_ORIG_DETECT_HOST_CAPABILITIES = host_sandbox_profile.detect_host_capabilities
+_WORKER_HOST_CAPABILITIES_CACHE: dict[
+    tuple[str, str | None], host_sandbox_profile.HostSandboxCapabilities
+] = {}
+_DRIVER_FIXTURE_TEMPLATES: dict[str, tuple[pathlib.Path, str]] = {}
+
+
+def _reset_driver_fixture_templates() -> None:
+    _DRIVER_FIXTURE_TEMPLATES.clear()
+
+
+def _cached_detect_host_capabilities(
+    host: str,
+    platform_name: str | None = None,
+    *,
+    kiro_registry: Any = None,
+    kiro_version_runner: Any = None,
+    now: Any = None,
+) -> host_sandbox_profile.HostSandboxCapabilities:
+    """Memoize real OS sandbox capability probes once per worker, returning a fresh copy."""
+    if kiro_registry is not None or kiro_version_runner is not None or now is not None:
+        return _ORIG_DETECT_HOST_CAPABILITIES(
+            host,
+            platform_name,
+            kiro_registry=kiro_registry,
+            kiro_version_runner=kiro_version_runner,
+            now=now,
+        )
+    key = (host, platform_name)
+    cached = _WORKER_HOST_CAPABILITIES_CACHE.get(key)
+    if cached is None:
+        cached = _ORIG_DETECT_HOST_CAPABILITIES(host, platform_name)
+        _WORKER_HOST_CAPABILITIES_CACHE[key] = cached
+    return host_sandbox_profile.HostSandboxCapabilities.from_dict(cached.to_dict())
+
+
+def _get_driver_fixture_template(id6: str) -> tuple[pathlib.Path, str]:
+    """Build one per-worker committed driver fixture repository per ``id6``."""
+    cached = _DRIVER_FIXTURE_TEMPLATES.get(id6)
+    if cached is not None and (cached[0] / ".git").is_dir():
+        return cached
+
+    tmp_root = pathlib.Path(tempfile.mkdtemp(prefix=f"aw-hook-fix-it-tpl-{id6}-"))
+    support.register_process_tempdir(tmp_root, reset=_reset_driver_fixture_templates)
+    tpl_repo = support.clone_template_git_repo(
+        tmp_root / "repo", with_commit=False, branch="main"
+    )
+    (tpl_repo / ".gitignore").write_text(
+        ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
+    )
+    (tpl_repo / "base.txt").write_text("base\n", encoding="utf-8")
+
+    plan = pathlib.Path(
+        RecordBuilder(tpl_repo).plan(
+            id6=id6,
+            title="Demo self-finalize",
+            slug="demo",
+            when="2026-08-28",
+            plan_role="child",
+            set="demo",
+            order=1,
+            status="approved",
+            approval="2026-08-28, recorded via aw ipd set: status set to approved",
+            readiness="go",
+            scope_paths="clash.txt",
+            item_dependencies="none",
+            priority="medium",
+            work_kind="chore",
+            author="test",
+            highest_e_allocated="01",
+            raw_fields={"Concern": "demo concern.", "Scope": "demo scope."},
+            body=(
+                "## Goal\nDemo goal sentence.\n\n"
+                "## Detailed Implementation Checklist (TODO)\n"
+                "- [x] E-01 Create the demo file.\n"
+                "  - Depends on: none\n"
+                "  - Expected outcome: the demo file exists.\n"
+                "  - Execution state: performed\n\n"
+                "## Project conventions discovered (Step 0)\n- demo convention.\n\n"
+                "## Findings\ndemo findings.\n\n"
+                "## Proposed changes (ordered, validatable)\n1. clash.txt: create it.\n\n"
+                "## Deferred / out of scope (with reason)\nnone.\n\n"
+                "## Scope check\n- Over-scope: none.\n- Under-scope: none.\n\n"
+                "## Required tests / validation\nManual check.\n\n"
+                "## Spec / documentation sync\nN/A.\n\n"
+                "## Open questions\nNone.\n\n"
+                "## Validation and cross-check (verify before reporting done)\n"
+                "- [x] V-01 validates E-01\n"
+                "  - Required evidence: check.\n"
+                "  - Observed evidence: verified.\n"
+                "  - Result: pass\n\n"
+                "## Approval and execution gate\n- Size assessment: standard\n"
+            ),
+        )
+    )
+    c_env = support.clean_git_env()
+    subprocess.run(["git", "add", "-A"], cwd=tpl_repo, env=c_env, check=True)
+    subprocess.run(
+        ["git", "commit", "-qm", "initial"], cwd=tpl_repo, env=c_env, check=True
+    )
+    rel_plan_path = str(plan.relative_to(tpl_repo))
+    entry = (tpl_repo, rel_plan_path)
+    _DRIVER_FIXTURE_TEMPLATES[id6] = entry
+    return entry
 
 
 def _make_script(path: pathlib.Path, content: str) -> None:
@@ -277,71 +386,38 @@ class DriverHookAndSuiteFixItTests(unittest.TestCase):
         baseline_patcher.start()
         self.addCleanup(baseline_patcher.stop)
 
+        hsp_caps_patcher = mock.patch.object(
+            host_sandbox_profile,
+            "detect_host_capabilities",
+            _cached_detect_host_capabilities,
+        )
+        hsp_caps_patcher.start()
+        self.addCleanup(hsp_caps_patcher.stop)
+
+        oc_caps_patcher = mock.patch.object(
+            oc_runipd,
+            "detect_host_capabilities",
+            _cached_detect_host_capabilities,
+        )
+        oc_caps_patcher.start()
+        self.addCleanup(oc_caps_patcher.stop)
+
+        inproc_cm = support.inproc_pinned_cli()
+        inproc_cm.__enter__()
+        self.addCleanup(inproc_cm.__exit__, None, None, None)
+
     def _setup_driver_fixture(
         self, td: str, id6: str = "wir001", retry_budget: int = 2
     ) -> tuple[pathlib.Path, pathlib.Path, dict, dict]:
+        tpl_repo, rel_plan_path = _get_driver_fixture_template(id6)
         repo = pathlib.Path(td) / "repo"
-        repo.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True)
-        subprocess.run(
-            ["git", "config", "user.email", "test@example.invalid"],
-            cwd=repo,
-            check=True,
+        shutil.copytree(
+            tpl_repo,
+            repo,
+            symlinks=True,
+            copy_function=shutil.copy,
+            ignore=_GIT_TRANSIENT_IGNORE,
         )
-        subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
-        subprocess.run(
-            ["git", "config", "commit.gpgsign", "false"], cwd=repo, check=True
-        )
-        (repo / ".gitignore").write_text(
-            ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
-        )
-        (repo / "base.txt").write_text("base\n", encoding="utf-8")
-
-        plan = pathlib.Path(
-            RecordBuilder(repo).plan(
-                id6=id6,
-                title="Demo self-finalize",
-                slug="demo",
-                when="2026-08-28",
-                plan_role="child",
-                set="demo",
-                order=1,
-                status="approved",
-                approval="2026-08-28, recorded via aw ipd set: status set to approved",
-                readiness="go",
-                scope_paths="clash.txt",
-                item_dependencies="none",
-                priority="medium",
-                work_kind="chore",
-                author="test",
-                highest_e_allocated="01",
-                raw_fields={"Concern": "demo concern.", "Scope": "demo scope."},
-                body=(
-                    "## Goal\nDemo goal sentence.\n\n"
-                    "## Detailed Implementation Checklist (TODO)\n"
-                    "- [x] E-01 Create the demo file.\n"
-                    "  - Depends on: none\n"
-                    "  - Expected outcome: the demo file exists.\n"
-                    "  - Execution state: performed\n\n"
-                    "## Project conventions discovered (Step 0)\n- demo convention.\n\n"
-                    "## Findings\ndemo findings.\n\n"
-                    "## Proposed changes (ordered, validatable)\n1. clash.txt: create it.\n\n"
-                    "## Deferred / out of scope (with reason)\nnone.\n\n"
-                    "## Scope check\n- Over-scope: none.\n- Under-scope: none.\n\n"
-                    "## Required tests / validation\nManual check.\n\n"
-                    "## Spec / documentation sync\nN/A.\n\n"
-                    "## Open questions\nNone.\n\n"
-                    "## Validation and cross-check (verify before reporting done)\n"
-                    "- [x] V-01 validates E-01\n"
-                    "  - Required evidence: check.\n"
-                    "  - Observed evidence: verified.\n"
-                    "  - Result: pass\n\n"
-                    "## Approval and execution gate\n- Size assessment: standard\n"
-                ),
-            )
-        )
-        subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-        subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
 
         run_dir = repo / ".aw" / "records" / "runs" / "run-test"
         (run_dir / "outcomes").mkdir(parents=True, exist_ok=True)
@@ -353,7 +429,7 @@ class DriverHookAndSuiteFixItTests(unittest.TestCase):
             "id6": id6,
             "setid": "demo",
             "status": "queued",
-            "configured_file": str(plan.relative_to(repo)),
+            "configured_file": rel_plan_path,
             "action": "execute",
         }
         state = {
@@ -667,9 +743,10 @@ class DriverHookAndSuiteFixItTests(unittest.TestCase):
                     str(td), prompts_delivered[0], "Absolute path must be redacted"
                 )
 
-                # Check git log on main after retry
+                # Check git log on main after retry (-5 accommodates the merge commit,
+                # main advance, and driver turn-record commit when all land in one second).
                 log_res = subprocess.run(
-                    ["git", "log", "--oneline", "-3"],
+                    ["git", "log", "--oneline", "-5"],
                     cwd=repo,
                     capture_output=True,
                     text=True,

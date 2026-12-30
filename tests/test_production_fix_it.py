@@ -22,6 +22,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -32,6 +33,7 @@ from unittest import mock
 
 from agent_workflows import (
     artifact_meta as _meta,
+    git_commit_helper,
     host_sandbox_profile,
     runner_shared as rs,
     runner_stop,
@@ -418,6 +420,16 @@ class TestProductionFixIt(unittest.TestCase):
         )
         oc_caps_patcher.start()
         self.addCleanup(oc_caps_patcher.stop)
+
+        policy_patcher = mock.patch.object(
+            oc_runipd,
+            "observe_opencode_policy",
+            return_value=oc_runipd.lane_containment.PolicyObservation(
+                result="observed"
+            ),
+        )
+        policy_patcher.start()
+        self.addCleanup(policy_patcher.stop)
 
         inproc_cm = support.inproc_pinned_cli()
         inproc_cm.__enter__()
@@ -2128,3 +2140,161 @@ Validation-state rule: inspect evidence.
                         )
                         self.assertIn("bkl014", report_text2)
                         self.assertIn("holds-unmerged-work", report_text2)
+
+    def test_batched_agent_commit_identity_config_precedence(self) -> None:
+        """Batched git config reads honor configured keys, empty overrides, valueless entries, and absent keys."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            base_env = {
+                "HOME": str(root / "home"),
+                "XDG_CONFIG_HOME": str(root / "xdg"),
+                "GIT_CONFIG_NOSYSTEM": "1",
+                "PATH": os.environ.get("PATH", ""),
+            }
+            (root / "home").mkdir(parents=True, exist_ok=True)
+            (root / "xdg").mkdir(parents=True, exist_ok=True)
+
+            # 1. All four keys configured in repo config (explicit signingkey suppresses GIT_CONFIG_COUNT override).
+            repo_full = root / "repo_full"
+            repo_full.mkdir()
+            subprocess.run(
+                ["git", "init", "-q"], cwd=repo_full, env=base_env, check=True
+            )
+            subprocess.run(
+                ["git", "config", "--local", "user.name", "Jane Dev"],
+                cwd=repo_full,
+                env=base_env,
+                check=True,
+            )
+            subprocess.run(
+                ["git", "config", "--local", "user.email", "jane@example.com"],
+                cwd=repo_full,
+                env=base_env,
+                check=True,
+            )
+            subprocess.run(
+                ["git", "config", "--local", "commit.gpgsign", "true"],
+                cwd=repo_full,
+                env=base_env,
+                check=True,
+            )
+            subprocess.run(
+                ["git", "config", "--local", "user.signingkey", "KEY-LOCAL-123"],
+                cwd=repo_full,
+                env=base_env,
+                check=True,
+            )
+            ident_full = git_commit_helper.agent_commit_identity(
+                repo_full,
+                model="opus",
+                runner="aw oc run",
+                message="feat: configured keys",
+                base_env=base_env,
+            )
+            self.assertEqual(ident_full.author_name, "Jane Dev")
+            self.assertEqual(ident_full.author_email, "jane@example.com")
+            self.assertEqual(ident_full.committer_name, "AW Agent (opus)")
+            self.assertEqual(ident_full.committer_email, "jane+aw@example.com")
+            self.assertNotIn("GIT_CONFIG_COUNT", ident_full.env)
+            self.assertNotIn("GIT_CONFIG_KEY_0", ident_full.env)
+
+            # 2. Empty-value override precedence: global signingkey cleared by local empty `user.signingkey =`.
+            (root / "home" / ".gitconfig").write_text(
+                "[user]\n\tsigningkey = GLOBAL-KEY-999\n", encoding="utf-8"
+            )
+            repo_override = root / "repo_override"
+            repo_override.mkdir()
+            subprocess.run(
+                ["git", "init", "-q"], cwd=repo_override, env=base_env, check=True
+            )
+            with (repo_override / ".git" / "config").open("a", encoding="utf-8") as fh:
+                fh.write(
+                    "\n[user]\n\tname = Jane Dev\n\temail = jane@example.com\n"
+                    "\tsigningkey = EARLIER-LOCAL-KEY\n\tsigningkey =\n"
+                    "[commit]\n\tgpgsign = true\n"
+                )
+            ident_override = git_commit_helper.agent_commit_identity(
+                repo_override,
+                model="opus",
+                base_env=base_env,
+            )
+            self.assertEqual(ident_override.author_name, "Jane Dev")
+            self.assertEqual(ident_override.author_email, "jane@example.com")
+            self.assertEqual(ident_override.env.get("GIT_CONFIG_COUNT"), "1")
+            self.assertEqual(
+                ident_override.env.get("GIT_CONFIG_KEY_0"), "user.signingkey"
+            )
+            self.assertEqual(
+                ident_override.env.get("GIT_CONFIG_VALUE_0"),
+                "Jane Dev <jane@example.com>",
+            )
+
+            # 3. Valueless entry (bare `commit.gpgsign` without `=`) matches _git_config_get identically.
+            (root / "home" / ".gitconfig").unlink()
+            repo_valueless = root / "repo_valueless"
+            repo_valueless.mkdir()
+            subprocess.run(
+                ["git", "init", "-q"], cwd=repo_valueless, env=base_env, check=True
+            )
+            with (repo_valueless / ".git" / "config").open("a", encoding="utf-8") as fh:
+                fh.write(
+                    "\n[user]\n\tname = Jane Dev\n\temail = jane@example.com\n"
+                    "[commit]\n\tgpgsign\n"
+                )
+            single_gpgsign = git_commit_helper._git_config_get(
+                repo_valueless, "commit.gpgsign", env=base_env
+            )
+            batched = git_commit_helper._git_config_get_many(
+                repo_valueless,
+                ("user.name", "user.email", "commit.gpgsign", "user.signingkey"),
+                env=base_env,
+            )
+            self.assertEqual(batched["commit.gpgsign"], single_gpgsign)
+            self.assertIsNone(batched["commit.gpgsign"])
+            ident_valueless = git_commit_helper.agent_commit_identity(
+                repo_valueless,
+                model="opus",
+                base_env=base_env,
+            )
+            self.assertEqual(ident_valueless.author_name, "Jane Dev")
+            self.assertEqual(ident_valueless.committer_email, "jane+aw@example.com")
+            self.assertNotIn("GIT_CONFIG_KEY_0", ident_valueless.env)
+
+            # 4. Absent keys do not raise and produce no committer override.
+            repo_empty = root / "repo_empty"
+            repo_empty.mkdir()
+            subprocess.run(
+                ["git", "init", "-q"], cwd=repo_empty, env=base_env, check=True
+            )
+            ident_empty = git_commit_helper.agent_commit_identity(
+                repo_empty,
+                model="opus",
+                base_env=base_env,
+            )
+            self.assertIsNone(ident_empty.author_name)
+            self.assertIsNone(ident_empty.author_email)
+            self.assertEqual(ident_empty.committer_name, "")
+            self.assertEqual(ident_empty.committer_email, "")
+            self.assertNotIn("GIT_COMMITTER_NAME", ident_empty.env)
+            self.assertNotIn("GIT_COMMITTER_EMAIL", ident_empty.env)
+
+            # 5. Monkeypatching _git_config_get still works via the fallback path.
+            stub_vals = {
+                "user.name": "Patched User",
+                "user.email": "patched@example.com",
+                "commit.gpgsign": "false",
+                "user.signingkey": None,
+            }
+            with mock.patch.object(
+                git_commit_helper,
+                "_git_config_get",
+                side_effect=lambda _r, k, env=None: stub_vals.get(k),
+            ):
+                ident_patched = git_commit_helper.agent_commit_identity(
+                    repo_empty,
+                    model="opus",
+                    base_env=base_env,
+                )
+            self.assertEqual(ident_patched.author_name, "Patched User")
+            self.assertEqual(ident_patched.author_email, "patched@example.com")
+            self.assertEqual(ident_patched.committer_email, "patched+aw@example.com")
