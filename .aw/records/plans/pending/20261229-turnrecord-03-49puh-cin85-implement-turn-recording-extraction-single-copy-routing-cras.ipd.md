@@ -17,41 +17,41 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Turn extraction, single-copy routing, crash importer, and meta_log_append_gate
 
-- [ ] E-01 Build per-host `op: turn` event extraction from session logs and run state in `agent_workflows/turn_recording.py` (proposed) (`11dih-koc76 G1`, `11dih-koc76 G2`, `11dih-koc76 R-01`, `11dih-koc76 R-03`, `11dih-koc76 R-04`).
+- [x] E-01 Build per-host `op: turn` event extraction from session logs and run state in `agent_workflows/turn_recording.py` (proposed) (`11dih-koc76 G1`, `11dih-koc76 G2`, `11dih-koc76 R-01`, `11dih-koc76 R-03`, `11dih-koc76 R-04`).
   - Depends on: none
   - Expected outcome: `build_turn_event` in `agent_workflows/turn_recording.py` (proposed) parses a host session log and attempt metadata from `state.json` into a validated `op: turn` event dict and `actor = {"tool": driver_tool}` (with `actor.model` strictly absent):
     1. **Shared step and `AW-ITEM` parsing:** calls `agent_workflows/run_index.py::_parse_session_steps_with_attribution(session_path, ctx, known_item_ids=known_item_ids)` (from Order 01 `89mij-zex34`), passing `known_item_ids = {row["item_id"] for row in artifact_meta.extract_plan_items_from_text(plan_text)}` when the target artifact is a plan (`ipd`) and `known_item_ids = None` for non-checklist artifacts (`spec`, `backlog`, `prompt`, `research`, charging steps to `"unattributed"` with `attribution_errors = 0`). Passes the returned marker-level `attribution_errors` directly into `turn_telemetry.build_turn_items_split` with `attribution: "self-reported"`.
     2. **Per-host token mapping:** handles all four registered hosts (`oc`, `agy`, `kiro`, `codex`): OpenCode `cache.read`/`cache.write`; Antigravity `output_tokens` unchanged, `thinking_tokens -> reasoning`, and fallback `total = input + output` without double-counting thinking tokens; Codex `cached_input_tokens -> cache_read`, uncached `input = max(0, input_tokens - cached_input_tokens)`, and `reasoning_tokens -> reasoning`; and Kiro/generic usage keys. Omits unreported token components rather than writing `0`.
     3. **Canonical money and optional pricing:** formats bare host numbers as exact canonical base-10 decimal strings (`turn_telemetry.format_canonical_decimal`) with `currency: "USD"` (United States Dollars), `cost_source: "host-recorded"`, and no `price_rate_set`; supports optional `agent_workflows/run_analytics_pricing.py` pricing (`cost_source: "priced"` + `price_rate_set`, passing `cost_source="priced"` and `price_schedule` into `build_turn_items_split` and catching `PricingRefusal` cleanly by omitting `cost`/`cost_source`/`price_rate_set`); and omits `cost`/`cost_source`/`price_rate_set` when no cost exists.
     4. **Optional metadata, cut-off timestamps, deduplication, privacy, and ad-hoc skip:** omits absent `model`/`requested_model`/`variant` (never writing empty strings) and never includes forbidden keys (`session_id`, `verify_session_id`, `argv`, prompt bodies, tool I/O, or absolute host paths per `11dih-koc76 R-08`). For cut-off `outcome: "interrupted"` turns, derives `ended_at` from the maximum parsed Coordinated Universal Time (UTC) timestamp across parsed steps, raw session JSONL event timestamps (covering crashes after non-step events such as `step_start` or `text`), and matching `events.jsonl` records if `>= started_at`, else omits both `ended_at` and `wall_seconds`. Deduplicates `34var-nim29` Prompt 1 pairs (`attempt-N.jsonl` + `attempt-N-review-step-01-<label>.jsonl`), and skips untracked `adhoc-prompt` runs (`artifact_type == "adhoc-prompt"` or `id6 == "adhoc0"`).
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Implement single-copy turn routing helpers (lane worktree, parked review-sweep branch, and `main` under integration lock) in `agent_workflows/turn_recording.py` (proposed) (`11dih-koc76 G1`, `11dih-koc76 R-02`).
+- [x] E-02 Implement single-copy turn routing helpers (lane worktree, parked review-sweep branch, and `main` under integration lock) in `agent_workflows/turn_recording.py` (proposed) (`11dih-koc76 G1`, `11dih-koc76 R-02`).
   - Depends on: E-01
   - Expected outcome: `agent_workflows/turn_recording.py` exports `turn_identity_key(ev)`, `log_has_turn_identity(repo_or_wt, id6, identity, *, git_ref=None)`, `record_turn_on_lane(lane_root, id6, event, actor, *, commit_message=None)`, `record_turn_on_main(repo_root, id6, event, actor, *, commit_message=None)`, and `flush_unmerged_lane_turns_to_main(repo_root, lane_root, item, state, *, actor_tool)`. Rules enforced:
     1. **Artifact-log access (`45xew-rij49` 4.3):** validate `id6` via `agent_workflows/artifact_core.py::is_valid_artifact_id` and never open `.aw/records/meta/<id>.jsonl` directly outside `artifact_meta`. In `log_has_turn_identity`, read working-tree history via `agent_workflows/artifact_meta.py::history(id6, project_context=...)` when `git_ref is None` and read committed ref history via `agent_workflows/artifact_meta.py::read_at(id6, git_ref, project_context=...)` (falling back to `_read_log_state_at` if a mirror is absent on an intermediate ref) when `git_ref` is supplied; skip cleanly without creating orphan logs if the target metadata log does not exist.
     2. **Lane recording (`record_turn_on_lane`):** checks both the lane working tree and `main` so a turn identity is never written twice, appends `op: turn` via `artifact_meta.append` into the lane worktree's `.aw/records/meta/<id6>.jsonl`, and makes a path-scoped commit on the lane branch via `agent_workflows/git_commit_helper.py::offer_commit` (same path-scoped commit helper as `aw commit --no-plan`).
     3. **Main recording (`record_turn_on_main`):** acquires the repository integration lock via `agent_workflows/runner_shared.py::integration_lock(repo_root, holder_label=...)` (failing closed if `not outcome.acquired`), re-checks `main`'s `.aw/records/meta/<id6>.jsonl` inside the lock for duplicates, appends `op: turn` via `artifact_meta.append`, and commits path-scoped in-process via `agent_workflows/git_commit_helper.py::offer_commit` (which holds `commit_lock.writer_lock` in-process without subprocess deadlock and never modifies or deletes committed turns on a discarded lane).
     4. **Unmerged flush, production target, and post-finalize turns:** `flush_unmerged_lane_turns_to_main` transfers any missing attempt turns from a displaced, abandoned, or terminal unmerged lane to `main` via `record_turn_on_main` (before any fresh lane is cut) while marking the discarded lane non-adoptable; production turns always target the producing spec or backlog item's `id6` (never a newly produced plan); and post-finalize turns (`merge-conflict`, `audit`) append cleanly after `op: finalize` or terminal `transition`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Implement the idempotent crash importer `import_turns_for_run` in `agent_workflows/turn_recording.py` (proposed) (`11dih-koc76 R-02`).
+- [x] E-03 Implement the idempotent crash importer `import_turns_for_run` in `agent_workflows/turn_recording.py` (proposed) (`11dih-koc76 R-02`).
   - Depends on: E-02
   - Expected outcome: `import_turns_for_run(repo_root, run_dir, *, dry_run=False, actor_tool="aw_runs_import_turns", skip_live_check=False)` in `agent_workflows/turn_recording.py`:
     1. **Fail-closed live-run guard:** checks `agent_workflows/platform_lock.py::probe_free(run_dir / "driver.lock")` unless `skip_live_check=True` (passed explicitly by `aw <host> run resume` while holding that run's own lock); refuses with `LiveRunImportRefusedError` whenever `probe_free(...) is not True` (both `False` held and `None` unprobeable).
     2. **Ad-hoc skip and durable run scan:** skips untracked `adhoc-prompt` runs cleanly with zero writes and `skipped_reason = "adhoc-prompt"`. Inspects durable run records (`state.json`, `events.jsonl`, `sessions/*.jsonl`) for every ended or cut-off turn (setting `outcome = "interrupted"` when cut off and deriving `ended_at` from the last observed step, raw session event, or `events.jsonl` UTC timestamp if `>= started_at`, else omitting `ended_at` and `wall_seconds`), and resolves dispatch-order `turn_index` via `turn_telemetry.resolve_dispatch_turn_indices`.
     3. **Cross-branch deduplication and single-copy write:** checks `(run_id, item_position, attempt, turn_role, turn_index)` across the active lane worktree or parked branch (`aw/parked/<run_id>/<id6>`) AND `main`, skipping turns already present anywhere (guaranteeing idempotency on repeat runs). Appends each missing turn once: to the active mergeable/adoptable lane worktree if present; onto `aw/parked/<run_id>/<id6>` via an isolated temporary worktree (`git worktree add`, `record_turn_on_lane`, and guaranteed `git worktree remove --force` in `finally:` without touching the shared review-sweep checkout) when a parked branch exists; else to `main` via `record_turn_on_main` under `runner_shared.integration_lock`. Under `dry_run=True`, performs zero writes and returns the planned `TurnImportReport` (`imported`, `skipped_existing`, `skipped_adhoc`, `targets`, `dry_run`).
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Verify and update `agent_workflows/hooks/meta_log_append_gate.py` for post-finalize `op: turn` appends on terminal plan logs and terminal non-IPD logs (`11dih-koc76 R-06`).
+- [x] E-04 Verify and update `agent_workflows/hooks/meta_log_append_gate.py` for post-finalize `op: turn` appends on terminal plan logs and terminal non-IPD logs (`11dih-koc76 R-06`).
   - Depends on: E-01
   - Expected outcome: `agent_workflows/hooks/meta_log_append_gate.py` keeps `"turn"` in `_TERMINAL_FREE_OPS`, accepts staged post-finalize `op: turn` appends on terminal `ipd` logs (`executed`, `superseded`, `not-executed`), on terminal non-`ipd` logs (`spec` `implemented` / `superseded`, `backlog` `done`, `research` `archive`, matching `agent_workflows/artifact_meta.py::terminal_statuses_for`), and on `prompt` `executed` logs (`terminal_statuses_for("prompt")` is empty so `terminal_log_refusals` accepts them cleanly), still refuses invalid or non-append `op: turn` mutations (delegated through `artifact_meta.check_staged_log_append`), and updates stale comments referencing `34yef-mak44` for `turn` to `11dih-koc76`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Add behavioral tests in `tests/test_turn_recording_and_routing.py` (proposed) and `tests/test_meta_log_append_gate.py` covering per-host extraction, single-copy routing, crash import, and terminal-log hook acceptance (`11dih-koc76 R-01`, `11dih-koc76 R-02`, `11dih-koc76 R-03`, `11dih-koc76 R-04`, `11dih-koc76 R-06`).
+- [x] E-05 Add behavioral tests in `tests/test_turn_recording_and_routing.py` (proposed) and `tests/test_meta_log_append_gate.py` covering per-host extraction, single-copy routing, crash import, and terminal-log hook acceptance (`11dih-koc76 R-01`, `11dih-koc76 R-02`, `11dih-koc76 R-03`, `11dih-koc76 R-04`, `11dih-koc76 R-06`).
   - Depends on: E-03, E-04
   - Expected outcome: `tests/test_turn_recording_and_routing.py` (proposed) exercises real git repositories and worktrees to prove: (a) per-host token mapping for OpenCode, Antigravity, Codex, and Kiro fixtures, `AW-ITEM` plan-checklist lookup vs non-IPD `known_item_ids=None` and `attribution_errors`, `priced` (including `PricingRefusal` omission) vs `host-recorded` cost, cut-off `interrupted` `ended_at` handling (including crash after a non-step event and omission when no timestamp `>= started_at`), Prompt 1 deduplication, `11dih-koc76 R-08` omission of forbidden keys/paths, and `adhoc-prompt` skipping; (b) lane turn reaching `main` once via fast-forward integration; (c) adoptable lane retaining its turns and reaching `main` once after adoption and integration; (d) parked review turns surviving sweep-lane reset on `aw/parked/<run_id>/<id6>` and crash-importing onto a parked branch via temporary worktree without dirtying the sweep lane; (e) terminal unmerged, displaced-before-fresh-lane, and audit turns committing in `main` under `runner_shared.integration_lock` with zero duplicates; and (f) crash importer appending missing turns once (`outcome: "interrupted"` if cut off), remaining idempotent on repeat runs, previewing cleanly under `dry_run=True`, refusing held (`False`) and unprobeable (`None`) `driver.lock` states, and skipping `adhoc-prompt` runs cleanly. `tests/test_meta_log_append_gate.py` proves staged post-finalize `op: turn` appends pass `meta_log_append_gate` on executed plan logs and terminal non-`ipd` logs (`spec` `implemented`, `backlog` `done`, `research` `archive`, plus `prompt` `executed`) while invalid `op: turn` payloads are refused.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -136,30 +136,82 @@ No open questions. Specification `11dih-koc76` resolved single-copy routing and 
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_turn_recording_and_routing.py` output confirming (`11dih-koc76 AC-01`, `11dih-koc76 AC-03`, `11dih-koc76 AC-04`) `build_turn_event` accurately maps OpenCode, Antigravity (output unchanged, no thinking double-count), Codex (`cached_input_tokens` subtracted from `input_tokens`), and Kiro tokens, sets `actor.tool` without `actor.model`, omits absent metadata, forbidden keys/paths (`11dih-koc76 R-08`), and unreported tokens, computes `AW-ITEM` splits and marker-level `attribution_errors` against plan checklist IDs (and `known_item_ids=None` on non-IPD artifacts), handles `host-recorded` USD and `priced` costs (omitting cleanly on `PricingRefusal`), derives cut-off `interrupted` `ended_at` from steps/session events/`events.jsonl` or omits both, deduplicates Prompt 1 pairs, and skips `adhoc-prompt` runs (`id6: "adhoc0"`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_turn_recording_and_routing.py
+    Using --randomly-seed=888954884
+    collected 12 items
+    tests/test_turn_recording_and_routing.py ............ [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    12 passed in 3.96s
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_turn_recording_and_routing.py` output confirming (`11dih-koc76 AC-02`) lane turns reach `main` once via integration, adoptable lane turns stay on the lane and reach `main` once after adoption and integration, parked review turns survive sweep-lane reset on `aw/parked/<run_id>/<id6>`, terminal unmerged / displaced / audit turns commit to `main` under `runner_shared.integration_lock` via `git_commit_helper.offer_commit` (before cutting a fresh lane when displaced) with zero duplicates, and production turns target the spec or backlog `id6`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_turn_recording_and_routing.py
+    Using --randomly-seed=888954884
+    collected 12 items
+    tests/test_turn_recording_and_routing.py ............ [100%]
+    12 passed in 3.96s
+    ```
+    Covers `test_lane_turn_and_adoptable_lane_reach_main_once_via_integration`, `test_parked_review_turns_survive_sweep_lane_reset`, and `test_flush_displaced_terminal_unmerged_audit_and_production_target`.
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_turn_recording_and_routing.py` output confirming (`11dih-koc76 AC-02`) `import_turns_for_run` imports missing turns once after a simulated crash (`outcome: "interrupted"` with last-observed or omitted `ended_at`), appends to parked branches via isolated temporary worktrees without touching the sweep lane, previews cleanly under `dry_run=True`, stays idempotent on repeat runs, checks active lane/parked branch and `main`, skips `adhoc-prompt` runs cleanly, and refuses when `probe_free(driver.lock)` is `False` (held) or `None` (unprobeable).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_turn_recording_and_routing.py
+    Using --randomly-seed=888954884
+    collected 12 items
+    tests/test_turn_recording_and_routing.py ............ [100%]
+    12 passed in 3.96s
+    ```
+    Covers `test_import_turns_for_run_crash_idempotency_dry_run_and_main_routing`, `test_import_turns_for_run_active_lane_and_parked_branch_temp_worktree`, `test_import_turns_for_run_live_lock_unprobeable_and_adhoc_skip`, and `test_import_turns_for_run_preserves_dispatch_order_across_zero_step_turns`.
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_meta_log_append_gate.py` output confirming (`11dih-koc76 AC-02`) staged post-finalize `op: turn` appends pass `meta_log_append_gate` on executed plan logs, terminal non-`ipd` logs (`spec` `implemented`, `backlog` `done`, `research` `archive`), and `prompt` `executed` logs while invalid `op: turn` payloads are refused, and stale `34yef-mak44` turn comments are updated to `11dih-koc76`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_meta_log_append_gate.py
+    Using --randomly-seed=1173193161
+    collected 35 items
+    tests/test_meta_log_append_gate.py ................................... [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    35 passed in 6.38s
+    ```
+    Stale `34yef-mak44` turn comments in `agent_workflows/hooks/meta_log_append_gate.py` updated to `11dih-koc76`.
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Pasted bare `python3 -m pytest`, `python3 -m mypy agent_workflows/turn_recording.py agent_workflows/hooks/meta_log_append_gate.py`, `aw check --agent`, and `aw check meta --agent` outputs confirming (`11dih-koc76 AC-01`, `11dih-koc76 AC-02`) all pass with zero errors.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest
+    NOTE: 12529 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    4037 passed, 1 skipped, 7 warnings in 29.19s (exit 0)
+
+    $ python3 -m pytest -o addopts="" tests/test_artifact_meta_turn.py
+    collected 40 items
+    40 passed in 0.71s
+
+    $ python3 -m mypy agent_workflows/turn_recording.py agent_workflows/hooks/meta_log_append_gate.py
+    Success: no issues found in 2 source files
+
+    $ aw check --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":48,"findings_by_severity":{"error":0,"warning":0,"info":48},"evidence":["inventory","rules"],...}
+
+    $ aw check meta --agent
+    {"schema":"aw.agent/v1","kind":"summary","cmd":"check meta","outcome":"clean","exit":0,"total":0,"emitted":0,"omitted":0,"complete":true,"checked":4288,"counts_by_rule":{},"not_applicable":[]}
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

@@ -12,7 +12,7 @@ In phase B no log files exist in this repository, so the hook is a fast no-op he
 TERMINAL-LOG RULES (IPD `28wum-fon85` E-04, spec `45xew-rij49` 5.2 step 4a, OQ-30, AC-16 case 2). Once a
 plan's log has reached a terminal status (`plans.TERMINAL`) at HEAD, an append that passes the loader
 is still refused unless every event in it is one a terminal log accepts: `note`, `review`,
-`review_rebind`, `turn` (once spec `34yef-mak44` registers it), `rename` with a verb in
+`review_rebind`, `turn` (registered by spec `11dih-koc76` R-01 / R-06), `rename` with a verb in
 `artifact_meta.RENAME_VERBS` (with a `set` of `set`/`order` in the same append), and a `set`/`unset`
 of `short_description`. Status, the
 attestations (`readiness`, `approval`, `coverage`), `scope_result`, `blocks_release` and every other
@@ -34,9 +34,9 @@ from typing import Any, Dict, List, Optional, Tuple
 
 _RULE = "check.meta-log-append"
 
-# Ops a terminal log accepts with no further condition (OQ-30). `turn` is reserved today
-# (`artifact_meta.RESERVED_OPS`), so the loader refuses it before this rule runs; it is listed so the
-# rule needs no edit once spec `34yef-mak44` registers it.
+# Ops a terminal log accepts with no further condition (OQ-30). `turn` is registered in
+# `artifact_meta.COVERED_OPS` by spec `11dih-koc76` (R-01 / R-06), so valid post-finalize
+# `op: turn` appends pass both `artifact_meta.check_staged_log_append` and terminal-log checks.
 _TERMINAL_FREE_OPS = frozenset(("note", "review", "review_rebind", "turn"))
 _TERMINAL_SHORT_DESCRIPTION = frozenset(("short_description",))
 _TERMINAL_RENAME_SET_FIELDS = frozenset(("set", "order"))

@@ -1029,7 +1029,7 @@ def test_terminal_log_refuses_finalize_without_reopen_and_accepts_reopen_refinal
 
 @pytest.mark.core
 def test_terminal_append_refusal_permits_turn_event_on_executed_plan() -> None:
-    """_terminal_append_refusal returns None for a turn event on a terminal executed plan log (34yef-mak44 R-09)."""
+    """_terminal_append_refusal returns None for a turn event on a terminal executed plan log (11dih-koc76 R-06)."""
     from agent_workflows.hooks import meta_log_append_gate as gate
 
     turn_ev = {
@@ -1037,7 +1037,7 @@ def test_terminal_append_refusal_permits_turn_event_on_executed_plan() -> None:
         "seq": 7,
         "append": 7,
         "at": "2026-12-29T12:11:00Z",
-        "actor": {"tool": "aw runner"},
+        "actor": {"tool": "oc_runipd"},
         "op": "turn",
     }
     assert (
@@ -1049,3 +1049,167 @@ def test_terminal_append_refusal_permits_turn_event_on_executed_plan() -> None:
         )
         is None
     )
+
+
+def _valid_staged_turn_event(
+    seq: int,
+    append: int,
+    *,
+    run_id: str = "run-20261229T120000Z-500",
+    turn_role: str = "audit",
+    turn_index: int = 1,
+    at: str = "2026-12-29T12:12:00Z",
+    actor: Dict[str, Any] | None = None,
+) -> Dict[str, Any]:
+    return {
+        "v": 1,
+        "seq": seq,
+        "append": append,
+        "at": at,
+        "actor": actor if actor is not None else {"tool": "oc_runipd"},
+        "op": "turn",
+        "run_id": run_id,
+        "item_position": 1,
+        "attempt": 1,
+        "turn_role": turn_role,
+        "turn_index": turn_index,
+        "host": "oc",
+        "started_at": "2026-12-29T12:11:00Z",
+        "ended_at": "2026-12-29T12:11:30Z",
+        "wall_seconds": 30.0,
+        "step_count": 1,
+        "outcome": "succeeded",
+        "tokens": {"input": 100, "output": 20, "total": 120},
+        "cost": {"amount": "0.001", "currency": "USD"},
+        "cost_source": "host-recorded",
+        "items": [
+            {
+                "item_id": "unattributed",
+                "step_count": 1,
+                "tokens": {"input": 100, "output": 20, "total": 120},
+                "cost": {"amount": "0.001", "currency": "USD"},
+                "wall_seconds": 30.0,
+            }
+        ],
+        "attribution": "self-reported",
+        "attribution_errors": 0,
+    }
+
+
+@pytest.mark.parametrize(
+    ("id6", "art_type", "terminal_status", "rel_path", "use_executed_plan_base"),
+    [
+        (
+            "trn101",
+            "ipd",
+            "executed",
+            "plans/executed/20261109-demo-01-trn101-sample.ipd.md",
+            True,
+        ),
+        (
+            "trn102",
+            "ipd",
+            "superseded",
+            "plans/superseded/20261229-demo-01-trn102-p.ipd.md",
+            False,
+        ),
+        (
+            "trn103",
+            "ipd",
+            "not-executed",
+            "plans/not-executed/20261229-demo-01-trn103-p.ipd.md",
+            False,
+        ),
+        (
+            "trn104",
+            "spec",
+            "implemented",
+            "specs/implemented/20261229-demo-01-trn104-s.spec.md",
+            False,
+        ),
+        (
+            "trn105",
+            "spec",
+            "superseded",
+            "specs/superseded/20261229-demo-01-trn105-s.spec.md",
+            False,
+        ),
+        (
+            "trn106",
+            "backlog",
+            "done",
+            "backlog/done/20261229-demo-01-trn106-b.backlog.md",
+            False,
+        ),
+        (
+            "trn107",
+            "research",
+            "archive",
+            "research/archive/20261229-demo-01-trn107-r.research.md",
+            False,
+        ),
+        (
+            "trn108",
+            "prompt",
+            "executed",
+            "prompts/executed/20261229-demo-01-trn108-pr.prompt.md",
+            False,
+        ),
+    ],
+)
+def test_terminal_logs_accept_valid_staged_turn_and_refuse_invalid_turn(
+    tmp_path: Path,
+    id6: str,
+    art_type: str,
+    terminal_status: str,
+    rel_path: str,
+    use_executed_plan_base: bool,
+) -> None:
+    """meta_log_append_gate accepts valid post-finalize op: turn on terminal ipd/non-ipd/prompt logs and refuses invalid op: turn payloads (11dih-koc76 R-06)."""
+    from agent_workflows.hooks import meta_log_append_gate as gate
+
+    repo = _init_git_repo(tmp_path)
+    if use_executed_plan_base:
+        base = _executed_plan_base_events(id6)
+    else:
+        base = _terminal_seed_events(id6, art_type, terminal_status, rel_path)[:1]
+    log_file = _seed_committed_log(repo, id6, base)
+    rel_log = f".aw/records/meta/{id6}.jsonl"
+    next_seq = base[-1]["seq"] + 1
+
+    # 1. Valid staged post-finalize op: turn passes both gate.check and CLI.
+    good_turn = _valid_staged_turn_event(seq=next_seq, append=next_seq)
+    _write_lf(log_file, "".join(meta.encode_event(e) for e in [*base, good_turn]))
+    _git(repo, "add", rel_log)
+    rc_ok, msgs_ok = gate.check(repo)
+    assert rc_ok == 0, msgs_ok
+
+    # 2. Invalid op: turn payload (forbidden actor.model) is refused.
+    bad_actor_turn = _valid_staged_turn_event(
+        seq=next_seq,
+        append=next_seq,
+        actor={"tool": "oc_runipd", "model": "anthropic/claude-sonnet-4"},
+    )
+    _write_lf(log_file, "".join(meta.encode_event(e) for e in [*base, bad_actor_turn]))
+    _git(repo, "add", rel_log)
+    rc_bad_actor, msgs_bad_actor = gate.check(repo)
+    assert rc_bad_actor == 1 and msgs_bad_actor
+
+    # 3. Invalid op: turn payload (forbidden key session_id) is refused.
+    bad_key_turn = _valid_staged_turn_event(seq=next_seq, append=next_seq)
+    bad_key_turn["session_id"] = "ses_" + "1234567890abcdef"
+    _write_lf(log_file, "".join(meta.encode_event(e) for e in [*base, bad_key_turn]))
+    _git(repo, "add", rel_log)
+    rc_bad_key, msgs_bad_key = gate.check(repo)
+    assert rc_bad_key == 1 and msgs_bad_key
+
+    # 4. Duplicate turn identity in same staged append is refused.
+    dup_turn_1 = _valid_staged_turn_event(seq=next_seq, append=next_seq)
+    dup_turn_2 = _valid_staged_turn_event(seq=next_seq + 1, append=next_seq)
+    _write_lf(
+        log_file,
+        "".join(meta.encode_event(e) for e in [*base, dup_turn_1, dup_turn_2]),
+    )
+    _git(repo, "add", rel_log)
+    rc_dup, msgs_dup = gate.check(repo)
+    assert rc_dup == 1 and msgs_dup
