@@ -1,6 +1,6 @@
 ---
 id: 76zud-raf26
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/76zud-raf26.jsonl; use `aw show 76zud-raf26`; agents read .aw/AGENT_QUICKSTART.md -->
 
