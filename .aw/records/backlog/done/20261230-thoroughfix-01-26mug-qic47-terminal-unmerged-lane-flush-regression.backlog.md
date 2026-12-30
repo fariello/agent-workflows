@@ -1,6 +1,6 @@
 ---
 id: 26mug-qic47
-status: open
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/26mug-qic47.jsonl; use `aw show 26mug-qic47`; agents read .aw/AGENT_QUICKSTART.md -->
 
