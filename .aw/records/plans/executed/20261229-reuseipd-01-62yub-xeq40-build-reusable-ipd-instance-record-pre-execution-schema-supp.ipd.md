@@ -1,6 +1,6 @@
 ---
 id: 62yub-xeq40
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/62yub-xeq40.jsonl; use `aw show 62yub-xeq40`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Build reusable IPD instance record, pre-execution schema support, and non-terminalization guards
