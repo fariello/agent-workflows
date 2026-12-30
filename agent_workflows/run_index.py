@@ -18,8 +18,8 @@ Stdlib only (plus intra-package imports).
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Set as AbstractSet
 from datetime import datetime, timezone
-from decimal import Decimal, InvalidOperation
 import getpass
 import hashlib
 import json
@@ -43,6 +43,7 @@ from agent_workflows import (
     run_analytics_telemetry,
     run_dashboard,
     runner_shared,
+    turn_telemetry,
 )
 
 __all__ = [
@@ -94,25 +95,8 @@ RUN_INDEX_TABLES: tuple[str, ...] = (
     "turn_steps",
 )
 
-# Closed turn_role registry matching spec 34yef-mak44 R-03.
-TURN_ROLES: tuple[str, ...] = (
-    "execute",
-    "verify",
-    "correction",
-    "carrier-verification",
-    "gate-answer",
-    "merge-conflict",
-    "defect-reask",
-    "questions-reask",
-    "combined-red",
-    "spec-anchor",
-    "hook-refusal",
-    "audit",
-    "review",
-    "review-step",
-    "produce",
-)
-_TURN_ROLES_SET: frozenset[str] = frozenset(TURN_ROLES)
+# Closed 16-role turn_role registry matching spec 11dih-koc76 R-01 (single source: turn_telemetry).
+TURN_ROLES: tuple[str, ...] = turn_telemetry.TURN_ROLES
 
 _OUTCOME_STEM_RE = re.compile(
     rf"\A(?P<pos>\d+)-(?P<id6>{artifact_core.ARTIFACT_ID_PATTERN})"
@@ -212,12 +196,7 @@ _TELEMETRY_NAMED_RESOURCE_KEYS: frozenset[str] = frozenset(
     }
 )
 
-_ISO_CURRENCY_RE = re.compile(r"\A[A-Z]{3}\Z", re.ASCII)
-_AW_ITEM_LINE_RE = re.compile(r"\A[ \t]*AW-ITEM:[ \t]*([^\s]+)[ \t]*\Z")
-_VALID_AW_ITEM_ID_RE = re.compile(r"\A[EV]-\d+[a-z]?\Z")
-_FENCE_LINE_RE = re.compile(r"\A[ \t]*(`{3,}|~{3,})(.*)\Z")
 _PROMPT1_REVIEW_STEP_RE = re.compile(r"\Areview-step-0?1-[a-z0-9-]+\Z", re.ASCII)
-_NATURAL_NUM_SPLIT_RE = re.compile(r"(\d+)")
 
 _STEP_FORBIDDEN_KEYS: frozenset[str] = frozenset(
     {
@@ -1007,44 +986,8 @@ def _as_nonneg_int(value: Any) -> int | None:
     return parsed if parsed >= 0 else None
 
 
-def format_canonical_decimal(value: Any) -> str | None:
-    """Format a non-negative numeric cost as an exact canonical base-10 decimal string.
-
-    Matches spec ``34yef-mak44`` R-06: ``^(0|[1-9][0-9]*)(\\.[0-9]+)?$`` with no scientific
-    notation and no redundant trailing fractional zeros (e.g. ``5e-05`` -> ``"0.00005"``,
-    ``1.50`` -> ``"1.5"``, ``0.0`` -> ``"0"``). Returns ``None`` for ``None`` or blank text.
-    """
-    if value is None or isinstance(value, bool):
-        return None
-    if isinstance(value, Decimal):
-        dec = value
-    elif isinstance(value, int):
-        dec = Decimal(value)
-    elif isinstance(value, float):
-        if math.isnan(value) or math.isinf(value):
-            raise ValueError(f"non-finite decimal value: {value!r}")
-        dec = Decimal(repr(value))
-    elif isinstance(value, str):
-        cleaned = value.strip()
-        if not cleaned:
-            return None
-        try:
-            dec = Decimal(cleaned)
-        except InvalidOperation as exc:
-            raise ValueError(f"invalid decimal value: {value!r}") from exc
-    else:
-        raise ValueError(f"unsupported decimal value type: {type(value).__name__}")
-
-    if dec.is_nan() or dec.is_infinite():
-        raise ValueError(f"non-finite decimal value: {value!r}")
-    if dec < 0:
-        raise ValueError(f"negative decimal value: {value!r}")
-    if dec == 0:
-        return "0"
-    rendered = format(dec, "f")
-    if "." in rendered:
-        rendered = rendered.rstrip("0").rstrip(".")
-    return rendered
+# Canonical base-10 decimal formatter (spec 11dih-koc76 R-04; single source: turn_telemetry).
+format_canonical_decimal = turn_telemetry.format_canonical_decimal
 
 
 def _as_count(value: Any) -> int | None:
@@ -2704,7 +2647,7 @@ def _extract_cost_and_currency(
 
     if isinstance(currency_cand, str):
         cur_up = currency_cand.strip().upper()
-        if _ISO_CURRENCY_RE.match(cur_up):
+        if turn_telemetry.ISO_4217_RE.match(cur_up):
             return amount_str, cur_up
     return amount_str, "USD"
 
@@ -2713,134 +2656,33 @@ def _map_turn_role(
     vpre: str | None,
     role_suffix: str | None,
     item_action: str | None,
+    *,
+    is_turn_correction_retry: bool = False,
+    strict_suffix: bool = False,
 ) -> str:
     """Deterministically map session filename groups and item action to ``TURN_ROLES``."""
-    if vpre == "verify" or role_suffix == "verify":
-        return "verify"
-
-    if not role_suffix:
-        act = (item_action or "").strip().lower()
-        if act in ("execute", "review", "produce", "audit", "verify", "correction"):
-            return act
-        if act in ("plan", "graduate"):
-            return "produce"
-        return "execute"
-
-    low = role_suffix.strip().lower()
-    if low in _TURN_ROLES_SET:
-        return low
-    if low.startswith("review-step-"):
-        return "review-step"
-    if (
-        low.startswith(
-            (
-                "review-orchestrator-correction-",
-                "set-correction-",
-                "conformance-correction-",
-                "correction-",
-            )
-        )
-        or low.endswith("-correction")
-        or "correction" in low
-    ):
-        return "correction"
-    if low.startswith("questions-reask"):
-        return "questions-reask"
-    if low.startswith("defect-reask"):
-        return "defect-reask"
-    if low.startswith("gate-answer"):
-        return "gate-answer"
-    if low.startswith(
-        "merge-conflict"
-    ):  # aw: dead-status-token-exempt 34mub-ses61 Turn role prefix 'merge-conflict' is a turn_steps role, not a terminal status token.
-        return "merge-conflict"
-    if low.startswith("combined-red"):
-        return "combined-red"
-    if low.startswith("carrier-verification"):
-        return "carrier-verification"
-    if low.startswith("spec-anchor"):
-        return "spec-anchor"
-    if low.startswith("hook-refusal"):
-        return "hook-refusal"
-    if low.startswith("verify"):
-        return "verify"
-    if low.startswith("audit"):
-        return "audit"
-    if low.startswith("review"):
-        return "review"
-    if low.startswith("produce"):
-        return "produce"
-    return _map_turn_role(None, None, item_action)
+    return turn_telemetry.map_turn_role(
+        vpre,
+        role_suffix,
+        item_action,
+        is_turn_correction_retry=is_turn_correction_retry,
+        strict_suffix=strict_suffix,
+    )
 
 
-def _natural_sort_key(text: str) -> tuple[tuple[int, int | str], ...]:
-    parts: list[tuple[int, int | str]] = []
-    for chunk in _NATURAL_NUM_SPLIT_RE.split(text):
-        if not chunk:
-            continue
-        if chunk.isdigit():
-            parts.append((0, int(chunk)))
-        else:
-            parts.append((1, chunk))
-    return tuple(parts)
+_AwItemTracker = turn_telemetry.AwItemTracker
 
 
-class _AwItemTracker:
-    """Track active ``AW-ITEM: <E-nn|V-nn>`` outside fenced code blocks for one turn."""
-
-    def __init__(self) -> None:
-        self.active_item_id: str = "unattributed"
-        self._in_fence: bool = False
-        self._fence_char: str = ""
-        self._fence_len: int = 0
-
-    def reset_fence(self) -> None:
-        self._in_fence = False
-        self._fence_char = ""
-        self._fence_len = 0
-
-    def feed_text(self, text: Any, *, keep_fence: bool = False) -> None:
-        if not isinstance(text, str) or not text:
-            return
-        for line in text.splitlines():
-            m_fence = _FENCE_LINE_RE.match(line)
-            if m_fence:
-                marker = m_fence.group(1)
-                rest = m_fence.group(2)
-                if not self._in_fence:
-                    self._in_fence = True
-                    self._fence_char = marker[0]
-                    self._fence_len = len(marker)
-                    continue
-                if (
-                    marker[0] == self._fence_char
-                    and len(marker) >= self._fence_len
-                    and not rest.strip()
-                ):
-                    self._in_fence = False
-                    self._fence_char = ""
-                    self._fence_len = 0
-                    continue
-            if self._in_fence:
-                continue
-            m_item = _AW_ITEM_LINE_RE.match(line)
-            if m_item:
-                token = m_item.group(1).strip()
-                if _VALID_AW_ITEM_ID_RE.match(token):
-                    self.active_item_id = token
-                else:
-                    self.active_item_id = "unattributed"
-        if not keep_fence:
-            self.reset_fence()
-
-
-def _parse_session_steps(
+def _parse_session_steps_with_attribution(
     session_path: Path,
     ctx: PrivacyContext,
-) -> tuple[float | None, list[dict[str, Any]]]:
-    """Parse one host session JSONL file into normalized per-step dicts.
+    *,
+    known_item_ids: AbstractSet[str] | Iterable[str] | None = None,
+) -> tuple[float | None, list[dict[str, Any]], int]:
+    """Parse one host session JSONL file into normalized per-step dicts with attribution errors.
 
-    Returns ``(first_event_epoch, steps)``. Never copies assistant text or tool I/O.
+    Returns ``(first_event_epoch, steps, attribution_errors)``. Never copies assistant text or
+    tool I/O.
     """
     try:
         raw_text = session_path.read_text(encoding="utf-8", errors="replace")
@@ -2849,7 +2691,7 @@ def _parse_session_steps(
             f"session log unreadable ({session_path.name}): {exc.strerror or exc}"
         ) from exc
 
-    tracker = _AwItemTracker()
+    tracker = _AwItemTracker(known_item_ids=known_item_ids)
     steps: list[dict[str, Any]] = []
     first_epoch: float | None = None
     last_oc_step_start: float | None = None
@@ -3068,7 +2910,7 @@ def _parse_session_steps(
                 t_in = t_out = t_cr = t_cw = t_reas = t_tot = None
                 if usage is not None:
                     t_in = _as_nonneg_int(usage.get("input_tokens"))
-                    # Per 34yef-mak44 R-03: record Antigravity output_tokens unchanged,
+                    # Per 11dih-koc76 R-01: record Antigravity output_tokens unchanged,
                     # and derive fallback tokens_total as input_tokens + output_tokens
                     # without adding thinking_tokens twice.
                     t_out = _as_nonneg_int(usage.get("output_tokens"))
@@ -3426,7 +3268,51 @@ def _parse_session_steps(
             )
         )
 
+    return first_epoch, steps, tracker.attribution_errors
+
+
+def _parse_session_steps(
+    session_path: Path,
+    ctx: PrivacyContext,
+) -> tuple[float | None, list[dict[str, Any]]]:
+    """Parse one host session JSONL file into normalized per-step dicts.
+
+    Returns ``(first_event_epoch, steps)``. Never copies assistant text or tool I/O.
+    """
+    first_epoch, steps, _attribution_errors = _parse_session_steps_with_attribution(
+        session_path, ctx
+    )
     return first_epoch, steps
+
+
+def _read_events_for_turn_dispatch(run_dir: Path) -> list[dict[str, Any]]:
+    """Read raw event dicts from ``events.jsonl`` for dispatch-order ``turn_index`` resolution."""
+    events_path = run_dir / "events.jsonl"
+    try:
+        st = events_path.stat()
+    except FileNotFoundError:
+        return []
+    except OSError as exc:
+        raise RunIndexIsolationError(
+            f"events.jsonl unreadable: {exc.strerror or exc}"
+        ) from exc
+
+    if not stat.S_ISREG(st.st_mode):
+        return []
+
+    try:
+        with events_path.open("r", encoding="utf-8"):
+            pass
+    except OSError as exc:
+        raise RunIndexIsolationError(
+            f"events.jsonl unreadable: {exc.strerror or exc}"
+        ) from exc
+
+    raw_events: list[dict[str, Any]] = []
+    for _lineno, parsed in run_analytics_sources.iter_event_lines(events_path):
+        if isinstance(parsed, dict):
+            raw_events.append(parsed)
+    return raw_events
 
 
 def _extract_turn_steps(
@@ -3437,8 +3323,9 @@ def _extract_turn_steps(
     runs_root: Path,
     *,
     privacy_ctx: PrivacyContext | None = None,
+    events: Sequence[Mapping[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
-    """Extract ``turn_steps`` rows with ``34yef-mak44`` parity from ``sessions/*.jsonl``."""
+    """Extract ``turn_steps`` rows with ``11dih-koc76`` parity from ``sessions/*.jsonl``."""
     ctx = (
         privacy_ctx
         if privacy_ctx is not None
@@ -3465,6 +3352,10 @@ def _extract_turn_steps(
             f"sessions directory unreadable: {exc.strerror or exc}"
         ) from exc
 
+    resolved_events: Sequence[Mapping[str, Any]] = (
+        events if events is not None else _read_events_for_turn_dispatch(run_dir)
+    )
+
     _last_att, _pos_by_id6, action_by_pos, _attempts_by_pos = _queue_attempt_metadata(
         state
     )
@@ -3489,59 +3380,70 @@ def _extract_turn_steps(
             prompt1_step_pairs.add((pos, att))
         parsed_sessions.append((path, pos, att, vpre, role_suffix))
 
-    # Apply 34var-nim29 Prompt 1 deduplication: when both attempt-N.jsonl and
-    # attempt-N-review-step-01-<label>.jsonl exist for (pos, att), prefer review-step-01.
-    grouped_turns: dict[
-        tuple[int, int, str],
-        list[
-            tuple[
-                float | None,
-                tuple[
-                    tuple[tuple[int, int | str], ...], tuple[tuple[int, int | str], ...]
-                ],
-                list[dict[str, Any]],
-            ]
-        ],
-    ] = {}
+    # Apply 34var-nim29 Prompt 1 deduplication and retain 0-step turns during dispatch-order
+    # turn_index assignment so turn_steps.turn_index never shifts relative to turns.turn_index.
+    dispatch_entries: list[dict[str, Any]] = []
+    parsed_turn_steps: list[tuple[int, int, str, list[dict[str, Any]]]] = []
     for path, pos, att, vpre, role_suffix in parsed_sessions:
         if vpre is None and role_suffix is None and (pos, att) in prompt1_step_pairs:
             continue
-        turn_role = _map_turn_role(vpre, role_suffix, action_by_pos.get(pos))
+        is_retry = turn_telemetry.attempt_is_turn_correction_retry(state, pos, att)
+        turn_role = _map_turn_role(
+            vpre,
+            role_suffix,
+            action_by_pos.get(pos),
+            is_turn_correction_retry=is_retry,
+        )
         first_epoch, steps = _parse_session_steps(path, ctx)
+        sort_label = role_suffix or (vpre or "")
+        effective_suffix = (
+            role_suffix
+            if role_suffix is not None
+            else ("verify" if vpre == "verify" else "")
+        )
+        dispatch_entries.append(
+            {
+                "item_position": pos,
+                "attempt": att,
+                "turn_role": turn_role,
+                "log_suffix": effective_suffix,
+                "vpre": vpre,
+                "log_path": path.name,
+                "filename": path.name,
+                "first_epoch": first_epoch,
+                "sort_label": sort_label,
+            }
+        )
+        parsed_turn_steps.append((pos, att, turn_role, steps))
+
+    turn_indices = turn_telemetry.resolve_dispatch_turn_indices(
+        dispatch_entries, state=state, events=resolved_events
+    )
+
+    numbered_turns: list[tuple[int, int, str, int, list[dict[str, Any]]]] = []
+    for (pos, att, turn_role, steps), turn_index in zip(
+        parsed_turn_steps, turn_indices
+    ):
         if not steps:
             continue
-        sort_label = role_suffix or (vpre or "")
-        grouped_turns.setdefault((pos, att, turn_role), []).append(
-            (
-                first_epoch,
-                (_natural_sort_key(sort_label), _natural_sort_key(path.name)),
-                steps,
-            )
-        )
+        numbered_turns.append((pos, att, turn_role, turn_index, steps))
+
+    numbered_turns.sort(key=lambda item: (item[0], item[1], item[2], item[3]))
 
     rows: list[dict[str, Any]] = []
-    for pos, att, turn_role in sorted(grouped_turns.keys()):
-        turns = grouped_turns[(pos, att, turn_role)]
-        turns.sort(
-            key=lambda entry: (
-                0 if entry[0] is not None else 1,
-                entry[0] if entry[0] is not None else 0.0,
-                entry[1],
+    for pos, att, turn_role, turn_index, steps in numbered_turns:
+        for step_index, step in enumerate(steps, start=1):
+            rows.append(
+                {
+                    "run_id": run_id,
+                    "item_position": pos,
+                    "attempt_no": att,
+                    "turn_role": turn_role,
+                    "turn_index": turn_index,
+                    "step_index": step_index,
+                    **step,
+                }
             )
-        )
-        for turn_index, (_first_ep, _name_key, steps) in enumerate(turns, start=1):
-            for step_index, step in enumerate(steps, start=1):
-                rows.append(
-                    {
-                        "run_id": run_id,
-                        "item_position": pos,
-                        "attempt_no": att,
-                        "turn_role": turn_role,
-                        "turn_index": turn_index,
-                        "step_index": step_index,
-                        **step,
-                    }
-                )
 
     return rows
 
@@ -4053,7 +3955,8 @@ def join_event_attempt(
     )
 
 
-# Allowlisted sibling spec 34yef-mak44 tracked execution tables (static SQL only; never interpolate).
+# Allowlisted sibling spec 11dih-koc76 (turns, turn_items) and 34yef-mak44 (changed_paths, plan_items)
+# tracked execution tables (static SQL only; never interpolate).
 _TRACKED_EXECUTION_QUERIES: tuple[tuple[str, str], ...] = (
     ("turns", "SELECT * FROM turns WHERE id6 = ?"),
     ("turn_items", "SELECT * FROM turn_items WHERE id6 = ?"),
@@ -4507,7 +4410,7 @@ def query_artifact_runs(
             if join_res.ambiguous:
                 ambiguous_joins.append(join_res)
 
-    # 7. Read sibling spec 34yef-mak44 tracked execution tables when present (54kat-nex28 R-10).
+    # 7. Read sibling spec 11dih-koc76 / 34yef-mak44 tracked execution tables when present (54kat-nex28 R-10).
     tracked_execution: dict[str, tuple[dict[str, Any], ...]] = {}
     if include_tracked:
         present_tracked = _existing_tables(
