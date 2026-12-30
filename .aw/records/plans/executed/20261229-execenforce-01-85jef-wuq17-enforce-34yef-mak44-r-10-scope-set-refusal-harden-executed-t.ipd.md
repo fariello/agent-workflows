@@ -1,6 +1,6 @@
 ---
 id: 85jef-wuq17
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/85jef-wuq17.jsonl; use `aw show 85jef-wuq17`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Enforce 34yef-mak44 R-10 scope set refusal, harden executed_transition_gate per R-09, and update gate tests
