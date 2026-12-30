@@ -1261,3 +1261,226 @@ def test_owned_scope_field_and_enum_refusals_on_log(
     assert hashlib.sha256(log_path.read_bytes()).hexdigest() == log_sha_before
     assert hashlib.sha256(pair_path.read_bytes()).hexdigest() == pair_sha_before
     assert hashlib.sha256(log_bad_path.read_bytes()).hexdigest() == log_bad_before
+
+
+# --------------------------------------------------------------------------------------
+# IPD 87mof-biw64 (E-02 / V-02): Strict 34yef-mak44 R-01 writer refusal of bare
+# transition -> executed appends
+# --------------------------------------------------------------------------------------
+
+
+@pytest.mark.core
+def test_writer_refuses_bare_executed_transitions_and_accepts_finalize_or_rollup(
+    tmp_path: Path,
+) -> None:
+    """meta.append refuses bare non-orchestrator and pathless orchestrator executed transitions
+    without mutating disk, while accepting op: finalize and orchestrator rollup retirements."""
+    repo, records_root, _ = _setup_repo_layout(tmp_path)
+    _init_git_repo(repo)
+    ctx = meta.legacy_context(repo)
+
+    # (1a) Child plan (plan_role='child', order=1): bare transition -> executed refused
+    # both without path and with path; on-disk log bytes stay untouched.
+    child_id = "r01ch1"
+    meta.create(
+        child_id,
+        "ipd",
+        {"status": "approved", "plan_role": "child", "set": "demo", "order": 1},
+        "# Child Plan\n",
+        destination=f"plans/pending/{child_id}.ipd.md",
+        project_context=ctx,
+    )
+    child_log = records_root / "meta" / f"{child_id}.jsonl"
+    child_sha_before = hashlib.sha256(child_log.read_bytes()).hexdigest()
+
+    for bare_ev in (
+        {"op": "transition", "from": "approved", "to": "executed"},
+        {
+            "op": "transition",
+            "from": "approved",
+            "to": "executed",
+            "path": f"plans/executed/{child_id}.ipd.md",
+        },
+    ):
+        with pytest.raises(ValueError, match="op: finalize"):
+            meta.append(child_id, [bare_ev], expect_seq=1, project_context=ctx)
+        assert hashlib.sha256(child_log.read_bytes()).hexdigest() == child_sha_before
+
+    # (1b) Absent plan_role with order=1 (non-orchestrator per OQ-29): refused even with path.
+    no_role_id = "r01ch2"
+    meta.create(
+        no_role_id,
+        "ipd",
+        {"status": "approved", "set": "demo", "order": 1},
+        "# No-Role Child Plan\n",
+        destination=f"plans/pending/{no_role_id}.ipd.md",
+        project_context=ctx,
+    )
+    no_role_log = records_root / "meta" / f"{no_role_id}.jsonl"
+    no_role_sha_before = hashlib.sha256(no_role_log.read_bytes()).hexdigest()
+
+    with pytest.raises(ValueError, match="op: finalize"):
+        meta.append(
+            no_role_id,
+            [
+                {
+                    "op": "transition",
+                    "from": "approved",
+                    "to": "executed",
+                    "path": f"plans/executed/{no_role_id}.ipd.md",
+                }
+            ],
+            expect_seq=1,
+            project_context=ctx,
+        )
+    assert hashlib.sha256(no_role_log.read_bytes()).hexdigest() == no_role_sha_before
+
+    # (1c) Multi-transition append group on child (reviewed -> approved then approved -> executed):
+    # cannot bypass R-01 by placing another transition first in the append group.
+    multi_id = "r01ch3"
+    meta.create(
+        multi_id,
+        "ipd",
+        {"status": "reviewed", "plan_role": "child", "set": "demo", "order": 2},
+        "# Multi-Transition Child Plan\n",
+        destination=f"plans/pending/{multi_id}.ipd.md",
+        project_context=ctx,
+    )
+    multi_log = records_root / "meta" / f"{multi_id}.jsonl"
+    multi_sha_before = hashlib.sha256(multi_log.read_bytes()).hexdigest()
+
+    with pytest.raises(ValueError, match="op: finalize"):
+        meta.append(
+            multi_id,
+            [
+                {"op": "transition", "from": "reviewed", "to": "approved"},
+                {
+                    "op": "transition",
+                    "from": "approved",
+                    "to": "executed",
+                    "path": f"plans/executed/{multi_id}.ipd.md",
+                },
+            ],
+            expect_seq=1,
+            project_context=ctx,
+        )
+    assert hashlib.sha256(multi_log.read_bytes()).hexdigest() == multi_sha_before
+
+    # (2) Orchestrator plan: bare transition -> executed refused when path is missing,
+    # empty, whitespace-only, or untrimmed; on-disk log bytes stay untouched.
+    for orch_id, orch_fields in (
+        (
+            "r01or1",
+            {
+                "status": "approved",
+                "plan_role": "orchestrator",
+                "set": "demo",
+                "order": 0,
+            },
+        ),
+        (
+            "r01or2",
+            {"status": "approved", "set": "demo", "order": 0},
+        ),
+    ):
+        meta.create(
+            orch_id,
+            "ipd",
+            orch_fields,
+            f"# Orch {orch_id}\n",
+            destination=f"plans/pending/{orch_id}.ipd.md",
+            project_context=ctx,
+        )
+        orch_log = records_root / "meta" / f"{orch_id}.jsonl"
+        orch_sha_before = hashlib.sha256(orch_log.read_bytes()).hexdigest()
+
+        # Missing path: refused by replay's R-01 / OQ-29 check naming op: finalize and path.
+        with pytest.raises(ValueError, match=r"op: finalize.*path"):
+            meta.append(
+                orch_id,
+                [{"op": "transition", "from": "approved", "to": "executed"}],
+                expect_seq=1,
+                project_context=ctx,
+            )
+        assert hashlib.sha256(orch_log.read_bytes()).hexdigest() == orch_sha_before
+
+        # Empty, whitespace-only, and untrimmed paths: refused with disk unchanged.
+        for bad_path in ("", "   ", f" plans/executed/{orch_id}.ipd.md "):
+            with pytest.raises(ValueError):
+                meta.append(
+                    orch_id,
+                    [
+                        {
+                            "op": "transition",
+                            "from": "approved",
+                            "to": "executed",
+                            "path": bad_path,
+                        }
+                    ],
+                    expect_seq=1,
+                    project_context=ctx,
+                )
+            assert hashlib.sha256(orch_log.read_bytes()).hexdigest() == orch_sha_before
+
+    # (3) Accepted: child AND orchestrator transition -> executed paired with op: finalize.
+    res_child_fin = meta.append(
+        child_id,
+        [
+            {
+                "op": "transition",
+                "from": "approved",
+                "to": "executed",
+                "path": f"plans/executed/{child_id}.ipd.md",
+            },
+            _finalize_payload(scope_result="within"),
+        ],
+        expect_seq=1,
+        project_context=ctx,
+    )
+    assert res_child_fin["committed"] is True
+    assert res_child_fin["status"] == "executed"
+
+    orch_fin_id = "r01of1"
+    meta.create(
+        orch_fin_id,
+        "ipd",
+        {"status": "approved", "plan_role": "orchestrator", "set": "demo", "order": 0},
+        "# Hand-Finalized Orch\n",
+        destination=f"plans/pending/{orch_fin_id}.ipd.md",
+        project_context=ctx,
+    )
+    res_orch_fin = meta.append(
+        orch_fin_id,
+        [
+            {
+                "op": "transition",
+                "from": "approved",
+                "to": "executed",
+                "path": f"plans/executed/{orch_fin_id}.ipd.md",
+            },
+            _finalize_payload(scope_result="within"),
+        ],
+        expect_seq=1,
+        project_context=ctx,
+    )
+    assert res_orch_fin["committed"] is True
+    assert res_orch_fin["status"] == "executed"
+
+    # (4) Accepted: orchestrator rollup retirement (plan_role='orchestrator' AND absent
+    # plan_role with order=0) carrying a non-empty trimmed path and no op: finalize.
+    for orch_id in ("r01or1", "r01or2"):
+        res_rollup = meta.append(
+            orch_id,
+            [
+                {
+                    "op": "transition",
+                    "from": "approved",
+                    "to": "executed",
+                    "path": f"plans/executed/{orch_id}.ipd.md",
+                }
+            ],
+            expect_seq=1,
+            project_context=ctx,
+        )
+        assert res_rollup["committed"] is True
+        assert res_rollup["status"] == "executed"

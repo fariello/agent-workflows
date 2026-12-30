@@ -130,6 +130,9 @@ FINALIZE_DECISIONS: FrozenSet[str] = frozenset(
     ("verified", "refused", "accepted-with-override")
 )
 _FINALIZE_SCOPE_RESULTS: FrozenSet[str] = frozenset(("within", "widened", "exceeded"))
+_FINALIZE_SCOPE_FIELDS: FrozenSet[str] = frozenset(
+    ("scope_result", "out_of_scope_paths", "widened_paths")
+)
 _FINALIZE_EXEC_ITEM_KEYS: FrozenSet[str] = frozenset(
     ("item_id", "item_kind", "execution_state")
 )
@@ -3488,12 +3491,48 @@ def replay(
                 plan_items_rows = new_plan_items
 
         # Post-append invariants check:
-        # 1. If transitioning away from approved, approval must not survive!
+        # 1. Spec 34yef-mak44 R-01 / OQ-29: every IPD transition to 'executed' (except
+        #    migration imports, historical 45xew-rij49 op: set scope appends per R-10,
+        #    and orchestrator rollup retirements carrying a non-empty trimmed path)
+        #    must be paired with op: finalize in the same append group.
+        if artifact_type == "ipd" and not migration_import:
+            exec_transitions = [
+                e
+                for e in app_evs
+                if e.get("op") == "transition" and e.get("to") == "executed"
+            ]
+            if exec_transitions:
+                has_finalize = any(e.get("op") == "finalize" for e in app_evs)
+                has_historical_scope_set = any(
+                    e.get("op") == "set"
+                    and isinstance(e.get("fields"), dict)
+                    and bool(_FINALIZE_SCOPE_FIELDS & set(e["fields"]))
+                    for e in app_evs
+                )
+                if not has_finalize and not has_historical_scope_set:
+                    if not is_orchestrator_fields(current_fields):
+                        raise ValueError(
+                            f"bare non-orchestrator transition to 'executed' in append {app_id} "
+                            "requires companion `op: finalize` (spec 34yef-mak44 R-01)"
+                        )
+                    all_have_rollup_path = all(
+                        isinstance(te.get("path"), str)
+                        and bool(te["path"].strip())
+                        and te["path"] == te["path"].strip()
+                        for te in exec_transitions
+                    )
+                    if not all_have_rollup_path:
+                        raise ValueError(
+                            f"orchestrator transition to 'executed' in append {app_id} requires "
+                            "companion `op: finalize` or a non-empty trimmed rollup-retirement "
+                            "`path` (spec 34yef-mak44 R-01 / OQ-29)"
+                        )
+        # 2. If transitioning away from approved, approval must not survive!
         if from_approved and "approval" in current_fields:
             raise ValueError(
                 "approval must be unset in the append containing a transition away from approved"
             )
-        # 2. If backward transition to draft or to-review, readiness must be unset!
+        # 3. If backward transition to draft or to-review, readiness must be unset!
         if backward_to_draft_or_review and "readiness" in current_fields:
             raise ValueError(
                 "readiness must be unset in the append of a backward plan transition"

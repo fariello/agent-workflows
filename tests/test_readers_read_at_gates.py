@@ -166,7 +166,12 @@ def _flip_mirror_status(path: Path, old_status: str, new_status: str) -> None:
 
 
 def _append_raw_log_transition(
-    repo: Path, id6: str, old_status: str, new_status: str
+    repo: Path,
+    id6: str,
+    old_status: str,
+    new_status: str,
+    *,
+    with_finalize: bool = False,
 ) -> str:
     log_rel = f".aw/records/meta/{id6}.jsonl"
     log_path = repo / log_rel
@@ -174,20 +179,41 @@ def _append_raw_log_transition(
         ln for ln in log_path.read_text(encoding="utf-8").splitlines() if ln.strip()
     ]
     next_seq = len(existing) + 1
-    ev = artifact_meta.encode_event(
-        {
-            "v": 1,
-            "seq": next_seq,
-            "append": next_seq,
-            "at": "2026-11-02T00:00:00Z",
-            "actor": {"tool": "test"},
-            "op": "transition",
-            "from": old_status,
-            "to": new_status,
-            "message": f"transition {old_status} -> {new_status}",
-        }
-    )
-    log_path.write_text("\n".join(existing) + "\n" + ev, encoding="utf-8")
+    lines = [
+        artifact_meta.encode_event(
+            {
+                "v": 1,
+                "seq": next_seq,
+                "append": next_seq,
+                "at": "2026-11-02T00:00:00Z",
+                "actor": {"tool": "test"},
+                "op": "transition",
+                "from": old_status,
+                "to": new_status,
+                "message": f"transition {old_status} -> {new_status}",
+            }
+        )
+    ]
+    if with_finalize:
+        lines.append(
+            artifact_meta.encode_event(
+                {
+                    "v": 1,
+                    "seq": next_seq + 1,
+                    "append": next_seq,
+                    "at": "2026-11-02T00:00:00Z",
+                    "actor": {"tool": "test"},
+                    "op": "finalize",
+                    "changed_paths": [],
+                    "scope_result": "within",
+                    "out_of_scope_paths": [],
+                    "widened_paths": [],
+                    "items": [],
+                    "turns": [],
+                }
+            )
+        )
+    log_path.write_text("\n".join(existing) + "\n" + "".join(lines), encoding="utf-8")
     return log_rel
 
 
@@ -376,7 +402,9 @@ def test_check_engine_staged_rename_into_executed_and_range(tmp_path: Path) -> N
     # Staged rename of pl0003 into executed/ with matching log -> check_status_untooled skips executed/
     _git(tmp_path, "mv", rel_pending, rel_executed)
     _flip_mirror_status(tmp_path / rel_executed, "approved", "executed")
-    log_p3 = _append_raw_log_transition(tmp_path, "pl0003", "approved", "executed")
+    log_p3 = _append_raw_log_transition(
+        tmp_path, "pl0003", "approved", "executed", with_finalize=True
+    )
     _git(tmp_path, "add", rel_executed, log_p3)
     assert check_engine.check_status_untooled(tmp_path) == []
 

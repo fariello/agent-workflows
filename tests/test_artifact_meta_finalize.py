@@ -1400,3 +1400,424 @@ def test_r10_historical_checkpoint_op_set_and_orchestrator_rollup_replay(
         ).fetchall() == [("docs/x.md", "widened", "finalize")]
     finally:
         conn.close()
+
+
+# --------------------------------------------------------------------------------------
+# IPD 87mof-biw64 (E-03 / V-03): Strict 34yef-mak44 R-01 replay refusal and R-10 preservation
+# --------------------------------------------------------------------------------------
+
+
+def test_r01_replay_refuses_bare_non_orchestrator_and_pathless_orchestrator_executed(
+    tmp_path: Path,
+):
+    """meta.replay enforces strict 34yef-mak44 R-01/OQ-29 across every executed transition."""
+    repo = tmp_path / "repo"
+    _make_ctx(repo)
+    records_root = repo / ".aw" / "records"
+
+    # 1. Non-orchestrator child (explicit plan_role='child') refused with or without path
+    child_create = _make_create_event("66kek-kak66")
+    for bare_trans in (
+        {
+            "v": 1,
+            "seq": 2,
+            "append": 2,
+            "at": "2026-12-29T12:00:00Z",
+            "actor": {"tool": "test"},
+            "op": "transition",
+            "from": "approved",
+            "to": "executed",
+        },
+        _make_exec_transition(
+            seq=2,
+            append=2,
+            path="plans/executed/20261229-set1-01-66kek-kak66-plan.ipd.md",
+        ),
+    ):
+        with pytest.raises(ValueError, match="op: finalize"):
+            meta.replay(
+                "66kek-kak66",
+                "ipd",
+                [child_create, bare_trans],
+                records_root=records_root,
+            )
+
+    # 2. Non-orchestrator with absent plan_role and order=1 refused even with path
+    no_role_create = {
+        "v": 1,
+        "seq": 1,
+        "append": 1,
+        "at": "2026-12-29T11:00:00Z",
+        "actor": {"tool": "aw ipd scaffold"},
+        "op": "create",
+        "path": "plans/pending/20261229-set1-01-66kek-kak67-plan.ipd.md",
+        "fields": {
+            "id": "66kek-kak67",
+            "type": "ipd",
+            "status": "approved",
+            "title": "No Role Child",
+            "set": "set1",
+            "order": 1,
+        },
+    }
+    with pytest.raises(ValueError, match="op: finalize"):
+        meta.replay(
+            "66kek-kak67",
+            "ipd",
+            [
+                no_role_create,
+                _make_exec_transition(
+                    seq=2,
+                    append=2,
+                    path="plans/executed/20261229-set1-01-66kek-kak67-plan.ipd.md",
+                ),
+            ],
+            records_root=records_root,
+        )
+
+    # 3. Multi-transition append group on child (reviewed -> approved then approved -> executed)
+    # cannot evade R-01 by having a non-executed transition first in the append group.
+    reviewed_child = _make_create_event("66kek-kak68", status="reviewed")
+    multi_evs = [
+        reviewed_child,
+        {
+            "v": 1,
+            "seq": 2,
+            "append": 2,
+            "at": "2026-12-29T12:00:00Z",
+            "actor": {"tool": "test"},
+            "op": "transition",
+            "from": "reviewed",
+            "to": "approved",
+        },
+        {
+            "v": 1,
+            "seq": 3,
+            "append": 2,
+            "at": "2026-12-29T12:00:00Z",
+            "actor": {"tool": "test"},
+            "op": "transition",
+            "from": "approved",
+            "to": "executed",
+            "path": "plans/executed/20261229-set1-01-66kek-kak68-plan.ipd.md",
+        },
+    ]
+    with pytest.raises(ValueError, match="op: finalize"):
+        meta.replay("66kek-kak68", "ipd", multi_evs, records_root=records_root)
+
+    # 4. Illegal transition edge (draft -> executed) still surfaces illegal-transition: first
+    draft_child = _make_create_event("66kek-kak69", status="draft")
+    with pytest.raises(ValueError, match="illegal-transition:"):
+        meta.replay(
+            "66kek-kak69",
+            "ipd",
+            [
+                draft_child,
+                {
+                    "v": 1,
+                    "seq": 2,
+                    "append": 2,
+                    "at": "2026-12-29T12:00:00Z",
+                    "actor": {"tool": "test"},
+                    "op": "transition",
+                    "from": "draft",
+                    "to": "executed",
+                },
+            ],
+            records_root=records_root,
+        )
+
+    # 5. Orchestrator (plan_role='orchestrator' AND absent plan_role with order=0)
+    # without op: finalize and with missing, empty, whitespace-only, or untrimmed path -> refused
+    orch_role_create = _make_create_event(
+        "66kek-kak70",
+        path="plans/pending/20261229-set1-00-66kek-kak70-orch.ipd.md",
+        fields_extra={"plan_role": "orchestrator", "order": 0},
+    )
+    orch_order0_create = {
+        "v": 1,
+        "seq": 1,
+        "append": 1,
+        "at": "2026-12-29T11:00:00Z",
+        "actor": {"tool": "aw ipd scaffold"},
+        "op": "create",
+        "path": "plans/pending/20261229-set1-00-66kek-kak71-orch.ipd.md",
+        "fields": {
+            "id": "66kek-kak71",
+            "type": "ipd",
+            "status": "approved",
+            "title": "Order Zero Orch",
+            "set": "set1",
+            "order": 0,
+        },
+    }
+    for oid, ocreate in (
+        ("66kek-kak70", orch_role_create),
+        ("66kek-kak71", orch_order0_create),
+    ):
+        bad_transitions: List[Dict[str, Any]] = [
+            {
+                "v": 1,
+                "seq": 2,
+                "append": 2,
+                "at": "2026-12-29T12:00:00Z",
+                "actor": {"tool": "test"},
+                "op": "transition",
+                "from": "approved",
+                "to": "executed",
+            },
+            {
+                "v": 1,
+                "seq": 2,
+                "append": 2,
+                "at": "2026-12-29T12:00:00Z",
+                "actor": {"tool": "test"},
+                "op": "transition",
+                "from": "approved",
+                "to": "executed",
+                "path": "",
+            },
+            {
+                "v": 1,
+                "seq": 2,
+                "append": 2,
+                "at": "2026-12-29T12:00:00Z",
+                "actor": {"tool": "test"},
+                "op": "transition",
+                "from": "approved",
+                "to": "executed",
+                "path": "   \t ",
+            },
+            {
+                "v": 1,
+                "seq": 2,
+                "append": 2,
+                "at": "2026-12-29T12:00:00Z",
+                "actor": {"tool": "test"},
+                "op": "transition",
+                "from": "approved",
+                "to": "executed",
+                "path": f" plans/executed/20261229-set1-00-{oid}-orch.ipd.md ",
+            },
+        ]
+        for bad_t in bad_transitions:
+            with pytest.raises(ValueError, match=r"op: finalize.*path"):
+                meta.replay(oid, "ipd", [ocreate, bad_t], records_root=records_root)
+
+
+def test_r01_replay_accepts_finalize_orchestrator_rollup_and_r10_historical_logs(
+    tmp_path: Path,
+):
+    """meta.replay accepts op: finalize (child/orchestrator), orchestrator rollup retirements,
+    pre-cutover checkpoints, 45xew-rij49-era op: set scope logs, migration imports, and prompts."""
+    repo = tmp_path / "repo"
+    _make_ctx(repo)
+    records_root = repo / ".aw" / "records"
+
+    # (a) Child and orchestrator op: finalize logs
+    child_st, _, _, _ = meta.replay(
+        "77mam-mom71",
+        "ipd",
+        [
+            _make_create_event("77mam-mom71"),
+            _make_exec_transition(
+                seq=2,
+                append=2,
+                path="plans/executed/20261229-set1-01-77mam-mom71-plan.ipd.md",
+            ),
+            _make_finalize_event(seq=3, append=2),
+        ],
+        records_root=records_root,
+    )
+    assert child_st.status == "executed"
+
+    orch_fin_st, _, _, _ = meta.replay(
+        "77mam-mom72",
+        "ipd",
+        [
+            _make_create_event(
+                "77mam-mom72",
+                path="plans/pending/20261229-set1-00-77mam-mom72-orch.ipd.md",
+                fields_extra={"plan_role": "orchestrator", "order": 0},
+            ),
+            _make_exec_transition(
+                seq=2,
+                append=2,
+                path="plans/executed/20261229-set1-00-77mam-mom72-orch.ipd.md",
+            ),
+            _make_finalize_event(seq=3, append=2),
+        ],
+        records_root=records_root,
+    )
+    assert orch_fin_st.status == "executed"
+
+    # (b) Orchestrator rollup-retirement logs with non-empty trimmed path
+    # (plan_role='orchestrator' AND absent plan_role with order=0 / '00')
+    for oid, fields in (
+        (
+            "77mam-mom73",
+            {
+                "id": "77mam-mom73",
+                "type": "ipd",
+                "status": "approved",
+                "title": "Orch Role",
+                "plan_role": "orchestrator",
+                "set": "set1",
+                "order": 0,
+            },
+        ),
+        (
+            "77mam-mom74",
+            {
+                "id": "77mam-mom74",
+                "type": "ipd",
+                "status": "approved",
+                "title": "Orch Order 0",
+                "set": "set1",
+                "order": 0,
+            },
+        ),
+        (
+            "77mam-mom75",
+            {
+                "id": "77mam-mom75",
+                "type": "ipd",
+                "status": "approved",
+                "title": "Orch Order 00",
+                "set": "set1",
+                "order": "00",
+            },
+        ),
+    ):
+        st, _, _, _ = meta.replay(
+            oid,
+            "ipd",
+            [
+                {
+                    "v": 1,
+                    "seq": 1,
+                    "append": 1,
+                    "at": "2026-12-29T11:00:00Z",
+                    "actor": {"tool": "aw ipd scaffold"},
+                    "op": "create",
+                    "path": f"plans/pending/20261229-set1-00-{oid}-orch.ipd.md",
+                    "fields": fields,
+                },
+                _make_exec_transition(
+                    seq=2,
+                    append=2,
+                    path=f"plans/executed/20261229-set1-00-{oid}-orch.ipd.md",
+                ),
+            ],
+            records_root=records_root,
+        )
+        assert st.status == "executed"
+
+    # (c) Pre-cutover seq 0 checkpoint log
+    cp_st, _, _, _ = meta.replay(
+        "77mam-mom76",
+        "ipd",
+        [
+            {
+                "v": 1,
+                "seq": 0,
+                "append": 0,
+                "at": "2026-10-01T00:00:00Z",
+                "actor": {"tool": "m0001"},
+                "op": "checkpoint",
+                "path": "plans/executed/20261001-old-01-77mam-mom76-legacy.ipd.md",
+                "fields": {
+                    "id": "77mam-mom76",
+                    "type": "ipd",
+                    "status": "executed",
+                    "title": "Legacy Checkpoint",
+                    "plan_role": "child",
+                    "order": 1,
+                },
+            }
+        ],
+        records_root=records_root,
+    )
+    assert cp_st.status == "executed"
+
+    # (d) Historical 45xew-rij49-era op: set scope-field log (no op: finalize)
+    for oid, scope_payload in (
+        ("77mam-mom77", {"scope_result": "within"}),
+        (
+            "77mam-mom78",
+            {"out_of_scope_paths": [{"path": "docs/a.md", "reason": "era45"}]},
+        ),
+        (
+            "77mam-mom79",
+            {"widened_paths": [{"path": "docs/b.md", "reason": "era45"}]},
+        ),
+    ):
+        hist_st, _, _, _ = meta.replay(
+            oid,
+            "ipd",
+            [
+                _make_create_event(
+                    oid, path=f"plans/pending/20261215-old-01-{oid}-hist.ipd.md"
+                ),
+                _make_exec_transition(
+                    seq=2,
+                    append=2,
+                    path=f"plans/executed/20261215-old-01-{oid}-hist.ipd.md",
+                ),
+                {
+                    "v": 1,
+                    "seq": 3,
+                    "append": 2,
+                    "at": "2026-12-29T12:00:00Z",
+                    "actor": {"tool": "aw ipd finalize", "model": "test-model"},
+                    "op": "set",
+                    "fields": scope_payload,
+                },
+            ],
+            records_root=records_root,
+        )
+        assert hist_st.status == "executed"
+
+    # (e) migration_import=True accepts bare transition -> executed
+    mig_st, _, _, _ = meta.replay(
+        "77mam-mom80",
+        "ipd",
+        [
+            _make_create_event("77mam-mom80"),
+            _make_exec_transition(
+                seq=2,
+                append=2,
+                path="plans/executed/20261229-set1-01-77mam-mom80-plan.ipd.md",
+            ),
+        ],
+        records_root=records_root,
+        migration_import=True,
+    )
+    assert mig_st.status == "executed"
+
+    # (f) Non-IPD prompt transitioning to executed remains unaffected by IPD R-01 rule
+    prompt_st, _, _, _ = meta.replay(
+        "77mam-mom81",
+        "prompt",
+        [
+            _make_create_event(
+                "77mam-mom81",
+                artifact_type="prompt",
+                status="pending",
+                path="prompts/pending/20261229-set1-01-77mam-mom81-p.prompt.md",
+            ),
+            {
+                "v": 1,
+                "seq": 2,
+                "append": 2,
+                "at": "2026-12-29T12:00:00Z",
+                "actor": {"tool": "aw set"},
+                "op": "transition",
+                "from": "pending",
+                "to": "executed",
+                "path": "prompts/executed/20261229-set1-01-77mam-mom81-p.prompt.md",
+            },
+        ],
+        records_root=records_root,
+    )
+    assert prompt_st.status == "executed"
