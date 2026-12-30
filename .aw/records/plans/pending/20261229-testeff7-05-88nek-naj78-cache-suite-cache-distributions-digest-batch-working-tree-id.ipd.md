@@ -1,6 +1,6 @@
 ---
 id: 88nek-naj78
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/88nek-naj78.jsonl; use `aw show 88nek-naj78`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Cache suite_cache distributions digest, batch _working_tree_id rev-parse, and optimize test_suite_cache
@@ -11,7 +11,7 @@ status: to-review
 
 Eliminate the single largest measured production bottleneck in `agent_workflows/suite_cache.py` and optimize fixture overhead in `tests/test_suite_cache.py` (ranked #7 in backlog `46fuz-mey44` at 19.14s across 9 slow tests; 18.81s across 9 tests `>= 0.5s` isolated on current HEAD):
 
-1. In `agent_workflows/suite_cache.py::_distributions_digest`: eliminate the 0.494s per-call `importlib.metadata.distributions()` site-packages scan (measured at 3.455s across 7 calls in `test_runner_seams_cache_hit_miss_and_failure_rerun` alone, and paid on every `aw suite`, `run_suite_check`, and `start_suite_baseline` invocation across the entire repository) via a coherent process-level cache invalidated by `(sys.executable, sys.version, tuple(sys.path), sys.path directory mtimes)` and bypassed whenever `importlib.metadata.distributions` is monkeypatched.
+1. In `agent_workflows/suite_cache.py::_distributions_digest`: eliminate the 0.494s per-call `importlib.metadata.distributions()` site-packages scan (measured at 3.455s across 7 calls in `test_runner_seams_cache_hit_miss_and_failure_rerun` alone, and paid on every `aw suite`, `run_suite_check`, and `start_suite_baseline` invocation). Add a bounded, coherent process-level cache keyed by `(sys.executable, sys.version, meta_path_ids, resolved_path_stamp)` and bypassed whenever `importlib.metadata.distributions` is monkeypatched.
 2. In `agent_workflows/suite_cache.py::_working_tree_id`: collapse the three sequential `git rev-parse` subprocesses (`--git-path index`, `--git-path objects`, `--verify HEAD`) into one `git rev-parse --git-path index --git-path objects --verify HEAD` call (falling back to `--git-path index --git-path objects` only on unborn `HEAD`), saving two git subprocess spawns on every `suite_key()` call.
 3. In `tests/test_suite_cache.py`: replace bare `atexit.register` on `_SUITE_FIXTURE_BASE_TEMPLATE` with `tests/support.py::register_process_tempdir`, pass `copy_function=shutil.copy` in `_init_fixture_repo`, disable unneeded coverage/anyio plugins (`-p no:cov -p no:anyio`) in the dummy 1-test fixture `pytest.ini`, and add behavioral regression tests for cache coherence and unborn-HEAD handling.
 
@@ -24,11 +24,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 1: Cache `_distributions_digest` and batch `git rev-parse` in `agent_workflows/suite_cache.py`
 
 - [ ] E-01 Capture pre-edit baseline timings for `tests/test_suite_cache.py`, then add a coherent process-level cache to `agent_workflows/suite_cache.py::_distributions_digest` and batch `git rev-parse` in `agent_workflows/suite_cache.py::_working_tree_id`:
-  1. Before editing any file, run `python3 -m pytest -m "" --durations=0 tests/test_suite_cache.py` on the unmodified base commit and record the pass summary, wall-clock duration, and `>= 0.5s` call-duration sum for `V-02`.
-  2. In `agent_workflows/suite_cache.py`, record `_ORIG_METADATA_DISTRIBUTIONS = importlib.metadata.distributions` and add a process-level cache dictionary `_DISTRIBUTIONS_DIGEST_CACHE: Dict[Tuple[Any, ...], str] = {}`. Inside `_distributions_digest()`:
+  1. Before editing any file, run `python3 -m pytest -m "" --durations=0 tests/test_suite_cache.py` on the unmodified base commit. Record the pass summary, wall-clock duration, and `>= 0.5s` call-duration sum for `V-02`.
+  2. In `agent_workflows/suite_cache.py`, record `_ORIG_METADATA_DISTRIBUTIONS = importlib.metadata.distributions` and add a bounded process-level cache `_DISTRIBUTIONS_DIGEST_CACHE: Dict[Tuple[Any, ...], str] = {}` (clearing when `len > 8` so varying working directories never grow memory unboundedly). Inside `_distributions_digest()`:
      - when `importlib.metadata.distributions is not _ORIG_METADATA_DISTRIBUTIONS`, bypass the cache and compute directly so tests that monkeypatch `importlib.metadata.distributions` always see live results;
-     - otherwise build a lightweight coherence key `(sys.executable, sys.version, tuple(sys.path), dir_stamp)` where `dir_stamp` records `(entry, st.st_mtime_ns, st.st_ino)` for each existing directory in `sys.path` (and `(entry, None, None)` on `OSError`), so any in-process package installation, removal, or `sys.path` mutation invalidates the cache immediately while steady-state calls return the identical Secure Hash Algorithm 256 (SHA-256) hex digest in `< 1ms`.
-  3. In `agent_workflows/suite_cache.py::_working_tree_id`, replace the three sequential `git rev-parse` calls (`--git-path index`, `--git-path objects`, `--verify HEAD`) with one call `["git", "-C", str(resolved_checkout), "rev-parse", "--git-path", "index", "--git-path", "objects", "--verify", "HEAD"]`. When `returncode == 0` and stdout yields three lines, unpack `(index_rel, objects_rel, head_oid)` directly. When `returncode != 0`, fall back once to `["git", "-C", str(resolved_checkout), "rev-parse", "--git-path", "index", "--git-path", "objects"]`: if that succeeds with two lines, treat `head_oid = ""` (unborn `HEAD`); otherwise return `(None, "", detail or "not a git repository")` identically to the prior implementation. Preserve the temporary index copy, `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `git add -A`, and `git write-tree` logic unchanged.
+     - otherwise build a lightweight coherence key `(sys.executable, sys.version, tuple(id(f) for f in sys.meta_path), path_stamp)` where `path_stamp` resolves each `entry` in `sys.path` via `resolved = os.path.abspath(entry or os.getcwd())` (so `""` and relative entries invalidate cleanly across `os.chdir`) and records `(resolved, st.st_mtime_ns, st.st_ino, st.st_size)` via `os.stat(resolved)` (covering both directories and `.zip`/`.whl` archives, or `(resolved, None, None, None)` on `OSError`). Any in-process package installation, removal, `os.chdir`, `sys.meta_path` change, or `sys.path` mutation invalidates the cache immediately while steady-state calls return the identical Secure Hash Algorithm 256 (SHA-256) hex digest in `< 1ms`.
+  3. In `agent_workflows/suite_cache.py::_working_tree_id`, replace the three sequential `git rev-parse` calls (`--git-path index`, `--git-path objects`, `--verify HEAD`) with one call `["git", "-C", str(resolved_checkout), "rev-parse", "--git-path", "index", "--git-path", "objects", "--verify", "HEAD"]` (`timeout=10.0`). When `returncode == 0` and `lines = [ln.strip() for ln in proc.stdout.splitlines()]` yields exactly 3 non-empty lines (`len(lines) == 3 and all(lines)`), unpack `(index_rel, objects_rel, head_oid)` directly. Otherwise fall back once to `["git", "-C", str(resolved_checkout), "rev-parse", "--git-path", "index", "--git-path", "objects"]` (`timeout=10.0`): if `returncode == 0` and `lines` yields exactly 2 non-empty lines, unpack `(index_rel, objects_rel)` with `head_oid = ""` (unborn `HEAD`); otherwise return `(None, "", detail or "not a git repository")` identically to the prior implementation. Preserve the temporary index copy, `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `git add -A`, and `git write-tree` logic unchanged.
   - Depends on: none
   - Expected outcome: `suite_key()` produces byte-identical digests across normal repos, unborn-HEAD repos, and non-git directories while cutting per-call `_distributions_digest()` latency from ~0.494s to `< 1ms` and saving two `git rev-parse` subprocesses per call.
   - Execution state: pending
@@ -49,7 +49,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 3: Verify timings and types, commit, and run post-commit mutation probes
 
 - [ ] E-03 Verify all checks before committing, commit the green edits, and run post-commit mutation probes:
-  1. Run `python3 -m mypy agent_workflows`, targeted regression suites (`tests/test_core_tier_selection.py`, `tests/test_suite_slots.py` if present on disk; check with `ls tests/*suite*.py`), same-host post-edit `python3 -m pytest -m "" --durations=0 tests/test_suite_cache.py`, and bare `python3 -m pytest` (core merge gate).
+  1. Run `python3 -m mypy agent_workflows`, the targeted regression suites (`tests/test_core_tier_selection.py`, `tests/test_suite_slot_lock.py`, `tests/test_suite_baseline_direction.py`, `tests/test_suite_baseline_mode_gate.py`, and `tests/test_suite_exit_code_authority.py`), same-host post-edit `python3 -m pytest -m "" --durations=0 tests/test_suite_cache.py`, and bare `python3 -m pytest` (core merge gate).
   2. Commit the green edits across the two declared paths via `aw commit 88nek-naj78 -- agent_workflows/suite_cache.py tests/test_suite_cache.py` (required because `tools/mutation_probe.py::probe` checks out committed `HEAD` into an isolated worktree).
   3. Run the two post-commit `tools/mutation_probe.py` JavaScript Object Notation (JSON) checks specified in `V-03` against that committed `HEAD` and verify `"head"` matches `git rev-parse HEAD`.
   - Depends on: E-01, E-02
@@ -77,22 +77,24 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ```mermaid
 flowchart TD
     SK["suite_cache.suite_key"] --> WT["_working_tree_id: single git rev-parse --git-path index --git-path objects --verify HEAD"]
-    WT --> UH{"Exit 0 with 3 lines?"}
+    WT --> UH{"Exit 0 with 3 non-empty lines?"}
     UH -- "Yes" --> TREE["Run temp-index git add -A + write-tree"]
-    UH -- "No" --> FB["Fallback: git rev-parse --git-path index --git-path objects (unborn HEAD or non-git)"]
-    FB --> TREE
+    UH -- "No" --> FB["Fallback: git rev-parse --git-path index --git-path objects"]
+    FB --> FBOK{"Exit 0 with 2 non-empty lines?"}
+    FBOK -- "Yes (unborn HEAD)" --> TREE
+    FBOK -- "No (non-git)" --> ERR["Return (None, '', error_reason)"]
     SK --> DD["_distributions_digest"]
     DD --> MP{"importlib.metadata.distributions unchanged?"}
     MP -- "No" --> LIVE["Compute live digest uncached"]
-    MP -- "Yes" --> CACHE["Lookup (executable, version, sys.path, dir mtimes) cache"]
+    MP -- "Yes" --> CACHE["Lookup bounded (executable, version, meta_path, resolved path stat) cache"]
     CACHE --> T["tests/test_suite_cache.py: register_process_tempdir, shutil.copy, -p no:cov -p no:anyio, regression tests"]
     LIVE --> T
     TREE --> T
 ```
 
-1. **`agent_workflows/suite_cache.py` (Remediation Risk: Low):** Memoize `_distributions_digest()` per process with `(sys.executable, sys.version, tuple(sys.path), dir_mtime_stamp)` coherence and monkeypatch bypass, and batch the three `git rev-parse` calls in `_working_tree_id` into one call with clean unborn-HEAD fallback.
+1. **`agent_workflows/suite_cache.py` (Remediation Risk: Low):** Memoize `_distributions_digest()` in a bounded per-process cache with `(sys.executable, sys.version, meta_path_ids, resolved_path_stat)` coherence and monkeypatch bypass, and batch the three `git rev-parse` calls in `_working_tree_id` into one call with clean unborn-HEAD and non-git fallback.
 2. **`tests/test_suite_cache.py` (Remediation Risk: Low):** Register `_SUITE_FIXTURE_BASE_TEMPLATE` via `register_process_tempdir`, clone with `copy_function=shutil.copy`, add `-p no:cov -p no:anyio` to the dummy fixture `pytest.ini`, and add behavioral regression tests for `_distributions_digest` coherence and unborn-HEAD `suite_key` handling.
-3. **Verify, commit, and run mutation probes (Remediation Risk: Low):** Verify `mypy`, targeted suite tests, bare `python3 -m pytest`, and same-host before/after `--durations=0` timings; commit both files via `aw commit`; and run two post-commit `tools/mutation_probe.py` checks against committed `HEAD`.
+3. **Verify, commit, and run mutation probes (Remediation Risk: Low):** Verify `mypy`, targeted suite tests (`tests/test_core_tier_selection.py`, `tests/test_suite_slot_lock.py`, `tests/test_suite_baseline_direction.py`, `tests/test_suite_baseline_mode_gate.py`, `tests/test_suite_exit_code_authority.py`), bare `python3 -m pytest`, and same-host before/after `--durations=0` timings; commit both files via `aw commit`; and run two post-commit `tools/mutation_probe.py` checks against committed `HEAD`.
 
 ## Deferred / out of scope (with reason)
 
@@ -107,14 +109,14 @@ flowchart TD
 ## Required tests / validation
 
 - Same-host pre-edit (`E-01`) and post-edit (`E-03`) `python3 -m pytest -m "" --durations=0 tests/test_suite_cache.py` pass outputs, wall-clock timings, and `>= 0.5s` call-duration sums, plus `git diff tests/test_suite_cache.py` confirming zero deleted tests or assertions and zero code-pinning checks.
-- Regression suites: `tests/test_core_tier_selection.py` and any sibling `tests/*suite*.py` modules.
+- Regression suites: `tests/test_core_tier_selection.py`, `tests/test_suite_slot_lock.py`, `tests/test_suite_baseline_direction.py`, `tests/test_suite_baseline_mode_gate.py`, and `tests/test_suite_exit_code_authority.py`.
 - `python3 -m mypy agent_workflows` (0 issues).
 - Bare `python3 -m pytest` (core merge gate, pasting the `N passed` summary line).
 - Two post-commit `tools/mutation_probe.py` JSON runs confirming `"head"` matches `git rev-parse HEAD`, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`.
 
 ## Spec / documentation sync
 
-N/A: caches an internal package-metadata digest with `sys.path` directory-mtime invalidation, batches internal `git rev-parse` invocations, and optimizes test fixture setup without changing Command-Line Interface (CLI) flags, cache-key values, specifications, or user documentation.
+N/A: caches an internal package-metadata digest with resolved `sys.path` stat and `sys.meta_path` invalidation, batches internal `git rev-parse` invocations, and optimizes test fixture setup without changing Command-Line Interface (CLI) flags, cache-key values, specifications, or user documentation.
 
 ## Open questions
 
@@ -125,7 +127,7 @@ No open questions. Backlog `46fuz-mey44` and `tests/test_suite_cache.py` establi
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Paste actual outputs from the new `_distributions_digest` coherence and unborn-HEAD `suite_key` behavioral tests in `tests/test_suite_cache.py` plus `python3 -m pytest -m "" tests/test_core_tier_selection.py` confirming 0 failures.
+  - Required evidence: Paste actual outputs from the new `_distributions_digest` coherence and unborn-HEAD `suite_key` behavioral tests in `tests/test_suite_cache.py` plus `python3 -m pytest -m "" tests/test_core_tier_selection.py tests/test_suite_slot_lock.py tests/test_suite_baseline_direction.py tests/test_suite_baseline_mode_gate.py tests/test_suite_exit_code_authority.py` confirming 0 failures.
   - Observed evidence:
   - Result: pending
 - [ ] V-02 validates E-02
