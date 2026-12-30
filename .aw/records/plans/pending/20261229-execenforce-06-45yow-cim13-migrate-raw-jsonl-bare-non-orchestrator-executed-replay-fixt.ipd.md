@@ -1,6 +1,6 @@
 ---
 id: 45yow-cim13
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/45yow-cim13.jsonl; use `aw show 45yow-cim13`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Migrate raw-JSONL bare non-orchestrator executed replay fixtures to op: finalize (batch 2)
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Migrate batch 2 of five raw JSON Lines (JSONL) and `RecordBuilder` replay test modules (`tests/test_log_rename_events.py`, `tests/test_meta_repair_cli.py`, `tests/test_readers_ipd_lint.py`, `tests/test_review_split.py`, and `tests/test_show_history_renamed_citations.py`) from bare non-orchestrator `transition -> executed` fixtures to valid same-`append` `op: finalize` fixtures so child `87mof-biw64` can enable strict `34yef-mak44 R-01` / `34yef-mak44 AC-01` enforcement without breaking tests (backlog `43qug-wox10`).
+Migrate batch 2 of five raw JSON Lines (JSONL) and `RecordBuilder` replay test modules (`tests/test_log_rename_events.py`, `tests/test_meta_repair_cli.py`, `tests/test_readers_ipd_lint.py`, `tests/test_review_split.py`, and `tests/test_show_history_renamed_citations.py`) from bare non-orchestrator `transition -> executed` fixtures to valid same-`append` `op: finalize` fixtures under execution-record specification `34yef-mak44` (`34yef-mak44 R-01`, `34yef-mak44 AC-01`) and backlog item `43qug-wox10` (splitting `34yef-mak44 R-01` enforcement). Updating these five test modules enables downstream Order 07 child `87mof-biw64` to turn on strict writer and replay refusal without breaking tests.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -19,28 +19,30 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-01 Migrate bare `transition -> executed` raw-JSONL fixtures in `tests/test_log_rename_events.py` and `tests/test_meta_repair_cli.py` to include a same-`append` `op: finalize` event (`34yef-mak44 R-01`).
   - Depends on: none
-  - Expected outcome: In `tests/test_log_rename_events.py`, the log-seeding helper (`add`) emits `transition -> executed` and a minimal valid `op: finalize` event (`changed_paths: []`, `scope_result: "within"`, `out_of_scope_paths: []`, `widened_paths: []`, `items: []`, `turns: []`) sharing the same `append`, `at`, and `actor` with consecutive `seq` values. In `tests/test_meta_repair_cli.py::test_move_repair_completes_pending_move_without_new_event`, the raw JSONL event list adds a `seq: 3, append: 2` `op: finalize` event sharing `at` and `actor` with `seq: 2`. All rename and repair assertions pass unchanged.
+  - Expected outcome: In `tests/test_log_rename_events.py::_executed_plan_log`, pass a minimal valid `op: finalize` dict (`changed_paths: []`, `scope_result: "within"`, `out_of_scope_paths: []`, `widened_paths: []`, `items: []`, `turns: []`) as the second positional argument to the existing variadic `add(...)` call alongside `transition -> executed`, so both share `append: 5`, `_AT`, and `actor: {"tool": "aw test"}` with `seq: 5` and `seq: 6`. In `tests/test_meta_repair_cli.py::test_move_repair_completes_pending_move_without_new_event`, append a `seq: 3, append: 2` `op: finalize` event sharing `at: "2026-11-09T12:10:00Z"` and `actor: {"tool": "test"}` with `seq: 2`. All rename and repair assertions pass unchanged.
   - Execution state: pending
 
 - [ ] E-02 Migrate bare `transition -> executed` fixtures in `tests/test_readers_ipd_lint.py` and `tests/test_review_split.py` to include a same-`append` `op: finalize` event (`34yef-mak44 R-01`).
   - Depends on: none
-  - Expected outcome: In `tests/test_readers_ipd_lint.py`, `test_ipd_s405_conforming` and `test_ipd_m105_conforming` add a minimal valid `op: finalize` event into `history_events` right after the `transition -> executed` event (which `tests/record_builder.py::RecordBuilder` writes in one `artifact_meta.append` call). In `tests/test_review_split.py::ReviewSplitTransactionTests.test_apply_split_graph_transfer_dependencies_and_carrier_closability`, the `artifact_meta.append` event list adds a minimal valid `op: finalize` event in the same call as `approved -> executed`. All linter and split-carrier assertions pass unchanged.
+  - Expected outcome: In `tests/test_readers_ipd_lint.py`, `test_ipd_s405_conforming` and `test_ipd_m105_conforming` add a minimal valid `op: finalize` dict (`changed_paths: []`, `scope_result: "within"`, `out_of_scope_paths: []`, `widened_paths: []`, `items: []`, `turns: []`) to `history_events` immediately after `transition -> executed`, which `tests/record_builder.py::RecordBuilder` writes in one `artifact_meta.append` call. In `tests/test_review_split.py::ReviewSplitTransactionTests.test_apply_split_graph_transfer_dependencies_and_carrier_closability`, the `artifact_meta.append` event list (covering both `norc01` and `nchl01`) appends the same minimal valid `op: finalize` dict immediately after `approved -> executed`. All linter and split-carrier assertions pass unchanged.
   - Execution state: pending
 
 - [ ] E-03 Migrate the raw-JSONL bare `transition -> executed` fixture in `tests/test_show_history_renamed_citations.py` to include a same-`append` `op: finalize` event (`34yef-mak44 R-01`).
   - Depends on: none
-  - Expected outcome: `tests/test_show_history_renamed_citations.py::_write_moved_plan` emits a `seq: 3` `op: finalize` event sharing `append: 2`, `at`, and `actor` with the `seq: 2` `transition -> executed` event, preserving all renamed-citation history assertions.
+  - Expected outcome: `tests/test_show_history_renamed_citations.py::_write_moved_plan` emits a `seq: 3` `op: finalize` event via `_ev(3, "finalize", append=2, at="2026-11-09T12:00:02Z", changed_paths=[], scope_result="within", out_of_scope_paths=[], widened_paths=[], items=[], turns=[])` sharing `append: 2`, `at: "2026-11-09T12:00:02Z"`, and `actor: {"tool": "aw migrate metadata"}` with `seq: 2`, preserving all renamed-citation history assertions.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
 
-- `tests/record_builder.py::RecordBuilder.plan(..., history=...)` forwards all `followup_events` into a single `artifact_meta.append(...)` call, so placing a minimal valid `op: finalize` event immediately after `{"op": "transition", "from": "approved", "to": "executed", ...}` inside `history_events` guarantees both share one `append` group.
+- `tests/record_builder.py::RecordBuilder.plan(..., history=...)` forwards all `followup_events` into a single `artifact_meta.append(...)` call, which stamps every event in the batch with the same `append`, `at`, and `actor`. Placing a minimal valid `op: finalize` dict immediately after `{"op": "transition", "from": "approved", "to": "executed", ...}` inside `history_events` guarantees both share one `append` group.
+- `agent_workflows/artifact_meta.py::OP_PAYLOAD_SCHEMAS` requires six payload keys on every `op: finalize` event: `changed_paths` (`list`), `scope_result` (`"within"`, `"widened"`, or `"exceeded"`), `out_of_scope_paths` (`list`), `widened_paths` (`list`), `items` (`list`), and `turns` (`list`). Envelope keys (`by_human`, `overrides`, `message`) are permitted by `agent_workflows/artifact_meta.py::validate_event`.
 - `agent_workflows/artifact_meta.py::replay` requires events sharing an `append` group to carry consecutive `seq` values and identical `at` and `actor` fields.
 
 ## Findings
 
-- In `tests/test_log_rename_events.py`, the nested `add(ev)` helper currently sets `append = seq` on every call; adding a multi-event append helper (or optional `append` override sharing `at` and `actor`) keeps `transition -> executed` and `op: finalize` in one valid `append` group without affecting earlier transition events.
-- In `tests/test_show_history_renamed_citations.py::_write_moved_plan`, `_ev(seq, op, ...)` defaults `append` to `seq`; passing explicit `append=2` (and matching `at`/`actor`) on the `seq=3` `op: finalize` event satisfies `replay()`'s append-run invariant.
+- In `tests/test_log_rename_events.py::_executed_plan_log`, the nested `add(*payloads)` helper already accepts multiple positional event dicts and assigns `seq = first + i`, shared `append = first`, identical `at = _AT`, and identical `actor = {"tool": "aw test"}`; passing the `op: finalize` dict as a second argument to the final `add(...)` call needs no helper changes.
+- In `tests/test_review_split.py::ReviewSplitTransactionTests.test_apply_split_graph_transfer_dependencies_and_carrier_closability`, the `artifact_meta.append` loop runs on both `norc01` (orchestrator) and `nchl01` (child) with `by_human=True` and `message="executed for carrier check"`, both of which are accepted envelope keys on `op: finalize` and satisfy `34yef-mak44 OQ-29` and `34yef-mak44 R-01`.
+- In `tests/test_show_history_renamed_citations.py::_write_moved_plan`, `_ev(seq, op, **extra)` defaults both `append` to `seq` and `at` to `f"2026-11-09T12:00:{seq:02d}Z"`; passing both `append=2` and `at="2026-11-09T12:00:02Z"` on the `seq=3` `op: finalize` event avoids `append-mismatch` in `replay()`.
 
 ## Proposed changes (ordered, validatable)
 
@@ -51,15 +53,15 @@ flowchart TD
     S["Inspect bare transition to executed in test file"] --> M{"How does the fixture write the event?"}
     M -->|"Raw JSONL list (test_log_rename_events, test_meta_repair_cli, test_show_history_renamed_citations)"| Raw["Emit op: finalize with seq+1, SAME append, SAME at, and SAME actor"]
     M -->|"RecordBuilder history_events or artifact_meta.append (test_readers_ipd_lint, test_review_split)"| App["Include minimal valid op: finalize in the SAME event list"]
-    Raw --> Run["Run targeted pytest on all 5 migrated test modules"]
+    Raw --> Run["Run targeted pytest on all 5 migrated test modules and bare python3 -m pytest"]
     App --> Run
 ```
 
 ### Ordered changes
 
-1. **`tests/test_log_rename_events.py` and `tests/test_meta_repair_cli.py`:** Pair `transition -> executed` with a same-`append` `op: finalize` event (consecutive `seq`, matching `at` and `actor`) in `_seed_log`'s `add` helper and `test_move_repair_completes_pending_move_without_new_event`.
-2. **`tests/test_readers_ipd_lint.py` and `tests/test_review_split.py`:** Add minimal valid `op: finalize` alongside `transition -> executed` in `test_ipd_s405_conforming`, `test_ipd_m105_conforming`, and `test_apply_split_graph_transfer_dependencies_and_carrier_closability`.
-3. **`tests/test_show_history_renamed_citations.py`:** Add `seq: 3, append: 2` `op: finalize` (matching `at` and `actor` of `seq: 2`) in `_write_moved_plan`.
+1. **`tests/test_log_rename_events.py` and `tests/test_meta_repair_cli.py`:** Pass a minimal valid `op: finalize` dict as the second argument to the final `add(...)` call in `_executed_plan_log` (`seq: 6, append: 5`), and append a `seq: 3, append: 2` `op: finalize` event (matching `at` and `actor` of `seq: 2`) in `test_move_repair_completes_pending_move_without_new_event`.
+2. **`tests/test_readers_ipd_lint.py` and `tests/test_review_split.py`:** Add minimal valid `op: finalize` alongside `transition -> executed` in `test_ipd_s405_conforming`, `test_ipd_m105_conforming`, and `ReviewSplitTransactionTests.test_apply_split_graph_transfer_dependencies_and_carrier_closability`.
+3. **`tests/test_show_history_renamed_citations.py`:** Add `_ev(3, "finalize", append=2, at="2026-11-09T12:00:02Z", ...)` (matching `append`, `at`, and `actor` of `seq: 2`) in `_write_moved_plan`.
 
 ## Deferred / out of scope (with reason)
 
@@ -84,24 +86,24 @@ flowchart TD
 
 ## Open questions
 
-No open questions. Specification `34yef-mak44` is `approved` and the 7-child split under Set `execenforce` was authorized by maintainer resolution of `OQ-01` on `34piy-cog36` (2026-12-29).
+No open questions. Specification `34yef-mak44` is `approved` and the 7-child split under Set `execenforce` was authorized by maintainer resolution of `OQ-01` on superseded plan `34piy-cog36` (2026-12-29).
 
 ## Validation and cross-check (verify before reporting done)
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_log_rename_events.py tests/test_meta_repair_cli.py` output showing 0 failures (`34yef-mak44 AC-01`).
+  - Required evidence: Pasted `git diff -- tests/test_log_rename_events.py tests/test_meta_repair_cli.py` confirming same-`append` `op: finalize` events were added to `_executed_plan_log` and `test_move_repair_completes_pending_move_without_new_event`, and pasted `python3 -m pytest -o addopts="" tests/test_log_rename_events.py tests/test_meta_repair_cli.py` output showing 0 failures (`34yef-mak44 AC-01`).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_readers_ipd_lint.py tests/test_review_split.py` output showing 0 failures (`34yef-mak44 AC-01`).
+  - Required evidence: Pasted `git diff -- tests/test_readers_ipd_lint.py tests/test_review_split.py` confirming minimal valid `op: finalize` events were added alongside `transition -> executed` in `test_ipd_s405_conforming`, `test_ipd_m105_conforming`, and `ReviewSplitTransactionTests.test_apply_split_graph_transfer_dependencies_and_carrier_closability`, and pasted `python3 -m pytest -o addopts="" tests/test_readers_ipd_lint.py tests/test_review_split.py` output showing 0 failures (`34yef-mak44 AC-01`).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: Pasted `python3 -m pytest -o addopts="" tests/test_show_history_renamed_citations.py` and bare `python3 -m pytest` outputs showing 0 failures (`34yef-mak44 AC-01`).
+  - Required evidence: Pasted `git diff -- tests/test_show_history_renamed_citations.py` confirming `seq: 3, append: 2` `op: finalize` with matching `at: "2026-11-09T12:00:02Z"` was added to `_write_moved_plan`, plus pasted `python3 -m pytest -o addopts="" tests/test_show_history_renamed_citations.py` and bare `python3 -m pytest` outputs showing 0 failures (`34yef-mak44 AC-01`).
   - Observed evidence:
   - Result: pending
 
