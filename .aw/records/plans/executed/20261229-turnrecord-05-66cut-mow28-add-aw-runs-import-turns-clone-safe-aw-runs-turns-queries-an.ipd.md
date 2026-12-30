@@ -1,6 +1,6 @@
 ---
 id: 66cut-mow28
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/66cut-mow28.jsonl; use `aw show 66cut-mow28`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add aw runs import-turns, clone-safe aw runs turns queries, and aw show --with-runs rendering
