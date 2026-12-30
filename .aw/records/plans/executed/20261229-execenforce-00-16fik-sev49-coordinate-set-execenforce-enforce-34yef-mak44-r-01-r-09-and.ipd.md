@@ -1,6 +1,6 @@
 ---
 id: 16fik-sev49
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/16fik-sev49.jsonl; use `aw show 16fik-sev49`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set execenforce: enforce 34yef-mak44 R-01, R-09, and R-10 and migrate bare executed fixtures
@@ -17,6 +17,9 @@ Coordinate seven bounded child Implementation Plan Documents (IPDs) in plan Set 
 - Child `87mof-biw64` (Order 07, 3 files, depends on Orders 01 through 06) enables strict `34yef-mak44 R-01` / `34yef-mak44 AC-01` writer (`artifact_meta.append`) and replay (`artifact_meta.replay`) refusal of bare non-orchestrator `transition -> executed` appends without `op: finalize` and orchestrator transitions lacking both `op: finalize` and a non-empty trimmed `path` (preserving `34yef-mak44 R-10` historical logs and orchestrator rollup retirements). It also adds refusal tests in `tests/test_writers_scope_fields.py` and `tests/test_artifact_meta_finalize.py`, and runs whole-Set verification on combined `HEAD`.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
