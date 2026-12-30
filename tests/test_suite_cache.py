@@ -8,7 +8,8 @@ this checkout's cache or working tree.
 
 from __future__ import annotations
 
-import atexit
+import hashlib
+import importlib.metadata
 import json
 import os
 import shutil
@@ -29,6 +30,7 @@ from tests.support import (
     RunResult,
     clean_git_env,
     clone_template_git_repo,
+    register_process_tempdir,
     run_cli_inproc,
 )
 
@@ -70,6 +72,11 @@ _DEFAULT_TEST_SAMPLE_BODY = (
 _SUITE_FIXTURE_BASE_TEMPLATE: Path | None = None
 
 
+def _reset_suite_fixture_base_template() -> None:
+    global _SUITE_FIXTURE_BASE_TEMPLATE
+    _SUITE_FIXTURE_BASE_TEMPLATE = None
+
+
 def _get_suite_fixture_base_template() -> Path:
     """Build one per-worker committed base fixture repo on `clone_template_git_repo`."""
     global _SUITE_FIXTURE_BASE_TEMPLATE
@@ -80,14 +87,14 @@ def _get_suite_fixture_base_template() -> Path:
         return _SUITE_FIXTURE_BASE_TEMPLATE
 
     tmp_root = Path(tempfile.mkdtemp(prefix="aw-suite-fixture-tpl-"))
-    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    register_process_tempdir(tmp_root, reset=_reset_suite_fixture_base_template)
     tpl = clone_template_git_repo(tmp_root / "repo", with_commit=False)
     (tpl / ".gitignore").write_text(
         "*.ignored\n.pytest_cache/\n__pycache__/\n",
         encoding="utf-8",
     )
     (tpl / "pytest.ini").write_text(
-        "[pytest]\naddopts = -q -p no:randomly -p no:cacheprovider\ntestpaths = tests\n",
+        "[pytest]\naddopts = -q -p no:randomly -p no:cacheprovider -p no:cov -p no:anyio\ntestpaths = tests\n",
         encoding="utf-8",
     )
     tests_dir = tpl / "tests"
@@ -118,6 +125,7 @@ def _init_fixture_repo(path: Path, *, test_body: str | None = None) -> Path:
         path,
         symlinks=True,
         dirs_exist_ok=True,
+        copy_function=shutil.copy,
         ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
     )
     if test_body is not None:
@@ -1013,3 +1021,108 @@ def test_suite_cli_slots_flag_respects_existing_env(
     assert rc2 == 0
     effective_env = captured_envs[-1] if captured_envs[-1] is not None else os.environ
     assert effective_env["AW_SUITE_SLOTS"] == "3"
+
+
+def test_distributions_digest_monkeypatch_bypass_and_sys_path_invalidation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """E-01 / E-02: _distributions_digest bypasses its cache when importlib.metadata.distributions
+    is monkeypatched and invalidates when a directory on sys.path changes.
+    """
+
+    class _FakeDist:
+        def __init__(self, name: str, version: str) -> None:
+            self.metadata = {"Name": name}
+            self.version = version
+
+    site_dir = tmp_path / "site_pkgs"
+    site_dir.mkdir()
+    monkeypatch.setattr(sys, "path", [str(site_dir)])
+
+    digest_before = suite_cache._distributions_digest()
+    assert digest_before == hashlib.sha256(b"").hexdigest()
+    assert suite_cache._distributions_digest() == digest_before
+
+    fake_v1 = [_FakeDist("Beta-Pkg", "2.0.0"), _FakeDist("alpha", "1.0.0")]
+    expected_v1 = hashlib.sha256(
+        "alpha==1.0.0\nbeta-pkg==2.0.0".encode("utf-8")
+    ).hexdigest()
+    with mock.patch.object(importlib.metadata, "distributions", lambda: list(fake_v1)):
+        assert suite_cache._distributions_digest() == expected_v1
+
+    fake_v2 = [_FakeDist("alpha", "1.1.0")]
+    expected_v2 = hashlib.sha256("alpha==1.1.0".encode("utf-8")).hexdigest()
+    with mock.patch.object(importlib.metadata, "distributions", lambda: list(fake_v2)):
+        assert suite_cache._distributions_digest() == expected_v2
+    assert expected_v1 != expected_v2
+
+    before_mtime_ns = site_dir.stat().st_mtime_ns
+
+    dist_info = site_dir / "aw_cache_probe_pkg-1.0.0.dist-info"
+    dist_info.mkdir()
+    (dist_info / "METADATA").write_text(
+        "Metadata-Version: 2.1\nName: aw-cache-probe-pkg\nVersion: 1.0.0\n",
+        encoding="utf-8",
+    )
+    after_st = site_dir.stat()
+    if after_st.st_mtime_ns == before_mtime_ns:
+        os.utime(site_dir, ns=(after_st.st_atime_ns, before_mtime_ns + 1_000_000_000))
+
+    digest_after = suite_cache._distributions_digest()
+    assert digest_after == hashlib.sha256(b"aw-cache-probe-pkg==1.0.0").hexdigest()
+    assert digest_after != digest_before
+
+    mid_mtime_ns = site_dir.stat().st_mtime_ns
+    shutil.rmtree(dist_info)
+    final_st = site_dir.stat()
+    if final_st.st_mtime_ns == mid_mtime_ns:
+        os.utime(site_dir, ns=(final_st.st_atime_ns, mid_mtime_ns + 1_000_000_000))
+
+    digest_restored = suite_cache._distributions_digest()
+    assert digest_restored == digest_before
+
+
+def test_suite_key_unborn_head_and_non_git_directory(tmp_path: Path) -> None:
+    """E-01 / E-02: suite_key computes a cacheable tree key with head=='' on an unborn-HEAD
+    repository and returns cacheable is False on a non-git directory.
+    """
+    unborn = tmp_path / "unborn_repo"
+    unborn.mkdir()
+    c_env = clean_git_env()
+    subprocess.run(
+        ["git", "init", "-q", str(unborn)],
+        env=c_env,
+        check=True,
+        capture_output=True,
+    )
+    (unborn / "staged.py").write_text("VALUE = 1\n", encoding="utf-8")
+    subprocess.run(
+        ["git", "-C", str(unborn), "add", "staged.py"],
+        env=c_env,
+        check=True,
+        capture_output=True,
+    )
+    (unborn / "untracked.py").write_text("EXTRA = 1\n", encoding="utf-8")
+
+    env = _fixture_env()
+    key1 = suite_cache.suite_key(unborn, env=env)
+    assert key1.cacheable is True
+    assert key1.digest is not None
+    assert key1.head == ""
+    assert key1.components["tree"]
+
+    (unborn / "untracked.py").write_text("EXTRA = 2\n", encoding="utf-8")
+    key2 = suite_cache.suite_key(unborn, env=env)
+    assert key2.cacheable is True
+    assert key2.digest is not None
+    assert key2.head == ""
+    assert key2.digest != key1.digest
+    assert key2.components["tree"] != key1.components["tree"]
+
+    non_git = tmp_path / "not_git_dir"
+    non_git.mkdir()
+    key_ng = suite_cache.suite_key(non_git, env=env)
+    assert key_ng.cacheable is False
+    assert key_ng.digest is None
+    assert key_ng.head == ""
+    assert key_ng.reason != ""

@@ -350,8 +350,28 @@ def _normalize_argv_after_interpreter(argv: Sequence[str]) -> List[str]:
     return cleaned
 
 
-def _distributions_digest() -> str:
-    """Compute a deterministic SHA-256 digest over sorted `name==version` installed packages."""
+_ORIG_METADATA_DISTRIBUTIONS = importlib.metadata.distributions
+_DISTRIBUTIONS_DIGEST_CACHE: Dict[Tuple[Any, ...], str] = {}
+
+
+def _distributions_cache_key() -> Tuple[Any, ...]:
+    path_stamp: List[Tuple[str, Optional[int], Optional[int], Optional[int]]] = []
+    for entry in sys.path:
+        resolved = os.path.abspath(entry or os.getcwd())
+        try:
+            st = os.stat(resolved)
+            path_stamp.append((resolved, st.st_mtime_ns, st.st_ino, st.st_size))
+        except OSError:
+            path_stamp.append((resolved, None, None, None))
+    return (
+        sys.executable,
+        sys.version,
+        tuple(id(finder) for finder in sys.meta_path),
+        tuple(path_stamp),
+    )
+
+
+def _compute_distributions_digest() -> str:
     items: List[str] = []
     seen: set[str] = set()
     for dist in importlib.metadata.distributions():
@@ -370,6 +390,21 @@ def _distributions_digest() -> str:
             items.append(entry)
     items.sort()
     return hashlib.sha256("\n".join(items).encode("utf-8")).hexdigest()
+
+
+def _distributions_digest() -> str:
+    """Compute a deterministic SHA-256 digest over sorted `name==version` installed packages."""
+    if importlib.metadata.distributions is not _ORIG_METADATA_DISTRIBUTIONS:
+        return _compute_distributions_digest()
+    cache_key = _distributions_cache_key()
+    cached = _DISTRIBUTIONS_DIGEST_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+    digest = _compute_distributions_digest()
+    if len(_DISTRIBUTIONS_DIGEST_CACHE) > 8:
+        _DISTRIBUTIONS_DIGEST_CACHE.clear()
+    _DISTRIBUTIONS_DIGEST_CACHE[cache_key] = digest
+    return digest
 
 
 def _env_component(
@@ -405,39 +440,54 @@ def _working_tree_id(checkout: Path) -> Tuple[Optional[str], str, str]:
         return None, "", f"cannot resolve checkout: {exc}"
 
     try:
-        idx_proc = subprocess.run(
-            ["git", "-C", str(resolved_checkout), "rev-parse", "--git-path", "index"],
+        rev_proc = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(resolved_checkout),
+                "rev-parse",
+                "--git-path",
+                "index",
+                "--git-path",
+                "objects",
+                "--verify",
+                "HEAD",
+            ],
             capture_output=True,
             text=True,
             timeout=10.0,
             check=False,
         )
-        if idx_proc.returncode != 0:
-            detail = (idx_proc.stderr or idx_proc.stdout or "").strip()
-            return None, "", detail or "not a git repository"
+        rev_lines = [ln.strip() for ln in rev_proc.stdout.splitlines()]
+        if rev_proc.returncode == 0 and len(rev_lines) == 3 and all(rev_lines):
+            index_rel, objects_rel, head_oid = rev_lines
+        else:
+            fb_proc = subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(resolved_checkout),
+                    "rev-parse",
+                    "--git-path",
+                    "index",
+                    "--git-path",
+                    "objects",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=10.0,
+                check=False,
+            )
+            fb_lines = [ln.strip() for ln in fb_proc.stdout.splitlines()]
+            if fb_proc.returncode == 0 and len(fb_lines) == 2 and all(fb_lines):
+                index_rel, objects_rel = fb_lines
+                head_oid = ""
+            else:
+                detail = (fb_proc.stderr or fb_proc.stdout or "").strip()
+                return None, "", detail or "not a git repository"
 
-        obj_proc = subprocess.run(
-            ["git", "-C", str(resolved_checkout), "rev-parse", "--git-path", "objects"],
-            capture_output=True,
-            text=True,
-            timeout=10.0,
-            check=False,
-        )
-        if obj_proc.returncode != 0:
-            detail = (obj_proc.stderr or obj_proc.stdout or "").strip()
-            return None, "", detail or "could not resolve git objects directory"
-
-        head_proc = subprocess.run(
-            ["git", "-C", str(resolved_checkout), "rev-parse", "--verify", "HEAD"],
-            capture_output=True,
-            text=True,
-            timeout=10.0,
-            check=False,
-        )
-        head_oid = head_proc.stdout.strip() if head_proc.returncode == 0 else ""
-
-        real_index = (resolved_checkout / idx_proc.stdout.strip()).resolve()
-        real_objects = (resolved_checkout / obj_proc.stdout.strip()).resolve()
+        real_index = (resolved_checkout / index_rel).resolve()
+        real_objects = (resolved_checkout / objects_rel).resolve()
 
         with tempfile.TemporaryDirectory(prefix="aw-suite-key-") as tmpdir:
             tmp_path = Path(tmpdir)
