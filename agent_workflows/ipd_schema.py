@@ -1955,8 +1955,10 @@ def checkpoint_allows_status(
         # Only meaningful once terminal.
         return status in TERMINAL
     if checkpoint == "pre-execution":
-        # Must be at a ready-to-execute readiness tier.
-        return status in READY_TO_EXECUTE
+        # Must be at a ready-to-execute readiness tier or a standing reusable plan.
+        # READY_TO_EXECUTE stays strictly {"approved", "auto-approved"} so approval-gated
+        # consumers do not widen; standing reusable plans are admitted only at pre-execution.
+        return status in READY_TO_EXECUTE or status in STANDING
     # author / review-finalize apply to pre-terminal drafting/review.
     return status in PRE_TERMINAL
 

@@ -1908,6 +1908,71 @@ def read_receipt(repo_root: Path, plan_id: str) -> Optional[Dict[str, Any]]:
         return None
 
 
+def consume_begin_receipt(repo_root: Path, plan_id: str) -> bool:
+    """Remove the consumed begin receipt for ``plan_id`` without running ``finalize``.
+
+    Used after verified reusable IPD instance completion so subsequent instances start cleanly
+    against the standing source without terminalizing it. Validates ``plan_id`` via
+    ``artifact_core.is_valid_artifact_id`` and returns True iff a receipt existed and was removed.
+    """
+    from agent_workflows import artifact_core as _core
+
+    if not _core.is_valid_artifact_id(plan_id):
+        raise ValueError(f"invalid artifact id for begin receipt: {plan_id!r}")
+    p = receipt_path_for(repo_root, plan_id)
+    try:
+        if p.exists():
+            p.unlink()
+            return True
+    except OSError:
+        return False
+    return False
+
+
+#: Section 4.7 non-terminalization finding code for standing reusable IPDs.
+FINDING_REUSE_NO_TERMINAL_MOVE = "IPD-REUSE-NO-TERMINAL-MOVE"
+#: Section 4.7 source-stability finding code for standing reusable IPDs.
+FINDING_REUSE_SOURCE_STABLE = "IPD-REUSE-SOURCE-STABLE"
+
+
+def _format_reuse_no_terminal_move_message(plan_id: str) -> str:
+    pid = (plan_id or "").strip() or "<id6>"
+    return (
+        f"[{FINDING_REUSE_NO_TERMINAL_MOVE}] Reusable IPD {pid} was incorrectly terminalized. "
+        f"Quarantine the item, restore the standing record, then run: aw <host> run {pid}"
+    )
+
+
+def _detect_reusable_plan(
+    plan_path: Path,
+    *,
+    plan_state: Optional[Any] = None,
+    doc: Optional[Any] = None,
+) -> Tuple[bool, Optional[str], Optional[str], Optional[str]]:
+    """Inspect ``plan_path`` bucket and parsed/logged status for standing reusable IPDs.
+
+    Returns ``(is_reusable_candidate, bucket, state_status, doc_status)``.
+    """
+    from agent_workflows import plans as _plans
+    from agent_workflows import runner_shared as _rs
+
+    bucket = _rs.plan_bucket(plan_path)
+    state_status = (
+        _plans.normalize_status(getattr(plan_state, "status", None))
+        if plan_state is not None
+        else None
+    )
+    doc_status = (
+        _plans.normalize_status(doc.meta_fields.get("Status"))
+        if doc is not None
+        else None
+    )
+    is_candidate = (
+        bucket == "reusable" or state_status == "reusable" or doc_status == "reusable"
+    )
+    return is_candidate, bucket, state_status, doc_status
+
+
 # --------------------------------------------------------------------------------------
 # RECEIPT-ABSENCE CLASSIFICATION (finidem `42sux-ciq36` E-02, backlog `19zud-hiq33`).
 #
@@ -2548,6 +2613,7 @@ def begin(
             EXIT_CANNOT_RUN, None, None, f"plan file not found: {plan_path}"
         )
     try:
+        plan_raw_bytes = plan_path.read_bytes()
         plan_text = plan_path.read_text(encoding="utf-8")
     except OSError as exc:
         return BeginResult(
@@ -2566,6 +2632,41 @@ def begin(
         )
 
     rcpt_path = receipt_path_for(repo_root, plan_id)
+
+    # 2b. Standing reusable IPD path/status alignment check (fail closed on mismatch).
+    is_reusable_plan, reuse_bucket, reuse_state_status, reuse_doc_status = (
+        _detect_reusable_plan(plan_path, plan_state=plan_state, doc=doc)
+    )
+    if is_reusable_plan:
+        effective_reuse_status = reuse_state_status or reuse_doc_status
+        mismatch_reasons: List[str] = []
+        if reuse_bucket != "reusable":
+            mismatch_reasons.append(
+                f"expected bucket 'reusable', found {reuse_bucket!r}"
+            )
+        if effective_reuse_status != "reusable":
+            mismatch_reasons.append(
+                f"expected status 'reusable', found {effective_reuse_status!r}"
+            )
+        if (
+            reuse_state_status is not None
+            and reuse_doc_status is not None
+            and reuse_state_status != reuse_doc_status
+        ):
+            mismatch_reasons.append(
+                f"metadata log status {reuse_state_status!r} disagrees with mirror status {reuse_doc_status!r}"
+            )
+        if mismatch_reasons:
+            detail = "; ".join(mismatch_reasons)
+            return BeginResult(
+                EXIT_FINDINGS,
+                None,
+                rcpt_path,
+                f"[{FINDING_REUSE_SOURCE_STABLE}] Reusable IPD {plan_id} was mutated or moved "
+                f"({detail}). Quarantine the instance, restore the standing source, then run: "
+                f"aw <host> run {plan_id}",
+                findings=(FINDING_REUSE_SOURCE_STABLE, detail),
+            )
 
     # 3. pre-execution gate (invoke the linter; never reimplement it).
     try:
@@ -2587,6 +2688,71 @@ def begin(
             "Repair the plan and re-run.",
             findings=finding_lines,
         )
+
+    # 3b. Standing reusable IPD pre-instance dependency validation & satisfaction check.
+    parsed_dep_tokens: List[str] = []
+    if is_reusable_plan:
+        from agent_workflows import check_engine as _ce
+        from agent_workflows import runner_shared as _rs
+
+        dep_drifts = _ce.evaluate_ipd_dependencies(
+            repo_root,
+            phase="pre-execution",
+            plans=[(plan_path, plan_text)],
+        )
+        dep_errors = [
+            d for d in dep_drifts if getattr(d, "severity", "error") == "error"
+        ]
+        if dep_errors:
+            dep_err_lines = tuple(
+                f"{getattr(d, 'rule', 'check.ipd-dep')} {getattr(d, 'detail', '')}".strip()
+                for d in dep_errors
+            )
+            return BeginResult(
+                EXIT_FINDINGS,
+                None,
+                rcpt_path,
+                f"reusable IPD {plan_id} failed pre-instance dependency validation: "
+                + "; ".join(dep_err_lines),
+                findings=dep_err_lines,
+            )
+
+        dep_raw = (doc.meta_fields.get(_schema.META_ITEM_DEPENDENCIES) or "").strip()
+        dep_edges, dep_ready, dep_err = _schema.parse_item_dependencies(dep_raw)
+        if dep_err or not dep_ready:
+            dep_problem = dep_err or "Item-Dependencies is unresolved"
+            return BeginResult(
+                EXIT_FINDINGS,
+                None,
+                rcpt_path,
+                f"reusable IPD {plan_id} has invalid or unresolved Item-Dependencies: {dep_problem}",
+                findings=(dep_problem,),
+            )
+        parsed_dep_tokens = [e.canonical() for e in dep_edges]
+        set_id = (doc.meta_fields.get("Set") or "").strip()
+        synthetic_item = {
+            "id6": plan_id,
+            "action": "execute",
+            "dependencies": parsed_dep_tokens,
+            "setid": set_id,
+        }
+        empty_state = {"repo": str(repo_root), "queue": []}
+        deps_ok, unsatisfied_deps, dep_reasons = _rs.dependency_status_detailed(
+            synthetic_item, empty_state
+        )
+        if not deps_ok:
+            unsat_findings = tuple(
+                f"{tok}: {dep_reasons.get(tok, 'dependency not satisfied')}"
+                for tok in unsatisfied_deps
+            )
+            return BeginResult(
+                EXIT_FINDINGS,
+                None,
+                rcpt_path,
+                f"pre-instance dependencies for reusable IPD {plan_id} are not satisfied: "
+                + "; ".join(unsat_findings),
+                findings=unsat_findings,
+            )
 
     # 4. unambiguous, versioned base HEAD.
     head = get_git_head(str(repo_root))
@@ -2672,6 +2838,15 @@ def begin(
             "advisories": [f"{a.code} {a.message}" for a in lint_res.advisories],
         },
     }
+    if is_reusable_plan:
+        source_bytes_sha256 = hashlib.sha256(plan_raw_bytes).hexdigest()
+        receipt["is_reusable"] = True
+        receipt["source_path"] = _repo_relative(repo_root, plan_path)
+        receipt["source_status"] = "reusable"
+        receipt["source_bytes_sha256"] = source_bytes_sha256
+        receipt["run_id"] = run_id
+        receipt["item_dependencies"] = list(parsed_dep_tokens)
+        receipt["dependencies_satisfied_at_start"] = True
     if take_over_data is not None:
         receipt["take_over"] = take_over_data
 
@@ -4586,7 +4761,18 @@ def _finalize_precheck_impl(
     # branches still REFUSE with `EXIT_FINDINGS` - this function's verdict is unchanged and no gate is
     # weakened here - but they now carry DISTINCT finding ids and say what is actually true, so the
     # driver's finalize step can be idempotent (E-04) without ever keying on receipt ABSENCE.
+    is_reusable_plan, _rb, _rs_st, _rd_st = _detect_reusable_plan(
+        plan_path, plan_state=plan_state, doc=doc
+    )
     receipt = read_receipt(repo_root, plan_id)
+    if is_reusable_plan and (receipt is not None or without_receipt is not None):
+        evidence["reusable_non_terminal"] = True
+        return (
+            EXIT_FINDINGS,
+            _format_reuse_no_terminal_move_message(plan_id),
+            evidence,
+            (FINDING_REUSE_NO_TERMINAL_MOVE,),
+        )
     if receipt is None:
         finalized = plan_already_finalized(repo_root, plan_path, plan_id)
         if finalized.already:
@@ -4673,6 +4859,14 @@ def _finalize_precheck_impl(
             )
     else:
         evidence["receipt_source"] = RECEIPT_SOURCE_BEGIN
+    if is_reusable_plan:
+        evidence["reusable_non_terminal"] = True
+        return (
+            EXIT_FINDINGS,
+            _format_reuse_no_terminal_move_message(plan_id),
+            evidence,
+            (FINDING_REUSE_NO_TERMINAL_MOVE,),
+        )
     widened_paths: List[str] = []
     if not receipt_is_current(receipt, plan_text, state=plan_state):
         # THE ONE MISMATCH CLASS THAT IS A DECLARATION, NOT A CONTRACT REWRITE (rcptwiden `89tiv-pec73`
@@ -7739,6 +7933,36 @@ def finalize(
     if not plan_path.is_file():
         return FinalizeResult(
             EXIT_CANNOT_RUN, None, f"plan file not found: {plan_path}"
+        )
+
+    # Standing reusable IPD non-terminalization guard (spec 76hik-sih74 Section 4.7,
+    # IPD-REUSE-NO-TERMINAL-MOVE): unconditionally refuse finalizing any plan in `reusable/`
+    # or with status `reusable` before any journal, status change, move, or commit.
+    try:
+        _fin_text = plan_path.read_text(encoding="utf-8")
+    except OSError as exc:
+        return FinalizeResult(
+            EXIT_CANNOT_RUN, None, f"cannot read plan file {plan_path}: {exc}", evidence
+        )
+    from agent_workflows import ipd_lint as _fin_lint
+
+    _fin_state = _resolve_plan_state(plan_path, _fin_text, repo_root=repo_root)
+    _fin_doc = _fin_lint.parse(_fin_text, state=_fin_state, path=plan_path)
+    _fin_is_reusable, _fin_bucket, _fin_st_status, _fin_doc_status = (
+        _detect_reusable_plan(plan_path, plan_state=_fin_state, doc=_fin_doc)
+    )
+    if _fin_is_reusable:
+        _fin_plan_id = (
+            _fin_doc.meta_fields.get("Id") or plan_id_for_holder or ""
+        ).strip()
+        evidence["plan_id"] = _fin_plan_id
+        evidence["reusable_non_terminal"] = True
+        return FinalizeResult(
+            EXIT_FINDINGS,
+            None,
+            _format_reuse_no_terminal_move_message(_fin_plan_id),
+            evidence,
+            (FINDING_REUSE_NO_TERMINAL_MOVE,),
         )
 
     # --- Early recovery: a prior interrupted/committed-incomplete transaction (Order 72vir-voh28). ---

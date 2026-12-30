@@ -72,6 +72,8 @@ _FINALIZE_PHASES = ("ready-to-commit", "committed-incomplete", "complete")
 
 _PLANS_PREFIX = ".aw/records/plans/"
 _EXECUTED_SEGMENT = "/executed/"
+_REUSABLE_SEGMENT = "/reusable/"
+_REUSABLE_REASON_PREFIX = "reusable-no-terminal-move:"
 
 
 def _git(repo_root: Path, args: List[str]) -> Tuple[int, str, str]:
@@ -180,6 +182,49 @@ def _state_is_executed(
     return _plans.normalize_status(raw) == "executed"
 
 
+def _state_is_reusable(
+    st: Optional[object], fallback_status: Optional[str] = None
+) -> bool:
+    """True iff an ``artifact_meta.State`` (or mirror status) is canonically ``reusable``."""
+    from agent_workflows import plans as _plans
+
+    raw: Optional[str] = None
+    if st is not None:
+        raw = getattr(st, "status", None)
+        if not raw:
+            lraw = getattr(st, "legacy_raw_status", None)
+            if lraw and str(lraw).strip():
+                raw = str(lraw).strip().split()[0]
+    if not raw:
+        raw = fallback_status
+    return _plans.normalize_status(raw) == "reusable"
+
+
+def _staged_log_has_executed_transition(repo_root: Path, rel_log_path: str) -> bool:
+    """Inspect raw staged JSONL lines at ``:0:<rel_log_path>`` for a transition to ``executed``."""
+    import json
+    from agent_workflows import plans as _plans
+
+    rc, out, _err = _git(repo_root, ["show", f":0:{rel_log_path}"])
+    if rc != 0 or not out:
+        return False
+    for line in out.splitlines():
+        raw = line.strip()
+        if not raw:
+            continue
+        try:
+            ev = json.loads(raw)
+        except ValueError:
+            continue
+        if (
+            isinstance(ev, dict)
+            and ev.get("op") == "transition"
+            and _plans.normalize_status(str(ev.get("to") or "")) == "executed"
+        ):
+            return True
+    return False
+
+
 def _staged_plan_executed_transitions(
     repo_root: Path,
     log_ids: FrozenSet[str] = frozenset(),
@@ -250,10 +295,6 @@ def _staged_plan_executed_transitions(
                 if pres.kind == "corrupt":
                     staged_corrupt = pres.error or "corrupt metadata record"
 
-            if staged_corrupt is not None:
-                transitions.append((new_path, plan_id, f"corrupt:{staged_corrupt}"))
-                continue
-
             # THE PATH THE FILE ACTUALLY OCCUPIED AT HEAD (43paf-tox43): the rename SOURCE for an `R`,
             # and the unchanged path itself for an `A`/`M`/`C`.
             head_path = old_path or new_path
@@ -261,12 +302,44 @@ def _staged_plan_executed_transitions(
                 head_path, "HEAD", project_context=ctx
             )
             head_state = None
-            if head_id is not None:
+            lookup_head_id = head_id or plan_id
+            if lookup_head_id is not None:
                 hres = _meta.read_at(
-                    head_id, "HEAD", project_context=ctx, path_hint=head_path
+                    lookup_head_id,
+                    "HEAD",
+                    project_context=ctx,
+                    path_hint=head_path if head_id is not None else None,
                 )
                 if hres.kind == "ok":
                     head_state = hres.state
+
+            was_in_reusable_at_head = head_exists and _REUSABLE_SEGMENT in (
+                "/" + head_path
+            )
+            was_reusable_status_at_head = _state_is_reusable(
+                head_state, head_mirror_status
+            )
+            was_reusable_at_head = (
+                was_in_reusable_at_head or was_reusable_status_at_head
+            )
+            in_reusable_staged = _REUSABLE_SEGMENT in ("/" + new_path)
+
+            if staged_corrupt is not None:
+                if (was_reusable_at_head or in_reusable_staged) and (
+                    "IPD-REUSE-NO-TERMINAL-MOVE" in staged_corrupt
+                    or _EXECUTED_SEGMENT in ("/" + new_path)
+                    or _state_is_executed(None, staged_mirror_status)
+                ):
+                    transitions.append(
+                        (
+                            new_path,
+                            plan_id or head_id,
+                            f"{_REUSABLE_REASON_PREFIX}staged reusable plan attempts terminal transition to executed ({staged_corrupt})",
+                        )
+                    )
+                    continue
+                transitions.append((new_path, plan_id, f"corrupt:{staged_corrupt}"))
+                continue
 
             was_in_executed_at_head = head_exists and _EXECUTED_SEGMENT in (
                 "/" + head_path
@@ -287,12 +360,30 @@ def _staged_plan_executed_transitions(
                 gained_executed = True
 
             if moved_into_executed or gained_executed:
-                reason = (
-                    "moved into executed/"
-                    if moved_into_executed
-                    else "gained '- Status: executed'"
-                )
-                transitions.append((new_path, plan_id, reason))
+                if was_reusable_at_head or in_reusable_staged:
+                    detail = (
+                        "moved from reusable/ into executed/"
+                        if (was_in_reusable_at_head and moved_into_executed)
+                        else (
+                            "reusable plan moved into executed/"
+                            if moved_into_executed
+                            else "reusable plan gained '- Status: executed'"
+                        )
+                    )
+                    transitions.append(
+                        (
+                            new_path,
+                            plan_id or head_id,
+                            f"{_REUSABLE_REASON_PREFIX}{detail}",
+                        )
+                    )
+                else:
+                    reason = (
+                        "moved into executed/"
+                        if moved_into_executed
+                        else "gained '- Status: executed'"
+                    )
+                    transitions.append((new_path, plan_id, reason))
     return transitions
 
 
@@ -359,16 +450,39 @@ def _staged_log_only_executed_transitions(
             if stem not in log_ids or stem in already:
                 continue
             staged = _meta._read_log_state_at(stem, ":0:", project_context=ctx)
-            if (
-                staged.kind != "ok"
-                or staged.state is None
-                or staged.state.type != "ipd"
-            ):
-                continue
             head = _meta._read_log_state_at(stem, "HEAD", project_context=ctx)
             head_state = head.state if head.kind == "ok" else None
+            head_is_reusable_ipd = (
+                head_state is not None
+                and head_state.type == "ipd"
+                and _state_is_reusable(head_state)
+            )
+            if staged.kind != "ok" or staged.state is None:
+                if head_is_reusable_ipd and (
+                    "IPD-REUSE-NO-TERMINAL-MOVE" in (staged.error or "")
+                    or _staged_log_has_executed_transition(repo_dir, rel)
+                ):
+                    found.append(
+                        (
+                            rel,
+                            stem,
+                            f"{_REUSABLE_REASON_PREFIX}staged metadata log transitions reusable plan to executed",
+                        )
+                    )
+                continue
+            if staged.state.type != "ipd":
+                continue
             if _state_is_executed(staged.state) and not _state_is_executed(head_state):
-                found.append((rel, stem, "log transitions to executed"))
+                if head_is_reusable_ipd:
+                    found.append(
+                        (
+                            rel,
+                            stem,
+                            f"{_REUSABLE_REASON_PREFIX}log transitions reusable plan to executed",
+                        )
+                    )
+                else:
+                    found.append((rel, stem, "log transitions to executed"))
     return found
 
 
@@ -715,6 +829,15 @@ def check(repo_root: Optional[Path] = None) -> Tuple[int, List[str]]:
 
     refusals: List[str] = []
     for staged_path, plan_id, reason in transitions:
+        if reason.startswith(_REUSABLE_REASON_PREFIX):
+            detail = reason[len(_REUSABLE_REASON_PREFIX) :]
+            pid = plan_id or "<id6>"
+            refusals.append(
+                f"[IPD-REUSE-NO-TERMINAL-MOVE] Reusable IPD {pid} was incorrectly terminalized "
+                f"({staged_path}: {detail}). Quarantine the item, restore the standing record, "
+                f"then run: aw <host> run {pid}"
+            )
+            continue
         if reason.startswith("corrupt:"):
             detail = reason[len("corrupt:") :]
             id_tag = f" ({plan_id})" if plan_id else ""

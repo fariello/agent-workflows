@@ -798,6 +798,19 @@ def validate_transition_edge(
         )
 
     if artifact_type == "ipd":
+        # Standing reusable IPDs may never transition to executed (spec 76hik-sih74 Section 4.7,
+        # IPD-REUSE-NO-TERMINAL-MOVE). Retirement to superseded/not-executed remains legal below.
+        if (
+            from_status == "reusable"
+            and _plans.normalize_status(to_status) == "executed"
+        ):
+            return (
+                False,
+                "[IPD-REUSE-NO-TERMINAL-MOVE] Reusable IPDs cannot transition from 'reusable' "
+                "to 'executed'; keep the standing source in reusable/ and record each run in a "
+                "separate instance execution record (retire only to 'superseded' or 'not-executed').",
+            )
+
         # Check retirement statuses accepted by status_set.TYPE_STATUSES["plans"]
         plan_retirement_targets = frozenset(("superseded", "not-executed", "reusable"))
         if to_status in plan_retirement_targets:

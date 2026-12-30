@@ -22,30 +22,30 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Pre-execution schema support and begin-receipt source freezing
 
-- [ ] E-01 Admit `reusable` status at `pre-execution` in `agent_workflows/ipd_schema.py` and update `tests/test_ipd_schema.py`
+- [x] E-01 Admit `reusable` status at `pre-execution` in `agent_workflows/ipd_schema.py` and update `tests/test_ipd_schema.py`
   - Depends on: none
   - Expected outcome: `agent_workflows/ipd_schema.py::checkpoint_allows_status` returns `True` for `checkpoint == "pre-execution"` when `status in READY_TO_EXECUTE or status in STANDING` (`{"approved", "auto-approved", "reusable"}`). `agent_workflows/ipd_schema.py::READY_TO_EXECUTE` remains strictly `frozenset(("approved", "auto-approved"))` so approval-gated checks in `agent_workflows/status_set.py`, `agent_workflows/ipd_lint.py`, `agent_workflows/lifecycle_policy.py`, and `tests/test_transition_authority_extension.py` do not change, and `pre-transition` remains `status not in TERMINAL` so `tests/test_finidem_reusable_not_finalized.py` stays green. `tests/test_ipd_schema.py` updates its exhaustive `pre-execution` status set to `{"approved", "auto-approved", "reusable"}` and explains why `STANDING` is admitted at `pre-execution`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Extend `agent_workflows/ipd_lifecycle.py::begin` for standing reusable plans and enforce `IPD-REUSE-NO-TERMINAL-MOVE` in `finalize` and `_finalize_precheck_impl`
+- [x] E-02 Extend `agent_workflows/ipd_lifecycle.py::begin` for standing reusable plans and enforce `IPD-REUSE-NO-TERMINAL-MOVE` in `finalize` and `_finalize_precheck_impl`
   - Depends on: E-01
   - Expected outcome: `agent_workflows/ipd_lifecycle.py` implements four behaviors:
     1. When `begin` runs on a plan whose status is `reusable` or whose bucket (`agent_workflows/runner_shared.py::plan_bucket`) is `reusable`, it verifies the plan lives in `reusable/` with status `reusable` (failing closed on mismatch).
     2. It validates and checks pre-instance dependencies in two steps before writing a receipt: first running `agent_workflows/check_engine.py::evaluate_ipd_dependencies(repo_root, phase="pre-execution", plans=[(plan_path, plan_text)])` for syntax, unresolved, dangling, or cycle errors; then passing the parsed canonical dependency tokens in a synthetic item (`{"id6": plan_id, "action": "execute", "dependencies": parsed_tokens, "setid": set_id}`) and empty-queue state (`{"repo": str(repo_root), "queue": []}`) to `agent_workflows/runner_shared.py::dependency_status_detailed` so any unsatisfied dependency fails closed against on-disk and federated authority.
     3. It computes the exact raw-byte SHA-256 of the file on disk (`source_bytes_sha256` from `plan_path.read_bytes()`) and writes `is_reusable: True`, `source_path` (repo-relative), `source_status: "reusable"`, `source_bytes_sha256`, `run_id` (the explicit `run_id` argument or `None` when invoked standalone), `item_dependencies`, and `dependencies_satisfied_at_start: True` into the atomic begin receipt alongside `frozen_region_digest`, `requirement_digest`, `scope_paths`, and `base_head`.
     4. In `finalize`, after worker-role, holder, actor/message/enum, and file-exists validation and BEFORE calling `finalize_precheck`, any plan in `reusable/` or with status `reusable` is unconditionally refused with `EXIT_FINDINGS` and finding code `IPD-REUSE-NO-TERMINAL-MOVE` (whether a receipt exists, no receipt exists, or `--without-receipt` is passed without an `approved` commit) before creating any journal, status change, file move, or commit. In `_finalize_precheck_impl`, when `receipt is None` and `without_receipt is None`, step 1 still returns `FINDING_RECEIPT_NEVER_ISSUED` (keeping `tests/test_finidem_reusable_not_finalized.py` green); when a receipt exists OR `without_receipt` is supplied on a `reusable` plan, `_finalize_precheck_impl` refuses with `EXIT_FINDINGS` and `IPD-REUSE-NO-TERMINAL-MOVE`. Also export `consume_begin_receipt(repo_root, plan_id)` so verified reusable instance completion can remove a consumed begin receipt without running `finalize`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Metadata transition and pre-commit non-terminalization guards
 
-- [ ] E-03 Refuse `reusable -> executed` transitions in `agent_workflows/artifact_meta.py::validate_transition_edge` and `agent_workflows/hooks/executed_transition_gate.py`
+- [x] E-03 Refuse `reusable -> executed` transitions in `agent_workflows/artifact_meta.py::validate_transition_edge` and `agent_workflows/hooks/executed_transition_gate.py`
   - Depends on: none
   - Expected outcome: `agent_workflows/artifact_meta.py::validate_transition_edge` explicitly refuses `from_status == "reusable"` and `to_status == "executed"` with an actionable message citing `IPD-REUSE-NO-TERMINAL-MOVE` (replacing the generic `missing predecessor` fall-through while continuing to allow `reusable -> superseded`, `reusable -> not-executed`, and `pending -> reusable`). In `agent_workflows/hooks/executed_transition_gate.py`, `_staged_plan_executed_transitions`, `_staged_log_only_executed_transitions`, and `check` detect any staged move from `reusable/` into `executed/` or any staged `reusable -> executed` status transition (both mirror and metadata-log branches, including a staged log-only tamper whose replay fails with `corrupt` when HEAD is `reusable` rather than silently skipping it) and short-circuit to an `IPD-REUSE-NO-TERMINAL-MOVE` refusal before checking `_log_executed_append_verdict`, `_finalize_evidence_ok`, or `_intree_finalize_evidence_ok`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Frozen instance execution record module and Section 4.7 verification predicates
 
-- [ ] E-04 Implement `agent_workflows/reusable_ipd.py` (proposed) with frozen instance record storage and all three Section 4.7 predicates
+- [x] E-04 Implement `agent_workflows/reusable_ipd.py` (proposed) with frozen instance record storage and all three Section 4.7 predicates
   - Depends on: E-01, E-02, E-03
   - Expected outcome: New pure-stdlib module `agent_workflows/reusable_ipd.py` defines:
     1. Constants `REUSABLE_INSTANCE_SCHEMA_VERSION = 1`, `CODE_REUSE_SOURCE_STABLE = "IPD-REUSE-SOURCE-STABLE"`, `CODE_REUSE_INSTANCE = "IPD-REUSE-INSTANCE"`, and `CODE_REUSE_NO_TERMINAL_MOVE = "IPD-REUSE-NO-TERMINAL-MOVE"`, plus typed result structures (`ReuseFinding`, `ReuseCheckResult`).
@@ -54,9 +54,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     4. `verify_reusable_instance_record(repo_root, run_dir, plan_id, receipt, *, plan_path=None, expected_commits=None, target_dir=None)` enforcing `IPD-REUSE-INSTANCE`: verifies the separate instance JSON file exists at `<run_dir>/instances/<plan_id>.json`, parses cleanly, matches `run_id`, `plan_id`, `source_path`, `source_bytes_sha256`, and `frozen_region_digest` against the begin receipt and standing source, verifies E/V bijection (`agent_workflows/ipd_schema.py::bijection_errors`) against the standing source plan's parsed `E-*` and `V-*` IDs, verifies every `E-*` entry has `execution_state == "performed"`, verifies every `V-*` entry has `result == "pass"`, non-empty concrete `observed_evidence`, and at least one structured `evidence_bindings` entry (command/tool/artifact/verifier provenance with non-empty identifier/digest), verifies `scope_delta` (`in_scope_paths`, `out_of_scope_paths`, `widened_paths`, `scope_result`) is present and reconciled without unexplained out-of-scope edits, and verifies `commits` matches the run-owned commit set (`expected_commits` when supplied plus `agent_workflows/ipd_lifecycle.py::verify_run_commit_contents` path-ownership verification when commits exist).
     5. `verify_reusable_no_terminal_move(repo_root, plan_id, receipt, *, target_dir=None)` enforcing `IPD-REUSE-NO-TERMINAL-MOVE`: inspects git diff (`base_head..HEAD` plus working tree/index via `git diff --name-status -M`) and `.aw/records/meta/<plan_id>.jsonl` events appended after the begin baseline to prove no move or copy to `executed/` occurred and no `transition` event to `executed` occurred.
     6. Exact failure-message formatter matching specification `76hik-sih74` Section 4.7 templates for all three codes.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Add behavioral tests in `tests/test_reusable_ipd_records.py` (proposed) and run validation
+- [x] E-05 Add behavioral tests in `tests/test_reusable_ipd_records.py` (proposed) and run validation
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: `tests/test_reusable_ipd_records.py` tests observable outcomes using real temporary git repositories (`RecordBuilder` / `git` commits / real `aw` calls, zero source-inspection code-pinning per `AGENTS.md`):
     - `pre-execution` lint and `ipd_lifecycle.begin` pass on a conformant standing `reusable/` plan (both with an explicit `run_id` and standalone with `run_id=None`) and freeze `source_bytes_sha256`, `source_path`, `is_reusable: True`, and `dependencies_satisfied_at_start: True`, while refusing unresolved or unsatisfied `Item-Dependencies`;
@@ -68,7 +68,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - `verify_reusable_instance_record` passes on a complete written instance record (with and without product commits) and fails with `IPD-REUSE-INSTANCE` on missing file, wrong `run_id`, stale `source_bytes_sha256` or `frozen_region_digest`, missing or failing V-item, empty `observed_evidence`, missing `evidence_bindings`, unexplained out-of-scope path, or commit-set mismatch;
     - `verify_reusable_no_terminal_move` passes on clean execution and fails with `IPD-REUSE-NO-TERMINAL-MOVE` on a committed or staged move to `executed/` or a `transition` to `executed` in `.aw/records/meta/<id6>.jsonl`.
     All targeted suites, bare `python3 -m pytest`, `python3 -m mypy agent_workflows`, and `aw check --agent` pass.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -188,29 +188,29 @@ No open questions. Every schema invariant, receipt preservation constraint (`tes
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted output of `python3 -m pytest -o addopts="" tests/test_ipd_schema.py tests/test_transition_authority_extension.py tests/test_finidem_reusable_not_finalized.py` confirming `checkpoint_allows_status("pre-execution", "reusable")` is `True`, `READY_TO_EXECUTE` stays `{"approved", "auto-approved"}`, and `pre-transition` behavior is preserved.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" tests/test_ipd_schema.py tests/test_transition_authority_extension.py tests/test_finidem_reusable_not_finalized.py` (seed 961498512) -> `49 passed in 5.82s` (exit 0; 0 unlisted slow tests).
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Pasted output of `python3 -m pytest -o addopts="" tests/test_reusable_ipd_records.py tests/test_finidem_reusable_not_finalized.py tests/test_ipd_lifecycle_cli.py` confirming `begin` freezes `source_bytes_sha256` and `dependencies_satisfied_at_start`, `finalize` and `finalize_precheck` refuse reusable terminalization with `IPD-REUSE-NO-TERMINAL-MOVE`, and receiptless `reusable` plans still emit `FINDING_RECEIPT_NEVER_ISSUED`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" tests/test_reusable_ipd_records.py tests/test_finidem_reusable_not_finalized.py tests/test_ipd_lifecycle_cli.py` (seed 1741408805) -> `88 passed in 28.07s` (exit 0; 0 unlisted slow tests).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted output of `python3 -m pytest -o addopts="" tests/test_reusable_ipd_records.py tests/test_artifact_meta_replay.py tests/test_executed_transition_gate.py` confirming `reusable -> executed` is refused by both `artifact_meta.validate_transition_edge` and `hooks/executed_transition_gate.check`, while `reusable -> superseded` and `reusable -> not-executed` still succeed.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" tests/test_reusable_ipd_records.py tests/test_artifact_meta_replay.py tests/test_executed_transition_gate.py` (seed 213320178) -> `42 passed in 2.77s` (exit 0; 0 unlisted slow tests).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Pasted output of `python3 -m pytest -o addopts="" tests/test_reusable_ipd_records.py` confirming atomic round-trip of `<run_dir>/instances/<id6>.json` and positive/negative test coverage for `verify_reusable_source_stable`, `verify_reusable_instance_record`, and `verify_reusable_no_terminal_move`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" tests/test_reusable_ipd_records.py` (seed 420081298) -> `12 passed in 1.98s` (exit 0; 0 unlisted slow tests).
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Pasted output of bare `python3 -m pytest`, `python3 -m mypy agent_workflows`, and `aw check --agent` showing all tests pass, zero mypy errors, and zero check errors.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran bare `python3 -m pytest` -> `3980 passed, 1 skipped, 7 warnings in 26.63s` (exit 0, within 30.00s core budget; 0 unlisted slow tests); ran `python3 -m mypy agent_workflows` -> `Success: no issues found in 269 source files` (exit 0); ran `aw check --agent` -> `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":49,"findings_by_severity":{"error":0,"warning":0,"info":49}}` (exit 0).
+  - Result: pass
 
 
 ## Approval and execution gate

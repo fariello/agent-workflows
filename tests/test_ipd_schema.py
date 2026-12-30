@@ -2256,11 +2256,14 @@ class CheckpointTests(unittest.TestCase):
         ),
         (
             "pre-execution",
-            {"approved", "auto-approved"},
-            "THE GATE THAT MATTERS: only the two READY-TO-EXECUTE tiers pass, which is what stops an "
-            "unreviewed plan from being run. `auto-approved` is admitted beside `approved` because it "
-            "is a sibling tier recording an automated clear; if this set ever grew `reviewed` or "
-            "`to-review`, `aw ipd begin` would start executing unapproved plans",
+            {"approved", "auto-approved", "reusable"},
+            "THE GATE THAT MATTERS: only the two READY-TO-EXECUTE tiers plus STANDING (`reusable`) "
+            "pass, which stops an unreviewed plan from being run while admitting standing reusable "
+            "plans into `aw ipd begin` (spec 76hik-sih74 Section 4.7). `READY_TO_EXECUTE` itself "
+            "remains strictly `{'approved', 'auto-approved'}` so approval-gated checks do not "
+            "widen; `auto-approved` is admitted beside `approved` for automated clears, and if "
+            "this set ever grew `reviewed` or `to-review`, `aw ipd begin` would start executing "
+            "unapproved plans",
         ),
         (
             "pre-transition",
@@ -2276,8 +2279,7 @@ class CheckpointTests(unittest.TestCase):
             "everything NOT YET TERMINAL, which INCLUDES the standing `reusable` status and even "
             "`draft`. The rule is stated as a negative (`status not in TERMINAL`), so it is broader "
             "than the pre-terminal group the two authoring phases use. A sampled test would almost "
-            "certainly have missed that `reusable` is allowed here and nowhere else except its own "
-            "directory",
+            "certainly have missed that `reusable` is allowed here as well as at `pre-execution`",
         ),
         (
             "post-transition",
