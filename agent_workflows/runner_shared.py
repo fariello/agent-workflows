@@ -72518,6 +72518,10 @@ def execute_item_core(
                         INTEGRATION_DEFERRED_STATUS,
                         "interrupted",
                     )
+                    or (
+                        disposition == INTEGRATION_BLOCKED_STATUS
+                        and bool(item.get("preserved_branch"))
+                    )
                     or item.get("recovery_next")
                 )
                 wt_p = Path(wt_handle.path)
