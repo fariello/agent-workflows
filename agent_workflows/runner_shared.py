@@ -20944,181 +20944,185 @@ def expand_selectors(
             f"{labels.command} {others}. No run was started."
         )
 
-    if len(selectors_list) == 1 and selectors_list[0].lower() in (
-        "reviews",
-        "review",
-        "to-review",
-    ):
-        # revsweep-02 (`51hac-gij23`) E-02: THE SHARED membership test, replacing a `_needs_review` closure
-        # that was a VERBATIM duplicate of agy's and that tested `status == "to-review"` while
-        # `determine_action` (below) routed `to-review` AND `draft` to `review`. Spec 76hik-sih74 2.4a
-        # property 2 requires membership to BE the Section 3 dispatch table, implemented ONCE, "so an
-        # item the table routes to review and an item the sweep selects are the same set BY
-        # CONSTRUCTION". The shared function derives the answer from `run_selection_policy`'s action
-        # table and reads plan text only for `draft` candidates, failing safe to NOT-swept.
-        #
-        # specsweep-01 (`88yeq-jaq70`) E-02: ROUTED THROUGH THE TYPE-SCOPED ENTRY POINT, which for `ipd`
-        # delegates to `sweep_review_candidates` VERBATIM (same manifest walk, same Set ordering, same
-        # memoized decision), so a bare invocation's selection is unchanged. The agy twin does the
-        # same; membership stays the ONE shared predicate and gains no second copy here.
-        expanded = sweep_review_candidates_for_types(repo, types, manifest=manifest)
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import selectors as _sel
 
-        if not expanded:
-            # revsweep 91kat-jer88 E-04: spec 76hik-sih74 2.4a property 3. The message stays the same string
-            # it always was, so any log-scraper still matches; only the TYPE changed, which is what
-            # lets `main` exit 0 for the status selectors WITHOUT relaxing `DriverError` generally.
-            raise EmptyStatusSelection(
-                "No items in 'to-review' state found in repository"
-            )
-        return expanded
+    with _sel.scan_once(), _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        if len(selectors_list) == 1 and selectors_list[0].lower() in (
+            "reviews",
+            "review",
+            "to-review",
+        ):
+            # revsweep-02 (`51hac-gij23`) E-02: THE SHARED membership test, replacing a `_needs_review` closure
+            # that was a VERBATIM duplicate of agy's and that tested `status == "to-review"` while
+            # `determine_action` (below) routed `to-review` AND `draft` to `review`. Spec 76hik-sih74 2.4a
+            # property 2 requires membership to BE the Section 3 dispatch table, implemented ONCE, "so an
+            # item the table routes to review and an item the sweep selects are the same set BY
+            # CONSTRUCTION". The shared function derives the answer from `run_selection_policy`'s action
+            # table and reads plan text only for `draft` candidates, failing safe to NOT-swept.
+            #
+            # specsweep-01 (`88yeq-jaq70`) E-02: ROUTED THROUGH THE TYPE-SCOPED ENTRY POINT, which for `ipd`
+            # delegates to `sweep_review_candidates` VERBATIM (same manifest walk, same Set ordering, same
+            # memoized decision), so a bare invocation's selection is unchanged. The agy twin does the
+            # same; membership stays the ONE shared predicate and gains no second copy here.
+            expanded = sweep_review_candidates_for_types(repo, types, manifest=manifest)
 
-    if len(selectors_list) == 1 and selectors_list[0].lower() == "all":
-        effective = tuple(
-            resolve_run_types(types) if types is not None else RUN_TYPE_DEFAULT
-        )
-        expanded: list[str] = []  # type: ignore[no-redef]  # benign re-annotation in disjoint branch
-        seen: set[str] = set()
-        effective_repo = Path(repo) if repo is not None else Path(".")
-
-        if "spec" in effective:
-            populate_manifest_specs(manifest, effective_repo)
-            from agent_workflows import run_selection_policy as _policy
-
-            for id6, s_info in manifest.get("specs", {}).items():
-                st = s_info.get("status", "")
-                uncited = (
-                    _policy.implementing_spec_needs_plan(effective_repo, id6)
-                    if st == "implementing"
-                    else None
+            if not expanded:
+                # revsweep 91kat-jer88 E-04: spec 76hik-sih74 2.4a property 3. The message stays the same string
+                # it always was, so any log-scraper still matches; only the TYPE changed, which is what
+                # lets `main` exit 0 for the status selectors WITHOUT relaxing `DriverError` generally.
+                raise EmptyStatusSelection(
+                    "No items in 'to-review' state found in repository"
                 )
-                act = _policy.runner_action("spec", st, uncited_trace_ids=uncited)
-                if act != "skip" and id6 not in seen:
-                    expanded.append(id6)
-                    seen.add(id6)
+            return expanded
 
-        if "backlog" in effective:
-            populate_manifest_backlog(manifest, effective_repo)
-            from agent_workflows import run_selection_policy as _policy
+        if len(selectors_list) == 1 and selectors_list[0].lower() == "all":
+            effective = tuple(
+                resolve_run_types(types) if types is not None else RUN_TYPE_DEFAULT
+            )
+            expanded: list[str] = []  # type: ignore[no-redef]  # benign re-annotation in disjoint branch
+            seen: set[str] = set()
+            effective_repo = Path(repo) if repo is not None else Path(".")
 
-            for id6, b_info in manifest.get("backlog", {}).items():
-                act = _policy.runner_action("backlog", b_info.get("status", ""))
-                if act != "skip" and id6 not in seen:
-                    expanded.append(id6)
-                    seen.add(id6)
+            if "spec" in effective:
+                populate_manifest_specs(manifest, effective_repo)
+                from agent_workflows import run_selection_policy as _policy
 
-        if "prompt" in effective:
-            populate_manifest_prompts(manifest, effective_repo)
-            from agent_workflows import run_selection_policy as _policy
-
-            for id6, pr_info in manifest.get("prompts", {}).items():
-                act = _policy.runner_action("prompt", pr_info.get("status", ""))
-                if act != "skip" and id6 not in seen:
-                    expanded.append(id6)
-                    seen.add(id6)
-
-        if "ipd" in effective:
-            _is_actionable = manifest_entry_is_sweepable
-            # 1. Walk sets in manifest in defined order
-            for _setid, group in sets.items():
-                for id6 in group.get("order", []):
-                    p = plans.get(id6, {})
-                    if _is_actionable(p) and id6 not in seen:
+                for id6, s_info in manifest.get("specs", {}).items():
+                    st = s_info.get("status", "")
+                    uncited = (
+                        _policy.implementing_spec_needs_plan(effective_repo, id6)
+                        if st == "implementing"
+                        else None
+                    )
+                    act = _policy.runner_action("spec", st, uncited_trace_ids=uncited)
+                    if act != "skip" and id6 not in seen:
                         expanded.append(id6)
                         seen.add(id6)
 
-            # 2. Standalone plans in manifest
-            for id6, p in plans.items():
-                if id6 not in seen and _is_actionable(p):
+            if "backlog" in effective:
+                populate_manifest_backlog(manifest, effective_repo)
+                from agent_workflows import run_selection_policy as _policy
+
+                for id6, b_info in manifest.get("backlog", {}).items():
+                    act = _policy.runner_action("backlog", b_info.get("status", ""))
+                    if act != "skip" and id6 not in seen:
+                        expanded.append(id6)
+                        seen.add(id6)
+
+            if "prompt" in effective:
+                populate_manifest_prompts(manifest, effective_repo)
+                from agent_workflows import run_selection_policy as _policy
+
+                for id6, pr_info in manifest.get("prompts", {}).items():
+                    act = _policy.runner_action("prompt", pr_info.get("status", ""))
+                    if act != "skip" and id6 not in seen:
+                        expanded.append(id6)
+                        seen.add(id6)
+
+            if "ipd" in effective:
+                _is_actionable = manifest_entry_is_sweepable
+                # 1. Walk sets in manifest in defined order
+                for _setid, group in sets.items():
+                    for id6 in group.get("order", []):
+                        p = plans.get(id6, {})
+                        if _is_actionable(p) and id6 not in seen:
+                            expanded.append(id6)
+                            seen.add(id6)
+
+                # 2. Standalone plans in manifest
+                for id6, p in plans.items():
+                    if id6 not in seen and _is_actionable(p):
+                        expanded.append(id6)
+                        seen.add(id6)
+
+            if not expanded:
+                if effective == RUN_TYPE_DEFAULT:
+                    raise DriverError("No actionable pending IPDs found in repository")
+                raise DriverError(
+                    f"No actionable {', '.join(effective)} items found in repository"
+                )
+            return expanded
+
+        expanded = []
+        seen = set()
+        # setidsel (`97tat-rac35`): every candidate DROPPED as already-finished, so an empty result can say
+        # WHICH plans it skipped and why instead of claiming no selector was given.
+        filtered_out: list[str] = []
+
+        for selector in selectors:
+            candidates, matched_set = _resolve_selector_token(
+                manifest, str(selector), repo=repo
+            )
+
+            # setidsel (`97tat-rac35`): EVERY branch above converges here, which is why the admission test
+            # belongs at this one point rather than repeated per branch. Before this, only the `all`
+            # branch filtered, so naming a Set (the ordinary way an operator names work) queued its
+            # RETIRED plans with a live `execute` action - measured at 587 terminal plans across 271 Sets.
+            #
+            # THE TWO SHAPES ARE DELIBERATELY DIFFERENT, and the discriminator is whether the operator
+            # named THIS PLAN or named a CONTAINER that happens to hold it:
+            #
+            #   * A SET MEMBER is dropped SILENTLY. A Set is a topic label spanning a plan's whole
+            #     history, so a mature Set legitimately holds executed and superseded members forever;
+            #     refusing the Set because it contains its own finished work would make `aw oc run <set>`
+            #     unusable for exactly the Sets that have made progress. Dropping is also what `all`
+            #     already does, so the two selectors now agree.
+            #   * AN EXPLICITLY NAMED PLAN (bare id6, filename, or file path) REFUSES LOUDLY. The
+            #     operator typed that identifier, so silently expanding it to nothing would report
+            #     "At least one id6 or Set selector is required" and leave them re-reading their own
+            #     command line for a typo that is not there. Say which plan, what state it is in, and
+            #     that the state is why.
+            explicit_plan = matched_set is None and len(candidates) == 1
+            for id6 in candidates:
+                if id6 in seen:
+                    continue
+                is_non_plan = (
+                    (manifest.get("specs") and id6 in manifest["specs"])
+                    or (manifest.get("backlog") and id6 in manifest["backlog"])
+                    or (manifest.get("prompts") and id6 in manifest["prompts"])
+                )
+                if is_non_plan:
                     expanded.append(id6)
                     seen.add(id6)
-
-        if not expanded:
-            if effective == RUN_TYPE_DEFAULT:
-                raise DriverError("No actionable pending IPDs found in repository")
-            raise DriverError(
-                f"No actionable {', '.join(effective)} items found in repository"
-            )
-        return expanded
-
-    expanded = []
-    seen = set()
-    # setidsel (`97tat-rac35`): every candidate DROPPED as already-finished, so an empty result can say
-    # WHICH plans it skipped and why instead of claiming no selector was given.
-    filtered_out: list[str] = []
-
-    for selector in selectors:
-        candidates, matched_set = _resolve_selector_token(
-            manifest, str(selector), repo=repo
-        )
-
-        # setidsel (`97tat-rac35`): EVERY branch above converges here, which is why the admission test
-        # belongs at this one point rather than repeated per branch. Before this, only the `all`
-        # branch filtered, so naming a Set (the ordinary way an operator names work) queued its
-        # RETIRED plans with a live `execute` action - measured at 587 terminal plans across 271 Sets.
-        #
-        # THE TWO SHAPES ARE DELIBERATELY DIFFERENT, and the discriminator is whether the operator
-        # named THIS PLAN or named a CONTAINER that happens to hold it:
-        #
-        #   * A SET MEMBER is dropped SILENTLY. A Set is a topic label spanning a plan's whole
-        #     history, so a mature Set legitimately holds executed and superseded members forever;
-        #     refusing the Set because it contains its own finished work would make `aw oc run <set>`
-        #     unusable for exactly the Sets that have made progress. Dropping is also what `all`
-        #     already does, so the two selectors now agree.
-        #   * AN EXPLICITLY NAMED PLAN (bare id6, filename, or file path) REFUSES LOUDLY. The
-        #     operator typed that identifier, so silently expanding it to nothing would report
-        #     "At least one id6 or Set selector is required" and leave them re-reading their own
-        #     command line for a typo that is not there. Say which plan, what state it is in, and
-        #     that the state is why.
-        explicit_plan = matched_set is None and len(candidates) == 1
-        for id6 in candidates:
-            if id6 in seen:
-                continue
-            is_non_plan = (
-                (manifest.get("specs") and id6 in manifest["specs"])
-                or (manifest.get("backlog") and id6 in manifest["backlog"])
-                or (manifest.get("prompts") and id6 in manifest["prompts"])
-            )
-            if is_non_plan:
+                    continue
+                if not manifest_entry_is_selectable(plans.get(id6, {})):
+                    if explicit_plan:
+                        info = plans.get(id6, {}) or {}
+                        raise DriverError(
+                            f"Plan {id6} is {str(info.get('status', '') or 'unknown')!r} and was "
+                            f"RETIRED, so it cannot be run: "
+                            f"{info.get('file', '(unknown path)')}. A retired plan "
+                            f"({sorted(RETIRED_PLAN_STATUSES)}) is one whose work was "
+                            f"deliberately decided against, so re-running it would implement a decision "
+                            f"that was reversed. If it should run again, transition it out of its "
+                            f"retired disposition first."
+                        )
+                    filtered_out.append(id6)
+                    continue
                 expanded.append(id6)
                 seen.add(id6)
-                continue
-            if not manifest_entry_is_selectable(plans.get(id6, {})):
-                if explicit_plan:
-                    info = plans.get(id6, {}) or {}
-                    raise DriverError(
-                        f"Plan {id6} is {str(info.get('status', '') or 'unknown')!r} and was "
-                        f"RETIRED, so it cannot be run: "
-                        f"{info.get('file', '(unknown path)')}. A retired plan "
-                        f"({sorted(RETIRED_PLAN_STATUSES)}) is one whose work was "
-                        f"deliberately decided against, so re-running it would implement a decision "
-                        f"that was reversed. If it should run again, transition it out of its "
-                        f"retired disposition first."
-                    )
-                filtered_out.append(id6)
-                continue
-            expanded.append(id6)
-            seen.add(id6)
 
-    if not expanded:
-        # setidsel (`97tat-rac35`): DISTINGUISH "you named nothing" from "everything you named is
-        # finished", because the fix above made the second case COMMON (263 Sets in this repository
-        # hold only terminal plans) and the old single message asserted the first, sending an
-        # operator to hunt a typo in a selector that resolved perfectly well. Naming the dropped
-        # plans is the whole point: it says the Set was found, what was in it, and why none of it ran.
-        if filtered_out:
-            detail = ", ".join(
-                f"{i} ({(plans.get(i) or {}).get('status', '') or 'unknown'})"
-                for i in filtered_out
-            )
-            raise DriverError(
-                f"Every plan the selector(s) matched was RETIRED, so there is nothing to run: "
-                f"{detail}. A retired plan "
-                f"({sorted(RETIRED_PLAN_STATUSES)}) is one whose work was "
-                f"deliberately decided against. This is not a selector typo: the plans were found "
-                f"and deliberately skipped."
-            )
-        raise DriverError("At least one id6 or Set selector is required")
-    return expanded
+        if not expanded:
+            # setidsel (`97tat-rac35`): DISTINGUISH "you named nothing" from "everything you named is
+            # finished", because the fix above made the second case COMMON (263 Sets in this repository
+            # hold only terminal plans) and the old single message asserted the first, sending an
+            # operator to hunt a typo in a selector that resolved perfectly well. Naming the dropped
+            # plans is the whole point: it says the Set was found, what was in it, and why none of it ran.
+            if filtered_out:
+                detail = ", ".join(
+                    f"{i} ({(plans.get(i) or {}).get('status', '') or 'unknown'})"
+                    for i in filtered_out
+                )
+                raise DriverError(
+                    f"Every plan the selector(s) matched was RETIRED, so there is nothing to run: "
+                    f"{detail}. A retired plan "
+                    f"({sorted(RETIRED_PLAN_STATUSES)}) is one whose work was "
+                    f"deliberately decided against. This is not a selector typo: the plans were found "
+                    f"and deliberately skipped."
+                )
+            raise DriverError("At least one id6 or Set selector is required")
+        return expanded
 
 
 def summarize_graduation_cluster(repo: Path | None, source_id6: str) -> str:

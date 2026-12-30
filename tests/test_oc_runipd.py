@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 import argparse
-import atexit
 import contextlib
 import io
 import json
@@ -54,6 +53,11 @@ _DRIVER_INPROC_ENV = {**_DRIVER_ENV, "AW_NO_DRIVER_RESTART": "1"}
 _BASE_DRIVER_REPO_TEMPLATE: Path | None = None
 
 
+def _reset_base_driver_repo_template() -> None:
+    global _BASE_DRIVER_REPO_TEMPLATE
+    _BASE_DRIVER_REPO_TEMPLATE = None
+
+
 def _clone_base_driver_repo(dest: Path) -> Path:
     """Clone a worker-cached repository with `.gitignore` and `README` already committed."""
     global _BASE_DRIVER_REPO_TEMPLATE
@@ -62,7 +66,9 @@ def _clone_base_driver_repo(dest: Path) -> Path:
         or not (_BASE_DRIVER_REPO_TEMPLATE / ".git").is_dir()
     ):
         tmp_root = Path(tempfile.mkdtemp(prefix="aw-oc-base-driver-"))
-        atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+        support.register_process_tempdir(
+            tmp_root, reset=_reset_base_driver_repo_template
+        )
         tpl = clone_template_git_repo(tmp_root / "repo", with_commit=False)
         (tpl / ".gitignore").write_text(
             ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
@@ -818,19 +824,71 @@ class SelectorErrorTests(unittest.TestCase):
 
     def test_unresolved_selector_identifies_missing_file_or_id6(self):
         manifest = {"schema_version": 1, "plans": {}, "sets": {}}
-        with self.assertRaises(driver.DriverError) as ctx:
-            driver.expand_selectors(manifest, ["abc123"])
-        self.assertIn("No IPD plan found with id6 'abc123'", str(ctx.exception))
+        with tempfile.TemporaryDirectory() as temp:
+            repo = Path(temp)
+            with self.assertRaises(driver.DriverError) as ctx:
+                driver.expand_selectors(manifest, ["abc123"], repo=repo)
+            self.assertIn("No IPD plan found with id6 'abc123'", str(ctx.exception))
 
-        with self.assertRaises(driver.DriverError) as ctx:
-            driver.expand_selectors(manifest, ["some/path.ipd.md"])
-        self.assertIn("Plan file not found: 'some/path.ipd.md'", str(ctx.exception))
+            with self.assertRaises(driver.DriverError) as ctx:
+                driver.expand_selectors(manifest, ["some/path.ipd.md"], repo=repo)
+            self.assertIn("Plan file not found: 'some/path.ipd.md'", str(ctx.exception))
 
-        with self.assertRaises(driver.DriverError) as ctx:
-            driver.expand_selectors(manifest, ["unknown_set"])
-        self.assertIn(
-            "No IPD plan, Set, or file matching 'unknown_set'", str(ctx.exception)
-        )
+            with self.assertRaises(driver.DriverError) as ctx:
+                driver.expand_selectors(manifest, ["unknown_set"], repo=repo)
+            self.assertIn(
+                "No IPD plan, Set, or file matching 'unknown_set'", str(ctx.exception)
+            )
+            self.assertFalse((repo / ".aw" / "state" / "index.db").exists())
+
+    def test_expand_selectors_resolves_valid_tokens_and_reports_missing_under_scan_once(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as temp:
+            repo = Path(temp)
+            RecordBuilder(repo).backlog(
+                id6="bg1001",
+                slug="sample-backlog",
+                when="2026-08-29",
+                status="open",
+                disposition="open",
+            )
+            RecordBuilder(repo).spec(
+                id6="sp1001",
+                set="sp1001",
+                order=1,
+                when="2026-08-29",
+                slug="sample-spec",
+                status="approved",
+                disposition="approved",
+            )
+
+            manifest = {"schema_version": 1, "plans": {}, "sets": {}}
+            selected = driver.expand_selectors(
+                manifest, ["bg1001", "sp1001"], repo=repo
+            )
+            self.assertEqual(selected, ["bg1001", "sp1001"])
+            self.assertIn("bg1001", manifest["backlog"])
+            self.assertIn("sp1001", manifest["specs"])
+
+            with self.assertRaises(driver.DriverError) as ctx_id:
+                driver.expand_selectors(manifest, ["zzz999"], repo=repo)
+            self.assertIn("zzz999", str(ctx_id.exception))
+
+            with self.assertRaises(driver.DriverError) as ctx_path:
+                driver.expand_selectors(manifest, ["missing/plan.ipd.md"], repo=repo)
+            self.assertIn("missing/plan.ipd.md", str(ctx_path.exception))
+
+            with tempfile.TemporaryDirectory() as uninit_temp:
+                uninit_repo = Path(uninit_temp)
+                with self.assertRaises(driver.DriverError) as ctx_uninit:
+                    driver.expand_selectors(
+                        {"schema_version": 1, "plans": {}, "sets": {}},
+                        ["zzz999"],
+                        repo=uninit_repo,
+                    )
+                self.assertIn("zzz999", str(ctx_uninit.exception))
+                self.assertFalse((uninit_repo / ".aw" / "state" / "index.db").exists())
 
 
 class ProgressRendererTests(unittest.TestCase):
@@ -3203,7 +3261,9 @@ def _init_repo_with_conforming_plan(repo: Path, id6: str = "slf001") -> Path:
     cached = _CONFORMING_PLAN_REPO_TEMPLATES.get(id6)
     if cached is None or not (cached[0] / ".git").is_dir():
         tmp_root = Path(tempfile.mkdtemp(prefix=f"aw-oc-conforming-{id6}-"))
-        atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+        support.register_process_tempdir(
+            tmp_root, reset=lambda k=id6: _CONFORMING_PLAN_REPO_TEMPLATES.pop(k, None)
+        )
         tpl = clone_template_git_repo(tmp_root / "repo", with_commit=False)
         # Match a production install's ignore set: run state, worktrees, and receipts are gitignored.
         (tpl / ".gitignore").write_text(
@@ -4983,6 +5043,10 @@ class TestIsolatedTurnPromptPointsAtTheLane(unittest.TestCase):
     the agent is main's. Isolation was enforced only by cwd, while the instructions pointed out of it.
     """
 
+    def setUp(self) -> None:
+        _cache_host_capabilities(self)
+        _skip_opencode_policy_probe(self)
+
     def _prompt_paths(self, prompt: str) -> list[str]:
         import re
 
@@ -5175,7 +5239,9 @@ def _repo_with_statuses(root: Path, statuses: dict) -> Path:
     cached = _STATUS_REPO_TEMPLATES.get(key)
     if cached is None or not (cached / ".git").is_dir():
         tmp_root = Path(tempfile.mkdtemp(prefix="aw-oc-statuses-"))
-        atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+        support.register_process_tempdir(
+            tmp_root, reset=lambda k=key: _STATUS_REPO_TEMPLATES.pop(k, None)
+        )
         tpl = clone_template_git_repo(tmp_root / "repo", with_commit=False)
         (tpl / ".gitignore").write_text(
             ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
@@ -8304,7 +8370,8 @@ class StartupAttentionIntegrityReportTests(unittest.TestCase):
     """E-03 & E-04: Test the startup report for an invalid cross-tree attention view."""
 
     def setUp(self) -> None:
-        _cache_host_capabilities(self)
+        _enable_inproc_pinned_and_skip_baseline(self)
+        _skip_opencode_policy_probe(self)
 
     def test_startup_attention_integrity_report(self):
         # 1. Invalid board is reported at run start

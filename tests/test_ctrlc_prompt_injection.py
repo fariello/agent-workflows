@@ -322,7 +322,12 @@ def _get_temp_repo_template(id6: str) -> tuple[Path, Path]:
     return entry
 
 
-def _init_temp_repo(tmp_path: Path, id6: str = "42fok-bap11") -> tuple[Path, Path]:
+_DEFAULT_FIXTURE_ID6 = "42fok-bap11"
+
+
+def _init_temp_repo(
+    tmp_path: Path, id6: str = _DEFAULT_FIXTURE_ID6
+) -> tuple[Path, Path]:
     tpl_repo, rel_plan_path = _get_temp_repo_template(id6)
     repo = tmp_path / "repo"
     shutil.copytree(
@@ -843,7 +848,7 @@ def _build_state_and_item(
     plan_path: Path,
     host: str,
     fake_bin: Path,
-    id6: str = "42fok-bap11",
+    id6: str = _DEFAULT_FIXTURE_ID6,
     inject_wind_down_seconds: float = 5.0,
     stall_timeout: float = 10.0,
 ) -> tuple[dict[str, Any], dict[str, Any], Path]:
@@ -982,7 +987,7 @@ def _run_execute_item_with_real_binding(
 def test_end_to_end_sigint_prompt_injection_both_hosts(
     tmp_path: Path, host: str
 ) -> None:
-    id6 = "42fok-bap11"
+    id6 = _DEFAULT_FIXTURE_ID6
     repo, plan_path = _init_temp_repo(tmp_path, id6=id6)
     fake_bin = _write_fake_host(tmp_path, host)
     run_dir = tmp_path / f"run-e2e-{host}"
@@ -1105,7 +1110,7 @@ def test_end_to_end_sigint_prompt_injection_both_hosts(
 def test_bounded_wind_down_on_silent_child_both_hosts(
     tmp_path: Path, host: str
 ) -> None:
-    id6 = "42fok-bap12"
+    id6 = _DEFAULT_FIXTURE_ID6
     repo, plan_path = _init_temp_repo(tmp_path, id6=id6)
     fake_bin = _write_fake_host(tmp_path, host)
     run_dir = tmp_path / f"run-silent-{host}"
@@ -1183,7 +1188,7 @@ def test_bounded_wind_down_on_silent_child_both_hosts(
 def test_consecutive_injections_in_one_attempt_both_hosts(
     tmp_path: Path, host: str
 ) -> None:
-    id6 = "42fok-bap13"
+    id6 = _DEFAULT_FIXTURE_ID6
     repo, plan_path = _init_temp_repo(tmp_path, id6=id6)
     fake_bin = _write_fake_host(tmp_path, host)
     run_dir = tmp_path / f"run-two-{host}"
@@ -1343,7 +1348,7 @@ def test_consecutive_injections_survive_slow_host_start_both_hosts(
 @_SKIP_WIN32_SIGINT
 @pytest.mark.parametrize("host", ["oc", "agy"])
 def test_pre_session_id_refusal_live_turn_both_hosts(tmp_path: Path, host: str) -> None:
-    id6 = "42fok-bap14"
+    id6 = _DEFAULT_FIXTURE_ID6
     repo, plan_path = _init_temp_repo(tmp_path, id6=id6)
     fake_bin = _write_fake_host(tmp_path, host)
     run_dir = tmp_path / f"run-presid-{host}"
@@ -1431,7 +1436,7 @@ def test_pre_session_id_refusal_live_turn_both_hosts(tmp_path: Path, host: str) 
 def test_verifier_turn_refusal_after_session_id_emitted_both_hosts(
     tmp_path: Path, host: str
 ) -> None:
-    id6 = "42fok-bap15"
+    id6 = _DEFAULT_FIXTURE_ID6
     repo, plan_path = _init_temp_repo(tmp_path, id6=id6)
     fake_bin = _write_fake_host(tmp_path, host)
     run_dir = tmp_path / f"run-ver-{host}"
@@ -1537,7 +1542,7 @@ def test_verifier_turn_refusal_after_session_id_emitted_both_hosts(
 def test_level3_and_level4_stop_take_precedence_over_pending_injection(
     tmp_path: Path, host: str, stop_level: int
 ) -> None:
-    id6 = "42fok-bap16"
+    id6 = _DEFAULT_FIXTURE_ID6
     repo, plan_path = _init_temp_repo(tmp_path, id6=id6)
     fake_bin = _write_fake_host(tmp_path, host)
     run_dir = tmp_path / f"run-prec-{host}-{stop_level}"
@@ -1619,7 +1624,7 @@ def test_level3_and_level4_stop_take_precedence_over_pending_injection(
 def test_review_sequence_step1_injection_resumes_and_continues_steps(
     tmp_path: Path,
 ) -> None:
-    id6 = "42fok-bap17"
+    id6 = _DEFAULT_FIXTURE_ID6
     repo, plan_path = _init_temp_repo(tmp_path, id6=id6)
     run_dir = tmp_path / "run-review-seq"
     run_dir.mkdir()
@@ -1727,7 +1732,7 @@ def test_review_sequence_step1_injection_resumes_and_continues_steps(
 def test_nogo_answer_clearing_injection_resumes_and_evaluates(
     tmp_path: Path,
 ) -> None:
-    id6 = "42fok-bap18"
+    id6 = _DEFAULT_FIXTURE_ID6
     repo, plan_path = _init_temp_repo(tmp_path, id6=id6)
     run_dir = tmp_path / "run-nogo"
     run_dir.mkdir()
