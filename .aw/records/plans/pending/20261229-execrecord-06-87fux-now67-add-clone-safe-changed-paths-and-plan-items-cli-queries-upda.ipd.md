@@ -1,6 +1,6 @@
 ---
 id: 87fux-now67
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/87fux-now67.jsonl; use `aw show 87fux-now67`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add clone-safe changed_paths and plan_items CLI queries, update docs, and verify Set execrecord

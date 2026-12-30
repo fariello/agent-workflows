@@ -1,6 +1,6 @@
 ---
 id: 25piv-vox42
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/25piv-vox42.jsonl; use `aw show 25piv-vox42`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Wrap expand_selectors in scan_once and optimize test_oc_runipd and test_ctrlc_prompt_injection fixtures

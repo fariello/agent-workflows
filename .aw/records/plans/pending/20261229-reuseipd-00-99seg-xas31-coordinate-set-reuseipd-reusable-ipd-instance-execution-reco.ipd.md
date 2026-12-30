@@ -1,6 +1,6 @@
 ---
 id: 99seg-xas31
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/99seg-xas31.jsonl; use `aw show 99seg-xas31`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set reuseipd: reusable IPD instance execution record and source-stability verification

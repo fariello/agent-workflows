@@ -1,6 +1,6 @@
 ---
 id: 16noj-qer52
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/16noj-qer52.jsonl; use `aw show 16noj-qer52`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Memoize manifest hash_content, walk-optimize engine collect_target_framework_files, and batch optional install git adds

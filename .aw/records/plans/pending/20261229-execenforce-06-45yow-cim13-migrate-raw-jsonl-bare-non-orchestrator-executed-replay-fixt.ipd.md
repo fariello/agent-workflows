@@ -1,6 +1,6 @@
 ---
 id: 45yow-cim13
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/45yow-cim13.jsonl; use `aw show 45yow-cim13`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Migrate raw-JSONL bare non-orchestrator executed replay fixtures to op: finalize (batch 2)

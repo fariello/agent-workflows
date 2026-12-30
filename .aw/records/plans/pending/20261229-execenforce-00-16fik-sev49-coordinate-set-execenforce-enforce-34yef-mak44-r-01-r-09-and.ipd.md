@@ -1,6 +1,6 @@
 ---
 id: 16fik-sev49
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/16fik-sev49.jsonl; use `aw show 16fik-sev49`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set execenforce: enforce 34yef-mak44 R-01, R-09, and R-10 and migrate bare executed fixtures

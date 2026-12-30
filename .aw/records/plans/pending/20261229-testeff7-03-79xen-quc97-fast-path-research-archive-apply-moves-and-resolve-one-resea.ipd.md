@@ -1,6 +1,6 @@
 ---
 id: 79xen-quc97
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/79xen-quc97.jsonl; use `aw show 79xen-quc97`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fast-path research_archive apply_moves and _resolve_one_research and deduplicate research_cmd run_set_outcome

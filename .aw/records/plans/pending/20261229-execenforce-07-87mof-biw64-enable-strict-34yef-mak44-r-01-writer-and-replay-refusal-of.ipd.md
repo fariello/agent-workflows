@@ -1,6 +1,6 @@
 ---
 id: 87mof-biw64
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/87mof-biw64.jsonl; use `aw show 87mof-biw64`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Enable strict 34yef-mak44 R-01 writer and replay refusal of bare non-orchestrator executed transitions

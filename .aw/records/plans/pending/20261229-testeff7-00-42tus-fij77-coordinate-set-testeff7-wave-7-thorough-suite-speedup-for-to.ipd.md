@@ -1,6 +1,6 @@
 ---
 id: 42tus-fij77
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/42tus-fij77.jsonl; use `aw show 42tus-fij77`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set testeff7 Wave 7 thorough-suite speedup for top-10 remaining slow files

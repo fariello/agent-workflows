@@ -1,6 +1,6 @@
 ---
 id: 45kas-kab59
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/45kas-kab59.jsonl; use `aw show 45kas-kab59`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Isolate AW_HOME notification state in test_notify_telegram and conftest to eliminate intermittent xdist runner slowdowns

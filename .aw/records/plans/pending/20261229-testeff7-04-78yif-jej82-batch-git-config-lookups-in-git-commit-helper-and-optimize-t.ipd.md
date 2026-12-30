@@ -1,6 +1,6 @@
 ---
 id: 78yif-jej82
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/78yif-jej82.jsonl; use `aw show 78yif-jej82`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Batch git config lookups in git_commit_helper and optimize test_hook_and_suite_fix_it and test_production_fix_it

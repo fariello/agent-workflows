@@ -1,6 +1,6 @@
 ---
 id: 57vex-wix23
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/57vex-wix23.jsonl; use `aw show 57vex-wix23`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Prune slow_allowlist and run whole-Set Wave 7 verification for Set testeff7
