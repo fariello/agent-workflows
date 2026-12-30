@@ -1,6 +1,6 @@
 ---
 id: 79xez-nug49
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/79xez-nug49.jsonl; use `aw show 79xez-nug49`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Optimize test_research_index_name_fm_mismatch, test_orchestrator_status_gate, and test_runfresh_end_to_end fixtures
