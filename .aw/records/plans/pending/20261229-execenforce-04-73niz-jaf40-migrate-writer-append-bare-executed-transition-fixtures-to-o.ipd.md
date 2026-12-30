@@ -1,6 +1,6 @@
 ---
 id: 73niz-jaf40
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/73niz-jaf40.jsonl; use `aw show 73niz-jaf40`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Migrate writer-append bare executed transition fixtures to op: finalize (batch 3)
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Migrate batch 3 of six writer-append test modules (`tests/test_post_split_orchestrator_readiness.py`, `tests/test_runfresh_end_to_end.py`, `tests/test_runner_runnable_frontier.py`, `tests/test_runner_verified_split.py`, `tests/test_show_history.py`, and `tests/test_writers_obligations.py`) from bare `transition -> executed` `artifact_meta.append` calls to valid `op: finalize` appends (or orchestrator rollup retirement `path` where testing orchestrator retirement) so child `87mof-biw64` can enable strict `34yef-mak44 R-01` / `34yef-mak44 AC-01` enforcement without breaking tests (backlog `43qug-wox10`).
+Migrate batch 3 of six writer-append test modules (`tests/test_post_split_orchestrator_readiness.py`, `tests/test_runfresh_end_to_end.py`, `tests/test_runner_runnable_frontier.py`, `tests/test_runner_verified_split.py`, `tests/test_show_history.py`, and `tests/test_writers_obligations.py`) from bare `transition -> executed` `artifact_meta.append` calls to valid `op: finalize` appends (or orchestrator rollup retirement `path` where testing orchestrator retirement) for backlog item `43qug-wox10`. This migration lets Order 07 child `87mof-biw64` enable strict execution-record specification `34yef-mak44 R-01` / `34yef-mak44 AC-01` enforcement without breaking these tests.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -19,7 +19,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-01 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_post_split_orchestrator_readiness.py` and `tests/test_runfresh_end_to_end.py` to valid `op: finalize` appends (`34yef-mak44 R-01`).
   - Depends on: none
-  - Expected outcome: `tests/test_post_split_orchestrator_readiness.py::_mark_plan_executed` and both sites in `tests/test_runfresh_end_to_end.py` (`_child_body` and `test_e01_pre_run_linter_drift`, where `orc002` transitions without `path`) pair their `transition` to `executed` event with a schema-valid `op: finalize` event (`changed_paths: []`, `scope_result: "within"`, `out_of_scope_paths: []`, `widened_paths: []`, `items: []`, `turns: []`) in the same `append` call (or for orchestrator `orc002` in `test_e01_pre_run_linter_drift`, supply a non-empty `path` if keeping rollup shape without changing test setup), preserving all existing test assertions.
+  - Expected outcome: `tests/test_post_split_orchestrator_readiness.py::_mark_plan_executed` and both sites in `tests/test_runfresh_end_to_end.py` (`tests/test_runfresh_end_to_end.py::_FAKE_HOST_SCRIPT` and `tests/test_runfresh_end_to_end.py::RunfreshEndToEndTests.test_e01_pre_run_linter_drift`, keeping `"path"` omitted on `orc002`'s `transition` so `scratch_orch` stays in `pending/` for the subsequent edit) pair their `transition` to `executed` event with a schema-valid `op: finalize` event (`changed_paths: []`, `scope_result: "within"`, `out_of_scope_paths: []`, `widened_paths: []`, `items: []`, `turns: []`) in the same `append` call, preserving all existing test assertions.
   - Execution state: pending
 
 - [ ] E-02 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_runner_runnable_frontier.py` and `tests/test_runner_verified_split.py` to include a valid `op: finalize` event in the same `append` group (`34yef-mak44 R-01`).
@@ -57,7 +57,7 @@ flowchart TD
 
 ### Ordered changes
 
-1. **`tests/test_post_split_orchestrator_readiness.py` and `tests/test_runfresh_end_to_end.py`:** Pair the `transition -> executed` events in `_mark_plan_executed`, `_child_body`, and `test_e01_pre_run_linter_drift` with minimal valid `op: finalize` events in the same `append` call.
+1. **`tests/test_post_split_orchestrator_readiness.py` and `tests/test_runfresh_end_to_end.py`:** Pair the `transition -> executed` events in `_mark_plan_executed`, `_FAKE_HOST_SCRIPT`, and `RunfreshEndToEndTests.test_e01_pre_run_linter_drift` (keeping `"path"` omitted on `orc002`) with minimal valid `op: finalize` events in the same `append` call.
 2. **`tests/test_runner_runnable_frontier.py` and `tests/test_runner_verified_split.py`:** Pair the `transition -> executed` events in `_transition_plan_to_executed` and `test_artifact_audit_verified_split_pending_resolved_and_retired` with minimal valid `op: finalize` events in the same `append` call.
 3. **`tests/test_show_history.py` and `tests/test_writers_obligations.py`:** Pair `test_record_still_shown_after_git_mv_between_dispositions` with minimal valid `op: finalize`, and add `"path": "plans/executed/20261109-retset-00-orc011-orch.ipd.md"` to the orchestrator rollup `transition` in `test_rollup_retirement_strips_approval_records_finalize_actor_and_replays_log`.
 
