@@ -96,6 +96,7 @@ flowchart LR
 
 - Wiring `runner_shared.py` and host drivers (`oc`, `agy`, `kiro`, `codex`) for live turn emission, `AW-ITEM` prompts, and `aw <host> run resume`: owned by parallel child `41ziz-tup75`.
   - Carrier: 41ziz-tup75
+  - Carrier-Evidence: .aw/records/plans/executed/20261229-turnrecord-04-41ziz-tup75-wire-runner-shared-and-host-drivers-for-aw-item-prompts-turn.ipd.md
 - Updating `AGENTS.md` managed block, `docs/run-analytics.md`, `docs/cli-human-guide.md`, `docs/cli-output-contract.md`, real `git clone --depth 1` end-to-end tests, pilot `unattributed`/log-growth measurements, and whole-Set verification: owned by child `87xec-raz90`.
   - Carrier: 87xec-raz90
 
