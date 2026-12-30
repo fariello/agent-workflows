@@ -1,6 +1,6 @@
 ---
 id: 77fax-joh91
-status: open
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/77fax-joh91.jsonl; use `aw show 77fax-joh91`; agents read .aw/AGENT_QUICKSTART.md -->
 
