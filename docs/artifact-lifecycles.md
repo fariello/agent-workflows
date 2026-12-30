@@ -240,6 +240,34 @@ while the plan still reads `approved`.
 the queue by dependency, give each plan its own isolated worktree, and retire an orchestrator once
 all of its children are `executed`.
 
+### Standing reusable IPDs
+
+A standing plan under `.aw/records/plans/reusable/` with status `reusable` is not terminal and
+never moves to `executed/`. Each run executes the standing plan as an independent instance rather
+than finalizing the source record (specification `76hik-sih74` Section 4.7):
+
+- **Source immutability (`IPD-REUSE-SOURCE-STABLE`):** `aw ipd begin` freezes the standing plan's
+  raw source bytes and pre-instance dependency state. During and after execution, the standing
+  source file must remain in `.aw/records/plans/reusable/` with status `reusable`, dependencies
+  satisfied at instance start, and unchanged bytes. Any mutation or move triggers immediate
+  containment and fails the item.
+- **Frozen instance execution record (`IPD-REUSE-INSTANCE`):** Instead of editing the standing
+  source plan, the runner writes a separate gitignored frozen instance execution record keyed by
+  `run_id` at `<runs root>/<run-id>/instances/<id6>.json` (via
+  `agent_workflows/reusable_ipd.py::write_reusable_instance_record` and
+  `agent_workflows/runner_shared.py::complete_reusable_ipd_instance`). Each record captures the
+  frozen plan digest, every passing `V-*` result, evidence bindings, scope delta, and commit set.
+  An incomplete or invalid record triggers a bounded retry and then fails the item.
+- **Non-terminalization (`IPD-REUSE-NO-TERMINAL-MOVE`):** Moving a reusable plan to `executed/` or
+  transitioning its status to `executed` is forbidden across `aw ipd finalize`
+  (`agent_workflows/ipd_lifecycle.py::finalize`), metadata transition validation
+  (`agent_workflows/artifact_meta.py::validate_transition_edge`), and the local pre-commit gate
+  (`agent_workflows/hooks/executed_transition_gate.py::check`). Any terminalization attempt
+  triggers immediate containment and fails the item.
+- **Operator inspection:** Inspect recorded reusable instance results with `aw runs <run-id>` for
+  driver runs (`agent_workflows/run_viewer.py`) and `aw runs show <run-id>` for ledger runs
+  (`agent_workflows/run_cli.py`).
+
 ### Quick-pipeline auto-approval
 
 Specification `96kuv-bif43` Part 2 allows a runner to clear a qualifying small plan from `reviewed`

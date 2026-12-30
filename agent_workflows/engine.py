@@ -4805,6 +4805,7 @@ RETIRED_SCAFFOLD_README_HASHES: dict[str, frozenset[str]] = {
     "plans_reusable": frozenset(
         {
             "0c08d2455e0153576e50b2ca5316da79a92ed119be5206a9fff23581070c8072",
+            "95d70466435d8b4d306cb185f48ec72b1aca9e5b06ae29b8b9d8048039705e6f",
         }
     ),
     "plans_superseded": frozenset(

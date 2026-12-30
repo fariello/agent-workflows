@@ -2907,7 +2907,7 @@ IPD_APPROVAL_FINDING_CODES: Tuple[RunFindingCode, ...] = (
     ),
 )
 
-#: Section 4.7: Reusable IPD execution verification (3/3 UNBOUND-BY-DEPENDENCY, carrier 75kef-gas64).
+#: Section 4.7: Reusable IPD execution verification (3/3 BOUND).
 IPD_REUSE_FINDING_CODES: Tuple[RunFindingCode, ...] = (
     RunFindingCode(
         code="IPD-REUSE-SOURCE-STABLE",
@@ -2923,12 +2923,13 @@ IPD_REUSE_FINDING_CODES: Tuple[RunFindingCode, ...] = (
         action="FAIL ITEM after containment",
         abort=ABORT_NEVER,
         abort_classes=(),
-        binding=UNBOUND_BY_DEPENDENCY,
-        predicates=(),
-        waiting_on=(
-            "reusable IPD source-stability verification and instance execution record "
-            "(post-2.0.0 open backlog item 75kef-gas64)"
+        binding=BOUND,
+        predicates=(
+            "reusable_ipd.verify_reusable_source_stable",
+            "ipd_lifecycle.begin",
+            "runner_shared.dependency_status_detailed",
         ),
+        waiting_on="",
     ),
     RunFindingCode(
         code="IPD-REUSE-INSTANCE",
@@ -2944,12 +2945,13 @@ IPD_REUSE_FINDING_CODES: Tuple[RunFindingCode, ...] = (
         action="RETRY, then FAIL ITEM",
         abort=ABORT_NEVER,
         abort_classes=(),
-        binding=UNBOUND_BY_DEPENDENCY,
-        predicates=(),
-        waiting_on=(
-            "reusable IPD frozen instance execution record keyed by run ID "
-            "(post-2.0.0 open backlog item 75kef-gas64)"
+        binding=BOUND,
+        predicates=(
+            "reusable_ipd.verify_reusable_instance_record",
+            "reusable_ipd.write_reusable_instance_record",
+            "runner_shared.complete_reusable_ipd_instance",
         ),
+        waiting_on="",
     ),
     RunFindingCode(
         code="IPD-REUSE-NO-TERMINAL-MOVE",
@@ -2962,12 +2964,13 @@ IPD_REUSE_FINDING_CODES: Tuple[RunFindingCode, ...] = (
         action="FAIL ITEM after containment",
         abort=ABORT_NEVER,
         abort_classes=(),
-        binding=UNBOUND_BY_DEPENDENCY,
-        predicates=(),
-        waiting_on=(
-            "reusable IPD non-terminalization guard and instance lifecycle verification "
-            "(post-2.0.0 open backlog item 75kef-gas64)"
+        binding=BOUND,
+        predicates=(
+            "reusable_ipd.verify_reusable_no_terminal_move",
+            "ipd_lifecycle.finalize",
+            "artifact_meta.validate_transition_edge",
         ),
+        waiting_on="",
     ),
 )
 

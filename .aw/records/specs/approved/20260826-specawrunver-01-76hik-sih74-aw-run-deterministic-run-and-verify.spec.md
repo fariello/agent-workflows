@@ -64,22 +64,23 @@ agentadhere policy-engine/atomic-command phases, the bklggrad `From-Backlog` wor
 Constraints honored: pre-release (no backward-compatibility shims or legacy aliases) and
 design-against-roles (no dependence on current internal filenames).
 
-READ SECTION 4's FINDING CODES AGAINST THEIR MEASURED REGISTRY BINDINGS (re-measured 2026-12-29
-by Set `findcodes` plans `29huc-saj30`, `49qed-zoz47`, and `77zav-vaf49`; previously re-measured
-2026-09-22 at `2815aa56` by plan `60baj-rag88`, which retired `RUN-NO-PUSH`; re-measured 2026-09-20
-at `007d05e1`; first measured 2026-09-05). `agent_workflows/run_evidence.py::SPEC_76HIK_FINDING_CODES`
-registers all 69 surviving finding codes across Sections 4.2 through 4.11 and is self-validated by
+READ SECTION 4's FINDING CODES AGAINST THEIR MEASURED REGISTRY BINDINGS (re-measured 2026-12-30
+by Set `reuseipd` plans `62yub-xeq40`, `43kim-mis86`, and `92pig-ser24`; previously re-measured
+2026-12-29 by Set `findcodes` plans `29huc-saj30`, `49qed-zoz47`, and `77zav-vaf49`; previously
+re-measured 2026-09-22 at `2815aa56` by plan `60baj-rag88`, which retired `RUN-NO-PUSH`;
+re-measured 2026-09-20 at `007d05e1`; first measured 2026-09-05).
+`agent_workflows/run_evidence.py::SPEC_76HIK_FINDING_CODES` registers all 69 surviving finding codes
+across Sections 4.2 through 4.11 and is self-validated by
 `agent_workflows/run_evidence.py::validate_all_finding_tables`:
-- **58 `BOUND` and statically reachable** from runner entrypoints (`RUN-*` 11/11 in Section 4.2,
+- **61 `BOUND` and statically reachable** from runner entrypoints (`RUN-*` 11/11 in Section 4.2,
   `IPD-DEP-*` 5/5 in Section 4.3, `IPD-REVIEW-*` 7/7 in Section 4.4, `IPD-HUMAN-APPROVAL` and
-  `IPD-AUTO-APPROVAL` 2/2 in Section 4.5, `IPD-EXEC-*` 9/11 in Section 4.6, `SPEC-*` 14/14 in
-  Section 4.8, `BACKLOG-*` 6/6 in Section 4.9, `PROMPT-UNVERIFIABLE` 1/7 in Section 4.10, and
-  `NONRUN-*` 3/3 in Section 4.11);
-- **11 `UNBOUND-BY-DEPENDENCY` citing live durable owners**: `IPD-EXEC-E-COMPLETE` and
+  `IPD-AUTO-APPROVAL` 2/2 in Section 4.5, `IPD-EXEC-*` 9/11 in Section 4.6, `IPD-REUSE-*` 3/3 in
+  Section 4.7, `SPEC-*` 14/14 in Section 4.8, `BACKLOG-*` 6/6 in Section 4.9,
+  `PROMPT-UNVERIFIABLE` 1/7 in Section 4.10, and `NONRUN-*` 3/3 in Section 4.11);
+- **8 `UNBOUND-BY-DEPENDENCY` citing live durable owners**: `IPD-EXEC-E-COMPLETE` and
   `IPD-EXEC-V-EVIDENCE` (graduated backlog `20pic-dex34`, Set `execrecord`, specification
-  `34yef-mak44`), all 3 `IPD-REUSE-*` codes (post-2.0.0 open backlog `75kef-gas64`), and the 6
-  Run-contract `PROMPT-*` codes (blocked sibling backlog `24qim-bev60`, deferred past release
-  `2.0.0` via `Gate-Ref: 60zop-sep21`);
+  `34yef-mak44`) and the 6 Run-contract `PROMPT-*` codes (blocked sibling backlog `24qim-bev60`,
+  deferred past release `2.0.0` via `Gate-Ref: 60zop-sep21`);
 - **0 `UNBOUND-UNBUILT`** codes remain; and
 - **2 retired Section 4.2 codes**: `RUN-NO-PUSH` (retired 2026-09-08 by `60baj-rag88` because no
   host push-denial enforcement exists and every cheap mechanism is evadable) and `RUN-COMMIT-GATEWAY`
@@ -90,10 +91,11 @@ registers all 69 surviving finding codes across Sections 4.2 through 4.11 and is
 
 `SPEC_76HIK_FINDING_CODES` is the machine-validated naming and binding registry over shipped
 predicates. Several enforcers emit these finding codes directly (including `production_checks.py`
-for `SPEC-*` and `BACKLOG-*` and `host_sandbox_profile.py` for `RUN-HOST-CAPABILITY`), while other
-families still emit their native diagnostic codes (`IPD-*`, `check.*`, `spec.*`). Cite each family's
-shipped enforcer symbols recorded in Sections 4.2 through 4.11 alongside the finding code, and treat
-the 11 `UNBOUND-BY-DEPENDENCY` codes as owned unbuilt specifications until their carriers land.
+for `SPEC-*` and `BACKLOG-*`, `reusable_ipd.py` and `runner_shared.py` for `IPD-REUSE-*`, and
+`host_sandbox_profile.py` for `RUN-HOST-CAPABILITY`), while other families still emit their native
+diagnostic codes (`IPD-*`, `check.*`, `spec.*`). Cite each family's shipped enforcer symbols
+recorded in Sections 4.2 through 4.11 alongside the finding code, and treat the 8
+`UNBOUND-BY-DEPENDENCY` codes as owned unbuilt specifications until their carriers land.
 
 LIKEWISE, SEVERAL COMMANDS IN SECTION 2.1's GRAMMAR DO NOT EXIST as written (re-measured 2026-09-20
 at `007d05e1`; first measured 2026-09-05): `--json` is registered on neither runner's `start` or
@@ -1074,7 +1076,7 @@ Reusable execution runs all common checks plus the E/V, scope, command-freshness
 | `IPD-REUSE-INSTANCE` | Frozen instance record keyed by run ID, E/V results, evidence and commits | A separate instance record contains the frozen plan digest, every passing V result, evidence bindings, scope delta, and commit set | `[IPD-REUSE-INSTANCE] Reusable IPD <id6> lacks a complete verified instance record. Re-run missing checks, then: aw <host> run resume <run-id>` | RETRY, then FAIL ITEM |
 | `IPD-REUSE-NO-TERMINAL-MOVE` | Git diff and lifecycle events | No move to `executed/` and no `executed` status transition occurred | `[IPD-REUSE-NO-TERMINAL-MOVE] Reusable IPD <id6> was incorrectly terminalized. Quarantine the item, restore the standing record, then run: aw <host> run <id6>` | FAIL ITEM after containment |
 
-Binding status (3/3 `UNBOUND-BY-DEPENDENCY` in `agent_workflows/run_evidence.py::IPD_REUSE_FINDING_CODES`): zero reusable plans exist under `.aw/records/plans/reusable/` today, and reusable-IPD instance execution records and source-stability verification are unbuilt. All three codes are owned by post-2.0.0 open backlog item `75kef-gas64`.
+Shipped enforcers (3/3 `BOUND` in `agent_workflows/run_evidence.py::IPD_REUSE_FINDING_CODES`): `agent_workflows/reusable_ipd.py::verify_reusable_source_stable`, `agent_workflows/ipd_lifecycle.py::begin`, and `agent_workflows/runner_shared.py::dependency_status_detailed` enforce `IPD-REUSE-SOURCE-STABLE`; `agent_workflows/reusable_ipd.py::verify_reusable_instance_record`, `agent_workflows/reusable_ipd.py::write_reusable_instance_record`, and `agent_workflows/runner_shared.py::complete_reusable_ipd_instance` enforce `IPD-REUSE-INSTANCE`; and `agent_workflows/reusable_ipd.py::verify_reusable_no_terminal_move`, `agent_workflows/ipd_lifecycle.py::finalize`, `agent_workflows/artifact_meta.py::validate_transition_edge`, and the local pre-commit hook `agent_workflows/hooks/executed_transition_gate.py::check` enforce `IPD-REUSE-NO-TERMINAL-MOVE`.
 
 ### 4.8 Spec verification
 

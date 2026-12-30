@@ -22,34 +22,34 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Bind IPD_REUSE_FINDING_CODES and amend specification 76hik-sih74
 
-- [ ] E-01 Bind all three rows of `agent_workflows/run_evidence.py::IPD_REUSE_FINDING_CODES` to shipped reachable predicates
+- [x] E-01 Bind all three rows of `agent_workflows/run_evidence.py::IPD_REUSE_FINDING_CODES` to shipped reachable predicates
   - Depends on: none
   - Expected outcome: In `agent_workflows/run_evidence.py::IPD_REUSE_FINDING_CODES`, each of the three rows switches from `binding=UNBOUND_BY_DEPENDENCY`, `predicates=()`, `waiting_on="..."` to `binding=BOUND`, `waiting_on=""`, preserving `code`, `inspects`, `pass_criterion`, `message`, `action`, `abort`, and `abort_classes` byte-for-byte against specification `76hik-sih74` Section 4.7:
     - `IPD-REUSE-SOURCE-STABLE` binds `("reusable_ipd.verify_reusable_source_stable", "ipd_lifecycle.begin", "runner_shared.dependency_status_detailed")`;
     - `IPD-REUSE-INSTANCE` binds `("reusable_ipd.verify_reusable_instance_record", "reusable_ipd.write_reusable_instance_record", "runner_shared.complete_reusable_ipd_instance")`;
     - `IPD-REUSE-NO-TERMINAL-MOVE` binds `("reusable_ipd.verify_reusable_no_terminal_move", "ipd_lifecycle.finalize", "artifact_meta.validate_transition_edge")` (omitting the local pre-commit hook `hooks.executed_transition_gate.check` from `predicates` because `agent_workflows/hooks/__init__.py` does not pre-import `executed_transition_gate` and `tests/test_all_finding_codes_registry.py::_resolve_predicate_symbol` fails on unimported subpackage attributes; `agent_workflows/hooks/executed_transition_gate.py::check` is cited in spec Section 4.7 prose instead).
     The comment above `IPD_REUSE_FINDING_CODES` updates to `3/3 BOUND`, and `agent_workflows/run_evidence.py::validate_all_finding_tables()` returns `ok=True` with zero findings and `REACHABLE` verdicts on every bound predicate.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Amend specification `76hik-sih74` document preamble and Section 4.7 binding notes
+- [x] E-02 Amend specification `76hik-sih74` document preamble and Section 4.7 binding notes
   - Depends on: E-01
   - Expected outcome: `.aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md` updates:
     - the dated `READ SECTION 4's FINDING CODES AGAINST THEIR MEASURED REGISTRY BINDINGS` block in the document preamble (before `## Scope`), updating both its bulleted partition (61 `BOUND` and statically reachable, adding `IPD-REUSE-*` 3/3 in Section 4.7; 8 `UNBOUND-BY-DEPENDENCY` citing live durable owners `20pic-dex34` / `34yef-mak44` for `IPD-EXEC-E-COMPLETE` and `IPD-EXEC-V-EVIDENCE` and `24qim-bev60` for the 6 Run-contract `PROMPT-*` codes; 0 `UNBOUND-UNBUILT`) and the immediately following summary paragraph (updating `the 11 \`UNBOUND-BY-DEPENDENCY\` codes` to `the 8 \`UNBOUND-BY-DEPENDENCY\` codes` and noting `reusable_ipd.py` / `runner_shared.py` among enforcers emitting finding codes directly);
     - the post-table note in Section 4.7 (placed after the table, leaving every Markdown table cell byte-identical), replacing `Binding status (3/3 \`UNBOUND-BY-DEPENDENCY\` ...)` with `Shipped enforcers (3/3 \`BOUND\` in \`agent_workflows/run_evidence.py::IPD_REUSE_FINDING_CODES\`)` and citing the shipped enforcer symbols in `agent_workflows/reusable_ipd.py`, `agent_workflows/ipd_lifecycle.py`, `agent_workflows/artifact_meta.py`, `agent_workflows/hooks/executed_transition_gate.py`, and `agent_workflows/runner_shared.py`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Documentation sync, registry tests, and whole-Set verification
 
-- [ ] E-03 Update reusable-plan template README, repo README, retired hash table, and `docs/artifact-lifecycles.md`
+- [x] E-03 Update reusable-plan template README, repo README, retired hash table, and `docs/artifact-lifecycles.md`
   - Depends on: E-01, E-02
   - Expected outcome: All four reusable-plan documentation and scaffold-parity surfaces are updated consistently without em or en dashes in user-facing prose (per `AGENTS.md`):
     1. `.aw/system/workflows/templates/plans-reusable-README.md` retains the `"Not a terminal state:"` phrasing (referenced by `agent_workflows/ipd_lifecycle.py` and `tests/test_finidem_reusable_not_finalized.py`) and the uniform artifact filename grammar `YYYYMMDD-<setid>-NN-<id6>-<slug>.ipd.md`, and concisely documents that executing a reusable IPD leaves the standing source untouched in `reusable/` with status `reusable`, writes a separate gitignored frozen instance execution record keyed by `run_id` under `<runs root>/<run-id>/instances/<id6>.json`, and forbids moves or transitions to `executed/` (`IPD-REUSE-SOURCE-STABLE`, `IPD-REUSE-INSTANCE`, `IPD-REUSE-NO-TERMINAL-MOVE`).
     2. `.aw/records/plans/reusable/README.md` is updated to match `.aw/system/workflows/templates/plans-reusable-README.md` byte-for-byte (replacing its retired `YYYYMMDD-HHMM-NN-<slug>.md` text so `agent_workflows/engine.py::iter_scaffold_readme_specs` classifies it as current).
     3. `agent_workflows/engine.py::RETIRED_SCAFFOLD_README_HASHES["plans_reusable"]` adds the previous committed template SHA-256 `"95d70466435d8b4d306cb185f48ec72b1aca9e5b06ae29b8b9d8048039705e6f"` so `tests/test_retired_scaffold_readme_hashes.py` passes and `aw upgrade` repairs unmodified prior templates in target repositories.
     4. `docs/artifact-lifecycles.md` (Section 1, `## 1. Plans (IPDs)`) documents standing reusable IPD execution: source immutability in `reusable/`, frozen instance execution records under `<runs root>/<run-id>/instances/<id6>.json`, the three Section 4.7 guards (`IPD-REUSE-SOURCE-STABLE`, `IPD-REUSE-INSTANCE`, `IPD-REUSE-NO-TERMINAL-MOVE`), non-terminalization across `aw ipd finalize`, `artifact_meta`, and the pre-commit gate, and operator inspection via `aw runs <run-id>` (driver runs) and `aw runs show <run-id>` (ledger runs).
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Update `tests/test_all_finding_codes_registry.py` and run whole-Set verification on combined `HEAD`
+- [x] E-04 Update `tests/test_all_finding_codes_registry.py` and run whole-Set verification on combined `HEAD`
   - Depends on: E-01, E-02, E-03
   - Expected outcome: `tests/test_all_finding_codes_registry.py` updates:
     - `test_validate_all_finding_tables_passes_and_partition_counts_match` (including its docstring) to assert 61 `BOUND`, 8 `UNBOUND-BY-DEPENDENCY`, and 0 `UNBOUND-UNBUILT`;
@@ -57,7 +57,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - `test_validate_all_finding_tables_negative_guards` so both negative tests construct clean synthetic unbound rows instead of assuming `IPD_REUSE_FINDING_CODES[0]` is still `UNBOUND_BY_DEPENDENCY`: test 1 sets `binding=run_evidence.UNBOUND_UNBUILT, predicates=(), waiting_on="unbuilt test fixture"` (avoiding spurious `RC-BINDING` errors from non-empty `predicates` / empty `waiting_on`), and test 2 sets `binding=run_evidence.UNBOUND_BY_DEPENDENCY, predicates=(), waiting_on="some unowned future work"` for `RC-OWNER-MISSING`;
     - assertions confirming all three `IPD-REUSE-*` codes are `BOUND` and every bound predicate resolves via `_resolve_predicate_symbol` and reports `reachable` via `run_evidence.predicate_verdicts_for`.
     Whole-Set verification (`tests/test_all_finding_codes_registry.py`, `tests/test_reusable_ipd_records.py`, `tests/test_reusable_ipd_runner.py`, `tests/test_run_finding_spec_transcription.py`, `tests/test_run_finding_reachability.py`, `tests/test_retired_scaffold_readme_hashes.py`, bare `python3 -m pytest`, `python3 -m mypy agent_workflows`, `aw check --agent`, `aw check citations`, `aw attention --check`, and `aw sanitize --agent`) passes on combined `HEAD`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -138,24 +138,24 @@ No open questions. Every `IPD-REUSE-*` finding-code row matches specification `7
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted output of `python3 -c "from agent_workflows import run_evidence as re; res = re.validate_all_finding_tables(); print(res.ok, len(re.SPEC_76HIK_FINDING_CODES), sum(r.binding == re.BOUND for r in re.SPEC_76HIK_FINDING_CODES), {r.code: re.predicate_verdicts_for(r.code) for r in re.IPD_REUSE_FINDING_CODES})"` confirming `True 69 61` and `'reachable'` predicates for all three `IPD-REUSE-*` codes.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+  - Observed evidence: Ran the check command (exit 0) -> `True 69 61 {'IPD-REUSE-SOURCE-STABLE': {'reusable_ipd.verify_reusable_source_stable': 'reachable', 'ipd_lifecycle.begin': 'reachable', 'runner_shared.dependency_status_detailed': 'reachable'}, 'IPD-REUSE-INSTANCE': {'reusable_ipd.verify_reusable_instance_record': 'reachable', 'reusable_ipd.write_reusable_instance_record': 'reachable', 'runner_shared.complete_reusable_ipd_instance': 'reachable'}, 'IPD-REUSE-NO-TERMINAL-MOVE': {'reusable_ipd.verify_reusable_no_terminal_move': 'reachable', 'ipd_lifecycle.finalize': 'reachable', 'artifact_meta.validate_transition_edge': 'reachable'}}`.
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Pasted output of `python3 -m pytest -o addopts="" tests/test_all_finding_codes_registry.py` (passing after `E-04` updates the partition counts) and `aw check citations` confirming byte-for-byte alignment between specification `76hik-sih74` Sections 4.2-4.11 and `SPEC_76HIK_FINDING_CODES`, consistent `61`/`8`/`0` counts across the document preamble and Section 4.7, and zero unresolved citations on `76hik-sih74`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" tests/test_all_finding_codes_registry.py` (seed 2416861796, exit 0) -> `collected 8 items`, `tests/test_all_finding_codes_registry.py ........ [100%]`, `0 unlisted slow tests`, `8 passed in 9.09s`; ran `aw check citations` (exit 0) -> `4 unresolved citation(s) across 29 file(s) (2673 checked; advisory only)` (all 4 in unrelated pending plan `41jud-vog96`, 0 unresolved citations on `76hik-sih74`).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted `git diff -- .aw/system/workflows/templates/plans-reusable-README.md .aw/records/plans/reusable/README.md agent_workflows/engine.py docs/artifact-lifecycles.md`, `cmp` (or Python byte-equality check) confirming `.aw/records/plans/reusable/README.md` equals `.aw/system/workflows/templates/plans-reusable-README.md`, confirmation of zero em or en dashes in user-facing prose, `python3 -m pytest -o addopts="" tests/test_retired_scaffold_readme_hashes.py`, and `aw check citations`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Inspected `git diff -- .aw/system/workflows/templates/plans-reusable-README.md .aw/records/plans/reusable/README.md agent_workflows/engine.py docs/artifact-lifecycles.md` confirming identical template and repo README updates retaining `"Not a terminal state:"` and uniform filename grammar, `"95d70466435d8b4d306cb185f48ec72b1aca9e5b06ae29b8b9d8048039705e6f"` added to `RETIRED_SCAFFOLD_README_HASHES["plans_reusable"]` (`agent_workflows/engine.py`), and `### Standing reusable IPDs` added under Section 1 of `docs/artifact-lifecycles.md` (full unified diff captured in turn report); `cmp .aw/records/plans/reusable/README.md .aw/system/workflows/templates/plans-reusable-README.md` exited 0 (`cmp: byte-identical`); dash scan confirmed `em_dashes=0 en_dashes=0` across all three user-facing prose files; `python3 -m pytest -o addopts="" tests/test_retired_scaffold_readme_hashes.py` (seed 2645752871, exit 0) -> `9 passed in 1.80s`; `aw check citations` exited 0 with 0 unresolved citations on touched files.
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Pasted output of `python3 -m pytest -o addopts="" tests/test_all_finding_codes_registry.py tests/test_reusable_ipd_records.py tests/test_reusable_ipd_runner.py tests/test_run_finding_spec_transcription.py tests/test_run_finding_reachability.py tests/test_retired_scaffold_readme_hashes.py`, bare `python3 -m pytest`, `python3 -m mypy agent_workflows`, `aw check --agent`, `aw check citations`, `aw attention --check`, and `aw sanitize --agent` on combined `HEAD`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran targeted 6-file pytest (`-o addopts=""`, seed 4075183292, exit 0) -> `55 passed in 19.28s` (`0 unlisted slow tests`); ran bare `python3 -m pytest` (exit 0, within 30.00s core tier budget) -> `3986 passed, 1 skipped, 7 warnings in 26.62s` (`0 unlisted slow tests`); ran `python3 -m mypy agent_workflows` (exit 0) -> `Success: no issues found in 269 source files`; ran `aw check --agent` (exit 0) -> `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":49,"findings_by_severity":{"error":0,"warning":0,"info":49}}`; ran `aw check citations` (exit 0) -> `4 unresolved citation(s) across 29 file(s) (2673 checked; advisory only)` (0 on touched files); ran `aw attention --check` (exit 0) -> `aw attention --check: the view is valid. 4249 items checked, 0 violations.`; ran `aw sanitize --agent` (exit 0) -> `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":13015,"findings":0,"evidence":["leak-scan"],"next":null}`.
+  - Result: pass
 
 
 ## Approval and execution gate
