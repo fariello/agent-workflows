@@ -72650,7 +72650,12 @@ def execute_item_core(
                         "interrupted",
                     )
                     or (
-                        disposition != TURN_RETRY_EXHAUSTED_STATUS
+                        disposition
+                        in (
+                            INTEGRATION_BLOCKED_STATUS,
+                            "fail-verify",
+                            "fail-gate",
+                        )
                         and bool(item.get("preserved_branch"))
                     )
                     or item.get("recovery_next")
