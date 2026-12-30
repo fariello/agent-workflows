@@ -1,6 +1,6 @@
 ---
 id: 52kot-tuz32
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/52kot-tuz32.jsonl; use `aw show 52kot-tuz32`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Migrate writer-append bare executed transition fixtures to op: finalize (batch 1)
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Migrate batch 1 of six writer-append test modules (`tests/test_agy_runipd_cli.py`, `tests/test_backlog_already_complete.py`, `tests/test_companion_ipd_lifecycle.py`, `tests/test_companion_runner_integration.py`, `tests/test_federation_e2e.py`, and `tests/test_federation_orchestrator.py`) from bare non-orchestrator `transition -> executed` `artifact_meta.append` calls to valid `op: finalize` appends so child `87mof-biw64` can enable strict `34yef-mak44 R-01` / `34yef-mak44 AC-01` enforcement without breaking tests (backlog `43qug-wox10`).
+Migrate batch 1 of six writer-append test modules (`tests/test_agy_runipd_cli.py`, `tests/test_backlog_already_complete.py`, `tests/test_companion_ipd_lifecycle.py`, `tests/test_companion_runner_integration.py`, `tests/test_federation_e2e.py`, and `tests/test_federation_orchestrator.py`) from bare non-orchestrator `transition -> executed` `artifact_meta.append` calls to valid `op: finalize` appends for backlog item `43qug-wox10`. This migration lets Order 07 child `87mof-biw64` enable strict execution-record specification `34yef-mak44 R-01` / `34yef-mak44 AC-01` enforcement without breaking these tests.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -24,7 +24,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-02 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_companion_ipd_lifecycle.py` and `tests/test_companion_runner_integration.py` to include a valid `op: finalize` event in the same `append` group (`34yef-mak44 R-01`).
   - Depends on: none
-  - Expected outcome: `tests/test_companion_ipd_lifecycle.py` (`mode == "meta-log-executed"` inside `_fake_worker`) and `tests/test_companion_runner_integration.py::TestCompanionRunnerBugFixes.test_backlog_close_release_gated_companion_closes_post_integration_via_coordinator` pair their `transition` to `executed` event with a schema-valid `op: finalize` event in the same `append` call (so `_fake_worker` still succeeds at mutating the lane metadata log for `runner_shared` to catch the unauthorized worker-side transition to `executed`, and the companion runner integration fixture cleanly reaches `executed`), preserving all existing test assertions.
+  - Expected outcome: `tests/test_companion_ipd_lifecycle.py::TestUntooledExecutedMoveGate._run_untooled_lane_case` (`mode == "meta-log-executed"` inside `_fake_worker`, keeping `"path"` omitted on the `transition` event so the plan file stays in `plans/pending/` while mutating only the lane metadata log) and `tests/test_companion_runner_integration.py::TestCompanionRunnerBugFixes.test_backlog_close_release_gated_companion_closes_post_integration_via_coordinator` pair their `transition` to `executed` event with a schema-valid `op: finalize` event in the same `append` call (so `_fake_worker` still succeeds at mutating the lane metadata log for `runner_shared` to catch the unauthorized worker-side transition to `executed`, and the companion runner integration fixture cleanly reaches `executed`), preserving all existing test assertions.
   - Execution state: pending
 
 - [ ] E-03 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_federation_e2e.py` and `tests/test_federation_orchestrator.py` to include a valid `op: finalize` event in the same `append` group (`34yef-mak44 R-01`).
@@ -39,25 +39,14 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Findings
 
-- Each of the six test modules builds a child plan fixture and appends `transition -> executed` via `artifact_meta.append` without `op: finalize`, solely to set up an executed plan state (or, in `tests/test_companion_ipd_lifecycle.py`, to have a fake worker mutate a plan log to `executed` before `runner_shared` checks for unauthorized worker finalization). Adding the minimal `op: finalize` event in the same `append` call satisfies `34yef-mak44 R-01` without altering what each test verifies.
+- Each of the six test modules has exactly one bare `transition -> executed` `artifact_meta.append` call without `op: finalize`, used solely to set up an executed child-plan state (or, in `tests/test_companion_ipd_lifecycle.py::TestUntooledExecutedMoveGate._run_untooled_lane_case`, to have `_fake_worker` mutate a lane plan log to `executed` without moving the file before `runner_shared` catches the unauthorized worker finalization). Adding the minimal `op: finalize` event in the same `append` call satisfies `34yef-mak44 R-01` without altering what each test verifies.
 
 ## Proposed changes (ordered, validatable)
-
-### Writer-append fixture migration decision flow
-
-```mermaid
-flowchart TD
-    S["Inspect artifact_meta.append transition to executed in test file"] --> P{"Is plan an orchestrator testing rollup retirement?"}
-    P -->|"Yes"| R["Ensure non-empty string path on transition event (no op: finalize)"]
-    P -->|"No (child plan or general fixture)"| F["Append minimal valid op: finalize in the SAME append event list"]
-    F --> V["Run targeted pytest on migrated test modules"]
-    R --> V
-```
 
 ### Ordered changes
 
 1. **`tests/test_agy_runipd_cli.py` and `tests/test_backlog_already_complete.py`:** Add minimal valid `op: finalize` to the `transition -> executed` `artifact_meta.append` event lists in `test_deferred_reattempt_backlog_close_reaches_coordinator_worktree_performer` and `_mark_plan_executed`.
-2. **`tests/test_companion_ipd_lifecycle.py` and `tests/test_companion_runner_integration.py`:** Add minimal valid `op: finalize` to the `transition -> executed` `artifact_meta.append` event lists in `_fake_worker` (`mode == "meta-log-executed"`) and `test_backlog_close_release_gated_companion_closes_post_integration_via_coordinator`.
+2. **`tests/test_companion_ipd_lifecycle.py` and `tests/test_companion_runner_integration.py`:** Add minimal valid `op: finalize` to the `transition -> executed` `artifact_meta.append` event lists in `TestUntooledExecutedMoveGate._run_untooled_lane_case` (`_fake_worker`, `mode == "meta-log-executed"`, keeping `"path"` omitted on the `transition` event) and `test_backlog_close_release_gated_companion_closes_post_integration_via_coordinator`.
 3. **`tests/test_federation_e2e.py` and `tests/test_federation_orchestrator.py`:** Add minimal valid `op: finalize` to the `transition -> executed` `artifact_meta.append` event lists in `_move_plan_to_executed` and `test_execute_set_peer_gates_d2_collision_and_zero_peer_lanes`.
 
 ## Deferred / out of scope (with reason)
