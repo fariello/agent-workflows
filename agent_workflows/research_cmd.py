@@ -975,6 +975,42 @@ def _outcome_update_fields(
     return fields
 
 
+def _resolve_set_outcome_target(
+    research_root: Path,
+    id6: str,
+    outcome: Optional[str],
+    consumed_by: Optional[List[str]],
+    clear_consumed: bool = False,
+    *,
+    repo_root: Optional[Path] = None,
+) -> Tuple[Optional[Path], Optional[dict], Optional[str]]:
+    if outcome is not None and outcome not in R.OUTCOMES:
+        return None, None, f"outcome must be one of {sorted(R.OUTCOMES)}"
+    if consumed_by is not None:
+        for c in consumed_by:
+            c_err = _refuse_unsafe_descriptive(
+                "aw research set-outcome", f"--consumed-by token '{c}'", c
+            )
+            if c_err:
+                return None, None, c_err
+    resolved_repo = (
+        repo_root if repo_root is not None else _core.repo_root_of(research_root)
+    )
+    from agent_workflows.research_archive import _resolve_one_research
+
+    target, err = _resolve_one_research(
+        resolved_repo, research_root, id6, verb="set-outcome"
+    )
+    if err:
+        return None, None, err
+    if target is None:
+        return None, None, f"no research file has id6 '{id6}'"
+    fields = _outcome_update_fields(outcome, consumed_by, clear_consumed)
+    if not fields:
+        return None, None, "nothing to set (provide --to and/or --consumed-by)"
+    return target, fields, None
+
+
 def plan_set_outcome(
     research_root: Path,
     id6: str,
@@ -990,34 +1026,23 @@ def plan_set_outcome(
     ``clear_consumed`` (the ``-`` sentinel) empties it. Reads the doc, applies only the requested
     fields, and returns the new text without writing. Preserves all other fields and the body.
     """
-
-    if outcome is not None and outcome not in R.OUTCOMES:
-        return None, None, f"outcome must be one of {sorted(R.OUTCOMES)}"
-    if consumed_by is not None:
-        for c in consumed_by:
-            c_err = _refuse_unsafe_descriptive(
-                "aw research set-outcome", f"--consumed-by token '{c}'", c
-            )
-            if c_err:
-                return None, None, c_err
-    if repo_root is None:
-        repo_root = _core.repo_root_of(research_root)
-    from agent_workflows.research_archive import _resolve_one_research
-
-    target, err = _resolve_one_research(
-        repo_root, research_root, id6, verb="set-outcome"
+    resolved_repo = (
+        repo_root if repo_root is not None else _core.repo_root_of(research_root)
     )
-    if err:
-        return None, None, err
-    if target is None:
-        return None, None, f"no research file has id6 '{id6}'"
-    fields = _outcome_update_fields(outcome, consumed_by, clear_consumed)
-    if not fields:
-        return None, None, "nothing to set (provide --to and/or --consumed-by)"
+    target, fields, err = _resolve_set_outcome_target(
+        research_root,
+        id6,
+        outcome,
+        consumed_by,
+        clear_consumed=clear_consumed,
+        repo_root=resolved_repo,
+    )
+    if err or target is None or fields is None:
+        return None, None, err or "could not plan update"
     try:
         new_text = _apply_research_meta_events(
             research_root=research_root,
-            repo_root=repo_root,
+            repo_root=resolved_repo,
             target=target,
             requested_id=id6,
             events=[{"op": "set", "fields": fields}],
@@ -1048,20 +1073,20 @@ def run_set_outcome(args: argparse.Namespace) -> int:
     else:
         repo_root = _core.repo_root_of(root)
     outcome_val = getattr(args, "to", None)
-    target, new_text, err = plan_set_outcome(
-        root,
-        id6,
-        outcome_val,
-        consumed_list,
-        clear_consumed=clear,
-        repo_root=repo_root,
-    )
-    if err or target is None or new_text is None:
-        print(f"error: {err or 'could not plan update'}")
-        return 2
-    rel = _rel_posix(target, root)
-    fields = _outcome_update_fields(outcome_val, consumed_list, clear)
     if not getattr(args, "apply", False):
+        target, new_text, err = plan_set_outcome(
+            root,
+            id6,
+            outcome_val,
+            consumed_list,
+            clear_consumed=clear,
+            repo_root=repo_root,
+        )
+        if err or target is None or new_text is None:
+            print(f"error: {err or 'could not plan update'}")
+            return 2
+        rel = _rel_posix(target, root)
+        fields = _outcome_update_fields(outcome_val, consumed_list, clear)
         bits = []
         if outcome_val is not None:
             bits.append(f"outcome={outcome_val}")
@@ -1071,13 +1096,25 @@ def run_set_outcome(args: argparse.Namespace) -> int:
             bits.append(f"consumed-by={_render_list(fields['consumed_by'])}")
         print(f"--- would update {rel}: {', '.join(bits)} ---")
         return 0
+    target, resolved_fields, err = _resolve_set_outcome_target(
+        root,
+        id6,
+        outcome_val,
+        consumed_list,
+        clear_consumed=clear,
+        repo_root=repo_root,
+    )
+    if err or target is None or resolved_fields is None:
+        print(f"error: {err or 'could not plan update'}")
+        return 2
+    rel = _rel_posix(target, root)
     try:
         _apply_research_meta_events(
             research_root=root,
             repo_root=repo_root,
             target=target,
             requested_id=id6,
-            events=[{"op": "set", "fields": fields}],
+            events=[{"op": "set", "fields": resolved_fields}],
             tag="set-outcome",
             dry_run=False,
         )
@@ -1094,6 +1131,32 @@ def _priority_events(to: Optional[str]) -> List[dict]:
     return [{"op": "set", "fields": {"priority": to}}]
 
 
+def _resolve_set_priority_target(
+    research_root: Path,
+    id6: str,
+    to: Optional[str],
+    *,
+    repo_root: Optional[Path] = None,
+) -> Tuple[Optional[Path], Optional[List[dict]], Optional[str]]:
+    from agent_workflows import backlog
+    from agent_workflows.research_archive import _resolve_one_research
+
+    clearing = to in (None, "-")
+    if not clearing and to not in backlog.PRIORITIES:
+        return None, None, f"priority must be one of {sorted(backlog.PRIORITIES)}"
+    resolved_repo = (
+        repo_root if repo_root is not None else _core.repo_root_of(research_root)
+    )
+    target, err = _resolve_one_research(
+        resolved_repo, research_root, id6, verb="set-priority"
+    )
+    if err:
+        return None, None, err
+    if target is None:
+        return None, None, f"no research file has id6 '{id6}'"
+    return target, _priority_events(to), None
+
+
 def plan_set_priority(
     research_root: Path,
     id6: str,
@@ -1103,28 +1166,21 @@ def plan_set_priority(
 ) -> Tuple[Optional[Path], Optional[str], Optional[str]]:
     """Plan a priority set/clear for one doc; returns (path, new_text, error). Mirrors
     ``plan_set_outcome``. ``to`` must be in the shared vocab (or '-'/None to clear)."""
-    from agent_workflows import backlog
-    from agent_workflows.research_archive import _resolve_one_research
-
-    clearing = to in (None, "-")
-    if not clearing and to not in backlog.PRIORITIES:
-        return None, None, f"priority must be one of {sorted(backlog.PRIORITIES)}"
-    if repo_root is None:
-        repo_root = _core.repo_root_of(research_root)
-    target, err = _resolve_one_research(
-        repo_root, research_root, id6, verb="set-priority"
+    resolved_repo = (
+        repo_root if repo_root is not None else _core.repo_root_of(research_root)
     )
-    if err:
-        return None, None, err
-    if target is None:
-        return None, None, f"no research file has id6 '{id6}'"
+    target, events, err = _resolve_set_priority_target(
+        research_root, id6, to, repo_root=resolved_repo
+    )
+    if err or target is None or events is None:
+        return None, None, err or "could not plan update"
     try:
         new_text = _apply_research_meta_events(
             research_root=research_root,
-            repo_root=repo_root,
+            repo_root=resolved_repo,
             target=target,
             requested_id=id6,
-            events=_priority_events(to),
+            events=events,
             tag="set-priority",
             dry_run=True,
         )
@@ -1148,22 +1204,29 @@ def run_set_priority(args: argparse.Namespace) -> int:
         repo_root = Path(repo_root)
     else:
         repo_root = _core.repo_root_of(root)
-    target, new_text, err = plan_set_priority(root, id6, to, repo_root=repo_root)
-    if err or target is None or new_text is None:
-        print(f"error: {err or 'could not plan update'}")
-        return 2
-    rel = _rel_posix(target, root)
     if not getattr(args, "apply", False):
+        target, new_text, err = plan_set_priority(root, id6, to, repo_root=repo_root)
+        if err or target is None or new_text is None:
+            print(f"error: {err or 'could not plan update'}")
+            return 2
+        rel = _rel_posix(target, root)
         label = "priority=[] (cleared)" if to in (None, "-") else f"priority={to}"
         print(f"--- would update {rel}: {label} ---")
         return 0
+    target, events, err = _resolve_set_priority_target(
+        root, id6, to, repo_root=repo_root
+    )
+    if err or target is None or events is None:
+        print(f"error: {err or 'could not plan update'}")
+        return 2
+    rel = _rel_posix(target, root)
     try:
         _apply_research_meta_events(
             research_root=root,
             repo_root=repo_root,
             target=target,
             requested_id=id6,
-            events=_priority_events(to),
+            events=events,
             tag="set-priority",
             dry_run=False,
         )

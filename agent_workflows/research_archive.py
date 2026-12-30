@@ -249,6 +249,35 @@ def _resolve_one_research(
     allow_name_invalid: bool = False,
 ) -> Tuple[Optional[Path], Optional[str]]:
     """Resolve exactly one research document for a mutating verb, or return an error (IPD 27ger-tiy64 E-04)."""
+    if research_root.is_dir() and _core.is_valid_artifact_id(selector):
+        _meta_ctx, records_root, scan_repo = RI._meta_context_for_research_root(
+            research_root, repo_root=repo_root
+        )
+        log_path = records_root / "meta" / f"{selector}.jsonl"
+        if log_path.is_file():
+            try:
+                lines = log_path.read_text(encoding="utf-8").splitlines(keepends=True)
+                st, _, _, _ = artifact_meta.replay(
+                    selector, "research", lines, records_root=records_root
+                )
+                if st.type == "research" and isinstance(st.path, str) and bool(st.path):
+                    cand = artifact_meta.source_path(st.path, records_root, scan_repo)
+                    if cand.is_file():
+                        cand_res = cand.resolve()
+                        rroot_res = research_root.resolve()
+                        if cand_res != rroot_res:
+                            rel = cand_res.relative_to(rroot_res)
+                            cand_path = research_root / rel
+                            if (
+                                cand_path.name != "README.md"
+                                and R.companion_owner_stem(cand_path, research_root)
+                                is None
+                            ):
+                                parsed, _ = R.parse_name(cand_path.name)
+                                if parsed is not None and parsed.id6 == selector:
+                                    return cand_path, None
+            except (OSError, ValueError):
+                pass
     paths, err = _resolve_research_for_mutation(
         repo_root,
         research_root,
@@ -555,12 +584,30 @@ def apply_moves(repo_root: Path, research_root: Path, moves: List[Move]) -> List
     touched: List[str] = []
     meta_ctx = artifact_meta.legacy_context(repo_root)
     meta_records = Path(meta_ctx.logical_roots["records"])
-    states = RI._cached_research_states(
-        research_root, repo_root=repo_root, include_fields=True
-    )
+    scan_repo = artifact_meta._scan_repo_root(meta_ctx, meta_records)
     for m in moves:
         # Read current status from artifact_meta before rewriting status at the old path.
-        st = states.get(m.old_path.resolve())
+        meta_id6 = artifact_meta.file_id6(m.old_path, m.id6 or None)
+        log_path = meta_records / "meta" / f"{meta_id6}.jsonl"
+        st: Optional[artifact_meta.State] = None
+        if _core.is_valid_artifact_id(meta_id6) and log_path.is_file():
+            try:
+                lines = log_path.read_text(encoding="utf-8").splitlines(keepends=True)
+                cand_st, _, _, _ = artifact_meta.replay(
+                    meta_id6, "research", lines, records_root=meta_records
+                )
+                if (
+                    cand_st.type == "research"
+                    and isinstance(cand_st.path, str)
+                    and bool(cand_st.path)
+                    and artifact_meta.source_path(
+                        cand_st.path, meta_records, scan_repo
+                    ).resolve()
+                    == m.old_path.resolve()
+                ):
+                    st = cand_st
+            except (OSError, ValueError):
+                st = None
         if st is not None:
             raw_status = (
                 st.legacy_raw_status
@@ -580,7 +627,6 @@ def apply_moves(repo_root: Path, research_root: Path, moves: List[Move]) -> List
             event["from"] = current_status
         # Spec 4.3: the move is the `transition` event's `path`; `append` writes the log and the
         # in-file mirror, then moves the file as a tracked rename.
-        meta_id6 = artifact_meta.file_id6(m.old_path, m.id6 or None)
         event["path"] = artifact_meta.stored_path(m.new_path, meta_records, repo_root)
         events: List[Dict[str, object]] = [event]
         set_fields: Dict[str, object] = {}
@@ -606,7 +652,6 @@ def apply_moves(repo_root: Path, research_root: Path, moves: List[Move]) -> List
             )
         src_rel = _core.repo_relative_posix(m.old_path, repo_root)
         dst_rel = _core.repo_relative_posix(m.new_path, repo_root)
-        log_path = meta_records / "meta" / f"{meta_id6}.jsonl"
         log_rel = _core.repo_relative_posix(log_path, repo_root)
         touched.append(log_rel)
         # Move companion directory if present and the file actually relocated (E-05).

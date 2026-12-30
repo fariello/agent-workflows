@@ -11,6 +11,7 @@ AC-105 repository/companion/home storage-backend parity.
 
 from __future__ import annotations
 
+import argparse
 import copy
 import hashlib
 import json
@@ -3533,3 +3534,375 @@ def test_plan_transition_fast_path_and_unlogged_fallback_parity(
         parsed.id6 for _p, parsed, _fm in research_archive._all_docs(rel_rroot)
     }
     assert found_ids == {pub.id6, legacy_id6}
+
+
+def test_apply_moves_log_backed_and_unlogged_legacy_parity(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Behavioral regression test for apply_moves O(1) log replay and unlogged frontmatter fallback."""
+    repo, _commit = _init_repo(tmp_path, monkeypatch, name="apply-moves-parity")
+    rroot = research_contract.resolve_research_root(repo)
+    run_id, run_dir = synth_state.create_run_dir(
+        repo, set_id="ampar", kind="research", state="running"
+    )
+    pub = synth_state.publish_research_record(
+        repo,
+        run_dir,
+        set_id="ampar",
+        kind="source-draft",
+        slug="logged-doc",
+        summary="Log-backed research doc for apply_moves",
+        body="# Logged doc\n\nBody.\n",
+        run_role="candidate",
+        run_kind="research",
+        participant="opus",
+        ace="opencode",
+        model="opus55high",
+        identity_class="confirmed",
+        isolation="enforced",
+        assurance="thorough",
+        date_str="20261222",
+        target_status="active",
+        run_id=run_id,
+    )
+
+    logged_dst = rroot / "reference" / "202612" / pub.path.name
+    touched = research_archive.apply_moves(
+        repo,
+        rroot,
+        [
+            research_archive.Move(
+                id6=pub.id6,
+                old_path=pub.path,
+                new_path=logged_dst,
+                new_status="reference",
+                new_outcome="adopted",
+                new_consumed_by=("79xen-quc97",),
+            )
+        ],
+    )
+    assert not pub.path.exists() and logged_dst.is_file()
+    assert any(t.endswith(pub.path.name) for t in touched)
+
+    meta_ctx = artifact_meta.legacy_context(repo)
+    meta_records = Path(meta_ctx.logical_roots["records"])
+    scan_repo = artifact_meta._scan_repo_root(meta_ctx, meta_records)
+
+    st_logged = artifact_meta.read(pub.id6, project_context=meta_ctx)
+    assert st_logged.status == "reference"
+    assert st_logged.fields.get("outcome") == "adopted"
+    assert st_logged.fields.get("consumed_by") == ["79xen-quc97"]
+    assert st_logged.path is not None
+    assert (
+        artifact_meta.source_path(st_logged.path, meta_records, scan_repo).resolve()
+        == logged_dst.resolve()
+    )
+
+    log_lines = (
+        (meta_records / "meta" / f"{pub.id6}.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    )
+    transitions = [
+        json.loads(line)
+        for line in log_lines
+        if line.strip() and json.loads(line).get("op") == "transition"
+    ]
+    assert any(
+        ev.get("from") == "active" and ev.get("to") == "reference" for ev in transitions
+    )
+
+    # Unlogged legacy research doc: apply_moves falls back to artifact_meta.read_text to read
+    # front-matter status ('todo'), passes from='todo' + outcome + consumed_by to artifact_meta.append,
+    # and fails closed with no-metadata-log leaving the source file untouched on disk.
+    legacy_id6 = "87cac-fok33"
+    legacy_name = f"20261222-ampar-02-{legacy_id6}-legacy-doc.findings.md"
+    legacy_path = rroot / legacy_name
+    legacy_path.write_text(
+        "---\n"
+        f"id: {legacy_id6}\n"
+        "created: 20261222\n"
+        "set: ampar\n"
+        "order: 02\n"
+        "topic: [parity]\n"
+        "model: ''\n"
+        "kind: findings\n"
+        "status: todo\n"
+        "outcome: none-yet\n"
+        "summary: Legacy unlogged doc for apply_moves\n"
+        "consumed-by: []\n"
+        "---\n\n# Legacy doc\n",
+        encoding="utf-8",
+    )
+    assert not (meta_records / "meta" / f"{legacy_id6}.jsonl").exists()
+    legacy_dst = rroot / "archive" / "202612" / legacy_name
+
+    captured_calls: List[Tuple[str, List[Dict[str, Any]]]] = []
+    orig_append = artifact_meta.append
+
+    def _spy_append(id6_arg: str, events_arg: List[Dict[str, Any]], **kwargs: Any):
+        captured_calls.append((id6_arg, copy.deepcopy(events_arg)))
+        return orig_append(id6_arg, events_arg, **kwargs)
+
+    monkeypatch.setattr(artifact_meta, "append", _spy_append)
+    with pytest.raises(ValueError, match="has no metadata log"):
+        research_archive.apply_moves(
+            repo,
+            rroot,
+            [
+                research_archive.Move(
+                    id6=legacy_id6,
+                    old_path=legacy_path,
+                    new_path=legacy_dst,
+                    new_status="archive",
+                    new_outcome="informational",
+                    new_consumed_by=("42tus-fij77",),
+                )
+            ],
+        )
+    assert legacy_path.is_file() and not legacy_dst.exists()
+    assert len(captured_calls) == 1
+    assert captured_calls[0][0] == legacy_id6
+    assert captured_calls[0][1][0]["op"] == "transition"
+    assert captured_calls[0][1][0]["from"] == "todo"
+    assert captured_calls[0][1][0]["to"] == "archive"
+    assert captured_calls[0][1][1] == {
+        "op": "set",
+        "fields": {"outcome": "informational", "consumed_by": ["42tus-fij77"]},
+    }
+
+
+def test_resolve_one_research_and_set_outcome_priority_preview_apply_parity(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Behavioral regression test for _resolve_one_research fast path/fallback and run_set_outcome/run_set_priority."""
+    repo, _commit = _init_repo(tmp_path, monkeypatch, name="resolve-and-set-parity")
+    rroot = research_contract.resolve_research_root(repo)
+    run_id, run_dir = synth_state.create_run_dir(
+        repo, set_id="respar", kind="research", state="running"
+    )
+    pub = synth_state.publish_research_record(
+        repo,
+        run_dir,
+        set_id="respar",
+        kind="source-draft",
+        slug="logged-target",
+        summary="Log-backed target doc",
+        body="# Logged target\n\nBody.\n",
+        run_role="candidate",
+        run_kind="research",
+        participant="opus",
+        ace="opencode",
+        model="opus55high",
+        identity_class="confirmed",
+        isolation="enforced",
+        assurance="thorough",
+        date_str="20261222",
+        target_status="active",
+        run_id=run_id,
+    )
+
+    legacy_id6 = "86dad-fok44"
+    legacy_name = f"20261222-respar-02-{legacy_id6}-legacy-target.findings.md"
+    legacy_path = rroot / legacy_name
+    legacy_path.write_text(
+        "---\n"
+        f"id: {legacy_id6}\n"
+        "created: 20261222\n"
+        "set: respar\n"
+        "order: 02\n"
+        "topic: [parity]\n"
+        "model: ''\n"
+        "kind: findings\n"
+        "status: active\n"
+        "outcome: none-yet\n"
+        "summary: Legacy unlogged target doc\n"
+        "consumed-by: []\n"
+        "---\n\n# Legacy target\n",
+        encoding="utf-8",
+    )
+
+    # 1. _resolve_one_research resolves log-backed (including relative research_root) and unlogged legacy id6s.
+    monkeypatch.chdir(repo)
+    rel_rroot = Path(".aw/records/research")
+
+    resolved_rel, err_rel = research_archive._resolve_one_research(
+        repo, rel_rroot, pub.id6, verb="set-outcome"
+    )
+    assert err_rel is None and resolved_rel is not None
+    assert not resolved_rel.is_absolute()
+    assert (
+        resolved_rel.relative_to(rel_rroot).as_posix()
+        == pub.path.relative_to(rroot).as_posix()
+    )
+    assert resolved_rel.resolve() == pub.path.resolve()
+
+    resolved_abs, err_abs = research_archive._resolve_one_research(
+        repo, rroot, pub.id6, verb="set-outcome"
+    )
+    assert err_abs is None and resolved_abs is not None
+    assert resolved_abs.resolve() == pub.path.resolve()
+
+    resolved_legacy, err_legacy = research_archive._resolve_one_research(
+        repo, rel_rroot, legacy_id6, verb="set-outcome"
+    )
+    assert err_legacy is None and resolved_legacy is not None
+    assert resolved_legacy.resolve() == legacy_path.resolve()
+
+    missing_res, err_missing = research_archive._resolve_one_research(
+        repo, rel_rroot, "99zzz-zzz99", verb="set-outcome"
+    )
+    assert missing_res is None and err_missing is not None
+
+    # 2. Invalid inputs return identical exit code 2 and error diagnostics across preview and apply.
+    before_invalid = _tree_digest(repo / ".aw" / "records")
+    rc_bad_out_prev = research_cmd.run_set_outcome(
+        argparse.Namespace(
+            dir=str(repo),
+            id=pub.id6,
+            to="not-a-valid-outcome",
+            consumed_by=None,
+            apply=False,
+        )
+    )
+    err_out_prev = capsys.readouterr().out
+    rc_bad_out_app = research_cmd.run_set_outcome(
+        argparse.Namespace(
+            dir=str(repo),
+            id=pub.id6,
+            to="not-a-valid-outcome",
+            consumed_by=None,
+            apply=True,
+        )
+    )
+    err_out_app = capsys.readouterr().out
+    assert rc_bad_out_prev == 2 and rc_bad_out_app == 2
+    assert err_out_prev == err_out_app and "outcome must be one of" in err_out_app
+
+    rc_empty_prev = research_cmd.run_set_outcome(
+        argparse.Namespace(
+            dir=str(repo), id=pub.id6, to=None, consumed_by=None, apply=False
+        )
+    )
+    err_empty_prev = capsys.readouterr().out
+    rc_empty_app = research_cmd.run_set_outcome(
+        argparse.Namespace(
+            dir=str(repo), id=pub.id6, to=None, consumed_by=None, apply=True
+        )
+    )
+    err_empty_app = capsys.readouterr().out
+    assert rc_empty_prev == 2 and rc_empty_app == 2
+    assert err_empty_prev == err_empty_app and "nothing to set" in err_empty_app
+
+    rc_bad_prio_prev = research_cmd.run_set_priority(
+        argparse.Namespace(dir=str(repo), id=pub.id6, to="urgent", apply=False)
+    )
+    err_prio_prev = capsys.readouterr().out
+    rc_bad_prio_app = research_cmd.run_set_priority(
+        argparse.Namespace(dir=str(repo), id=pub.id6, to="urgent", apply=True)
+    )
+    err_prio_app = capsys.readouterr().out
+    assert rc_bad_prio_prev == 2 and rc_bad_prio_app == 2
+    assert err_prio_prev == err_prio_app and "priority must be one of" in err_prio_app
+    assert _tree_digest(repo / ".aw" / "records") == before_invalid
+
+    # 3. Preview mode leaves disk untouched; apply mode persists outcome, consumed_by, and priority.
+    before_preview = _tree_digest(repo / ".aw" / "records")
+    rc_prev_out = research_cmd.run_set_outcome(
+        argparse.Namespace(
+            dir=str(repo),
+            id=pub.id6,
+            to="adopted",
+            consumed_by="79xen-quc97",
+            apply=False,
+        )
+    )
+    out_prev = capsys.readouterr().out
+    assert rc_prev_out == 0
+    assert "--- would update" in out_prev and "outcome=adopted" in out_prev
+
+    rc_prev_prio = research_cmd.run_set_priority(
+        argparse.Namespace(dir=str(repo), id=pub.id6, to="high", apply=False)
+    )
+    prio_prev = capsys.readouterr().out
+    assert rc_prev_prio == 0
+    assert "--- would update" in prio_prev and "priority=high" in prio_prev
+    assert _tree_digest(repo / ".aw" / "records") == before_preview
+
+    rc_app_out = research_cmd.run_set_outcome(
+        argparse.Namespace(
+            dir=str(repo),
+            id=pub.id6,
+            to="adopted",
+            consumed_by="79xen-quc97",
+            apply=True,
+        )
+    )
+    out_app = capsys.readouterr().out
+    assert rc_app_out == 0 and out_app.startswith("updated ")
+
+    rc_app_prio = research_cmd.run_set_priority(
+        argparse.Namespace(dir=str(repo), id=pub.id6, to="high", apply=True)
+    )
+    prio_app = capsys.readouterr().out
+    assert rc_app_prio == 0 and prio_app.startswith("updated ")
+
+    meta_ctx = artifact_meta.legacy_context(repo)
+    st = artifact_meta.read(pub.id6, project_context=meta_ctx)
+    assert st.fields.get("outcome") == "adopted"
+    assert st.fields.get("consumed_by") == ["79xen-quc97"]
+    assert st.fields.get("priority") == "high"
+
+    # Clearing priority and consumed_by under --apply persists cleanly as well.
+    rc_clr_prio = research_cmd.run_set_priority(
+        argparse.Namespace(dir=str(repo), id=pub.id6, to="-", apply=True)
+    )
+    assert rc_clr_prio == 0
+    capsys.readouterr()
+    rc_clr_cons = research_cmd.run_set_outcome(
+        argparse.Namespace(
+            dir=str(repo), id=pub.id6, to=None, consumed_by="-", apply=True
+        )
+    )
+    assert rc_clr_cons == 0
+    capsys.readouterr()
+    st_cleared = artifact_meta.read(pub.id6, project_context=meta_ctx)
+    assert st_cleared.fields.get("priority") is None
+    assert st_cleared.fields.get("consumed_by") == []
+
+    # Unlogged legacy doc returns identical no-metadata-log error in both preview and apply modes.
+    rc_leg_out_prev = research_cmd.run_set_outcome(
+        argparse.Namespace(
+            dir=str(repo),
+            id=legacy_id6,
+            to="informational",
+            consumed_by="42tus-fij77",
+            apply=False,
+        )
+    )
+    leg_out_prev = capsys.readouterr().out
+    rc_leg_out_app = research_cmd.run_set_outcome(
+        argparse.Namespace(
+            dir=str(repo),
+            id=legacy_id6,
+            to="informational",
+            consumed_by="42tus-fij77",
+            apply=True,
+        )
+    )
+    leg_out_app = capsys.readouterr().out
+    assert rc_leg_out_prev == 2 and rc_leg_out_app == 2
+    assert leg_out_prev == leg_out_app and "has no metadata log" in leg_out_app
+
+    rc_leg_prio_prev = research_cmd.run_set_priority(
+        argparse.Namespace(dir=str(repo), id=legacy_id6, to="medium", apply=False)
+    )
+    leg_prio_prev = capsys.readouterr().out
+    rc_leg_prio_app = research_cmd.run_set_priority(
+        argparse.Namespace(dir=str(repo), id=legacy_id6, to="medium", apply=True)
+    )
+    leg_prio_app = capsys.readouterr().out
+    assert rc_leg_prio_prev == 2 and rc_leg_prio_app == 2
+    assert leg_prio_prev == leg_prio_app and "has no metadata log" in leg_prio_app
