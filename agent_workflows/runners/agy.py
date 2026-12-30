@@ -4517,6 +4517,17 @@ def main(argv: list[str] | None = None) -> int:
                             state=resume_state,
                             invocation_started_at=invocation_start_wall,
                         )
+                        if resume_state.get("repo"):
+                            from agent_workflows import (
+                                turn_recording as _turn_recording,
+                            )
+
+                            _turn_recording.import_turns_for_run(
+                                Path(resume_state["repo"]),
+                                run_dir,
+                                actor_tool=runner_shared.AGY_HOST_LABELS.id,
+                                skip_live_check=True,
+                            )
                         return run_queue(
                             run_dir,
                             retry_incomplete=args.retry_incomplete,

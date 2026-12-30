@@ -8641,6 +8641,17 @@ FIX_IT_RULE_TEXT: str = (
     "record a `proposal` in your outcome file (what blocked you, why it cannot be fixed in scope, what should change) and stop."
 )
 
+# turnrecord Order 04 (41ziz-tup75) E-01 (spec 11dih-koc76 G2, R-03, R-07):
+# Self-reported checklist-item attribution marker instruction (pure ASCII).
+AW_ITEM_MARKER_INSTRUCTION: str = (
+    "Item attribution marker: whenever you start work on a checklist item, emit "
+    "`AW-ITEM: <id>` on its own standalone line outside fenced code blocks (where "
+    "`<id>` is the exact `E-*` or `V-*` checklist item ID, for example `AW-ITEM: E-01` "
+    "or `AW-ITEM: V-01`). Emit this marker anywhere in your turn as you switch items; "
+    "it does not replace and must not collide with any required final-line marker "
+    "(`AW-REVIEW: AGAIN|DONE`, `AW-TIER:`)."
+)
+
 
 def build_fix_it_notice(
     kind: str,
@@ -14030,7 +14041,12 @@ def build_stale_receipt_notice(item: Mapping[str, Any], recovery: bool) -> str:
     )
 
 
-def build_correction_notice(item: Mapping[str, Any], recovery: bool) -> str:
+def build_correction_notice(
+    item: Mapping[str, Any],
+    recovery: bool,
+    *,
+    include_aw_item: bool = True,
+) -> str:
     """Render the pending CORRECTION packet into the next turn's prompt, or "" when there is none.
 
     THE DELIVERY CHANNEL, and it is its own notice for a measured reason rather than a stylistic one.
@@ -14061,8 +14077,17 @@ def build_correction_notice(item: Mapping[str, Any], recovery: bool) -> str:
             break
     if not isinstance(packet, Mapping):
         return ""
+    action_norm = str(item.get("action") or "").strip().lower()
+    should_include_aw_item = include_aw_item and action_norm not in ("plan", "graduate")
     if "rendered_notice" in packet:
-        return str(packet["rendered_notice"])
+        rendered = str(packet["rendered_notice"])
+        if (
+            should_include_aw_item
+            and rendered
+            and AW_ITEM_MARKER_INSTRUCTION not in rendered
+        ):
+            return f"{rendered}\n\n{AW_ITEM_MARKER_INSTRUCTION}"
+        return rendered
     att_num = packet.get("attempt", 1)
     budget = packet.get("of", 2)
     predicates = [str(p) for p in (packet.get("failed_predicates") or ())]
@@ -14087,7 +14112,7 @@ def build_correction_notice(item: Mapping[str, Any], recovery: bool) -> str:
         ]
     )
     evidence = "\n".join(lines)
-    return build_fix_it_notice(
+    notice = build_fix_it_notice(
         "Bounded correction",
         evidence,
         att_num,
@@ -14095,6 +14120,9 @@ def build_correction_notice(item: Mapping[str, Any], recovery: bool) -> str:
         recovery=recovery,
         include_rule=False,
     )
+    if should_include_aw_item and notice and AW_ITEM_MARKER_INSTRUCTION not in notice:
+        return f"{notice}\n\n{AW_ITEM_MARKER_INSTRUCTION}"
+    return notice
 
 
 def build_out_of_scope_notice(item: Mapping[str, Any], recovery: bool) -> str:
@@ -18412,6 +18440,26 @@ def handle_audit_command(
             return 1
 
     prompt_path = write_prompt(run_dir, item, prompt, 1, suffix="audit")
+    audit_started_at = utc_now()
+    audit_attempt: dict[str, Any] = {
+        "attempt": 1,
+        "number": 1,
+        "started_at": audit_started_at,
+    }
+    item["attempts"].append(audit_attempt)
+    audit_dispatch = record_turn_dispatch(
+        run_dir=run_dir,
+        state=state,
+        item=item,
+        attempt=audit_attempt,
+        attempt_no=1,
+        log_suffix="audit",
+        vpre=None,
+        started_at=audit_started_at,
+        save_state_fn=lambda rd, st: atomic_write_json(rd / "state.json", st),
+        append_jsonl_fn=append_jsonl,
+        strict_suffix=True,
+    )
     print(pal(f"Audit run: {run_id}", "cyan"))
     print(f"  plan:  {item['file']}")
     print(f"  basis: {target.basis}")
@@ -18434,6 +18482,7 @@ def handle_audit_command(
         if handle is not None:
             print(f"  lane preserved: {handle.branch} at {handle.path}")
 
+    audit_ended_at = utc_now()
     verdict: dict[str, Any] | None = None
     for candidate in (
         verdict_path,
@@ -18450,13 +18499,18 @@ def handle_audit_command(
             except (OSError, json.JSONDecodeError):
                 continue
 
-    item["attempts"].append(
-        {
-            "attempt": 1,
-            "exit_code": rc,
-            "log": str(log_path),
-            "verdict": (verdict or {}).get("verdict", ""),
-        }
+    audit_outcome_str = "succeeded" if (verdict is not None and rc == 0) else "failed"
+    audit_attempt["ended_at"] = audit_ended_at
+    audit_attempt["exit_code"] = rc
+    audit_attempt["log"] = str(log_path)
+    audit_attempt["verdict"] = (verdict or {}).get("verdict", "")
+    finalize_turn_dispatch(
+        audit_dispatch,
+        log_path=log_path,
+        exit_code=rc,
+        outcome=audit_outcome_str,
+        ended_at=audit_ended_at,
+        overwrite=True,
     )
     item["status"] = "audited" if verdict else "no-verdict"
     state["audit"]["verdict"] = verdict or {}
@@ -18464,6 +18518,18 @@ def handle_audit_command(
         {"branch": handle.branch, "path": str(handle.path)} if handle else None
     )
     atomic_write_json(run_dir / "state.json", state)
+
+    _emit_attempt_turns(
+        repo=repo,
+        run_dir=run_dir,
+        state=state,
+        item=item,
+        attempt=audit_attempt,
+        attempt_no=1,
+        actor_tool=labels.id,
+        target="main",
+        lane_root=None,
+    )
 
     if not verdict:
         print(
@@ -41811,6 +41877,18 @@ def _integrate_production_lane_with_conformance_retry(
     Returns ``(integrated, reason, kind, stall_handled)``. When ``stall_handled`` is True,
     ``_handle_stall_timeout`` has already finalized the attempt and the caller should return.
     """
+    if wt_handle is not None and getattr(wt_handle, "path", None):
+        _emit_attempt_turns(
+            repo=repo,
+            run_dir=run_dir,
+            state=state,
+            item=item,
+            attempt=attempt,
+            attempt_no=attempt_no,
+            actor_tool=host_labels.id,
+            target="lane",
+            lane_root=Path(wt_handle.path),
+        )
     prod_integrated, prod_reason, prod_kind = integrate_under_repository_lock(
         repo,
         item,
@@ -41878,7 +41956,8 @@ def _integrate_production_lane_with_conformance_retry(
         except KeyboardInterrupt:
             raise
         except StallTimeout as stall_exc:
-            _handle_stall_timeout(
+            _finalize_pending_dispatches(attempt, outcome="stalled")
+            stall_disp = _handle_stall_timeout(
                 stall_exc,
                 run_dir=run_dir,
                 state=state,
@@ -41896,6 +41975,47 @@ def _integrate_production_lane_with_conformance_retry(
                 save_state=save_state,
                 append_jsonl=append_jsonl,
             )
+            if (
+                wt_handle is not None
+                and getattr(wt_handle, "path", None)
+                and stall_disp in ("queued", "interrupted")
+            ):
+                _emit_attempt_turns(
+                    repo=repo,
+                    run_dir=run_dir,
+                    state=state,
+                    item=item,
+                    attempt=attempt,
+                    attempt_no=attempt_no,
+                    actor_tool=host_labels.id,
+                    target="lane",
+                    lane_root=Path(wt_handle.path),
+                )
+            else:
+                if wt_handle is not None:
+                    from agent_workflows import turn_recording as _tr
+
+                    _wt_p = Path(wt_handle.path)
+                    _tr.flush_unmerged_lane_turns_to_main(
+                        repo,
+                        _wt_p if _wt_p.is_dir() else None,
+                        item,
+                        state,
+                        actor_tool=host_labels.id,
+                        lane_ref=getattr(wt_handle, "branch", None),
+                        attempt_no=attempt_no,
+                    )
+                _emit_attempt_turns(
+                    repo=repo,
+                    run_dir=run_dir,
+                    state=state,
+                    item=item,
+                    attempt=attempt,
+                    attempt_no=attempt_no,
+                    actor_tool=host_labels.id,
+                    target="main",
+                    lane_root=None,
+                )
             return False, prod_reason, prod_kind, True
 
         if isinstance(corr_res, tuple) and len(corr_res) > 1 and corr_res[1]:
@@ -41918,6 +42038,19 @@ def _integrate_production_lane_with_conformance_retry(
         if c_commit:
             attempt["conformance_correction_commit"] = c_commit
             attempt["conformance_correction_paths"] = list(c_paths)
+
+        if wt_handle is not None and getattr(wt_handle, "path", None):
+            _emit_attempt_turns(
+                repo=repo,
+                run_dir=run_dir,
+                state=state,
+                item=item,
+                attempt=attempt,
+                attempt_no=attempt_no,
+                actor_tool=host_labels.id,
+                target="lane",
+                lane_root=Path(wt_handle.path),
+            )
 
         prev_reason = prod_reason
         prod_integrated, prod_reason, prod_kind = integrate_under_repository_lock(
@@ -42913,6 +43046,24 @@ def run_review_sequence(
         p1_text = apply_operator_prompt_wrappers(p1_text, state)
         p1_prompt_path = write_prompt(run_dir, item, p1_text, attempt_no)
 
+        p1_lbl = "-".join(c.lower() for c in p1_checks)
+        p1_log_suffix = f"review-step-01-{p1_lbl}"
+        p1_expected_log = attempt_log_path(
+            run_dir, item, attempt_no, suffix=p1_log_suffix
+        )
+        p1_dispatch = record_turn_dispatch(
+            run_dir=run_dir,
+            state=state,
+            item=item,
+            attempt=attempt,
+            attempt_no=attempt_no,
+            log_suffix=p1_log_suffix,
+            vpre=None,
+            log_path=p1_expected_log,
+            save_state_fn=save_state,
+            append_jsonl_fn=append_jsonl,
+            strict_suffix=True,
+        )
         exit_code, session_id, log_path, argv = _run_turn_with_prompt_injection(
             lambda: spawn_executor(
                 p1_prompt_path,
@@ -42940,17 +43091,22 @@ def run_review_sequence(
         )
 
         log_p = Path(log_path)
-        if not session_id:
-            return _fail_incomplete(
-                "no session id captured after prompt 1", log_p, argv, None
-            )
-
-        p1_lbl = "-".join(c.lower() for c in p1_checks)
         p1_step_log = (
             log_p.parent / f"{log_p.stem}-review-step-01-{p1_lbl}{log_p.suffix}"
         )
         if log_p.is_file():
             shutil.copyfile(log_p, p1_step_log)
+        finalize_turn_dispatch(
+            p1_dispatch,
+            log_path=p1_step_log if p1_step_log.is_file() else log_p,
+            exit_code=exit_code,
+            outcome="succeeded" if (exit_code == 0 and session_id) else "failed",
+        )
+        save_state(run_dir, state)
+        if not session_id:
+            return _fail_incomplete(
+                "no session id captured after prompt 1", log_p, argv, None
+            )
 
         p1_was_reasked = False
         plan_text_after = plan_file.read_text(encoding="utf-8")
@@ -44704,6 +44860,18 @@ def run_nogo_answer_clearing(
         run_dir, item, answer_prompt_text, attempt_no, suffix="nogo-answer"
     )
 
+    nogo_dispatch = record_turn_dispatch(
+        run_dir=run_dir,
+        state=state,
+        item=item,
+        attempt=attempt,
+        attempt_no=attempt_no,
+        log_suffix="",
+        vpre=None,
+        save_state_fn=save_state,
+        append_jsonl_fn=append_jsonl,
+        strict_suffix=True,
+    )
     # Never pass use_continue=True (spec 34var-nim29 MD-13).
     exit_code, captured_sid, log_path, argv = _run_turn_with_prompt_injection(
         lambda: spawn_executor(
@@ -44730,6 +44898,13 @@ def run_nogo_answer_clearing(
         save_state_fn=save_state,
         append_jsonl_fn=append_jsonl,
     )
+    finalize_turn_dispatch(
+        nogo_dispatch,
+        log_path=log_path,
+        exit_code=exit_code,
+        outcome="succeeded" if exit_code == 0 else "failed",
+    )
+    save_state(run_dir, state)
     if exit_code != 0:
         return exit_code, captured_sid, log_path, argv
 
@@ -49164,6 +49339,322 @@ class HostQueueBinding:
             )
 
 
+def _active_attempt_dict(
+    item: Mapping[str, Any], attempt_no: int
+) -> MutableMapping[str, Any] | None:
+    """Locate the mutable attempt dict matching ``attempt_no`` on ``item``."""
+    raw_attempts = item.get("attempts")
+    if not isinstance(raw_attempts, list) or not raw_attempts:
+        return None
+    for att in reversed(raw_attempts):
+        if not isinstance(att, MutableMapping):
+            continue
+        att_num = att.get("number") or att.get("attempt") or att.get("attempt_no")
+        if att_num == attempt_no:
+            return att
+    last = raw_attempts[-1]
+    return last if isinstance(last, MutableMapping) else None
+
+
+def record_turn_dispatch(
+    *,
+    run_dir: Path,
+    state: MutableMapping[str, Any],
+    item: Mapping[str, Any],
+    attempt: MutableMapping[str, Any] | None,
+    attempt_no: int,
+    log_suffix: str = "",
+    vpre: str | None = None,
+    log_path: Path | str | None = None,
+    started_at: str | None = None,
+    save_state_fn: Callable[[Path, Any], Any] | None = None,
+    append_jsonl_fn: Callable[..., Any] | None = None,
+    strict_suffix: bool = True,
+) -> dict[str, Any]:
+    """Strictly validate ``log_suffix`` and persist a pre-launch ``turn_dispatches`` record.
+
+    Validates ``log_suffix`` via ``turn_telemetry.map_turn_role(..., strict_suffix=strict_suffix)``
+    (raising ``ValueError`` for any unregistered runner ``log_suffix``), appends a dispatch record
+    to ``attempt["turn_dispatches"]`` with 1-based ``dispatch_ordinal`` and per-role ``turn_index``,
+    persists ``state.json``, and mirrors a ``turn-dispatched`` event to ``events.jsonl``.
+    """
+    from agent_workflows import turn_telemetry as _tt
+
+    raw_pos = item.get("position")
+    item_position = int(raw_pos) if isinstance(raw_pos, int) and raw_pos >= 1 else 1
+    suffix_str = str(log_suffix or "")
+    is_retry = _tt.attempt_is_turn_correction_retry(state, item_position, attempt_no)
+    turn_role = _tt.map_turn_role(
+        vpre,
+        suffix_str,
+        str(item.get("action") or "") or None,
+        is_turn_correction_retry=is_retry,
+        strict_suffix=strict_suffix,
+    )
+
+    ts = started_at or utc_now()
+    if log_path is not None:
+        resolved_log = str(log_path)
+    else:
+        eff_suffix = "verify" if vpre == "verify" else suffix_str
+        resolved_log = str(
+            attempt_log_path(run_dir, dict(item), attempt_no, suffix=eff_suffix)
+        )
+
+    if attempt is not None:
+        dispatches = attempt.setdefault("turn_dispatches", [])
+        dispatch_ordinal = len(dispatches) + 1
+        turn_index = (
+            sum(
+                1
+                for d in dispatches
+                if isinstance(d, Mapping)
+                and str(d.get("turn_role") or "").strip().lower() == turn_role
+            )
+            + 1
+        )
+    else:
+        dispatches = None
+        dispatch_ordinal = 1
+        turn_index = 1
+
+    record: dict[str, Any] = {
+        "dispatch_ordinal": dispatch_ordinal,
+        "log_suffix": suffix_str,
+        "turn_role": turn_role,
+        "turn_index": turn_index,
+        "log_path": resolved_log,
+        "started_at": ts,
+        "item_position": item_position,
+        "attempt": attempt_no,
+    }
+    if dispatches is not None:
+        dispatches.append(record)
+
+    if save_state_fn is not None:
+        save_state_fn(run_dir, state)
+    elif run_dir.is_dir() and (run_dir / "state.json").exists():
+        atomic_write_json(run_dir / "state.json", dict(state))
+
+    ev_payload: dict[str, Any] = {
+        "at": ts,
+        "event": "turn-dispatched",
+        "id6": item.get("id6"),
+        **record,
+    }
+    if append_jsonl_fn is not None:
+        append_jsonl_fn(run_dir / "events.jsonl", ev_payload)
+    elif run_dir.is_dir():
+        append_jsonl(run_dir / "events.jsonl", ev_payload)
+
+    return record
+
+
+def finalize_turn_dispatch(
+    dispatch_rec: MutableMapping[str, Any] | None,
+    *,
+    log_path: Path | str | None = None,
+    exit_code: int | None = None,
+    outcome: str | None = None,
+    ended_at: str | None = None,
+    overwrite: bool = False,
+) -> None:
+    """Stamp completion metadata onto a ``turn_dispatches`` record without clobbering finished entries."""
+    if dispatch_rec is None:
+        return
+    if not overwrite and dispatch_rec.get("ended_at"):
+        return
+    if log_path is not None and str(log_path).strip():
+        dispatch_rec["log_path"] = str(log_path)
+    if exit_code is not None:
+        dispatch_rec["exit_code"] = exit_code
+    if outcome is not None:
+        dispatch_rec["outcome"] = outcome
+    dispatch_rec["ended_at"] = ended_at or utc_now()
+
+
+def _finalize_pending_dispatches(
+    attempt: MutableMapping[str, Any] | None,
+    *,
+    outcome: str,
+    log_path: Path | str | None = None,
+    exit_code: int | None = None,
+    ended_at: str | None = None,
+) -> None:
+    """Finalize any unfinalized dispatch record(s) on ``attempt``."""
+    if attempt is None:
+        return
+    dispatches = attempt.get("turn_dispatches")
+    if not isinstance(dispatches, list):
+        return
+    ts = ended_at or utc_now()
+    for disp in dispatches:
+        if isinstance(disp, MutableMapping) and not disp.get("ended_at"):
+            finalize_turn_dispatch(
+                disp,
+                log_path=log_path,
+                exit_code=exit_code,
+                outcome=outcome,
+                ended_at=ts,
+            )
+
+
+def _emit_attempt_turns(
+    *,
+    repo: Path,
+    run_dir: Path,
+    state: Mapping[str, Any],
+    item: Mapping[str, Any],
+    attempt: Mapping[str, Any],
+    attempt_no: int,
+    actor_tool: str,
+    target: str,
+    lane_root: Path | None = None,
+) -> list[Any]:
+    """Emit tracked ``op: turn`` events for completed ``turn_dispatches`` on ``attempt``.
+
+    Skips untracked ``adhoc-prompt`` items, routes to ``turn_recording.record_turn_on_lane``
+    when ``target == "lane"`` (with ``lane_root``) or ``turn_recording.record_turn_on_main``
+    when ``target == "main"`` (never wrapping ``record_turn_on_main`` in an outer
+    ``integration_lock``). Deduplicates idempotently via ``turn_recording``.
+    """
+    from agent_workflows import run_index as _run_index
+    from agent_workflows import turn_recording as _tr
+
+    if _tr.is_adhoc_prompt_item(item, state):
+        return []
+    dispatches = attempt.get("turn_dispatches")
+    if not isinstance(dispatches, Sequence) or isinstance(dispatches, (str, bytes)):
+        return []
+
+    id6 = str(item.get("id6") or "").strip()
+    if not id6:
+        return []
+
+    run_id = str(state.get("run_id") or run_dir.name).strip()
+    if not run_id:
+        return []
+
+    events: list[dict[str, Any]] = []
+    if (run_dir / "events.jsonl").is_file():
+        events = _run_index._read_events_for_turn_dispatch(run_dir)
+
+    outcomes: list[Any] = []
+    art_root = lane_root if lane_root is not None else repo
+    for raw_disp in dispatches:
+        if not isinstance(raw_disp, Mapping):
+            continue
+        role = str(raw_disp.get("turn_role") or "").strip().lower()
+        t_idx = raw_disp.get("turn_index")
+        if not role or not isinstance(t_idx, int) or t_idx < 1:
+            continue
+        raw_log = str(raw_disp.get("log_path") or "").strip()
+        sess_path = Path(raw_log) if raw_log else None
+        suf = str(raw_disp.get("log_suffix") or "")
+        vpre = "verify" if suf.strip().lower() == "verify" else None
+        turn_outcome = str(raw_disp.get("outcome") or "succeeded").strip().lower()
+        built = _tr.build_turn_event(
+            repo_root=repo,
+            run_id=run_id,
+            item=item,
+            attempt=attempt,
+            attempt_no=attempt_no,
+            turn_role=role,
+            turn_index=t_idx,
+            driver_tool=actor_tool,
+            session_path=sess_path,
+            state=state,
+            events=events,
+            runs_root=run_dir.parent,
+            log_suffix=suf,
+            vpre=vpre,
+            outcome=turn_outcome,
+            started_at=str(raw_disp.get("started_at") or "") or None,
+            ended_at=str(raw_disp.get("ended_at") or "") or None,
+            artifact_root=art_root,
+            strict_suffix=True,
+        )
+        if built is None:
+            continue
+        event, actor = built
+        if target == "lane" and lane_root is not None:
+            outcomes.append(_tr.record_turn_on_lane(lane_root, id6, event, actor))
+        else:
+            outcomes.append(_tr.record_turn_on_main(repo, id6, event, actor))
+    return outcomes
+
+
+def _flush_displaced_prior_lane_before_allocate(
+    repo: Path,
+    item: dict[str, Any],
+    state: Mapping[str, Any],
+    *,
+    actor_tool: str,
+) -> bool:
+    """Flush any non-adoptable prior lane's turns to ``main`` BEFORE cutting a fresh lane.
+
+    Inspects ``resolve_prior_lane(item)``, delegates to
+    ``turn_recording.flush_unmerged_lane_turns_to_main`` (which acquires ``integration_lock``
+    internally), and marks the displaced lane non-adoptable so the new lane inherits those
+    turns cleanly without ``seq`` conflicts. Returns True if a prior lane existed and was
+    flushed.
+    """
+    from agent_workflows import turn_recording as _tr
+    from agent_workflows import worktree_lease as _wl
+
+    if _tr.is_adhoc_prompt_item(item, state):
+        return False
+
+    prior_lane_id, _prior_base, prior_branch = resolve_prior_lane(item)
+    if not prior_lane_id and not prior_branch:
+        return False
+
+    prior_lane_path: Path | None = None
+    raw_preserved_wt = item.get("preserved_worktree")
+    if isinstance(raw_preserved_wt, str) and raw_preserved_wt.strip():
+        cand = Path(raw_preserved_wt.strip())
+        if cand.is_dir():
+            prior_lane_path = cand
+    if prior_lane_path is None:
+        for prev_att in reversed(item.get("attempts") or []):
+            if not isinstance(prev_att, Mapping):
+                continue
+            raw_wt = prev_att.get("worktree")
+            if isinstance(raw_wt, str) and raw_wt.strip():
+                cand = Path(raw_wt.strip())
+                if cand.is_dir():
+                    prior_lane_path = cand
+                    if not prior_branch and prev_att.get("worktree_branch"):
+                        prior_branch = str(prev_att["worktree_branch"])
+                    break
+    if prior_lane_path is None and prior_lane_id:
+        with contextlib.suppress(Exception):
+            lst = _wl.inspect_lane(repo, prior_lane_id)
+            if lst.worktree_path is not None and lst.worktree_path.is_dir():
+                prior_lane_path = lst.worktree_path
+            if not prior_branch and lst.branch:
+                prior_branch = lst.branch
+
+    has_branch = False
+    if prior_branch:
+        rc_ref, _o, _e = _run_git(
+            repo, ["rev-parse", "--verify", f"{prior_branch}^{{commit}}"]
+        )
+        has_branch = rc_ref == 0
+    if prior_lane_path is None and not has_branch:
+        return False
+
+    _tr.flush_unmerged_lane_turns_to_main(
+        repo,
+        prior_lane_path,
+        item,
+        state,
+        actor_tool=actor_tool,
+        lane_ref=prior_branch,
+    )
+    return True
+
+
 def _dispatch_followup_turn(
     request: FollowupTurnRequest,
     *,
@@ -49172,52 +49663,105 @@ def _dispatch_followup_turn(
     host_labels: HostLabels | None = None,
 ) -> Any:
     """Dispatch a follow-up turn through ``spawn_followup`` or legacy ``raw_launcher``."""
-    if spawn_followup is not None:
-        from agent_workflows import tab_status as _tab_status
-
-        with _tab_status.temporary_active_state(_tab_status.STATE_RERUNNING):
-            return spawn_followup(request)
-    if raw_launcher is None:
-        raise TypeError(
-            "Follow-up turn dispatch requires either HostQueueBinding.spawn_followup or raw_launcher."
-        )
-    if host_labels == OC_HOST_LABELS:
-        return resume_via_launcher(
-            raw_launcher,
-            (
-                request.state,
-                request.run_dir,
-                request.item,
-                request.plan_path,
-                request.prompt_path,
-                request.attempt_no,
-            ),
-            {
-                "log_suffix": request.log_suffix,
-                "label_suffix": request.label_suffix,
-                "tracker": request.tracker,
-                "work_dir": request.work_dir,
-                "resume_session": request.session_id,
-            },
-        )
-    return resume_via_launcher(
-        raw_launcher,
-        (
-            request.state,
-            request.run_dir,
-            request.item,
-            request.prompt_path,
-            request.attempt_no,
-        ),
-        {
-            "session_id": request.session_id,
-            "use_continue": request.use_continue,
-            "log_suffix": request.log_suffix,
-            "label_suffix": request.label_suffix,
-            "work_dir": request.work_dir,
-            "tracker": request.tracker,
-        },
+    attempt_dict = _active_attempt_dict(request.item, request.attempt_no)
+    dispatch_rec = record_turn_dispatch(
+        run_dir=request.run_dir,
+        state=request.state,
+        item=request.item,
+        attempt=attempt_dict,
+        attempt_no=request.attempt_no,
+        log_suffix=request.log_suffix,
+        vpre=None,
+        strict_suffix=True,
     )
+
+    from agent_workflows import runner_stop as _runner_stop
+
+    try:
+        if spawn_followup is not None:
+            from agent_workflows import tab_status as _tab_status
+
+            with _tab_status.temporary_active_state(_tab_status.STATE_RERUNNING):
+                res = spawn_followup(request)
+        elif raw_launcher is None:
+            raise TypeError(
+                "Follow-up turn dispatch requires either HostQueueBinding.spawn_followup or raw_launcher."
+            )
+        elif host_labels == OC_HOST_LABELS:
+            res = resume_via_launcher(
+                raw_launcher,
+                (
+                    request.state,
+                    request.run_dir,
+                    request.item,
+                    request.plan_path,
+                    request.prompt_path,
+                    request.attempt_no,
+                ),
+                {
+                    "log_suffix": request.log_suffix,
+                    "label_suffix": request.label_suffix,
+                    "tracker": request.tracker,
+                    "work_dir": request.work_dir,
+                    "resume_session": request.session_id,
+                },
+            )
+        else:
+            res = resume_via_launcher(
+                raw_launcher,
+                (
+                    request.state,
+                    request.run_dir,
+                    request.item,
+                    request.prompt_path,
+                    request.attempt_no,
+                ),
+                {
+                    "session_id": request.session_id,
+                    "use_continue": request.use_continue,
+                    "log_suffix": request.log_suffix,
+                    "label_suffix": request.label_suffix,
+                    "work_dir": request.work_dir,
+                    "tracker": request.tracker,
+                },
+            )
+    except StallTimeout:
+        finalize_turn_dispatch(dispatch_rec, outcome="stalled")
+        if request.run_dir.is_dir() and (request.run_dir / "state.json").exists():
+            atomic_write_json(request.run_dir / "state.json", dict(request.state))
+        raise
+    except (
+        KeyboardInterrupt,
+        _runner_stop.StopNowForce,
+        _runner_stop.StopAtCheckpoint,
+        _runner_stop.InjectPromptInterrupt,
+    ):
+        finalize_turn_dispatch(dispatch_rec, outcome="interrupted")
+        if request.run_dir.is_dir() and (request.run_dir / "state.json").exists():
+            atomic_write_json(request.run_dir / "state.json", dict(request.state))
+        raise
+    except BaseException:
+        finalize_turn_dispatch(dispatch_rec, outcome="failed")
+        if request.run_dir.is_dir() and (request.run_dir / "state.json").exists():
+            atomic_write_json(request.run_dir / "state.json", dict(request.state))
+        raise
+
+    f_rc: int | None = None
+    f_log: Path | str | None = None
+    if isinstance(res, tuple):
+        if len(res) > 0 and isinstance(res[0], int):
+            f_rc = res[0]
+        if len(res) > 2 and res[2]:
+            f_log = res[2]
+    finalize_turn_dispatch(
+        dispatch_rec,
+        log_path=f_log,
+        exit_code=f_rc,
+        outcome="succeeded" if (f_rc is None or f_rc == 0) else "failed",
+    )
+    if request.run_dir.is_dir() and (request.run_dir / "state.json").exists():
+        atomic_write_json(request.run_dir / "state.json", dict(request.state))
+    return res
 
 
 def _run_turn_with_prompt_injection(
@@ -49290,6 +49834,12 @@ def _run_turn_with_prompt_injection(
                         )
                         if prev_log.exists():
                             active_inject_record["log_path"] = str(prev_log)
+
+                _finalize_pending_dispatches(
+                    attempt,
+                    outcome="interrupted",
+                    ended_at=utc_now(),
+                )
 
                 injected_list = attempt.setdefault("injected_prompts", [])
                 inject_index = len(injected_list) + 1
@@ -49364,15 +49914,44 @@ def _run_turn_with_prompt_injection(
                                 host_labels=host_labels,
                             ),
                         )
-                    return spawn_executor(
-                        prompt_path,
-                        work_dir,
-                        tracker,
-                        plan_path,
-                        attempt_no,
-                        session_id,
-                        False,
+                    inj_dispatch = record_turn_dispatch(
+                        run_dir=run_dir,
+                        state=state,
+                        item=item,
+                        attempt=attempt,
+                        attempt_no=attempt_no,
+                        log_suffix=suffix,
+                        vpre=None,
+                        save_state_fn=save_state_cb,
+                        append_jsonl_fn=append_jsonl_cb,
+                        strict_suffix=True,
                     )
+                    try:
+                        inj_res = spawn_executor(
+                            prompt_path,
+                            work_dir,
+                            tracker,
+                            plan_path,
+                            attempt_no,
+                            session_id,
+                            False,
+                        )
+                    except runner_stop.InjectPromptInterrupt:
+                        finalize_turn_dispatch(inj_dispatch, outcome="interrupted")
+                        save_state_cb(run_dir, state)
+                        raise
+                    except BaseException:
+                        finalize_turn_dispatch(inj_dispatch, outcome="failed")
+                        save_state_cb(run_dir, state)
+                        raise
+                    finalize_turn_dispatch(
+                        inj_dispatch,
+                        log_path=inj_res[2] if len(inj_res) > 2 else None,
+                        exit_code=inj_res[0] if len(inj_res) > 0 else None,
+                        outcome="succeeded" if inj_res[0] == 0 else "failed",
+                    )
+                    save_state_cb(run_dir, state)
+                    return inj_res
 
                 prompt_text_to_send = inject_exc.prompt_text
                 suffix_to_send = inject_suffix
@@ -51893,6 +52472,8 @@ every requirement in the standing source plan while keeping the standing source 
    - Emit `"VERIFIED_SPLIT"` ONLY when a recorded human answer to a gating question in this run authorized splitting this IPD into prerequisite child plans, the original IPD remains unfinalized with all newly authored prerequisite plan IDs wired in `Item-Dependencies`, and `aw ipd lint`, `aw backlog check`, `aw attention --check`, and the test suite pass on the lane.
    - Otherwise emit `"VERIFIED"`, `"CORRECTION_REQUIRED"`, or `"BLOCKED"`.
 
+{AW_ITEM_MARKER_INSTRUCTION}
+
 {role_block}Begin independent verification now.
 {reporting_contract.prompt_block()}"""
     return f"""# Independent Rigorous Verification of Executed IPD
@@ -51955,6 +52536,8 @@ and documentation satisfy every requirement before this plan can be considered e
 6. **When `VERIFIED_SPLIT` Is Legal**:
    - Emit `"VERIFIED_SPLIT"` ONLY when a recorded human answer to a gating question in this run authorized splitting this IPD into prerequisite child plans, the original IPD remains unfinalized in `.aw/records/plans/pending/` with all newly authored prerequisite plan IDs wired in `Item-Dependencies`, and `aw ipd lint`, `aw backlog check`, `aw attention --check`, and the test suite pass on the lane.
    - Otherwise emit `"VERIFIED"`, `"CORRECTION_REQUIRED"`, or `"BLOCKED"`.
+
+{AW_ITEM_MARKER_INSTRUCTION}
 
 {role_block}Begin independent verification now.
 {reporting_contract.prompt_block()}"""
@@ -52405,6 +52988,13 @@ def build_prompt(
     # On a recovery turn carrying a fix-it notice, the rule is rendered in the notice block above;
     # otherwise (on a first attempt or recovery without a fix-it notice), it is rendered in the body copy here.
     gate_rule_body = f"\n\n{FIX_IT_RULE_TEXT}\n" if not correction_notice else ""
+    # turnrecord Order 04 (41ziz-tup75) E-01: Render AW_ITEM_MARKER_INSTRUCTION once per execute prompt,
+    # omitting the duplicate body copy when correction_notice already carries it.
+    aw_item_body = (
+        f"\n\n{AW_ITEM_MARKER_INSTRUCTION}"
+        if AW_ITEM_MARKER_INSTRUCTION not in correction_notice
+        else ""
+    )
     # revsteps2 Order 01 (79rov-coh11 E-04, spec 34var-nim29 Section 11.2 / MD-10):
     # advisory citation check block using strictly repo/lane-relative paths; never blocks prompt build.
     citation_report_block = ""
@@ -52503,7 +53093,7 @@ minutes in this repository. Never end your turn while waiting for a command you 
 command genuinely cannot finish in this turn, treat that as a deferred question and record the
 preserved state, rather than exiting with the work outstanding. Run narrowed checks with `python3 -m pytest <test_file>`; run the FULL suite with `aw suite` (cached when the tree has not changed, bounded worker count); paste its output.
 
-{v_item_evidence_rule}{budget_block}
+{v_item_evidence_rule}{aw_item_body}{budget_block}
 {role_block}
 Before exiting, write valid JSON to {outcome} with at least:
 {{
@@ -61144,7 +61734,7 @@ def apply_production_correction_notice(
     prompt_text: str, item: Mapping[str, Any], recovery: bool
 ) -> str:
     """Prepend the fix-it correction notice to a production prompt if pending (52van-qoq53 E-08)."""
-    notice = build_correction_notice(item, recovery)
+    notice = build_correction_notice(item, recovery, include_aw_item=False)
     if notice:
         return f"{notice}\n\n{prompt_text}"
     return prompt_text
@@ -61199,6 +61789,14 @@ def try_adopt_fix_it_lane(
         or is_retryable_finalize_refusal
         or is_reusable_instance_retry
     ):
+        return None
+
+    from agent_workflows import turn_recording as _tr
+
+    if not _tr.is_lane_adoptable(item, prev_attempt):
+        attempt["fix_it_lane"] = (
+            "fresh: prior lane was flushed to main and is non-adoptable"
+        )
         return None
 
     prior_wt = prev_attempt.get("worktree")
@@ -61953,6 +62551,46 @@ def _execute_validate_item(
     attempt["prompt_sha256"] = sha256_file(prompt_path)
     save_state(run_dir, state)
 
+    validate_dispatch = record_turn_dispatch(
+        run_dir=run_dir,
+        state=state,
+        item=item,
+        attempt=attempt,
+        attempt_no=attempt_no,
+        log_suffix="",
+        vpre=None,
+        save_state_fn=save_state,
+        append_jsonl_fn=append_jsonl,
+        strict_suffix=True,
+    )
+    validate_turn_emitted = False
+
+    def _emit_validate_turn_to_main(outcome_str: str) -> None:
+        nonlocal validate_turn_emitted
+        if validate_turn_emitted:
+            return
+        validate_turn_emitted = True
+        finalize_turn_dispatch(
+            validate_dispatch,
+            log_path=attempt.get("log") or validate_dispatch.get("log_path"),
+            exit_code=attempt.get("exit_code"),
+            outcome=outcome_str,
+            ended_at=attempt.get("ended_at") or utc_now(),
+            overwrite=True,
+        )
+        save_state(run_dir, state)
+        _emit_attempt_turns(
+            repo=repo,
+            run_dir=run_dir,
+            state=state,
+            item=item,
+            attempt=attempt,
+            attempt_no=attempt_no,
+            actor_tool=host_labels.id,
+            target="main",
+            lane_root=None,
+        )
+
     try:
         exit_code, session_id, log_path, argv = spawn_executor(
             prompt_path,
@@ -61968,6 +62606,7 @@ def _execute_validate_item(
         attempt["exit_code"] = None
         attempt["turn_failure_kind"] = "spawn-failure"
         attempt["spawn_error"] = redacted_err
+        attempt["ended_at"] = utc_now()
         append_jsonl(
             run_dir / "events.jsonl",
             {
@@ -61985,6 +62624,7 @@ def _execute_validate_item(
             ),
             file=sys.stderr,
         )
+        _emit_validate_turn_to_main("failed")
         if isolate and lane_root is not None and wt_handle is not None:
             lane_containment.collect_lane_submissions(
                 run_dir=run_dir,
@@ -62076,6 +62716,7 @@ def _execute_validate_item(
                 reason=mutation_reason,
                 reason_codes=("validate-disallowed-mutation",),
             )
+        _emit_validate_turn_to_main("refused")
         _finish(
             "fail-verify",
             "failed",
@@ -62094,6 +62735,7 @@ def _execute_validate_item(
         if exit_code != 0 and outcome_error:
             err_msg = f"{err_msg}; {outcome_error}"
         attempt["validate_error"] = err_msg
+        _emit_validate_turn_to_main("failed")
         if isolate and wt_handle is not None:
             if committed_paths or dirty_paths:
                 lane_containment.record_lane_preserved(
@@ -62136,6 +62778,7 @@ def _execute_validate_item(
                 f"lane committed changes: {', '.join(committed_paths)}"
             )
             attempt["validate_error"] = contra_reason
+            _emit_validate_turn_to_main("refused")
             lane_containment.record_lane_preserved(
                 run_dir=run_dir,
                 item=item,
@@ -62151,6 +62794,7 @@ def _execute_validate_item(
                 note="contradictory commits on MATCHES/GO",
             )
             return
+        _emit_validate_turn_to_main("succeeded")
         if isolate and wt_handle is not None:
             _teardown_or_preserve(wt_handle)
         _finish(
@@ -62177,6 +62821,7 @@ def _execute_validate_item(
                         + (f": {diag_summary}" if diag_summary else "")
                     )
                     attempt["validate_error"] = lint_reason
+                    _emit_validate_turn_to_main("failed")
                     lane_containment.record_lane_preserved(
                         run_dir=run_dir,
                         item=item,
@@ -62207,6 +62852,7 @@ def _execute_validate_item(
             )
             if not integrated:
                 attempt["integration_error"] = int_reason
+                _emit_validate_turn_to_main("failed")
                 lane_containment.record_lane_preserved(
                     run_dir=run_dir,
                     item=item,
@@ -62250,8 +62896,10 @@ def _execute_validate_item(
                 ):
                     existing_next.append(dict(entry_dict))
 
+            _emit_validate_turn_to_main("succeeded")
             _teardown_or_preserve(wt_handle)
         else:
+            _emit_validate_turn_to_main("succeeded")
             _teardown_or_preserve(wt_handle)
     else:
         raw_corr = parsed_outcome.get("corrective_ipd")
@@ -62278,6 +62926,7 @@ def _execute_validate_item(
                     item.setdefault("generated_next_actions", []).append(
                         dict(entry_dict)
                     )
+        _emit_validate_turn_to_main("succeeded")
 
     _finish(
         "fail-verify",
@@ -63580,8 +64229,14 @@ def execute_item_core(
         if fix_it_res is not None:
             wt_handle, work_dir, session_id, use_continue = fix_it_res
         else:
+            displaced_flushed = _flush_displaced_prior_lane_before_allocate(
+                repo, item, state, actor_tool=host_labels.id
+            )
             try:
                 wt_handle = allocate_isolation_worktree(repo, item["id6"])
+                if displaced_flushed:
+                    item.pop("lane_adoptable", None)
+                    item.pop("lane_turns_flushed_to_main", None)
                 work_dir = str(wt_handle.path)
                 session_id = None
                 use_continue = False
@@ -63999,8 +64654,14 @@ def execute_item_core(
                     wt_handle, work_dir, session_id, use_continue = fix_it_res
 
             if wt_handle is None:
+                displaced_flushed = _flush_displaced_prior_lane_before_allocate(
+                    repo, item, state, actor_tool=host_labels.id
+                )
                 try:
                     wt_handle = allocate_isolation_worktree(repo, item["id6"])
+                    if displaced_flushed:
+                        item.pop("lane_adoptable", None)
+                        item.pop("lane_turns_flushed_to_main", None)
                     work_dir = str(wt_handle.path)
                     # lanesess (87yak-hif96): this turn now runs in its OWN tree, so it must NOT inherit a
                     # session bound to a DIFFERENT tree. Sessions were keyed per SET while worktrees are
@@ -64734,6 +65395,7 @@ def execute_item_core(
     # which can delete a ref. That is the whole reason the baseline is a detached checkout outside the
     # lane namespace: see `SUITE_BASELINE_SUBDIR` for the measurement showing the lane-keyed
     # alternative deleting an agent's branch, its reflog and its commits.
+    lane_integrated_to_main = False
     try:
         try:
             try:
@@ -64791,6 +65453,18 @@ def execute_item_core(
                         spawn_followup=spawn_followup,
                     )
                 else:
+                    main_dispatch = record_turn_dispatch(
+                        run_dir=run_dir,
+                        state=state,
+                        item=item,
+                        attempt=attempt,
+                        attempt_no=attempt_no,
+                        log_suffix="",
+                        vpre=None,
+                        save_state_fn=save_state,
+                        append_jsonl_fn=append_jsonl,
+                        strict_suffix=True,
+                    )
                     exit_code, session_id, log_path, argv = (
                         _run_turn_with_prompt_injection(
                             lambda: spawn_executor(
@@ -64819,6 +65493,13 @@ def execute_item_core(
                             write_report_fn=write_report,
                         )
                     )
+                    finalize_turn_dispatch(
+                        main_dispatch,
+                        log_path=log_path,
+                        exit_code=exit_code,
+                        outcome="succeeded" if exit_code == 0 else "failed",
+                    )
+                    save_state(run_dir, state)
             except (
                 FileNotFoundError,
                 PermissionError,
@@ -64826,6 +65507,7 @@ def execute_item_core(
                 HostSpawnError,
             ) as spawn_err:
                 now = utc_now()
+                _finalize_pending_dispatches(attempt, outcome="failed", ended_at=now)
                 attempt["ended_at"] = now
                 attempt["exit_code"] = None
                 attempt["turn_failure_kind"] = "spawn-failure"
@@ -64868,9 +65550,52 @@ def execute_item_core(
                     disposition = "failed-safely"
                 item["status"] = disposition
                 save_state(run_dir, state)
+                if (
+                    wt_handle is not None
+                    and getattr(wt_handle, "path", None)
+                    and disposition == "queued"
+                    and Path(wt_handle.path).is_dir()
+                ):
+                    _emit_attempt_turns(
+                        repo=repo,
+                        run_dir=run_dir,
+                        state=state,
+                        item=item,
+                        attempt=attempt,
+                        attempt_no=attempt_no,
+                        actor_tool=host_labels.id,
+                        target="lane",
+                        lane_root=Path(wt_handle.path),
+                    )
+                else:
+                    if wt_handle is not None:
+                        from agent_workflows import turn_recording as _tr
+
+                        _wt_p = Path(wt_handle.path)
+                        _tr.flush_unmerged_lane_turns_to_main(
+                            repo,
+                            _wt_p if _wt_p.is_dir() else None,
+                            item,
+                            state,
+                            actor_tool=host_labels.id,
+                            lane_ref=getattr(wt_handle, "branch", None),
+                            attempt_no=attempt_no,
+                        )
+                    _emit_attempt_turns(
+                        repo=repo,
+                        run_dir=run_dir,
+                        state=state,
+                        item=item,
+                        attempt=attempt,
+                        attempt_no=attempt_no,
+                        actor_tool=host_labels.id,
+                        target="main",
+                        lane_root=None,
+                    )
                 return
         except runner_stop.StopNowForce as stop:
             now = utc_now()
+            _finalize_pending_dispatches(attempt, outcome="interrupted", ended_at=now)
             record = _record_forced_stop(
                 run_dir, state, item, stop, work_dir=work_dir, git_status_fn=git_status
             )
@@ -64892,6 +65617,7 @@ def execute_item_core(
             raise
         except runner_stop.StopAtCheckpoint as stop:
             now = utc_now()
+            _finalize_pending_dispatches(attempt, outcome="interrupted", ended_at=now)
             record = _record_checkpoint_stop(
                 run_dir,
                 state,
@@ -64918,6 +65644,7 @@ def execute_item_core(
             )
             raise
         except KeyboardInterrupt as exc:
+            _finalize_pending_dispatches(attempt, outcome="interrupted")
             with contextlib.suppress(BaseException):
                 runner_stop.poll_stop(run_dir, timeout=1.0)
             try:
@@ -64943,7 +65670,8 @@ def execute_item_core(
                 raise
             raise
         except StallTimeout as stall_exc:
-            _handle_stall_timeout(
+            _finalize_pending_dispatches(attempt, outcome="stalled")
+            stall_disp = _handle_stall_timeout(
                 stall_exc,
                 run_dir=run_dir,
                 state=state,
@@ -64961,6 +65689,48 @@ def execute_item_core(
                 save_state=save_state,
                 append_jsonl=append_jsonl,
             )
+            if (
+                wt_handle is not None
+                and getattr(wt_handle, "path", None)
+                and stall_disp in ("queued", "interrupted")
+                and Path(wt_handle.path).is_dir()
+            ):
+                _emit_attempt_turns(
+                    repo=repo,
+                    run_dir=run_dir,
+                    state=state,
+                    item=item,
+                    attempt=attempt,
+                    attempt_no=attempt_no,
+                    actor_tool=host_labels.id,
+                    target="lane",
+                    lane_root=Path(wt_handle.path),
+                )
+            else:
+                if wt_handle is not None:
+                    from agent_workflows import turn_recording as _tr
+
+                    _wt_p = Path(wt_handle.path)
+                    _tr.flush_unmerged_lane_turns_to_main(
+                        repo,
+                        _wt_p if _wt_p.is_dir() else None,
+                        item,
+                        state,
+                        actor_tool=host_labels.id,
+                        lane_ref=getattr(wt_handle, "branch", None),
+                        attempt_no=attempt_no,
+                    )
+                _emit_attempt_turns(
+                    repo=repo,
+                    run_dir=run_dir,
+                    state=state,
+                    item=item,
+                    attempt=attempt,
+                    attempt_no=attempt_no,
+                    actor_tool=host_labels.id,
+                    target="main",
+                    lane_root=None,
+                )
             return
 
         if session_id:
@@ -65614,6 +66384,29 @@ def execute_item_core(
                     ),
                     reason_codes=("questions-malformed",),
                 )
+                from agent_workflows import turn_recording as _tr
+
+                _wt_p = Path(wt_handle.path)
+                _tr.flush_unmerged_lane_turns_to_main(
+                    repo,
+                    _wt_p if _wt_p.is_dir() else None,
+                    item,
+                    state,
+                    actor_tool=host_labels.id,
+                    lane_ref=getattr(wt_handle, "branch", None),
+                    attempt_no=attempt_no,
+                )
+            _emit_attempt_turns(
+                repo=repo,
+                run_dir=run_dir,
+                state=state,
+                item=item,
+                attempt=attempt,
+                attempt_no=attempt_no,
+                actor_tool=host_labels.id,
+                target="main",
+                lane_root=None,
+            )
             save_state(run_dir, state)
             finish_resolved = resolve_item_lifecycle(disposition)
             finish = (
@@ -65700,6 +66493,30 @@ def execute_item_core(
                             "awaiting human answer; lane preserved"
                         ),
                         reason_codes=(lane_containment.RETENTION_AWAITING_HUMAN,),
+                    )
+                    if Path(wt_handle.path).is_dir():
+                        _emit_attempt_turns(
+                            repo=repo,
+                            run_dir=run_dir,
+                            state=state,
+                            item=item,
+                            attempt=attempt,
+                            attempt_no=attempt_no,
+                            actor_tool=host_labels.id,
+                            target="lane",
+                            lane_root=Path(wt_handle.path),
+                        )
+                else:
+                    _emit_attempt_turns(
+                        repo=repo,
+                        run_dir=run_dir,
+                        state=state,
+                        item=item,
+                        attempt=attempt,
+                        attempt_no=attempt_no,
+                        actor_tool=host_labels.id,
+                        target="main",
+                        lane_root=None,
                     )
 
                 defect_verdict = validate_defect_report(outcome)
@@ -66107,6 +66924,21 @@ def execute_item_core(
                         / f"{item['position']:02d}-{item['id6']}-verification.json"
                     )
                     v_outcome_file.unlink(missing_ok=True)
+                    v_started_at = utc_now()
+                    attempt["verify_started_at"] = v_started_at
+                    verify_dispatch = record_turn_dispatch(
+                        run_dir=run_dir,
+                        state=state,
+                        item=item,
+                        attempt=attempt,
+                        attempt_no=attempt_no,
+                        log_suffix="verify",
+                        vpre="verify",
+                        started_at=v_started_at,
+                        save_state_fn=save_state,
+                        append_jsonl_fn=append_jsonl,
+                        strict_suffix=True,
+                    )
                     try:
                         try:
                             from agent_workflows import (
@@ -66135,6 +66967,14 @@ def execute_item_core(
                             OSError,
                             HostSpawnError,
                         ) as spawn_err:
+                            v_ended_at = utc_now()
+                            attempt["verify_ended_at"] = v_ended_at
+                            finalize_turn_dispatch(
+                                verify_dispatch,
+                                exit_code=None,
+                                outcome="failed",
+                                ended_at=v_ended_at,
+                            )
                             attempt["verify_exit_code"] = None
                             attempt["verify_spawn_error"] = _redact_absolute_paths(
                                 str(spawn_err)
@@ -66165,6 +67005,15 @@ def execute_item_core(
                             print(pal(f"    -> {v_remedy}", "yellow"), file=sys.stderr)
                             return disposition, verify_disp
 
+                        v_ended_at = utc_now()
+                        attempt["verify_ended_at"] = v_ended_at
+                        finalize_turn_dispatch(
+                            verify_dispatch,
+                            log_path=_v_log,
+                            exit_code=v_rc,
+                            outcome="succeeded" if v_rc == 0 else "failed",
+                            ended_at=v_ended_at,
+                        )
                         attempt["verify_exit_code"] = v_rc
                         # runwire (`66vum-veq61`) E-01: capture and persist the verifier session id
                         # on the attempt record rather than discarding it. An absent id is recorded
@@ -67504,6 +68353,18 @@ def execute_item_core(
                         },
                     )
 
+                _emit_attempt_turns(
+                    repo=repo,
+                    run_dir=run_dir,
+                    state=state,
+                    item=item,
+                    attempt=attempt,
+                    attempt_no=attempt_no,
+                    actor_tool=host_labels.id,
+                    target="lane",
+                    lane_root=wt_path,
+                )
+
                 # (2) Create aw/parked/<run_id>/<id6> at the sweep lane's tip
                 _rc_tip_after, tip_after_out, _ = _run_git(
                     wt_path, ["rev-parse", "HEAD"]
@@ -67663,6 +68524,17 @@ def execute_item_core(
                     if rev_commit:
                         attempt["review_lane_commit"] = rev_commit
                         attempt["review_lane_committed_paths"] = list(rev_paths)
+                    _emit_attempt_turns(
+                        repo=repo,
+                        run_dir=run_dir,
+                        state=state,
+                        item=item,
+                        attempt=attempt,
+                        attempt_no=attempt_no,
+                        actor_tool=host_labels.id,
+                        target="lane",
+                        lane_root=wt_path,
+                    )
                     _rc_tip_after, tip_after_out, _ = _run_git(
                         wt_path, ["rev-parse", "HEAD"]
                     )
@@ -67879,6 +68751,17 @@ def execute_item_core(
                 and (item.get("refusal") or {}).get("code")
                 == IPD_REVIEW_INCOMPLETE_REFUSAL_CODE
             )
+            _emit_attempt_turns(
+                repo=repo,
+                run_dir=run_dir,
+                state=state,
+                item=item,
+                attempt=attempt,
+                attempt_no=attempt_no,
+                actor_tool=host_labels.id,
+                target="lane",
+                lane_root=Path(wt_handle.path),
+            )
             review_orch_res = handle_review_orchestrator_readiness(
                 tree=Path(wt_handle.path),
                 item=item,
@@ -67897,6 +68780,17 @@ def execute_item_core(
                 save_state=save_state,
                 append_jsonl=append_jsonl,
                 spawn_followup=spawn_followup,
+            )
+            _emit_attempt_turns(
+                repo=repo,
+                run_dir=run_dir,
+                state=state,
+                item=item,
+                attempt=attempt,
+                attempt_no=attempt_no,
+                actor_tool=host_labels.id,
+                target="lane",
+                lane_root=Path(wt_handle.path),
             )
             if (
                 review_orch_res.evaluated
@@ -67999,6 +68893,7 @@ def execute_item_core(
                 attempt["review_integration_kind"] = review_kind
                 item["review_integrated"] = review_integrated
                 if review_integrated:
+                    lane_integrated_to_main = True
                     parked_branch = (
                         item.get("preserved_branch")
                         or f"aw/parked/{str(state.get('run_id') or '')}/{item['id6']}"
@@ -68925,6 +69820,8 @@ def execute_item_core(
                         attempt["prod_integration_reason"] = prod_reason
                         attempt["prod_integration_kind"] = prod_kind
                         item["prod_integrated"] = prod_integrated
+                        if prod_integrated:
+                            lane_integrated_to_main = True
                         if not prod_integrated:
                             disposition = "fail-gate"
                             record_refusal(
@@ -69822,6 +70719,8 @@ def execute_item_core(
                                 attempt["prod_integration_reason"] = prod_reason
                                 attempt["prod_integration_kind"] = prod_kind
                                 item["prod_integrated"] = prod_integrated
+                                if prod_integrated:
+                                    lane_integrated_to_main = True
                                 if not prod_integrated:
                                     disposition = "fail-gate"
                                     record_refusal(
@@ -69971,6 +70870,17 @@ def execute_item_core(
             and wt_handle is not None
             and integration.earned
         ):
+            _emit_attempt_turns(
+                repo=repo,
+                run_dir=run_dir,
+                state=state,
+                item=item,
+                attempt=attempt,
+                attempt_no=attempt_no,
+                actor_tool=host_labels.id,
+                target="lane",
+                lane_root=Path(wt_handle.path),
+            )
             disposition = integrate_retired_lane(
                 repo=repo,
                 run_dir=run_dir,
@@ -69990,6 +70900,7 @@ def execute_item_core(
                 git_status=git_status,
             )
             if disposition == RETIRED_STATUS:
+                lane_integrated_to_main = True
                 wt_handle = None
 
         # VERIFIED MID-RUN SPLIT (backlog `83fav-yog26`, IPD `19nov-quk93`): a human answered a
@@ -70006,6 +70917,17 @@ def execute_item_core(
             and integration.earned
             and split_gate_passed
         ):
+            _emit_attempt_turns(
+                repo=repo,
+                run_dir=run_dir,
+                state=state,
+                item=item,
+                attempt=attempt,
+                attempt_no=attempt_no,
+                actor_tool=host_labels.id,
+                target="lane",
+                lane_root=Path(wt_handle.path),
+            )
             disposition = integrate_verified_split_lane(
                 repo=repo,
                 run_dir=run_dir,
@@ -70024,6 +70946,7 @@ def execute_item_core(
                 git_status=git_status,
             )
             if disposition == VERIFIED_SPLIT_STATUS:
+                lane_integrated_to_main = True
                 wt_handle = None
 
         if (
@@ -70037,6 +70960,18 @@ def execute_item_core(
             )
         ):
             if is_reusable and self_finalize and integration.earned:
+                if wt_handle is not None and Path(wt_handle.path).is_dir():
+                    _emit_attempt_turns(
+                        repo=repo,
+                        run_dir=run_dir,
+                        state=state,
+                        item=item,
+                        attempt=attempt,
+                        attempt_no=attempt_no,
+                        actor_tool=host_labels.id,
+                        target="lane",
+                        lane_root=Path(wt_handle.path),
+                    )
                 disposition, wt_handle = complete_reusable_ipd_instance(
                     repo=repo,
                     run_dir=run_dir,
@@ -70057,6 +70992,8 @@ def execute_item_core(
                     git_head=git_head,
                     git_status=git_status,
                 )
+                if disposition == "executed":
+                    lane_integrated_to_main = True
             elif (
                 self_finalize
                 and work_dir
@@ -70147,6 +71084,17 @@ def execute_item_core(
                     # Re-attempts ONLY the driver_finalize subprocess; never re-runs the surrounding
                     # integration or merge step, and keeps the lane repo.
                     finalize_evidence: dict[str, Any] = {}
+                    _emit_attempt_turns(
+                        repo=repo,
+                        run_dir=run_dir,
+                        state=state,
+                        item=item,
+                        attempt=attempt,
+                        attempt_no=attempt_no,
+                        actor_tool=host_labels.id,
+                        target="lane",
+                        lane_root=finalize_repo,
+                    )
                     fin_verifier_verdict, fin_decided_by, fin_decision = (
                         finalize_verification_from_attempt(
                             attempt, verify_ran=bool(validate)
@@ -70194,6 +71142,17 @@ def execute_item_core(
                             work_dir=work_dir,
                             session_turn_counts=None,
                             spawn_followup=spawn_followup,
+                        )
+                        _emit_attempt_turns(
+                            repo=repo,
+                            run_dir=run_dir,
+                            state=state,
+                            item=item,
+                            attempt=attempt,
+                            attempt_no=attempt_no,
+                            actor_tool=host_labels.id,
+                            target="lane",
+                            lane_root=finalize_repo,
                         )
                         process_backlog_close(
                             run_dir,
@@ -70373,6 +71332,17 @@ def execute_item_core(
                             save_state(run_dir, state)
 
                             if consummated:
+                                _emit_attempt_turns(
+                                    repo=repo,
+                                    run_dir=run_dir,
+                                    state=state,
+                                    item=item,
+                                    attempt=attempt,
+                                    attempt_no=attempt_no,
+                                    actor_tool=host_labels.id,
+                                    target="lane",
+                                    lane_root=Path(wt_handle.path),
+                                )
                                 append_jsonl(
                                     run_dir / "events.jsonl",
                                     {
@@ -70511,6 +71481,18 @@ def execute_item_core(
 
                             if interrupted:
                                 break
+
+                            _emit_attempt_turns(
+                                repo=repo,
+                                run_dir=run_dir,
+                                state=state,
+                                item=item,
+                                attempt=attempt,
+                                attempt_no=attempt_no,
+                                actor_tool=host_labels.id,
+                                target="lane",
+                                lane_root=Path(wt_handle.path),
+                            )
 
                             integrated, integ_reason, integ_kind = (
                                 integrate_under_repository_lock(
@@ -70688,6 +71670,18 @@ def execute_item_core(
                             if interrupted:
                                 break
 
+                            _emit_attempt_turns(
+                                repo=repo,
+                                run_dir=run_dir,
+                                state=state,
+                                item=item,
+                                attempt=attempt,
+                                attempt_no=attempt_no,
+                                actor_tool=host_labels.id,
+                                target="lane",
+                                lane_root=Path(wt_handle.path),
+                            )
+
                             integrated, integ_reason, integ_kind = (
                                 integrate_under_repository_lock(
                                     repo,
@@ -70849,6 +71843,18 @@ def execute_item_core(
 
                             if interrupted:
                                 break
+
+                            _emit_attempt_turns(
+                                repo=repo,
+                                run_dir=run_dir,
+                                state=state,
+                                item=item,
+                                attempt=attempt,
+                                attempt_no=attempt_no,
+                                actor_tool=host_labels.id,
+                                target="lane",
+                                lane_root=Path(wt_handle.path),
+                            )
 
                             integrated, integ_reason, integ_kind = (
                                 integrate_under_repository_lock(
@@ -71139,6 +72145,7 @@ def execute_item_core(
                             attempt["finalized"] = True
                             attempt["integrated"] = integ_reason
                             item["status"] = "executed"
+                            lane_integrated_to_main = True
                             try:
                                 item["last_plan_path"] = str(
                                     resolve_plan_path(
@@ -71276,6 +72283,17 @@ def execute_item_core(
                     # call site). If driver_finalize meets writer-lock contention, re-attempt bounded times
                     # (FINALIZE_LOCK_REATTEMPTS) keeping `repo`.
                     finalize_evidence_nonlane: dict[str, Any] = {}
+                    _emit_attempt_turns(
+                        repo=repo,
+                        run_dir=run_dir,
+                        state=state,
+                        item=item,
+                        attempt=attempt,
+                        attempt_no=attempt_no,
+                        actor_tool=host_labels.id,
+                        target="main",
+                        lane_root=None,
+                    )
                     fin_verifier_verdict, fin_decided_by, fin_decision = (
                         finalize_verification_from_attempt(
                             attempt, verify_ran=bool(validate)
@@ -71328,10 +72346,22 @@ def execute_item_core(
                             ),
                             spawn_followup=spawn_followup,
                         )
+                        _emit_attempt_turns(
+                            repo=repo,
+                            run_dir=run_dir,
+                            state=state,
+                            item=item,
+                            attempt=attempt,
+                            attempt_no=attempt_no,
+                            actor_tool=host_labels.id,
+                            target="main",
+                            lane_root=None,
+                        )
                         attempt["disposition"] = "executed"
                         attempt["finalized"] = True
                         disposition = "executed"
                         item["status"] = "executed"
+                        lane_integrated_to_main = True
                         try:
                             plan_path = resolve_plan_path(
                                 repo, item.get("configured_file", ""), item["id6"]
@@ -71471,6 +72501,74 @@ def execute_item_core(
 
         item["status"] = disposition
         save_state(run_dir, state)
+
+        # turnrecord Order 04 (41ziz-tup75) E-02 / E-03: single-copy turn routing reconciliation
+        # for adoptable unmerged lanes, terminal unmerged/abandoned attempts, and non-isolated turns.
+        if not lane_integrated_to_main:
+            is_parked_review = bool(
+                item.get("review_parked_off_sweep_lane")
+                or str(item.get("preserved_branch") or "").startswith("aw/parked/")
+            )
+            if wt_handle is not None and not is_parked_review:
+                lane_still_adoptable = bool(
+                    disposition
+                    in (
+                        "queued",
+                        AWAITING_HUMAN_STATUS,
+                        INTEGRATION_DEFERRED_STATUS,
+                        "interrupted",
+                    )
+                    or item.get("recovery_next")
+                )
+                wt_p = Path(wt_handle.path)
+                if lane_still_adoptable and wt_p.is_dir():
+                    _emit_attempt_turns(
+                        repo=repo,
+                        run_dir=run_dir,
+                        state=state,
+                        item=item,
+                        attempt=attempt,
+                        attempt_no=attempt_no,
+                        actor_tool=host_labels.id,
+                        target="lane",
+                        lane_root=wt_p,
+                    )
+                else:
+                    from agent_workflows import turn_recording as _tr
+
+                    _tr.flush_unmerged_lane_turns_to_main(
+                        repo,
+                        wt_p if wt_p.is_dir() else None,
+                        item,
+                        state,
+                        actor_tool=host_labels.id,
+                        lane_ref=getattr(wt_handle, "branch", None),
+                        attempt_no=attempt_no,
+                    )
+                    _emit_attempt_turns(
+                        repo=repo,
+                        run_dir=run_dir,
+                        state=state,
+                        item=item,
+                        attempt=attempt,
+                        attempt_no=attempt_no,
+                        actor_tool=host_labels.id,
+                        target="main",
+                        lane_root=None,
+                    )
+                    save_state(run_dir, state)
+            elif wt_handle is None and not is_parked_review:
+                _emit_attempt_turns(
+                    repo=repo,
+                    run_dir=run_dir,
+                    state=state,
+                    item=item,
+                    attempt=attempt,
+                    attempt_no=attempt_no,
+                    actor_tool=host_labels.id,
+                    target="main",
+                    lane_root=None,
+                )
 
         full_auto = state.get("options", {}).get("full_auto", False)
         auto_approved = False

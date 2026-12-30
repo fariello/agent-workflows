@@ -2132,6 +2132,37 @@ def _build_host_queue_binding() -> runner_shared.HostQueueBinding:
         use_continue: bool,
     ) -> tuple[int, str | None, Path, list[str]]:
         del plan_path
+        attempts_pre = item.get("attempts")
+        active_attempt_pre = (
+            attempts_pre[-1]
+            if isinstance(attempts_pre, list)
+            and attempts_pre
+            and isinstance(attempts_pre[-1], dict)
+            else None
+        )
+        initial_dispatch: dict[str, Any] | None = None
+        if active_attempt_pre is not None:
+            existing_dispatches = active_attempt_pre.get("turn_dispatches")
+            if (
+                isinstance(existing_dispatches, list)
+                and existing_dispatches
+                and isinstance(existing_dispatches[-1], dict)
+                and not existing_dispatches[-1].get("ended_at")
+            ):
+                initial_dispatch = existing_dispatches[-1]
+            else:
+                initial_dispatch = runner_shared.record_turn_dispatch(
+                    run_dir=run_dir,
+                    state=state,
+                    item=item,
+                    attempt=active_attempt_pre,
+                    attempt_no=attempt_no,
+                    log_suffix="",
+                    vpre=None,
+                    save_state_fn=None,
+                    append_jsonl_fn=append_jsonl,
+                    strict_suffix=True,
+                )
         rc, captured_sid, log_path, argv = run_kiro_turn(
             state,
             run_dir,
@@ -2237,11 +2268,31 @@ def _build_host_queue_binding() -> runner_shared.HostQueueBinding:
                 item.pop("kiro_session_worktree", None)
 
                 retry_at = utc_now()
+                runner_shared.finalize_turn_dispatch(
+                    initial_dispatch,
+                    log_path=log_path,
+                    exit_code=rc,
+                    outcome="failed",
+                    ended_at=retry_at,
+                )
                 if current_attempt is not None:
                     current_attempt["kiro_fresh_session_retry"] = {
                         "unavailable_session_id": resumed_sid,
                         "at": retry_at,
                     }
+                fresh_dispatch = runner_shared.record_turn_dispatch(
+                    run_dir=run_dir,
+                    state=state,
+                    item=item,
+                    attempt=current_attempt,
+                    attempt_no=attempt_no,
+                    log_suffix="fresh-session",
+                    vpre=None,
+                    started_at=retry_at,
+                    save_state_fn=None,
+                    append_jsonl_fn=append_jsonl,
+                    strict_suffix=True,
+                )
                 save_state(run_dir, state)
                 with contextlib.suppress(Exception):
                     append_jsonl(
@@ -2287,9 +2338,25 @@ def _build_host_queue_binding() -> runner_shared.HostQueueBinding:
                     telemetry_phase=runner_shared.TELEMETRY_PHASE_EXECUTE,
                 )
                 cls_info = item.get("last_kiro_classification") or {}
-                if rc == 0 and cls_info.get("ok") is not False:
+                fresh_ok = rc == 0 and cls_info.get("ok") is not False
+                runner_shared.finalize_turn_dispatch(
+                    fresh_dispatch,
+                    log_path=log_path,
+                    exit_code=rc,
+                    outcome="succeeded" if fresh_ok else "failed",
+                    ended_at=utc_now(),
+                )
+                save_state(run_dir, state)
+                if fresh_ok:
                     return rc, captured_sid, log_path, argv
 
+            runner_shared.finalize_turn_dispatch(
+                initial_dispatch,
+                log_path=log_path,
+                exit_code=rc,
+                outcome="failed",
+                ended_at=utc_now(),
+            )
             if current_attempt is not None:
                 current_attempt["log"] = str(log_path)
                 current_attempt["argv"] = list(argv)
@@ -3309,6 +3376,17 @@ def main(argv: list[str] | None = None) -> int:
                             state=resume_state,
                             invocation_started_at=invocation_start_wall,
                         )
+                        if resume_state.get("repo"):
+                            from agent_workflows import (
+                                turn_recording as _turn_recording,
+                            )
+
+                            _turn_recording.import_turns_for_run(
+                                Path(resume_state["repo"]),
+                                run_dir,
+                                actor_tool=KIRO_HOST_LABELS.id,
+                                skip_live_check=True,
+                            )
                         return run_queue(
                             run_dir,
                             retry_incomplete=args.retry_incomplete,
