@@ -2062,9 +2062,9 @@ def _infer_turn_outcome_for_import(
         "substantially-complete",
     ):
         return "succeeded"
-    if disp in ("refused", "merge-refused", "fail-gate"):
+    elif disp in ("refused", "merge-refused", "fail-gate"):
         return "refused"
-    if disp in (
+    elif disp in (
         "blocked",
         "partial",
         "failed",
