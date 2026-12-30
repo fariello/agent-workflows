@@ -1,6 +1,6 @@
 ---
 id: 88nek-naj78
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/88nek-naj78.jsonl; use `aw show 88nek-naj78`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Cache suite_cache distributions digest, batch _working_tree_id rev-parse, and optimize test_suite_cache
