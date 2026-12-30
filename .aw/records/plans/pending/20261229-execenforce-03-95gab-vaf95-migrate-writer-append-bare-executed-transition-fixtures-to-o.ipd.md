@@ -1,6 +1,6 @@
 ---
 id: 95gab-vaf95
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/95gab-vaf95.jsonl; use `aw show 95gab-vaf95`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Migrate writer-append bare executed transition fixtures to op: finalize (batch 2)
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Migrate batch 2 of six writer-append test modules (`tests/test_federation_runners.py`, `tests/test_gradcover_end_to_end.py`, `tests/test_ipd_log_format.py`, `tests/test_lane_rule_break_detection.py`, `tests/test_multi_from_backlog_cli_and_runner.py`, and `tests/test_oc_runipd.py`) from bare non-orchestrator `transition -> executed` `artifact_meta.append` calls to valid `op: finalize` appends so child `87mof-biw64` can enable strict `34yef-mak44 R-01` / `34yef-mak44 AC-01` enforcement without breaking tests (backlog `43qug-wox10`).
+Migrate batch 2 of six writer-append test modules (`tests/test_federation_runners.py`, `tests/test_gradcover_end_to_end.py`, `tests/test_ipd_log_format.py`, `tests/test_lane_rule_break_detection.py`, `tests/test_multi_from_backlog_cli_and_runner.py`, and `tests/test_oc_runipd.py`) from bare non-orchestrator `transition -> executed` `artifact_meta.append` calls to valid `op: finalize` appends for backlog item `43qug-wox10`. This migration lets Order 07 child `87mof-biw64` enable strict execution-record specification `34yef-mak44 R-01` / `34yef-mak44 AC-01` enforcement without breaking these tests.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -19,7 +19,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-01 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_federation_runners.py` and `tests/test_gradcover_end_to_end.py` to include a valid `op: finalize` event in the same `append` group (`34yef-mak44 R-01`).
   - Depends on: none
-  - Expected outcome: `tests/test_federation_runners.py::_move_plan_to_executed` and `tests/test_gradcover_end_to_end.py` (`fake_reviewer_b`) pair their `transition` to `executed` event with a schema-valid `op: finalize` event (`changed_paths: []`, `scope_result: "within"`, `out_of_scope_paths: []`, `widened_paths: []`, `items: []`, `turns: []`) in the same `append` call, preserving all existing test assertions.
+  - Expected outcome: `tests/test_federation_runners.py::_move_plan_to_executed` and `tests/test_gradcover_end_to_end.py::TestGradcoverEndToEnd.test_e01_e06_e07_success_path_graduate_review_orchestrate` (the RUN C setup loop over `chd001` and `chd002`) pair their `transition` to `executed` event with a schema-valid `op: finalize` event (`changed_paths: []`, `scope_result: "within"`, `out_of_scope_paths: []`, `widened_paths: []`, `items: []`, `turns: []`) in the same `append` call, preserving all existing test assertions.
   - Execution state: pending
 
 - [ ] E-02 Migrate bare `transition -> executed` `artifact_meta.append` calls in `tests/test_ipd_log_format.py` and `tests/test_lane_rule_break_detection.py` to include a valid `op: finalize` event in the same `append` group (`34yef-mak44 R-01`).
@@ -35,28 +35,17 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ## Project conventions discovered (Step 0)
 
 - `agent_workflows/artifact_meta.py::OP_PAYLOAD_SCHEMAS` and `agent_workflows/artifact_meta.py::_validate_finalize_event` (shipped in `42buh-dik66`) already accept the minimal valid `op: finalize` payload `{"op": "finalize", "changed_paths": [], "scope_result": "within", "out_of_scope_paths": [], "widened_paths": [], "items": [], "turns": []}` whenever paired with `{"op": "transition", "from": "<non-terminal>", "to": "executed", ...}` in the same `append` call on an `ipd` artifact.
-- In `tests/test_gradcover_end_to_end.py` (`fake_reviewer_b`), multiple transitions (`draft -> ... -> approved -> executed`) occur inside one `append` list; adding `op: finalize` in that same list satisfies `_validate_finalize_append_group` because `from` on the `executed` transition is `"approved"` (non-terminal) and the prior status is non-terminal.
+- In `tests/test_gradcover_end_to_end.py::TestGradcoverEndToEnd.test_e01_e06_e07_success_path_graduate_review_orchestrate` (RUN C setup loop for `chd001` and `chd002`), two transitions (`reviewed -> approved` and `approved -> executed`) occur inside one `append` list; adding `op: finalize` in that same list satisfies `agent_workflows/artifact_meta.py::_validate_finalize_append_group` because `from` on the `executed` transition is `"approved"` (non-terminal) and the prior status (`"reviewed"`) is non-terminal.
 
 ## Findings
 
-- All six test modules in this batch build child plan fixtures and call `artifact_meta.append` with a bare `transition -> executed` to establish an executed plan on disk. Pairing each `transition -> executed` with a minimal valid `op: finalize` event in the same `append` call satisfies `34yef-mak44 R-01` while keeping every existing assertion intact.
+- Each of the six test modules in this batch has exactly one bare `transition -> executed` `artifact_meta.append` call on child-plan fixtures to establish an executed plan on disk. Pairing each `transition -> executed` with a minimal valid `op: finalize` event in the same `append` call satisfies `34yef-mak44 R-01` while keeping every existing assertion intact.
 
 ## Proposed changes (ordered, validatable)
 
-### Writer-append fixture migration decision flow
-
-```mermaid
-flowchart TD
-    S["Inspect artifact_meta.append transition to executed in test file"] --> P{"Is plan an orchestrator testing rollup retirement?"}
-    P -->|"Yes"| R["Ensure non-empty string path on transition event (no op: finalize)"]
-    P -->|"No (child plan or general fixture)"| F["Append minimal valid op: finalize in the SAME append event list"]
-    F --> V["Run targeted pytest on migrated test modules"]
-    R --> V
-```
-
 ### Ordered changes
 
-1. **`tests/test_federation_runners.py` and `tests/test_gradcover_end_to_end.py`:** Add minimal valid `op: finalize` to the `transition -> executed` `artifact_meta.append` event lists in `_move_plan_to_executed` and `fake_reviewer_b`.
+1. **`tests/test_federation_runners.py` and `tests/test_gradcover_end_to_end.py`:** Add minimal valid `op: finalize` to the `transition -> executed` `artifact_meta.append` event lists in `_move_plan_to_executed` and `TestGradcoverEndToEnd.test_e01_e06_e07_success_path_graduate_review_orchestrate` (RUN C child-plan setup for `chd001` and `chd002`).
 2. **`tests/test_ipd_log_format.py` and `tests/test_lane_rule_break_detection.py`:** Add minimal valid `op: finalize` to the `transition -> executed` `artifact_meta.append` event lists in `test_lint_file_log_format_pre_transition_and_post_transition` and `test_hook_bypass_rename_inside_executed_passes_under_real_gate`.
 3. **`tests/test_multi_from_backlog_cli_and_runner.py` and `tests/test_oc_runipd.py`:** Add minimal valid `op: finalize` to the `transition -> executed` `artifact_meta.append` event lists in `test_partial_then_complete_multi_id_close_without_double_close` and `_mark_sibling_executed`.
 
