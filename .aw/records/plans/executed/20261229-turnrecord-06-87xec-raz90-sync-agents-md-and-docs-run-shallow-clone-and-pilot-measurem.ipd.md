@@ -1,6 +1,6 @@
 ---
 id: 87xec-raz90
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/87xec-raz90.jsonl; use `aw show 87xec-raz90`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Sync AGENTS.md and docs, run shallow-clone and pilot measurements, and verify Set turnrecord
