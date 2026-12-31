@@ -28,8 +28,6 @@ from agent_workflows import open_questions as oq
 from agent_workflows import question_schema as qschema
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 def _git(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
@@ -228,6 +226,7 @@ def _v2_payload(
     return payload
 
 
+@pytest.mark.core
 def test_open_questions_v2_cutover_registration_and_sync(tmp_path: Path) -> None:
     assert "open_questions_v2" in cfg.KNOWN_FEATURE_CUTOVERS
     assert cfg.KNOWN_FEATURE_CUTOVERS["open_questions_v2"] == "2026-12-31"
@@ -294,6 +293,7 @@ def test_is_non_human_oq_owner_accepts_human_and_empty_owners(
     assert oq.is_non_human_oq_owner(owner) is False
 
 
+@pytest.mark.core
 def test_plan_requires_v2_open_questions_cutover_boundaries(tmp_path: Path) -> None:
     stamped_repo = _init_repo(tmp_path, name="stamped", cutover_date="2026-12-31")
     unstamped_repo = _init_repo(tmp_path, name="unstamped", cutover_date=None)
@@ -386,6 +386,7 @@ def test_pre_cutover_and_unstamped_repos_remain_grandfathered(tmp_path: Path) ->
     assert rc_un == 0, f"stdout={out_un}\nstderr={err_un}"
 
 
+@pytest.mark.core
 def test_post_cutover_legacy_markdown_oq_fails_lint_and_both_set_spellings(
     tmp_path: Path,
 ) -> None:
@@ -582,6 +583,7 @@ def test_post_cutover_non_human_owner_fails_for_v2_and_legacy(
     assert any("non-human Owner" in d.message for d in q503_leg)
 
 
+@pytest.mark.core
 def test_post_cutover_valid_human_owned_v2_question_passes_lint_and_set(
     tmp_path: Path,
 ) -> None:

@@ -132,7 +132,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pass
 - [x] V-05 validates E-05
   - Required evidence: Paste actual runner output of `python3 -m pytest tests/test_open_questions_v2_enforcement.py tests/test_open_questions_gates.py tests/test_ipd_lint.py tests/test_status_set.py tests/test_disguised_oq_and_attended_scaffold.py`, bare `python3 -m pytest`, `aw check plans`, and `aw check meta` showing all pass.
-  - Observed evidence: Targeted suite `python3 -m pytest tests/test_open_questions_v2_enforcement.py tests/test_open_questions_gates.py tests/test_ipd_lint.py tests/test_status_set.py tests/test_disguised_oq_and_attended_scaffold.py` exited 0 (`270 passed in 6.09s`, 10 deselected by marker filter); bare `python3 -m pytest` exited 0 (`4104 passed, 1 skipped, 7 warnings in 29.98s`, 0 unlisted slow tests); `aw check plans --no-color` exited 0 (`CONFORMS 4 plans checked`, `errors 0 warnings 0 info 6`); `aw check meta --no-color` exited 0 (`0 metadata drift findings across 4312 record(s)`).
+  - Observed evidence: Targeted suite `python3 -m pytest tests/test_open_questions_v2_enforcement.py tests/test_open_questions_gates.py tests/test_ipd_lint.py tests/test_status_set.py tests/test_disguised_oq_and_attended_scaffold.py` exited 0 (`270 passed in 5.61s`, 10 deselected by marker filter); bare `python3 -m pytest` exited 0 (`4072 passed, 1 skipped, 7 warnings in 28.98s`, 0 unlisted slow tests); `aw check plans --no-color` exited 0 (`CONFORMS 4 plans checked`, `errors 0 warnings 0 info 6`); `aw check meta --no-color` exited 0 (`0 metadata drift findings across 4312 record(s)`).
   - Result: pass
 
 
