@@ -1,6 +1,6 @@
 ---
 id: 25moy-rex59
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/25moy-rex59.jsonl; use `aw show 25moy-rex59`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Bind IPD-EXEC-E-COMPLETE and IPD-EXEC-V-EVIDENCE in run_evidence, sync specs and docs, and run whole-Set verification
