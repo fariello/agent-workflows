@@ -1,6 +1,6 @@
 ---
 id: 11zid-pom80
-status: open
+status: parked
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/11zid-pom80.jsonl; use `aw show 11zid-pom80`; agents read .aw/AGENT_QUICKSTART.md -->
 
