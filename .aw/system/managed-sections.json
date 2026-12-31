@@ -772,7 +772,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "596b6e34b83b7b188a96e324877b38937cc54f3b63f12ef3bc5008822d55dd9a"
+      "sha256": "2745f110eba3bf25ccd1b5d9a4a2e497ad589a6302a7b9552dd777e8b32098a2"
     },
     ".aw/system/workflows/README.md": {
       "host": "",
@@ -1210,7 +1210,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "eb3cd8cb72e7c4e199c32bdb7b08b84d59d15ce7fe3c9413a4c0b72ee1440bb2"
+      "sha256": "4d799f943dda981c0c981c76476fc928217fc57c1f7b8c07e0ee07119964197c"
     },
     ".aw/system/workflows/ipd-lifecycle/README.md": {
       "host": "",
@@ -2173,7 +2173,7 @@
       "sha256": "46970f75c6d377d7b6280eb07f05ff97f4a6ab3a305120fb5e433b1ad3469078"
     }
   },
-  "installed_version": "1.3.0rc2.dev18430+g6e663f757",
+  "installed_version": "1.3.0rc2.dev18431+gc6c3c545f",
   "installer": "agent-workflows",
   "managed_sections": {},
   "schema_version": 2

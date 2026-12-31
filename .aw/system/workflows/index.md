@@ -1,7 +1,7 @@
 # Agent Workflows
 
-<!-- WORKFLOWS-VERSION: 1.3.0rc2.dev18430+g6e663f757 -->
-Version: `1.3.0rc2.dev18430+g6e663f757` (source of truth: `.aw/system/VERSION`). Scheme:
+<!-- WORKFLOWS-VERSION: 1.3.0rc2.dev18431+gc6c3c545f -->
+Version: `1.3.0rc2.dev18431+gc6c3c545f` (source of truth: `.aw/system/VERSION`). Scheme:
 git-tag-driven semantic versioning (baseline `v1.0.0`); `VERSION` is DERIVED from the
 tag, not hand-edited. The installer stamps this into each target so `/aw-list-workflows`
 and `setup-repo` can report the installed version.
