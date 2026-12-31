@@ -28,29 +28,29 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Replace legacy v1 Open Question stubs in scaffolds and templates
 
-- [ ] E-01 Update `agent_workflows/ipd_authoring.py::build_skeleton` so the `h == S.H_OPEN_QUESTIONS` branch emits `None.` followed by an HTML comment directing authors to add structured `aw.question/v2` open questions with `aw oq add <id6> --from-json <FILE|->` (and stops emitting the legacy `### OQ-01: TODO` heading and its four legacy bullets). Keep the legacy OQ-01 placeholder string in `agent_workflows/ipd_authoring.py::_AUTHORING_PLACEHOLDERS` so untouched pre-cutover drafts still register as unfinished stubs and `agent_workflows/check_engine.py::_question_obligations` continues skipping them.
+- [x] E-01 Update `agent_workflows/ipd_authoring.py::build_skeleton` so the `h == S.H_OPEN_QUESTIONS` branch emits `None.` followed by an HTML comment directing authors to add structured `aw.question/v2` open questions with `aw oq add <id6> --from-json <FILE|->` (and stops emitting the legacy `### OQ-01: TODO` heading and its four legacy bullets). Keep the legacy OQ-01 placeholder string in `agent_workflows/ipd_authoring.py::_AUTHORING_PLACEHOLDERS` so untouched pre-cutover drafts still register as unfinished stubs and `agent_workflows/check_engine.py::_question_obligations` continues skipping them.
   - Depends on: none
   - Expected outcome: `agent_workflows/ipd_authoring.py::build_skeleton` for both `child` and `orchestrator` roles emits `None.` and an HTML comment naming `aw oq add <id6> --from-json <FILE|->` (`aw.question/v2`) under `## Open questions`, with no `### OQ-01:` heading or legacy bullets; `agent_workflows/ipd_authoring.py::_AUTHORING_PLACEHOLDERS` retains its existing legacy OQ-01 entry.
-  - Action receipt:
-  - Execution state: pending
+  - Action receipt: commit:572dac63604dcb5d0addc432251259778d18894d, agent_workflows/ipd_authoring.py
+  - Execution state: performed
 
-- [ ] E-02 Regenerate `.aw/system/workflows/assess/templates/ipd.md` and `.aw/system/workflows/assess/templates/orchestrator-ipd.md` from `agent_workflows/artifact_meta.py::render_in_file_mirror` plus the updated `agent_workflows/ipd_authoring.py::build_skeleton` (matching the parameters verified by `tests/test_ipd_templates.py::TemplateParityTests`) so their `## Open questions` sections match the new `build_skeleton` output (`None.` plus the `aw oq add <id6> --from-json <FILE|->` HTML comment), and update the normalized SHA-256 entries for both template files in `.aw/system/managed-sections.json` using `agent_workflows/manifest.py::hash_content` (not raw `hashlib.sha256`).
+- [x] E-02 Regenerate `.aw/system/workflows/assess/templates/ipd.md` and `.aw/system/workflows/assess/templates/orchestrator-ipd.md` from `agent_workflows/artifact_meta.py::render_in_file_mirror` plus the updated `agent_workflows/ipd_authoring.py::build_skeleton` (matching the parameters verified by `tests/test_ipd_templates.py::TemplateParityTests`) so their `## Open questions` sections match the new `build_skeleton` output (`None.` plus the `aw oq add <id6> --from-json <FILE|->` HTML comment), and update the normalized SHA-256 entries for both template files in `.aw/system/managed-sections.json` using `agent_workflows/manifest.py::hash_content` (not raw `hashlib.sha256`).
   - Depends on: E-01
   - Expected outcome: Neither assess template contains a legacy `### OQ-01:` heading or legacy v1 bullets; both match `render_in_file_mirror + build_skeleton` byte-for-byte and pass `tests/test_ipd_templates.py`; and `.aw/system/managed-sections.json` stores the matching `agent_workflows/manifest.py::hash_content` digests for `.aw/system/workflows/assess/templates/ipd.md` and `.aw/system/workflows/assess/templates/orchestrator-ipd.md`.
-  - Action receipt:
-  - Execution state: pending
+  - Action receipt: commit:572dac63604dcb5d0addc432251259778d18894d, .aw/system/workflows/assess/templates/ipd.md, .aw/system/workflows/assess/templates/orchestrator-ipd.md, .aw/system/managed-sections.json
+  - Execution state: performed
 
-- [ ] E-03 Regenerate `tests/fixtures/record_builder/ready_plan_text_golden.json` from the updated `agent_workflows/ipd_authoring.py::build_skeleton` output so all 64 golden parameter sets match the new `## Open questions` section byte-for-byte.
+- [x] E-03 Regenerate `tests/fixtures/record_builder/ready_plan_text_golden.json` from the updated `agent_workflows/ipd_authoring.py::build_skeleton` output so all 64 golden parameter sets match the new `## Open questions` section byte-for-byte.
   - Depends on: E-01
   - Expected outcome: Every entry in `tests/fixtures/record_builder/ready_plan_text_golden.json` reflects the new `## Open questions` body without the legacy `### OQ-01:` stub, and `python3 -m pytest tests/test_record_builder.py` passes with zero failures.
-  - Action receipt:
-  - Execution state: pending
+  - Action receipt: commit:572dac63604dcb5d0addc432251259778d18894d, tests/fixtures/record_builder/ready_plan_text_golden.json
+  - Execution state: performed
 
-- [ ] E-04 Update existing tests in `tests/test_ipd_authoring.py` and `tests/test_ipd_scope_cli.py` that replaced the removed legacy `### OQ-01:` scaffold block, and add behavioral tests verifying that freshly scaffolded child and orchestrator plans emit `None.` plus the `aw oq add <id6> --from-json <FILE|->` HTML comment, contain no legacy `### OQ-01` heading, and lint `conforming` via `aw ipd lint`.
+- [x] E-04 Update existing tests in `tests/test_ipd_authoring.py` and `tests/test_ipd_scope_cli.py` that replaced the removed legacy `### OQ-01:` scaffold block, and add behavioral tests verifying that freshly scaffolded child and orchestrator plans emit `None.` plus the `aw oq add <id6> --from-json <FILE|->` HTML comment, contain no legacy `### OQ-01` heading, and lint `conforming` via `aw ipd lint`.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: `tests/test_ipd_authoring.py`, `tests/test_ipd_scope_cli.py`, and `tests/test_record_builder.py` pass with new behavioral coverage for the v2-guided `## Open questions` scaffold output on child and orchestrator plans.
-  - Action receipt:
-  - Execution state: pending
+  - Action receipt: commit:572dac63604dcb5d0addc432251259778d18894d, tests/test_ipd_authoring.py, tests/test_ipd_scope_cli.py
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -115,22 +115,22 @@ No open questions.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition; as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste output from a Python invocation of `agent_workflows/ipd_authoring.py::build_skeleton` for both `kind="child"` and `kind="orchestrator"` showing `## Open questions` contains `None.` and the `aw oq add <id6> --from-json <FILE|->` HTML comment with zero `### OQ-01:` headings, plus confirmation that `agent_workflows/ipd_authoring.py::_AUTHORING_PLACEHOLDERS` still retains its legacy OQ-01 entry.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+  - Observed evidence: Python invocation of `agent_workflows/ipd_authoring.py::build_skeleton` exited 0 and printed for both `kind=child` and `kind=orchestrator`: `None.` followed by `<!-- To add an open question that requires a human decision, run: aw oq add <id6> --from-json <FILE|-> (uses the structured aw.question/v2 schema; do not write legacy ### OQ-* Markdown blocks). -->`, with `has_legacy_oq01_heading: False` for both roles and `legacy_oq01_in_placeholders: True` for `"### OQ-01: TODO a question" in A._AUTHORING_PLACEHOLDERS` (commit:572dac63604dcb5d0addc432251259778d18894d).
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Paste `git show HEAD -- .aw/system/workflows/assess/templates/ipd.md .aw/system/workflows/assess/templates/orchestrator-ipd.md .aw/system/managed-sections.json` (or `git diff` on those three paths before committing), actual runner output from `python3 -m pytest tests/test_ipd_templates.py tests/test_ipd_log_format.py`, and Python verification using `agent_workflows/manifest.py::hash_content` confirming both template files match their `"sha256"` entries in `.aw/system/managed-sections.json` and contain zero `### OQ-01:` headings.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+  - Observed evidence: `git show HEAD -- .aw/system/workflows/assess/templates/ipd.md .aw/system/workflows/assess/templates/orchestrator-ipd.md .aw/system/managed-sections.json` (commit:572dac63604dcb5d0addc432251259778d18894d) replaced `### OQ-01: TODO a question` + 4 legacy bullets with `None.` + the `aw oq add <id6> --from-json <FILE|->` HTML comment in both templates and updated their SHA-256 entries in `.aw/system/managed-sections.json`; `python3 -m pytest tests/test_ipd_templates.py tests/test_ipd_log_format.py` exited 0 (`22 passed in 2.01s`); `agent_workflows/manifest.py::hash_content` check exited 0 printing `.aw/system/workflows/assess/templates/ipd.md: match=True sha256=a2582aab6f74767863535dbdfb2071b85409457b905c59831a24940597c64b34 has_legacy_oq01=False` and `.aw/system/workflows/assess/templates/orchestrator-ipd.md: match=True sha256=169a108dbcd23269456ebba8709a0c40505755d0ebe91ea3ae7cf29110f90d93 has_legacy_oq01=False`.
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Paste actual runner output of `python3 -m pytest tests/test_record_builder.py` showing all tests pass with zero failures and zero skipped golden comparisons.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+  - Observed evidence: `python3 -m pytest tests/test_record_builder.py` exited 0 (`15 passed in 1.93s`, 0 failures, 0 skipped; all 64 entries in `tests/fixtures/record_builder/ready_plan_text_golden.json` verified byte-for-byte on commit:572dac63604dcb5d0addc432251259778d18894d).
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Paste actual runner output of `python3 -m pytest tests/test_ipd_authoring.py tests/test_ipd_scope_cli.py tests/test_ipd_templates.py tests/test_ipd_log_format.py tests/test_record_builder.py tests/test_generators_writing_standard_pointer.py`, bare `python3 -m pytest`, and `aw check citations` showing all tests and checks pass.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest tests/test_ipd_authoring.py tests/test_ipd_scope_cli.py tests/test_ipd_templates.py tests/test_ipd_log_format.py tests/test_record_builder.py tests/test_generators_writing_standard_pointer.py` exited 0 (`82 passed in 4.00s`); bare `python3 -m pytest` exited 0 (`4068 passed, 1 skipped, 7 warnings in 28.20s`, within 30.00s core tier budget); `aw check citations` exited 0 (`0 unresolved citation(s) across 5 file(s) (239 checked)`).
+  - Result: pass
 
 
 ## Approval and execution gate
