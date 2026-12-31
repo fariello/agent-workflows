@@ -4698,6 +4698,162 @@ def receiptless_notice(evidence: Dict[str, Any]) -> str:
     return ""
 
 
+_CANDIDATE_COMMIT_SHA_RE = re.compile(r"[0-9a-fA-F]{7,40}")
+_CANDIDATE_PATH_ANCHOR_SUFFIX_RE = re.compile(
+    r"(?:::[A-Za-z_][A-Za-z0-9_.]*|#[A-Za-z0-9_.-]+|:\d+(?:-\d+)?)$"
+)
+_CANDIDATE_GIT_TIMEOUT_SECONDS = 15.0
+
+
+def _strip_candidate_path_anchor(relpath: str) -> str:
+    """Strip durable ``::Symbol``, ``#Heading``, and optional ``:line[-end]`` suffixes."""
+    clean = (relpath or "").strip().replace("\\", "/")
+    while clean.startswith("./"):
+        clean = clean[2:]
+    while True:
+        stripped = _CANDIDATE_PATH_ANCHOR_SUFFIX_RE.sub("", clean)
+        if stripped == clean:
+            break
+        clean = stripped
+    return clean
+
+
+def _candidate_commit_resolves(repo_root: Path, sha: str) -> bool:
+    """Verify ``sha`` resolves to a real git commit in ``repo_root`` (fail closed)."""
+    if _CANDIDATE_COMMIT_SHA_RE.fullmatch(sha) is None:
+        return False
+    from . import git_commit_helper as _gch
+
+    sub_env: Optional[Dict[str, str]] = None
+    if _gch._SCOPED_GIT_ENV is not None:
+        sub_env = dict(_gch._SCOPED_GIT_ENV)
+        _gch._ensure_essential_os_env(sub_env)
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}"],
+            cwd=str(repo_root),
+            env=sub_env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            shell=False,
+            timeout=_CANDIDATE_GIT_TIMEOUT_SECONDS,
+        )
+    except (subprocess.TimeoutExpired, OSError):
+        return False
+    return proc.returncode == 0
+
+
+def verify_candidate_evidence_bindings(
+    repo_root: Path,
+    plan_text: str,
+    *,
+    base_head: str,
+    changed_paths: Sequence[Mapping[str, Any]],
+    state: Optional[Any] = None,
+    path: Optional[Path] = None,
+) -> List[str]:
+    """Verify candidate-state commit and repo-relative path bindings on E-* and V-* leaves.
+
+    Delegates cutover and orchestrator gating to :func:`agent_workflows.ipd_lint.exec_evidence_applies`
+    and parses structured tokens with :func:`agent_workflows.ipd_schema.parse_action_receipt_tokens`.
+    Returns retryable ``IPD-S409`` (for ``E-*``) and ``IPD-S410`` (for ``V-*``) diagnostic strings
+    whenever a cited commit fails to resolve or a cited path escapes ``repo_root`` or exists neither
+    in the candidate checkout nor in ``changed_paths`` (matching ``path`` or ``from_path``).
+    """
+    _ = base_head
+    from agent_workflows import ipd_lint as _lint
+    from agent_workflows import ipd_schema as _schema
+
+    doc = _lint.parse(plan_text, state=state, path=path)
+    if not _lint.exec_evidence_applies(doc, state=state, path=path):
+        return []
+
+    repo_resolved = Path(repo_root).resolve()
+    known_changed: Set[str] = set()
+    for entry in changed_paths or ():
+        if not isinstance(entry, Mapping):
+            continue
+        for key in ("path", "from_path"):
+            raw = entry.get(key)
+            if isinstance(raw, str) and raw.strip():
+                norm = _normalize_finalize_diff_path(raw)
+                if norm:
+                    known_changed.add(norm)
+
+    commit_cache: Dict[str, bool] = {}
+    findings: List[str] = []
+
+    def _check_commit(sha: str) -> bool:
+        key = sha.lower()
+        if key not in commit_cache:
+            commit_cache[key] = _candidate_commit_resolves(repo_resolved, sha)
+        return commit_cache[key]
+
+    def _verify_leaf(leaf: Any, field_names: Sequence[str], code: str) -> None:
+        seen_tokens: Set[Tuple[str, str]] = set()
+        for fld in field_names:
+            raw_val = leaf.fields.get(fld, "").strip()
+            if not raw_val:
+                continue
+            tokens, parse_errors = _schema.parse_action_receipt_tokens(raw_val)
+            if parse_errors:
+                findings.append(
+                    f"{code} {leaf.ident}: unsafe {fld} binding: {'; '.join(parse_errors)}"
+                )
+            for kind, ref in tokens:
+                pair = (kind, ref)
+                if pair in seen_tokens:
+                    continue
+                seen_tokens.add(pair)
+                if kind == "commit":
+                    if not _check_commit(ref):
+                        findings.append(
+                            f"{code} {leaf.ident}: cited commit {ref!r} does not resolve in candidate repository"
+                        )
+                elif kind == "path":
+                    clean_path = _strip_candidate_path_anchor(ref)
+                    if (
+                        not clean_path
+                        or clean_path.startswith("/")
+                        or Path(clean_path).is_absolute()
+                        or ".." in Path(clean_path).parts
+                    ):
+                        findings.append(
+                            f"{code} {leaf.ident}: cited path {ref!r} escapes repository root"
+                        )
+                        continue
+                    candidate = repo_resolved / clean_path
+                    try:
+                        resolved_candidate = candidate.resolve(strict=False)
+                    except (OSError, RuntimeError) as exc:
+                        findings.append(
+                            f"{code} {leaf.ident}: cited path {ref!r} could not be resolved ({exc})"
+                        )
+                        continue
+                    if not resolved_candidate.is_relative_to(repo_resolved):
+                        findings.append(
+                            f"{code} {leaf.ident}: cited path {ref!r} resolves outside repository root"
+                        )
+                        continue
+                    if not (candidate.exists() or clean_path in known_changed):
+                        findings.append(
+                            f"{code} {leaf.ident}: cited path {ref!r} does not exist in candidate checkout or changed_paths"
+                        )
+
+    for lf in doc.exec_leaves:
+        if lf.kind == "E":
+            _verify_leaf(lf, _schema.ACTION_RECEIPT_FIELDS, _lint.C_EXEC_RECEIPT)
+
+    for lf in doc.valid_leaves:
+        if lf.kind == "V":
+            _verify_leaf(lf, _schema.EVIDENCE_BINDING_FIELDS, _lint.C_VALID_EVIDENCE)
+
+    return findings
+
+
 def finalize_precheck(
     repo_root: Path,
     plan_path: Path,
@@ -5240,6 +5396,24 @@ def _finalize_precheck_impl(
             f"pre-transition gate did NOT conform ({lint_res.disposition}); plan left unmoved.",
             evidence,
             tuple(f"{d.code} {d.message}" for d in lint_res.diagnostics),
+        )
+
+    binding_findings = verify_candidate_evidence_bindings(
+        repo_root,
+        plan_text,
+        base_head=base_head,
+        changed_paths=finalize_changed_paths,
+        state=plan_state,
+        path=plan_path,
+    )
+    if binding_findings:
+        evidence["pre_transition"]["disposition"] = "error"
+        evidence["pre_transition"]["diagnostics"].extend(binding_findings)
+        return (
+            EXIT_FINDINGS,
+            "pre-transition gate did NOT conform (error); plan left unmoved.",
+            evidence,
+            tuple(binding_findings),
         )
 
     if not commit_contents_res.ok:

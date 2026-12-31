@@ -20,6 +20,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - [ ] E-01 TODO one observable action.
   - Depends on: none
   - Expected outcome: TODO observable result.
+  - Action receipt:
   - Execution state: pending
 
 Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids.
