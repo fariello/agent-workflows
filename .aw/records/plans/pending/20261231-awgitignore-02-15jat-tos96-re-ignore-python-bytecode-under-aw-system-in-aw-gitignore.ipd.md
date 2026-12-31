@@ -1,6 +1,6 @@
 ---
 id: 15jat-tos96
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/15jat-tos96.jsonl; use `aw show 15jat-tos96`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Re-ignore Python bytecode under .aw/system/ in .aw/.gitignore
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Prevent Python bytecode generated inside `.aw/system/` from appearing as untracked files in Git or triggering false `check.scope-drift` warnings during `aw commit` (backlog item `83qiv-hup47`). Running `python3 -m pytest` imports `.aw/system/workflows/assess/tools/scan_secrets.py` and `.aw/system/workflows/setup-repo/tools/normalize_plan_names.py`, which writes `.pyc` files inside `__pycache__/` subdirectories under `.aw/system/workflows/`. Although the root `.gitignore` ignores `__pycache__/` and `*.pyc`, `.aw/.gitignore` contains `!/system/**`, which overrides those root ignore rules and un-ignores bytecode paths under `.aw/system/`.
+Prevent Python bytecode generated inside `.aw/system/` from appearing as untracked files in Git or triggering false out-of-scope file warnings (`check.scope-drift`) during `aw commit` (backlog item `83qiv-hup47`). Running `python3 -m pytest` imports `.aw/system/workflows/assess/tools/scan_secrets.py` and `.aw/system/workflows/setup-repo/tools/normalize_plan_names.py`, which writes `.pyc` files inside `__pycache__/` subdirectories under `.aw/system/workflows/`. Although the root `.gitignore` ignores `__pycache__/` and `*.pyc`, `.aw/.gitignore` contains `!/system/**`, which overrides those root ignore rules and un-ignores bytecode paths under `.aw/system/`.
 
 This Implementation Plan Document (IPD) adds subtree-scoped bytecode ignore rules (`system/**/__pycache__/` and `system/**/*.pyc`) strictly after `!/system/**` in `.aw/.gitignore`, updates the installer template and backfill routine in `agent_workflows/engine.py`, and adds behavioral regression tests in `tests/test_installer.py` and `tests/test_check_scope_drift.py`.
 
@@ -43,7 +43,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 3: Add installer and Git-ignore behavioral tests in `tests/test_installer.py`
 
 - [ ] E-03 Add behavioral tests in `tests/test_installer.py` covering template presence, fresh install, backfill, idempotence, and real Git ignore evaluation:
-  1. In `tests/test_installer.py::AwGitignoreLaneTests.LANES`, add rows for `system/**/__pycache__/` and `system/**/*.pyc` (with `anchored=False`, because bare-form rewrite repair applies only to `/inbox/`), using a pre-existing `.aw/.gitignore` body that already includes `!/system/**`, `system/layout.json`, and `system/layout.schema.json`. This checks template presence, fresh write with three idempotent re-runs, and backfill with idempotence for both patterns.
+  1. In `tests/test_installer.py::AwGitignoreLaneTests.LANES`, add rows for `system/**/__pycache__/` and `system/**/*.pyc` (with `anchored=False`, because bare-form rewrite repair applies only to `/inbox/`), using a pre-existing `.aw/.gitignore` body that already includes `records/*/untracked/`, `setup-repo-needed.md`, `!/system/**`, `system/layout.json`, and `system/layout.schema.json` (so the non-clobbering survivor check runs alongside the backfill check). This checks template presence, fresh write with three idempotent re-runs, and backfill with idempotence for both patterns.
   2. In `tests/test_installer.py::AwGitignoreSystemUnignoreTests`, add a behavioral test that initializes a temporary Git repository with root `.gitignore` containing `_*`, `__pycache__/`, and `*.pyc`, runs `agent_workflows/engine.py::_ensure_aw_gitignore` across three states (fresh install, backfill onto an existing `.aw/.gitignore` carrying `!/system/**` and `system/layout.json`, and backfill onto an older `.aw/.gitignore` predating `!/system/**`), and verifies real Git behavior:
      - `git check-ignore -v` on `.aw/system/workflows/assess/tools/__pycache__/scan_secrets.cpython-314.pyc` and `.aw/system/workflows/assess/tools/__pycache__/` exits 0 and reports `system/**/__pycache__/` (not `!/system/**`);
      - `git check-ignore -v` on `.aw/system/workflows/assess/tools/scan_secrets.pyc`, `.aw/system/__pycache__/top.cpython-314.pyc`, and `.aw/system/top.pyc` exits 0 and reports `system/**/__pycache__/` or `system/**/*.pyc` (not `!/system/**`);
@@ -59,7 +59,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-04 Add an end-to-end behavioral scope-drift and `aw commit` test in `tests/test_check_scope_drift.py`, commit the four declared scope paths via `aw commit`, and run all repository verification gates:
   1. In `tests/test_check_scope_drift.py::TestCheckScopeDrift`, add a behavioral test mirroring `tests/test_check_scope_drift.py::TestCheckScopeDrift.test_aw_commit_end_to_end_silent_with_gitignored_bytecode_in_new_dir`:
-     - Build a scope-drift fixture repository with root `.gitignore` ignoring `__pycache__/` and `*.pyc`, run `agent_workflows/engine.py::_ensure_aw_gitignore` to write `.aw/.gitignore`, commit both files on the base branch, update the begin receipt's `base_head`, and fast-forward the isolated lane to match.
+     - Build a scope-drift fixture repository with root `.gitignore` ignoring `.aw/state/`, `.aw/worktrees/`, `__pycache__/`, and `*.pyc` (preserving the fixture defaults from `tests/support.py::scope_drift_repo`), run `agent_workflows/engine.py::_ensure_aw_gitignore` to write `.aw/.gitignore`, commit both files on the base branch, update the begin receipt's `base_head`, and fast-forward the isolated lane to match.
      - In the lane, write the declared in-scope file plus untracked Python bytecode files at `.aw/system/workflows/assess/tools/__pycache__/scan_secrets.cpython-314.pyc`, `.aw/system/workflows/setup-repo/tools/__pycache__/normalize_plan_names.cpython-314.pyc`, and `.aw/system/workflows/assess/tools/scan_secrets.pyc`.
      - Verify `git check-ignore -v .aw/system/workflows/assess/tools/__pycache__/scan_secrets.cpython-314.pyc` exits 0 and reports `system/**/__pycache__/` (not `!/system/**`).
      - Verify `agent_workflows/check_engine.py::check_scope_drift` emits zero `check.scope-drift` findings for both the repository root and the lane.
@@ -111,13 +111,13 @@ flowchart TD
     HasUnignore -- "Yes" --> CheckPyc
     InsertUnignore --> CheckPyc{"system/**/__pycache__/ and system/**/*.pyc present?"}
     CheckPyc -- "No" --> AppendPyc["Append missing bytecode rules to additions (strictly after !/system/**)"]
-    CheckPyc -- "Yes" --> Noop["Idempotent no-op (return False)"]
+    CheckPyc -- "Yes" --> NoPycAdd["No bytecode rules added (return False if no other rules changed)"]
     Template --> GitEval
     AppendPyc --> GitEval["Git evaluates .aw/system/ paths"]
-    Noop --> GitEval
-    GitEval --> IsPyc{"Matches system/**/__pycache__/ or system/**/*.pyc?"}
-    IsPyc -- "Yes" --> Ignored["Ignored by Git (no untracked files, no check.scope-drift)"]
-    IsPyc -- "No" --> Tracked["Un-ignored by !/system/** (workflow files like _findings.md stay trackable)"]
+    NoPycAdd --> GitEval
+    GitEval --> IsExcluded{"Matches system/layout.*, system/**/__pycache__/, or system/**/*.pyc?"}
+    IsExcluded -- "Yes" --> Ignored["Ignored by Git (no untracked files, no check.scope-drift)"]
+    IsExcluded -- "No" --> Tracked["Un-ignored by !/system/** (workflow files like _findings.md stay trackable)"]
 ```
 
 1. **`.aw/.gitignore` (Remediation Risk: Low):** Add an explanatory comment and the two subtree-scoped rules `system/**/__pycache__/` and `system/**/*.pyc` immediately after `system/layout.schema.json` (strictly after `!/system/**`).
@@ -155,12 +155,12 @@ No open questions. Backlog item `83qiv-hup47` specifies the exact behavior and a
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Paste actual output from `git diff .aw/.gitignore` confirming `system/**/__pycache__/` and `system/**/*.pyc` appear after `!/system/**` and `system/layout.schema.json`, actual output from `git check-ignore -v .aw/system/workflows/assess/tools/__pycache__/scan_secrets.cpython-314.pyc .aw/system/workflows/assess/tools/scan_secrets.pyc` showing exit 0 matching `system/**/__pycache__/` for the `.cpython-314.pyc` path and `system/**/*.pyc` for the loose `.pyc` path (not `!/system/**`), and exit status from `git check-ignore --no-index .aw/system/workflows/plan-review/steps/_findings.md` showing exit 1 (not ignored).
+  - Required evidence: Paste actual output from `git show HEAD -- .aw/.gitignore` (or `git diff .aw/.gitignore` before committing) confirming `system/**/__pycache__/` and `system/**/*.pyc` appear after `!/system/**` and `system/layout.schema.json`. Paste actual output from `git check-ignore -v .aw/system/workflows/assess/tools/__pycache__/scan_secrets.cpython-314.pyc .aw/system/workflows/assess/tools/scan_secrets.pyc` showing exit 0 matching `system/**/__pycache__/` for the `.cpython-314.pyc` path and `system/**/*.pyc` for the loose `.pyc` path (not `!/system/**`). Record the exit status from `git check-ignore --no-index .aw/system/workflows/plan-review/steps/_findings.md` showing exit 1 (not ignored).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: Paste actual output from `git diff agent_workflows/engine.py` confirming `system/**/__pycache__/` and `system/**/*.pyc` were added to `agent_workflows/engine.py::_AW_GITIGNORE_TEMPLATE` strictly after `!/system/**` and `system/layout.schema.json` and backfilled line-anchored in `agent_workflows/engine.py::_ensure_aw_gitignore` after `!/system/**`, plus actual output from `python3 -m mypy agent_workflows` showing 0 errors.
+  - Required evidence: Paste actual output from `git show HEAD -- agent_workflows/engine.py` (or `git diff agent_workflows/engine.py` before committing) confirming `system/**/__pycache__/` and `system/**/*.pyc` were added to `agent_workflows/engine.py::_AW_GITIGNORE_TEMPLATE` strictly after `!/system/**` and `system/layout.schema.json` and backfilled line-anchored in `agent_workflows/engine.py::_ensure_aw_gitignore` after `!/system/**`. Paste actual output from `python3 -m mypy agent_workflows` showing 0 errors.
   - Observed evidence:
   - Result: pending
 
