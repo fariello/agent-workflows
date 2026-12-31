@@ -180,11 +180,13 @@ def _conforming_body(
     exec_blocks: List[str] = ["### Task group 1: Apply small change\n"]
     val_blocks: List[str] = []
     for i in range(1, e_items + 1):
+        receipt_line = "  - Action receipt: src/app.py\n" if performed else ""
         exec_blocks.append(
             f"- [{box}] E-{i:02d} Update `src/app.py` for step {i}.\n"
             "  - Depends on: none\n"
             f"  - Expected outcome: `src/app.py` reflects step {i}.\n"
-            f"  - Execution state: {exec_state}\n"
+            + receipt_line
+            + f"  - Execution state: {exec_state}\n"
         )
         obs = (
             f"Observed `src/app.py` updated (`VALUE = 2`) with exit code 0 for step {i}."

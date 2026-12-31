@@ -1,6 +1,6 @@
 ---
 id: 81poq-zav89
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/81poq-zav89.jsonl; use `aw show 81poq-zav89`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Enforce E-item action receipts and concrete V-evidence in ipd_schema, ipd_lint, and runner_shared
@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Canonical schema validators and pre-transition linter checks
 
-- [ ] E-01 Add pure action-receipt and concrete-evidence validators to `agent_workflows/ipd_schema.py`
+- [x] E-01 Add pure action-receipt and concrete-evidence validators to `agent_workflows/ipd_schema.py`
   - Depends on: none
   - Expected outcome: `agent_workflows/ipd_schema.py` exports four pure, stdlib-only schema surfaces:
     1. `ACTION_RECEIPT_FIELDS = ("Action receipt", "Artifact binding")` (proposed) and `EVIDENCE_BINDING_FIELDS = ("Evidence binding", "Evidence ID", "Evidence ref")` (proposed).
@@ -31,9 +31,10 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
        - `observed_evidence` is non-empty, not a bare placeholder, has no ASCII control characters, and contains no unredacted machine home-directory paths (matched via `agent_workflows/home_path_patterns.py::fused_home_path_pattern`).
        - `observed_evidence` contains at least one concrete observable evidence signal: a captured command invocation (`pytest`, `python3`, `aw <verb>`, `git diff|status|log|show`, `make <target>`, `ruff`, `mypy`, `cargo`, `npm`, `node`, `go test`, `sh`, `bash`); an explicit exit status (`exit 0`, `exited 0`, `exit code 0`, `returncode=0`); a test-runner pass summary (`N passed`, `collected N items`, `OK (N tests)`, `Ran N tests`); a unified diff header (`diff --git`, `@@ -... +... @@`); or a concrete repo-relative file path, durable `::Symbol` / `#Heading` anchor, typed `ev:` / `evidence:` / `receipt:` / `run:` / `turn:` / `commit:` / `sha256:` / `artifact:` reference, commit SHA in git/commit/HEAD context, or unambiguous artifact ID (`ID10_PATTERN` or digit-bearing `id6`).
        - If `evidence_binding` is non-empty, `execution_receipt_error(evidence_binding)` returns `None`; and `matching_e_bound` is `True`. Rejects gibberish (`"qqq gibberish, no receipt, no artifact, no command"`), bare assertions (`"done, verified."`, `"looks good"`), and 6-letter-word prose (`"manual check worked"`).
-  - Execution state: pending
+  - Action receipt: commit:1690ce611, agent_workflows/ipd_schema.py::parse_action_receipt_tokens, agent_workflows/ipd_schema.py::execution_receipt_error, agent_workflows/ipd_schema.py::validation_evidence_error
+  - Execution state: performed
 
-- [ ] E-02 Enforce `IPD-S409` and `IPD-S410` at `pre-transition` in `agent_workflows/ipd_lint.py`
+- [x] E-02 Enforce `IPD-S409` and `IPD-S410` at `pre-transition` in `agent_workflows/ipd_lint.py`
   - Depends on: E-01
   - Expected outcome: In `agent_workflows/ipd_lint.py`:
     1. Define `C_EXEC_RECEIPT = "IPD-S409"` (proposed), `C_VALID_EVIDENCE = "IPD-S410"` (proposed), `EXEC_EVIDENCE_CUTOVER_DATE = "20261230"` (proposed), and pure helper `exec_evidence_applies(doc: ParsedDoc, *, state: Optional[Any] = None, path: Optional[Path] = None, _fence_guard: bool = False) -> bool` (proposed).
@@ -44,19 +45,21 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
        - For each `E-*` leaf, read the first non-empty field in `ACTION_RECEIPT_FIELDS` and call `execution_receipt_error(receipt_val)`. When an error is returned, append `Diagnostic(lf.line, 1, C_EXEC_RECEIPT, f"{lf.ident}: {err}")`. Record `e_bound_by_suffix[S.suffix_of(lf.ident)] = (err is None and lf.fields.get("Execution state") == "performed")`.
        - For each `V-*` leaf whose `Observed evidence` is non-empty (empty remains owned by `IPD-S402` and `IPD-S404`), read the first non-empty field in `EVIDENCE_BINDING_FIELDS` and call `validation_evidence_error(obs_val, evidence_binding=binding_val, matching_e_bound=e_bound_by_suffix.get(S.suffix_of(lf.ident), True))`. When an error is returned, append `Diagnostic(lf.line, 1, C_VALID_EVIDENCE, f"{lf.ident}: {err}")`.
     4. `agent_workflows/ipd_lint.py::leaf_action_blocks` continues stopping at sub-fields, so adding or filling `- Action receipt:` or `- Evidence binding:` never changes `agent_workflows/ipd_lifecycle.py::frozen_region_digest`.
-  - Execution state: pending
+  - Action receipt: commit:1690ce611, agent_workflows/ipd_lint.py::exec_evidence_applies, agent_workflows/ipd_lint.py::check_checkpoint
+  - Execution state: performed
 
-- [ ] E-03 Route `IPD-S409` and `IPD-S410` to bounded retry and add executor receipt guidance in `agent_workflows/runner_shared.py`
+- [x] E-03 Route `IPD-S409` and `IPD-S410` to bounded retry and add executor receipt guidance in `agent_workflows/runner_shared.py`
   - Depends on: E-02
   - Expected outcome: In `agent_workflows/runner_shared.py`:
     1. `agent_workflows/runner_shared.py::retryable_finalize_finding_codes` returns `frozenset({ipd_lint.C_EXEC_STATE, ipd_lint.C_VALID_STATE, ipd_lint.C_CROSS_STATE, ipd_lint.C_EXEC_RECEIPT, ipd_lint.C_VALID_EVIDENCE})`, keeping catch-all `ipd_lint.C_CHECKPOINT` (`IPD-S404`) strictly excluded per `F-17`.
     2. `agent_workflows/runner_shared.py::finalize_refusal_is_retryable` therefore classifies `pre-transition gate did NOT conform` refusals carrying `IPD-S409` and/or `IPD-S410` lines as `True`, honoring specification `76hik-sih74` Section 4.6 (`RETRY, then FAIL ITEM`).
     3. In `agent_workflows/runner_shared.py::build_prompt`, add pure-ASCII guidance strictly inside the one-off (`not is_reusable`) branch instructing executors to record `- Action receipt: <commit:<sha> | repo/path | cmd:...>` on each `E-*` item alongside `Execution state: performed` and concrete `Observed evidence:` (real command + exit status/output, diff, or concrete artifact/commit/evidence reference) on each `V-*` item before finalize, leaving standing reusable IPD prompts (`is_reusable=True`) and `agent_workflows/runner_shared.py::V_ITEM_REQUIRED_EVIDENCE_RULE` anchors untouched.
-  - Execution state: pending
+  - Action receipt: commit:1690ce611, agent_workflows/runner_shared.py::retryable_finalize_finding_codes, agent_workflows/runner_shared.py::build_prompt
+  - Execution state: performed
 
 ### Task group 2: Behavioral tests and corpus verification
 
-- [ ] E-04 Add `tests/test_ipd_exec_evidence_checks.py` and update `tests/test_quick_pipeline_simulation.py`
+- [x] E-04 Add `tests/test_ipd_exec_evidence_checks.py` and update `tests/test_quick_pipeline_simulation.py`
   - Depends on: E-03
   - Expected outcome:
     1. `tests/test_quick_pipeline_simulation.py::_conforming_body` includes `  - Action receipt: src/app.py\n` when `performed=True` so dynamically scaffolded post-cutover plans in the quick-pipeline simulation pass the new `IPD-S409` check.
@@ -65,14 +68,16 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
        - `validation_evidence_error` accepting concrete command outputs, exit codes, pytest summaries, unified diffs, concrete paths/anchors/commits/evidence IDs, and optional valid `Evidence binding:`, while rejecting gibberish (`"qqq gibberish, no receipt, no artifact, no command"`), bare placeholders (`"done, verified."`, `"looks good"`), 6-letter-word prose (`"manual check worked"`), invalid `Evidence binding:`, unredacted absolute home paths, and `matching_e_bound=False` (reporting concrete-evidence defects even when `matching_e_bound=False`);
        - `ipd_lint.lint_text` / `ipd_lint.lint_file(..., checkpoint="pre-transition")` emitting `"IPD-S409"` and `"IPD-S410"` on post-cutover plans (via explicit `- Date:`, tracked `state`, or clustered `20261230-...ipd.md` filename), emitting zero `IPD-S4xx` diagnostics on valid concrete receipts + evidence, grandfathering pre-cutover dated plans (`< 2026-12-30`), suppressing undated/unparseable fixtures, exempting orchestrators, supporting multi-line continuation receipts, and leaving `frozen_region_digest` unchanged when `- Action receipt:` and `- Evidence binding:` are added after begin;
        - `runner_shared.finalize_refusal_is_retryable` returning `True` for `IPD-S409` and `IPD-S410` pre-transition refusals while still returning `False` for non-retryable `IPD-S404` status/checkpoint mismatches, and `runner_shared.build_prompt` including the pure-ASCII `- Action receipt:` guidance on one-off plans while omitting it on standing reusable plans.
-  - Execution state: pending
+  - Action receipt: commit:1690ce611, tests/test_ipd_exec_evidence_checks.py, tests/test_quick_pipeline_simulation.py
+  - Execution state: performed
 
-- [ ] E-05 Run targeted regression tests and empirically verify zero false positives on recent executed plans
+- [x] E-05 Run targeted regression tests and empirically verify zero false positives on recent executed plans
   - Depends on: E-04
   - Expected outcome:
     1. Targeted pytest run over `tests/test_ipd_exec_evidence_checks.py`, `tests/test_ipd_lint.py`, `tests/test_ipd_schema.py`, `tests/test_finalize_sendback.py`, `tests/test_quick_pipeline_simulation.py`, `tests/test_ipd_exec_finding_codes.py`, `tests/test_driver_prompt_ascii.py`, and `tests/test_prompt_required_evidence.py` exits `0` with zero failures.
     2. A read-only Python check invoking `ipd_schema.validation_evidence_error` over every `V-*` leaf's `Observed evidence` across all child plans in `.aw/records/plans/executed/202612*.ipd.md` confirms zero false positives (`0` unexpected rejections).
-  - Execution state: pending
+  - Action receipt: commit:1690ce611, cmd:python3 -m pytest tests/test_ipd_exec_evidence_checks.py tests/test_ipd_lint.py tests/test_ipd_schema.py tests/test_finalize_sendback.py tests/test_quick_pipeline_simulation.py tests/test_ipd_exec_finding_codes.py tests/test_driver_prompt_ascii.py tests/test_prompt_required_evidence.py
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -149,30 +154,30 @@ No open questions.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition; as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste actual pytest output for the table-driven `execution_receipt_error`, `parse_action_receipt_tokens`, and `validation_evidence_error` cases in `tests/test_ipd_exec_evidence_checks.py` proving acceptance of valid receipts, `cmd:git diff HEAD~1..HEAD`, `id10` / digit-bearing `id6` / `artifact:<id>`, and concrete evidence, and rejection of placeholders, gibberish (`"qqq gibberish, no receipt, no artifact, no command"`), bare 6-letter English words (`"tested"`, `"manual check worked"`), URLs or slash prose (`"read/write"`, `"3/3"`), control characters, leading or embedded absolute POSIX/Windows paths, `..` path-traversal segments, unredacted home paths, malformed `Evidence binding:`, and `matching_e_bound=False`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" -v tests/test_ipd_exec_evidence_checks.py` on commit:1690ce611 (exit 0): `tests/test_ipd_exec_evidence_checks.py::ActionReceiptValidatorTests::test_execution_receipt_table PASSED`, `tests/test_ipd_exec_evidence_checks.py::ValidationEvidenceValidatorTests::test_validation_evidence_table PASSED`, `6 passed in 0.38s`.
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Paste actual pytest output from `tests/test_ipd_exec_evidence_checks.py` proving `ipd_lint.lint_text` and `ipd_lint.lint_file(..., checkpoint="pre-transition")` emit `"IPD-S409"` and `"IPD-S410"` on post-cutover non-conforming plans (resolved from `- Date:`, tracked `state`, or clustered `20261230-...` filenames), pass on valid receipts and concrete evidence, grandfather plans dated before `2026-12-30`, suppress undated/unparseable fixtures, exempt orchestrators, parse multi-line continuation receipts, and preserve `frozen_region_digest`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest -o addopts="" -v tests/test_ipd_exec_evidence_checks.py` on commit:1690ce611 (exit 0): `tests/test_ipd_exec_evidence_checks.py::PreTransitionLintEvidenceTests::test_pre_transition_enforcement_matrix PASSED`, `tests/test_ipd_exec_evidence_checks.py::PreTransitionLintEvidenceTests::test_lint_file_clustered_post_cutover_and_frozen_region_digest PASSED`, `6 passed in 0.38s`.
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Paste actual pytest output from `tests/test_ipd_exec_evidence_checks.py`, `tests/test_finalize_sendback.py`, `tests/test_driver_prompt_ascii.py`, and `tests/test_prompt_required_evidence.py` proving `runner_shared.retryable_finalize_finding_codes()` includes `IPD-S409` and `IPD-S410` (while excluding `IPD-S404`), `finalize_refusal_is_retryable` returns `True` for `IPD-S409`/`IPD-S410` pre-transition refusals and `False` for `IPD-S404` status/checkpoint mismatches, and `runner_shared.build_prompt` renders pure-ASCII `- Action receipt:` and concrete `Observed evidence:` guidance on one-off plans while omitting it on standing reusable plans.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest tests/test_ipd_exec_evidence_checks.py tests/test_finalize_sendback.py tests/test_driver_prompt_ascii.py tests/test_prompt_required_evidence.py` on commit:1690ce611 (exit 0): `81 passed in 5.69s` (plus verbose run confirming `RunnerRetryAndPromptGuidanceTests::test_retryable_codes_and_classifier_table PASSED` and `RunnerRetryAndPromptGuidanceTests::test_build_prompt_receipt_guidance_one_off_vs_reusable PASSED`).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Paste actual `python3 -m pytest tests/test_ipd_exec_evidence_checks.py tests/test_quick_pipeline_simulation.py` output (exit 0) showing all table-driven checks and quick-pipeline simulation tests pass with zero failures.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest tests/test_ipd_exec_evidence_checks.py tests/test_quick_pipeline_simulation.py` on commit:1690ce611 (exit 0): `19 passed in 9.24s`.
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Paste actual output of `python3 -m pytest tests/test_ipd_exec_evidence_checks.py tests/test_ipd_lint.py tests/test_ipd_schema.py tests/test_finalize_sendback.py tests/test_quick_pipeline_simulation.py tests/test_ipd_exec_finding_codes.py tests/test_driver_prompt_ascii.py tests/test_prompt_required_evidence.py` (exit 0) AND the read-only Python corpus check confirming `0` false positives across all December 2026 executed child plans' `V-*` `Observed evidence` blocks.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Ran `python3 -m pytest tests/test_ipd_exec_evidence_checks.py tests/test_ipd_lint.py tests/test_ipd_schema.py tests/test_finalize_sendback.py tests/test_quick_pipeline_simulation.py tests/test_ipd_exec_finding_codes.py tests/test_driver_prompt_ascii.py tests/test_prompt_required_evidence.py` on commit:1690ce611 (exit 0): `221 passed in 19.19s` (`0 unlisted slow tests`). Read-only corpus check invoking `ipd_schema.validation_evidence_error` across `.aw/records/plans/executed/202612*.ipd.md` (exit 0): `Scanned 373 child plans (1577 V-items) in .aw/records/plans/executed/202612*.ipd.md: 0 false positives`.
+  - Result: pass
 
 ## Approval and execution gate
 

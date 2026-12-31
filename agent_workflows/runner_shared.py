@@ -12689,6 +12689,8 @@ def retryable_finalize_finding_codes() -> frozenset[str]:
             ipd_lint.C_EXEC_STATE,
             ipd_lint.C_VALID_STATE,
             ipd_lint.C_CROSS_STATE,
+            ipd_lint.C_EXEC_RECEIPT,
+            ipd_lint.C_VALID_EVIDENCE,
         }
     )
 
@@ -52958,6 +52960,7 @@ def build_prompt(
             f"\n{_build_reusable_execution_rules_notice(outcome, str(item['id6']))}"
         )
         v_item_evidence_rule = REUSABLE_V_ITEM_REQUIRED_EVIDENCE_RULE
+        exec_receipt_block = ""
         reusable_instance_schema = (
             '  "reusable_instance": {\n'
             '    "e_items": {"E-01": {"execution_state": "performed"}},\n'
@@ -52977,6 +52980,12 @@ def build_prompt(
         )
         role_block = f"\n{role_notice}" if role_notice else ""
         v_item_evidence_rule = V_ITEM_REQUIRED_EVIDENCE_RULE
+        exec_receipt_block = (
+            "\n\nBefore finalize, record `- Action receipt: <commit:<sha> | repo/path | cmd:...>` "
+            "on each `E-*` item alongside `Execution state: performed`, and record concrete "
+            "`Observed evidence:` (real command + exit status/output, diff, or concrete "
+            "artifact/commit/evidence reference) on each `V-*` item."
+        )
         reusable_instance_schema = ""
     budget_notice = build_turn_budget_notice(state)
     budget_block = f"\n\n{budget_notice}" if budget_notice else ""
@@ -53113,7 +53122,7 @@ minutes in this repository. Never end your turn while waiting for a command you 
 command genuinely cannot finish in this turn, treat that as a deferred question and record the
 preserved state, rather than exiting with the work outstanding. Run narrowed checks with `python3 -m pytest <test_file>`; run the FULL suite with `aw suite` (cached when the tree has not changed, bounded worker count); paste its output.
 
-{v_item_evidence_rule}{aw_item_body}{budget_block}
+{v_item_evidence_rule}{exec_receipt_block}{aw_item_body}{budget_block}
 {role_block}
 Before exiting, write valid JSON to {outcome} with at least:
 {{
