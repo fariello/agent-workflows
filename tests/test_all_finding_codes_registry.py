@@ -136,6 +136,9 @@ class TestAllFindingCodesRegistry(unittest.TestCase):
         cls.spec_rows, cls.spec_by_section = _parse_spec_sections_4_2_to_4_11(
             cls.spec_path
         )
+        # Warm the AST reachability cache once per worker so randomized test order
+        # does not attribute cold-start graph construction to an individual test call.
+        run_evidence.prove_predicate_reachability("ipd_lint.check_checkpoint")
 
     def test_spec_tables_match_unified_registry_byte_for_byte(self) -> None:
         """All 69 codes across Sections 4.2-4.11 match SPEC_76HIK_FINDING_CODES verbatim."""
@@ -167,7 +170,7 @@ class TestAllFindingCodesRegistry(unittest.TestCase):
     def test_validate_all_finding_tables_passes_and_partition_counts_match(
         self,
     ) -> None:
-        """validate_all_finding_tables() succeeds with 61 BOUND, 8 UNBOUND-BY-DEPENDENCY, 0 UNBOUND-UNBUILT."""
+        """validate_all_finding_tables() succeeds with 63 BOUND, 6 UNBOUND-BY-DEPENDENCY, 0 UNBOUND-UNBUILT."""
         res = run_evidence.validate_all_finding_tables()
         self.assertTrue(res.ok, f"Unexpected findings: {res.findings}")
         self.assertEqual(res.findings, ())
@@ -187,9 +190,27 @@ class TestAllFindingCodesRegistry(unittest.TestCase):
             for r in run_evidence.SPEC_76HIK_FINDING_CODES
             if r.binding == run_evidence.UNBOUND_UNBUILT
         ]
-        self.assertEqual(len(bound_rows), 61)
-        self.assertEqual(len(unbound_dep_rows), 8)
+        self.assertEqual(len(bound_rows), 63)
+        self.assertEqual(len(unbound_dep_rows), 6)
         self.assertEqual(len(unbound_unbuilt_rows), 0)
+
+    def test_all_eleven_ipd_exec_codes_are_bound_and_reachable(self) -> None:
+        """All eleven Section 4.6 IPD-EXEC-* codes are BOUND with resolving, reachable predicates."""
+        self.assertEqual(len(run_evidence.IPD_EXEC_FINDING_CODES), 11)
+        for row in run_evidence.IPD_EXEC_FINDING_CODES:
+            with self.subTest(code=row.code):
+                self.assertEqual(row.binding, run_evidence.BOUND)
+                self.assertEqual(row.waiting_on, "")
+                self.assertTrue(row.predicates)
+                verdicts = run_evidence.predicate_verdicts_for(row.code)
+                self.assertEqual(set(verdicts.keys()), set(row.predicates))
+                for pred in row.predicates:
+                    self.assertIsNotNone(_resolve_predicate_symbol(pred))
+                    self.assertEqual(
+                        verdicts[pred],
+                        run_evidence.REACHABLE,
+                        f"{row.code} predicate {pred!r} is not reachable: {verdicts}",
+                    )
 
     def test_all_three_ipd_reuse_codes_are_bound_and_reachable(self) -> None:
         """All three Section 4.7 IPD-REUSE-* codes are BOUND with resolving, reachable predicates."""
@@ -269,7 +290,7 @@ class TestAllFindingCodesRegistry(unittest.TestCase):
             for r in run_evidence.SPEC_76HIK_FINDING_CODES
             if r.binding == run_evidence.UNBOUND_BY_DEPENDENCY
         ]
-        self.assertEqual(len(unbound_rows), 8)
+        self.assertEqual(len(unbound_rows), 6)
         for row in unbound_rows:
             with self.subTest(code=row.code):
                 ids = _OWNER_ID_RE.findall(row.waiting_on)

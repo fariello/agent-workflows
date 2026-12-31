@@ -65,22 +65,22 @@ Constraints honored: pre-release (no backward-compatibility shims or legacy alia
 design-against-roles (no dependence on current internal filenames).
 
 READ SECTION 4's FINDING CODES AGAINST THEIR MEASURED REGISTRY BINDINGS (re-measured 2026-12-30
-by Set `reuseipd` plans `62yub-xeq40`, `43kim-mis86`, and `92pig-ser24`; previously re-measured
-2026-12-29 by Set `findcodes` plans `29huc-saj30`, `49qed-zoz47`, and `77zav-vaf49`; previously
-re-measured 2026-09-22 at `2815aa56` by plan `60baj-rag88`, which retired `RUN-NO-PUSH`;
+by Set `execevidence` plans `81poq-zav89`, `99qaf-buc52`, and `25moy-rex59`; previously re-measured
+2026-12-30 by Set `reuseipd` plans `62yub-xeq40`, `43kim-mis86`, and `92pig-ser24`; previously
+re-measured 2026-12-29 by Set `findcodes` plans `29huc-saj30`, `49qed-zoz47`, and `77zav-vaf49`;
+previously re-measured 2026-09-22 at `2815aa56` by plan `60baj-rag88`, which retired `RUN-NO-PUSH`;
 re-measured 2026-09-20 at `007d05e1`; first measured 2026-09-05).
 `agent_workflows/run_evidence.py::SPEC_76HIK_FINDING_CODES` registers all 69 surviving finding codes
 across Sections 4.2 through 4.11 and is self-validated by
 `agent_workflows/run_evidence.py::validate_all_finding_tables`:
-- **61 `BOUND` and statically reachable** from runner entrypoints (`RUN-*` 11/11 in Section 4.2,
+- **63 `BOUND` and statically reachable** from runner entrypoints (`RUN-*` 11/11 in Section 4.2,
   `IPD-DEP-*` 5/5 in Section 4.3, `IPD-REVIEW-*` 7/7 in Section 4.4, `IPD-HUMAN-APPROVAL` and
-  `IPD-AUTO-APPROVAL` 2/2 in Section 4.5, `IPD-EXEC-*` 9/11 in Section 4.6, `IPD-REUSE-*` 3/3 in
+  `IPD-AUTO-APPROVAL` 2/2 in Section 4.5, `IPD-EXEC-*` 11/11 in Section 4.6, `IPD-REUSE-*` 3/3 in
   Section 4.7, `SPEC-*` 14/14 in Section 4.8, `BACKLOG-*` 6/6 in Section 4.9,
   `PROMPT-UNVERIFIABLE` 1/7 in Section 4.10, and `NONRUN-*` 3/3 in Section 4.11);
-- **8 `UNBOUND-BY-DEPENDENCY` citing live durable owners**: `IPD-EXEC-E-COMPLETE` and
-  `IPD-EXEC-V-EVIDENCE` (graduated backlog `20pic-dex34`, Set `execrecord`, specification
-  `34yef-mak44`) and the 6 Run-contract `PROMPT-*` codes (blocked sibling backlog `24qim-bev60`,
-  deferred past release `2.0.0` via `Gate-Ref: 60zop-sep21`);
+- **6 `UNBOUND-BY-DEPENDENCY` citing live durable owners**: only the 6 Run-contract `PROMPT-*`
+  codes (blocked sibling backlog `24qim-bev60`, deferred past release `2.0.0` via
+  `Gate-Ref: 60zop-sep21`);
 - **0 `UNBOUND-UNBUILT`** codes remain; and
 - **2 retired Section 4.2 codes**: `RUN-NO-PUSH` (retired 2026-09-08 by `60baj-rag88` because no
   host push-denial enforcement exists and every cheap mechanism is evadable) and `RUN-COMMIT-GATEWAY`
@@ -94,7 +94,7 @@ predicates. Several enforcers emit these finding codes directly (including `prod
 for `SPEC-*` and `BACKLOG-*`, `reusable_ipd.py` and `runner_shared.py` for `IPD-REUSE-*`, and
 `host_sandbox_profile.py` for `RUN-HOST-CAPABILITY`), while other families still emit their native
 diagnostic codes (`IPD-*`, `check.*`, `spec.*`). Cite each family's shipped enforcer symbols
-recorded in Sections 4.2 through 4.11 alongside the finding code, and treat the 8
+recorded in Sections 4.2 through 4.11 alongside the finding code, and treat the 6
 `UNBOUND-BY-DEPENDENCY` codes as owned unbuilt specifications until their carriers land.
 
 LIKEWISE, SEVERAL COMMANDS IN SECTION 2.1's GRAMMAR DO NOT EXIST as written (re-measured 2026-09-20
@@ -1064,7 +1064,7 @@ Shipped enforcers (2/2 `BOUND` in `agent_workflows/run_evidence.py::IPD_APPROVAL
 
 The checker finds run-owned commits by required immutable trailers such as `AW-Run: <run-id>` and `AW-Item: <id6>`, then proves their tree diffs. It does not assume every commit between baseline and ending HEAD belongs to this run. This permits unrelated concurrent commits while refusing any overlap with the item's lease or scope.
 
-Shipped enforcers (9/11 `BOUND`, 2/11 `UNBOUND-BY-DEPENDENCY` in `agent_workflows/run_evidence.py::IPD_EXEC_FINDING_CODES`): `IPD-EXEC-READY`, `IPD-EXEC-BEGIN-RECEIPT`, `IPD-EXEC-EV-BIJECTION`, `IPD-EXEC-SCOPE`, `IPD-EXEC-PRE-TRANSITION`, `IPD-EXEC-TERMINAL-TRANSACTION`, `IPD-EXEC-POST-TRANSITION`, `IPD-EXEC-REFERENCES`, and `IPD-EXEC-WORKTREE-CLEAN` are `BOUND` to `agent_workflows/ipd_lifecycle.py::begin`, `agent_workflows/ipd_lifecycle.py::finalize_precheck`, `agent_workflows/ipd_lifecycle.py::finalize`, `agent_workflows/ipd_lifecycle.py::finalize_journal_path`, `agent_workflows/ipd_lifecycle.py::_reconcile_scope`, `agent_workflows/ipd_schema.py::bijection_errors`, `agent_workflows/ipd_lint.py::lint_file` (native `IPD-S*` diagnostics), `agent_workflows/runner_shared.py::dependency_status_detailed`, `agent_workflows/check_engine.py::check_refs`, `agent_workflows/check_engine.py::check_release_gate_consistency`, and `agent_workflows/check_engine.py::check_ipd_dependencies`. `IPD-EXEC-E-COMPLETE` and `IPD-EXEC-V-EVIDENCE` remain `UNBOUND-BY-DEPENDENCY` waiting on structured execution-record action receipts, artifact bindings, and concrete evidence IDs owned by graduated backlog `20pic-dex34` (Set `execrecord`, specification `34yef-mak44`).
+Shipped enforcers (11/11 `BOUND` in `agent_workflows/run_evidence.py::IPD_EXEC_FINDING_CODES`): `IPD-EXEC-READY`, `IPD-EXEC-BEGIN-RECEIPT`, `IPD-EXEC-EV-BIJECTION`, `IPD-EXEC-SCOPE`, `IPD-EXEC-PRE-TRANSITION`, `IPD-EXEC-TERMINAL-TRANSACTION`, `IPD-EXEC-POST-TRANSITION`, `IPD-EXEC-REFERENCES`, and `IPD-EXEC-WORKTREE-CLEAN` are `BOUND` to `agent_workflows/ipd_lifecycle.py::begin`, `agent_workflows/ipd_lifecycle.py::finalize_precheck`, `agent_workflows/ipd_lifecycle.py::finalize`, `agent_workflows/ipd_lifecycle.py::finalize_journal_path`, `agent_workflows/ipd_lifecycle.py::_reconcile_scope`, `agent_workflows/ipd_schema.py::bijection_errors`, `agent_workflows/ipd_lint.py::lint_file` (native `IPD-S*` diagnostics), `agent_workflows/runner_shared.py::dependency_status_detailed`, `agent_workflows/check_engine.py::check_refs`, `agent_workflows/check_engine.py::check_release_gate_consistency`, and `agent_workflows/check_engine.py::check_ipd_dependencies`. `IPD-EXEC-E-COMPLETE` is `BOUND` to `agent_workflows/ipd_lint.py::check_checkpoint`, `agent_workflows/ipd_schema.py::execution_row_error`, `agent_workflows/ipd_schema.py::execution_receipt_error`, and `agent_workflows/ipd_lifecycle.py::verify_candidate_evidence_bindings` (native `IPD-S401` and `IPD-S409` diagnostics); `IPD-EXEC-V-EVIDENCE` is `BOUND` to `agent_workflows/ipd_lint.py::check_checkpoint`, `agent_workflows/ipd_schema.py::validation_row_error`, `agent_workflows/ipd_schema.py::cross_state_error`, `agent_workflows/ipd_schema.py::validation_evidence_error`, and `agent_workflows/ipd_lifecycle.py::verify_candidate_evidence_bindings` (native `IPD-S402`, `IPD-S403`, and `IPD-S410` diagnostics), shipped by Set `execevidence` (`81poq-zav89`, `99qaf-buc52`, `25moy-rex59`, graduating backlog `98vek-hot86`).
 
 ### 4.7 Reusable IPD execution verification
 

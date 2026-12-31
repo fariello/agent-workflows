@@ -100,11 +100,15 @@ Fail-closed rules (identical at every checkpoint here):
 
 Execute the plan's `## Detailed Implementation Checklist (TODO)` items in dependency order. Mark an
 `E-*` item `- [x]` with `Execution state: performed` ONLY after performing the action (that mark is
-NOT validation). Then complete the `## Validation and cross-check` pass: for each `V-NN`, inspect
-independently checkable evidence, fill `Observed evidence:`, and set `Result: pass` only when the
-evidence supports the expected outcome. Commit the plan's PRODUCT changes path-scoped as you go
-(never `git add -A`/`-a`; never push). The terminal lifecycle transition is NOT one of these
-checklist items; it happens only at Checkpoint 2 below.
+NOT validation), and populate `- Action receipt:` (or `- Artifact binding:`) on each child `E-*`
+item with a concrete receipt reference such as `commit:<sha>`, a repository-relative path, or a
+`cmd:...` record (`IPD-S409`). Then complete the `## Validation and cross-check` pass: for each
+`V-NN`, inspect independently checkable evidence, fill `Observed evidence:` with concrete command,
+exit status, test output, diff, commit, or artifact evidence (and an optional `- Evidence binding:`
+/ `- Evidence ID:` / `- Evidence ref:` field when linking an explicit artifact or commit,
+`IPD-S410`), and set `Result: pass` only when the evidence supports the expected outcome. Commit the
+plan's PRODUCT changes path-scoped as you go (never `git add -A`/`-a`; never push). The terminal
+lifecycle transition is NOT one of these checklist items; it happens only at Checkpoint 2 below.
 
 When an agent writes or revises plan text during execution (for example a re-scope or a new open
 question), it follows `../technical-writing/technical-writing.md`; it never rewrites recorded evidence,
@@ -116,8 +120,10 @@ Completion gate: do not claim done or move a plan to `executed/` until
 `aw ipd lint --phase pre-transition` reports `conforming` and every validation item (`V-*`) is
 verified with concrete pasted evidence (real commands run and actual output pasted).
 
-When every `E-*` is `performed`+checked and every `V-*` is `pass`+checked with nonempty observed
-evidence, run:
+When every `E-*` is `performed`+checked with a valid `- Action receipt:` (post-cutover child plans,
+`IPD-S409`) and every `V-*` is `pass`+checked with concrete `Observed evidence:` (`IPD-S410`, plus
+any cited commits or repository-relative paths resolving in candidate repository state during
+`aw ipd finalize`), run:
 
     aw ipd lint --phase pre-transition --agent <plan-file>
 

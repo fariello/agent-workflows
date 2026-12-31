@@ -112,28 +112,26 @@ class IpdExecFindingCodesTests(unittest.TestCase):
                 )
 
     def test_binding_honesty_e05(self) -> None:
-        """E-05 / V-05: Resolve predicates, drive them on synthetic plans, and pin F-13 coverage hole."""
-        # (a) Resolve every symbol named in predicates and assert callable
+        """E-05 / V-05: Resolve all 11 BOUND predicates, drive them on synthetic plans, and prove IPD-S409/IPD-S410 enforcement."""
+        # (a) Every row in IPD_EXEC_FINDING_CODES is BOUND with empty waiting_on and callable predicates
+        self.assertEqual(len(run_evidence.IPD_EXEC_FINDING_CODES), 11)
         for row in run_evidence.IPD_EXEC_FINDING_CODES:
-            if row.binding == run_evidence.BOUND:
+            self.assertEqual(
+                row.binding,
+                run_evidence.BOUND,
+                f"Expected {row.code} to be BOUND, got {row.binding!r}",
+            )
+            self.assertEqual(
+                row.waiting_on,
+                "",
+                f"BOUND row {row.code} must have empty waiting_on, got {row.waiting_on!r}",
+            )
+            self.assertTrue(row.predicates, f"BOUND row {row.code} has no predicates")
+            for sym in row.predicates:
+                fn = _resolve_predicate(sym)
                 self.assertTrue(
-                    row.predicates, f"BOUND row {row.code} has no predicates"
-                )
-                for sym in row.predicates:
-                    fn = _resolve_predicate(sym)
-                    self.assertTrue(
-                        callable(fn),
-                        f"Resolved predicate {sym} for {row.code} is not callable",
-                    )
-            else:
-                self.assertEqual(
-                    row.predicates,
-                    (),
-                    f"Unbound row {row.code} must have empty predicates",
-                )
-                self.assertTrue(
-                    row.waiting_on,
-                    f"Unbound row {row.code} must describe what it waits on",
+                    callable(fn),
+                    f"Resolved predicate {sym} for {row.code} is not callable",
                 )
 
         with tempfile.TemporaryDirectory() as td:
@@ -199,12 +197,11 @@ class IpdExecFindingCodesTests(unittest.TestCase):
             self.assertIn("IPD-S401", codes2)
             self.assertIn("IPD-S402", codes2)
 
-            # (c) PIN THE COVERAGE HOLE THAT DECIDED E-02:
-            # A plan whose checkboxes are all ticked, performed, pass, and Observed evidence
-            # is literal gibberish with no receipt, artifact or command emits ZERO IPD-S40x diagnostics.
+            # (c) Prove the coverage hole is closed on a post-cutover (2026-12-30) dated plan:
+            # missing Action receipt + gibberish Observed evidence MUST emit BOTH IPD-S409 and IPD-S410.
             p3_text = RecordBuilder().plan(
                 title="test gibberish evidence",
-                when="2026-09-30",
+                when="2026-12-30",
                 plan_role="child",
                 scope_paths="test.py",
                 item_dependencies="none",
@@ -218,22 +215,67 @@ class IpdExecFindingCodesTests(unittest.TestCase):
                 highest_e_allocated="01",
                 author="test",
                 id6="sy0003",
-                approval="2026-09-30",
+                approval="2026-12-30",
                 body="## Detailed Implementation Checklist (TODO)\n- [x] E-01 step\n  - Depends on: none\n  - Expected outcome: done\n  - Execution state: performed\n\n## Validation and cross-check (verify before reporting done)\n- [x] V-01 validates E-01\n  - Required evidence: none\n  - Observed evidence: qqq gibberish, no receipt, no artifact, no command\n  - Result: pass",
                 text_only=True,
             )
-            f3 = Path(td) / "gibberish.ipd.md"
+            f3 = Path(td) / "20261230-test-01-sy0003-gibberish.ipd.md"
             f3.write_text(p3_text, encoding="utf-8")
             res3 = ipd_lint.lint_file(f3, checkpoint="pre-transition")
-            s4_diags = [d for d in res3.diagnostics if d.code.startswith("IPD-S4")]
-            self.assertEqual(
-                s4_diags,
-                [],
-                (
-                    f"Expected zero IPD-S40x diagnostics for gibberish evidence, got {s4_diags}. "
-                    "An IPD-S40x diagnostic appearing here means the coverage hole may have closed "
-                    "and the binding must be RE-MEASURED rather than that the test is wrong."
+            codes3 = [d.code for d in res3.diagnostics]
+            self.assertIn(
+                "IPD-S409",
+                codes3,
+                f"Expected IPD-S409 for missing Action receipt on post-cutover plan, got {res3.diagnostics}",
+            )
+            self.assertIn(
+                "IPD-S410",
+                codes3,
+                f"Expected IPD-S410 for gibberish Observed evidence on post-cutover plan, got {res3.diagnostics}",
+            )
+
+            # (d) A post-cutover dated plan with a valid Action receipt and concrete Observed evidence
+            # emits ZERO IPD-S4xx diagnostics at pre-transition.
+            p4_text = RecordBuilder().plan(
+                title="test valid evidence",
+                when="2026-12-30",
+                plan_role="child",
+                scope_paths="test.py",
+                item_dependencies="none",
+                status="approved",
+                readiness="go-pending-approval",
+                work_kind="chore",
+                priority="low",
+                from_backlog="test",
+                set="test",
+                order=1,
+                highest_e_allocated="01",
+                author="test",
+                id6="sy0004",
+                approval="2026-12-30",
+                body=(
+                    "## Detailed Implementation Checklist (TODO)\n"
+                    "- [x] E-01 step\n"
+                    "  - Depends on: none\n"
+                    "  - Expected outcome: done\n"
+                    "  - Action receipt: commit:1a2b3c4, test.py\n"
+                    "  - Execution state: performed\n\n"
+                    "## Validation and cross-check (verify before reporting done)\n"
+                    "- [x] V-01 validates E-01\n"
+                    "  - Required evidence: pytest output\n"
+                    "  - Observed evidence: Ran `python3 -m pytest tests/test_ipd_exec_finding_codes.py` on commit:1a2b3c4 (exit 0): 5 passed in 0.42s.\n"
+                    "  - Result: pass"
                 ),
+                text_only=True,
+            )
+            f4 = Path(td) / "20261230-test-01-sy0004-valid.ipd.md"
+            f4.write_text(p4_text, encoding="utf-8")
+            res4 = ipd_lint.lint_file(f4, checkpoint="pre-transition")
+            s4_diags4 = [d for d in res4.diagnostics if d.code.startswith("IPD-S4")]
+            self.assertEqual(
+                s4_diags4,
+                [],
+                f"Expected zero IPD-S4xx diagnostics for valid Action receipt and concrete Observed evidence, got {s4_diags4}",
             )
 
     def test_non_regression_e06(self) -> None:

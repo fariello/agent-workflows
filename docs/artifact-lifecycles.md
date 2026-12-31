@@ -205,14 +205,22 @@ while the plan still reads `approved`.
    checkpoint, freezes the plan's requirements and `scope_paths`, and writes a local receipt under
    `.aw/state/ipd-lifecycle/<id6>.receipt.json`. It refuses when uncommitted changes already sit
    inside the plan's own declared paths.
-4. **Execute.** Perform each `E-*` step, marking it `performed`. Then verify each `V-*` step, pasting
-   the real observed evidence and marking it `pass`. Commit product changes as you go with
-   `aw commit <plan> -- <paths>`.
+4. **Execute.** Perform each `E-*` step, record a concrete `- Action receipt:` (for example
+   `commit:<sha>`, a repository-relative path, or `cmd:...`) on each child `E-*` row, and mark it
+   `performed`. Then verify each `V-*` step, pasting real concrete `Observed evidence:` (command,
+   exit status, test output, diff, or artifact locator; optionally accompanied by
+   `- Evidence binding:`, `- Evidence ID:`, or `- Evidence ref:`) and marking it `pass`. Commit
+   product changes as you go with `aw commit <plan> -- <paths>`.
 5. **Finalize** (`approved` -> `executed`).
    `aw ipd finalize <plan> --actor <agent/model> -m "<summary>" --apply` checks the receipt, runs
-   the `pre-transition` lint, computes git `changed_paths` (with `-M` rename `from_path`, excluding
+   the `pre-transition` lint (which enforces `IPD-S409` for `E-*` `- Action receipt:` entries and
+   `IPD-S410` for concrete, non-placeholder `V-*` `Observed evidence:` on post-cutover child plans),
+   computes git `changed_paths` (with `-M` rename `from_path`, excluding
    the plan Markdown file and its metadata log, and failing closed when the begin receipt or base
-   commit is missing), and reconciles scope in both directions. Every changed path outside
+   commit is missing), verifies candidate-state commit and repository-relative path bindings on
+   `E-*` and `V-*` rows (`agent_workflows/ipd_lifecycle.py::verify_candidate_evidence_bindings`,
+   refusing unresolved commits, missing paths, or repo-escaping paths with retryable `IPD-S409` and
+   `IPD-S410` findings), and reconciles scope in both directions. Every changed path outside
    `scope_paths` needs `--scope-reason path=why`, and every declared path left unchanged needs
    `--scope-ack path`. It also accepts optional verification flags (`--verifier-verdict
    agrees|disagrees|not-checked|unrecognized`, `--decided-by driver|verifier|human`, and

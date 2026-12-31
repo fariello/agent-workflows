@@ -2219,25 +2219,29 @@ def validate_finding_table() -> EvidenceValidationResult:
 # WHAT THIS TABLE IS (AND IS NOT).
 # Spec `76hik-sih74` Section 4.6 specifies eleven `IPD-EXEC-*` finding codes. Originally (`96ruh-tor56`)
 # this table carried only the three pre-transition rows; plan `77zav-vaf49` expanded it to all 11
-# Section 4.6 rows with honest per-clause binding states: 9 `BOUND` to shipped, reachable predicates in
-# `ipd_lifecycle`, `ipd_lint`, `ipd_schema`, `runner_shared`, and `check_engine`, and 2 kept honestly
-# `UNBOUND_BY_DEPENDENCY` (`IPD-EXEC-E-COMPLETE`, `IPD-EXEC-V-EVIDENCE`) citing graduated backlog
-# `20pic-dex34` (Set `execrecord`, approved specification `34yef-mak44`).
+# Section 4.6 rows with honest per-clause binding states (9 `BOUND`, 2 `UNBOUND_BY_DEPENDENCY`).
+# Set `execevidence` (`81poq-zav89`, `99qaf-buc52`, `25moy-rex59`, graduating backlog `98vek-hot86`)
+# shipped action-receipt validation (`ipd_schema.execution_receipt_error`), concrete validation
+# evidence checks (`ipd_schema.validation_evidence_error`), pre-transition enforcement
+# (`ipd_lint.check_checkpoint` `IPD-S409` / `IPD-S410`), and candidate-state binding verification
+# (`ipd_lifecycle.verify_candidate_evidence_bindings`), bringing Section 4.6 to 11/11 `BOUND`
+# (0 `UNBOUND_BY_DEPENDENCY`).
 #
 # WHY A SEPARATE TABLE AND NOT APPENDED TO `RUN_FINDING_CODES`.
 # Appending these rows to `RUN_FINDING_CODES` breaks `validate_finding_table()` at runtime with
 # `RC-COUNT` and `RC-NAME`. Those tripwires are deliberate and load-bearing. `IPD_EXEC_FINDING_CODES`
 # stays its own Section 4.6 family table, and `SPEC_76HIK_FINDING_CODES` below unifies all 10 tables.
 #
-# PER-CLAUSE COVERAGE MEASUREMENT (THE LOAD-BEARING ANTI-FAIL-OPEN PIN).
+# PER-CLAUSE COVERAGE VERIFICATION (ANTI-FAIL-OPEN PIN).
 # Spec `76hik-sih74` 4.6 requires of `IPD-EXEC-E-COMPLETE` that every E item "has an action receipt or
 # artifact binding", and of `IPD-EXEC-V-EVIDENCE` "nonempty concrete observed evidence, and valid
 # evidence bound to the matching E item and candidate state" with inspects naming "evidence IDs,
 # captured commands/artifacts". Driving `ipd_lint.lint_file(..., checkpoint="pre-transition")` over a
-# synthetic plan with gibberish `Observed evidence` and no receipts emits ZERO `IPD-S40x` diagnostics
-# (pinned by `tests/test_ipd_exec_finding_codes.py::IpdExecFindingCodesTests.test_binding_honesty_e05`).
-# Writing `BOUND` on those two rows before structured execution records (`20pic-dex34` / `34yef-mak44`)
-# ship would create a fail-OPEN checker.
+# post-cutover dated synthetic plan (`2026-12-30`) with missing action receipts and gibberish
+# `Observed evidence` emits BOTH `IPD-S409` and `IPD-S410` (pinned by
+# `tests/test_ipd_exec_finding_codes.py::IpdExecFindingCodesTests.test_binding_honesty_e05`), while
+# `ipd_lifecycle.verify_candidate_evidence_bindings` verifies cited commits and repo-relative paths
+# against the candidate checkout inside `ipd_lifecycle.finalize_precheck`.
 IPD_EXEC_FINDING_CODES: Tuple[RunFindingCode, ...] = (
     RunFindingCode(
         code="IPD-EXEC-READY",
@@ -2322,15 +2326,14 @@ IPD_EXEC_FINDING_CODES: Tuple[RunFindingCode, ...] = (
         action="RETRY, then FAIL ITEM",
         abort=ABORT_NEVER,
         abort_classes=(),
-        binding=UNBOUND_BY_DEPENDENCY,
-        predicates=(),
-        waiting_on=(
-            "semantic action-receipt and artifact-binding checks in ipd_lint.check_checkpoint "
-            "(live backlog 98vek-hot86; structural op: finalize records already shipped via "
-            "20pic-dex34 / 34yef-mak44). `ipd_lint.check_checkpoint` emits not 'performed' at "
-            "pre-transition and `ipd_schema.execution_row_error` enforces checkbox agreement "
-            "(IPD-S401), but nothing checks whether an E item has an action receipt or artifact binding"
+        binding=BOUND,
+        predicates=(
+            "ipd_lint.check_checkpoint",
+            "ipd_schema.execution_row_error",
+            "ipd_schema.execution_receipt_error",
+            "ipd_lifecycle.verify_candidate_evidence_bindings",
         ),
+        waiting_on="",
     ),
     RunFindingCode(
         code="IPD-EXEC-V-EVIDENCE",
@@ -2349,17 +2352,15 @@ IPD_EXEC_FINDING_CODES: Tuple[RunFindingCode, ...] = (
         action="RETRY, then FAIL ITEM",
         abort=ABORT_NEVER,
         abort_classes=(),
-        binding=UNBOUND_BY_DEPENDENCY,
-        predicates=(),
-        waiting_on=(
-            "concrete evidence-ID and non-gibberish validation in ipd_lint.check_checkpoint "
-            "(live backlog 98vek-hot86; structural op: finalize records already shipped via "
-            "20pic-dex34 / 34yef-mak44). `ipd_lint.check_checkpoint` checks non-empty observed "
-            "evidence and 'pass' result, `ipd_schema.validation_row_error` enforces checkbox "
-            "agreement (IPD-S402), and `ipd_schema.cross_state_error` checks E/V state consistency "
-            "(IPD-S403), but nothing inspects evidence IDs, captured commands/artifacts, or validates "
-            "that evidence is concrete rather than arbitrary text"
+        binding=BOUND,
+        predicates=(
+            "ipd_lint.check_checkpoint",
+            "ipd_schema.validation_row_error",
+            "ipd_schema.cross_state_error",
+            "ipd_schema.validation_evidence_error",
+            "ipd_lifecycle.verify_candidate_evidence_bindings",
         ),
+        waiting_on="",
     ),
     RunFindingCode(
         code="IPD-EXEC-SCOPE",
