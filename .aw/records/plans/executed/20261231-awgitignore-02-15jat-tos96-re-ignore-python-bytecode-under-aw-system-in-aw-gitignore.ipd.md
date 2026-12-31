@@ -1,6 +1,6 @@
 ---
 id: 15jat-tos96
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/15jat-tos96.jsonl; use `aw show 15jat-tos96`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Re-ignore Python bytecode under .aw/system/ in .aw/.gitignore
