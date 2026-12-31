@@ -874,7 +874,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "c74e4685b535fa31c245430436128517c637d792743d558a33b5dff929928d39"
+      "sha256": "54fe3d375386f2d87ccbe50be1cf16631c5bf44639a80b5d3f4699edfd59f2da"
     },
     ".aw/system/workflows/assess/lenses/accessibility.md": {
       "host": "",
@@ -1684,7 +1684,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "8ef37a2d07515939c9f358fb0943df6c4cf9e9e07a63e386411b6e567ed86893"
+      "sha256": "0ebe86faacaa06d4e43665896462379d67232177e902edfeca1532f8eac89826"
     },
     ".aw/system/workflows/templates/plans-executed-README.md": {
       "host": "",
@@ -2152,7 +2152,7 @@
       "host": "",
       "kind": "section",
       "logical_id": "pointer",
-      "sha256": "2fcfd5e2ac426ee7238d1a6a9da155b71542839b558f5db8e70db5ba7ae31361"
+      "sha256": "a6dee20ee2d8aa55f444686ee46de3f3530f59c5a01283e680eac34346de657b"
     },
     "AGENTS.md#aw:reporting": {
       "host": "",
@@ -2164,7 +2164,7 @@
       "host": "",
       "kind": "section",
       "logical_id": "pointer",
-      "sha256": "dc80f706eb95ef5ddca46f92f89e4b3ed0fa98ee87d9bb851f432e00356724e1"
+      "sha256": "a6dee20ee2d8aa55f444686ee46de3f3530f59c5a01283e680eac34346de657b"
     },
     "GEMINI.md#aw:reporting": {
       "host": "",

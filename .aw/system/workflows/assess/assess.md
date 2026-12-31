@@ -165,7 +165,10 @@ Then read the selected lens file and adopt its focus, lead personas, and rubric.
    `aw path records`. When `aw` tooling is unavailable, write the IPD using `templates/ipd.md`,
    named per the project's filename convention. In an `aw`-managed repository, resolve
    `Item-Dependencies` with `aw ipd dependencies set <id6> none|<edge...>` (or pass
-   `--dependencies` on `aw ipd scaffold` or `aw ipd set to-review`), then transition the
+   `--dependencies` on `aw ipd scaffold` or `aw ipd set to-review`). Record any unresolved
+   human decision with `aw oq add <id6> --from-json <FILE|->` (`aw.question/v2`, authored per
+   `/aw-askme`) rather than legacy Markdown `### OQ-*` stubs, and leave `## Open questions` as
+   `None.` when no human decisions remain. Then transition the
    plan with `aw ipd set to-review <id6> --message "/aw-assess <concern> (<agent/model>):
    assessed; proposed N changes"` (assess produces a complete proposal, which is review-ready
    by default; leave it `draft` only if you are deliberately emitting a stub). Never hand-edit
@@ -195,8 +198,11 @@ Use `templates/ipd.md`. It must contain: goal and concern; scope (and any
 `$ARGUMENTS` narrowing); the project conventions discovered; a findings table
 (severity + Remediation Risk + persona + evidence); proposed changes as ordered,
 validatable steps with Remediation Risk; deferred items with the named axis; required
-tests/validation; spec/doc sync if behavior changes; open questions; and an explicit
-**approval and execution gate** stating the plan must be human-approved before
+tests/validation; spec/doc sync if behavior changes; open questions (record any
+unresolved human decisions with `aw oq add <id6> --from-json <FILE|->` using
+`aw.question/v2` authored per `/aw-askme` rather than legacy Markdown `### OQ-*`
+stubs, and leave `## Open questions` as `None.` when no human decisions remain); and an
+explicit **approval and execution gate** stating the plan must be human-approved before
 execution and is not auto-run.
 
 Structure each task group and execution leaf around one concern executable in one focused pass;

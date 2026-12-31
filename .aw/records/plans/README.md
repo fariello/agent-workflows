@@ -289,6 +289,24 @@ Choose the right input mechanism for your plan:
 - Use **`local_inputs`** when an isolated plan needs specific pre-existing gitignored files from the
   main checkout outside the Set baseline store (for example, local history or durable state files).
 
+## Structured open questions (`aw.question/v2`)
+
+Record open questions that require a human decision as structured `aw.question/v2` records in the
+plan's metadata log (`.aw/records/meta/<id6>.jsonl`), authored per `/aw-askme` (plain language,
+verified evidence, concrete options, and a recommendation). Manage open questions with the `aw oq`
+command family:
+
+- `aw oq add <id6> --from-json <FILE|->`: add a structured `aw.question/v2` open question.
+- `aw oq revise`: revise an existing open question in the plan's metadata log.
+- `aw oq list` and `aw oq show`: list indexed open questions or display full details for a plan.
+- `aw oq resolve` and `aw oq defer`: record a resolution or defer a non-blocking question with a
+  revisit trigger.
+- `aw oq check`: validate structured open questions across the repository or for one artifact.
+
+Post-cutover plans must leave `## Open questions` as `None.` when there are no human decisions, and
+must not write legacy Markdown `### OQ-*` blocks or non-human (`Owner: executor` or `Owner: agent`)
+items (`IPD-Q503`).
+
 ## Durable carrier vocabulary for obligations
 
 Every outstanding obligation in an IPD (an item in `## Deferred / out of scope (with reason)` or an

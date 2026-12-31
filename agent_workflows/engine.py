@@ -1547,9 +1547,9 @@ def agents_pointer_prose(
         "even if you already applied it, not by scanning unrelated records.\n\n"
         "### Technical writing standard\n"
         f"Read and follow `{workflows_dir}/technical-writing/technical-writing.md` before creating, "
-        "revising, reviewing, or proofreading technical text. Preserve obligations, exact "
-        "identifiers, quotations, evidence, and lifecycle authority; report unresolved ambiguity "
-        "or a missing standard (never claim unread compliance).\n\n"
+        "revising, reviewing, or proofreading technical text. Preserve obligations, identifiers, "
+        "quotes, evidence, and lifecycle authority; report unresolved ambiguity or a missing "
+        "standard (never claim unread compliance).\n\n"
         "### Prompts for another AI\n"
         f"Follow `{workflows_dir}/research-prompt/research-prompt.md`: include only the "
         "self-contained prompt and request a downloadable `.md` file.\n\n"
@@ -1573,7 +1573,7 @@ def agents_pointer_prose(
         f"{inbox_section}"
         "### Acting on a backlog item\n"
         f"Read `{plans_dir}/README.md` first. Run `aw ipd scaffold --from-backlog <id6>`, "
-        "`sync`, `dependencies set`, `lint`, and `coverage` (on orchestrators); set "
+        "`sync`, `dependencies set`, `lint`, and `aw ipd coverage <id6>` (orchestrators); set "
         "`graduated` (not `done`) once all plans are `to-review`+ and pass lint/coverage.\n\n"
         "### Unattended runs and Sets\n"
         f"Check `aw host capabilities`, `aw oc run --help`, and `{workflows_dir}/exec-set/exec-set.md` "
@@ -1591,14 +1591,14 @@ def agents_pointer_prose(
         f"Releases, or registry/PyPI uploads outside `{workflows_dir}/release-review/09-release-execution.md` "
         "(Section 9) after explicit human GO. Run the project's test command and paste "
         "actual runner output (never claim un-run tests passed). Test observable behavior "
-        "only (no `inspect`, `ast`, regex, substring, caller-count, symbol-census, "
-        "line-count, or banner code-pinning tests). Write no em or en dashes in user-facing prose "
-        "(READMEs, CHANGELOG, end-user docs); internal artifacts are exempt. When "
+        "only (no `inspect`, `ast`, regex, substring, caller/symbol/line-count, "
+        "or banner code-pinning tests). Write no em or en dashes in user-facing prose "
+        "(READMEs, CHANGELOG, docs); internal artifacts are exempt. When "
         "asked to REVIEW or report, do NOT modify or commit anything: report and wait (except "
-        "`/aw-plan-review` and `/aw-spec-review`). Never modify "
-        f"`{plans_dir}/executed/` plans (close gaps via a corrective IPD; append-only "
-        "notes, renames, or `aw describe` via `aw` only). Do not re-`cd` persistent shell "
-        "commands: run bare commands, tool `workdir`, or a subshell `(cd ... && ...)`.\n\n"
+        "`/aw-plan-review` and `/aw-spec-review`). Never edit "
+        f"`{plans_dir}/executed/` plans (fix gaps via corrective IPD; append-only "
+        "notes, renames, or `aw describe` via `aw` only). Do not re-`cd` persistent shells: "
+        "use bare commands, tool `workdir`, or `(cd ... && ...)`.\n\n"
         "### Leak-sanitizer awareness\n"
         "Before judging public artifacts for local leaks (home paths, usernames, hostnames, "
         "private repos, session ids), run `aw sanitize --agent` (`python3 -m "
@@ -1608,8 +1608,10 @@ def agents_pointer_prose(
         f"Follow `{workflows_dir}/ipd-lifecycle/ipd-lifecycle.md` to execute or transition a plan. "
         "Never forge `readiness`, human `approval`, `Observed evidence`, or `Execution state: performed`. "
         "Put all Set work in child plans, and declare `.spec.md` edits in `Scope-Paths`. "
-        "Emit a standalone `AW-ITEM: <id>` line when starting `E-*`/`V-*` work; per-item cost "
-        "and token figures are `self-reported`."
+        "Manage open questions with `aw oq add <id6> --from-json <FILE|->` (`aw.question/v2`, "
+        "never legacy Markdown `### OQ-*` blocks). "
+        "Emit standalone `AW-ITEM: <id>` on `E-*`/`V-*` start; per-item cost and tokens "
+        "are `self-reported`."
     )
 
 
@@ -4870,6 +4872,7 @@ RETIRED_SCAFFOLD_README_HASHES: dict[str, frozenset[str]] = {
             "0747516536c22cf5b780f22090333c03c8d9ded7db1b2d21039bbe7018d9b206",
             "14a40ce6c30400811b6b7e4cecb457c9ccfda4965594107af480116c6086ece9",
             "14b22307eff7df2ce9e54ef6c0f564019c6a44de960c13fad0d4f2a3f91d8871",
+            "191bea73e4ff0afa1238bc6ef36f6095eb31be4e71e3f945b599fbe3e1fb0c1a",
             "1edd2104d037bed8ba2960d05fb7d01976ef8565278f61b45504861f6c9ff12b",
             "276b653078a81421d94f066d5d625684f7662ba74aa74026660777f1421badfd",
             "27b48114a9162ca773f65e39786ae0838d7ace3d4d41425576081f7b1c71c9fc",
@@ -7635,6 +7638,7 @@ Most creation verbs preview by default; pass `--apply` to write files and initia
 | Plan status, `scope_paths`, `attended`, `from_spec`, `from_backlog`, `blocks_release`, `priority`, `work_kind`, notes | `aw ipd set <status> <id6>` (or `aw ipd set --attended <required|-> <id6>`) | Human approval requires `aw ipd set approved <id6> --by-human --message "<why>"`; use `--attended required` to mark a plan human-gated and `--attended -` to clear it. |
 | Plan scope (`scope_paths`) | `aw ipd scope set|add|remove <id6> <path...>` | Declares repo-relative paths/pathspecs in the metadata log (required before `to-review` / `approved`). |
 | Plan dependencies (`item_dependencies`) | `aw ipd dependencies set <id6> ...` | Replaces hand-edited dependency bullets. |
+| Structured open questions (`aw.question/v2`, per `/aw-askme`) | `aw oq add <id6> --from-json <FILE|->`, `aw oq revise`, `aw oq list`, `aw oq show`, `aw oq resolve`, `aw oq defer`, `aw oq check` | Stores human-decision open questions in `.aw/records/meta/<id6>.jsonl`; leave `## Open questions` as `None.` when none remain (never legacy Markdown `### OQ-*` blocks). |
 | Plan E/V ids and `highest_e_allocated` | `aw ipd sync <plan> --apply` | Assigns `E-NN`/`V-NN` ids and updates the allocation watermark. |
 | Orchestrator coverage (`coverage`, `coverage_fingerprint`, `coverage_checked`) | `aw ipd coverage <id6>` | Only this command writes coverage attestations. |
 | Terminal plan execution (`status: executed`, `scope_result`) | `aw ipd finalize <plan> --actor <actor> --message "<summary>" --apply` | Under `aw oc run` or `aw agy run`, the runner owns `begin` and `finalize`. |

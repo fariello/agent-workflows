@@ -75,6 +75,24 @@ plans through `aw group plans`, but any change to a set's membership, order, or 
 the tool and confirmed with the human, never done silently; inspect membership and history with
 `aw show <id6> --history`.
 
+## Structured open questions (`aw.question/v2`)
+
+Record open questions that require a human decision as structured `aw.question/v2` records in the
+plan's metadata log (`.aw/records/meta/<id6>.jsonl`), authored per `/aw-askme` (plain language,
+verified evidence, concrete options, and a recommendation). Manage open questions with the `aw oq`
+command family:
+
+- `aw oq add <id6> --from-json <FILE|->`: add a structured `aw.question/v2` open question.
+- `aw oq revise`: revise an existing open question in the plan's metadata log.
+- `aw oq list` and `aw oq show`: list indexed open questions or display full details for a plan.
+- `aw oq resolve` and `aw oq defer`: record a resolution or defer a non-blocking question with a
+  revisit trigger.
+- `aw oq check`: validate structured open questions across the repository or for one artifact.
+
+Post-cutover plans must leave `## Open questions` as `None.` when there are no human decisions, and
+must not write legacy Markdown `### OQ-*` blocks or non-human (`Owner: executor` or `Owner: agent`)
+items (`IPD-Q503`).
+
 ## Durable carrier vocabulary for obligations
 
 Every outstanding obligation in an IPD (an item in `## Deferred / out of scope (with reason)` or an open or deferred question under `## Open questions`) must name a durable carrier before the plan reaches terminal execution. Once a plan reaches `executed`, it classes `done` in `aw attention`, so uncarried items would vanish from operational attention with no record.
@@ -142,7 +160,8 @@ pass rather than stopping halfway to ask for permission you already have:
 4. **Resolve open questions from evidence first.** Resolve blocking open questions from
    repository evidence and cite that evidence. Ask the human only when the repository cannot
    answer or the decision belongs to the human (scope, priority, risk appetite, or public
-   contracts).
+   contracts). Record any remaining human decision with `aw oq add <id6> --from-json <FILE|->`
+   (`aw.question/v2`, per `/aw-askme`), and leave `## Open questions` as `None.` when none remain.
 5. **Graduate only after every gate passes.** Set the backlog item to `graduated`, NOT `done`,
    and only once every plan you wrote is `to-review` or later, lints, and, for an orchestrator,
    passes `aw ipd coverage <id6>`: `aw backlog set graduated` refuses otherwise. `graduated` means
