@@ -1,6 +1,6 @@
 ---
 id: 19way-xag81
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/19way-xag81.jsonl; use `aw show 19way-xag81`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix runner stdout race, agy write-rejection check, isolation gates, and resume state
@@ -9,83 +9,111 @@ status: to-review
 
 ## Goal
 
-Fix runner concurrency, false-success, isolation-gate, prompt-guard, and session-resume bugs across `research_run.py`, `runners/agy.py`, `orchestrate_isolation.py`, `prompt_run.py`, `runners/kiro.py`, and `runners/codex.py` (`BUG-22` part 2, `BUG-30` through `BUG-36` from assess-bugs run `20261231-183550`).
+Keep each research participant's output separate and save complete lists of participants (rosters). Require evidence of a successful workspace write before treating an Antigravity rejection as harmless. Reject unsafe integrations and inconsistent handoff packets. Apply the same rerun rules to tracked prompts by file and by identifier. Preserve Kiro and Codex session bindings when resuming with the same model.
+
+The bug assessment `20261231-183550` assigned the roster half of BUG-22 and BUG-30 through BUG-36 to this child of the audit coordinator `84hic-huh62`. This document preserves those obligations for replacement plans. Do not execute the combined plan.
+
+A host adapter calls the selected runner. The integration gate checks completed implementation lanes before merging. A lane is an isolated Git working tree. A handoff packet carries the inputs for a separate session. A resume handoff records a host or model switch. These records serve different purposes.
+
+```mermaid
+classDiagram
+    class ResearchRunner
+    class PromptAdapter
+    class HostRunner
+    class IntegrationGate
+    ResearchRunner --> PromptAdapter : submits one turn per participant
+    PromptAdapter --> HostRunner : selects a host
+    HostRunner --> IntegrationGate : submits completed implementation lanes
+```
 
 ```mermaid
 flowchart TD
-    RR["research_run._default_host_turn_runner"] --> Sub["Isolate stdout (no global redirect_stdout in threads) + mkstemp save_rosters"]
-    AGY["runners/agy._is_sandboxed_repo_write_rejection"] --> Mod["Require proof file created/modified during current turn"]
-    OI["orchestrate_isolation"] --> G["Match '+<<<' conflict markers, check all lanes stale_base, verify SHA-256 digest"]
-    PR["prompt_run.run_prompt_command"] --> Term["Enforce TERMINAL_PROMPT_STATUSES on --file branch"]
-    KC["runners/{kiro,codex}.py resume"] --> Sess["Clear session maps only when sessions_cleared is True"]
+    Resume["Resume Kiro or Codex"] --> Switch{"New handoff in this invocation?"}
+    Switch -->|No| Keep["Keep session bindings"]
+    Switch -->|Yes| Clear{"Did this handoff clear sessions?"}
+    Clear -->|No| Keep
+    Clear -->|Yes| Reset["Clear the affected host bindings"]
+    Keep --> Check["Enforce session and worktree isolation"]
+    Reset --> Check
 ```
 
 ## Detailed Implementation Checklist (TODO)
 
-Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
+Give each replacement step one concern and a matching validation. Aim for five steps and eight work paths per plan. Record an action receipt and check a step only after performing it. Allowed states are blocked, failed, pending and performed. Completion requires performed for every step.
 
 ### Task group 1: Research and Antigravity turn safety
 
-- [ ] E-01 Fix `BUG-30` and the `research_run.py` half of `BUG-22` in `agent_workflows/research_run.py`: replace `contextlib.redirect_stdout(buf)` inside `ThreadPoolExecutor` worker `_default_host_turn_runner` with subprocess isolation (`stdout=subprocess.PIPE`) or an explicit stream parameter so parallel participants never cross-contaminate stdout or corrupt `sys.stdout`; and change `save_rosters` from fixed `.json.tmp` to `tempfile.mkstemp` in `path.parent` with cleanup before `os.replace`.
+- [ ] E-01 Protect concurrent research turns and roster saves in `agent_workflows/research_run.py`. Split these independent changes.
+  1. BUG-22, roster portion. In `save_rosters`, pass the version 1 payload to `agent_workflows/runner_shared.py::atomic_write_json`. This helper writes a unique temporary file in the destination directory, closes it before replacement and removes leftovers on failure. Keep the sorted output, trailing newline and returned path.
+  2. BUG-30. In `_default_host_turn_runner`, isolate each default host adapter invocation in its own process with a separate standard output pipe. Use the active Python installation and the same package as the parent. Pass an argument list without a shell. Use the existing host selection and argument builder. Preserve the lane, profile, file-based prompt, sandbox, extra directories, timeout and stall options. Drain output while the child runs. Keep diagnostics separate. Use the shared tracking and cleanup in `agent_workflows/runner_shutdown.py::tracked_child` and `agent_workflows/runner_shutdown.py::terminate_process`. Ensure cancellation or failure also stops the host process, including a host in its own process group. Keep the injected turn runner available for offline tests.
+  3. Preserve parallel dispatch and report ordering. Prefer the participant's report file (outbox). Fall back to that participant's standard output. Map the prompt transport success code 10 to 0 only at this boundary. Preserve failures. Adapt the in-process adapter fixture in `tests/test_research_run.py` to exercise the process boundary offline.
   - Depends on: none
-  - Expected outcome: Concurrent participant turns isolate stdout cleanly and restore `sys.stdout`, and concurrent `save_rosters` writes never race on a shared temp file.
+  - Expected outcome: Each participant receives only its own result. The parent keeps its standard output throughout. Each successful roster save publishes one complete document.
   - Action receipt:
   - Execution state: pending
 
-- [ ] E-02 Fix `BUG-31` in `agent_workflows/runners/agy.py::_is_sandboxed_repo_write_rejection` and `run_agy_turn`: instead of treating `target_resolved.exists()` as proof the write succeeded, require proof that the rejected file was created or modified during the current turn (e.g. `stat().st_mtime_ns >= turn_start_ns` or git status/diff change relative to pre-turn state); otherwise keep `rc = 1`.
+- [ ] E-02 Correct Antigravity write classification (BUG-31). In `agent_workflows/runners/agy.py::run_agy_turn`, use the active worktree when supplied and the repository otherwise. Compare the final file to a pre-launch baseline. Use the initial Git tree for known clean tracked files and private content fingerprints for dirty or untracked files. Distinguish confirmed absence from gaps in coverage, including ignored paths. The rejection can name a previously unknown path. Cover tracked, dirty and untracked files and changes committed before exit.
+  1. Keep the narrow artifact-path error match and strict workspace containment in `agent_workflows/runners/agy.py::_is_sandboxed_repo_write_rejection`. Require a regular file and reliable evidence that it was absent before the turn or that its contents changed during the turn. Do not rely on existence, modification time, or final Git status alone. Refuse uncertain evidence, path escapes, and unrelated errors. Keep baseline data private and avoid copying file contents into logs.
+  2. Only downgrade the matching terminal error when the process exited 0 and the write is confirmed. Warn with the workspace-relative path and the basis for the decision. Leave nonzero process exits intact. Change the existing parity fixture in `tests/test_runner_parity_capabilities.py` so its successful fake host actually writes during the turn. Retain the untouched case as a failure test.
   - Depends on: none
-  - Expected outcome: A failed `write_to_file` against a pre-existing unmodified file returns nonzero (`rc == 1`), while a file actually modified during the turn still succeeds.
+  - Expected outcome: An unchanged file yields exit 1 for the rejected write. A demonstrated creation or content change yields 0 with a warning. A normal successful turn stays successful.
   - Action receipt:
   - Execution state: pending
 
 ### Task group 2: Isolation gates, prompt guard, and resume state
 
-- [ ] E-03 Fix `BUG-32`, `BUG-33`, and `BUG-34` in `agent_workflows/orchestrate_isolation.py`: update `_CONFLICT_MARKER_RE` to `r"^\+?(?:<{7}|={7}|>{7})(?:\s|$)"` so unified-diff added conflict markers are caught while pytest banners remain ignored; extend `stale_base_check` in `execute_merge_and_revalidate_gate` to check every lane in `merge_order` (not just `merge_order[0]`); and verify canonical SHA-256 equality with `hmac.compare_digest` in `validate_handoff_packet`.
+- [ ] E-03 Repair three checks in `agent_workflows/orchestrate_isolation.py`.
+  1. BUG-32. In `diff_has_conflict_markers`, recognize raw conflict lines and lines with one leading addition sign in a unified Git diff. Preserve the existing rule of exactly seven identical marker characters followed by whitespace or the end of the line. Exclude removed lines, context, headers, embedded examples and long test separators.
+  2. BUG-33. In `execute_merge_and_revalidate_gate`, keep presence and status checks first. Compare every selected lane's starting commit with the supplied integration base in merge order. On the first mismatch, identify that lane and both commits in `stale_base_check`. Return `INTEGRATION_FAILED_STALE_BASE` before combining changes or calling validation. Keep the current single-lane caller and independent Git merge checks.
+  3. BUG-34. Share the canonical payload encoding between `build_handoff_packet` and `validate_handoff_packet`. Use all fields from the builder's original payload, including the original timestamp. Exclude `packet_digest`. Keep the builder's requirements normalization, sorted compact JSON and UTF-8 encoding. Validate required fields and types before conversion. For both packet objects and mappings, compare the SHA-256 hexadecimal digest with the supplied string using `hmac.compare_digest`. Return a failed validation result with no packet on malformed input, encoding errors or mismatch. Keep the identity checks. Never invoke the isolated session callback on failure.
   - Depends on: none
-  - Expected outcome: Added conflict markers fail integration, stale lane 2+ fails `stale_base_check`, and tampered handoff packets fail `validate_handoff_packet`.
+  - Expected outcome: Added markers and stale lanes block integration. A valid packet survives a JSON round trip. Modified payloads with stale digests fail. The checksum detects inconsistency and provides no proof of who sent the packet.
   - Action receipt:
   - Execution state: pending
 
-- [ ] E-04 Fix `BUG-35` and `BUG-36` in `agent_workflows/prompt_run.py`, `agent_workflows/runners/kiro.py`, and `agent_workflows/runners/codex.py`: apply the `TERMINAL_PROMPT_STATUSES` / `--allow-terminal` guard to tracked prompts resolved via `--file` in `run_prompt_command`; and clear `kiro_session_worktrees`, `kiro_session_scratch`, and `codex_session_worktrees` on `resume` only when `handoffs[-1]["sessions_cleared"]` is `True`.
+- [ ] E-04 Protect tracked prompts and session bindings in separate changes.
+  1. BUG-35. In `agent_workflows/prompt_run.py::run_prompt_command`, use one status check immediately after tracked resolution for positional selectors and `--file`. Before preparing the body for dispatch, resolving a host or changing records, return 2 for a status in `TERMINAL_PROMPT_STATUSES` unless `--allow-terminal` is set. Identify the record, status and override. Preserve untracked inputs, header removal, preview and explicit execution marking rules.
+  2. BUG-36. In `agent_workflows/runners/kiro.py::main` and `agent_workflows/runners/codex.py::main`, distinguish a new handoff from older history. Compare the length of `resume_handoffs` before and after applying the shared switch. Only a newly appended entry whose `sessions_cleared` value is true authorizes clearing this host's bindings. Protect absent or empty history. Preserve explicit model persistence, switch notices, launch provenance and explicit session handling. Retain worktree checks, Kiro scratch directory containment and fresh verifier sessions.
+  3. Update the runner guide under Spec / documentation sync to explain refused turns, prompt reruns and session continuity.
   - Depends on: none
-  - Expected outcome: `--file` refuses terminal tracked prompts without `--allow-terminal`, and `--model <same_model>` resume on Kiro/Codex preserves session worktree/scratch maps.
+  - Expected outcome: A tracked terminal prompt requires the override through either route. Same-model resume preserves `kiro_session_worktrees`, `kiro_session_scratch` and `codex_session_worktrees`. Real switches that clear sessions also clear the corresponding host bindings.
   - Action receipt:
   - Execution state: pending
 
 ### Task group 3: Regression tests
 
-- [ ] E-05 Add behavioral regression tests in `tests/test_runner_and_isolation_bugs_bugaudit2.py` covering `BUG-22` (`save_rosters`), `BUG-30`, `BUG-31`, `BUG-32`, `BUG-33`, `BUG-34`, `BUG-35`, and `BUG-36`.
+- [ ] E-05 Add behavioral regressions for the roster portion of BUG-22 and BUG-30 through BUG-36 in `tests/test_runner_and_isolation_bugs_bugaudit2.py` (proposed). Each replacement adds its cases and runs its relevant checks. Use temporary Git repositories, isolated configuration and fake host executables. Bound all synchronization waits, collect worker failures and release workers even when assertions fail. Run the combined checks after all repairs.
   - Depends on: E-01, E-02, E-03, E-04
-  - Expected outcome: New test file and `mypy` on all 6 modified Python files pass with 0 errors.
+  - Expected outcome: Every failure case has a positive control. All required tests and static type checks pass without a live host or network.
   - Action receipt:
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
 
-- `runner_shared.build_lane_outcome` produces unified `git diff` output where added lines start with `+`.
-- `runner_shared.apply_resume_host_and_model_switch` returns `switched=True` with `sessions_cleared=False` when Kiro/Codex resume passes `--model <same_model>` without switching hosts.
-- Run tests bare with `python3 -m pytest`.
+- `agent_workflows/research_run.py::run_research_command` dispatches concurrent turns. `agent_workflows/research_run.py::_execute_participant_in_lane` reads the report file first and uses captured output as a fallback. `agent_workflows/prompt_run.py::_prompt_adapter_for` selects the host adapter.
+- `agent_workflows/runner_shared.py::build_lane_outcome` obtains a unified Git diff. `agent_workflows/runner_shared.py::integrate_lane_branch` passes one lane to the gate. Exercise the multi-lane case directly through the gate.
+- `agent_workflows/runner_shared.py::apply_resume_host_and_model_switch` can report changed options for the same model without appending a handoff. On an actual switch, an explicit session prevents automatic clearing.
 
 ## Findings
 
 | ID | Severity | Remediation Risk | Persona | Location | Summary |
 |---|---|---|---|---|---|
-| BUG-22 (part 2) | Medium | Low (functionality) | Concurrency | `research_run.py::save_rosters` (155-159) | Fixed `.json.tmp` race (`write_lane_owner` is in Order 04). |
-| BUG-30 | High | Medium (functionality) | Concurrency, operator | `research_run.py::_default_host_turn_runner` (840) | `contextlib.redirect_stdout` inside `ThreadPoolExecutor` mutates process-global `sys.stdout`. |
-| BUG-31 | High | Low (functionality) | Correctness, operator | `runners/agy.py::_is_sandboxed_repo_write_rejection` (2574-2612) | `.exists()` returns `True` for unmodified pre-existing files, masking failed writes as `rc=0`. |
-| BUG-32 | High | Low (functionality) | Integration gatekeeper | `orchestrate_isolation.py::_CONFLICT_MARKER_RE` (58) | Misses leading `+` on unified-diff added conflict marker lines. |
-| BUG-33 | High | Low (functionality) | Integration gatekeeper | `orchestrate_isolation.py::execute_merge_and_revalidate_gate` (1054-1071) | `stale_base_check` checks only `merge_order[0]`. |
-| BUG-34 | Medium | Low (security) | Security, correctness | `orchestrate_isolation.py::validate_handoff_packet` (616-647) | Checks only truthiness of `packet_digest`, never SHA-256 equality. |
-| BUG-35 | Medium | Low (functionality) | Operator, policy | `prompt_run.py::run_prompt_command` (363-378 vs 389-396) | `--file` path bypasses `TERMINAL_PROMPT_STATUSES` guard. |
-| BUG-36 | Medium | Low (functionality) | Operator, state integrity | `runners/kiro.py` (3302-3308); `runners/codex.py` (3204-3209) | Clears session maps on `--model <same_model>` resume without host switch. |
+| BUG-22 (part 2) | Medium | Low (functionality) | Concurrency | `agent_workflows/research_run.py::save_rosters` | Writers share one temporary name. The storage plan `21vay-mef19` owns the separate lane owner writer. |
+| BUG-30 | High | Medium (functionality) | Operator | `agent_workflows/research_run.py::_default_host_turn_runner` | Redirecting process-wide output can mix concurrent reports. |
+| BUG-31 | High | Low (functionality) | Operator | `agent_workflows/runners/agy.py::_is_sandboxed_repo_write_rejection` | An untouched file can make a rejected write appear successful. |
+| BUG-32 | High | Low (functionality) | Integrator | `agent_workflows/orchestrate_isolation.py::diff_has_conflict_markers` | The detector misses the addition sign on new conflict lines. |
+| BUG-33 | High | Low (functionality) | Integrator | `agent_workflows/orchestrate_isolation.py::execute_merge_and_revalidate_gate` | Only the first selected lane receives a base check. |
+| BUG-34 | Medium | Low (security) | Reviewer | `agent_workflows/orchestrate_isolation.py::validate_handoff_packet` | The validator accepts any nonempty digest. |
+| BUG-35 | Medium | Low (functionality) | Operator | `agent_workflows/prompt_run.py::run_prompt_command` | The file route skips the terminal status check. |
+| BUG-36 | Medium | Low (functionality) | Operator | `agent_workflows/runners/kiro.py::main`, `agent_workflows/runners/codex.py::main` | Both hosts discard session bindings on a redundant model override. |
 
 ## Proposed changes (ordered, validatable)
 
-1. Isolate `research_run` participant stdout and make `save_rosters` use `mkstemp` (E-01).
-2. Require turn-local creation/modification proof in `runners/agy.py::_is_sandboxed_repo_write_rejection` (E-02).
-3. Fix conflict-marker regex, multi-lane stale-base check, and SHA-256 digest verification in `orchestrate_isolation.py` (E-03).
-4. Enforce terminal guard on `prompt_run --file` and gate session-map clears on `sessions_cleared` (E-04).
-5. Add `tests/test_runner_and_isolation_bugs_bugaudit2.py` (E-05).
+1. Publish complete rosters and isolate participant output (E-01).
+2. Verify the rejected write against the current turn (E-02).
+3. Check added markers, every selected base and handoff integrity (E-03).
+4. Enforce prompt status and use only the current resume decision (E-04).
+5. Verify the eight assigned repairs individually and together (E-05).
 
 ## Deferred / out of scope (with reason)
 
@@ -93,17 +121,21 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Scope check
 
-- Over-scope: none.
-- Under-scope: confirm pytest summary separator lines (`+=== 3 passed ===`) still pass `diff_has_conflict_markers`.
+The roster repair guarantees complete replacement. Separate read and update operations can still overwrite each other's changes. This plan introduces no roster transaction protocol, new host, packet format, authentication scheme or session migration. Preserve all sandbox boundaries. No other audit child supplies a prerequisite.
 
 ## Required tests / validation
 
-- `python3 -m pytest tests/test_runner_and_isolation_bugs_bugaudit2.py`
+Run these commands from the repository root in the development environment with Git installed. Use the relevant tests for each change and run all commands on the combined result.
+
+- `python3 -m pytest -v tests/test_runner_and_isolation_bugs_bugaudit2.py` (proposed)
+- `python3 -m pytest tests/test_research_run.py tests/test_codex_workflows_parity.py tests/test_runner_parity_capabilities.py tests/test_agy_runipd_cli.py`
+- `python3 -m pytest tests/test_orchestrate_isolation.py tests/test_ipd_set_executor.py tests/test_prompt_runner.py tests/test_resume_switch.py tests/test_kiro_review_session_continuity.py tests/test_codex_runipd.py`
 - `python3 -m mypy agent_workflows/research_run.py agent_workflows/runners/agy.py agent_workflows/orchestrate_isolation.py agent_workflows/prompt_run.py agent_workflows/runners/kiro.py agent_workflows/runners/codex.py`
+- `python3 -m pytest`
 
 ## Spec / documentation sync
 
-- N/A with reason: restores existing isolation, handoff-integrity, terminal-prompt refusal, and resume-continuity contracts.
+Update `docs/runner-profiles.md#When something is wrong` with the Antigravity warning and failure conditions, the terminal prompt override and the same-model resume behavior. Correct affected function descriptions. Keep the Kiro session isolation specification `72zaw-gop28` R-03 and the prompt exit convention in `docs/cli-output-contract.md#3.1 Run-Execution Exit Vocabulary`. The fixes require no specification change.
 
 ## Open questions
 
@@ -115,38 +147,36 @@ None.
 
 ## Validation and cross-check (verify before reporting done)
 
-Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
+Inspect the evidence separately from execution. Allowed results are blocked, failed, pass and pending. Completion requires pass for every check. Paste actual named test results for each case.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Paste pytest output showing concurrent `research_run` turns never cross-contaminate stdout and `sys.stdout` stays intact, plus concurrent `save_rosters` succeeding cleanly.
+  - Required evidence: Force two default adapter turns to overlap and finish out of order. Use distinct output and diagnostic tokens, a separate parent print, one outbox and a fallback case. Also run two participants that both need fallback and require their exact distinct reports. Verify isolated captures, correct report selection, stable parent output identity during and after overlap, exit 10 translation, failures and cleanup. Exercise timeout or cancellation without leaving a child running. Use a bounded barrier just before replacement to overlap two roster saves with distinct payloads. Require both to finish and the final bytes to match one entire expected version 1 document. Inject replacement failure and check prior bytes, an untouched legacy temporary-file sentinel and no new leftovers.
   - Observed evidence:
   - Result: pending
 - [ ] V-02 validates E-02
-  - Required evidence: Paste pytest output showing untouched pre-existing file yields `rc=1` and turn-modified file yields `rc=0`.
+  - Required evidence: Drive the fake Antigravity executable through `run_agy_turn`. For the same terminal rejection with process exit 0, verify exit 1 for an untouched file with a future timestamp, unchanged dirty file, missing target, directory, unreadable evidence and path outside the lane including a symlink escape. Verify exit 0 with a warning for creation, a changed untracked file, an existing file changed with unchanged timestamp and a change committed during the turn. Check a nonmatching error, normal success and a nonzero process exit.
   - Observed evidence:
   - Result: pending
 - [ ] V-03 validates E-03
-  - Required evidence: Paste pytest output covering `+<<<<<<<` rejection, `+==== 3 passed ====` pass, stale lane 2 rejection, and tampered packet digest rejection.
+  - Required evidence: Show raw and Git-generated added forms of all three markers fail the gate. Show removals, context, headers, near misses and short and long pytest separators pass, including `+=== 3 passed ===` and `+==== 3 passed ====`. With disjoint successful lanes, make only the second or last base stale. Verify the status, offending lane and zero validation calls. For matching bases verify one combined validation. Round-trip a built packet as an object and mapping with reordered keys. Change a nested requirement, scope, timestamp, identity or diff separately. Verify that the validator returns a failure without raising for stale, empty, malformed and non-ASCII digests and invalid field types. Verify that `agent_workflows/orchestrate_isolation.py::run_isolated_session_double` raises `IsolationPolicyViolationError` for an invalid packet before calling the runner. A valid packet must reach the callback.
   - Observed evidence:
   - Result: pending
 - [ ] V-04 validates E-04
-  - Required evidence: Paste pytest output covering `prompt_run --file` on executed prompt (exit 2 without `--allow-terminal`) and Kiro/Codex same-model resume preserving session maps.
+  - Required evidence: Test each terminal status (executed, superseded and not-executed) by identifier and relative and absolute file paths. Require exit 2, guidance, no adapter call and unchanged records without permission. Check allowed reruns, pending and untracked files, dry runs and stripped bodies. Drive both hosts through resume and reload state. Test no override, same model with empty history and with an old clearing handoff, actual model and host switches, and explicit sessions. Verify an old clearing entry cannot clear current bindings. Verify that a real switch clears bindings unless an explicit session prevents clearing. Check persisted options and maps, cross-worktree refusal before launch and successful reuse of the original Kiro scratch directory. Show the matching guide change.
   - Observed evidence:
   - Result: pending
 - [ ] V-05 validates E-05
-  - Required evidence: Paste full targeted pytest and `mypy` output showing 0 errors.
+  - Required evidence: Paste each command, exit status and actual output. Map BUG-22 (rosters) and BUG-30 through BUG-36 to named results for the controls in V-01 through V-04. Explain any skips and verify required cases ran. Show the core test summary and zero type errors in the six source modules.
   - Observed evidence:
   - Result: pending
 
 ## Approval and execution gate
 
 - Size assessment: standard
-- Cohesion rationale: not required
+- Cohesion rationale: The count fits the structural limit. The independent changes require a split before execution.
 
-Execution contract (do not execute before explicit human approval):
-
-1. Proposed by `/assess-bugs` run `20261231-183550`. Explicit human approval is required before execution.
-2. **Scope fence:** Declared `scope_paths` are `agent_workflows/research_run.py`, `agent_workflows/runners/agy.py`, `agent_workflows/orchestrate_isolation.py`, `agent_workflows/prompt_run.py`, `agent_workflows/runners/kiro.py`, `agent_workflows/runners/codex.py`, and `tests/test_runner_and_isolation_bugs_bugaudit2.py`.
-3. **Honesty rule:** Paste actual runner output for every test and mypy check.
-4. **Path-scoped commits:** Commit only via `aw commit 19way-xag81 -- <paths>`. Never push without explicit authorization.
-5. **Lifecycle transition:** Let the runner finalize in a managed lane, or run `aw ipd finalize 19way-xag81 --actor <agent/model> --message "<summary>" --apply`.
+1. No human decisions remain open. Each replacement requires review, resolution of blocking questions and explicit human approval. Follow `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md` for the start receipt and validation gates.
+2. **Scope fence:** Each replacement must declare its subset of `agent_workflows/research_run.py`, `agent_workflows/runners/agy.py`, `agent_workflows/orchestrate_isolation.py`, `agent_workflows/prompt_run.py`, `agent_workflows/runners/kiro.py`, `agent_workflows/runners/codex.py`, `tests/test_runner_and_isolation_bugs_bugaudit2.py` (proposed), `tests/test_research_run.py`, `tests/test_runner_parity_capabilities.py` and `docs/runner-profiles.md`. Do not expand scope casually. If the work genuinely requires a file outside the fence, make the edit and justify it in the two-way scope reconciliation at finalize. Give a `--scope-reason` for each extra path and a `--scope-ack` for each unchanged declared path.
+3. **Evidence:** You MUST paste the actual runner output for all reported tests, type checks and validation. Never claim an unrun check passed.
+4. **Commits:** Use `aw commit <replacement-plan> -- <paths>` only for your own changed paths. Never stage the whole tree. Never push.
+5. **Completion:** Finalization is mandatory after every step and validation passes. The runner owns it in a managed lane. Otherwise the executor runs `aw ipd finalize <replacement-plan> --actor <agent/model> --message "<summary>" --apply`.
