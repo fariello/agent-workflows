@@ -1,11 +1,18 @@
 ---
 id: 84hic-huh62
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/84hic-huh62.jsonl; use `aw show 84hic-huh62`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set bugaudit2: fix 46 verified bugs from 20261231-183550 bugs assessment
 
-> Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
+**Do not execute this proposal.** The reviews of the eight child implementation plan documents (IPDs) rejected those plans and require smaller replacements. Each original dependency requires execution of a rejected plan. The original goal, diagram, assignments and completion assumptions below describe the rejected design. Keep them for comparison during replacement. The following corrections supersede the original claims in Goal, Completion criteria, Cross-IPD validation, Scope check and Required tests / validation.
+
+| Original claim | Review correction |
+|---|---|
+| Independent files and tests | Orders 01 and 05 both change the command module. Orders 02 and 04 must coordinate the lifecycle module. The groups also share tests. Do not run the launch command in Cross-IPD validation. |
+| One assignment per bug | The child findings list 46 distinct defects in 47 assignments. Count BUG-22 once. It requires both the lane owner file in Order 04 and the research roster in Order 06. |
+| Execution of all eight original children | Preserve all 46 fixes through replacement. Only the implementing children can supply the results. Include the companion log lookup, corrected blocker list and both BUG-22 writers. Closing a coordinator cannot prove those results. |
+| Local assessment as evidence | The tracked child findings establish the assignment list. The original assessment was unavailable for independent verification. The workflow stores run files locally. |
 
 ## Goal
 
@@ -75,6 +82,33 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | 07 | `90for-xub20` | `20261231-bugaudit2-07-90for-xub20-fix-destructive-agy-cleanup-landlock-ancestor-overlap-relay.ipd.md` | Fixes destructive `agy` cleanup, Landlock ancestor overlap, egress relay timeout, session filter, and history UTF-8 crash (`BUG-37`, `BUG-38`, `BUG-40`..`BUG-42`). | none |
 | 08 | `96foc-sed46` | `20261231-bugaudit2-08-96foc-sed46-fix-telegram-env-resolution-secret-warning-leak-offset-none.ipd.md` | Fixes Telegram env resolution, secret warning leak, `"None\n"` offset, lock release ordering, and `parameters: null` (`BUG-43`..`BUG-47`). | none |
 
+### Replacement requirements
+
+Each child review describes a split in Step R6. Preserve all actions, validation cases, documentation changes and follow-ups. The current rows and `executed:` prerequisites identify the original children. They cannot identify replacements until those plans exist.
+
+Follow `.aw/system/workflows/plan-review/rejected-plan-recovery.md#Replacement checklist`. Reconcile each original assignment with its replacement actions and evidence. Preserve the next-release gate and the links to the original plans. Use actual replacement identifiers in the dependencies, child table, diagram, completion criteria and matching action and validation rows. Keep the reusable start check with the lifecycle work and the two writers with their separate owners.
+
+Map each original action to its replacement and verification in a coverage table. For a manual redesign, keep the originals pending until the replacements have passed review and received human approval. Retarget dependents and verify coverage before superseding originals. If an automatic split has already transferred a link, verify the result before making further changes.
+
+### Checks across replacements
+
+The original scope and parallelism assumptions do not apply to the replacements. Orders 01 and 05 both declare `agent_workflows/cli.py`. Order 01 owns the dependency commands and host planning shortcut. Order 05 owns installation. The installation plan requires checks of both command paths after integration.
+
+Order 04 owns the shared writer protocol for BUG-19. Its replacement must include acquisition and release in `agent_workflows/ipd_lifecycle.py::acquire_finalize_lock` and `agent_workflows/ipd_lifecycle.py::release_finalize_lock`. Coordinate with Order 02, which owns the start and completion checks in that file. Verify one owner for competing commits, competing finalizations and a mixed pair. Keep both sets of lifecycle tests.
+
+Orders 01 and 02 must handle dependency errors with empty severity consistently. Orders 02 and 03 must preserve structured question resolution when checking obsolete question formats and matching findings. The replacements must retain the combined checks for each group. The runner integrates isolated changes and revalidates them. Its result alone cannot establish coverage of every defect.
+
+### How to trace each original result
+
+Read each identifier in the validation checklist as the original assignment. Trace it through the replacement coverage table to the implementing plans. Require every contributing plan to pass. The lane owner and roster writers share BUG-22. Each needs separate evidence.
+
+```mermaid
+classDiagram
+    Coordinator "1" --> "8" OriginalChild : tracks
+    OriginalChild "1" --> "1..*" ReplacementPlan : supplies obligations
+    ReplacementPlan --> ValidationResult : supplies
+```
+
 ## Completion criteria (the whole Set is done only when)
 
 - Dependency gate, `Item-Dependencies` reader, commit default, and `aw <host> plan` fixes are verified and executed. Owner: `60hix-pos26`
@@ -92,9 +126,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Deferred / out of scope (with reason)
 
-- `BUG-39` (`bwrap --tmpfs` descendant masking in `host_sandbox_profile.py`): Remediation Risk `Medium-High` on `security`/`complexity`; safe fail-closed ancestor-overlap guard is delivered in `90for-xub20` (`BUG-38`).
-- `NOTE-01` through `NOTE-08` (grouped minor observations): retained in `.aw/workflow-artifacts/assess-bugs/20261231-183550/findings.csv` for follow-up triage.
-- `ipd_lifecycle._acquire_finalize_lock` delegation to `commit_lock.try_acquire`: left out of `21vay-mef19` to preserve disjoint file ownership with `99caw-gin82`.
+- BUG-39 concerns hiding protected paths inside a read-only Bubblewrap mount with `bwrap --tmpfs`. The security and complexity risk is Medium-High. Incorrect mount ordering can expose protected data. The sandbox replacement for Order 07 must preserve the separate follow-up. Require evidence on supported hosts that masking protects nested paths and that a failed mount prevents launch. Until then, BUG-38 requires refusal of conflicting grants on both backends.
+  - Carrier: 90for-xub20
+- NOTE-01 through NOTE-08 require triage against the assessment file `.aw/workflow-artifacts/assess-bugs/20261231-183550/findings.csv`. This file was unavailable during review. Order 08 records three checks in NOTE-02. Review the webhook address in health reports, startup after authentication failure and polling above the 40-second request timeout. Preserve the other seven groups by identifier until the source is available.
+  - Carrier: 96foc-sed46
+
+The two pending plans above carry the requirement to preserve their respective handoffs during replanning. Both currently refer back to this coordinator. These links cannot serve as independent long-term ownership. Before replacing these records, assign separate live follow-up records for masking and audit triage, transfer both references and verify them. Keep the audit coordinator responsible for the full notes list. Order 08 supplies only the notification evidence.
 
 ## Scope check
 
@@ -118,45 +155,46 @@ None.
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: `60hix-pos26` is in `.aw/records/plans/executed/` with all V-items `pass`.
+  - Required evidence: For `60hix-pos26`, require implementing plans in `.aw/records/plans/executed/` with all validations marked `pass` and actual results for `BUG-01`, `BUG-03` through `BUG-08`. Invalid dependencies leave records unchanged. Verify commit consent, log selection and planning arguments.
   - Observed evidence:
   - Result: pending
 - [ ] V-02 validates E-02
-  - Required evidence: `99caw-gin82` is in `.aw/records/plans/executed/` with all V-items `pass`.
+  - Required evidence: For `99caw-gin82`, require implementing plans in `.aw/records/plans/executed/` with all validations marked `pass` and actual results for `BUG-02`, `BUG-09` through `BUG-12`. Verify start refusals, ownership of changes, question checks, safe receipt parsing and recovery after failed synchronization.
   - Observed evidence:
   - Result: pending
 - [ ] V-03 validates E-03
-  - Required evidence: `27tay-qot73` is in `.aw/records/plans/executed/` with all V-items `pass`.
+  - Required evidence: For `27tay-qot73`, require implementing plans in `.aw/records/plans/executed/` with all validations marked `pass` and actual results for `BUG-13` through `BUG-16`. Verify retry and correction results, strict audit history, qualified references and case-insensitive finding matches.
   - Observed evidence:
   - Result: pending
 - [ ] V-04 validates E-04
-  - Required evidence: `21vay-mef19` is in `.aw/records/plans/executed/` with all V-items `pass`.
+  - Required evidence: For `21vay-mef19`, require implementing plans in `.aw/records/plans/executed/` with all validations marked `pass` and actual results for `BUG-17` through `BUG-21` and `write_lane_owner` (`BUG-22`). Verify journal recovery, exclusive writers, independent worktrees and complete lane owner records under concurrent writes.
   - Observed evidence:
   - Result: pending
 - [ ] V-05 validates E-05
-  - Required evidence: `89jib-din39` is in `.aw/records/plans/executed/` with all V-items `pass`.
+  - Required evidence: For `89jib-din39`, require implementing plans in `.aw/records/plans/executed/` with all validations marked `pass` and actual results for `BUG-23` through `BUG-29`. Verify preserved policy, installation paths, ignore rules, safe rollback and consistent rehearsal results.
   - Observed evidence:
   - Result: pending
 - [ ] V-06 validates E-06
-  - Required evidence: `19way-xag81` is in `.aw/records/plans/executed/` with all V-items `pass`.
+  - Required evidence: For `19way-xag81`, require implementing plans in `.aw/records/plans/executed/` with all validations marked `pass` and actual results for `save_rosters` (`BUG-22`) and `BUG-30` through `BUG-36`. Verify complete concurrent roster saves, separate reports, write evidence, base and packet checks, prompt policy and resume bindings.
   - Observed evidence:
   - Result: pending
 - [ ] V-07 validates E-07
-  - Required evidence: `90for-xub20` is in `.aw/records/plans/executed/` with all V-items `pass`.
+  - Required evidence: For `90for-xub20`, require implementing plans in `.aw/records/plans/executed/` with all validations marked `pass` and actual results for `BUG-37`, `BUG-38`, `BUG-40`, `BUG-41`, `BUG-42`. Verify retained sessions on failure, workspace boundaries, refusal on both sandbox backends, prompt relay closure and invalid history bytes.
   - Observed evidence:
   - Result: pending
 - [ ] V-08 validates E-08
-  - Required evidence: `96foc-sed46` is in `.aw/records/plans/executed/` with all V-items `pass`.
+  - Required evidence: For `96foc-sed46`, require implementing plans in `.aw/records/plans/executed/` with all validations marked `pass` and actual results for `BUG-43` through `BUG-47`. Verify Telegram settings, redacted warnings, offset persistence, exclusive polling and errors with missing retry information.
   - Observed evidence:
   - Result: pending
 
 ## Approval and execution gate
 
 - Size assessment: standard
-- Cohesion rationale: not required
+- Cohesion rationale: Each row tracks one original child. All implementation belongs in child plans.
 
-Execution contract (do not execute before explicit human approval):
-
-1. Proposed by `/assess-bugs` run `20261231-183550`. This workflow does not execute the plan; explicit human approval is required before executing any child plan or retiring this orchestrator.
-2. All implementation work lives in the 8 child plans (`60hix-pos26`, `99caw-gin82`, `27tay-qot73`, `21vay-mef19`, `89jib-din39`, `19way-xag81`, `90for-xub20`, `96foc-sed46`).
-3. Never push, tag, or release without explicit human authorization.
+1. No human question is open. This design requires replacement. A new review must clear the rejection. Obtain explicit human approval before executing any replacement or retiring this coordinator. Never count supersession as a fix.
+2. The scope of this coordinator is its own plan under `.aw/records/plans/pending/20261231-bugaudit2-00-*.ipd.md`. Each child declares its own files. Do not expand scope casually. If the work genuinely requires a file outside the fence, make the edit and justify it in the two-way scope reconciliation at finalize. Supply `--scope-reason` for each extra path and `--scope-ack` for each unchanged declared path.
+3. Each executing child must run its targeted regressions, core tests and mypy type checks. Paste the actual runner output and exit codes. Explain skips. Never claim an unrun check passed.
+4. Commit only your own changes with `aw commit <plan> -- <paths>`. Never stage the whole tree. Never push, tag or release without explicit human authorization and the applicable release procedure.
+5. Finalization is mandatory for each successful child. In a managed lane the runner owns it. Otherwise the executor runs `aw ipd finalize <plan> --actor <agent/model> --message "<summary>" --apply` after validation. The runner retires the coordinator through `agent_workflows/ipd_lifecycle.py::retire_orchestrator`. Do not move it manually or claim its checklists were performed.
+6. The runner can retire a coordinator when all local children are terminal, including `superseded` or `not-executed` children. An `executed:` prerequisite requires execution. Report the actual dispositions. Report the fixes complete only with passing evidence from the implementing children. A replacement coordinator's retirement alone cannot supply that evidence.
