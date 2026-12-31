@@ -50,8 +50,12 @@ from unittest import mock
 import pytest
 
 
-from agent_workflows import question_inbox, runner_shared
-from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
+from agent_workflows import ipd_lint, question_inbox, runner_shared
+from agent_workflows.runners import (
+    agy as agy_runipd,
+    kiro as kiro_runipd,
+    oc as oc_runipd,
+)
 from agent_workflows.migrations import chain as _chain
 from tests.record_builder import RecordBuilder
 
@@ -94,13 +98,14 @@ def _create_plan_with_oqs(
     setid: str = "qpfl",
     order: int = 1,
     status: str = "approved",
+    when: str = "2026-10-17",
+    disposition: str = "pending",
     oqs: list[dict[str, Any]],
     commit: bool = True,
 ) -> Path:
     """Create a conforming plan file with specified Open Questions."""
-    plans_dir = repo / ".aw" / "records" / "plans" / "pending"
+    plans_dir = repo / ".aw" / "records" / "plans" / disposition
     plans_dir.mkdir(parents=True, exist_ok=True)
-    plan_path = plans_dir / f"20261017-{setid}-{order:02d}-{id6}-plan.ipd.md"
 
     oq_blocks = []
     for oq in oqs:
@@ -109,6 +114,8 @@ def _create_plan_with_oqs(
         blocking = "yes" if oq.get("blocking", True) else "no"
         oq_status = oq.get("status", "open")
         rationale = oq.get("rationale", "")
+        owner = oq.get("owner", "test author")
+        owner_line = f"- Owner: {owner}\n" if owner is not None else ""
         rat_line = (
             f"- Resolution or deferral rationale: {rationale}\n" if rationale else ""
         )
@@ -116,15 +123,16 @@ def _create_plan_with_oqs(
             f"### {oq_id}: {title}\n\n"
             f"- Blocking: {blocking}\n"
             f"- Status: {oq_status}\n"
-            f"- Owner: test author\n"
+            f"{owner_line}"
             f"{rat_line}"
         )
 
     plan_path = RecordBuilder(repo).plan(
         title=f"Test Plan {id6}",
-        when="2026-10-17",
+        when=when,
         plan_role="child",
         status=status,
+        disposition=disposition,
         set=setid,
         order=order,
         id6=id6,
@@ -192,6 +200,12 @@ def test_a1_collector_scope(tmp_path: Path):
         {"position": 1, "id6": "art001", "configured_file": str(p1.relative_to(repo))},
         {"position": 2, "id6": "art002", "configured_file": str(p2.relative_to(repo))},
         {"position": 3, "id6": "art003", "configured_file": str(p3.relative_to(repo))},
+    ]
+
+    default_qs = runner_shared.collect_preflight_questions(repo, queue)
+    assert [(q.artifact_id6, q.oq_id) for q in default_qs] == [
+        ("art001", "OQ-01"),
+        ("art002", "OQ-01"),
     ]
 
     all_qs = runner_shared.collect_preflight_questions(repo, queue, blocking_only=False)
@@ -738,6 +752,7 @@ def test_a47_unattended_routing_and_checkpoint_consumption(tmp_path: Path):
         selectors=["pending"],
         prepare_only=False,
         unattended=True,
+        include_non_blocking=True,
     )
 
     with mock.patch(
@@ -843,19 +858,49 @@ def test_a27_behavioral_no_unbounded_read():
 
 
 def test_host_flag_parity():
-    """Verify --blocking-only and --question-timeout exist in RUN_POLICY_FLAGS and on both hosts."""
+    """Verify --blocking-only, --include-non-blocking, and --question-timeout exist in RUN_POLICY_FLAGS and across oc, agy, and kiro."""
     flag_names = {row.flag for row in runner_shared.RUN_POLICY_FLAGS}
     assert "--blocking-only" in flag_names
+    assert "--include-non-blocking" in flag_names
     assert "--question-timeout" in flag_names
 
-    # Check parsers for oc and agy
-    for runner_mod in (oc_runipd, agy_runipd):
-        parser = argparse.ArgumentParser()
-        subparsers = parser.add_subparsers(dest="subcommand")
-        run_parser = subparsers.add_parser("run")
+    inc_row = runner_shared.RUN_POLICY_FLAGS_BY_FLAG["--include-non-blocking"]
+    assert inc_row.dest == "include_non_blocking"
+    assert inc_row.kind == "bool"
+    assert inc_row.implemented is True
+    assert inc_row.owner == "runner_shared.collect_preflight_questions"
+    assert inc_row.resume_rule == runner_shared.RESUME_NONE_DEFAULT
+
+    blk_row = runner_shared.RUN_POLICY_FLAGS_BY_FLAG["--blocking-only"]
+    assert "default" in blk_row.help.lower()
+    assert "precedence" in blk_row.help.lower()
+
+    # Check real host parsers for oc, agy, and kiro
+    for runner_mod in (oc_runipd, agy_runipd, kiro_runipd):
+        parser = runner_mod.build_parser()
+        ns_default = parser.parse_args(["start", "pending"])
+        assert ns_default.include_non_blocking is False
+        assert ns_default.blocking_only is False
+
+        ns_inc = parser.parse_args(["start", "pending", "--include-non-blocking"])
+        assert ns_inc.include_non_blocking is True
+        assert ns_inc.blocking_only is False
+
+        ns_blk = parser.parse_args(["start", "pending", "--blocking-only"])
+        assert ns_blk.blocking_only is True
+        assert ns_blk.include_non_blocking is False
+
+        ns_both = parser.parse_args(
+            ["start", "pending", "--include-non-blocking", "--blocking-only"]
+        )
+        assert ns_both.include_non_blocking is True
+        assert ns_both.blocking_only is True
+
+        run_parser = argparse.ArgumentParser()
         runner_shared.register_run_policy_flags(run_parser)
         opts = run_parser.format_help()
         assert "--blocking-only" in opts
+        assert "--include-non-blocking" in opts
         assert "--question-timeout" in opts
 
 
@@ -1168,13 +1213,14 @@ def _sample_v2_choice_payload(
     *,
     set_id: str = "runneroq",
     blocking: bool = True,
+    owner: str | None = "test author",
     subject_and_purpose: str = (
         "Plan adds structured open questions.\n"
         "Choose which storage backend holds the cache."
     ),
     options: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
-    return {
+    payload: dict[str, Any] = {
         "schema": "aw.question/v2",
         "qid": qid,
         "artifact_id": artifact_id,
@@ -1201,8 +1247,10 @@ def _sample_v2_choice_payload(
         "uncertainty": None,
         "blocking": blocking,
         "allow_free_text": True,
-        "owner": "test author",
     }
+    if owner is not None:
+        payload["owner"] = owner
+    return payload
 
 
 def _sample_v2_free_text_payload(
@@ -1211,8 +1259,9 @@ def _sample_v2_free_text_payload(
     *,
     set_id: str = "runneroq",
     blocking: bool = False,
+    owner: str | None = "test author",
 ) -> dict[str, Any]:
-    return {
+    payload: dict[str, Any] = {
         "schema": "aw.question/v2",
         "qid": qid,
         "artifact_id": artifact_id,
@@ -1228,8 +1277,10 @@ def _sample_v2_free_text_payload(
         "uncertainty": "Changing the prefix later requires updating downstream filters.",
         "blocking": blocking,
         "allow_free_text": True,
-        "owner": "test author",
     }
+    if owner is not None:
+        payload["owner"] = owner
+    return payload
 
 
 def _add_and_commit_v2_question(
@@ -1326,6 +1377,9 @@ def test_v2_preflight_collection_precedence_blocking_and_fallback(
     ]
     log_rel = ".aw/records/meta/v2c001.jsonl"
     log_hash = runner_shared.sha256_file(log_path)
+
+    default_qs = runner_shared.collect_preflight_questions(repo, queue)
+    assert [(q.oq_id, q.format) for q in default_qs] == [("OQ-01", "v2")]
 
     all_qs = runner_shared.collect_preflight_questions(repo, queue, blocking_only=False)
     by_qid = {q.oq_id: q for q in all_qs}
@@ -1457,6 +1511,7 @@ def test_v2_preflight_display_grouping_and_choice_number_mapping(
         selectors=["pending"],
         prepare_only=False,
         blocking_only=False,
+        include_non_blocking=True,
         question_timeout=60,
         output_mode="clean",
         verbosity=0,
@@ -1544,6 +1599,7 @@ def test_v2_preflight_record_persistence_mixed_plan_and_guards(
         selectors=["pending"],
         prepare_only=False,
         blocking_only=False,
+        include_non_blocking=True,
         question_timeout=60,
         output_mode="clean",
         verbosity=0,
@@ -1895,3 +1951,429 @@ def test_v2_preflight_partial_answer_then_park_uses_refreshed_log_hash(
     assert rec2.resolution is not None
     assert rec2.resolution["answer"] == "export-prefix"
     assert rec2.resolution["resolution_source"] == "runner"
+
+
+def _stamp_open_questions_v2_cutover(
+    repo: Path, cutover_date: str = "2026-12-31"
+) -> None:
+    cfg_path = repo / ".aw" / "config" / "project.json"
+    cfg_data = json.loads(cfg_path.read_text(encoding="utf-8"))
+    cutovers = dict(cfg_data.get("cutovers") or {})
+    cutovers["open_questions_v2"] = cutover_date
+    cfg_data["cutovers"] = cutovers
+    cfg_path.write_text(json.dumps(cfg_data, indent=2) + "\n", encoding="utf-8")
+    subprocess.run(["git", "add", str(cfg_path)], cwd=repo, check=True)
+    subprocess.run(
+        ["git", "commit", "-qm", f"stamp open_questions_v2={cutover_date}"],
+        cwd=repo,
+        check=True,
+    )
+
+
+def test_preflight_default_blocking_only_and_non_human_owner_filter_all_branches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """E-01 / V-01: Default preflight skips Blocking: no and non-human owners across SQLite v2, log-replay fallback, and legacy Markdown while keeping human/role owners."""
+    from agent_workflows import artifact_meta
+
+    repo = _create_test_repo(tmp_path)
+
+    # Plan 1: legacy Markdown with blocking/non-blocking and human/non-human owners.
+    p_leg = _create_plan_with_oqs(
+        repo,
+        "flt001",
+        setid="fltset",
+        order=1,
+        oqs=[
+            {"id": "OQ-01", "blocking": True, "owner": "human"},
+            {"id": "OQ-02", "blocking": True, "owner": "maintainer"},
+            {"id": "OQ-03", "blocking": True, "owner": "plan author"},
+            {"id": "OQ-04", "blocking": True, "owner": "test author"},
+            {"id": "OQ-05", "blocking": True, "owner": None},
+            {"id": "OQ-06", "blocking": False, "owner": "maintainer"},
+            {"id": "OQ-07", "blocking": True, "owner": "executor"},
+            {"id": "OQ-08", "blocking": True, "owner": "agent"},
+            {"id": "OQ-09", "blocking": False, "owner": "worker"},
+            {"id": "OQ-10", "blocking": True, "owner": "runner"},
+        ],
+    )
+
+    # Plan 2: structured v2 questions (blocking/non-blocking, human/non-human owners).
+    p_v2 = _create_plan_with_oqs(
+        repo,
+        "flt002",
+        setid="fltset",
+        order=2,
+        oqs=[],
+    )
+    _add_and_commit_v2_question(
+        repo,
+        "flt002",
+        _sample_v2_choice_payload("flt002", "OQ-01", blocking=True, owner="human"),
+    )
+    _add_and_commit_v2_question(
+        repo,
+        "flt002",
+        _sample_v2_choice_payload(
+            "flt002", "OQ-02", blocking=True, owner="plan author"
+        ),
+    )
+    _add_and_commit_v2_question(
+        repo,
+        "flt002",
+        _sample_v2_choice_payload("flt002", "OQ-03", blocking=True, owner=None),
+    )
+    _add_and_commit_v2_question(
+        repo,
+        "flt002",
+        _sample_v2_free_text_payload(
+            "flt002", "OQ-04", blocking=False, owner="maintainer"
+        ),
+    )
+    _add_and_commit_v2_question(
+        repo,
+        "flt002",
+        _sample_v2_choice_payload("flt002", "OQ-05", blocking=True, owner="executor"),
+    )
+    _add_and_commit_v2_question(
+        repo,
+        "flt002",
+        _sample_v2_choice_payload("flt002", "OQ-06", blocking=True, owner="agent"),
+    )
+    _add_and_commit_v2_question(
+        repo,
+        "flt002",
+        _sample_v2_free_text_payload("flt002", "OQ-07", blocking=False, owner="worker"),
+    )
+    _add_and_commit_v2_question(
+        repo,
+        "flt002",
+        _sample_v2_choice_payload("flt002", "OQ-08", blocking=True, owner="runner"),
+    )
+
+    queue = [
+        {
+            "position": 1,
+            "id6": "flt001",
+            "configured_file": str(p_leg.relative_to(repo)),
+        },
+        {
+            "position": 2,
+            "id6": "flt002",
+            "configured_file": str(p_v2.relative_to(repo)),
+        },
+    ]
+
+    expected_default = {
+        ("flt001", "OQ-01"),
+        ("flt001", "OQ-02"),
+        ("flt001", "OQ-03"),
+        ("flt001", "OQ-04"),
+        ("flt001", "OQ-05"),
+        ("flt002", "OQ-01"),
+        ("flt002", "OQ-02"),
+        ("flt002", "OQ-03"),
+    }
+    expected_with_non_blocking = expected_default | {
+        ("flt001", "OQ-06"),
+        ("flt002", "OQ-04"),
+    }
+
+    # 1. SQLite v2 + legacy Markdown: default skips non-blocking and non-human owners.
+    default_qs = runner_shared.collect_preflight_questions(repo, queue)
+    assert {(q.artifact_id6, q.oq_id) for q in default_qs} == expected_default
+
+    # 2. SQLite v2 + legacy Markdown: blocking_only=False includes human non-blocking, still skips non-human.
+    all_human_qs = runner_shared.collect_preflight_questions(
+        repo, queue, blocking_only=False
+    )
+    assert {
+        (q.artifact_id6, q.oq_id) for q in all_human_qs
+    } == expected_with_non_blocking
+
+    # 3. Metadata-log replay fallback branch enforces the exact same default + owner filter.
+    with monkeypatch.context() as mp:
+        mp.setattr(
+            artifact_meta,
+            "open_question_rows",
+            lambda *_a, **_kw: (_ for _ in ()).throw(
+                RuntimeError("sqlite cache unavailable")
+            ),
+        )
+        fb_default = runner_shared.collect_preflight_questions(repo, queue)
+        assert {(q.artifact_id6, q.oq_id) for q in fb_default} == expected_default
+
+        fb_all = runner_shared.collect_preflight_questions(
+            repo, queue, blocking_only=False
+        )
+        assert {(q.artifact_id6, q.oq_id) for q in fb_all} == expected_with_non_blocking
+
+    # 4. initialize_run_core flag semantics: default (blocking only), --include-non-blocking, and --blocking-only precedence.
+    def _run_unattended(**flag_kwargs: Any) -> set[tuple[str, str]]:
+        ns = argparse.Namespace(
+            repo=str(repo),
+            selectors=["pending"],
+            prepare_only=False,
+            unattended=True,
+            **flag_kwargs,
+        )
+        with mock.patch(
+            "agent_workflows.runner_shared.enforce_freeze_time_refusal",
+            return_value=None,
+        ):
+            rdir = runner_shared.initialize_run_core(
+                ns,
+                host="oc",
+                driver_path=None,
+                host_options={},
+                labels=runner_shared.OC_HOST_LABELS,
+                expand_selectors_fn=lambda _m, _s, **_k: ["flt001", "flt002"],
+                enforce_dependency_preflight_fn=lambda _r, _p: None,
+                run_order_rationale_fn=lambda _q, _s: [],
+                announce_run_order_fn=lambda _r, _s: None,
+                write_report_fn=lambda _r, _s: None,
+            )
+        return {
+            (q["artifact_id6"], q["oq_id"]) for q in question_inbox.read_questions(rdir)
+        }
+
+    assert _run_unattended() == expected_default
+    assert _run_unattended(include_non_blocking=True) == expected_with_non_blocking
+    # --blocking-only takes precedence over --include-non-blocking
+    assert (
+        _run_unattended(include_non_blocking=True, blocking_only=True)
+        == expected_default
+    )
+
+
+def test_preflight_refuses_post_cutover_v1_and_non_human_owner_ipd_q503(
+    tmp_path: Path,
+) -> None:
+    """E-02 / V-02: Post-cutover plans violating IPD-Q503 raise DriverError before prompting or run_dir creation, while pre-cutover and unstamped plans pass."""
+    repo = _create_test_repo(tmp_path)
+    _stamp_open_questions_v2_cutover(repo, "2026-12-31")
+
+    # (a) Post-cutover plan with legacy Markdown ### OQ-* block.
+    _create_plan_with_oqs(
+        repo,
+        "q503l1",
+        setid="q503s",
+        order=1,
+        when="2026-12-31",
+        oqs=[
+            {
+                "id": "OQ-01",
+                "title": "Legacy markdown question after cutover",
+                "blocking": True,
+                "owner": "maintainer",
+            }
+        ],
+    )
+
+    # (b) Post-cutover plan with structured v2 question carrying forbidden non-human owner.
+    _create_plan_with_oqs(
+        repo,
+        "q503v2",
+        setid="q503s",
+        order=2,
+        when="2026-12-31",
+        oqs=[],
+    )
+    _add_and_commit_v2_question(
+        repo,
+        "q503v2",
+        _sample_v2_choice_payload(
+            "q503v2", "OQ-01", set_id="q503s", blocking=True, owner="executor"
+        ),
+    )
+
+    # (c) Pre-cutover plan with legacy Markdown ### OQ-* block (must be allowed).
+    _create_plan_with_oqs(
+        repo,
+        "q503pr",
+        setid="q503s",
+        order=3,
+        when="2026-12-30",
+        oqs=[
+            {
+                "id": "OQ-01",
+                "title": "Pre-cutover legacy question",
+                "blocking": True,
+                "owner": "maintainer",
+            }
+        ],
+    )
+
+    # (d) Post-cutover plan in terminal executed/ directory (must be skipped by enforce_open_questions_v2_preflight).
+    p_exec = _create_plan_with_oqs(
+        repo,
+        "q503ex",
+        setid="q503s",
+        order=4,
+        when="2026-12-31",
+        status="executed",
+        disposition="executed",
+        oqs=[
+            {
+                "id": "OQ-01",
+                "title": "Historical executed legacy question",
+                "blocking": False,
+                "owner": "executor",
+            }
+        ],
+    )
+    runner_shared.enforce_open_questions_v2_preflight(
+        repo,
+        [
+            {
+                "id6": "q503ex",
+                "artifact_type": "ipd",
+                "configured_file": str(p_exec.relative_to(repo)),
+            }
+        ],
+    )
+
+    def _run_dir_count(r: Path) -> int:
+        total = 0
+        for d in (r / ".aw" / "records" / "runs", r / ".aw" / "runs"):
+            if d.is_dir():
+                total += len(list(d.iterdir()))
+        return total
+
+    prompt_called = [False]
+
+    def _forbidden_prompt(*_a: Any, **_kw: Any) -> str:
+        prompt_called[0] = True
+        raise AssertionError("preflight prompt must not open when IPD-Q503 refuses")
+
+    def _invoke(ids: list[str], target_repo: Path = repo) -> Path:
+        ns = argparse.Namespace(
+            repo=str(target_repo),
+            selectors=["pending"],
+            prepare_only=False,
+            question_timeout=60,
+            output_mode="clean",
+            verbosity=0,
+            yes=True,
+        )
+        with (
+            mock.patch(
+                "agent_workflows.runner_shared.is_interactive_run", return_value=True
+            ),
+            mock.patch(
+                "agent_workflows.runner_shared.enforce_freeze_time_refusal",
+                return_value=None,
+            ),
+            mock.patch(
+                "agent_workflows.runner_shared.prompt_for_free_text",
+                side_effect=_forbidden_prompt,
+            ),
+        ):
+            return runner_shared.initialize_run_core(
+                ns,
+                host="oc",
+                driver_path=None,
+                host_options={},
+                labels=runner_shared.OC_HOST_LABELS,
+                expand_selectors_fn=lambda _m, _s, **_k: ids,
+                enforce_dependency_preflight_fn=lambda _r, _p: None,
+                run_order_rationale_fn=lambda _q, _s: [],
+                announce_run_order_fn=lambda _r, _s: None,
+                write_report_fn=lambda _r, _s: None,
+            )
+
+    # Single post-cutover legacy Markdown violation -> DriverError, no prompt, no run_dir.
+    with pytest.raises(runner_shared.DriverError) as exc_leg:
+        _invoke(["q503l1"])
+    msg_leg = str(exc_leg.value)
+    assert ipd_lint.C_OQ_V2_REQUIRED in msg_leg
+    assert "q503l1" in msg_leg
+    assert "aw oq add q503l1 --from-json <FILE|->" in msg_leg
+    assert prompt_called[0] is False
+    assert _run_dir_count(repo) == 0
+
+    # Single post-cutover v2 non-human owner violation -> DriverError, no prompt, no run_dir.
+    with pytest.raises(runner_shared.DriverError) as exc_v2:
+        _invoke(["q503v2"])
+    msg_v2 = str(exc_v2.value)
+    assert ipd_lint.C_OQ_V2_REQUIRED in msg_v2
+    assert "q503v2" in msg_v2
+    assert "aw oq add q503v2 --from-json <FILE|->" in msg_v2
+    assert prompt_called[0] is False
+    assert _run_dir_count(repo) == 0
+
+    # Queue with both violating plans reports ALL offending plans in one DriverError.
+    with pytest.raises(runner_shared.DriverError) as exc_both:
+        _invoke(["q503l1", "q503pr", "q503v2"])
+    msg_both = str(exc_both.value)
+    assert "q503l1" in msg_both
+    assert "q503v2" in msg_both
+    assert "q503pr" not in msg_both
+    assert prompt_called[0] is False
+    assert _run_dir_count(repo) == 0
+
+    # Pre-cutover legacy plan in the same stamped repo passes preflight cleanly.
+    ns_pre = argparse.Namespace(
+        repo=str(repo),
+        selectors=["pending"],
+        prepare_only=False,
+        unattended=True,
+    )
+    with mock.patch(
+        "agent_workflows.runner_shared.enforce_freeze_time_refusal", return_value=None
+    ):
+        run_dir_pre = runner_shared.initialize_run_core(
+            ns_pre,
+            host="oc",
+            driver_path=None,
+            host_options={},
+            labels=runner_shared.OC_HOST_LABELS,
+            expand_selectors_fn=lambda _m, _s, **_k: ["q503pr"],
+            enforce_dependency_preflight_fn=lambda _r, _p: None,
+            run_order_rationale_fn=lambda _q, _s: [],
+            announce_run_order_fn=lambda _r, _s: None,
+            write_report_fn=lambda _r, _s: None,
+        )
+    assert run_dir_pre.is_dir()
+    assert len(question_inbox.read_questions(run_dir_pre)) == 1
+
+    # Unstamped repository (no open_questions_v2 cutover) allows post-cutover legacy plans.
+    unstamped = _create_test_repo(tmp_path / "unstamped")
+    _create_plan_with_oqs(
+        unstamped,
+        "q503un",
+        setid="q503u",
+        order=1,
+        when="2026-12-31",
+        oqs=[
+            {
+                "id": "OQ-01",
+                "title": "Unstamped repo legacy question",
+                "blocking": True,
+                "owner": "maintainer",
+            }
+        ],
+    )
+    ns_un = argparse.Namespace(
+        repo=str(unstamped),
+        selectors=["pending"],
+        prepare_only=False,
+        unattended=True,
+    )
+    with mock.patch(
+        "agent_workflows.runner_shared.enforce_freeze_time_refusal", return_value=None
+    ):
+        run_dir_un = runner_shared.initialize_run_core(
+            ns_un,
+            host="oc",
+            driver_path=None,
+            host_options={},
+            labels=runner_shared.OC_HOST_LABELS,
+            expand_selectors_fn=lambda _m, _s, **_k: ["q503un"],
+            enforce_dependency_preflight_fn=lambda _r, _p: None,
+            run_order_rationale_fn=lambda _q, _s: [],
+            announce_run_order_fn=lambda _r, _s: None,
+            write_report_fn=lambda _r, _s: None,
+        )
+    assert run_dir_un.is_dir()
+    assert len(question_inbox.read_questions(run_dir_un)) == 1

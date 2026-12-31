@@ -173,10 +173,15 @@ an attention surface and a resume path is the bulk of this spec. A reader must n
   (R7.1), ask them in one batch. The sweep MUST NOT hardcode the plans tree: per OQ-02's resolution it
   reads the queue, so it widens by construction if a later change lets a queue hold another type. Today
   every queue is plans-only, because neither host registers `--type`.
-- **R1.2** The default scope MUST be every question that gates progress, not only `Blocking: yes`. Basis:
-  `plan-review.md:543` NO-GOs on ANY open question, so a non-blocking OQ also gates progress, and a
-  blocking-only sweep would leave the measured nine plans of 0.2 untouched. A `--blocking-only` flag MAY
-  narrow it.
+- **R1.2** Amended 2026-12-31 (backlog `28wet-toy35`, IPD `22ses-kos92`): the default pre-flight sweep
+  scope MUST collect blocking (`blocking: true` / `Blocking: yes`) human-owned open questions only. The
+  sweep MUST skip `Blocking: no` (`blocking: false`) items by default and MUST always skip open questions
+  with non-human owners (such as `executor`, `agent`, `worker`, `runner`, `bot`, or `automation`, via
+  `open_questions.is_non_human_oq_owner`) regardless of flags. An `--include-non-blocking` flag opts into
+  collecting human-owned non-blocking open questions. The `--blocking-only` flag is preserved for backward
+  compatibility as the default scope and takes precedence if both `--blocking-only` and
+  `--include-non-blocking` are supplied. (Previously, R1.2 prompted all open questions by default, including
+  `Blocking: no`, with `--blocking-only` narrowing the sweep.)
 - **R1.3** The sweep MUST use a BOUNDED prompt and MUST NOT use an unbounded read.
   **IT MUST NOT REUSE `prompt_for_gate_phrase`** (`runner_shared.py:2269-2325`), and the reason is a
   semantic mismatch that would be silent and wrong. That function is an ADMISSION GATE: it captures a
@@ -564,11 +569,15 @@ points at which a live driver consumes them.
 
 ## 4. Testable acceptance criteria
 
-- **A1** (R1.1, R1.2) A queue of artifacts carrying open questions produces a pre-flight batch containing
-  ALL of them, including `Blocking: no` ones, and a `--blocking-only` run asks only the blocking subset.
-  Assert on a FIXTURE queue of known shape, and separately re-derive the live `to-review` population at
-  execution and report it as context. Do NOT assert against the nine plans of 0.2: they are all `approved`
-  as of 2026-09-13, so a criterion naming them is already unsatisfiable.
+- **A1** (R1.1, R1.2) Amended 2026-12-31 (backlog `28wet-toy35`, IPD `22ses-kos92`): a queue of artifacts
+  carrying open questions produces a default pre-flight batch containing only blocking (`blocking: true` /
+  `Blocking: yes`) human-owned open questions, skipping `Blocking: no` items by default and always skipping
+  non-human owners (such as `executor` or `agent`) across all collection paths. Passing
+  `--include-non-blocking` includes human-owned non-blocking open questions (while still skipping non-human
+  owners), and `--blocking-only` remains registered for backward compatibility and takes precedence when
+  combined with `--include-non-blocking`. Assert on a FIXTURE queue of known shape. Do NOT assert against
+  the nine plans of 0.2: they are all `approved` as of 2026-09-13, so a criterion naming them is already
+  unsatisfiable.
 - **A2** (R1.3) The sweep prompt returns on timeout without an answer and does not call `input()`. Assert
   by patching the clock, not by waiting.
 - **A3** (R2.1, R2.3) A worker fixture writing `questions[]` and exiting 0 is parked; assert the child was

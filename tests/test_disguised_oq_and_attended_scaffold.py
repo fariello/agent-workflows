@@ -465,13 +465,53 @@ def test_plan_production_prompts_include_blunt_oq_and_attended_contract(
         repo / ".aw/records/backlog/open/20261208-demo-01-55abc-def12-demo.backlog.md"
     )
     bk_path.write_text("# Backlog: Demo\n", encoding="utf-8")
-    prompt = runner_shared.build_backlog_production_prompt(
+    bk_prompt = runner_shared.build_backlog_production_prompt(
         {"id6": "55abc-def12"},
         {"run_id": "r1"},
         tmp_path,
         bk_path,
         repo,
     )
-    assert "IPD-Q502" in prompt
-    assert "- Blocking: yes" in prompt
-    assert "--attended required" in prompt
+
+    spec_approved_path = (
+        repo
+        / ".aw/records/specs/approved/20261208-demo-01-66abc-def12-demo-approved.spec.md"
+    )
+    spec_approved_path.write_text(
+        "# Spec: Approved Demo\n\n- Id: 66abc-def12\n- Status: approved\n",
+        encoding="utf-8",
+    )
+    spec_approved_prompt = runner_shared.build_spec_production_prompt(
+        {"id6": "66abc-def12", "initial_status": "approved"},
+        {"run_id": "r1"},
+        tmp_path,
+        spec_approved_path,
+        repo,
+    )
+
+    spec_impl_dir = repo / ".aw/records/specs/implementing"
+    spec_impl_dir.mkdir(parents=True, exist_ok=True)
+    spec_impl_path = spec_impl_dir / "20261208-demo-02-77abc-def12-demo-impl.spec.md"
+    spec_impl_path.write_text(
+        "# Spec: Implementing Demo\n\n- Id: 77abc-def12\n- Status: implementing\n",
+        encoding="utf-8",
+    )
+    spec_impl_prompt = runner_shared.build_spec_production_prompt(
+        {"id6": "77abc-def12", "initial_status": "implementing"},
+        {"run_id": "r1"},
+        tmp_path,
+        spec_impl_path,
+        repo,
+    )
+
+    for label, prompt in (
+        ("backlog", bk_prompt),
+        ("spec-approved", spec_approved_prompt),
+        ("spec-implementing", spec_impl_prompt),
+    ):
+        assert "IPD-Q502" in prompt, label
+        assert "aw oq add <id6> --from-json <FILE|->" in prompt, label
+        assert "blocking: true" in prompt, label
+        assert "aw.question/v2" in prompt, label
+        assert "- Blocking: yes" not in prompt, label
+        assert "--attended required" in prompt, label

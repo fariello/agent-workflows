@@ -22280,9 +22280,22 @@ RUN_POLICY_FLAGS: tuple = (
         implemented=True,
         owner="runner_shared.collect_preflight_questions",
         help=(
-            "Narrow the pre-flight question sweep to questions marked 'Blocking: yes'. "
-            "Omitted, every open question across the resolved queue is asked, because non-blocking "
-            "open questions also gate review progress (spec 21bis-mex58 R1.2)"
+            "Narrow the pre-flight question sweep to blocking human-owned open questions. "
+            "Now the default; kept for backward compatibility and takes precedence if both "
+            "--blocking-only and --include-non-blocking are passed (spec 21bis-mex58 R1.2)"
+        ),
+        resume_rule=RESUME_NONE_DEFAULT,
+    ),
+    RunPolicyFlag(
+        flag="--include-non-blocking",
+        dest="include_non_blocking",
+        kind="bool",
+        implemented=True,
+        owner="runner_shared.collect_preflight_questions",
+        help=(
+            "Include human-owned non-blocking ('Blocking: no') open questions in the "
+            "pre-flight question sweep. Non-human owners (such as executor/agent) are "
+            "always skipped (spec 21bis-mex58 R1.2)"
         ),
         resume_rule=RESUME_NONE_DEFAULT,
     ),
@@ -25260,11 +25273,145 @@ def _replay_v2_oq_records_fallback(
     return _oq._replay_oq_history(events)
 
 
+def enforce_open_questions_v2_preflight(
+    repo: Path | str,
+    queue: Sequence[Mapping[str, Any]],
+) -> None:
+    """Refuse post-cutover queued plans that violate IPD-Q503 before preflight prompting or run_dir creation.
+
+    Checks every queued non-terminal ``.ipd.md`` plan whose date is on or after the repository's
+    ``open_questions_v2`` cutover for unvalidated legacy Markdown ``### OQ-*`` blocks or forbidden
+    non-human owners. Pre-cutover plans, terminal directories, non-plan artifacts, and unstamped
+    repositories pass cleanly. Collects all ``IPD-Q503`` findings across the queue and raises a
+    single :class:`DriverError` with per-plan ``aw oq add <id6> --from-json <FILE|->`` remediation.
+    """
+    if not queue:
+        return
+
+    from agent_workflows import (
+        artifact_meta as _meta,
+        ipd_lint,
+        meta_cli as _meta_cli,
+        open_questions as _oq,
+    )
+
+    repo_path = Path(repo).resolve()
+    ctx: Any = None
+    try:
+        ctx = _meta_cli.meta_context(repo_path)
+    except Exception:
+        try:
+            ctx = _meta.legacy_context(repo_path)
+        except Exception:
+            ctx = None
+
+    violations: list[tuple[str, str, list[Any]]] = []
+
+    for item in queue:
+        if not isinstance(item, Mapping):
+            continue
+        raw_atype = str(item.get("artifact_type") or "").strip().lower()
+        if raw_atype and raw_atype != "ipd":
+            continue
+
+        art_path: Path | None = None
+        try:
+            art_path = queue_artifact_path(repo_path, item)
+        except Exception:
+            p_cand = (
+                item.get("artifact_path")
+                or item.get("configured_file")
+                or item.get("file")
+            )
+            if p_cand:
+                p_cand_path = Path(p_cand)
+                if not p_cand_path.is_absolute():
+                    p_cand_path = repo_path / p_cand_path
+                if p_cand_path.is_file():
+                    art_path = p_cand_path.resolve()
+
+        if art_path is None or not art_path.is_file():
+            continue
+        if not art_path.name.endswith(".ipd.md"):
+            continue
+        if ipd_lint._is_terminal_dir(ipd_lint._dir_of(art_path)):
+            continue
+
+        id6 = str(item.get("id6") or "").strip()
+        if not id6:
+            try:
+                id6 = str(_meta.file_id6(art_path) or "").strip()
+            except Exception:
+                id6 = ""
+
+        state: Any = None
+        if ctx is not None and id6:
+            try:
+                with _meta.ephemeral_if_uninitialized():
+                    state = _meta.read(id6, project_context=ctx)
+            except Exception:
+                state = None
+
+        try:
+            text = art_path.read_text(encoding="utf-8", errors="replace")
+        except Exception:
+            continue
+
+        plan_date = ipd_lint._resolve_state_date(state, path=art_path)
+        if not plan_date:
+            try:
+                plan_date = ipd_lint.parse(text).meta_fields.get("Date")
+            except Exception:
+                plan_date = None
+
+        if not _oq.plan_requires_v2_open_questions(repo_path, plan_date):
+            continue
+
+        target_id = id6 or art_path.name
+        unified = _oq.unified_open_questions(
+            repo_path,
+            art_path,
+            text,
+            artifact_id=id6 or None,
+            project_context=ctx,
+        )
+        q503_diags = [
+            d
+            for d in ipd_lint.check_open_questions_list(
+                unified,
+                enforce_v2=True,
+                plan_id=target_id,
+            )
+            if d.code == ipd_lint.C_OQ_V2_REQUIRED
+        ]
+        if q503_diags:
+            try:
+                rel_art_path = art_path.relative_to(repo_path).as_posix()
+            except ValueError:
+                rel_art_path = str(art_path)
+            violations.append((target_id, rel_art_path, q503_diags))
+
+    if violations:
+        lines = [
+            "Preflight refused: post-cutover plan(s) violate IPD-Q503 (aw.question/v2 required for open questions):"
+        ]
+        for target_id, rel_art_path, diags in violations:
+            lines.append(f"  plan {target_id} ({rel_art_path}):")
+            for d in diags:
+                lines.append(f"    - {d.code}: {d.message}")
+        lines.append(
+            "Record structured human-owned open questions with "
+            "`aw oq add <id6> --from-json <FILE|->` and remove legacy Markdown "
+            "`### OQ-*` blocks or non-human owner entries. No run directory was created."
+        )
+        raise DriverError("\n".join(lines))
+
+
 def collect_preflight_questions(
     repo: Path | str,
     queue: Sequence[Mapping[str, Any]],
     *,
-    blocking_only: bool = False,
+    blocking_only: bool = True,
 ) -> list[PreflightQuestion]:
     """Collect open questions across the resolved queue (spec 21bis-mex58 R1.1, R1.2; spec 95cah-bic45 R-06)."""
     repo_path = Path(repo).resolve()
@@ -25361,6 +25508,11 @@ def collect_preflight_questions(
                         )
                         if not isinstance(payload, Mapping):
                             continue
+                        owner_v2 = payload.get("owner") or row.get("owner")
+                        if _oq.is_non_human_oq_owner(
+                            str(owner_v2) if owner_v2 is not None else None
+                        ):
+                            continue
                         is_blocking = bool(
                             payload.get("blocking", row.get("blocking", True))
                         )
@@ -25409,6 +25561,11 @@ def collect_preflight_questions(
                                 continue
                             payload = rec.question
                             if not isinstance(payload, Mapping):
+                                continue
+                            owner_fb = payload.get("owner") or rec.state.get("owner")
+                            if _oq.is_non_human_oq_owner(
+                                str(owner_fb) if owner_fb is not None else None
+                            ):
                                 continue
                             is_blocking = bool(
                                 payload.get("blocking", rec.state.get("blocking", True))
@@ -25461,6 +25618,12 @@ def collect_preflight_questions(
 
             oq_id = str(oq.get("id") or "").strip()
             if oq_id and oq_id in v2_qids_all:
+                continue
+
+            raw_owner = oq.get("Owner")
+            if _oq.is_non_human_oq_owner(
+                str(raw_owner) if raw_owner is not None else None
+            ):
                 continue
 
             blocking_str = str(oq.get("Blocking") or "").strip().lower()
@@ -48404,7 +48567,7 @@ def build_spec_production_prompt(
             f"8. Mandatory uncited requirement and acceptance items awaiting coverage: {uncited_str}. "
             f"Each must be cited qualified with the spec id6 (for example `{spec_id6} R-2`) in an E-* (requirement) or V-* (acceptance) item, per spec 72wad-nit19 6.2b.",
             _writing_standard_contract_line(root, 9),
-            "10. Blunt Open Question rule (`IPD-Q502`): if execution requires any unresolved human decision, Path A vs Path B choice, sign-off, authorization, or owner-supplied input/credentials, declare it as a `- Blocking: yes` `OQ-*` item under `## Open questions` (never bury stop-if-absent human preconditions in prose under `No open questions`). Use `--attended required` strictly for steps that require a live human at the keyboard, terminal, or desktop while executing, never as a substitute for an unanswered pre-execution decision.",
+            "10. Blunt Open Question rule (`IPD-Q502`): if execution requires any unresolved human decision, Path A vs Path B choice, sign-off, authorization, or owner-supplied input/credentials, declare it as a structured `aw.question/v2` open question with `blocking: true` using `aw oq add <id6> --from-json <FILE|->` (never write legacy Markdown `### OQ-*` blocks and never bury stop-if-absent human preconditions in prose under `No open questions`). Use `--attended required` strictly for steps that require a live human at the keyboard, terminal, or desktop while executing, never as a substitute for an unanswered pre-execution decision.",
         ]
         _append_continue_handoff_section(
             lines, root, "spec", spec_id6, repo=repo, lane_root=lane_root
@@ -48441,7 +48604,7 @@ def build_spec_production_prompt(
         f"8. Mandatory uncited requirement and acceptance items awaiting coverage: {uncited_str}. "
         f"Each must be cited qualified with the spec id6 (for example `{spec_id6} R-2`) in an E-* (requirement) or V-* (acceptance) item, per spec 72wad-nit19 6.2b.",
         _writing_standard_contract_line(root, 9),
-        "10. Blunt Open Question rule (`IPD-Q502`): if execution requires any unresolved human decision, Path A vs Path B choice, sign-off, authorization, or owner-supplied input/credentials, declare it as a `- Blocking: yes` `OQ-*` item under `## Open questions` (never bury stop-if-absent human preconditions in prose under `No open questions`). Use `--attended required` strictly for steps that require a live human at the keyboard, terminal, or desktop while executing, never as a substitute for an unanswered pre-execution decision.",
+        "10. Blunt Open Question rule (`IPD-Q502`): if execution requires any unresolved human decision, Path A vs Path B choice, sign-off, authorization, or owner-supplied input/credentials, declare it as a structured `aw.question/v2` open question with `blocking: true` using `aw oq add <id6> --from-json <FILE|->` (never write legacy Markdown `### OQ-*` blocks and never bury stop-if-absent human preconditions in prose under `No open questions`). Use `--attended required` strictly for steps that require a live human at the keyboard, terminal, or desktop while executing, never as a substitute for an unanswered pre-execution decision.",
     ]
     _append_continue_handoff_section(
         lines, root, "spec", spec_id6, repo=repo, lane_root=lane_root
@@ -48490,7 +48653,7 @@ def build_backlog_production_prompt(
         "6. Every produced plan must lint conforming via `aw ipd lint`.",
         "7. Do NOT modify the backlog item's requirements.",
         _writing_standard_contract_line(root, 8),
-        "9. Blunt Open Question rule (`IPD-Q502`): if execution requires any unresolved human decision, Path A vs Path B choice, sign-off, authorization, or owner-supplied input/credentials, declare it as a `- Blocking: yes` `OQ-*` item under `## Open questions` (never bury stop-if-absent human preconditions in prose under `No open questions`). Use `--attended required` strictly for steps that require a live human at the keyboard, terminal, or desktop while executing, never as a substitute for an unanswered pre-execution decision.",
+        "9. Blunt Open Question rule (`IPD-Q502`): if execution requires any unresolved human decision, Path A vs Path B choice, sign-off, authorization, or owner-supplied input/credentials, declare it as a structured `aw.question/v2` open question with `blocking: true` using `aw oq add <id6> --from-json <FILE|->` (never write legacy Markdown `### OQ-*` blocks and never bury stop-if-absent human preconditions in prose under `No open questions`). Use `--attended required` strictly for steps that require a live human at the keyboard, terminal, or desktop while executing, never as a substitute for an unanswered pre-execution decision.",
     ]
     _append_continue_handoff_section(
         lines, root, "backlog", item_id6, repo=repo, lane_root=lane_root
@@ -54267,7 +54430,12 @@ def _initialize_run_core_once(
     current_hashes: dict[str, str] = {}
 
     if not getattr(args, "prepare_only", False) and normalized_action != "validate":
-        blocking_only = bool(getattr(args, "blocking_only", False))
+        enforce_open_questions_v2_preflight(repo, queue)
+        blocking_only = (
+            True
+            if getattr(args, "blocking_only", False)
+            else not bool(getattr(args, "include_non_blocking", False))
+        )
         q_timeout = resolve_question_timeout(getattr(args, "question_timeout", None))
         preflight_qs = collect_preflight_questions(
             repo, queue, blocking_only=blocking_only
