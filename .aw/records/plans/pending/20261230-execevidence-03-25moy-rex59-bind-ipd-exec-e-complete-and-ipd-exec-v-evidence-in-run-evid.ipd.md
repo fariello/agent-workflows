@@ -1,6 +1,6 @@
 ---
 id: 25moy-rex59
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/25moy-rex59.jsonl; use `aw show 25moy-rex59`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Bind IPD-EXEC-E-COMPLETE and IPD-EXEC-V-EVIDENCE in run_evidence, sync specs and docs, and run whole-Set verification
@@ -28,33 +28,32 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - [ ] E-02 Update `tests/test_ipd_exec_finding_codes.py` and `tests/test_all_finding_codes_registry.py`
   - Depends on: E-01
   - Expected outcome:
-    1. In `tests/test_ipd_exec_finding_codes.py::IpdExecFindingCodesTests` (`test_binding_honesty_e05`): assert that all 11 rows of `IPD_EXEC_FINDING_CODES` are `BOUND` with callable predicates, drive `ipd_lint.lint_file(..., checkpoint="pre-transition")` on a post-cutover (`when="2026-12-30"`) synthetic plan with missing `Action receipt:` and `Observed evidence: qqq gibberish, no receipt, no artifact, no command` to assert BOTH `"IPD-S409"` and `"IPD-S410"` are emitted (proving the coverage hole closed), and drive a post-cutover plan with valid `- Action receipt:` and concrete `Observed evidence:` to assert zero `IPD-S4xx` diagnostics. Keep negative validator tests in `test_accessors_and_validator_e03` passing.
+    1. In `tests/test_ipd_exec_finding_codes.py::IpdExecFindingCodesTests` (`test_binding_honesty_e05`): assert that all 11 rows of `IPD_EXEC_FINDING_CODES` are `BOUND` with callable predicates; materialize a post-cutover (`2026-12-30`) synthetic plan with a dated clustered filename (`20261230-...ipd.md`) or `RecordBuilder(Path(td)).plan(..., when="2026-12-30")` (so `ipd_lint.exec_evidence_applies` resolves `Date = "2026-12-30"` rather than undated `None`) carrying missing `Action receipt:` and `Observed evidence: qqq gibberish, no receipt, no artifact, no command`, and assert BOTH `"IPD-S409"` and `"IPD-S410"` are emitted at `ipd_lint.lint_file(..., checkpoint="pre-transition")` (proving the coverage hole closed); and drive a post-cutover dated plan with valid `- Action receipt:` and concrete `Observed evidence:` to assert zero `IPD-S4xx` diagnostics. Keep negative validator tests in `test_accessors_and_validator_e03` passing.
     2. In `tests/test_all_finding_codes_registry.py::TestAllFindingCodesRegistry`: update the partition counts in `test_validate_all_finding_tables_passes_and_partition_counts_match` to `63` `BOUND`, `6` `UNBOUND-BY-DEPENDENCY`, and `0` `UNBOUND-UNBUILT`; update `test_every_unbound_by_dependency_row_names_live_non_terminal_owner` to assert `len(unbound_rows) == 6` (the 6 `PROMPT-*` codes citing blocked backlog `24qim-bev60`); and add `test_all_eleven_ipd_exec_codes_are_bound_and_reachable` asserting all 11 `IPD_EXEC_FINDING_CODES` rows are `BOUND` with empty `waiting_on`, resolving symbols, and `REACHABLE` verdicts.
   - Execution state: pending
 
-### Task group 2: Sync specifications, workflow templates, docs, and run whole-Set verification
+### Task group 2: Sync specifications, workflow docs, and run whole-Set verification
 
 - [ ] E-03 Amend specification `76hik-sih74` preamble and Section 4.6 binding notes
   - Depends on: E-01
   - Expected outcome: `.aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md` updates ONLY:
-    1. Its document preamble measurement block (before `## Scope`) to record the 2026-12-30 Set `execevidence` (`81poq-zav89`, `99qaf-buc52`, `25moy-rex59`) re-measurement: `63` `BOUND` (`IPD-EXEC-*` `11/11` in Section 4.6), `6` `UNBOUND-BY-DEPENDENCY` (only the 6 Run-contract `PROMPT-*` codes citing blocked backlog `24qim-bev60`), and `0` `UNBOUND-UNBUILT`.
+    1. Its document preamble measurement block (before `## Scope`) to record the 2026-12-30 Set `execevidence` (`81poq-zav89`, `99qaf-buc52`, `25moy-rex59`) re-measurement: `63` `BOUND` (`IPD-EXEC-*` `11/11` in Section 4.6), `6` `UNBOUND-BY-DEPENDENCY` (only the 6 Run-contract `PROMPT-*` codes citing blocked backlog `24qim-bev60`), and `0` `UNBOUND-UNBUILT`, updating both the bullet list and the immediately following `"treat the 6 UNBOUND-BY-DEPENDENCY codes..."` sentence.
     2. Section 4.6's post-table `Shipped enforcers` paragraph to record `11/11 BOUND` and name the shipped enforcers for `IPD-EXEC-E-COMPLETE` and `IPD-EXEC-V-EVIDENCE` (`agent_workflows/ipd_lint.py::check_checkpoint`, `agent_workflows/ipd_schema.py::execution_row_error`, `execution_receipt_error` (proposed in `agent_workflows/ipd_schema.py` by `81poq-zav89`), `agent_workflows/ipd_schema.py::validation_row_error`, `agent_workflows/ipd_schema.py::cross_state_error`, `validation_evidence_error` (proposed in `agent_workflows/ipd_schema.py` by `81poq-zav89`), and `verify_candidate_evidence_bindings` (proposed in `agent_workflows/ipd_lifecycle.py` by `99qaf-buc52`)).
     Zero Markdown table cells in Sections 4.2 through 4.11 are modified (preserving byte-for-byte parity in `tests/test_all_finding_codes_registry.py` and `tests/test_ipd_exec_finding_codes.py`).
   - Execution state: pending
 
-- [ ] E-04 Amend specification `41tav-mey84`, workflow instructions, child template, and `docs/artifact-lifecycles.md`
+- [ ] E-04 Amend specification `41tav-mey84`, workflow instructions, and `docs/artifact-lifecycles.md`
   - Depends on: E-01
   - Expected outcome:
-    1. `.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md` documents: (a) optional-until-pre-transition `Action receipt:` (and alias `Artifact binding:`) on child `E-*` rows in Section 5.2; (b) concrete observed evidence validation and optional `Evidence binding:` / `Evidence ID:` / `Evidence ref:` on `V-*` rows in Sections 5.3 and 5.4 while preserving Section 10.1's honest boundary (structural concreteness and candidate-state binding, not semantic truth); (c) the updated `pre-transition` row in Section 9.2; and (d) deterministic lint rule item 23 in Section 10 naming `IPD-S409`, `IPD-S410`, `EXEC_EVIDENCE_CUTOVER_DATE`, and candidate-state binding verification in `ipd_lifecycle.finalize_precheck`.
+    1. `.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md` documents: (a) optional-until-pre-transition `Action receipt:` (and alias `Artifact binding:`) on child `E-*` rows in Section 5.2; (b) concrete observed evidence validation and optional `Evidence binding:` / `Evidence ID:` / `Evidence ref:` on `V-*` rows in Sections 5.3 and 5.4 while preserving Section 10.1's honest boundary (structural concreteness and candidate-state binding, not semantic truth); (c) the updated `pre-transition` row in Section 9.2; and (d) deterministic lint rule item 23 in Section 10 naming `IPD-S409`, `IPD-S410`, `EXEC_EVIDENCE_CUTOVER_DATE`, `exec_evidence_applies` (pre-cutover, undated-fixture, and orchestrator exemptions), and candidate-state binding verification in `ipd_lifecycle.finalize_precheck`.
     2. `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md` (`## Execute` and `## Checkpoint 2: pre-transition gate`) documents populating `- Action receipt:` on each `E-*` item and concrete `Observed evidence:` on each `V-*` item before running `aw ipd finalize`.
-    3. `.aw/system/workflows/assess/templates/ipd.md` includes `  - Action receipt:` before `  - Execution state: pending` in the child `E-01` template.
-    4. `docs/artifact-lifecycles.md` (`Execute` and `Finalize` steps) documents `- Action receipt:`, concrete `Observed evidence:`, `IPD-S409`/`IPD-S410`, and candidate-state binding verification using plain ASCII hyphens (zero Unicode em or en dashes per `AGENTS.md` and `GUIDING_PRINCIPLES.md` P13).
+    3. `docs/artifact-lifecycles.md` (`Execute` and `Finalize` steps) documents `- Action receipt:`, concrete `Observed evidence:`, `IPD-S409`/`IPD-S410`, and candidate-state binding verification using plain ASCII hyphens (zero Unicode em or en dashes per `AGENTS.md` and `GUIDING_PRINCIPLES.md` P13). (Note: `.aw/system/workflows/assess/templates/ipd.md` is already regenerated in lockstep with `ipd_authoring.py` in prerequisite `99qaf-buc52` and verified by `tests/test_ipd_templates.py` in `E-05`.)
   - Execution state: pending
 
 - [ ] E-05 Run whole-Set verification on combined `HEAD`
   - Depends on: E-02, E-03, E-04
   - Expected outcome: All whole-Set checks pass on combined `HEAD` with actual output captured:
-    1. Targeted Set test run over `tests/test_ipd_exec_evidence_checks.py`, `tests/test_ipd_exec_finding_codes.py`, `tests/test_all_finding_codes_registry.py`, `tests/test_ipd_lint.py`, `tests/test_ipd_schema.py`, `tests/test_ipd_authoring.py`, `tests/test_finalize_sendback.py`, `tests/test_quick_pipeline_simulation.py`, and `tests/test_ipd_lifecycle_cli.py` exits `0`.
+    1. Targeted Set test run over `tests/test_ipd_exec_evidence_checks.py`, `tests/test_ipd_exec_finding_codes.py`, `tests/test_all_finding_codes_registry.py`, `tests/test_ipd_lint.py`, `tests/test_ipd_schema.py`, `tests/test_ipd_authoring.py`, `tests/test_ipd_templates.py`, `tests/test_record_builder.py`, `tests/test_finalize_sendback.py`, `tests/test_quick_pipeline_simulation.py`, `tests/test_ipd_lifecycle_cli.py`, `tests/test_driver_prompt_ascii.py`, and `tests/test_prompt_required_evidence.py` exits `0`.
     2. Bare `python3 -m pytest` exits `0` with zero failures.
     3. `aw check all`, `aw check citations`, and `aw sanitize --agent` exit `0` with zero errors or leak hits.
   - Execution state: pending
@@ -73,7 +72,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | F-01 | `agent_workflows/run_evidence.py::IPD_EXEC_FINDING_CODES` | Once Orders 01 (`81poq-zav89`) and 02 (`99qaf-buc52`) land, both `IPD-EXEC-E-COMPLETE` and `IPD-EXEC-V-EVIDENCE` have shipped, reachable predicates enforcing every clause of spec `76hik-sih74` Section 4.6 and can be honestly promoted to `BOUND`. |
 | F-02 | `tests/test_all_finding_codes_registry.py::TestAllFindingCodesRegistry` | Hardcodes the `61` `BOUND` / `8` `UNBOUND-BY-DEPENDENCY` partition in two test methods; both must update to `63` / `6` in lockstep with `run_evidence.py`. |
 | F-03 | `.aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md` | Preamble measurement block and Section 4.6 binding note currently report `9/11 BOUND` and cite `20pic-dex34` / `34yef-mak44` for `IPD-EXEC-E-COMPLETE` and `IPD-EXEC-V-EVIDENCE`; they must be synced to `11/11 BOUND` (`63` `BOUND`, `6` `UNBOUND-BY-DEPENDENCY`). |
-| F-04 | `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`, `.aw/system/workflows/assess/templates/ipd.md`, `docs/artifact-lifecycles.md` | Execution docs and the child template must teach `- Action receipt:` and concrete `Observed evidence:` so future agents and operators pass `IPD-S409`/`IPD-S410` on the first try. |
+| F-04 | `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`, `docs/artifact-lifecycles.md` | Execution docs must teach `- Action receipt:` and concrete `Observed evidence:` so future agents and operators pass `IPD-S409`/`IPD-S410` on the first try (`.aw/system/workflows/assess/templates/ipd.md` is regenerated in lockstep with `ipd_authoring.py` in prerequisite `99qaf-buc52`). |
 
 ## Proposed changes (ordered, validatable)
 
@@ -82,32 +81,31 @@ erDiagram
     RUN_EVIDENCE ||--|| SPEC_76HIK : "pins 11/11 IPD-EXEC BOUND"
     RUN_EVIDENCE ||--o{ REGISTRY_TESTS : "verified by"
     SPEC_41TAV ||--|| LIFECYCLE_DOCS : "defines IPD-S409 and IPD-S410 for"
-    LIFECYCLE_DOCS ||--|| CHILD_TEMPLATE : "mirrors E-item Action receipt in"
 ```
 
 1. **Finding-code registry (`agent_workflows/run_evidence.py`)**: bind `IPD-EXEC-E-COMPLETE` and `IPD-EXEC-V-EVIDENCE` to shipped reachable predicates and update the Section 4.6 comment block to `11/11 BOUND`.
-2. **Registry tests (`tests/test_ipd_exec_finding_codes.py`, `tests/test_all_finding_codes_registry.py`)**: assert 11/11 `BOUND` and `REACHABLE`, pin that gibberish / missing receipts trigger `IPD-S409` + `IPD-S410`, and update unified partition counts to `63` / `6` / `0`.
-3. **Specification sync (`76hik-sih74`, `41tav-mey84`)**: update measurement notes in `76hik-sih74` (zero table cell edits) and add `Action receipt:` / `IPD-S409` / `IPD-S410` rules to `41tav-mey84`.
-4. **Workflow and user documentation (`.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`, `.aw/system/workflows/assess/templates/ipd.md`, `docs/artifact-lifecycles.md`)**: document `- Action receipt:` and concrete `Observed evidence:` with zero em or en dashes in user-facing prose.
+2. **Registry tests (`tests/test_ipd_exec_finding_codes.py`, `tests/test_all_finding_codes_registry.py`)**: assert 11/11 `BOUND` and `REACHABLE`, pin that gibberish / missing receipts on a dated `2026-12-30` plan trigger `IPD-S409` + `IPD-S410`, and update unified partition counts to `63` / `6` / `0`.
+3. **Specification sync (`76hik-sih74`, `41tav-mey84`)**: update measurement notes in `76hik-sih74` (zero table cell edits) and add `Action receipt:` / `IPD-S409` / `IPD-S410` / `exec_evidence_applies` rules to `41tav-mey84`.
+4. **Workflow and user documentation (`.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`, `docs/artifact-lifecycles.md`)**: document `- Action receipt:` and concrete `Observed evidence:` with zero em or en dashes in user-facing prose.
 5. **Whole-Set verification**: run targeted tests, bare `python3 -m pytest`, `aw check all`, `aw check citations`, and `aw sanitize --agent` on combined `HEAD`.
 
 ## Deferred / out of scope (with reason)
 
 - Remaining 6 `UNBOUND-BY-DEPENDENCY` `PROMPT-*` finding codes in `agent_workflows/run_evidence.py::SPEC_76HIK_FINDING_CODES` (owned by blocked sibling backlog item `24qim-bev60`, deferred past release `2.0.0`).
   - Carrier: 24qim-bev60
-- Modifying `.aw/system/workflows/templates/plans-README.md` or `agent_workflows/engine.py::RETIRED_SCAFFOLD_README_HASHES` (the repository's execution checklist rules live in `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`, `.aw/system/workflows/assess/templates/ipd.md`, and `docs/artifact-lifecycles.md`; leaving `plans-README.md` unchanged avoids unnecessary scaffold-hash churn).
+- Modifying `.aw/system/workflows/templates/plans-README.md` or `agent_workflows/engine.py::RETIRED_SCAFFOLD_README_HASHES` (the repository's execution checklist rules live in `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`, `.aw/system/workflows/assess/templates/ipd.md` via `99qaf-buc52`, and `docs/artifact-lifecycles.md`; leaving `plans-README.md` unchanged avoids unnecessary scaffold-hash churn).
   - Carrier-Declined: execution checklist rules are documented in `ipd-lifecycle.md`, `assess/templates/ipd.md`, and `docs/artifact-lifecycles.md` rather than `templates/plans-README.md`.
 
 ## Scope check
 
-- Over-scope: none. Touches `agent_workflows/run_evidence.py`, `tests/test_ipd_exec_finding_codes.py`, `tests/test_all_finding_codes_registry.py`, `.aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md`, `.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md`, `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`, `.aw/system/workflows/assess/templates/ipd.md`, and `docs/artifact-lifecycles.md` (8 declared `scope_paths`; 6 countable work paths excluding the 2 `.spec.md` files).
+- Over-scope: none. Touches `agent_workflows/run_evidence.py`, `tests/test_ipd_exec_finding_codes.py`, `tests/test_all_finding_codes_registry.py`, `.aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md`, `.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md`, `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`, and `docs/artifact-lifecycles.md` (7 declared `scope_paths`; 5 countable work paths excluding the 2 `.spec.md` files).
 - Under-scope: none. Completes all finding-code bindings, spec synchronization, workflow/user documentation, and whole-Set verification for backlog item `98vek-hot86`.
 
 ## Required tests / validation
 
 Run and paste actual output from:
 
-1. `python3 -m pytest tests/test_ipd_exec_evidence_checks.py tests/test_ipd_exec_finding_codes.py tests/test_all_finding_codes_registry.py tests/test_ipd_lint.py tests/test_ipd_schema.py tests/test_ipd_authoring.py tests/test_finalize_sendback.py tests/test_quick_pipeline_simulation.py tests/test_ipd_lifecycle_cli.py`
+1. `python3 -m pytest tests/test_ipd_exec_evidence_checks.py tests/test_ipd_exec_finding_codes.py tests/test_all_finding_codes_registry.py tests/test_ipd_lint.py tests/test_ipd_schema.py tests/test_ipd_authoring.py tests/test_ipd_templates.py tests/test_record_builder.py tests/test_finalize_sendback.py tests/test_quick_pipeline_simulation.py tests/test_ipd_lifecycle_cli.py tests/test_driver_prompt_ascii.py tests/test_prompt_required_evidence.py`
 2. `python3 -m pytest`
 3. `aw check all`
 4. `aw check citations`
@@ -115,7 +113,7 @@ Run and paste actual output from:
 
 ## Spec / documentation sync
 
-Covered directly by E-03 (spec `76hik-sih74`) and E-04 (spec `41tav-mey84`, `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`, `.aw/system/workflows/assess/templates/ipd.md`, and `docs/artifact-lifecycles.md`).
+Covered directly by E-03 (spec `76hik-sih74`) and E-04 (spec `41tav-mey84`, `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`, and `docs/artifact-lifecycles.md`; `.aw/system/workflows/assess/templates/ipd.md` is synced in prerequisite `99qaf-buc52`).
 
 ## Open questions
 
@@ -131,22 +129,22 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: Paste actual `python3 -m pytest tests/test_ipd_exec_finding_codes.py tests/test_all_finding_codes_registry.py` output (exit 0) proving all 11 `IPD-EXEC-*` rows are `BOUND` and reachable, gibberish/no-receipt triggers `IPD-S409` + `IPD-S410`, and unified registry partition counts are `63` `BOUND`, `6` `UNBOUND-BY-DEPENDENCY`, `0` `UNBOUND-UNBUILT`.
+  - Required evidence: Paste actual `python3 -m pytest tests/test_ipd_exec_finding_codes.py tests/test_all_finding_codes_registry.py` output (exit 0) proving all 11 `IPD-EXEC-*` rows are `BOUND` and reachable, gibberish/no-receipt on a dated `2026-12-30` plan triggers `IPD-S409` + `IPD-S410`, and unified registry partition counts are `63` `BOUND`, `6` `UNBOUND-BY-DEPENDENCY`, `0` `UNBOUND-UNBUILT`.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: Paste actual `git diff -- .aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md` summary and `python3 -m pytest tests/test_all_finding_codes_registry.py tests/test_ipd_exec_finding_codes.py` output (exit 0) confirming preamble and Section 4.6 binding notes updated with zero table cell drift.
+  - Required evidence: Paste actual `git diff -- .aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md` summary and `python3 -m pytest tests/test_all_finding_codes_registry.py tests/test_ipd_exec_finding_codes.py` output (exit 0) confirming preamble (both the bullet list and following `6 UNBOUND-BY-DEPENDENCY` sentence) and Section 4.6 binding notes updated with zero table cell drift.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: Paste actual `git diff --stat` over spec `41tav-mey84`, `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`, `.aw/system/workflows/assess/templates/ipd.md`, and `docs/artifact-lifecycles.md`, `aw check citations` output (exit 0), and a check confirming zero Unicode em (`\u2014`) or en (`\u2013`) dashes in `docs/artifact-lifecycles.md`.
+  - Required evidence: Paste actual `git diff --stat` over spec `41tav-mey84`, `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`, and `docs/artifact-lifecycles.md`, `aw check citations` output (exit 0), and a check confirming zero Unicode em (`\u2014`) or en (`\u2013`) dashes in `docs/artifact-lifecycles.md`.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-05 validates E-05
-  - Required evidence: Paste actual outputs (all exit 0) on combined `HEAD` from: (1) targeted pytest over `tests/test_ipd_exec_evidence_checks.py`, `tests/test_ipd_exec_finding_codes.py`, `tests/test_all_finding_codes_registry.py`, `tests/test_ipd_lint.py`, `tests/test_ipd_schema.py`, `tests/test_ipd_authoring.py`, `tests/test_finalize_sendback.py`, `tests/test_quick_pipeline_simulation.py`, and `tests/test_ipd_lifecycle_cli.py`; (2) bare `python3 -m pytest`; (3) `aw check all`; (4) `aw check citations`; and (5) `aw sanitize --agent`.
+  - Required evidence: Paste actual outputs (all exit 0) on combined `HEAD` from: (1) targeted pytest over `tests/test_ipd_exec_evidence_checks.py`, `tests/test_ipd_exec_finding_codes.py`, `tests/test_all_finding_codes_registry.py`, `tests/test_ipd_lint.py`, `tests/test_ipd_schema.py`, `tests/test_ipd_authoring.py`, `tests/test_ipd_templates.py`, `tests/test_record_builder.py`, `tests/test_finalize_sendback.py`, `tests/test_quick_pipeline_simulation.py`, `tests/test_ipd_lifecycle_cli.py`, `tests/test_driver_prompt_ascii.py`, and `tests/test_prompt_required_evidence.py`; (2) bare `python3 -m pytest`; (3) `aw check all`; (4) `aw check citations`; and (5) `aw sanitize --agent`.
   - Observed evidence:
   - Result: pending
 
@@ -158,7 +156,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 Execution contract (do not execute until status is `approved` or `auto-approved` and prerequisites `81poq-zav89` and `99qaf-buc52` are `executed`):
 
 1. **Open questions:** No open questions remain.
-2. **Scope fence:** Declared `scope_paths` are `agent_workflows/run_evidence.py`, `tests/test_ipd_exec_finding_codes.py`, `tests/test_all_finding_codes_registry.py`, `.aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md`, `.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md`, `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`, `.aw/system/workflows/assess/templates/ipd.md`, and `docs/artifact-lifecycles.md`. Do not expand scope casually; if the work genuinely requires a file outside the fence, make the edit and justify it in the two-way scope reconciliation at finalize.
+2. **Scope fence:** Declared `scope_paths` are `agent_workflows/run_evidence.py`, `tests/test_ipd_exec_finding_codes.py`, `tests/test_all_finding_codes_registry.py`, `.aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md`, `.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md`, `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`, and `docs/artifact-lifecycles.md`. Do not expand scope casually; if the work genuinely requires a file outside the fence, make the edit and justify it in the two-way scope reconciliation at finalize.
 3. **Honesty rule:** Run every required validation command and paste the actual runner output in `Observed evidence:`; never claim un-run tests passed. Populate `- Action receipt:` on every `E-*` item and concrete `Observed evidence:` on every `V-*` item before finalize (`IPD-S409` and `IPD-S410` are active from `81poq-zav89`).
 4. **Path-scoped commits:** Commit only this plan's changed files via `aw commit 25moy-rex59 -- <paths>`. Never run `git add -A`, bare `git add`, or `git commit -a`, and never push without explicit human direction.
 5. **Lifecycle transition:** After all `E-*` items are `performed` with valid `- Action receipt:` entries and all `V-*` items are `pass` with concrete `Observed evidence:`, run `aw ipd finalize 25moy-rex59 --actor <agent/model> --message "<summary>" --apply` (in a managed lane, commit product work and report completion so the driver runs finalize). Never hand-move this file with `git mv`.
