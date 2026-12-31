@@ -123,7 +123,7 @@ class PredicateTests(_Repo):
 class LegacyFinalizeTests(_Repo):
     def setUp(self) -> None:
         super().setUp()
-        self.stamp(ipd_begin_receipt="2026-12-31", ipd_plan_format="2026-12-31")
+        self.stamp(ipd_begin_receipt="2099-01-01", ipd_plan_format="2099-01-01")
         self.plan = RecordBuilder(self.root).plan(
             id6="lg0001",
             when="2026-07-01",
@@ -232,7 +232,7 @@ class PostCutoverFinalizeTests(_Repo):
 
 class LegacyCommitDoesNotWarnTests(_Repo):
     def test_no_warning_for_legacy_plan(self) -> None:
-        self.stamp(ipd_begin_receipt="2026-12-31")
+        self.stamp(ipd_begin_receipt="2099-01-01")
         self.write_plan(LEGACY_PLAN, "20260701-0001-01-legacy.ipd.md")
         self.commit("approve legacy")
         _code, _out, err = self.run_cli("test", "lg0001", "--", "true")
@@ -253,7 +253,7 @@ class LegacyFormatLintTests(_Repo):
         self.assertIn("IPD-H202", codes)
 
     def test_legacy_keeps_state_and_identity_rules(self) -> None:
-        self.stamp(ipd_plan_format="2026-12-31")
+        self.stamp(ipd_plan_format="2099-01-01")
         no_id = LEGACY_PLAN.replace("- Id: lg0001\n", "")
         plan = self.write_plan(no_id, "20260701-0001-01-noid.ipd.md")
         res = self._lint(plan, "pre-transition")
@@ -320,7 +320,7 @@ ANNOTATED_PLAN = (
 class AnnotatedLegacyHeaderTests(_Repo):
     def setUp(self) -> None:
         super().setUp()
-        self.stamp(ipd_begin_receipt="2026-12-31", ipd_plan_format="2026-12-31")
+        self.stamp(ipd_begin_receipt="2099-01-01", ipd_plan_format="2099-01-01")
         self.plan = self.write_plan(ANNOTATED_PLAN, "20260701-1400-01-annotated.ipd.md")
         self.approval = self.commit("approve annotated")
 
@@ -347,7 +347,7 @@ class MigrationRenamesNotOutOfScopeTests(_Repo):
 
     def setUp(self) -> None:
         super().setUp()
-        self.stamp(ipd_begin_receipt="2026-12-31", ipd_plan_format="2026-12-31")
+        self.stamp(ipd_begin_receipt="2099-01-01", ipd_plan_format="2099-01-01")
         built = RecordBuilder(self.root).plan(
             id6="lg0004",
             when="2026-07-01",
@@ -417,7 +417,7 @@ class BoldHeaderIdBackfillTests(_Repo):
 
 class AnnotatedApprovedPassesPreExecutionTests(_Repo):
     def test_annotated_approved_is_ready_to_execute(self) -> None:
-        self.stamp(ipd_begin_receipt="2026-12-31", ipd_plan_format="2026-12-31")
+        self.stamp(ipd_begin_receipt="2099-01-01", ipd_plan_format="2099-01-01")
         plan = self.write_plan(ANNOTATED_PLAN, "20260701-1400-01-annotated.ipd.md")
         res = L.lint_file(plan, checkpoint="pre-execution")
         self.assertEqual(res.disposition, S.DISPOSITION_CONFORMING, res.diagnostics)
