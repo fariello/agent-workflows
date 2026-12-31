@@ -92,6 +92,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - Updating IPD scaffold skeletons and assess IPD templates (owned by prerequisite plan `86zaq-fez18`).
   - Carrier: 86zaq-fez18
+  - Carrier-Evidence: .aw/records/plans/executed/20261231-oqv2scaffold-01-86zaq-fez18-stop-scaffolding-legacy-v1-oq-stubs-in-ipd-skeletons-and-ass.ipd.md
 - Updating runner preflight behavior and production prompt lines in `agent_workflows/runner_shared.py` (owned by sibling plan `22ses-kos92`).
   - Carrier: 22ses-kos92
 
