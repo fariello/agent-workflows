@@ -131,6 +131,11 @@ C_NAME = "IPD-N001"  # filename does not match the plan grammar (awcheck Order 0
 C_ORCH_ROW = "IPD-S407"
 # gradcover Order 03 (24fod-sut42): orchestrator review readiness (spec 76hik-sih74 Section 2.5d)
 C_ORCH_NOT_READY = "IPD-S408"
+# execevidence Order 01 (81poq-zav89, backlog 98vek-hot86): pre-transition action receipt and
+# concrete validation evidence enforcement for post-cutover child IPDs.
+C_EXEC_RECEIPT = "IPD-S409"
+C_VALID_EVIDENCE = "IPD-S410"
+EXEC_EVIDENCE_CUTOVER_DATE = "20261230"
 # IPD-C8xx is the CITATION-ANCHOR area, opened fresh by citeanchor `99sok-xoj73` rather than extending
 # IPD-I3xx (the id-family group, which concerns E-*/V-* identifiers and has nothing to do with
 # citations). Codes are stable and are NEVER recycled; IPD-D701 is RETIRED and must not be revived.
@@ -278,6 +283,8 @@ _SUBFIELD_RE = re.compile(r"^\s+- ([A-Za-z][A-Za-z /-]*?):\s?(.*)$")
 # absorbed into the continuation value instead of truncating it.
 _CONTINUATION_SUBFIELDS: FrozenSet[str] = frozenset(
     ("Observed evidence", "Execution note")
+    + S.ACTION_RECEIPT_FIELDS
+    + S.EVIDENCE_BINDING_FIELDS
 )
 
 
@@ -2512,6 +2519,37 @@ def check_coverage_record(
     return []
 
 
+def exec_evidence_applies(
+    doc: ParsedDoc,
+    *,
+    state: Optional[Any] = None,
+    path: Optional[Path] = None,
+    _fence_guard: bool = False,
+) -> bool:
+    """True when IPD-S409 / IPD-S410 pre-transition evidence checks apply to ``doc``.
+
+    Exempts orchestrator plans (whose typed CONFIRM rows are natively child-artifact-bound),
+    plans dated strictly before ``EXEC_EVIDENCE_CUTOVER_DATE``, and plans carrying no parseable
+    ``YYYY-MM-DD`` date (matching ``FOLLOWABLE_CUTOVER_DATE`` and ``_citation_anchor_applies``).
+    """
+    state_kind = _read_state_field(
+        state, "plan_role", doc, "Kind", fence_guard=_fence_guard
+    )
+    doc_kind = doc.meta_fields.get("Kind")
+    if (
+        str(state_kind or "").strip().lower() == S.KIND_ORCHESTRATOR
+        or str(doc_kind or "").strip().lower() == S.KIND_ORCHESTRATOR
+    ):
+        return False
+    raw = doc.meta_fields.get("Date") or _resolve_state_date(state, path=path)
+    if not raw:
+        return False
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})$", str(raw).strip())
+    if m is None:
+        return False
+    return "{0}{1}{2}".format(*m.groups()) >= EXEC_EVIDENCE_CUTOVER_DATE
+
+
 def check_checkpoint(
     doc: ParsedDoc,
     checkpoint: str,
@@ -2519,6 +2557,7 @@ def check_checkpoint(
     *,
     state: Optional[Any] = None,
     history_loader: Optional[Any] = None,
+    path: Optional[Path] = None,
     _fence_guard: bool = False,
 ) -> List[Diagnostic]:
     """Checkpoint-specific state requirements (spec Section 9.2)."""
@@ -2551,8 +2590,15 @@ def check_checkpoint(
                     )
                 )
     if checkpoint == "pre-transition":
+        enforce_evidence = exec_evidence_applies(
+            doc, state=state, path=path, _fence_guard=_fence_guard
+        )
+        e_bound_by_suffix: Dict[Optional[int], bool] = {}
         for lf in doc.exec_leaves:
-            if lf.kind == "E" and lf.fields.get("Execution state") != "performed":
+            if lf.kind != "E":
+                continue
+            is_performed = lf.fields.get("Execution state") == "performed"
+            if not is_performed:
                 diags.append(
                     Diagnostic(
                         lf.line,
@@ -2561,6 +2607,24 @@ def check_checkpoint(
                         f"{lf.ident}: not 'performed' at pre-transition",
                     )
                 )
+            if enforce_evidence:
+                receipt_val = ""
+                for fld in S.ACTION_RECEIPT_FIELDS:
+                    cand = lf.fields.get(fld, "").strip()
+                    if cand:
+                        receipt_val = cand
+                        break
+                err = S.execution_receipt_error(receipt_val)
+                if err is not None:
+                    diags.append(
+                        Diagnostic(
+                            lf.line,
+                            1,
+                            C_EXEC_RECEIPT,
+                            f"{lf.ident}: {err}",
+                        )
+                    )
+                e_bound_by_suffix[S.suffix_of(lf.ident)] = err is None and is_performed
         for lf in doc.valid_leaves:
             if lf.kind == "V":
                 if lf.fields.get("Result") != "pass":
@@ -2572,7 +2636,8 @@ def check_checkpoint(
                             f"{lf.ident}: not 'pass' at pre-transition",
                         )
                     )
-                if not lf.fields.get("Observed evidence", "").strip():
+                obs_val = lf.fields.get("Observed evidence", "").strip()
+                if not obs_val:
                     diags.append(
                         Diagnostic(
                             lf.line,
@@ -2581,6 +2646,29 @@ def check_checkpoint(
                             f"{lf.ident}: empty Observed evidence at pre-transition",
                         )
                     )
+                elif enforce_evidence:
+                    binding_val = ""
+                    for fld in S.EVIDENCE_BINDING_FIELDS:
+                        cand = lf.fields.get(fld, "").strip()
+                        if cand:
+                            binding_val = cand
+                            break
+                    v_err = S.validation_evidence_error(
+                        obs_val,
+                        evidence_binding=binding_val,
+                        matching_e_bound=e_bound_by_suffix.get(
+                            S.suffix_of(lf.ident), True
+                        ),
+                    )
+                    if v_err is not None:
+                        diags.append(
+                            Diagnostic(
+                                lf.line,
+                                1,
+                                C_VALID_EVIDENCE,
+                                f"{lf.ident}: {v_err}",
+                            )
+                        )
     if checkpoint == "post-transition":
         if status == "executed":
             from agent_workflows import artifact_meta as _meta
@@ -3571,6 +3659,7 @@ def lint_text(
         directory,
         state=state,
         history_loader=_history_loader,
+        path=path,
         _fence_guard=state_from_read_text,
     )
     diags += check_orchestrator_rows(doc, text, checkpoint)

@@ -44,6 +44,7 @@ from typing import (
 
 from agent_workflows import artifact_core as _core
 from agent_workflows import backlog as _backlog
+from agent_workflows import home_path_patterns as _home_paths
 from agent_workflows import lifecycle_dirs as _LD
 from agent_workflows import plans as _plans
 from agent_workflows import project_schema as _project_schema
@@ -2479,3 +2480,465 @@ PASSING_DISPOSITIONS: FrozenSet[str] = frozenset((DISPOSITION_CONFORMING,))
 
 def is_quarantined(fields: Dict[str, str]) -> bool:
     return "Quarantine" in fields
+
+
+# --------------------------------------------------------------------------------------
+# Execution action receipts and concrete validation evidence (Set execevidence, Order 01)
+# --------------------------------------------------------------------------------------
+
+ACTION_RECEIPT_FIELDS: Tuple[str, ...] = ("Action receipt", "Artifact binding")
+EVIDENCE_BINDING_FIELDS: Tuple[str, ...] = (
+    "Evidence binding",
+    "Evidence ID",
+    "Evidence ref",
+)
+
+_PLACEHOLDER_SINGLE_WORDS: FrozenSet[str] = frozenset(
+    (
+        "todo",
+        "tbd",
+        "fixme",
+        "xxx",
+        "pending",
+        "n/a",
+        "none",
+        "-",
+        "done",
+        "ok",
+        "pass",
+        "passed",
+        "yes",
+        "true",
+        "performed",
+        "complete",
+        "completed",
+        "verified",
+        "confirmed",
+        "lgtm",
+    )
+)
+_PLACEHOLDER_PHRASES: FrozenSet[str] = _PLACEHOLDER_SINGLE_WORDS | frozenset(
+    (
+        "looks good",
+        "see above",
+        "same as above",
+    )
+)
+
+_RECOGNIZED_ROOT_FILENAMES: FrozenSet[str] = frozenset(
+    (
+        "AGENTS.md",
+        "README.md",
+        "DECISIONS.md",
+        "CHANGELOG.md",
+        "Makefile",
+        "pyproject.toml",
+    )
+)
+_EXTENSIONLESS_PATH_NAMES: FrozenSet[str] = frozenset(
+    (
+        "Makefile",
+        "Dockerfile",
+        "LICENSE",
+        "NOTICE",
+        "Jenkinsfile",
+        "Procfile",
+        "CODEOWNERS",
+    )
+)
+
+_URL_SPAN_RE = re.compile(r"https?://[^\s,;\])}>\"'`]+", re.IGNORECASE)
+_POSIX_ABS_PATH_RE = re.compile(
+    r"(?:^|[\s,;(\[{\"'`=:])(?:/[A-Za-z0-9._~-]+(?:/[A-Za-z0-9._~-]*)*|/(?=$|[\s,;)\]}\"'`]))"
+)
+_WIN_DRIVE_PREFIX_RE = re.compile(
+    r"(?<![A-Za-z0-9_])[A-Za-z]:(?:[\\/]|[^\s,;:)\]}\"'`])"
+)
+_UNC_OR_BS_PATH_RE = re.compile(
+    r"(?:^|[\s,;(\[{\"'`=:])\\[^\s,;)\]}\"'`]*|\\\\[^\s,;)\]}\"'`]+"
+)
+_TRAVERSAL_WHOLE_RE = re.compile(
+    r"(?:^|[\s,;(\[{\"'`=:/\\])\.\.(?:$|[\s,;)\]}\"'`/\\])"
+)
+_TRAVERSAL_TOKEN_RE = re.compile(r"(^|[/\\])\.\.($|[/\\])")
+
+_CMD_BACKTICK_RE = re.compile(r"`\s*cmd\s*:\s*([^`\n]+?)\s*`", re.IGNORECASE)
+_CMD_INLINE_RE = re.compile(
+    r"(?<![A-Za-z0-9_])cmd\s*:\s*(.+?)(?=(?:\s*;\s*|\n|,\s*(?:commit(?::|\s+[0-9a-fA-F]{7,40}\b)|git:|sha256:|receipt:|ev:|evidence:|run:|turn:|artifact:|cmd:)|$))",
+    re.IGNORECASE,
+)
+_COMMIT_TYPED_RE = re.compile(
+    r"(?<![A-Za-z0-9_])(?:commit:|git:|commit\s+)([0-9a-fA-F]{7,40})(?![A-Za-z0-9_])",
+    re.IGNORECASE,
+)
+_SHA256_TYPED_RE = re.compile(
+    r"(?<![A-Za-z0-9_])sha256:([0-9a-fA-F]{12,64})(?![A-Za-z0-9_])",
+    re.IGNORECASE,
+)
+_RECEIPT_TYPED_RE = re.compile(
+    r"(?<![A-Za-z0-9_])(receipt|ev|evidence|run):([A-Za-z0-9][A-Za-z0-9._:@/-]*)(?![A-Za-z0-9._:@/-])",
+    re.IGNORECASE,
+)
+_TURN_TYPED_RE = re.compile(
+    r"(?<![A-Za-z0-9_])turn:([0-9]+)(?![A-Za-z0-9_])",
+    re.IGNORECASE,
+)
+_ARTIFACT_TYPED_RE = re.compile(
+    r"(?<![A-Za-z0-9_])artifact:([^\s,;\])}>\"'`]+)",
+    re.IGNORECASE,
+)
+_MULTI_SEG_PATH_RE = re.compile(
+    r"(?<![A-Za-z0-9_./:-])([A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)+(?:(?:::[A-Za-z_][A-Za-z0-9_.]*)|(?:#[A-Za-z0-9_.-]+)|(?::\d+(?:-\d+)?))?)(?![A-Za-z0-9_./-])"
+)
+_ROOT_FILE_PATH_RE = re.compile(
+    r"(?<![A-Za-z0-9_./:-])((?:AGENTS\.md|README\.md|DECISIONS\.md|CHANGELOG\.md|Makefile|pyproject\.toml)(?:(?:::[A-Za-z_][A-Za-z0-9_.]*)|(?:#[A-Za-z0-9_.-]+)|(?::\d+(?:-\d+)?))?)(?![A-Za-z0-9_./-])"
+)
+_PATH_ANCHOR_SUFFIX_RE = re.compile(
+    r"(?:::[A-Za-z_][A-Za-z0-9_.]*|#[A-Za-z0-9_.-]+|:\d+(?:-\d+)?)$"
+)
+_FILE_EXT_RE = re.compile(r"[^.]\.[A-Za-z][A-Za-z0-9]{0,9}$")
+_UNTAGGED_ID10_RE = re.compile(
+    rf"(?<![A-Za-z0-9_/:.-])({_core.ID10_PATTERN})(?!\.[A-Za-z0-9_])(?![A-Za-z0-9_/:@-])",
+    re.ASCII,
+)
+_UNTAGGED_ID6_DIGIT_RE = re.compile(
+    r"(?<![A-Za-z0-9_/:.-])((?=[0-9a-z]*\d)[0-9a-z]{6})(?!\.[A-Za-z0-9_])(?![A-Za-z0-9_/:@-])",
+    re.ASCII,
+)
+
+_HOME_PATH_FUSED_RE = re.compile(_home_paths.fused_home_path_pattern())
+
+_VAL_COMMAND_SIGNAL_RE = re.compile(
+    r"(?:"
+    r"\bpytest\b"
+    r"|\bpython3(?:\.\d+)?\b"
+    r"|\bpython\s+-m\b"
+    r"|\baw\s+[a-z][a-z0-9-]*\b"
+    r"|\bgit\s+(?:diff|status|log|show|rev-parse|branch|ls-files|check-ignore)\b"
+    r"|\bmake\s+[A-Za-z0-9_.-]+\b"
+    r"|\b(?:ruff|mypy|cargo|npm|node)\b"
+    r"|\bgo\s+test\b"
+    r"|(?<![A-Za-z0-9_.-])(?:sh|bash)\s+(?:-[A-Za-z]+|[A-Za-z0-9_./-]+)"
+    r")",
+)
+_VAL_EXIT_STATUS_RE = re.compile(
+    r"\b(?:exit(?:ed)?(?:\s+with)?(?:\s+code|\s+status)?|returncode|rc)\s*(?:=|:|\s)\s*\d+\b",
+    re.IGNORECASE,
+)
+_VAL_TEST_SUMMARY_RE = re.compile(
+    r"(?:"
+    r"\b\d+\s+passed\b"
+    r"|\bcollected\s+\d+\s+items?\b"
+    r"|\bOK\s*\(\s*\d+\s+tests?\s*\)"
+    r"|\bRan\s+\d+\s+tests?\b"
+    r")",
+    re.IGNORECASE,
+)
+_VAL_DIFF_HEADER_RE = re.compile(
+    r"(?:(?:^|\s)diff --git\s+|@@\s*-\d+(?:,\d+)?\s+\+\d+(?:,\d+)?\s*@@)"
+)
+_VAL_ANCHOR_SIGNAL_RE = re.compile(
+    r"(?:[A-Za-z0-9_.-]+::[A-Za-z_][A-Za-z0-9_.]*|[A-Za-z0-9_.-]+\.(?:md|rst|txt)#[A-Za-z0-9_.-]+)"
+)
+_VAL_COMMIT_CONTEXT_RE = re.compile(
+    r"(?:"
+    r"\b(?:commit|HEAD|git)\s*(?:=|:|\s)\s*[0-9a-fA-F]{7,40}\b"
+    r"|\b(?:commit|HEAD|git)\b[^\n]{0,40}\b(?=[0-9a-fA-F]*\d)[0-9a-fA-F]{7,40}\b"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def _has_forbidden_control_chars(text: str) -> bool:
+    return any(
+        (ord(ch) < 32 and ch not in ("\n", "\t")) or ord(ch) == 127 for ch in text
+    )
+
+
+def _is_bare_placeholder(text: str) -> bool:
+    cleaned = text.strip().strip("\"'`").strip()
+    if not cleaned:
+        return True
+    if cleaned == "-":
+        return True
+    norm = re.sub(r"\s+", " ", cleaned.strip(".,;:!?()[]{}")).strip().lower()
+    if not norm or norm in _PLACEHOLDER_PHRASES:
+        return True
+    parts = [
+        p.strip(".,;:!?()[]{}\"'`").lower()
+        for p in re.split(r"[,;/\s]+", cleaned)
+        if p.strip(".,;:!?()[]{}\"'`")
+    ]
+    return bool(parts) and all(p in _PLACEHOLDER_SINGLE_WORDS for p in parts)
+
+
+def _mask_span(buf: List[str], start: int, end: int) -> None:
+    for idx in range(start, end):
+        if buf[idx] != "\n":
+            buf[idx] = " "
+
+
+def _normalize_valid_repo_path(candidate: str) -> Optional[str]:
+    cleaned = candidate.strip()
+    while cleaned and cleaned[-1] in ".,;:":
+        cleaned = cleaned[:-1]
+    if not cleaned:
+        return None
+    while cleaned.startswith("./"):
+        cleaned = cleaned[2:]
+    if not cleaned:
+        return None
+    base = _PATH_ANCHOR_SUFFIX_RE.sub("", cleaned)
+    if not base:
+        return None
+    if base.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:", base):
+        return None
+    segs = base.split("/")
+    if any(seg in ("", ".", "..") for seg in segs):
+        return None
+    if len(segs) == 1:
+        return cleaned if base in _RECOGNIZED_ROOT_FILENAMES else None
+    last = segs[-1]
+    if _FILE_EXT_RE.search(last):
+        return cleaned
+    if last in _EXTENSIONLESS_PATH_NAMES:
+        return cleaned
+    if last.startswith(".") and len(last) >= 2 and any(ch.isalnum() for ch in last[1:]):
+        return cleaned
+    return None
+
+
+def parse_action_receipt_tokens(
+    value: str,
+) -> Tuple[List[Tuple[str, str]], List[str]]:
+    """Parse concrete action-receipt tokens and safety errors from a receipt string.
+
+    Pure, stdlib-only. Returns ``(tokens, errors)`` where ``tokens`` is a deduplicated,
+    left-to-right list of ``(kind, ref)`` pairs with ``kind`` in
+    ``{"commit", "path", "receipt", "artifact_id", "command"}``.
+    """
+    if not isinstance(value, str):
+        return [], ["action receipt must be a string"]
+
+    errors: List[str] = []
+
+    def _add_err(msg: str) -> None:
+        if msg not in errors:
+            errors.append(msg)
+
+    if _has_forbidden_control_chars(value):
+        _add_err("must not contain ASCII control characters")
+
+    # Mask URLs before checking POSIX absolute paths so http(s)://... never false-matches.
+    url_masked_chars = list(value)
+    for m in _URL_SPAN_RE.finditer(value):
+        _mask_span(url_masked_chars, m.start(), m.end())
+    url_masked = "".join(url_masked_chars)
+
+    if _POSIX_ABS_PATH_RE.search(url_masked):
+        _add_err("must not contain absolute POSIX paths")
+    if _WIN_DRIVE_PREFIX_RE.search(url_masked):
+        _add_err("must not contain Windows drive-prefixed paths")
+    if _UNC_OR_BS_PATH_RE.search(url_masked):
+        _add_err("must not contain UNC or backslash-prefixed paths")
+    if _TRAVERSAL_WHOLE_RE.search(value):
+        _add_err("must not contain '..' path-traversal segments")
+
+    # Per-candidate-token safety sweep (catches any token-boundary unsafe forms).
+    for raw_tok in re.split(r"[\s,;]+", url_masked):
+        tok = raw_tok.strip("\"'`()[]{}")
+        if not tok:
+            continue
+        if tok.startswith("/"):
+            _add_err("must not contain absolute POSIX paths")
+        elif tok.startswith("\\"):
+            _add_err("must not contain UNC or backslash-prefixed paths")
+        elif re.match(r"^[A-Za-z]:", tok):
+            _add_err("must not contain Windows drive-prefixed paths")
+        if _TRAVERSAL_TOKEN_RE.search(tok):
+            _add_err("must not contain '..' path-traversal segments")
+
+    work = list(url_masked)
+    found: List[Tuple[int, str, str]] = []
+
+    # 1. Backticked and inline cmd:<command> references.
+    for m in _CMD_BACKTICK_RE.finditer("".join(work)):
+        cmd_text = m.group(1).strip()
+        if cmd_text and any(ch.isalnum() for ch in cmd_text):
+            found.append((m.start(), "command", cmd_text))
+        _mask_span(work, m.start(), m.end())
+
+    for m in _CMD_INLINE_RE.finditer("".join(work)):
+        cmd_text = m.group(1).strip().strip("`")
+        if cmd_text and any(ch.isalnum() for ch in cmd_text):
+            found.append((m.start(), "command", cmd_text))
+        _mask_span(work, m.start(), m.end())
+
+    # 2. Typed commit references.
+    for m in _COMMIT_TYPED_RE.finditer("".join(work)):
+        found.append((m.start(), "commit", m.group(1)))
+        _mask_span(work, m.start(), m.end())
+
+    # 3. Typed receipt / sha256 / turn references.
+    for m in _SHA256_TYPED_RE.finditer("".join(work)):
+        found.append((m.start(), "receipt", f"sha256:{m.group(1)}"))
+        _mask_span(work, m.start(), m.end())
+
+    for m in _RECEIPT_TYPED_RE.finditer("".join(work)):
+        tag = m.group(1).lower()
+        ref_id = m.group(2).rstrip(".,;:")
+        if (
+            ref_id
+            and not ref_id.startswith("/")
+            and not _TRAVERSAL_TOKEN_RE.search(ref_id)
+        ):
+            found.append((m.start(), "receipt", f"{tag}:{ref_id}"))
+        _mask_span(work, m.start(), m.end())
+
+    for m in _TURN_TYPED_RE.finditer("".join(work)):
+        found.append((m.start(), "receipt", f"turn:{m.group(1)}"))
+        _mask_span(work, m.start(), m.end())
+
+    # 4. Explicitly tagged artifact:<ref>.
+    for m in _ARTIFACT_TYPED_RE.finditer("".join(work)):
+        raw_ref = m.group(1).rstrip(".,;:")
+        if _core.is_valid_artifact_id(raw_ref):
+            found.append((m.start(), "artifact_id", raw_ref))
+        else:
+            norm_path = _normalize_valid_repo_path(raw_ref)
+            if norm_path is not None:
+                found.append((m.start(), "path", norm_path))
+        _mask_span(work, m.start(), m.end())
+
+    # 5. Repo-relative POSIX file paths and recognized root filenames.
+    for m in _MULTI_SEG_PATH_RE.finditer("".join(work)):
+        norm_path = _normalize_valid_repo_path(m.group(1))
+        if norm_path is not None:
+            found.append((m.start(), "path", norm_path))
+            _mask_span(work, m.start(), m.end())
+
+    for m in _ROOT_FILE_PATH_RE.finditer("".join(work)):
+        norm_path = _normalize_valid_repo_path(m.group(1))
+        if norm_path is not None:
+            found.append((m.start(), "path", norm_path))
+            _mask_span(work, m.start(), m.end())
+
+    # 6. Unambiguous untagged artifact IDs (ID10_PATTERN or digit-bearing legacy id6).
+    for m in _UNTAGGED_ID10_RE.finditer("".join(work)):
+        found.append((m.start(), "artifact_id", m.group(1)))
+        _mask_span(work, m.start(), m.end())
+
+    for m in _UNTAGGED_ID6_DIGIT_RE.finditer("".join(work)):
+        found.append((m.start(), "artifact_id", m.group(1)))
+        _mask_span(work, m.start(), m.end())
+
+    found.sort(key=lambda item: item[0])
+    tokens: List[Tuple[str, str]] = []
+    seen: set[Tuple[str, str]] = set()
+    for _pos, kind, ref in found:
+        pair = (kind, ref)
+        if pair not in seen:
+            seen.add(pair)
+            tokens.append(pair)
+    return tokens, errors
+
+
+def execution_receipt_error(value: str) -> Optional[str]:
+    """Validate an E-* leaf's Action receipt / Artifact binding value.
+
+    Pure, stdlib-only. Returns ``None`` when ``value`` is non-empty, not a bare placeholder,
+    passes all path/control-character safety checks, and contains at least one concrete
+    reference from :func:`parse_action_receipt_tokens`; otherwise returns an actionable error.
+    """
+    if not isinstance(value, str) or not value.strip():
+        return (
+            "missing Action receipt (record commit:<sha>, a repo-relative file path, "
+            "a typed receipt/artifact ID, or cmd:<command>)"
+        )
+    if _is_bare_placeholder(value):
+        return (
+            f"Action receipt cannot be a bare placeholder ({value.strip()!r}); record "
+            "commit:<sha>, a repo-relative file path, a typed receipt/artifact ID, or cmd:<command>"
+        )
+    tokens, errors = parse_action_receipt_tokens(value)
+    if errors:
+        return "unsafe Action receipt: " + "; ".join(errors)
+    if not tokens:
+        return (
+            "Action receipt must contain at least one concrete reference "
+            "(commit:<sha>, repo-relative path, receipt/evidence/run/turn/artifact ID, or cmd:<command>)"
+        )
+    return None
+
+
+def _has_concrete_validation_signal(observed_evidence: str) -> bool:
+    if _VAL_COMMAND_SIGNAL_RE.search(observed_evidence):
+        return True
+    if _VAL_EXIT_STATUS_RE.search(observed_evidence):
+        return True
+    if _VAL_TEST_SUMMARY_RE.search(observed_evidence):
+        return True
+    if _VAL_DIFF_HEADER_RE.search(observed_evidence):
+        return True
+    if _VAL_ANCHOR_SIGNAL_RE.search(observed_evidence):
+        return True
+    if _VAL_COMMIT_CONTEXT_RE.search(observed_evidence):
+        return True
+    tokens, _errs = parse_action_receipt_tokens(observed_evidence)
+    return bool(tokens)
+
+
+def validation_evidence_error(
+    observed_evidence: str,
+    *,
+    evidence_binding: str = "",
+    matching_e_bound: bool = True,
+) -> Optional[str]:
+    """Validate a V-* leaf's Observed evidence, optional Evidence binding, and E-* binding.
+
+    Pure, stdlib-only. Reports ``observed_evidence`` and ``evidence_binding`` defects first
+    and combines them with ``matching_e_bound=False`` so an executor fixes all issues in one
+    retry turn. Returns ``None`` only when all checks pass.
+    """
+    problems: List[str] = []
+
+    if not isinstance(observed_evidence, str) or not observed_evidence.strip():
+        problems.append(
+            "Observed evidence must be non-empty and cite concrete command output, exit status, "
+            "diff, repo-relative path/anchor, commit SHA, or typed evidence reference"
+        )
+    else:
+        if _has_forbidden_control_chars(observed_evidence):
+            problems.append(
+                "Observed evidence must not contain ASCII control characters"
+            )
+        if _HOME_PATH_FUSED_RE.search(observed_evidence):
+            problems.append(
+                "Observed evidence contains an unredacted machine home-directory path; "
+                "redact or use repo-relative paths"
+            )
+        if _is_bare_placeholder(observed_evidence):
+            problems.append(
+                f"Observed evidence cannot be a bare placeholder ({observed_evidence.strip()!r}); "
+                "paste real command output, exit status, test summary, diff, or concrete reference"
+            )
+        elif not _has_concrete_validation_signal(observed_evidence):
+            problems.append(
+                "Observed evidence lacks concrete observable evidence (include a command "
+                "invocation, exit status, test summary, diff header, repo-relative path/anchor, "
+                "commit SHA, or unambiguous artifact/receipt reference)"
+            )
+
+    if isinstance(evidence_binding, str) and evidence_binding.strip():
+        bind_err = execution_receipt_error(evidence_binding)
+        if bind_err is not None:
+            problems.append(f"Evidence binding: {bind_err}")
+    elif evidence_binding and not isinstance(evidence_binding, str):
+        problems.append("Evidence binding must be a string")
+
+    if not matching_e_bound:
+        problems.append("matching E-* item lacks a valid performed Action receipt")
+
+    if problems:
+        return "; ".join(problems)
+    return None
