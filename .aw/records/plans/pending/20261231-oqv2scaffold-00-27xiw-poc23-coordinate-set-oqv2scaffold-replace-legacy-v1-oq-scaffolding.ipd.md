@@ -1,6 +1,6 @@
 ---
 id: 27xiw-poc23
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/27xiw-poc23.jsonl; use `aw show 27xiw-poc23`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set oqv2scaffold: replace legacy v1 OQ scaffolding with aw.question/v2

@@ -1,6 +1,6 @@
 ---
 id: 54suy-gox90
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/54suy-gox90.jsonl; use `aw show 54suy-gox90`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Enforce aw.question/v2 and reject non-human OQ owners on post-cutover plans

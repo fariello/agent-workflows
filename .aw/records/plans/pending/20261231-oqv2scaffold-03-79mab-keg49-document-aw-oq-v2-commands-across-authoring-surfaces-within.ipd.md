@@ -1,6 +1,6 @@
 ---
 id: 79mab-keg49
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/79mab-keg49.jsonl; use `aw show 79mab-keg49`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Document aw oq v2 commands across authoring surfaces within block budget
