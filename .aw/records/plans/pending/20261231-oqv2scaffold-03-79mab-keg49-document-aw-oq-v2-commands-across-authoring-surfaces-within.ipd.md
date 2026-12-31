@@ -28,37 +28,37 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Update `engine.py` managed block and quickstart template
 
-- [ ] E-01 Update `agent_workflows/engine.py::agents_pointer_prose` to direct IPD authors to manage open questions with `aw oq add <id6> --from-json <FILE|->` (`aw.question/v2`, never legacy Markdown `### OQ-*` blocks), and restore the literal `aw ipd coverage <id6>` command in `### Acting on a backlog item` (shortened to `coverage` in commit `0cafb4263`, which currently fails 4 tests in `tests/test_walktest_offline.py`) while keeping `dependencies set`. Tighten adjacent phrasing in `agents_pointer_prose` so `engine.agents_managed_block(target_layout="aw")` and `engine.agents_managed_block(target_layout="legacy")` both remain strictly at or below 8,192 UTF-8 bytes (current `aw` measurement: 8,134 bytes, 58 bytes of headroom; `legacy`: 7,961 bytes, 231 bytes of headroom), contain zero em or en dashes, and preserve every string and link checked by `tests/test_walktest_offline.py`, `tests/test_records_readme_pointers.py`, and `tests/test_instrdiscovery_install_upgrade.py`. Also update `agent_workflows/engine.py::_AGENT_QUICKSTART_TEMPLATE` (`## Which command writes which field`) to add a row for structured `aw.question/v2` open questions documenting `aw oq add <id6> --from-json <FILE|->`, `aw oq revise`, `aw oq list`, `aw oq show`, `aw oq resolve`, `aw oq defer`, and `aw oq check` (per `/aw-askme`) with zero em or en dashes.
+- [x] E-01 Update `agent_workflows/engine.py::agents_pointer_prose` to direct IPD authors to manage open questions with `aw oq add <id6> --from-json <FILE|->` (`aw.question/v2`, never legacy Markdown `### OQ-*` blocks), and restore the literal `aw ipd coverage <id6>` command in `### Acting on a backlog item` (shortened to `coverage` in commit `0cafb4263`, which currently fails 4 tests in `tests/test_walktest_offline.py`) while keeping `dependencies set`. Tighten adjacent phrasing in `agents_pointer_prose` so `engine.agents_managed_block(target_layout="aw")` and `engine.agents_managed_block(target_layout="legacy")` both remain strictly at or below 8,192 UTF-8 bytes (current `aw` measurement: 8,134 bytes, 58 bytes of headroom; `legacy`: 7,961 bytes, 231 bytes of headroom), contain zero em or en dashes, and preserve every string and link checked by `tests/test_walktest_offline.py`, `tests/test_records_readme_pointers.py`, and `tests/test_instrdiscovery_install_upgrade.py`. Also update `agent_workflows/engine.py::_AGENT_QUICKSTART_TEMPLATE` (`## Which command writes which field`) to add a row for structured `aw.question/v2` open questions documenting `aw oq add <id6> --from-json <FILE|->`, `aw oq revise`, `aw oq list`, `aw oq show`, `aw oq resolve`, `aw oq defer`, and `aw oq check` (per `/aw-askme`) with zero em or en dashes.
   - Depends on: none
   - Expected outcome: `engine.agents_managed_block(target_layout="aw")` and `target_layout="legacy"` both document `aw oq add` (`aw.question/v2`), restore `aw ipd coverage <id6>`, measure `<= 8192` UTF-8 bytes with zero em or en dashes, and pass `tests/test_walktest_offline.py`; `engine._AGENT_QUICKSTART_TEMPLATE` documents all seven `aw oq` verbs (`add`, `revise`, `list`, `show`, `resolve`, `defer`, `check`), `aw.question/v2`, and `/aw-askme`.
-  - Action receipt:
-  - Execution state: pending
+  - Action receipt: commit:7e7a250fb3cfde5662ff90b460dad78442b5042f
+  - Execution state: performed
 
-- [ ] E-02 Sync `AGENTS.md`, `GEMINI.md`, and `.aw/AGENT_QUICKSTART.md` from `agent_workflows/engine.py`. Run `python3 tools/regen_agents_block.py` to update the `<!-- aw:block -->` region of `AGENTS.md` and reconcile the `pointer` section key for `AGENTS.md` in `.aw/system/managed-sections.json`, apply `agent_workflows/engine.py::merge_aw_block` with `engine.agents_managed_sections("aw")` to `GEMINI.md` (which `tools/regen_agents_block.py` intentionally leaves untouched and which currently lags commit `0cafb4263`), and write `engine._AGENT_QUICKSTART_TEMPLATE` verbatim to `.aw/AGENT_QUICKSTART.md`.
+- [x] E-02 Sync `AGENTS.md`, `GEMINI.md`, and `.aw/AGENT_QUICKSTART.md` from `agent_workflows/engine.py`. Run `python3 tools/regen_agents_block.py` to update the `<!-- aw:block -->` region of `AGENTS.md` and reconcile the `pointer` section key for `AGENTS.md` in `.aw/system/managed-sections.json`, apply `agent_workflows/engine.py::merge_aw_block` with `engine.agents_managed_sections("aw")` to `GEMINI.md` (which `tools/regen_agents_block.py` intentionally leaves untouched and which currently lags commit `0cafb4263`), and write `engine._AGENT_QUICKSTART_TEMPLATE` verbatim to `.aw/AGENT_QUICKSTART.md`.
   - Depends on: E-01
   - Expected outcome: The `pointer` section parsed by `agent_workflows/engine.py::parse_aw_block` in both `AGENTS.md` and `GEMINI.md` equals `engine.agents_pointer_prose(target_layout="aw")`, `.aw/AGENT_QUICKSTART.md` equals `engine._AGENT_QUICKSTART_TEMPLATE` byte-for-byte, and `AGENTS.md` stays below the 32,768-byte cutoff verified in `tests/test_walktest_offline.py::test_representative_projects_stay_visible_under_32768_byte_codex_cutoff`.
-  - Action receipt:
-  - Execution state: pending
+  - Action receipt: commit:7e7a250fb3cfde5662ff90b460dad78442b5042f
+  - Execution state: performed
 
 ### Task group 2: Update plans README template, repo mirror, assess workflow, and manifest hashes
 
-- [ ] E-03 Compute the pre-edit normalized SHA-256 of `.aw/system/workflows/templates/plans-README.md` using `agent_workflows/manifest.py::hash_content` (currently `191bea73e4ff0afa1238bc6ef36f6095eb31be4e71e3f945b599fbe3e1fb0c1a`, not raw `hashlib.sha256`; recompute with `manifest.hash_content` before editing in case an earlier commit changed the template) and add it to `agent_workflows/engine.py::RETIRED_SCAFFOLD_README_HASHES["plans"]`. Then update both `.aw/system/workflows/templates/plans-README.md` (general installed template) and `.aw/records/plans/README.md` (repository-specific guide) to document structured `aw.question/v2` open questions (`aw oq add <id6> --from-json <FILE|->`, `revise`, `list`, `show`, `resolve`, `defer`, `check`, authored per `/aw-askme`) and state that post-cutover plans must leave `## Open questions` as `None.` when there are no human decisions and must not write legacy Markdown `### OQ-*` blocks or non-human (`Owner: executor` / `Owner: agent`) items. Preserve every phrase and link verified by `tests/test_walktest_offline.py` and `tests/test_records_readme_pointers.py`, introducing zero dangling references and zero em or en dashes.
+- [x] E-03 Compute the pre-edit normalized SHA-256 of `.aw/system/workflows/templates/plans-README.md` using `agent_workflows/manifest.py::hash_content` (currently `191bea73e4ff0afa1238bc6ef36f6095eb31be4e71e3f945b599fbe3e1fb0c1a`, not raw `hashlib.sha256`; recompute with `manifest.hash_content` before editing in case an earlier commit changed the template) and add it to `agent_workflows/engine.py::RETIRED_SCAFFOLD_README_HASHES["plans"]`. Then update both `.aw/system/workflows/templates/plans-README.md` (general installed template) and `.aw/records/plans/README.md` (repository-specific guide) to document structured `aw.question/v2` open questions (`aw oq add <id6> --from-json <FILE|->`, `revise`, `list`, `show`, `resolve`, `defer`, `check`, authored per `/aw-askme`) and state that post-cutover plans must leave `## Open questions` as `None.` when there are no human decisions and must not write legacy Markdown `### OQ-*` blocks or non-human (`Owner: executor` / `Owner: agent`) items. Preserve every phrase and link verified by `tests/test_walktest_offline.py` and `tests/test_records_readme_pointers.py`, introducing zero dangling references and zero em or en dashes.
   - Depends on: E-01
   - Expected outcome: Both `.aw/system/workflows/templates/plans-README.md` and `.aw/records/plans/README.md` document the `aw oq` command family (`aw.question/v2`, per `/aw-askme`) with zero em or en dashes, `RETIRED_SCAFFOLD_README_HASHES["plans"]` records the pre-edit `manifest.hash_content` digest, and `tests/test_retired_scaffold_readme_hashes.py`, `tests/test_doctor_doc_parity.py`, and `tests/test_records_readme_pointers.py` pass.
-  - Action receipt:
-  - Execution state: pending
+  - Action receipt: commit:7e7a250fb3cfde5662ff90b460dad78442b5042f
+  - Execution state: performed
 
-- [ ] E-04 Update `.aw/system/workflows/assess/assess.md#Operating mode (assess, then propose)` and `.aw/system/workflows/assess/assess.md#The IPD you produce` to direct authors to record any unresolved human decisions with `aw oq add <id6> --from-json <FILE|->` (`aw.question/v2`, per `/aw-askme`) rather than legacy Markdown `### OQ-*` stubs, leaving `## Open questions` as `None.` when no human decisions remain.
+- [x] E-04 Update `.aw/system/workflows/assess/assess.md#Operating mode (assess, then propose)` and `.aw/system/workflows/assess/assess.md#The IPD you produce` to direct authors to record any unresolved human decisions with `aw oq add <id6> --from-json <FILE|->` (`aw.question/v2`, per `/aw-askme`) rather than legacy Markdown `### OQ-*` stubs, leaving `## Open questions` as `None.` when no human decisions remain.
   - Depends on: E-03
   - Expected outcome: `.aw/system/workflows/assess/assess.md` explicitly names `aw oq add <id6> --from-json <FILE|->` (`aw.question/v2`) and `/aw-askme` without em or en dashes.
-  - Action receipt:
-  - Execution state: pending
+  - Action receipt: commit:7e7a250fb3cfde5662ff90b460dad78442b5042f
+  - Execution state: performed
 
-- [ ] E-05 Refresh the normalized SHA-256 digests in `.aw/system/managed-sections.json` via `agent_workflows/manifest.py::hash_content` (never raw SHA-256) for the `pointer` section keys of `AGENTS.md` and `GEMINI.md` (`logical_id: "pointer"`, hashing each parsed `pointer` section body), `.aw/system/workflows/templates/plans-README.md`, and `.aw/system/workflows/assess/assess.md`, leaving all unrelated entries (including assess IPD templates updated by `86zaq-fez18`) untouched.
+- [x] E-05 Refresh the normalized SHA-256 digests in `.aw/system/managed-sections.json` via `agent_workflows/manifest.py::hash_content` (never raw SHA-256) for the `pointer` section keys of `AGENTS.md` and `GEMINI.md` (`logical_id: "pointer"`, hashing each parsed `pointer` section body), `.aw/system/workflows/templates/plans-README.md`, and `.aw/system/workflows/assess/assess.md`, leaving all unrelated entries (including assess IPD templates updated by `86zaq-fez18`) untouched.
   - Depends on: E-02, E-03, E-04
   - Expected outcome: Every updated managed file and section in `.aw/system/managed-sections.json` matches its on-disk `manifest.hash_content` digest with zero drift, `python3 tools/regen_agents_block.py --check` exits 0, and `tests/test_agents_section_records.py` passes.
-  - Action receipt:
-  - Execution state: pending
+  - Action receipt: commit:7e7a250fb3cfde5662ff90b460dad78442b5042f
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -120,26 +120,108 @@ No open questions.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition; as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste Python output printing the exact UTF-8 byte lengths of `engine.agents_managed_block(target_layout="aw")` and `engine.agents_managed_block(target_layout="legacy")` (both `<= 8,192`), confirming both contain `aw oq add`, `aw.question/v2`, and `aw ipd coverage <id6>` with zero `\u2014` or `\u2013` characters, and confirming `engine._AGENT_QUICKSTART_TEMPLATE` contains `aw oq add`, `revise`, `list`, `show`, `resolve`, `defer`, `check`, `aw.question/v2`, and `/aw-askme` with zero `\u2014` or `\u2013` characters.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+  - Observed evidence: Python verification on `agent_workflows/engine.py` (commit `7e7a250fb3cfde5662ff90b460dad78442b5042f`, exit 0):
+    ```text
+    layout=aw utf8_bytes=8188 <=8192=True
+      aw contains 'aw oq add': True
+      aw contains 'aw.question/v2': True
+      aw contains 'aw ipd coverage <id6>': True
+      aw zero_em_en_dashes: True
+    layout=legacy utf8_bytes=8015 <=8192=True
+      legacy contains 'aw oq add': True
+      legacy contains 'aw.question/v2': True
+      legacy contains 'aw ipd coverage <id6>': True
+      legacy zero_em_en_dashes: True
+    _AGENT_QUICKSTART_TEMPLATE all_tokens_and_zero_dashes: True
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Paste Python verification output confirming `.aw/AGENT_QUICKSTART.md == engine._AGENT_QUICKSTART_TEMPLATE` and that the `pointer` section `.body` returned by `engine.parse_aw_block(...)` for both `AGENTS.md` and `GEMINI.md` equals `engine.agents_pointer_prose(target_layout="aw")`, plus actual runner output of `python3 -m pytest tests/test_walktest_offline.py tests/test_instrdiscovery_install_upgrade.py tests/test_records_readme_pointers.py`.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+  - Observed evidence: Python equality check and targeted pytest (commit `7e7a250fb3cfde5662ff90b460dad78442b5042f`, exit 0):
+    ```text
+    .aw/AGENT_QUICKSTART.md == engine._AGENT_QUICKSTART_TEMPLATE: True
+    AGENTS.md pointer .body == engine.agents_pointer_prose(target_layout="aw"): True
+    GEMINI.md pointer .body == engine.agents_pointer_prose(target_layout="aw"): True
+    ...........................................................              [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    59 passed in 4.86s
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Paste actual runner output of `python3 -m pytest tests/test_retired_scaffold_readme_hashes.py tests/test_doctor_doc_parity.py tests/test_records_readme_pointers.py` showing all tests pass, plus Python verification confirming `.aw/system/workflows/templates/plans-README.md` and `.aw/records/plans/README.md` both document `aw oq add <id6> --from-json <FILE|->`, `aw.question/v2`, and `/aw-askme` with zero `\u2014` or `\u2013` characters.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+  - Observed evidence: Targeted pytest and Python token/dash verification (commit `7e7a250fb3cfde5662ff90b460dad78442b5042f`, exit 0):
+    ```text
+    ..................                                                       [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    18 passed in 4.17s
+    .aw/system/workflows/templates/plans-README.md: all_required_tokens=True zero_em_en_dashes=True
+    .aw/records/plans/README.md: all_required_tokens=True zero_em_en_dashes=True
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Paste `git show HEAD -- .aw/system/workflows/assess/assess.md` (or `git diff .aw/system/workflows/assess/assess.md` before committing) and Python verification confirming `aw oq add <id6> --from-json <FILE|->`, `aw.question/v2`, and `/aw-askme` guidance with zero `\u2014` or `\u2013` characters.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+  - Observed evidence: `git show HEAD -- .aw/system/workflows/assess/assess.md` and Python verification (commit `7e7a250fb3cfde5662ff90b460dad78442b5042f`, exit 0):
+    ```diff
+    diff --git a/.aw/system/workflows/assess/assess.md b/.aw/system/workflows/assess/assess.md
+    index 80454eb31..562d8008f 100644
+    --- a/.aw/system/workflows/assess/assess.md
+    +++ b/.aw/system/workflows/assess/assess.md
+    @@ -165,7 +165,10 @@ Then read the selected lens file and adopt its focus, lead personas, and rubric.
+        `aw path records`. When `aw` tooling is unavailable, write the IPD using `templates/ipd.md`,
+        named per the project's filename convention. In an `aw`-managed repository, resolve
+        `Item-Dependencies` with `aw ipd dependencies set <id6> none|<edge...>` (or pass
+    -   `--dependencies` on `aw ipd scaffold` or `aw ipd set to-review`), then transition the
+    +   `--dependencies` on `aw ipd scaffold` or `aw ipd set to-review`). Record any unresolved
+    +   human decision with `aw oq add <id6> --from-json <FILE|->` (`aw.question/v2`, authored per
+    +   `/aw-askme`) rather than legacy Markdown `### OQ-*` stubs, and leave `## Open questions` as
+    +   `None.` when no human decisions remain. Then transition the
+        plan with `aw ipd set to-review <id6> --message "/aw-assess <concern> (<agent/model>):
+        assessed; proposed N changes"` (assess produces a complete proposal, which is review-ready
+        by default; leave it `draft` only if you are deliberately emitting a stub). Never hand-edit
+    @@ -195,8 +198,11 @@ Use `templates/ipd.md`. It must contain: goal and concern; scope (and any
+     `$ARGUMENTS` narrowing); the project conventions discovered; a findings table
+     (severity + Remediation Risk + persona + evidence); proposed changes as ordered,
+     validatable steps with Remediation Risk; deferred items with the named axis; required
+    -tests/validation; spec/doc sync if behavior changes; open questions; and an explicit
+    -**approval and execution gate** stating the plan must be human-approved before
+    +tests/validation; spec/doc sync if behavior changes; open questions (record any
+    +unresolved human decisions with `aw oq add <id6> --from-json <FILE|->` using
+    +`aw.question/v2` authored per `/aw-askme` rather than legacy Markdown `### OQ-*`
+    +stubs, and leave `## Open questions` as `None.` when no human decisions remain); and an
+    +explicit **approval and execution gate** stating the plan must be human-approved before
+     execution and is not auto-run.
+    ```
+    ```text
+    .aw/system/workflows/assess/assess.md: all_required_tokens=True zero_em_en_dashes=True
+    ```
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: Paste Python verification using `agent_workflows/manifest.py::hash_content` confirming `.aw/system/managed-sections.json` entries for the `pointer` section keys of `AGENTS.md` and `GEMINI.md` (`logical_id: "pointer"`, hashing each `engine.parse_aw_block` `pointer` section `.body`), `.aw/system/workflows/templates/plans-README.md`, and `.aw/system/workflows/assess/assess.md` match on-disk normalized digests, plus actual runner output of `python3 tools/regen_agents_block.py --check`, `python3 -m pytest tests/test_agents_section_records.py tests/test_engine_restored_behavior.py`, bare `python3 -m pytest`, and `aw check citations`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Normalized `manifest.hash_content` check, `regen_agents_block.py --check`, targeted pytest, `aw check citations`, and bare `python3 -m pytest` (all exit 0 on commit `7e7a250fb3cfde5662ff90b460dad78442b5042f`):
+    ```text
+    AGENTS.md#aw:pointer: logical_id=pointer sha256=a6dee20ee2d8aa55f444686ee46de3f3530f59c5a01283e680eac34346de657b match=True
+    GEMINI.md#aw:pointer: logical_id=pointer sha256=a6dee20ee2d8aa55f444686ee46de3f3530f59c5a01283e680eac34346de657b match=True
+    .aw/system/workflows/templates/plans-README.md: sha256=0ebe86faacaa06d4e43665896462379d67232177e902edfeca1532f8eac89826 match=True
+    .aw/system/workflows/assess/assess.md: sha256=54fe3d375386f2d87ccbe50be1cf16631c5bf44639a80b5d3f4699edfd59f2da match=True
+    Up to date: AGENTS.md managed block and section records.
+    ......................................                                   [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    38 passed in 3.74s
+    0 unresolved citation(s) across 3 file(s) (158 checked)
+    ```
+    Bare `python3 -m pytest` (exit 0):
+    ```text
+    NOTE: 12621 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    4072 passed, 1 skipped, 7 warnings in 28.96s
+    ```
+  - Result: pass
 
 
 ## Approval and execution gate
