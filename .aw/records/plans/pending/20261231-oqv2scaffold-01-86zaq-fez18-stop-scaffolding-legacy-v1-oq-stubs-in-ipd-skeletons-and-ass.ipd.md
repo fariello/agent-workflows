@@ -1,6 +1,6 @@
 ---
 id: 86zaq-fez18
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/86zaq-fez18.jsonl; use `aw show 86zaq-fez18`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stop scaffolding legacy v1 OQ stubs in IPD skeletons and assess templates
@@ -15,7 +15,10 @@ Update Implementation Plan Document (IPD) scaffolding in `agent_workflows/ipd_au
 flowchart LR
     Skel["agent_workflows/ipd_authoring.py::build_skeleton"] --> Child["Child and orchestrator scaffolds"]
     Skel --> Golden["tests/fixtures/record_builder/ready_plan_text_golden.json"]
-    Tmpl["assess/templates/ipd.md and orchestrator-ipd.md"] --> Manifest[".aw/system/managed-sections.json"]
+    Skel --> Tmpl["assess/templates/ipd.md and orchestrator-ipd.md"]
+    Tmpl --> Manifest[".aw/system/managed-sections.json (manifest.hash_content)"]
+    Tmpl --> TmplTests["tests/test_ipd_templates.py"]
+    Golden --> RbTests["tests/test_record_builder.py"]
     Child --> Tests["tests/test_ipd_authoring.py and tests/test_ipd_scope_cli.py"]
 ```
 
@@ -31,9 +34,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Action receipt:
   - Execution state: pending
 
-- [ ] E-02 Update `.aw/system/workflows/assess/templates/ipd.md` and `.aw/system/workflows/assess/templates/orchestrator-ipd.md` so their `## Open questions` sections match the new `build_skeleton` output (`None.` plus the `aw oq add <id6> --from-json <FILE|->` HTML comment), and update the SHA-256 entries for both template files in `.aw/system/managed-sections.json`.
+- [ ] E-02 Regenerate `.aw/system/workflows/assess/templates/ipd.md` and `.aw/system/workflows/assess/templates/orchestrator-ipd.md` from `agent_workflows/artifact_meta.py::render_in_file_mirror` plus the updated `agent_workflows/ipd_authoring.py::build_skeleton` (matching the parameters verified by `tests/test_ipd_templates.py::TemplateParityTests`) so their `## Open questions` sections match the new `build_skeleton` output (`None.` plus the `aw oq add <id6> --from-json <FILE|->` HTML comment), and update the normalized SHA-256 entries for both template files in `.aw/system/managed-sections.json` using `agent_workflows/manifest.py::hash_content` (not raw `hashlib.sha256`).
   - Depends on: E-01
-  - Expected outcome: Neither assess template contains a legacy `### OQ-01:` heading or legacy v1 bullets; both emit `None.` and the `aw oq add <id6> --from-json <FILE|->` HTML comment; `.aw/system/managed-sections.json` stores the matching SHA-256 hashes for `.aw/system/workflows/assess/templates/ipd.md` and `.aw/system/workflows/assess/templates/orchestrator-ipd.md`.
+  - Expected outcome: Neither assess template contains a legacy `### OQ-01:` heading or legacy v1 bullets; both match `render_in_file_mirror + build_skeleton` byte-for-byte and pass `tests/test_ipd_templates.py`; and `.aw/system/managed-sections.json` stores the matching `agent_workflows/manifest.py::hash_content` digests for `.aw/system/workflows/assess/templates/ipd.md` and `.aw/system/workflows/assess/templates/orchestrator-ipd.md`.
   - Action receipt:
   - Execution state: pending
 
@@ -53,7 +56,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - `agent_workflows/ipd_authoring.py::build_skeleton` is the single generator used by `aw ipd scaffold` and `tests/record_builder.py::RecordBuilder`; changing its output also changes the 64 golden entries verified byte-for-byte in `tests/test_record_builder.py` against `tests/fixtures/record_builder/ready_plan_text_golden.json`.
 - `agent_workflows/check_engine.py::_question_obligations` imports `agent_workflows/ipd_authoring.py::_AUTHORING_PLACEHOLDERS` to ignore untouched legacy `### OQ-01:` placeholders in older drafts. Retaining that entry in `_AUTHORING_PLACEHOLDERS` keeps legacy drafts safe while new scaffolds never emit it.
-- `.aw/system/managed-sections.json` tracks SHA-256 digests for `.aw/system/workflows/assess/templates/ipd.md` and `.aw/system/workflows/assess/templates/orchestrator-ipd.md`.
+- `.aw/system/managed-sections.json` tracks normalized SHA-256 digests computed by `agent_workflows/manifest.py::hash_content` (not raw `hashlib.sha256`) for `.aw/system/workflows/assess/templates/ipd.md` and `.aw/system/workflows/assess/templates/orchestrator-ipd.md`. `tests/test_ipd_templates.py::TemplateParityTests` enforces byte-for-byte parity between those templates and `render_in_file_mirror + build_skeleton`.
 - Run tests bare with `python3 -m pytest` (never `-n0`, extra `-q`, or `-p no:randomly`). Test observable behavior only (no `inspect`, `ast`, regex, or source-pinning tests).
 - Cite code by durable anchors (`path::Symbol`, `path#Heading`, or `path` "text") and verify with `aw check citations`.
 
@@ -76,9 +79,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
         (uses the structured aw.question/v2 schema; do not write legacy ### OQ-* Markdown blocks). -->
    ```
    under `## Open questions` for both child and orchestrator plans. Keep the legacy OQ-01 placeholder entry in `_AUTHORING_PLACEHOLDERS` for backward compatibility with older drafts.
-2. Mirror the exact `## Open questions` block in `.aw/system/workflows/assess/templates/ipd.md` and `.aw/system/workflows/assess/templates/orchestrator-ipd.md`, and refresh their SHA-256 digests in `.aw/system/managed-sections.json`.
+2. Regenerate `.aw/system/workflows/assess/templates/ipd.md` and `.aw/system/workflows/assess/templates/orchestrator-ipd.md` from `agent_workflows/artifact_meta.py::render_in_file_mirror` + `agent_workflows/ipd_authoring.py::build_skeleton` so `tests/test_ipd_templates.py` passes byte-for-byte, and refresh their normalized SHA-256 digests in `.aw/system/managed-sections.json` using `agent_workflows/manifest.py::hash_content`.
 3. Regenerate `tests/fixtures/record_builder/ready_plan_text_golden.json` using `tests/record_builder.py` / `tests/support.py::ready_plan_text` so `tests/test_record_builder.py` passes byte-for-byte.
-4. Update `tests/test_ipd_authoring.py` (including the durable-carrier test that previously replaced the legacy `### OQ-01:` placeholder heading and the action-receipt placeholder test) and `tests/test_ipd_scope_cli.py::_fill_plan_body`, and add tests asserting the new scaffold output for both `child` and `orchestrator` roles.
+4. Update `tests/test_ipd_authoring.py` (in the durable-carrier test, insert a real uncarried `### OQ-01:` block under `## Open questions` instead of replacing the removed `### OQ-01: TODO a question` stub so `check.ipd-uncarried-obligation` remains exercised, and remove the old `### OQ-01:` replacement from the action-receipt placeholder test) and `tests/test_ipd_scope_cli.py::_fill_plan_body`, and add behavioral tests asserting the new scaffold output for both `child` and `orchestrator` roles.
 
 ## Deferred / out of scope (with reason)
 
@@ -96,7 +99,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Required tests / validation
 
-- Run targeted tests: `python3 -m pytest tests/test_ipd_authoring.py tests/test_ipd_scope_cli.py tests/test_record_builder.py tests/test_generators_writing_standard_pointer.py`.
+- Run targeted tests: `python3 -m pytest tests/test_ipd_authoring.py tests/test_ipd_scope_cli.py tests/test_ipd_templates.py tests/test_ipd_log_format.py tests/test_record_builder.py tests/test_generators_writing_standard_pointer.py`.
 - Run the core test suite bare: `python3 -m pytest`.
 - Run `aw check citations` and verify zero errors on modified files.
 
@@ -117,7 +120,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
   - Result: pending
 - [ ] V-02 validates E-02
-  - Required evidence: Paste `git diff` of `.aw/system/workflows/assess/templates/ipd.md`, `.aw/system/workflows/assess/templates/orchestrator-ipd.md`, and `.aw/system/managed-sections.json`, plus Python SHA-256 verification showing both template files match their hashes recorded in `.aw/system/managed-sections.json` and contain zero `### OQ-01:` headings.
+  - Required evidence: Paste `git show HEAD -- .aw/system/workflows/assess/templates/ipd.md .aw/system/workflows/assess/templates/orchestrator-ipd.md .aw/system/managed-sections.json` (or `git diff` on those three paths before committing), actual runner output from `python3 -m pytest tests/test_ipd_templates.py tests/test_ipd_log_format.py`, and Python verification using `agent_workflows/manifest.py::hash_content` confirming both template files match their `"sha256"` entries in `.aw/system/managed-sections.json` and contain zero `### OQ-01:` headings.
   - Observed evidence:
   - Result: pending
 - [ ] V-03 validates E-03
@@ -125,7 +128,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
   - Result: pending
 - [ ] V-04 validates E-04
-  - Required evidence: Paste actual runner output of `python3 -m pytest tests/test_ipd_authoring.py tests/test_ipd_scope_cli.py tests/test_record_builder.py tests/test_generators_writing_standard_pointer.py`, bare `python3 -m pytest`, and `aw check citations` showing all tests and checks pass.
+  - Required evidence: Paste actual runner output of `python3 -m pytest tests/test_ipd_authoring.py tests/test_ipd_scope_cli.py tests/test_ipd_templates.py tests/test_ipd_log_format.py tests/test_record_builder.py tests/test_generators_writing_standard_pointer.py`, bare `python3 -m pytest`, and `aw check citations` showing all tests and checks pass.
   - Observed evidence:
   - Result: pending
 
