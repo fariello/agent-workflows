@@ -1,6 +1,6 @@
 ---
 id: 48toj-sex23
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/48toj-sex23.jsonl; use `aw show 48toj-sex23`; agents read .aw/AGENT_QUICKSTART.md -->
 
