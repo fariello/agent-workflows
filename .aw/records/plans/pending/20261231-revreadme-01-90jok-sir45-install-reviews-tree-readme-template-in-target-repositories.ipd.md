@@ -52,37 +52,37 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Ship target-neutral template and wire installer delivery
 
-- [ ] E-01 Create target-neutral `.aw/system/workflows/templates/reviews-README.md` derived from `.aw/records/reviews/README.md`.
+- [x] E-01 Create target-neutral `.aw/system/workflows/templates/reviews-README.md` derived from `.aw/records/reviews/README.md`.
   - Depends on: none
   - Expected outcome: `.aw/system/workflows/templates/reviews-README.md` exists, preserves the reviews tree lifecycle, naming, rounds, sections, enums, front-matter, `aw meta log-review`, `aw show review-decisions`, gate-threshold, and escalation rules, includes the read-before-editing pointer and durable citation guidance (`path::Symbol`, `path#Heading`, `` `path` "text" ``, `aw check citations`), omits repository-internal Python paths (`agent_workflows/*.py`) and repository-local statistics or IDs, contains zero em or en dashes (`\u2014`, `\u2013`), and triggers zero `doctor.dangling-doc-reference` findings when installed into a fresh target repository.
-  - Action receipt:
-  - Execution state: pending
+  - Action receipt: commit:b9a85a983e2cfde8f5699d6d66eb2085b6aff8f0 (.aw/system/workflows/templates/reviews-README.md)
+  - Execution state: performed
 
-- [ ] E-02 Wire `reviews-README.md` into `agent_workflows/engine.py` for scaffold collection, retired-hash tracking, installation, and clean-delta preview.
+- [x] E-02 Wire `reviews-README.md` into `agent_workflows/engine.py` for scaffold collection, retired-hash tracking, installation, and clean-delta preview.
   - Depends on: E-01
   - Expected outcome: `agent_workflows/engine.py` registers `"reviews": frozenset()` in `RETIRED_SCAFFOLD_README_HASHES`; maps `f"{dirs['reviews']}/README.md"` in `scaffold_readme_retired_hashes` and `iter_scaffold_readme_specs` only when `"reviews" in dirs`; adds the `category == "reviews"` branch (also included when `category is None`) to `collect_scaffold_members` with defensive `OSError` omission; updates `_repair_or_skip_existing_readme` from `if not retired_hashes:` to `if retired_hashes is None:` so empty `frozenset()` retired sets still classify current vs user-owned copies; adds `ensure_reviews_readmes(plan, use_git, installed, skipped, *, records_dir_override=None)` and calls it in `_install_into_repo_impl` immediately after `ensure_prompts_readmes`; and adds `"reviews"` to the `clean`-mode preview category tuple in `_run_repo_roots`.
-  - Action receipt:
-  - Execution state: pending
+  - Action receipt: commit:b9a85a983e2cfde8f5699d6d66eb2085b6aff8f0 (agent_workflows/engine.py)
+  - Execution state: performed
 
 ### Task group 2: Update guard and parity tests and add install/upgrade regression coverage
 
-- [ ] E-03 Register `"reviews"` in `tests/test_retired_scaffold_readme_hashes.py` and cover upgrade, preservation, and unretired-edit detection.
+- [x] E-03 Register `"reviews"` in `tests/test_retired_scaffold_readme_hashes.py` and cover upgrade, preservation, and unretired-edit detection.
   - Depends on: E-02
   - Expected outcome: `tests/test_retired_scaffold_readme_hashes.py` adds `"reviews"` (`reviews-README.md` -> `.aw/records/reviews/README.md`) to `SCAFFOLD_README_SPECS`; handles initial-revision-only keys via an explicit allowlist so `"reviews"` may carry `frozenset()` only while zero prior git revisions exist; invokes `engine.ensure_reviews_readmes` in `test_in_process_ensurers_repair_previous_revision_and_preserve_custom_text_for_every_key` (verifying repair of a prior revision via patched retired hash while v1 is initial, and `[preserved]` on user-edited content); and asserts that an uncommitted or committed v1-to-v2 edit of `reviews-README.md` is flagged by `_find_unretired_template_revisions` with remediation targeting `agent_workflows/engine.py::RETIRED_SCAFFOLD_README_HASHES["reviews"]`.
-  - Action receipt:
-  - Execution state: pending
+  - Action receipt: commit:b9a85a983e2cfde8f5699d6d66eb2085b6aff8f0 (tests/test_retired_scaffold_readme_hashes.py)
+  - Execution state: performed
 
-- [ ] E-04 Extend `tests/test_doctor_doc_parity.py` and `tests/test_records_readme_pointers.py` to cover `.aw/records/reviews/README.md`.
+- [x] E-04 Extend `tests/test_doctor_doc_parity.py` and `tests/test_records_readme_pointers.py` to cover `.aw/records/reviews/README.md`.
   - Depends on: E-02
   - Expected outcome: `tests/test_doctor_doc_parity.py::test_engine_scaffold_readme_specs_and_retired_hashes_single_source` asserts `.aw/records/reviews/README.md` maps to `engine.RETIRED_SCAFFOLD_README_HASHES["reviews"]` in `aw` layout, appears in `iter_scaffold_readme_specs` with `template_name == "reviews-README.md"`, and is absent in `legacy` layout; `tests/test_doctor_doc_parity.py::test_healthy_customized_copies_and_remediation_fallbacks_have_zero_false_positives` includes `".aw/records/reviews/README.md"` in `expected_subset`; and `tests/test_records_readme_pointers.py::test_install_into_repo_emits_read_tree_readme_pointers_and_templates` includes `".aw/records/reviews/README.md"` in `aw_templated_readmes`.
-  - Action receipt:
-  - Execution state: pending
+  - Action receipt: commit:b9a85a983e2cfde8f5699d6d66eb2085b6aff8f0 (tests/test_doctor_doc_parity.py, tests/test_records_readme_pointers.py)
+  - Execution state: performed
 
-- [ ] E-05 Add end-to-end `aw install` regression coverage for `.aw/records/reviews/README.md` in `tests/test_installer.py`.
+- [x] E-05 Add end-to-end `aw install` regression coverage for `.aw/records/reviews/README.md` in `tests/test_installer.py`.
   - Depends on: E-02
   - Expected outcome: `tests/test_installer.py` includes a regression test verifying that (a) `aw install` creates and stages `.aw/records/reviews/README.md` matching `.aw/system/workflows/templates/reviews-README.md` in a fresh `aw`-layout target repo with zero `doctor.probe_installed_doc_references` findings, (b) re-installing on an unmodified copy reports `[already current]` without modifying it, (c) upgrading over a retired prior revision (with backup enabled) overwrites it with the current template, reports `[overwrite]`, and writes a backup under `.agent-workflows-installer-backups/`, (d) upgrading over user-edited content preserves the user's bytes verbatim and reports `[preserved]`, and (e) `aw install` in a `legacy`-layout repository creates no `.aw/records/reviews/README.md` or `.agents/reviews/README.md`. In addition, `test_coalesced_optional_git_adds_stages_non_ignored_tolerates_ignored_and_honors_monkeypatch` asserts `.aw/records/reviews/README.md` is staged and routed through `git_add_optional`.
-  - Action receipt:
-  - Execution state: pending
+  - Action receipt: commit:b9a85a983e2cfde8f5699d6d66eb2085b6aff8f0 (tests/test_installer.py)
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -180,30 +180,30 @@ No open questions.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste actual verification output confirming `.aw/system/workflows/templates/reviews-README.md` exists and passes content verification for (a) opening read-before-editing pointer and all four durable citation tokens (`path::Symbol`, `path#Heading`, `` `path` "text" ``, `aw check citations`), (b) zero occurrences of `agent_workflows/` `.py` paths, em/en dashes (`\u2014`, `\u2013`), `.agents/` legacy paths, or `plan-review-long`, and (c) zero `doctor.dangling-doc-reference` findings when installed into a fresh target repository (exercised via `tests/test_records_readme_pointers.py` and `tests/test_doctor_doc_parity.py`).
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Content verification script on `.aw/system/workflows/templates/reviews-README.md` exited 0 (`exists: True`, `read_before_editing: True`, `path::Symbol: True`, `path#Heading: True`, `path_text: True`, `aw_check_citations: True`, `zero_agent_workflows_py: True`, `zero_em_dash: True`, `zero_en_dash: True`, `zero_legacy_agents_path: True`, `zero_plan_review_long: True`, `ALL V-01 TEMPLATE CONTENT CHECKS PASSED`); `aw check citations` exited 0 (`0 unresolved citation(s) across 6 file(s) (299 checked)`); `python3 -m pytest -m "" tests/test_doctor_doc_parity.py tests/test_records_readme_pointers.py` exited 0 (`9 passed in 6.77s`, zero `doctor.dangling-doc-reference` findings on fresh target install).
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Paste actual runner output from `python3 -m pytest -m "" tests/test_installer_scaffold_preview_parity.py tests/test_retired_scaffold_readme_hashes.py tests/test_doctor_doc_parity.py` and `python3 -m mypy agent_workflows` demonstrating `ensure_reviews_readmes`, `collect_scaffold_members(..., category="reviews")`, `scaffold_readme_retired_hashes`, `iter_scaffold_readme_specs`, `_repair_or_skip_existing_readme`, `_install_into_repo_impl`, and clean-delta `--diff` preview parity work without type errors or regressions.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest -m "" tests/test_installer_scaffold_preview_parity.py tests/test_retired_scaffold_readme_hashes.py tests/test_doctor_doc_parity.py` exited 0 (`25 passed in 7.46s`; `0 unlisted slow tests`); `python3 -m mypy agent_workflows` exited 0 (`Success: no issues found in 272 source files`).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Paste actual runner output from `python3 -m pytest -m "" tests/test_retired_scaffold_readme_hashes.py` showing key and member parity for `"reviews"`, in-process repair and custom-text preservation via `engine.ensure_reviews_readmes`, and unretired v1-to-v2 template edit detection for `reviews-README.md`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest -m "" tests/test_retired_scaffold_readme_hashes.py` exited 0 (`9 passed in 5.25s`; `0 unlisted slow tests`).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Paste actual runner output from `python3 -m pytest -m "" tests/test_doctor_doc_parity.py tests/test_records_readme_pointers.py` confirming `.aw/records/reviews/README.md` appears in `aw` doc-parity specs (absent in `legacy`), reports `current` on fresh install and `user-owned` with zero drift on healthy customized copies, and passes all pointer and citation assertions.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest -m "" tests/test_doctor_doc_parity.py tests/test_records_readme_pointers.py` exited 0 (`9 passed in 6.77s`).
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Paste actual runner output from `python3 -m pytest -m "" tests/test_installer.py` (confirming the new reviews README install, upgrade, preserve, and legacy-skip regression test plus coalesced optional git-add assertions pass) and the bare routine gate `python3 -m pytest`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest -m "" tests/test_installer.py` exited 0 (`187 passed in 11.55s`; `0 unlisted slow tests`); bare routine gate `python3 -m pytest` exited 0 (`4068 passed, 1 skipped, 7 warnings in 27.87s`; `0 unlisted slow tests`, within the 30.00s core tier budget).
+  - Result: pass
 
 
 ## Approval and execution gate
