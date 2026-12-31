@@ -1,6 +1,6 @@
 ---
 id: 22ses-kos92
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/22ses-kos92.jsonl; use `aw show 22ses-kos92`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Filter non-human and non-blocking OQs from preflight and refuse post-cutover v1
