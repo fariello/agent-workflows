@@ -1,6 +1,6 @@
 ---
 id: 81poq-zav89
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/81poq-zav89.jsonl; use `aw show 81poq-zav89`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Enforce E-item action receipts and concrete V-evidence in ipd_schema, ipd_lint, and runner_shared
