@@ -7777,6 +7777,11 @@ records/runs/
 # tracking generated output is exactly the git drift install-time emission exists to avoid.
 system/layout.json
 system/layout.schema.json
+# Re-ignore Python bytecode generated under `.aw/system/` (for example when pytest imports
+# workflow tools) after `!/system/**`, which otherwise overrides root `.gitignore` rules for
+# `__pycache__/` and `*.pyc` (awgitignore Order 02, backlog 83qiv-hup47).
+system/**/__pycache__/
+system/**/*.pyc
 # The per-machine state tree and the machine-local config binding. NEVER committed, and this is a
 # LEAK-CONTAINMENT rule rather than a tidiness one: `state/durable/install.json` records the
 # resolved policy INCLUDING absolute paths (`aw_home`), and `state/*/history/installs.jsonl` appends
@@ -9477,6 +9482,13 @@ def _ensure_aw_gitignore(
     for _layout_pattern in ("system/layout.json", "system/layout.schema.json"):
         if not re.search(r"(?m)^{0}[ \t]*$".format(re.escape(_layout_pattern)), text):
             additions.append(_layout_pattern)
+    # awgitignore Order 02 (15jat-tos96, backlog 83qiv-hup47): re-ignore Python bytecode generated
+    # under `.aw/system/` (for example when pytest imports workflow tools) strictly after
+    # `!/system/**`, which otherwise overrides root `.gitignore` rules for `__pycache__/` and
+    # `*.pyc`.
+    for _pycache_pattern in ("system/**/__pycache__/", "system/**/*.pyc"):
+        if not re.search(r"(?m)^{0}[ \t]*$".format(re.escape(_pycache_pattern)), text):
+            additions.append(_pycache_pattern)
     # awstateignore (2026-09-12, maintainer report): back-fill the per-machine state tree and the
     # machine-local config binding. Reported as six files left "uncommitted, untracked, and not
     # ignored" after `aw install`; five of them MUST stay untracked, because

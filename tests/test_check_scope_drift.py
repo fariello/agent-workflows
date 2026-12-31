@@ -48,6 +48,7 @@ from pathlib import Path
 
 from agent_workflows import check_engine
 from agent_workflows import cli
+from agent_workflows import engine
 from agent_workflows import ipd_lifecycle
 from agent_workflows import worktree_lease
 from agent_workflows.hooks import precommit_scope_gate
@@ -545,6 +546,143 @@ class TestCheckScopeDrift(unittest.TestCase):
                     "agent_workflows/migrations/chain.py",
                 ],
             )
+
+    def test_aw_commit_end_to_end_silent_with_system_workflow_bytecode(self):
+        """End-to-end `aw commit` ignores Python bytecode under `.aw/system/workflows/` without scope-drift warnings."""
+        plan_id = "abc123"
+        with tempfile.TemporaryDirectory() as td:
+            root, lane = support.scope_drift_repo(
+                Path(td),
+                scope_paths="src/demo.py",
+                plan_id=plan_id,
+                plan_dir="pending",
+            )
+            (root / ".gitignore").write_text(
+                ".aw/state/\n.aw/worktrees/\n__pycache__/\n*.pyc\n",
+                encoding="utf-8",
+            )
+            self.assertTrue(engine._ensure_aw_gitignore(root))
+            support.git(root, "add", ".gitignore", ".aw/.gitignore")
+            support.git(root, "commit", "-m", "add root and aw gitignore", "-q")
+            base_head = support.git(root, "rev-parse", "HEAD").stdout.strip()
+
+            rcpt_path = ipd_lifecycle.receipt_path_for(root, plan_id)
+            rcpt_data = json.loads(rcpt_path.read_text(encoding="utf-8"))
+            rcpt_data["base_head"] = base_head
+            rcpt_path.write_text(json.dumps(rcpt_data), encoding="utf-8")
+
+            support.git(lane, "merge", "--ff-only", base_head)
+
+            in_scope = lane / "src" / "demo.py"
+            in_scope.parent.mkdir(parents=True, exist_ok=True)
+            in_scope.write_text("DEMO = 1\n", encoding="utf-8")
+
+            bytecode_files = (
+                lane
+                / ".aw"
+                / "system"
+                / "workflows"
+                / "assess"
+                / "tools"
+                / "__pycache__"
+                / "scan_secrets.cpython-314.pyc",
+                lane
+                / ".aw"
+                / "system"
+                / "workflows"
+                / "setup-repo"
+                / "tools"
+                / "__pycache__"
+                / "normalize_plan_names.cpython-314.pyc",
+                lane
+                / ".aw"
+                / "system"
+                / "workflows"
+                / "assess"
+                / "tools"
+                / "scan_secrets.pyc",
+            )
+            for pyc in bytecode_files:
+                pyc.parent.mkdir(parents=True, exist_ok=True)
+                pyc.write_bytes(b"\x00pyc")
+
+            check_ignore = support.git(
+                lane,
+                "check-ignore",
+                "-v",
+                ".aw/system/workflows/assess/tools/__pycache__/scan_secrets.cpython-314.pyc",
+            )
+            self.assertEqual(
+                check_ignore.returncode,
+                0,
+                f"Expected bytecode under .aw/system/workflows/ to be ignored: {check_ignore.stderr!r}",
+            )
+            self.assertIn("system/**/__pycache__/", check_ignore.stdout)
+            self.assertNotIn("!/system/**", check_ignore.stdout)
+
+            self.assertEqual(
+                [
+                    d
+                    for d in check_engine.check_scope_drift(root)
+                    if d.rule == self.RULE
+                ],
+                [],
+            )
+            self.assertEqual(
+                [
+                    d
+                    for d in check_engine.check_scope_drift(lane)
+                    if d.rule == self.RULE
+                ],
+                [],
+            )
+
+            rc, stdout_text, stderr_text = self._run_cli(
+                [
+                    "commit",
+                    plan_id,
+                    "--dir",
+                    str(lane),
+                    "-m",
+                    "update demo",
+                    "--",
+                    "src/demo.py",
+                ]
+            )
+            combined = stdout_text + stderr_text
+            self.assertEqual(
+                rc, 0, f"Expected aw commit exit code 0, got {rc}. Output:\n{combined}"
+            )
+            self.assertNotIn(self.RULE, stdout_text)
+            self.assertNotIn(self.RULE, stderr_text)
+            committed_files = [
+                ln.strip()
+                for ln in support.git(
+                    lane, "show", "--name-only", "--pretty=format:", "HEAD"
+                ).stdout.splitlines()
+                if ln.strip()
+            ]
+            self.assertEqual(committed_files, ["src/demo.py"])
+
+            # Anti-vacuity control: an undeclared non-ignored file still fires scope-drift
+            # while omitting every .aw/system/workflows/ bytecode path.
+            undeclared = lane / "other" / "undeclared.py"
+            undeclared.parent.mkdir(parents=True, exist_ok=True)
+            undeclared.write_text("UNDECLARED = True\n", encoding="utf-8")
+            drifts = [
+                d for d in check_engine.check_scope_drift(root) if d.rule == self.RULE
+            ]
+            self.assertEqual(
+                len(drifts),
+                1,
+                f"Expected one scope-drift finding for undeclared file; got: {drifts!r}",
+            )
+            detail = drifts[0].detail
+            self.assertIn("other/undeclared.py", detail)
+            self.assertNotIn("scan_secrets.cpython-314.pyc", detail)
+            self.assertNotIn("normalize_plan_names.cpython-314.pyc", detail)
+            self.assertNotIn("scan_secrets.pyc", detail)
+            self.assertNotIn("__pycache__", detail)
 
     @staticmethod
     def _run_cli(argv: list[str]) -> tuple[int, str, str]:

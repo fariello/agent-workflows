@@ -6294,6 +6294,26 @@ class AwGitignoreLaneTests(unittest.TestCase):
             "and OWNERS_SUBDIR). Anchored for the /inbox/ reason. anchored=False because "
             "_ensure_aw_gitignore implements bare-form repair only for /inbox/ (OQ-02).",
         ),
+        (
+            "Python bytecode directories under .aw/system/",
+            "system/**/__pycache__/",
+            False,
+            "records/*/untracked/\nsetup-repo-needed.md\n"
+            "!/system/**\nsystem/layout.json\nsystem/layout.schema.json\n",
+            "re-ignores __pycache__/ directories under .aw/system/ strictly after !/system/** "
+            "(awgitignore Order 02, backlog 83qiv-hup47). anchored=False because bare-form "
+            "rewrite repair applies only to /inbox/.",
+        ),
+        (
+            "Python bytecode files under .aw/system/",
+            "system/**/*.pyc",
+            False,
+            "records/*/untracked/\nsetup-repo-needed.md\n"
+            "!/system/**\nsystem/layout.json\nsystem/layout.schema.json\n",
+            "re-ignores loose .pyc files under .aw/system/ strictly after !/system/** "
+            "(awgitignore Order 02, backlog 83qiv-hup47). anchored=False because bare-form "
+            "rewrite repair applies only to /inbox/.",
+        ),
     )
 
     @staticmethod
@@ -7112,6 +7132,168 @@ class AwGitignoreSystemUnignoreTests(unittest.TestCase):
                 check=False,
             )
             self.assertEqual(p_layout2.returncode, 0)
+
+    def test_system_python_bytecode_reignored_after_unignore(self):
+        """Fresh install and backfill re-ignore Python bytecode under .aw/system/ while preserving !/system/**."""
+        import subprocess
+
+        states = (
+            ("fresh install", None),
+            (
+                "backfill with existing !/system/** and system/layout.json",
+                "records/*/untracked/\nsetup-repo-needed.md\n"
+                "!/system/**\nsystem/layout.json\nsystem/layout.schema.json\n",
+            ),
+            (
+                "backfill predating !/system/**",
+                "records/*/untracked/\nsystem/layout.json\nsystem/layout.schema.json\n",
+            ),
+        )
+        for label, prior_gitignore in states:
+            with self.subTest(state=label), tempfile.TemporaryDirectory() as d:
+                repo = init_repo(Path(d) / "system_pycache")
+                (repo / ".gitignore").write_text(
+                    "_*\n__pycache__/\n*.pyc\n", encoding="utf-8"
+                )
+                gi = repo / ".aw" / ".gitignore"
+                if prior_gitignore is not None:
+                    gi.parent.mkdir(parents=True, exist_ok=True)
+                    gi.write_text(prior_gitignore, encoding="utf-8")
+
+                self.assertTrue(INS._ensure_aw_gitignore(repo))
+                self.assertFalse(INS._ensure_aw_gitignore(repo))
+
+                nested_pyc = (
+                    repo
+                    / ".aw"
+                    / "system"
+                    / "workflows"
+                    / "assess"
+                    / "tools"
+                    / "__pycache__"
+                    / "scan_secrets.cpython-314.pyc"
+                )
+                loose_nested_pyc = (
+                    repo
+                    / ".aw"
+                    / "system"
+                    / "workflows"
+                    / "assess"
+                    / "tools"
+                    / "scan_secrets.pyc"
+                )
+                top_cache_pyc = (
+                    repo / ".aw" / "system" / "__pycache__" / "top.cpython-314.pyc"
+                )
+                top_loose_pyc = repo / ".aw" / "system" / "top.pyc"
+                step = (
+                    repo
+                    / ".aw"
+                    / "system"
+                    / "workflows"
+                    / "plan-review"
+                    / "steps"
+                    / "_findings.md"
+                )
+                layout_json = repo / ".aw" / "system" / "layout.json"
+
+                for path, payload in (
+                    (nested_pyc, b"\x00pyc"),
+                    (loose_nested_pyc, b"\x00pyc"),
+                    (top_cache_pyc, b"\x00pyc"),
+                    (top_loose_pyc, b"\x00pyc"),
+                ):
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(payload)
+                step.parent.mkdir(parents=True, exist_ok=True)
+                step.write_text("# Findings\n", encoding="utf-8")
+                layout_json.write_text("{}\n", encoding="utf-8")
+
+                for rel, expected_rule in (
+                    (
+                        ".aw/system/workflows/assess/tools/__pycache__/scan_secrets.cpython-314.pyc",
+                        "system/**/__pycache__/",
+                    ),
+                    (
+                        ".aw/system/workflows/assess/tools/__pycache__/",
+                        "system/**/__pycache__/",
+                    ),
+                    (
+                        ".aw/system/workflows/assess/tools/scan_secrets.pyc",
+                        "system/**/*.pyc",
+                    ),
+                    (
+                        ".aw/system/__pycache__/top.cpython-314.pyc",
+                        "system/**/__pycache__/",
+                    ),
+                    (
+                        ".aw/system/top.pyc",
+                        "system/**/*.pyc",
+                    ),
+                    (
+                        ".aw/system/layout.json",
+                        "system/layout.json",
+                    ),
+                ):
+                    proc = subprocess.run(
+                        ["git", "-C", str(repo), "check-ignore", "-v", rel],
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(
+                        proc.returncode,
+                        0,
+                        f"[{label}] expected {rel} to be ignored, stderr={proc.stderr!r}",
+                    )
+                    self.assertIn(
+                        expected_rule,
+                        proc.stdout,
+                        f"[{label}] expected {rel} to match {expected_rule!r}, got {proc.stdout!r}",
+                    )
+                    self.assertNotIn(
+                        "!/system/**",
+                        proc.stdout,
+                        f"[{label}] {rel} unexpectedly matched !/system/**: {proc.stdout!r}",
+                    )
+
+                p_step = subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(repo),
+                        "check-ignore",
+                        ".aw/system/workflows/plan-review/steps/_findings.md",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(
+                    p_step.returncode,
+                    1,
+                    f"[{label}] _findings.md must stay un-ignored under !/system/**, got {p_step.stdout!r}",
+                )
+
+                status = subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(repo),
+                        "status",
+                        "--porcelain",
+                        "--untracked-files=all",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                self.assertNotIn("__pycache__", status.stdout)
+                self.assertNotIn(".pyc", status.stdout)
+                self.assertIn(
+                    ".aw/system/workflows/plan-review/steps/_findings.md",
+                    status.stdout,
+                )
 
     def test_retired_plans_readme_repaired_while_user_readme_preserved(self):
         """aw install refreshes a retired framework-shipped plans/README.md and preserves custom user text."""

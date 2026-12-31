@@ -35,6 +35,11 @@ records/runs/
 !/system/**
 system/layout.json
 system/layout.schema.json
+# Re-ignore Python bytecode generated under `.aw/system/` (for example when pytest imports
+# workflow tools) after `!/system/**`, which otherwise overrides root `.gitignore` rules for
+# `__pycache__/` and `*.pyc` (awgitignore Order 02, backlog 83qiv-hup47).
+system/**/__pycache__/
+system/**/*.pyc
 # The generated plans/research manifest indexes (idxuntrack, backlog 42ben-sim93): GENERATED
 # byte-deterministically from the artifact files themselves by `aw index <type>`, so every diff is
 # derived and tracking them is the same git drift the layout.json lines above exist to avoid. They
