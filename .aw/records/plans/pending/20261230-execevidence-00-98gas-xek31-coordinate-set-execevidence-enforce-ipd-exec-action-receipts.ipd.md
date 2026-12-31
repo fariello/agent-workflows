@@ -1,6 +1,6 @@
 ---
 id: 98gas-xek31
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/98gas-xek31.jsonl; use `aw show 98gas-xek31`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set execevidence: enforce IPD-EXEC action receipts and concrete V-evidence
