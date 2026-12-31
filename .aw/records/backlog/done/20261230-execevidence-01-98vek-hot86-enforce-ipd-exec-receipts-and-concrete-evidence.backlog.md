@@ -1,6 +1,6 @@
 ---
 id: 98vek-hot86
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/98vek-hot86.jsonl; use `aw show 98vek-hot86`; agents read .aw/AGENT_QUICKSTART.md -->
 
