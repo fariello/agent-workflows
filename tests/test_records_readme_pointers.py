@@ -205,6 +205,7 @@ def test_install_into_repo_emits_read_tree_readme_pointers_and_templates() -> No
             ".aw/records/walkthroughs/README.md",
             ".aw/records/prompt-library/README.md",
             ".aw/records/prompts/README.md",
+            ".aw/records/reviews/README.md",
         ]
         for rel in aw_templated_readmes:
             path = aw_repo / rel

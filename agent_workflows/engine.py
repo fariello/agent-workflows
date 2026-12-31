@@ -4862,7 +4862,7 @@ RETIRED_COMMS_README_HASHES: frozenset[str] = frozenset(
 )
 
 # Closed census of retired framework-shipped record-tree README template hashes (plans, prompts,
-# prompt-library, walkthroughs) hashed via manifest.hash_content. Any unrecognized content is
+# prompt-library, walkthroughs, reviews) hashed via manifest.hash_content. Any unrecognized content is
 # still treated as user-owned and preserved verbatim.
 RETIRED_SCAFFOLD_README_HASHES: dict[str, frozenset[str]] = {
     "plans": frozenset(
@@ -4997,6 +4997,7 @@ RETIRED_SCAFFOLD_README_HASHES: dict[str, frozenset[str]] = {
             "d6e57601b5ba18a7e8e67f8cfe24338e1e4526b1ec8932ff3a8417a79368e9e0",
         }
     ),
+    "reviews": frozenset(),
 }
 
 
@@ -5021,7 +5022,7 @@ def scaffold_readme_retired_hashes(layout: str) -> dict[str, frozenset[str]]:
         if layout == "aw"
         else RETIRED_RECORDS_ROOT_README_HASHES
     )
-    return {
+    result: dict[str, frozenset[str]] = {
         record_root_readme: record_root_retired,
         f"{dirs['plans']}/README.md": RETIRED_SCAFFOLD_README_HASHES["plans"],
         f"{dirs['plans']}/pending/README.md": RETIRED_SCAFFOLD_README_HASHES[
@@ -5062,6 +5063,11 @@ def scaffold_readme_retired_hashes(layout: str) -> dict[str, frozenset[str]]:
         ],
         f"{dirs['comms']}/README.md": RETIRED_COMMS_README_HASHES,
     }
+    if "reviews" in dirs:
+        result[f"{dirs['reviews']}/README.md"] = RETIRED_SCAFFOLD_README_HASHES[
+            "reviews"
+        ]
+    return result
 
 
 def iter_scaffold_readme_specs(
@@ -5104,6 +5110,9 @@ def iter_scaffold_readme_specs(
         ordered_entries.append(
             (f"{dirs['prompts']}/{bucket}/README.md", f"prompts-{bucket}-README.md")
         )
+
+    if "reviews" in dirs:
+        ordered_entries.append((f"{dirs['reviews']}/README.md", "reviews-README.md"))
 
     ordered_entries.append((f"{dirs['comms']}/README.md", ""))
 
@@ -8668,7 +8677,7 @@ def collect_scaffold_members(
     Excludes merge-writer paths (AGENTS.md, root .gitignore), layout artifacts,
     and bookkeeping paths.
 
-    If category is specified ('workflow_artifacts', 'plans', 'docs', 'prompts', 'setup', 'inbox', 'quickstarts'),
+    If category is specified ('workflow_artifacts', 'plans', 'docs', 'prompts', 'reviews', 'setup', 'inbox', 'quickstarts'),
     returns only the members for that category to back the corresponding ensurer.
     If category is None, returns the complete scaffolding map.
     """
@@ -8744,6 +8753,15 @@ def collect_scaffold_members(
                 members[rel_path] = (templates_dir / template_name).read_bytes()
             except OSError:
                 continue
+
+    # 4b. Reviews README
+    if category is None or category == "reviews":
+        if "reviews" in dirs:
+            rel_path = f"{dirs['reviews']}/README.md"
+            try:
+                members[rel_path] = (templates_dir / "reviews-README.md").read_bytes()
+            except OSError:
+                pass
 
     # 5. Setup artifacts
     if category is None or category == "setup":
@@ -8904,7 +8922,7 @@ def _repair_or_skip_existing_readme(
     deferred_add: list[str],
 ) -> None:
     """Repair an existing README iff it matches a retired shipped hash; preserve user-owned files."""
-    if not retired_hashes:
+    if retired_hashes is None:
         skipped.append(f"{rel_path} [already current]")
         return
     try:
@@ -9078,6 +9096,57 @@ def ensure_prompts_readmes(
                 readme_path,
                 content_bytes,
                 prompts_retired.get(rel_path),
+                use_git=use_git,
+                installed=installed,
+                skipped=skipped,
+                deferred_add=deferred_add,
+            )
+            continue
+        if plan.dry_run:
+            installed.append(f"{rel_path} [install, dry-run]")
+            continue
+        readme_path.parent.mkdir(parents=True, exist_ok=True)
+        readme_path.write_bytes(content_bytes)
+        if use_git and _is_dest_in_repo(readme_path, plan.repo_root):
+            deferred_add.append(rel_path)
+        installed.append(f"{rel_path} [install]")
+    if deferred_add:
+        _queue_optional_git_adds(plan.repo_root, deferred_add)
+
+
+def ensure_reviews_readmes(
+    plan: InstallPlan,
+    use_git: bool,
+    installed: list[str],
+    skipped: list[str],
+    *,
+    records_dir_override: Optional[Path] = None,
+) -> None:
+    """Create a README.md in `.aw/records/reviews/` for canonical `aw`-layout repositories.
+
+    No-clobber (a user's own README is never overwritten), staged, dry-run aware. Repairs
+    known-stale shipped templates on upgrade with backup. Legacy `.agents/` layouts have no
+    reviews tree, so `collect_scaffold_members(..., category="reviews")` returns an empty map
+    and this helper is a no-op there.
+    """
+    targets = collect_scaffold_members(
+        plan.repo_root, plan.source_root, category="reviews"
+    )
+    layout = resolve_target_layout(plan.repo_root)
+    reviews_retired = scaffold_readme_retired_hashes(layout)
+
+    deferred_add: list[str] = []
+    for rel_path, content_bytes in targets.items():
+        readme_path = _records_member_destination(
+            plan.repo_root, rel_path, records_dir_override=records_dir_override
+        )
+        if readme_path.is_file():
+            _repair_or_skip_existing_readme(
+                plan,
+                rel_path,
+                readme_path,
+                content_bytes,
+                reviews_retired.get(rel_path),
                 use_git=use_git,
                 installed=installed,
                 skipped=skipped,
@@ -10169,6 +10238,9 @@ def _install_into_repo_impl(
         ensure_prompts_readmes(
             plan, use_git, installed, skipped, records_dir_override=records_dir
         )
+        ensure_reviews_readmes(
+            plan, use_git, installed, skipped, records_dir_override=records_dir
+        )
         if not clean and not dry_run and (repo_root / AW_GITIGNORE_PATH).is_file():
             if _ensure_aw_gitignore(repo_root) and use_git:
                 _queue_optional_git_adds(repo_root, [AW_GITIGNORE_PATH])
@@ -10528,7 +10600,7 @@ def _run_repo_roots(args: argparse.Namespace, repo_roots: Sequence[Path]) -> int
             # is why the existence filter is applied here to the scaffolding map alone.
             if clean:
                 scaffold_all: dict[str, bytes] = {}
-                for cat in ("plans", "docs", "prompts", "setup"):
+                for cat in ("plans", "docs", "prompts", "reviews", "setup"):
                     scaffold_all.update(
                         collect_scaffold_members(
                             plan.repo_root,

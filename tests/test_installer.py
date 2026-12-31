@@ -8982,6 +8982,7 @@ class InstallerHotPathRegressionTests(unittest.TestCase):
                 ".aw/records/plans/README.md",
                 ".aw/records/research/README.md",
                 ".aw/records/prompts/README.md",
+                ".aw/records/reviews/README.md",
                 ".aw/.gitignore",
                 ".gitleaksignore",
             ):
@@ -9010,11 +9011,151 @@ class InstallerHotPathRegressionTests(unittest.TestCase):
                 ".aw/records/plans/README.md",
                 ".aw/records/research/README.md",
                 ".aw/records/prompts/README.md",
+                ".aw/records/reviews/README.md",
                 ".aw/AGENT_QUICKSTART.md",
                 ".aw/.gitignore",
                 ".gitleaksignore",
             ):
                 self.assertIn(expected_path, called)
+
+    def test_install_reviews_readme_fresh_idempotent_upgrade_preserve_and_legacy_skip(
+        self,
+    ):
+        """End-to-end regression coverage for .aw/records/reviews/README.md across fresh install,
+        idempotent re-install, retired-revision upgrade with backup, user-edit preservation,
+        and legacy-layout skip."""
+        from agent_workflows import doctor as DOC
+        import json
+
+        template_bytes = (
+            SOURCE_WORKFLOWS / "templates" / "reviews-README.md"
+        ).read_bytes()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            # (a) Fresh aw-layout install creates and stages .aw/records/reviews/README.md
+            #     matching the template with zero doctor.probe_installed_doc_references findings.
+            aw_repo = clone_template_git_repo(root / "fresh_aw", with_commit=True)
+            cfg_path = aw_repo / ".aw" / "config" / "project.json"
+            cfg_path.parent.mkdir(parents=True, exist_ok=True)
+            cfg_path.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 2,
+                        "preset": "private-target",
+                        "role": "target",
+                        "placements": {"records": "target-tracked"},
+                        "records_backend": "repository",
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            _clear_project_context_caches()
+            res_fresh = INS.install_into_repo(
+                aw_repo, SOURCE_WORKFLOWS, yes=True, no_color=True, backup=True
+            )
+            self.assertFalse(res_fresh.get("errors"), res_fresh)
+            reviews_readme = aw_repo / ".aw" / "records" / "reviews" / "README.md"
+            self.assertTrue(reviews_readme.is_file())
+            self.assertEqual(reviews_readme.read_bytes(), template_bytes)
+            self.assertIn(
+                ".aw/records/reviews/README.md [install]", res_fresh["installed"]
+            )
+            staged = set(
+                git(aw_repo, "diff", "--cached", "--name-only").stdout.splitlines()
+            )
+            self.assertIn(".aw/records/reviews/README.md", staged)
+            self.assertEqual(DOC.probe_installed_doc_references(aw_repo), [])
+
+            # (b) Re-installing on an unmodified copy reports [already current] without modifying it.
+            res_idempotent = INS.install_into_repo(
+                aw_repo, SOURCE_WORKFLOWS, yes=True, no_color=True, backup=True
+            )
+            self.assertFalse(res_idempotent.get("errors"), res_idempotent)
+            self.assertIn(
+                ".aw/records/reviews/README.md [already current]",
+                res_idempotent["skipped"],
+            )
+            self.assertNotIn(
+                ".aw/records/reviews/README.md [overwrite]",
+                res_idempotent["installed"],
+            )
+            self.assertEqual(reviews_readme.read_bytes(), template_bytes)
+
+            # (c) Upgrading over a retired prior revision (with backup enabled) overwrites it
+            #     with the current template, reports [overwrite], and writes a backup under
+            #     .agent-workflows-installer-backups/.
+            retired_text = "# .aw/records/reviews/\n\nRetired v0 reviews README.\n"
+            retired_hash = M.hash_content(retired_text)
+            reviews_readme.write_bytes(retired_text.encode("utf-8"))
+            with mock.patch.dict(
+                INS.RETIRED_SCAFFOLD_README_HASHES,
+                {"reviews": frozenset({retired_hash})},
+            ):
+                res_upgrade = INS.install_into_repo(
+                    aw_repo, SOURCE_WORKFLOWS, yes=True, no_color=True, backup=True
+                )
+            self.assertFalse(res_upgrade.get("errors"), res_upgrade)
+            self.assertIn(
+                ".aw/records/reviews/README.md [overwrite]", res_upgrade["installed"]
+            )
+            self.assertEqual(reviews_readme.read_bytes(), template_bytes)
+            backup_root = aw_repo / ".agent-workflows-installer-backups"
+            backup_copies = list(backup_root.glob("*/.aw/records/reviews/README.md"))
+            self.assertTrue(
+                backup_copies,
+                f"Expected backup of retired reviews README under {backup_root}",
+            )
+            self.assertEqual(
+                backup_copies[-1].read_bytes(), retired_text.encode("utf-8")
+            )
+
+            # (d) Upgrading over user-edited content preserves the user's bytes verbatim
+            #     and reports [preserved].
+            custom_bytes = (
+                b"# Custom Reviews README\n\nTeam-owned review policy notes.\n"
+            )
+            reviews_readme.write_bytes(custom_bytes)
+            res_preserve = INS.install_into_repo(
+                aw_repo, SOURCE_WORKFLOWS, yes=True, no_color=True, backup=True
+            )
+            self.assertFalse(res_preserve.get("errors"), res_preserve)
+            self.assertIn(
+                ".aw/records/reviews/README.md [preserved]", res_preserve["skipped"]
+            )
+            self.assertNotIn(
+                ".aw/records/reviews/README.md [overwrite]", res_preserve["installed"]
+            )
+            self.assertEqual(reviews_readme.read_bytes(), custom_bytes)
+
+            # (e) Installing into a legacy-layout repository creates neither
+            #     .aw/records/reviews/README.md nor .agents/reviews/README.md.
+            legacy_repo = clone_template_git_repo(
+                root / "legacy_repo", with_commit=True
+            )
+            (legacy_repo / ".agents" / "workflows").mkdir(parents=True, exist_ok=True)
+            (legacy_repo / ".agents" / "workflows" / "index.md").write_text(
+                "# Workflows\n", encoding="utf-8"
+            )
+            git(legacy_repo, "add", ".agents/workflows/index.md")
+            git(legacy_repo, "commit", "-q", "-m", "seed legacy layout")
+
+            res_legacy = INS.install_into_repo(
+                legacy_repo,
+                SOURCE_WORKFLOWS,
+                yes=True,
+                no_color=True,
+                target_layout="legacy",
+            )
+            self.assertFalse(res_legacy.get("errors"), res_legacy)
+            self.assertFalse(
+                (legacy_repo / ".aw" / "records" / "reviews" / "README.md").exists()
+            )
+            self.assertFalse(
+                (legacy_repo / ".agents" / "reviews" / "README.md").exists()
+            )
 
 
 if __name__ == "__main__":

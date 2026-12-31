@@ -121,6 +121,12 @@ def test_engine_scaffold_readme_specs_and_retired_hashes_single_source(
         aw_retired[".aw/records/plans/README.md"]
         == engine.RETIRED_SCAFFOLD_README_HASHES["plans"]
     )
+    assert (
+        aw_retired[".aw/records/reviews/README.md"]
+        == engine.RETIRED_SCAFFOLD_README_HASHES["reviews"]
+    )
+    assert ".aw/records/reviews/README.md" not in legacy_retired
+    assert ".agents/reviews/README.md" not in legacy_retired
 
     aw_specs = engine.iter_scaffold_readme_specs(
         fresh_installed_template,
@@ -144,6 +150,15 @@ def test_engine_scaffold_readme_specs_and_retired_hashes_single_source(
     assert ".aw/records/prompts/README.md" in aw_by_path
     for bucket in engine.PROMPT_LIFECYCLE_SUBDIRS:
         assert f".aw/records/prompts/{bucket}/README.md" in aw_by_path
+    assert ".aw/records/reviews/README.md" in aw_by_path
+    assert (
+        aw_by_path[".aw/records/reviews/README.md"].template_name == "reviews-README.md"
+    )
+    assert aw_by_path[".aw/records/reviews/README.md"].expected_bytes
+    assert (
+        aw_by_path[".aw/records/reviews/README.md"].retired_hashes
+        == engine.RETIRED_SCAFFOLD_README_HASHES["reviews"]
+    )
     assert ".aw/records/comms/README.md" in aw_by_path
     assert aw_by_path[".aw/records/comms/README.md"].template_name == ""
     assert aw_by_path[".aw/records/comms/README.md"].expected_bytes
@@ -169,6 +184,8 @@ def test_engine_scaffold_readme_specs_and_retired_hashes_single_source(
     )
     assert legacy_by_path[".agents/docs/README.md"].retired_hashes == frozenset()
     assert ".aw/inbox/README.md" not in legacy_by_path
+    assert ".aw/records/reviews/README.md" not in legacy_by_path
+    assert ".agents/reviews/README.md" not in legacy_by_path
 
 
 def test_fresh_install_reports_all_doc_parity_current_and_zero_drift(
@@ -492,6 +509,7 @@ def test_healthy_customized_copies_and_remediation_fallbacks_have_zero_false_pos
         ".aw/records/specs/README.md",
         ".aw/records/prompts/README.md",
         ".aw/records/prompts/pending/README.md",
+        ".aw/records/reviews/README.md",
         ".aw/records/comms/README.md",
     }
     spec_paths = {s.rel_path for s in specs}

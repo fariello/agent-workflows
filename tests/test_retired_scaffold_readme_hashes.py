@@ -6,9 +6,9 @@ top-level ``RETIRED_*_README_HASHES`` constants (``RETIRED_RECORDS_ROOT_README_H
 ``RETIRED_SPECS_README_HASHES``, and ``RETIRED_COMMS_README_HASHES``) map to shipped
 scaffold READMEs, classify every distinct prior committed template revision as
 ``known-stale``, repair prior revisions in place through ``ensure_plans_readmes``,
-``ensure_docs_readmes``, ``ensure_prompts_readmes``, and ``create_setup_artifacts``,
-preserve custom user-owned README content, and detect missing retired hashes on template
-and inline comms README edits.
+``ensure_docs_readmes``, ``ensure_prompts_readmes``, ``ensure_reviews_readmes``, and
+``create_setup_artifacts``, preserve custom user-owned README content, and detect missing
+retired hashes on template and inline comms README edits.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 import pytest
 
@@ -105,7 +106,18 @@ SCAFFOLD_README_SPECS: tuple[tuple[str, str, str, str], ...] = (
         ".aw/records/prompts/superseded/README.md",
         "guards the superseded prompts bucket README retired hash census and repair path",
     ),
+    (
+        "reviews",
+        "reviews-README.md",
+        ".aw/records/reviews/README.md",
+        "guards the reviews README retired hash census and repair path",
+    ),
 )
+
+# Keys whose template is still on its initial shipped revision (zero prior git revisions).
+# Once a follow-up revision is committed, the key acquires prior history and any unretired
+# v1 revision fails both parity and known-stale checks.
+_INITIAL_REVISION_SCAFFOLD_KEYS: frozenset[str] = frozenset({"reviews"})
 
 TOP_LEVEL_TEMPLATE_README_SPECS: tuple[tuple[str, str, str, str, str, str], ...] = (
     (
@@ -629,6 +641,7 @@ class RetiredScaffoldReadmeHashesTests(unittest.TestCase):
             key
             for key, _template_name, _rel_path, _why in _ALL_HISTORY_SPECS
             if not history.revisions_by_key[key]
+            and key not in _INITIAL_REVISION_SCAFFOLD_KEYS
         ]
         if missing_keys:
             if history.is_shallow:
@@ -651,14 +664,22 @@ class RetiredScaffoldReadmeHashesTests(unittest.TestCase):
             "SCAFFOLD_README_SPECS keys must match engine.RETIRED_SCAFFOLD_README_HASHES keys",
         )
 
+        history = self._load_repo_history()
         failures: list[str] = []
         for key, template_name, aw_rel_path, why in SCAFFOLD_README_SPECS:
             retired = engine.RETIRED_SCAFFOLD_README_HASHES.get(key)
-            if not retired:
+            if not isinstance(retired, frozenset):
                 failures.append(
-                    f"[{key}] RETIRED_SCAFFOLD_README_HASHES[{key!r}] is empty; "
-                    f"this row exists because: {why}"
+                    f"[{key}] RETIRED_SCAFFOLD_README_HASHES[{key!r}] must be a frozenset "
+                    f"(got {type(retired).__name__}); this row exists because: {why}"
                 )
+            elif not retired:
+                has_prior_revisions = bool(history.revisions_by_key.get(key))
+                if key not in _INITIAL_REVISION_SCAFFOLD_KEYS or has_prior_revisions:
+                    failures.append(
+                        f"[{key}] RETIRED_SCAFFOLD_README_HASHES[{key!r}] is empty; "
+                        f"this row exists because: {why}"
+                    )
             shipped = self._members.get(aw_rel_path)
             if not shipped:
                 failures.append(
@@ -691,8 +712,18 @@ class RetiredScaffoldReadmeHashesTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as repair_td:
             repair_root = Path(repair_td)
+            synthetic_retired_overrides: dict[str, frozenset[str]] = {}
             for key, _template_name, aw_rel_path, _why in SCAFFOLD_README_SPECS:
-                _commit_sha, previous_text = prior_revisions_by_key[key][0]
+                if prior_revisions_by_key[key]:
+                    _commit_sha, previous_text = prior_revisions_by_key[key][0]
+                else:
+                    previous_text = (
+                        f"# Synthetic Prior Shipped README for {key}\n\n"
+                        f"Initial revision stand-in for {aw_rel_path}.\n"
+                    )
+                    synthetic_retired_overrides[key] = frozenset(
+                        {manifest.hash_content(previous_text)}
+                    )
                 dest = repair_root / aw_rel_path
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_bytes(previous_text.encode("utf-8"))
@@ -708,15 +739,22 @@ class RetiredScaffoldReadmeHashesTests(unittest.TestCase):
             )
             repair_installed: list[str] = []
             repair_skipped: list[str] = []
-            engine.ensure_plans_readmes(
-                repair_plan, False, repair_installed, repair_skipped
-            )
-            engine.ensure_docs_readmes(
-                repair_plan, False, repair_installed, repair_skipped
-            )
-            engine.ensure_prompts_readmes(
-                repair_plan, False, repair_installed, repair_skipped
-            )
+            with mock.patch.dict(
+                engine.RETIRED_SCAFFOLD_README_HASHES,
+                synthetic_retired_overrides,
+            ):
+                engine.ensure_plans_readmes(
+                    repair_plan, False, repair_installed, repair_skipped
+                )
+                engine.ensure_docs_readmes(
+                    repair_plan, False, repair_installed, repair_skipped
+                )
+                engine.ensure_prompts_readmes(
+                    repair_plan, False, repair_installed, repair_skipped
+                )
+                engine.ensure_reviews_readmes(
+                    repair_plan, False, repair_installed, repair_skipped
+                )
 
             repair_failures: list[str] = []
             for key, _template_name, aw_rel_path, why in SCAFFOLD_README_SPECS:
@@ -770,6 +808,9 @@ class RetiredScaffoldReadmeHashesTests(unittest.TestCase):
             engine.ensure_prompts_readmes(
                 preserve_plan, False, preserve_installed, preserve_skipped
             )
+            engine.ensure_reviews_readmes(
+                preserve_plan, False, preserve_installed, preserve_skipped
+            )
 
             preserve_failures: list[str] = []
             for key, _template_name, aw_rel_path, why in SCAFFOLD_README_SPECS:
@@ -792,89 +833,100 @@ class RetiredScaffoldReadmeHashesTests(unittest.TestCase):
     def test_guard_detects_missing_retired_hash_on_uncommitted_and_committed_template_edits(
         self,
     ) -> None:
-        plans_spec = (SCAFFOLD_README_SPECS[0],)
-        key, template_name, aw_rel_path, _why = plans_spec[0]
+        reviews_row = next(row for row in SCAFFOLD_README_SPECS if row[0] == "reviews")
+        for spec_row in (SCAFFOLD_README_SPECS[0], reviews_row):
+            single_spec = (spec_row,)
+            key, template_name, aw_rel_path, _why = spec_row
 
-        with tempfile.TemporaryDirectory() as td:
-            tmp_repo = Path(td)
-            support.init_repo(tmp_repo)
-            source_workflows = tmp_repo / ".aw" / "system" / "workflows"
-            template_path = source_workflows / "templates" / template_name
-            template_path.parent.mkdir(parents=True, exist_ok=True)
+            with self.subTest(key=key), tempfile.TemporaryDirectory() as td:
+                tmp_repo = Path(td)
+                support.init_repo(tmp_repo)
+                source_workflows = tmp_repo / ".aw" / "system" / "workflows"
+                template_path = source_workflows / "templates" / template_name
+                template_path.parent.mkdir(parents=True, exist_ok=True)
 
-            v1_text = "# Plans Template v1\n\nShipped initial plans README.\n"
-            v1_hash = manifest.hash_content(v1_text)
-            template_path.write_bytes(v1_text.encode("utf-8"))
+                v1_text = f"# {key} Template v1\n\nShipped initial {key} README.\n"
+                v1_hash = manifest.hash_content(v1_text)
+                template_path.write_bytes(v1_text.encode("utf-8"))
 
-            add_v1 = support.git(
-                tmp_repo,
-                "add",
-                f".aw/system/workflows/templates/{template_name}",
-            )
-            self.assertEqual(add_v1.returncode, 0, add_v1.stderr)
-            commit_v1 = support.git(tmp_repo, "commit", "-m", "Add plans README v1")
-            self.assertEqual(commit_v1.returncode, 0, commit_v1.stderr)
-            v1_sha = support.git(tmp_repo, "rev-parse", "HEAD").stdout.strip()
+                add_v1 = support.git(
+                    tmp_repo,
+                    "add",
+                    f".aw/system/workflows/templates/{template_name}",
+                )
+                self.assertEqual(add_v1.returncode, 0, add_v1.stderr)
+                commit_v1 = support.git(
+                    tmp_repo, "commit", "-m", f"Add {key} README v1"
+                )
+                self.assertEqual(commit_v1.returncode, 0, commit_v1.stderr)
+                v1_sha = support.git(tmp_repo, "rev-parse", "HEAD").stdout.strip()
 
-            v2_text = "# Plans Template v2\n\nUpdated shipped plans README.\n"
-            template_path.write_bytes(v2_text.encode("utf-8"))
+                v2_text = f"# {key} Template v2\n\nUpdated shipped {key} README.\n"
+                template_path.write_bytes(v2_text.encode("utf-8"))
 
-            uncommitted_current = _load_current_bytes_by_key(
-                tmp_repo, source_workflows, plans_spec
-            )
-            self.assertEqual(
-                uncommitted_current[key],
-                v2_text.encode("utf-8"),
-                f"expected collect_scaffold_members to read updated working-tree bytes for {aw_rel_path}",
-            )
+                uncommitted_current = _load_current_bytes_by_key(
+                    tmp_repo, source_workflows, single_spec
+                )
+                self.assertEqual(
+                    uncommitted_current[key],
+                    v2_text.encode("utf-8"),
+                    f"expected collect_scaffold_members to read updated working-tree bytes for {aw_rel_path}",
+                )
 
-            uncommitted_findings = _find_unretired_template_revisions(
-                tmp_repo,
-                plans_spec,
-                uncommitted_current,
-                {key: frozenset()},
-            )
-            self.assertEqual(len(uncommitted_findings), 1, uncommitted_findings)
-            finding = uncommitted_findings[0]
-            self.assertEqual(finding.key, key)
-            self.assertEqual(finding.template_name, template_name)
-            self.assertEqual(finding.commit_sha, v1_sha)
-            self.assertEqual(finding.missing_hash, v1_hash)
-            self.assertEqual(finding.verdict, "user-owned")
-            self.assertIn(
-                f'RETIRED_SCAFFOLD_README_HASHES["{key}"]', finding.remediation
-            )
+                uncommitted_findings = _find_unretired_template_revisions(
+                    tmp_repo,
+                    single_spec,
+                    uncommitted_current,
+                    {key: frozenset()},
+                )
+                self.assertEqual(len(uncommitted_findings), 1, uncommitted_findings)
+                finding = uncommitted_findings[0]
+                self.assertEqual(finding.key, key)
+                self.assertEqual(finding.template_name, template_name)
+                self.assertEqual(finding.commit_sha, v1_sha)
+                self.assertEqual(finding.missing_hash, v1_hash)
+                self.assertEqual(finding.verdict, "user-owned")
+                self.assertIn(
+                    f'agent_workflows/engine.py::RETIRED_SCAFFOLD_README_HASHES["{key}"]',
+                    finding.remediation,
+                )
 
-            add_v2 = support.git(
-                tmp_repo,
-                "add",
-                f".aw/system/workflows/templates/{template_name}",
-            )
-            self.assertEqual(add_v2.returncode, 0, add_v2.stderr)
-            commit_v2 = support.git(tmp_repo, "commit", "-m", "Update plans README v2")
-            self.assertEqual(commit_v2.returncode, 0, commit_v2.stderr)
+                add_v2 = support.git(
+                    tmp_repo,
+                    "add",
+                    f".aw/system/workflows/templates/{template_name}",
+                )
+                self.assertEqual(add_v2.returncode, 0, add_v2.stderr)
+                commit_v2 = support.git(
+                    tmp_repo, "commit", "-m", f"Update {key} README v2"
+                )
+                self.assertEqual(commit_v2.returncode, 0, commit_v2.stderr)
 
-            committed_current = _load_current_bytes_by_key(
-                tmp_repo, source_workflows, plans_spec
-            )
-            committed_findings = _find_unretired_template_revisions(
-                tmp_repo,
-                plans_spec,
-                committed_current,
-                {key: frozenset()},
-            )
-            self.assertEqual(len(committed_findings), 1, committed_findings)
-            self.assertEqual(committed_findings[0].key, key)
-            self.assertEqual(committed_findings[0].commit_sha, v1_sha)
-            self.assertEqual(committed_findings[0].missing_hash, v1_hash)
+                committed_current = _load_current_bytes_by_key(
+                    tmp_repo, source_workflows, single_spec
+                )
+                committed_findings = _find_unretired_template_revisions(
+                    tmp_repo,
+                    single_spec,
+                    committed_current,
+                    {key: frozenset()},
+                )
+                self.assertEqual(len(committed_findings), 1, committed_findings)
+                self.assertEqual(committed_findings[0].key, key)
+                self.assertEqual(committed_findings[0].commit_sha, v1_sha)
+                self.assertEqual(committed_findings[0].missing_hash, v1_hash)
+                self.assertIn(
+                    f'agent_workflows/engine.py::RETIRED_SCAFFOLD_README_HASHES["{key}"]',
+                    committed_findings[0].remediation,
+                )
 
-            resolved_findings = _find_unretired_template_revisions(
-                tmp_repo,
-                plans_spec,
-                committed_current,
-                {key: frozenset({v1_hash})},
-            )
-            self.assertEqual(resolved_findings, [])
+                resolved_findings = _find_unretired_template_revisions(
+                    tmp_repo,
+                    single_spec,
+                    committed_current,
+                    {key: frozenset({v1_hash})},
+                )
+                self.assertEqual(resolved_findings, [])
 
     def test_sibling_top_level_constant_parity_and_layout_separation(self) -> None:
         sibling_constants: tuple[tuple[str, frozenset[str]], ...] = (
