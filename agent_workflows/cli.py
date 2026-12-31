@@ -8543,6 +8543,22 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         nargs=argparse.REMAINDER,
         help="The id6, then any driver flag, forwarded verbatim.",
     )
+    p_oc_plan = oc_sub.add_parser(
+        "plan",
+        help="Plan or graduate open backlog items or approved specs (thin alias of "
+        "'aw oc runipd <selector> --action plan').",
+        add_help=False,
+        description=(
+            "Graduate open backlog items or approved specs into review-ready plans. "
+            "Spelled out, this is exactly `aw oc runipd <selector> --action plan`, and it "
+            "adds nothing of its own: every flag, refusal, exit code and record is the driver's."
+        ),
+    )
+    p_oc_plan.add_argument(
+        "plan_args",
+        nargs=argparse.REMAINDER,
+        help="Backlog/spec selector, then any driver flag, forwarded verbatim.",
+    )
     # ocsync Order 01 (59tey-sor38): `aw oc update-models` refreshes each OpenAI-compatible provider's
     # models/pricing from the gateway declared in the user's OWN OpenCode config (no hardcoded host).
     # Unlike `runipd` this verb has STRUCTURED flags, so it is declared here and dispatched from the
@@ -8883,6 +8899,22 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         nargs=argparse.REMAINDER,
         help="The id6, then any driver flag, forwarded verbatim.",
     )
+    p_agy_plan = agy_sub.add_parser(
+        "plan",
+        help="Plan or graduate open backlog items or approved specs (thin alias of "
+        "'aw agy runipd <selector> --action plan').",
+        add_help=False,
+        description=(
+            "Graduate open backlog items or approved specs into review-ready plans. "
+            "Spelled out, this is exactly `aw agy runipd <selector> --action plan`, and it "
+            "adds nothing of its own: every flag, refusal, exit code and record is the driver's."
+        ),
+    )
+    p_agy_plan.add_argument(
+        "plan_args",
+        nargs=argparse.REMAINDER,
+        help="Backlog/spec selector, then any driver flag, forwarded verbatim.",
+    )
     # runnernorm Order 02 (22kiq-nok90): graduate the remaining Antigravity source-checkout tools
     # under the same packaged-core + host-subcommand pattern. Each captures REMAINDER verbatim and
     # forwards to its packaged core's main(), so the tool's own parser (incl. --help) drives behavior
@@ -9180,6 +9212,22 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         nargs=argparse.REMAINDER,
         help="The id6, then any driver flag, forwarded verbatim.",
     )
+    p_kiro_plan = kiro_sub.add_parser(
+        "plan",
+        help="Plan or graduate open backlog items or approved specs (thin alias of "
+        "'aw kiro runipd <selector> --action plan').",
+        add_help=False,
+        description=(
+            "Graduate open backlog items or approved specs into review-ready plans. "
+            "Spelled out, this is exactly `aw kiro runipd <selector> --action plan`, and it "
+            "adds nothing of its own: every flag, refusal, exit code and record is the driver's."
+        ),
+    )
+    p_kiro_plan.add_argument(
+        "plan_args",
+        nargs=argparse.REMAINDER,
+        help="Backlog/spec selector, then any driver flag, forwarded verbatim.",
+    )
 
     p_kiro_profile = kiro_sub.add_parser(
         "profile",
@@ -9433,6 +9481,22 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "integrate_args",
         nargs=argparse.REMAINDER,
         help="The id6, then any driver flag, forwarded verbatim.",
+    )
+    p_codex_plan = codex_sub.add_parser(
+        "plan",
+        help="Plan or graduate open backlog items or approved specs (thin alias of "
+        "'aw codex runipd <selector> --action plan').",
+        add_help=False,
+        description=(
+            "Graduate open backlog items or approved specs into review-ready plans. "
+            "Spelled out, this is exactly `aw codex runipd <selector> --action plan`, and it "
+            "adds nothing of its own: every flag, refusal, exit code and record is the driver's."
+        ),
+    )
+    p_codex_plan.add_argument(
+        "plan_args",
+        nargs=argparse.REMAINDER,
+        help="Backlog/spec selector, then any driver flag, forwarded verbatim.",
     )
 
     p_codex_profile = codex_sub.add_parser(
@@ -32147,6 +32211,20 @@ def expand_host_review_argv(tail: Sequence[str]) -> list[str]:
     return ["reviews", *tokens, "--action", "review"]
 
 
+def expand_host_plan_argv(tail: Sequence[str]) -> list[str]:
+    """Expand `aw <host> plan`'s tail into the canonical driver argv (`--action plan`).
+
+    Mirrors `expand_host_review_argv`: emits no `start` subcommand (the driver's implicit-`start`
+    shim prepends it), passes every flag verbatim, and forwards `-h`/`--help` untouched so the
+    driver renders its own help. Unlike `review`, `plan` inserts no default sweep selector so an
+    omitted selector reaches the driver's explicit-selector refusal unchanged.
+    """
+    tokens = [str(t) for t in tail]
+    if any(tok in ("-h", "--help") for tok in tokens):
+        return tokens
+    return [*tokens, "--action", "plan"]
+
+
 def expand_host_integrate_argv(tail: Sequence[str]) -> list[str]:
     """`aw <host> integrate <tail>` -> the driver argv `integrate <tail>`. THE WHOLE alias.
 
@@ -32561,6 +32639,37 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         and argv_list[1] == "review"
     ):
         forwarded = expand_host_review_argv(list(argv_list[2:]))
+        if argv_list[0] in ("oc", "opencode"):
+            from agent_workflows.runners import oc
+
+            return oc.main(forwarded)
+        if argv_list[0] in ("kiro", "kiro-cli"):
+            from agent_workflows.runners import kiro
+
+            return kiro.main(forwarded)
+        if argv_list[0] in ("codex", "openai-codex"):
+            from agent_workflows.runners import codex
+
+            return codex.main(forwarded)
+        from agent_workflows.runners import agy
+
+        return agy.main(forwarded)
+    if (
+        len(argv_list) >= 2
+        and argv_list[0]
+        in (
+            "oc",
+            "opencode",
+            "agy",
+            "antigravity",
+            "kiro",
+            "kiro-cli",
+            "codex",
+            "openai-codex",
+        )
+        and argv_list[1] == "plan"
+    ):
+        forwarded = expand_host_plan_argv(list(argv_list[2:]))
         if argv_list[0] in ("oc", "opencode"):
             from agent_workflows.runners import oc
 
@@ -33326,6 +33435,12 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             return oc.main(
                 expand_host_review_argv(list(getattr(args, "review_args", []) or []))
             )
+        if oc_cmd == "plan":
+            from agent_workflows.runners import oc
+
+            return oc.main(
+                expand_host_plan_argv(list(getattr(args, "plan_args", []) or []))
+            )
         # integpath-04 (`44wux-qiz50`) E-02: the integrate alias's parsed-namespace path, the twin of the
         # review one above. `_dispatch` intercepts `oc integrate` before `parse_args`, so this is not
         # the live route today; it exists so the leaf cannot silently fall through to family help if
@@ -33417,6 +33532,12 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             return agy.main(
                 expand_host_review_argv(list(getattr(args, "review_args", []) or []))
             )
+        if agy_cmd == "plan":
+            from agent_workflows.runners import agy
+
+            return agy.main(
+                expand_host_plan_argv(list(getattr(args, "plan_args", []) or []))
+            )
         # integpath-04 (`44wux-qiz50`) E-02: the integrate alias's parsed-namespace path, the twin of the oc
         # one above and calling the SAME expansion function, so neither host's spelling can drift.
         if agy_cmd == "integrate":
@@ -33474,6 +33595,12 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             return kiro.main(
                 expand_host_review_argv(list(getattr(args, "review_args", []) or []))
             )
+        if kiro_cmd == "plan":
+            from agent_workflows.runners import kiro
+
+            return kiro.main(
+                expand_host_plan_argv(list(getattr(args, "plan_args", []) or []))
+            )
         if kiro_cmd == "integrate":
             from agent_workflows.runners import kiro
 
@@ -33514,6 +33641,12 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
 
             return codex.main(
                 expand_host_review_argv(list(getattr(args, "review_args", []) or []))
+            )
+        if codex_cmd == "plan":
+            from agent_workflows.runners import codex
+
+            return codex.main(
+                expand_host_plan_argv(list(getattr(args, "plan_args", []) or []))
             )
         if codex_cmd == "integrate":
             from agent_workflows.runners import codex

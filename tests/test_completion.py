@@ -429,6 +429,7 @@ class BashCompletionDrivenTests(unittest.TestCase):
             ["aw", "oc", ""],
             [
                 "integrate",
+                "plan",
                 "profile",
                 "profiles",
                 "prompt",

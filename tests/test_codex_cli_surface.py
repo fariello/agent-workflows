@@ -148,11 +148,46 @@ class TestCodexCliForwarding:
         ]
 
     @pytest.mark.parametrize(
+        "host_tok,runner_attr",
+        [
+            ("oc", "oc"),
+            ("opencode", "oc"),
+            ("agy", "agy"),
+            ("antigravity", "agy"),
+            ("kiro", "kiro"),
+            ("kiro-cli", "kiro"),
+            ("codex", "codex"),
+            ("openai-codex", "codex"),
+        ],
+    )
+    def test_host_plan_expands_via_shared_helper(
+        self, host_tok: str, runner_attr: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import importlib
+
+        captured: list[list[str]] = []
+
+        def fake_main(argv: list[str] | None = None) -> int:
+            captured.append(list(argv or []))
+            return 0
+
+        target_mod = importlib.import_module(f"agent_workflows.runners.{runner_attr}")
+        monkeypatch.setattr(target_mod, "main", fake_main)
+
+        assert cli.main([host_tok, "plan", "98vek-hot86", "--prepare-only"]) == 0
+        assert cli.main([host_tok, "plan", "--help"]) == 0
+        assert captured == [
+            cli.expand_host_plan_argv(["98vek-hot86", "--prepare-only"]),
+            ["--help"],
+        ]
+        assert captured[0] == ["98vek-hot86", "--prepare-only", "--action", "plan"]
+
+    @pytest.mark.parametrize(
         "argv,expected_tokens",
         [
             (
                 ["codex", "--help"],
-                ["runipd", "prompt", "review", "integrate", "profile"],
+                ["runipd", "prompt", "review", "plan", "integrate", "profile"],
             ),
             (["openai-codex", "--help"], ["runipd", "prompt", "profile"]),
             (["codex", "runipd", "--help"], ["start", "resume", "status", "integrate"]),
