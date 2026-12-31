@@ -1,6 +1,6 @@
 ---
 id: 90jok-sir45
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/90jok-sir45.jsonl; use `aw show 90jok-sir45`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Install reviews tree README template in target repositories
