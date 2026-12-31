@@ -1579,10 +1579,68 @@ def build_parser(prog: str = "aw oc update-models") -> argparse.ArgumentParser:
     return parser
 
 
-def _describe(outcome: ProviderOutcome) -> List[str]:
+_PRICING_DISPLAY_LABELS: Tuple[Tuple[str, str], ...] = (
+    ("input", "in"),
+    ("output", "out"),
+    ("cache_read", "cache read"),
+    ("cache_write", "cache write"),
+)
+
+
+def _format_price_value(value: float) -> str:
+    """Format one ``$/Mtok`` number without dropping sub-cent precision."""
+
+    if round(value, 2) == value:
+        return f"${value:.2f}"
+    return f"${value:.6f}".rstrip("0").rstrip(".")
+
+
+def _format_model_pricing(config: Mapping[str, Any], full_id: str) -> str:
+    """Return compact ``$/Mtok`` pricing text for ``full_id``, or ``""`` if unavailable.
+
+    Reuses :func:`card_from_config` so absent and malformed components are skipped rather than
+    displayed as ``$0.00``, while genuine ``0.0`` prices remain visible.
+    """
+
+    components, reason = card_from_config(config, full_id)
+    if reason:
+        return ""
+    parts: List[str] = []
+    for key, label in _PRICING_DISPLAY_LABELS:
+        value = components.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            parts.append(f"{label} {_format_price_value(float(value))}")
+    if not parts:
+        return ""
+    return f"{' / '.join(parts)} per Mtok"
+
+
+def _collect_model_pricing(
+    config: Mapping[str, Any],
+    catalog: Sequence[Tuple[str, str]],
+) -> Dict[str, str]:
+    """Build ``{provider/model: formatted_pricing}`` for catalog entries that have pricing."""
+
+    pricing: Dict[str, str] = {}
+    for full_id, _title in catalog:
+        text = _format_model_pricing(config, full_id)
+        if text:
+            pricing[full_id] = text
+    return pricing
+
+
+def _describe(
+    outcome: ProviderOutcome, config: Optional[Mapping[str, Any]] = None
+) -> List[str]:
     lines: List[str] = []
     for model_id in outcome.added:
-        lines.append(f"  + ADDED   {model_id}")
+        price = (
+            _format_model_pricing(config, f"{outcome.name}/{model_id}")
+            if config is not None
+            else ""
+        )
+        suffix = f"  [{price}]" if price else ""
+        lines.append(f"  + ADDED   {model_id}{suffix}")
     for model_id in outcome.removed:
         lines.append(f"  - REMOVED {model_id}")
     for model_id in outcome.changed:
@@ -1624,8 +1682,9 @@ def _print_model_choices(
     *,
     current: str = "",
     newly_added: FrozenSet[str] = frozenset(),
+    pricing: Optional[Mapping[str, str]] = None,
 ) -> None:
-    """Print numbered ``provider/model`` choices with optional title and status tags."""
+    """Print numbered ``provider/model`` choices with optional title, pricing, and status tags."""
 
     if not items:
         print("  (no matching models found)")
@@ -1639,7 +1698,9 @@ def _print_model_choices(
             tags.append("new")
         tag_str = f" [{' '.join(tags)}]" if tags else ""
         title_str = f"  ({title})" if title else ""
-        print(f"  [{idx:>{width}}] {full_id}{title_str}{tag_str}")
+        price = pricing.get(full_id, "") if pricing else ""
+        price_str = f"  [{price}]" if price else ""
+        print(f"  [{idx:>{width}}] {full_id}{title_str}{price_str}{tag_str}")
 
 
 def _filter_model_choices(
@@ -1665,6 +1726,7 @@ def _prompt_model_selection(
     current: str,
     catalog: Sequence[Tuple[str, str]],
     newly_added: FrozenSet[str] = frozenset(),
+    pricing: Optional[Mapping[str, str]] = None,
 ) -> Tuple[Optional[str], bool]:
     """Interactively prompt to change ``label``, supporting list, search, and cancel.
 
@@ -1672,9 +1734,11 @@ def _prompt_model_selection(
     """
 
     cancel_words = {"c", "cancel", "q", "quit", "exit", "abort", "none"}
+    curr_price = pricing.get(current, "") if pricing else ""
+    curr_price_str = f" [{curr_price}]" if curr_price else ""
     try:
         ans = ask(
-            f"Change {label} (current: {current})? [y/N/l(ist)/s(earch)]: "
+            f"Change {label} (current: {current}{curr_price_str})? [y/N/l(ist)/s(earch)]: "
         ).strip()
     except (EOFError, KeyboardInterrupt):
         print(f"\ncancelled; {label} unchanged")
@@ -1725,7 +1789,9 @@ def _prompt_model_selection(
         if low in ("l", "list", "?"):
             shown = list(catalog)
             print(f"\navailable models ({len(shown)}):")
-            _print_model_choices(shown, current=current, newly_added=newly_added)
+            _print_model_choices(
+                shown, current=current, newly_added=newly_added, pricing=pricing
+            )
             continue
 
         if low in ("s", "search"):
@@ -1741,7 +1807,9 @@ def _prompt_model_selection(
                 continue
             shown = _filter_model_choices(catalog, query)
             print(f"\nmatches for {query!r} ({len(shown)}):")
-            _print_model_choices(shown, current=current, newly_added=newly_added)
+            _print_model_choices(
+                shown, current=current, newly_added=newly_added, pricing=pricing
+            )
             continue
 
         if raw.startswith("/") or low.startswith("s ") or low.startswith("search "):
@@ -1754,11 +1822,15 @@ def _prompt_model_selection(
             if not query:
                 shown = list(catalog)
                 print(f"\navailable models ({len(shown)}):")
-                _print_model_choices(shown, current=current, newly_added=newly_added)
+                _print_model_choices(
+                    shown, current=current, newly_added=newly_added, pricing=pricing
+                )
             else:
                 shown = _filter_model_choices(catalog, query)
                 print(f"\nmatches for {query!r} ({len(shown)}):")
-                _print_model_choices(shown, current=current, newly_added=newly_added)
+                _print_model_choices(
+                    shown, current=current, newly_added=newly_added, pricing=pricing
+                )
             continue
 
         if raw.isdigit():
@@ -2008,13 +2080,15 @@ def run(
             continue
         total = len(outcome.added) + len(outcome.removed) + len(outcome.changed)
         print(f"{outcome.name}: {total} pricing change(s)")
-        for line in _describe(outcome):
+        for line in _describe(outcome, config=config):
             print(line)
 
     for prov, added_list in harness_added.items():
         print(f"{prov}: {len(added_list)} model(s) added from harness discovery")
         for item in added_list:
-            print(f"  + ADDED   {item}")
+            price = _format_model_pricing(config, f"{prov}/{item}")
+            suffix = f"  [{price}]" if price else ""
+            print(f"  + ADDED   {item}{suffix}")
 
     backup_done = False
     if has_changes and not is_dry_run:
@@ -2027,14 +2101,18 @@ def run(
             print(f"backup: {backup_path}")
         print(f"wrote: {target.path}")
 
+    def _with_price(model_id: str) -> str:
+        price = _format_model_pricing(config, model_id)
+        return f"{model_id} [{price}]" if price else model_id
+
     if model_changed:
-        print(f"default model: {curr_default} -> {config.get('model')}")
+        print(f"default model: {curr_default} -> {_with_price(config['model'])}")
     else:
-        print(f"current default model: {curr_default}")
+        print(f"current default model: {_with_price(curr_default)}")
     if small_changed:
-        print(f"small model: {curr_small} -> {config.get('small_model')}")
+        print(f"small model: {curr_small} -> {_with_price(config['small_model'])}")
     else:
-        print(f"current small model: {curr_small}")
+        print(f"current small model: {_with_price(curr_small)}")
 
     from agent_workflows import term as _term
 
@@ -2048,6 +2126,7 @@ def run(
     if is_interactive:
         ask = input_fn if input_fn is not None else input
         catalog = _collect_selectable_models(config)
+        pricing = _collect_model_pricing(config, catalog)
         newly_added = frozenset(
             [f"{o.name}/{mid}" for o in outcomes for mid in o.added]
             + [f"{prov}/{mid}" for prov, mids in harness_added.items() for mid in mids]
@@ -2059,13 +2138,14 @@ def run(
             current=eff_default,
             catalog=catalog,
             newly_added=newly_added,
+            pricing=pricing,
         )
         if chosen_default and chosen_default != config.get("model"):
             config["model"] = chosen_default
             interactive_changed = True
-            print(f"default model: {eff_default} -> {chosen_default}")
+            print(f"default model: {eff_default} -> {_with_price(chosen_default)}")
         elif chosen_default and chosen_default == config.get("model"):
-            print(f"default model remains: {chosen_default}")
+            print(f"default model remains: {_with_price(chosen_default)}")
 
         if not aborted and chosen_default is not None and not args.small_model:
             eff_small = (
@@ -2077,13 +2157,14 @@ def run(
                 current=eff_small,
                 catalog=catalog,
                 newly_added=newly_added,
+                pricing=pricing,
             )
             if chosen_small and chosen_small != config.get("small_model"):
                 config["small_model"] = chosen_small
                 interactive_changed = True
-                print(f"small model: {eff_small} -> {chosen_small}")
+                print(f"small model: {eff_small} -> {_with_price(chosen_small)}")
             elif chosen_small and chosen_small == config.get("small_model"):
-                print(f"small model remains: {chosen_small}")
+                print(f"small model remains: {_with_price(chosen_small)}")
 
         if interactive_changed and not is_dry_run:
             text = serialize(config, detect_indent(original))

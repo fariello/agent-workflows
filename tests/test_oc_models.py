@@ -1319,6 +1319,97 @@ class MultiHarnessModelDiscoveryTests(unittest.TestCase):
             written = json.loads(cfg.read_text(encoding="utf-8"))
             self.assertEqual(written["model"], "uri/alpha")
 
+    def test_pricing_shown_on_add_list_search_and_prompt(self):
+        with TemporaryDirectory() as td:
+            cfg = Path(td) / "opencode.json"
+            cfg.write_text(_config(), encoding="utf-8")
+
+            seen_prompts: List[str] = []
+            answers = [
+                "l",  # list all models
+                "/beta",  # slash search
+                "s",  # interactive search command
+                "alpha",  # filter query
+                "c",  # cancel without changing default model
+            ]
+
+            def fake_ask(prompt: str) -> str:
+                seen_prompts.append(prompt)
+                return answers.pop(0)
+
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = oc_models.run(
+                    ["--config", str(cfg)],
+                    input_fn=fake_ask,
+                    which_fn=lambda _: None,
+                    fetch=lambda u, k: _model_info_payload(),
+                )
+
+            self.assertEqual(rc, 0)
+            self.assertEqual(answers, [])
+            out = buf.getvalue()
+            alpha_price = (
+                "in $3.30 / out $16.50 / cache read $0.33 / cache write $4.125 per Mtok"
+            )
+            beta_price = "in $0.15 / out $0.60 per Mtok"
+            # Added gateway model displays its pricing; absent cache fields are omitted.
+            self.assertIn(f"+ ADDED   beta  [{beta_price}]", out)
+            # Current default model line and initial prompt display current pricing.
+            self.assertIn(f"current default model: uri/alpha [{alpha_price}]", out)
+            self.assertIn(f"current: uri/alpha [{alpha_price}]", seen_prompts[0])
+            # Full list (`l`), `/query` search, and `s` search display pricing.
+            self.assertIn("openai/gpt-x  (GPT X)  [in $5.00 per Mtok]", out)
+            self.assertIn(f"uri/alpha  [{alpha_price}] [current]", out)
+            self.assertIn(f"uri/beta  [{beta_price}] [new]", out)
+            # `/beta` search output contains beta's pricing and excludes alpha.
+            slash_section = out.split("matches for 'beta' (1):", 1)[1].split(
+                "matches for 'alpha' (1):", 1
+            )[0]
+            self.assertIn(beta_price, slash_section)
+            self.assertNotIn("uri/alpha", slash_section)
+            # `s` search output contains alpha's pricing.
+            search_section = out.split("matches for 'alpha' (1):", 1)[1]
+            self.assertIn(alpha_price, search_section)
+
+    def test_pricing_distinguishes_zero_from_absent_and_malformed(self):
+        cfg = json.loads(
+            _card_config(
+                cost={
+                    "input": 0.0,
+                    "output": 2.0,
+                    "cache_read": "bad",
+                }
+            )
+        )
+        self.assertEqual(
+            oc_models._format_model_pricing(cfg, "uri/alpha"),
+            "in $0.00 / out $2.00 per Mtok",
+        )
+        self.assertEqual(
+            oc_models._format_model_pricing(
+                json.loads(_card_config(cost=None)), "uri/alpha"
+            ),
+            "",
+        )
+
+    def test_search_does_not_match_price_digits(self):
+        with TemporaryDirectory() as td:
+            cfg = Path(td) / "opencode.json"
+            cfg.write_text(_config(), encoding="utf-8")
+            answers = ["/16.50", "c"]
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = oc_models.run(
+                    ["--config", str(cfg)],
+                    input_fn=lambda _: answers.pop(0),
+                    which_fn=lambda _: None,
+                    fetch=lambda u, k: _model_info_payload(),
+                )
+            self.assertEqual(rc, 0)
+            self.assertIn("matches for '16.50' (0):", buf.getvalue())
+            self.assertIn("(no matching models found)", buf.getvalue())
+
 
 if __name__ == "__main__":  # pragma: no cover
     unittest.main()
