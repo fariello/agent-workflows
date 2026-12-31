@@ -1,6 +1,6 @@
 ---
 id: 83qiv-hup47
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/83qiv-hup47.jsonl; use `aw show 83qiv-hup47`; agents read .aw/AGENT_QUICKSTART.md -->
 
