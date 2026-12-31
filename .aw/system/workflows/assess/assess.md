@@ -163,7 +163,9 @@ Then read the selected lens file and adopt its focus, lead personas, and rubric.
    In `public-target-private-companion` repositories, target-local `.aw/records/` must never
    receive plans; write the plan only under the companion records root returned by
    `aw path records`. When `aw` tooling is unavailable, write the IPD using `templates/ipd.md`,
-   named per the project's filename convention. In an `aw`-managed repository, transition the
+   named per the project's filename convention. In an `aw`-managed repository, resolve
+   `Item-Dependencies` with `aw ipd dependencies set <id6> none|<edge...>` (or pass
+   `--dependencies` on `aw ipd scaffold` or `aw ipd set to-review`), then transition the
    plan with `aw ipd set to-review <id6> --message "/aw-assess <concern> (<agent/model>):
    assessed; proposed N changes"` (assess produces a complete proposal, which is review-ready
    by default; leave it `draft` only if you are deliberately emitting a stub). Never hand-edit

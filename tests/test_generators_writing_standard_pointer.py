@@ -96,6 +96,8 @@ def test_ipd_scaffold_child_writing_standard_pointer(repo: Path) -> None:
             str(repo),
             "--scope-paths",
             "agent_workflows/example.py",
+            "--dependencies",
+            "none",
             "--message",
             "advancing child to review",
             "--yes",

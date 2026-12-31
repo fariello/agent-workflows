@@ -1907,8 +1907,9 @@ def validate_transition_allowed(
             normalize_target_status(rec.status or "draft", "plans").strip().lower()
         )
         if _cur_plan_status != norm_status:
+            _plan_state_for_gate = _state_for_record(rec, repo_root)
             _scope_problems = plan_scope_paths_problems(
-                _state_for_record(rec, repo_root),
+                _plan_state_for_gate,
                 scope_paths=getattr(args, "scope_paths", None),
                 require_present=(norm_status in _ipd_schema.READY_TO_EXECUTE),
             )
@@ -1922,6 +1923,91 @@ def validate_transition_allowed(
                     f"or `aw ipd set {norm_status} {target_id} --scope-paths <paths>`."
                 )
                 return False, "\n".join(lines)
+
+            _override_deps = getattr(args, "item_dependencies", None)
+            _eff_deps = (
+                str(_override_deps).strip()
+                if _override_deps is not None
+                else read_item_dependencies_value(_plan_state_for_gate)
+            )
+            if _eff_deps is not None:
+                _eff_deps_s = _eff_deps.strip()
+                target_id = rec.id6 or rec.path.name
+                if _eff_deps_s == _ipd_schema.ITEM_DEPENDENCIES_UNRESOLVED:
+                    return False, (
+                        f"refusing to set {norm_status} for plan {target_id}:\n"
+                        f"  - {_ipd_schema.RULE_IPD_DEP_UNRESOLVED}: Item-Dependencies is still "
+                        "the `unresolved` scaffold sentinel\n"
+                        f"Resolve it with `aw ipd dependencies set {target_id} none|<edge...>` "
+                        f"or `aw ipd set {norm_status} {target_id} --dependencies none|<edge...>`."
+                    )
+                if _override_deps is not None:
+                    if _eff_deps_s not in ("", "-", _ipd_schema.ITEM_DEPENDENCIES_NONE):
+                        _parsed_ov, _rdy_ov, _err_ov = (
+                            _ipd_schema.parse_item_dependencies(_eff_deps_s)
+                        )
+                        if _err_ov is not None:
+                            return False, (
+                                f"refusing to set {norm_status} for plan {target_id}:\n"
+                                f"  - {_err_ov}"
+                            )
+                        from agent_workflows import check_engine as _ce
+
+                        _fed_idx = _ce.build_federated_dependency_index(repo_root)
+                        _norm_ov = [
+                            _ipd_schema.normalize_self_qualified(
+                                _e, _fed_idx.local_project
+                            )
+                            for _e in _parsed_ov
+                        ]
+                        _res_ov = resolve_dependency_edge_targets(
+                            repo_root, _norm_ov, fed_index=_fed_idx
+                        )
+                        _ov_problems = [
+                            detail
+                            for _bucket in (
+                                _res_ov.undeclared_peer,
+                                _res_ov.ambiguous_peer,
+                                _res_ov.ambiguous,
+                                _res_ov.unavailable,
+                                _res_ov.dangling,
+                            )
+                            for _canon, detail in _bucket
+                        ]
+                        if _ov_problems:
+                            lines = [
+                                f"refusing to set {norm_status} for plan {target_id}:"
+                            ]
+                            for _prob in _ov_problems:
+                                lines.append(f"  - {_prob}")
+                            lines.append(
+                                f"Resolve with `aw ipd dependencies set {target_id} none|<edge...>` "
+                                f"or `aw ipd set {norm_status} {target_id} --dependencies none|<edge...>`."
+                            )
+                            return False, "\n".join(lines)
+                else:
+                    from agent_workflows import check_engine as _ce
+
+                    _plan_text = rec.raw_text
+                    if not _plan_text and rec.path.is_file():
+                        _plan_text = rec.path.read_text(
+                            encoding="utf-8", errors="replace"
+                        )
+                    _dep_findings = _ce.evaluate_ipd_dependencies(
+                        repo_root,
+                        phase="review-readiness",
+                        plans=[(rec.path, _plan_text)],
+                    )
+                    _my_findings = [f for f in _dep_findings if f.severity == "error"]
+                    if _my_findings:
+                        lines = [f"refusing to set {norm_status} for plan {target_id}:"]
+                        for f in _my_findings:
+                            lines.append(f"  - {f.rule}: {f.message}")
+                        lines.append(
+                            f"Resolve with `aw ipd dependencies set {target_id} none|<edge...>` "
+                            f"or `aw ipd set {norm_status} {target_id} --dependencies none|<edge...>`."
+                        )
+                        return False, "\n".join(lines)
 
     if rec.record_type == "backlog":
         from agent_workflows import attention_contract as _ac
@@ -2916,7 +3002,35 @@ def _prepare_status_change(
 
     idep = getattr(args, "item_dependencies", None)
     if idep is not None:
-        _set("item_dependencies", idep)
+        raw_idep = str(idep).strip()
+        if raw_idep in ("", "-", _ipd_schema.ITEM_DEPENDENCIES_NONE):
+            canon_idep = _ipd_schema.ITEM_DEPENDENCIES_NONE
+        elif raw_idep == _ipd_schema.ITEM_DEPENDENCIES_UNRESOLVED:
+            canon_idep = _ipd_schema.ITEM_DEPENDENCIES_UNRESOLVED
+        else:
+            parsed_idep, _rdy_idep, err_idep = _ipd_schema.parse_item_dependencies(
+                raw_idep
+            )
+            if err_idep is not None:
+                raise ValueError(f"invalid item_dependencies value: {err_idep}")
+            from agent_workflows import check_engine as _ce
+
+            _local_proj, _declared_peers = _ce._read_local_federation_policy(repo_root)
+            seen_idep: set[str] = set()
+            norm_idep: list[_ipd_schema.ItemDependency] = []
+            for _e in parsed_idep:
+                _ne = _ipd_schema.normalize_self_qualified(_e, _local_proj)
+                _tok = _ne.canonical()
+                if _tok not in seen_idep:
+                    seen_idep.add(_tok)
+                    norm_idep.append(_ne)
+            norm_idep.sort(key=lambda e: e._sort_key())
+            canon_idep = (
+                ", ".join(e.canonical() for e in norm_idep)
+                if norm_idep
+                else _ipd_schema.ITEM_DEPENDENCIES_NONE
+            )
+        _set("item_dependencies", canon_idep)
 
     raw_sp = getattr(args, "scope_paths", None)
     if raw_sp is not None:
@@ -7205,8 +7319,24 @@ def run_dependencies_set_command(
         term.status("fail", "aw ipd dependencies set: a plan selector is required.")
         return 2
 
-    # Assemble the raw value from the positional edges: allow space- AND comma-separated tokens.
-    raw_edges = list(getattr(args, "edges", None) or [])
+    raw_pos_edges = list(getattr(args, "edges", None) or [])
+    edges_flag = getattr(args, "edges_override", None)
+    if edges_flag is not None:
+        selectors = [
+            tok.strip()
+            for part in (selector, *raw_pos_edges)
+            for tok in str(part).split(",")
+            if tok.strip()
+        ]
+        raw_edges = [str(edges_flag)]
+    else:
+        selectors = [tok.strip() for tok in str(selector).split(",") if tok.strip()]
+        raw_edges = raw_pos_edges
+    if not selectors:
+        term.status("fail", "aw ipd dependencies set: a plan selector is required.")
+        return 2
+
+    # Assemble the raw value from the edges: allow space- AND comma-separated tokens.
     joined = ",".join(tok for tok in raw_edges if tok is not None)
     raw_value = joined.strip()
 
@@ -7358,22 +7488,31 @@ def run_dependencies_set_command(
 
     # Resolve the plan(s) to read each one's CURRENT status (the setter performs a no-op transition).
     all_records = inventory_all_artifacts(repo_root)
-    matches = match_selector(selector, all_records, repo_root, scoped_type="plans")
-    if not matches:
-        term.status("fail", f"No plans artifact matched '{selector}'.")
-        return 2
-    plan_matches = [m for m in matches if m.record_type == "plans"]
-    if not plan_matches:
-        term.status(
-            "fail",
-            f"Selector '{selector}' did not resolve to a plan; "
-            "`aw ipd dependencies set` only applies to IPDs.",
-        )
-        return 2
+    plan_matches: list[ArtifactRecord] = []
+    seen_paths: set[Path] = set()
+    for sel in selectors:
+        matches = match_selector(sel, all_records, repo_root, scoped_type="plans")
+        if not matches:
+            term.status("fail", f"No plans artifact matched '{sel}'.")
+            return 2
+        sel_plans = [m for m in matches if m.record_type == "plans"]
+        if not sel_plans:
+            term.status(
+                "fail",
+                f"Selector '{sel}' did not resolve to a plan; "
+                "`aw ipd dependencies set` only applies to IPDs.",
+            )
+            return 2
+        for m in sel_plans:
+            if m.path not in seen_paths:
+                seen_paths.add(m.path)
+                plan_matches.append(m)
 
-    # A single Set selector may legitimately match several plans; drive each at its own current
-    # status so no plan is force-transitioned. Group by current status for a single no-op each.
+    # Batch all writes with no_commit=True and perform ONE single path-scoped commit at the end
+    # (unless --dry-run or --no-commit was requested).
     rc_final = 0
+    touched_paths: list[str] = []
+    dry_run = bool(getattr(args, "dry_run", False))
     for rec in plan_matches:
         rc = _write_item_dependencies(
             args,
@@ -7382,9 +7521,29 @@ def run_dependencies_set_command(
             rec,
             canonical_value,
             default_message=f"set Item-Dependencies to {canonical_value}",
+            no_commit=True,
         )
         if rc != 0:
             rc_final = rc
+        elif not dry_run:
+            p_str = str(rec.path)
+            if p_str not in touched_paths:
+                touched_paths.append(p_str)
+            log_p = _log_path_for_record(rec, repo_root)
+            if log_p is not None and log_p.is_file():
+                lp_str = str(log_p)
+                if lp_str not in touched_paths:
+                    touched_paths.append(lp_str)
+    if touched_paths and not dry_run and not bool(getattr(args, "no_commit", False)):
+        commit_args = argparse.Namespace(**vars(args))
+        commit_args.yes = True
+        _offer_self_commit(
+            commit_args,
+            repo_root,
+            touched_paths,
+            "dependencies",
+            "plans",
+        )
     return rc_final
 
 
@@ -7396,6 +7555,7 @@ def _write_item_dependencies(
     canonical_value: str,
     *,
     default_message: str,
+    no_commit: bool = False,
 ) -> int:
     """Persist one plan's canonical ``Item-Dependencies`` value through ``run_set_command``.
 
@@ -7416,6 +7576,8 @@ def _write_item_dependencies(
         dry_run=getattr(args, "dry_run", False),
         yes=True,
         actor=getattr(args, "actor", None),
+        no_commit=True if no_commit else bool(getattr(args, "no_commit", False)),
+        commit=False if no_commit else bool(getattr(args, "commit", False)),
     )
     return run_set_command(
         [current, str(rec.path)],
@@ -7545,6 +7707,7 @@ def run_dependencies_remove_command(
     # That is the right default for a repair verb: aborting would make a partial fleet unfixable in
     # one call, while the non-zero exit still tells the operator something did not apply.
     rc_final = 0
+    touched_rm_paths: list[str] = []
     for rec in plan_matches:
         present_raw = read_item_dependencies_value(_state_for_record(rec, repo_root))
         current_edges, _cready, cerr = _schema.parse_item_dependencies(
@@ -7610,9 +7773,33 @@ def run_dependencies_remove_command(
                 f"removed Item-Dependencies edge(s) {', '.join(wanted)}; "
                 f"remaining {canonical_value_opt}"
             ),
+            no_commit=True,
         )
         if rc != 0:
             rc_final = rc
+        elif not bool(getattr(args, "dry_run", False)):
+            p_str = str(rec.path)
+            if p_str not in touched_rm_paths:
+                touched_rm_paths.append(p_str)
+            log_p = _log_path_for_record(rec, repo_root)
+            if log_p is not None and log_p.is_file():
+                lp_str = str(log_p)
+                if lp_str not in touched_rm_paths:
+                    touched_rm_paths.append(lp_str)
+    if (
+        touched_rm_paths
+        and not bool(getattr(args, "dry_run", False))
+        and not bool(getattr(args, "no_commit", False))
+    ):
+        commit_args = argparse.Namespace(**vars(args))
+        commit_args.yes = True
+        _offer_self_commit(
+            commit_args,
+            repo_root,
+            touched_rm_paths,
+            "dependencies",
+            "plans",
+        )
     return rc_final
 
 

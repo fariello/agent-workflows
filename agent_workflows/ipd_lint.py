@@ -3088,14 +3088,21 @@ def check_item_dependencies(
         return blocking, advisory
     value = raw.strip()
     if value == S.ITEM_DEPENDENCIES_UNRESOLVED:
+        plan_status = str(getattr(state, "status", "") or "").strip().lower()
+        blocks_unresolved = is_blocking_phase or plan_status in (
+            "to-review",
+            "reviewed",
+            "approved",
+            "auto-approved",
+        )
         diag = Diagnostic(
             0,
             0,
             S.RULE_IPD_DEP_UNRESOLVED,
-            "Item-Dependencies is still the `unresolved` scaffold sentinel; resolve it before "
-            "review-readiness/execution",
+            "Item-Dependencies is still the `unresolved` scaffold sentinel; resolve it with "
+            "`aw ipd dependencies set <id6> none|<edge...>` before review-readiness/execution",
         )
-        (blocking if is_blocking_phase else advisory).append(diag)
+        (blocking if blocks_unresolved else advisory).append(diag)
         return blocking, advisory
     _edges, _ready, err = S.parse_item_dependencies(value)
     if err:
@@ -4691,6 +4698,7 @@ _ALWAYS_VISIBLE_ADVISORY_CODES = frozenset(
         C_FOLLOWABLE,
         C_QUICK_PIPELINE_FALLBACK,
         C_ORCH_NOT_READY,
+        S.RULE_IPD_DEP_UNRESOLVED,
         S.RULE_IPD_DEP_PEER_UNAVAILABLE,
         S.RULE_IPD_DEP_SELF_QUALIFIED,
     )

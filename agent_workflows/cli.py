@@ -2979,6 +2979,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_ipd_scaffold.add_argument(
         "--author", default=None, help="Author (or set AW_IPD_AUTHOR)."
     )
+    p_ipd_scaffold.add_argument(
+        "--dependencies",
+        "--item-dependencies",
+        dest="dependencies",
+        default=None,
+        help="Initial Item-Dependencies value (e.g. 'none' or comma-separated edges); defaults to 'unresolved'.",
+    )
     # planprio 17mox-xoc89 E-10: Priority and Work-Kind are decided at first recording. Either pass both,
     # or pass --from-backlog to inherit them (and Blocks-Release) from the item; scaffold refuses
     # otherwise. No argparse choices on purpose: the refusal names the vocabulary and the inherited
@@ -3498,6 +3505,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=False,
         help="Skip deterministic post-transition backlog and specification auto-closeout.",
     )
+    p_ipd_set.add_argument(
+        "--dependencies",
+        "--item-dependencies",
+        dest="item_dependencies",
+        default=None,
+        help="Set Item-Dependencies in the same transition (e.g. 'none' or comma-separated edges).",
+    )
     _add_without_receipt_flags(p_ipd_set)
     _add_commit_flags(p_ipd_set)  # selfcommit 48puy-fir16 E-01/E-05
 
@@ -3536,12 +3550,20 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         ),
     )
     p_ipd_deps_set.add_argument(
-        "selector", help="Plan selector (id6, setid, or filename)."
+        "selector",
+        help="Plan selector (id6, comma-separated id6 list, setid, or filename).",
     )
     p_ipd_deps_set.add_argument(
         "edges",
         nargs="*",
-        help="Zero or more edges (space- or comma-separated). Omit, or pass 'none'/'-', to clear.",
+        help="Zero or more edges (space- or comma-separated). With --edges, additional plan selectors instead.",
+    )
+    p_ipd_deps_set.add_argument(
+        "--edges",
+        dest="edges_override",
+        default=None,
+        metavar="EDGES",
+        help="Edge value to apply to every positional plan selector (e.g. --edges none id1 id2 id3).",
     )
     p_ipd_deps_set.add_argument(
         "--dir", default=None, help="Repo root (default: current directory)."
@@ -3567,6 +3589,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "several artifacts), which is refused even with this flag because it can never become valid "
         "by waiting.",
     )
+    _add_commit_flags(p_ipd_deps_set)
 
     # depverb 89duq-jac70 E-03/E-04: `aw ipd dependencies remove` drops ONE edge from a many-edge
     # statement, so a repair is a verb rather than a hand-rewrite of the whole list.
@@ -3613,6 +3636,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "errors (a malformed edge, an unmatched selector, or a malformed existing statement still "
         "fail).",
     )
+    _add_commit_flags(p_ipd_deps_remove)
 
     p_ipd_scope = ipd_sub.add_parser(
         "scope",

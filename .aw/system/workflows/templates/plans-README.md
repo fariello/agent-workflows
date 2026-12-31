@@ -130,9 +130,10 @@ pass rather than stopping halfway to ask for permission you already have:
    (`aw specs set <path> --status approved --by-human --message ...`) rather than stopping for a
    separate approval round trip.
 2. **Author review-ready plans.** Write every plan at status `to-review` (never `draft`) with no
-   `TODO` placeholders, real citations using durable anchors, a complete `E-*`/`V-*` bijection,
-   and concrete pasted evidence required by each `V-*` item (`aw ipd lint` must report
-   `conforming`).
+   `TODO` placeholders, resolved `Item-Dependencies` (`aw ipd dependencies set <id6> none|<edge...>`
+   or `--dependencies` on `aw ipd scaffold` / `aw ipd set to-review`), real citations using durable
+   anchors, a complete `E-*`/`V-*` bijection, and concrete pasted evidence required by each `V-*`
+   item (`aw ipd lint` must report `conforming`).
 3. **Carry provenance and release gates.** Link each plan to its backlog item with
    `aw ipd scaffold --from-backlog <item-id6>` (which inherits the item's release gate) or
    `aw ipd set <status> <plan> --from-backlog <item-id6> --blocks-release <release-id6|next>`.

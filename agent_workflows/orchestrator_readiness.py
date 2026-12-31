@@ -912,6 +912,34 @@ def review_readiness(
                                     )
                                 )
 
+        # Condition 2b: orchestrator itself must not leave Item-Dependencies at `unresolved`
+        from agent_workflows import ipd_schema as _orch_ipd_schema
+
+        orch_raw_deps = None
+        if plan_state is not None and isinstance(
+            getattr(plan_state, "fields", None), Mapping
+        ):
+            orch_raw_deps = plan_state.fields.get("item_dependencies")
+        if (
+            isinstance(orch_raw_deps, str)
+            and orch_raw_deps.strip() == _orch_ipd_schema.ITEM_DEPENDENCIES_UNRESOLVED
+        ):
+            orch_id_label = id6 or path.name
+            findings.append(
+                Finding(
+                    code=_orch_ipd_schema.RULE_IPD_DEP_UNRESOLVED,
+                    subject=orch_id_label,
+                    detail=(
+                        f"orchestrator {orch_id_label} still has Item-Dependencies set to "
+                        "the `unresolved` scaffold sentinel"
+                    ),
+                    remedy=(
+                        f"Resolve with `aw ipd dependencies set {orch_id_label} none|<edge...>` "
+                        "(for an orchestrator, typically `executed:<child-id>` edges or `none`)."
+                    ),
+                )
+            )
+
         # Condition 3: checklist row conformance
         row_result = _ipd_lint.orchestrator_row_conformance(text, doc=doc)
         if not row_result.conforming:

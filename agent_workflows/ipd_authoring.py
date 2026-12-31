@@ -882,6 +882,28 @@ def run_scaffold(args: argparse.Namespace, *, command: str = "ipd scaffold") -> 
     apply = bool(getattr(args, "apply", False))
     overwrite = bool(getattr(args, "overwrite", False))
 
+    raw_deps_arg = getattr(args, "dependencies", None)
+    if raw_deps_arg is not None and str(raw_deps_arg).strip():
+        raw_dep_val = str(raw_deps_arg).strip()
+        if raw_dep_val in ("-", S.ITEM_DEPENDENCIES_NONE):
+            item_deps_field = S.ITEM_DEPENDENCIES_NONE
+        elif raw_dep_val == S.ITEM_DEPENDENCIES_UNRESOLVED:
+            item_deps_field = S.ITEM_DEPENDENCIES_UNRESOLVED
+        else:
+            parsed_deps, _ready, dep_err = S.parse_item_dependencies(raw_dep_val)
+            if dep_err is not None:
+                return _refuse(
+                    f"invalid --dependencies value {raw_dep_val!r}: {dep_err}"
+                )
+            parsed_deps.sort(key=lambda e: e._sort_key())
+            item_deps_field = (
+                ", ".join(e.canonical() for e in parsed_deps)
+                if parsed_deps
+                else S.ITEM_DEPENDENCIES_NONE
+            )
+    else:
+        item_deps_field = "unresolved"
+
     fields: Dict[str, object] = {
         "status": "draft",
         "title": title,
@@ -891,7 +913,7 @@ def run_scaffold(args: argparse.Namespace, *, command: str = "ipd scaffold") -> 
         "work_kind": work_kind,
         "priority": priority,
         "scope_paths": scope_paths_field,
-        "item_dependencies": "unresolved",
+        "item_dependencies": item_deps_field,
         "author": author,
         "highest_e_allocated": "01",
     }
