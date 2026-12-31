@@ -113,13 +113,16 @@ def _exec_placeholder_leaf(kind: str = "child") -> str:
             child_id6=_ORCH_PLACEHOLDER_CHILD_ID6,
             status="executed",
         )
+        receipt_line = ""
     else:
         action_line = "- [ ] E-01 TODO one observable action."
+        receipt_line = "  - Action receipt:\n"
     return (
         "### Task group 1: TODO\n\n"
         f"{action_line}\n"
         "  - Depends on: none\n"
         "  - Expected outcome: TODO observable result.\n"
+        f"{receipt_line}"
         "  - Execution state: pending\n\n"
         f"Add further leaves as `- [ ] {UNASSIGNED_MARKER} <action>` and run `aw ipd sync` to assign ids."
     )

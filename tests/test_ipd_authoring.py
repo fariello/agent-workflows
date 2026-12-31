@@ -1041,5 +1041,239 @@ class ConformingOrchestratorScaffoldTests(unittest.TestCase):
             self.assertTrue(len(s407_diags) > 0)
 
 
+class ActionReceiptScaffoldAndSyncTests(unittest.TestCase):
+    """Plan 99qaf-buc52: child scaffolds emit Action receipt, placeholders stay resolved, sync preserves bindings."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.plans = _init_project(self.tmp)
+
+    def _run_cli(self, argv: list[str]) -> tuple[int, str]:
+        from agent_workflows import cli
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = cli.main(argv)
+        return rc, buf.getvalue()
+
+    def test_child_scaffold_emits_action_receipt_and_orchestrator_omits_it(self):
+        child_path = self.plans / "20261230-rcpt-01-ch1001-child.ipd.md"
+        rc_c, out_c = self._run_cli(
+            [
+                "ipd",
+                "scaffold",
+                "--plan-role",
+                "child",
+                "--dir",
+                str(self.tmp),
+                "--set",
+                "rcpt",
+                "--order",
+                "1",
+                "--title",
+                "Child Action Receipt",
+                "--author",
+                "tester",
+                "--priority",
+                "medium",
+                "--work-kind",
+                "chore",
+                "--path",
+                str(child_path),
+                "--apply",
+            ]
+        )
+        self.assertEqual(rc_c, 0, out_c)
+        child_text = child_path.read_text(encoding="utf-8")
+        self.assertIn(
+            "  - Expected outcome: TODO observable result.\n"
+            "  - Action receipt:\n"
+            "  - Execution state: pending\n\n",
+            child_text,
+        )
+        res_c = L.lint_file(child_path, checkpoint="author")
+        self.assertEqual(
+            res_c.disposition,
+            S.DISPOSITION_CONFORMING,
+            [d.message for d in res_c.diagnostics],
+        )
+
+        orch_path = self.plans / "20261230-rcpt-00-or1001-orch.ipd.md"
+        rc_o, out_o = self._run_cli(
+            [
+                "ipd",
+                "scaffold",
+                "--plan-role",
+                "orchestrator",
+                "--dir",
+                str(self.tmp),
+                "--set",
+                "rcpt",
+                "--order",
+                "0",
+                "--title",
+                "Orchestrator No Receipt",
+                "--author",
+                "tester",
+                "--priority",
+                "medium",
+                "--work-kind",
+                "chore",
+                "--path",
+                str(orch_path),
+                "--apply",
+            ]
+        )
+        self.assertEqual(rc_o, 0, out_o)
+        orch_text = orch_path.read_text(encoding="utf-8")
+        self.assertNotIn("Action receipt:", orch_text)
+        res_o = L.lint_file(orch_path, checkpoint="author")
+        self.assertEqual(
+            res_o.disposition,
+            S.DISPOSITION_CONFORMING,
+            [d.message for d in res_o.diagnostics],
+        )
+
+    def test_authoring_placeholders_resolved_true_with_empty_action_receipt(self):
+        child_path = self.plans / "20261230-rcpt-02-ch1002-filled.ipd.md"
+        rc, out = self._run_cli(
+            [
+                "ipd",
+                "scaffold",
+                "--plan-role",
+                "child",
+                "--dir",
+                str(self.tmp),
+                "--set",
+                "rcpt",
+                "--order",
+                "2",
+                "--title",
+                "Filled Child Draft",
+                "--author",
+                "tester",
+                "--priority",
+                "medium",
+                "--work-kind",
+                "chore",
+                "--scope-paths",
+                "agent_workflows/ipd_authoring.py",
+                "--path",
+                str(child_path),
+                "--apply",
+            ]
+        )
+        self.assertEqual(rc, 0, out)
+        # Clear metadata-log unresolved item_dependencies.
+        _meta.append(
+            "ch1002",
+            [{"op": "set", "fields": {"item_dependencies": "none"}}],
+            project_context=_meta.legacy_context(self.tmp),
+            actor={"tool": "test"},
+        )
+        text = child_path.read_text(encoding="utf-8")
+        # Replace all authoring placeholders while leaving `  - Action receipt:` empty.
+        replacements = {
+            "TODO: one or two sentences on what this plan achieves and why.": "Verify empty Action receipt stays placeholder-free.",
+            "- [ ] E-01 TODO one observable action.": "- [ ] E-01 Update `agent_workflows/ipd_authoring.py`.",
+            "  - Expected outcome: TODO observable result.": "  - Expected outcome: scaffold emits Action receipt.",
+            "Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids.": "",
+            "### OQ-01: TODO a question\n\n- Blocking: no\n- Status: open\n- Owner: none\n- Resolution or deferral rationale: TODO.": "No open questions.",
+            "  - Required evidence: TODO falsifiable evidence.": "  - Required evidence: paste pytest output.",
+            "TODO: approval + execution gate prose (execution contract, post-gate lifecycle move).": "Execution contract ready.",
+        }
+        for old, new in replacements.items():
+            self.assertIn(old, text)
+            text = text.replace(old, new)
+        child_path.write_text(text, encoding="utf-8")
+        self.assertIn("  - Action receipt:\n  - Execution state: pending", text)
+
+        state, _ = L._lookup_tracked_state(child_path)
+        self.assertTrue(
+            A.authoring_placeholders_resolved(text, state=state),
+            "Empty execution-time Action receipt must not count as an unresolved authoring placeholder",
+        )
+        res = L.lint_file(child_path, checkpoint="author")
+        self.assertEqual(
+            res.disposition,
+            S.DISPOSITION_CONFORMING,
+            [d.message for d in res.diagnostics],
+        )
+
+    def test_sync_preserves_populated_receipt_and_evidence_binding_fields(self):
+        child_path = self.plans / "20261230-rcpt-03-ch1003-sync.ipd.md"
+        rc, out = self._run_cli(
+            [
+                "ipd",
+                "scaffold",
+                "--plan-role",
+                "child",
+                "--dir",
+                str(self.tmp),
+                "--set",
+                "rcpt",
+                "--order",
+                "3",
+                "--title",
+                "Sync Preserves Bindings",
+                "--author",
+                "tester",
+                "--priority",
+                "medium",
+                "--work-kind",
+                "chore",
+                "--path",
+                str(child_path),
+                "--apply",
+            ]
+        )
+        self.assertEqual(rc, 0, out)
+
+        text = child_path.read_text(encoding="utf-8")
+        text = text.replace(
+            "  - Action receipt:\n  - Execution state: pending\n",
+            "  - Action receipt: commit:abc1234, agent_workflows/ipd_authoring.py\n"
+            "  - Artifact binding: agent_workflows/ipd_lifecycle.py\n"
+            "  - Execution state: pending\n"
+            "- [ ] E-NEW Add follow-up test coverage.\n"
+            "  - Depends on: E-01\n"
+            "  - Expected outcome: tests added.\n"
+            "  - Action receipt:\n"
+            "  - Execution state: pending\n",
+        )
+        text = text.replace(
+            "  - Observed evidence:\n  - Result: pending",
+            "  - Observed evidence:\n"
+            "  - Evidence binding: agent_workflows/ipd_authoring.py\n"
+            "  - Evidence ID: ev:pre-01\n"
+            "  - Evidence ref: tests/test_ipd_authoring.py\n"
+            "  - Result: pending",
+        )
+        child_path.write_text(text, encoding="utf-8")
+
+        rc_sync, out_sync = self._run_cli(["ipd", "sync", str(child_path), "--apply"])
+        self.assertEqual(rc_sync, 0, out_sync)
+
+        synced = child_path.read_text(encoding="utf-8")
+        self.assertIn("- [ ] E-02 Add follow-up test coverage.", synced)
+        self.assertIn("- [ ] V-02 validates E-02", synced)
+        for expected_line in (
+            "  - Action receipt: commit:abc1234, agent_workflows/ipd_authoring.py",
+            "  - Artifact binding: agent_workflows/ipd_lifecycle.py",
+            "  - Evidence binding: agent_workflows/ipd_authoring.py",
+            "  - Evidence ID: ev:pre-01",
+            "  - Evidence ref: tests/test_ipd_authoring.py",
+        ):
+            self.assertIn(expected_line, synced)
+
+        res = L.lint_file(child_path, checkpoint="author")
+        self.assertEqual(
+            res.disposition,
+            S.DISPOSITION_CONFORMING,
+            [d.message for d in res.diagnostics],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

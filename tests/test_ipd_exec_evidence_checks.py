@@ -11,6 +11,8 @@ Covers:
 
 from __future__ import annotations
 
+import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -19,7 +21,13 @@ from typing import List, Optional, Tuple
 
 import pytest
 
-from agent_workflows import ipd_lifecycle, ipd_lint, ipd_schema, runner_shared
+from agent_workflows import (
+    artifact_meta,
+    ipd_lifecycle,
+    ipd_lint,
+    ipd_schema,
+    runner_shared,
+)
 from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
@@ -1147,6 +1155,532 @@ class RunnerRetryAndPromptGuidanceTests(unittest.TestCase):
             self.assertIn(
                 runner_shared.REUSABLE_V_ITEM_REQUIRED_EVIDENCE_RULE, reusable_prompt
             )
+
+
+def _git_ok(repo: Path, *args: str) -> str:
+    proc = subprocess.run(
+        ["git", *args],
+        cwd=str(repo),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return proc.stdout.strip()
+
+
+def _init_candidate_git_repo(repo: Path) -> None:
+    repo.mkdir(parents=True, exist_ok=True)
+    _git_ok(repo, "init", "-q")
+    _git_ok(repo, "config", "user.email", "tester@example.com")
+    _git_ok(repo, "config", "user.name", "Tester")
+    (repo / ".gitignore").write_text(".aw/state/\n", encoding="utf-8")
+    (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+    (repo / ".aw" / "config" / "project.json").write_text(
+        '{"metadata_schema": 2}\n', encoding="utf-8"
+    )
+    for sub in ("plans/pending", "plans/executed"):
+        (repo / ".aw" / "records" / sub).mkdir(parents=True, exist_ok=True)
+
+
+def _commit_candidate_all(repo: Path, message: str) -> str:
+    _git_ok(repo, "add", "-A")
+    _git_ok(repo, "commit", "-q", "-m", message)
+    return _git_ok(repo, "rev-parse", "HEAD")
+
+
+def _child_plan_body(
+    *,
+    e_checked: bool = False,
+    e_state: str = "pending",
+    e_receipt: Optional[str] = None,
+    v_checked: bool = False,
+    v_result: str = "pending",
+    v_observed: str = "",
+    v_binding: Optional[str] = None,
+) -> str:
+    e_box = "x" if e_checked else " "
+    v_box = "x" if v_checked else " "
+    receipt_line = f"  - Action receipt: {e_receipt}\n" if e_receipt is not None else ""
+    binding_line = (
+        f"  - Evidence binding: {v_binding}\n" if v_binding is not None else ""
+    )
+    obs_line = (
+        f"  - Observed evidence: {v_observed}\n"
+        if v_observed
+        else "  - Observed evidence:\n"
+    )
+    return (
+        "## Goal\n\nVerify candidate-state evidence bindings end to end.\n\n"
+        "## Detailed Implementation Checklist (TODO)\n\n"
+        f"- [{e_box}] E-01 Update `src/app.py`\n"
+        "  - Depends on: none\n"
+        "  - Expected outcome: `src/app.py` updated.\n"
+        f"{receipt_line}"
+        f"  - Execution state: {e_state}\n\n"
+        "## Project conventions discovered (Step 0)\n\n- None.\n\n"
+        "## Findings\n\n- None.\n\n"
+        "## Proposed changes (ordered, validatable)\n\n1. Update `src/app.py`.\n\n"
+        "## Deferred / out of scope (with reason)\n\nNone.\n\n"
+        "## Scope check\n\n- Over-scope: none.\n\n"
+        "## Required tests / validation\n\n- Run pytest.\n\n"
+        "## Spec / documentation sync\n\n- None.\n\n"
+        "## Open questions\n\nNo open questions.\n\n"
+        "## Validation and cross-check (verify before reporting done)\n\n"
+        f"- [{v_box}] V-01 validates E-01\n"
+        "  - Required evidence: paste pytest output for `src/app.py`.\n"
+        f"{obs_line}"
+        f"{binding_line}"
+        f"  - Result: {v_result}\n\n"
+        "## Approval and execution gate\n\n"
+        "- Size assessment: standard\n"
+        "- Cohesion rationale: not required\n"
+    )
+
+
+def _rewrite_plan_body(plan_path: Path, new_body: str) -> None:
+    """Keep the YAML mirror + aw-managed banner + H1 line and replace the body below H1."""
+    lines = plan_path.read_text(encoding="utf-8").splitlines(keepends=True)
+    header: List[str] = []
+    for ln in lines:
+        header.append(ln)
+        if ln.startswith("# IPD:"):
+            break
+    plan_path.write_text("".join(header) + "\n" + new_body, encoding="utf-8")
+
+
+class CandidateStateEvidenceBindingsTests(unittest.TestCase):
+    """End-to-end git-repo tests for `verify_candidate_evidence_bindings`, `finalize_precheck`, and `finalize`."""
+
+    def test_valid_post_cutover_bindings_pass_precheck_and_finalize(self) -> None:
+        """Real commit SHA, durable ::Symbol anchor, deleted path, and renamed path pass and finalize."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "repo"
+            _init_candidate_git_repo(repo)
+            (repo / "src").mkdir(parents=True, exist_ok=True)
+            (repo / "src" / "app.py").write_text(
+                "def run():\n    return 0\n", encoding="utf-8"
+            )
+            (repo / "src" / "obsolete.py").write_text("OLD = True\n", encoding="utf-8")
+            (repo / "src" / "before_rename.py").write_text(
+                "VALUE = 'same-content-for-rename-detection'\n", encoding="utf-8"
+            )
+            plan_id = "ev1001"
+            plan_path = RecordBuilder(repo).plan(
+                id6=plan_id,
+                title="Candidate Binding Happy Path",
+                when="2026-12-30",
+                plan_role="child",
+                scope_paths="src/app.py, src/obsolete.py, src/before_rename.py, src/after_rename.py",
+                item_dependencies="none",
+                status="approved",
+                work_kind="chore",
+                priority="low",
+                author="tester",
+                highest_e_allocated="01",
+                set="demo",
+                order=1,
+                slug="candidate-happy",
+                disposition="pending",
+                approval="2026-12-30, human: approved",
+                readiness="go-pending-approval",
+                body=_child_plan_body(),
+            )
+            assert isinstance(plan_path, Path)
+            _commit_candidate_all(repo, "initial commit with approved plan")
+
+            begin_res = ipd_lifecycle.begin(
+                repo,
+                plan_path,
+                "tester model=m",
+                timestamp="2026-12-30T10:00:00Z",
+                env={},
+            )
+            self.assertEqual(begin_res.exit_code, ipd_lifecycle.EXIT_OK, begin_res)
+
+            # Perform real work: edit app.py, delete obsolete.py, rename before_rename.py -> after_rename.py.
+            (repo / "src" / "app.py").write_text(
+                "def run():\n    return 1\n", encoding="utf-8"
+            )
+            (repo / "src" / "obsolete.py").unlink()
+            (repo / "src" / "before_rename.py").rename(repo / "src" / "after_rename.py")
+            work_sha = _commit_candidate_all(
+                repo, "update app, delete obsolete, rename file"
+            )
+
+            # Populate Action receipt and Evidence binding after begin (must NOT stale the begin receipt).
+            _rewrite_plan_body(
+                plan_path,
+                _child_plan_body(
+                    e_checked=True,
+                    e_state="performed",
+                    e_receipt=(
+                        f"commit:{work_sha[:10]}, src/app.py::run, "
+                        "src/obsolete.py, src/before_rename.py"
+                    ),
+                    v_checked=True,
+                    v_result="pass",
+                    v_observed="python3 -m pytest tests/test_app.py -> 1 passed, exit 0",
+                    v_binding=f"commit:{work_sha[:10]}, src/app.py::run, src/obsolete.py",
+                ),
+            )
+            receipt = ipd_lifecycle.read_receipt(repo, plan_id)
+            self.assertIsNotNone(receipt)
+            plan_state = artifact_meta.read(
+                plan_id, project_context=artifact_meta.legacy_context(repo)
+            )
+            self.assertTrue(
+                ipd_lifecycle.receipt_is_current(
+                    receipt, plan_path.read_text(encoding="utf-8"), state=plan_state
+                ),
+                "Populating - Action receipt: and - Evidence binding: after begin must not stale receipt",
+            )
+
+            rc, msg, evidence, findings = ipd_lifecycle.finalize_precheck(
+                repo, plan_path
+            )
+            self.assertEqual(
+                rc, ipd_lifecycle.EXIT_OK, f"msg={msg!r} findings={findings!r}"
+            )
+            self.assertEqual(findings, ())
+            self.assertIn("scope_audit", evidence)
+            self.assertIn("commit_contents", evidence)
+
+            fin_res = ipd_lifecycle.finalize(
+                repo,
+                plan_path,
+                "tester model=m",
+                "verified candidate bindings",
+                apply=True,
+                env={},
+            )
+            self.assertEqual(
+                fin_res.exit_code,
+                ipd_lifecycle.EXIT_OK,
+                f"finalize failed: msg={fin_res.message!r} findings={fin_res.findings!r}",
+            )
+            self.assertFalse(plan_path.exists())
+            moved = repo / ".aw" / "records" / "plans" / "executed" / plan_path.name
+            self.assertTrue(moved.is_file(), f"expected finalized plan at {moved}")
+
+    def test_candidate_state_refusals_emit_retryable_s409_and_s410(self) -> None:
+        """Unknown commits, nonexistent paths, and escaping symlinks fail precheck with retryable S409/S410."""
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            outside_file = base / "outside_secret.txt"
+            outside_file.write_text("outside\n", encoding="utf-8")
+
+            repo = base / "repo"
+            _init_candidate_git_repo(repo)
+            (repo / "src").mkdir(parents=True, exist_ok=True)
+            (repo / "src" / "app.py").write_text("X = 1\n", encoding="utf-8")
+            escape_link = repo / "src" / "escape_link.py"
+            os.symlink(outside_file, escape_link)
+
+            plan_id = "ev1002"
+            plan_path = RecordBuilder(repo).plan(
+                id6=plan_id,
+                title="Candidate Binding Refusal Matrix",
+                when="2026-12-30",
+                plan_role="child",
+                scope_paths="src/app.py",
+                item_dependencies="none",
+                status="approved",
+                work_kind="chore",
+                priority="low",
+                author="tester",
+                highest_e_allocated="01",
+                set="demo",
+                order=2,
+                slug="candidate-refusals",
+                disposition="pending",
+                approval="2026-12-30, human: approved",
+                readiness="go-pending-approval",
+                body=_child_plan_body(),
+            )
+            assert isinstance(plan_path, Path)
+            _commit_candidate_all(repo, "initial commit")
+
+            begin_res = ipd_lifecycle.begin(
+                repo,
+                plan_path,
+                "tester model=m",
+                timestamp="2026-12-30T10:00:00Z",
+                env={},
+            )
+            self.assertEqual(begin_res.exit_code, ipd_lifecycle.EXIT_OK, begin_res)
+
+            (repo / "src" / "app.py").write_text("X = 2\n", encoding="utf-8")
+            work_sha = _commit_candidate_all(repo, "update app.py")
+            valid_receipt = f"commit:{work_sha[:10]}, src/app.py"
+
+            # (case, e_receipt, v_binding, expected_code, expected_token_substr, why)
+            cases = (
+                (
+                    "E-item unknown commit SHA",
+                    "commit:deadbee, src/app.py",
+                    None,
+                    "IPD-S409",
+                    "deadbee",
+                    "unresolved commit SHA on E-* must emit IPD-S409",
+                ),
+                (
+                    "E-item nonexistent repo-relative path",
+                    f"commit:{work_sha[:10]}, agent_workflows/no_such_module.py",
+                    None,
+                    "IPD-S409",
+                    "agent_workflows/no_such_module.py",
+                    "nonexistent path on E-* must emit IPD-S409",
+                ),
+                (
+                    "E-item escaping symlink",
+                    "src/escape_link.py",
+                    None,
+                    "IPD-S409",
+                    "src/escape_link.py",
+                    "symlink resolving outside repo_root on E-* must emit IPD-S409",
+                ),
+                (
+                    "V-item unknown commit SHA",
+                    valid_receipt,
+                    "commit:deadbee",
+                    "IPD-S410",
+                    "deadbee",
+                    "unresolved commit SHA on V-* Evidence binding must emit IPD-S410",
+                ),
+                (
+                    "V-item nonexistent repo-relative path",
+                    valid_receipt,
+                    "agent_workflows/no_such_module.py",
+                    "IPD-S410",
+                    "agent_workflows/no_such_module.py",
+                    "nonexistent path on V-* Evidence binding must emit IPD-S410",
+                ),
+                (
+                    "V-item escaping symlink",
+                    valid_receipt,
+                    "src/escape_link.py",
+                    "IPD-S410",
+                    "src/escape_link.py",
+                    "symlink resolving outside repo_root on V-* Evidence binding must emit IPD-S410",
+                ),
+            )
+
+            wrong: List[str] = []
+            for case, e_receipt, v_binding, expected_code, expected_sub, why in cases:
+                _rewrite_plan_body(
+                    plan_path,
+                    _child_plan_body(
+                        e_checked=True,
+                        e_state="performed",
+                        e_receipt=e_receipt,
+                        v_checked=True,
+                        v_result="pass",
+                        v_observed="python3 -m pytest tests/test_app.py -> 1 passed, exit 0",
+                        v_binding=v_binding,
+                    ),
+                )
+                rc, msg, evidence, findings = ipd_lifecycle.finalize_precheck(
+                    repo, plan_path
+                )
+                if rc != ipd_lifecycle.EXIT_FINDINGS:
+                    wrong.append(
+                        f"  {case}: expected EXIT_FINDINGS, got rc={rc} msg={msg!r} ({why})"
+                    )
+                    continue
+                if (
+                    msg
+                    != "pre-transition gate did NOT conform (error); plan left unmoved."
+                ):
+                    wrong.append(f"  {case}: unexpected summary {msg!r} ({why})")
+                if evidence.get("pre_transition", {}).get("disposition") != "error":
+                    wrong.append(
+                        f"  {case}: pre_transition disposition not 'error': {evidence.get('pre_transition')!r} ({why})"
+                    )
+                if "scope_audit" not in evidence or "commit_contents" not in evidence:
+                    wrong.append(
+                        f"  {case}: missing scope_audit or commit_contents in evidence keys {sorted(evidence)!r} ({why})"
+                    )
+                if not any(
+                    f.startswith(f"{expected_code} ") and expected_sub in f
+                    for f in findings
+                ):
+                    wrong.append(
+                        f"  {case}: expected finding with {expected_code!r} and {expected_sub!r}, got {findings!r} ({why})"
+                    )
+                diag_list = evidence.get("pre_transition", {}).get("diagnostics", [])
+                if not any(f in diag_list for f in findings):
+                    wrong.append(
+                        f"  {case}: findings not appended to pre_transition.diagnostics: {diag_list!r} ({why})"
+                    )
+                formatted_refusal = f"refused: {msg}\n" + "\n".join(
+                    f"  {f}" for f in findings
+                )
+                if not runner_shared.finalize_refusal_is_retryable(formatted_refusal):
+                    wrong.append(
+                        f"  {case}: finalize_refusal_is_retryable returned False for {formatted_refusal!r} ({why})"
+                    )
+
+            if wrong:
+                self.fail(
+                    f"{len(wrong)} of {len(cases)} candidate-state refusal cases failed:\n"
+                    + "\n".join(wrong)
+                )
+
+            # Confirm finalize() itself refuses with the same retryable finding and leaves the plan unmoved.
+            fin_res = ipd_lifecycle.finalize(
+                repo,
+                plan_path,
+                "tester model=m",
+                "should refuse on escaping symlink",
+                apply=True,
+                env={},
+            )
+            self.assertEqual(fin_res.exit_code, ipd_lifecycle.EXIT_FINDINGS)
+            self.assertTrue(plan_path.is_file(), "refused plan must remain in pending/")
+            fin_refusal = f"refused: {fin_res.message}\n" + "\n".join(
+                f"  {f}" for f in fin_res.findings
+            )
+            self.assertTrue(
+                runner_shared.finalize_refusal_is_retryable(fin_refusal),
+                f"finalize refusal must be retryable: {fin_refusal!r}",
+            )
+
+    def test_candidate_state_exemptions_pre_cutover_undated_and_orchestrator(
+        self,
+    ) -> None:
+        """Pre-cutover dated plans, undated fixtures, and orchestrators stay exempt in candidate verification."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "repo"
+            _init_candidate_git_repo(repo)
+            (repo / "src").mkdir(parents=True, exist_ok=True)
+            (repo / "src" / "app.py").write_text("X = 1\n", encoding="utf-8")
+
+            bad_e_block = (
+                "- [x] E-01 Update `src/app.py`\n"
+                "  - Depends on: none\n"
+                "  - Expected outcome: updated.\n"
+                "  - Action receipt: commit:deadbee, agent_workflows/no_such_module.py\n"
+                "  - Execution state: performed"
+            )
+            bad_v_block = (
+                "- [x] V-01 validates E-01\n"
+                "  - Required evidence: pytest.\n"
+                "  - Observed evidence: python3 -m pytest tests/test_app.py -> 1 passed, exit 0\n"
+                "  - Evidence binding: commit:deadbee, agent_workflows/no_such_module.py\n"
+                "  - Result: pass"
+            )
+            orch_e_block = (
+                "- [x] E-01 CONFIRM abc123 REACHED executed\n"
+                "  - Depends on: none\n"
+                "  - Expected outcome: child executed.\n"
+                "  - Action receipt: commit:deadbee, agent_workflows/no_such_module.py\n"
+                "  - Execution state: performed"
+            )
+
+            # Direct verify_candidate_evidence_bindings checks for all three exemptions.
+            pre_cutover_text = _legacy_plan(
+                date="2026-12-29", e_block=bad_e_block, v_block=bad_v_block
+            )
+            undated_text = _legacy_plan(
+                date=None, e_block=bad_e_block, v_block=bad_v_block
+            )
+            orch_text = _legacy_plan(
+                date="2026-12-30",
+                kind="orchestrator",
+                e_block=orch_e_block,
+                v_block=bad_v_block,
+            )
+            post_cutover_text = _legacy_plan(
+                date="2026-12-30", e_block=bad_e_block, v_block=bad_v_block
+            )
+
+            self.assertEqual(
+                ipd_lifecycle.verify_candidate_evidence_bindings(
+                    repo, pre_cutover_text, base_head="HEAD", changed_paths=[]
+                ),
+                [],
+                "pre-cutover dated plan (< 2026-12-30) must be exempt",
+            )
+            self.assertEqual(
+                ipd_lifecycle.verify_candidate_evidence_bindings(
+                    repo, undated_text, base_head="HEAD", changed_paths=[]
+                ),
+                [],
+                "undated fixture must be exempt",
+            )
+            self.assertEqual(
+                ipd_lifecycle.verify_candidate_evidence_bindings(
+                    repo, orch_text, base_head="HEAD", changed_paths=[]
+                ),
+                [],
+                "post-cutover orchestrator must be exempt",
+            )
+            # Positive control: post-cutover child MUST emit both IPD-S409 and IPD-S410.
+            post_findings = ipd_lifecycle.verify_candidate_evidence_bindings(
+                repo, post_cutover_text, base_head="HEAD", changed_paths=[]
+            )
+            self.assertTrue(
+                any(f.startswith("IPD-S409 ") for f in post_findings), post_findings
+            )
+            self.assertTrue(
+                any(f.startswith("IPD-S410 ") for f in post_findings), post_findings
+            )
+
+            # End-to-end finalize_precheck on a pre-cutover dated plan (2026-12-29) passes despite bad bindings.
+            pre_id = "ev1003"
+            pre_plan = RecordBuilder(repo).plan(
+                id6=pre_id,
+                title="Pre-cutover Grandfathered Plan",
+                when="2026-12-29",
+                plan_role="child",
+                scope_paths="src/app.py",
+                item_dependencies="none",
+                status="approved",
+                work_kind="chore",
+                priority="low",
+                author="tester",
+                highest_e_allocated="01",
+                set="demo",
+                order=3,
+                slug="pre-cutover-exempt",
+                disposition="pending",
+                approval="2026-12-29, human: approved",
+                readiness="go-pending-approval",
+                body=_child_plan_body(),
+            )
+            assert isinstance(pre_plan, Path)
+            _commit_candidate_all(repo, "commit pre-cutover plan")
+
+            begin_res = ipd_lifecycle.begin(
+                repo,
+                pre_plan,
+                "tester model=m",
+                timestamp="2026-12-29T10:00:00Z",
+                env={},
+            )
+            self.assertEqual(begin_res.exit_code, ipd_lifecycle.EXIT_OK, begin_res)
+
+            (repo / "src" / "app.py").write_text("X = 3\n", encoding="utf-8")
+            _commit_candidate_all(repo, "update app for pre-cutover plan")
+            _rewrite_plan_body(
+                pre_plan,
+                _child_plan_body(
+                    e_checked=True,
+                    e_state="performed",
+                    e_receipt="commit:deadbee, agent_workflows/no_such_module.py",
+                    v_checked=True,
+                    v_result="pass",
+                    v_observed="python3 -m pytest tests/test_app.py -> 1 passed, exit 0",
+                    v_binding="commit:deadbee, agent_workflows/no_such_module.py",
+                ),
+            )
+            rc, msg, _ev, findings = ipd_lifecycle.finalize_precheck(repo, pre_plan)
+            self.assertEqual(
+                rc,
+                ipd_lifecycle.EXIT_OK,
+                f"pre-cutover plan must remain exempt in finalize_precheck: msg={msg!r} findings={findings!r}",
+            )
+            self.assertEqual(findings, ())
 
 
 if __name__ == "__main__":
