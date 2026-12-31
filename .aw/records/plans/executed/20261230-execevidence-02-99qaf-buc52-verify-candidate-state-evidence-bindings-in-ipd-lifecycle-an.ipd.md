@@ -1,6 +1,6 @@
 ---
 id: 99qaf-buc52
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/99qaf-buc52.jsonl; use `aw show 99qaf-buc52`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Verify candidate-state evidence bindings in ipd_lifecycle and scaffold Action receipt in ipd_authoring
