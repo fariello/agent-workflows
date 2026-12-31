@@ -1564,7 +1564,11 @@ def synth_active_run_candidates(repo_root: Optional[Path] = None) -> List[str]:
     Reads only each candidate's ``state.json`` directly without constructing the CLI parser so
     dynamic completion stays comfortably within the 50 ms budget.
     """
-    from agent_workflows.runner_shared import path_is_within_analytics, state_root
+    from agent_workflows.runner_shared import (
+        path_is_within_analytics,
+        resolve_analytics_roots,
+        state_root,
+    )
 
     root = _repo_root(repo_root)
     runs_dir = state_root(root)
@@ -1572,11 +1576,16 @@ def synth_active_run_candidates(repo_root: Optional[Path] = None) -> List[str]:
     try:
         if not runs_dir.is_dir():
             return out
+        analytics_roots = resolve_analytics_roots(
+            root, resolved_state_root=runs_dir.resolve()
+        )
         for child in sorted(runs_dir.iterdir()):
             if (
-                not child.is_dir()
-                or not child.name.startswith("run-")
-                or path_is_within_analytics(child, root)
+                not child.name.startswith("run-")
+                or not child.is_dir()
+                or path_is_within_analytics(
+                    child, root, analytics_roots=analytics_roots
+                )
             ):
                 continue
             state_file = child / "state.json"
