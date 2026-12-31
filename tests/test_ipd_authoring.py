@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import json
 import os
 import re
 import shutil
@@ -764,11 +765,18 @@ class ScaffoldDurableCarrierGateTests(unittest.TestCase):
             # Assertion 2: untouched scaffold still reports unfinished via authoring_placeholders_resolved
             self.assertFalse(A.authoring_placeholders_resolved(text))
 
-            # Assertion 3: editing example question heading to a real heading with - Status: open
-            # and no carrier MUST still produce the check.ipd-uncarried-obligation finding
+            # Assertion 3: inserting a real uncarried open question under ## Open questions
+            # with - Status: open and no carrier MUST still produce check.ipd-uncarried-obligation
             edited_text = text.replace(
-                "### OQ-01: TODO a question", "### OQ-01: Real question to be answered?"
+                "## Open questions\n\nNone.",
+                "## Open questions\n\n"
+                "### OQ-01: Real question to be answered?\n\n"
+                "- Blocking: no\n"
+                "- Status: open\n"
+                "- Owner: none\n"
+                "- Resolution or deferral rationale: TODO.",
             )
+            self.assertNotEqual(edited_text, text)
             plan_file.write_text(edited_text, encoding="utf-8")
             findings_edited = ce.check_durable_carrier(repo_root)
             self.assertEqual(len(findings_edited), 1)
@@ -1179,7 +1187,6 @@ class ActionReceiptScaffoldAndSyncTests(unittest.TestCase):
             "- [ ] E-01 TODO one observable action.": "- [ ] E-01 Update `agent_workflows/ipd_authoring.py`.",
             "  - Expected outcome: TODO observable result.": "  - Expected outcome: scaffold emits Action receipt.",
             "Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids.": "",
-            "### OQ-01: TODO a question\n\n- Blocking: no\n- Status: open\n- Owner: none\n- Resolution or deferral rationale: TODO.": "No open questions.",
             "  - Required evidence: TODO falsifiable evidence.": "  - Required evidence: paste pytest output.",
             "TODO: approval + execution gate prose (execution contract, post-gate lifecycle move).": "Execution contract ready.",
         }
@@ -1273,6 +1280,160 @@ class ActionReceiptScaffoldAndSyncTests(unittest.TestCase):
             S.DISPOSITION_CONFORMING,
             [d.message for d in res.diagnostics],
         )
+
+
+class ScaffoldOpenQuestionsV2Tests(unittest.TestCase):
+    """Fresh IPD scaffolds guide authors to `aw oq add` (aw.question/v2) instead of legacy v1 stubs."""
+
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._td.name)
+        self.plans = _init_project(self.tmp)
+
+    def tearDown(self):
+        self._td.cleanup()
+
+    def _run_cli(self, argv):
+        from agent_workflows import cli
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = cli.main(argv)
+        return rc, buf.getvalue()
+
+    def test_fresh_child_and_orchestrator_scaffolds_emit_v2_oq_guidance_and_lint_conforming(
+        self,
+    ):
+        cases = (
+            ("child", "1", self.plans / "20261231-oqv2-01-ch2001-child.ipd.md"),
+            ("orchestrator", "0", self.plans / "20261231-oqv2-00-or2001-orch.ipd.md"),
+        )
+        for role, order, plan_path in cases:
+            with self.subTest(role=role):
+                rc, out = self._run_cli(
+                    [
+                        "ipd",
+                        "scaffold",
+                        "--plan-role",
+                        role,
+                        "--dir",
+                        str(self.tmp),
+                        "--set",
+                        "oqv2",
+                        "--order",
+                        order,
+                        "--title",
+                        f"Fresh {role.title()} Plan",
+                        "--author",
+                        "tester",
+                        "--priority",
+                        "medium",
+                        "--work-kind",
+                        "chore",
+                        "--path",
+                        str(plan_path),
+                        "--apply",
+                    ]
+                )
+                self.assertEqual(rc, 0, out)
+                text = plan_path.read_text(encoding="utf-8")
+
+                # Open questions section emits None. plus the aw oq add HTML comment.
+                oq_body = text.split("## Open questions\n\n", 1)[1].split("\n## ", 1)[0]
+                self.assertTrue(oq_body.startswith("None.\n\n<!--"), oq_body)
+                self.assertIn("aw oq add <id6> --from-json <FILE|->", oq_body)
+                self.assertIn("aw.question/v2", oq_body)
+                self.assertNotIn("### OQ-01", text)
+                self.assertNotIn("- Resolution or deferral rationale: TODO.", text)
+
+                # CLI `aw ipd lint` reports conforming at the author checkpoint.
+                lint_rc, lint_out = self._run_cli(
+                    ["ipd", "lint", "--phase", "author", "--json", str(plan_path)]
+                )
+                self.assertEqual(lint_rc, 0, lint_out)
+                lint_payload = json.loads(lint_out)
+                self.assertEqual(lint_payload["status"], "clean", lint_payload)
+                self.assertEqual(lint_payload["exit_code"], 0, lint_payload)
+                res = L.lint_file(plan_path, checkpoint="author")
+                self.assertEqual(
+                    res.disposition,
+                    S.DISPOSITION_CONFORMING,
+                    [d.message for d in res.diagnostics],
+                )
+
+    def test_legacy_pre_cutover_oq_stub_still_detected_as_unfinished_and_skipped_by_carrier_check(
+        self,
+    ):
+        from agent_workflows import check_engine as ce
+
+        plan_path = self.plans / "20261231-oqv2-02-ch2002-legacy.ipd.md"
+        rc, out = self._run_cli(
+            [
+                "ipd",
+                "scaffold",
+                "--plan-role",
+                "child",
+                "--dir",
+                str(self.tmp),
+                "--set",
+                "oqv2",
+                "--order",
+                "2",
+                "--title",
+                "Pre-Cutover Draft",
+                "--author",
+                "tester",
+                "--priority",
+                "medium",
+                "--work-kind",
+                "chore",
+                "--scope-paths",
+                "agent_workflows/ipd_authoring.py",
+                "--path",
+                str(plan_path),
+                "--apply",
+            ]
+        )
+        self.assertEqual(rc, 0, out)
+        text = plan_path.read_text(encoding="utf-8")
+        # Resolve every non-OQ placeholder, then simulate a pre-cutover draft carrying the legacy OQ-01 stub.
+        for old, new in (
+            (
+                "TODO: one or two sentences on what this plan achieves and why.",
+                "Legacy draft goal.",
+            ),
+            ("- [ ] E-01 TODO one observable action.", "- [ ] E-01 Perform action."),
+            (
+                "  - Expected outcome: TODO observable result.",
+                "  - Expected outcome: done.",
+            ),
+            (
+                "Add further leaves as `- [ ] E-NEW <action>` and run `aw ipd sync` to assign ids.",
+                "",
+            ),
+            (
+                "  - Required evidence: TODO falsifiable evidence.",
+                "  - Required evidence: pytest output.",
+            ),
+            (
+                "TODO: approval + execution gate prose (execution contract, post-gate lifecycle move).",
+                "Execution contract ready.",
+            ),
+        ):
+            text = text.replace(old, new)
+        legacy_text = text.replace(
+            "## Open questions\n\nNone.",
+            "## Open questions\n\n"
+            "### OQ-01: TODO a question\n\n"
+            "- Blocking: no\n"
+            "- Status: open\n"
+            "- Owner: none\n"
+            "- Resolution or deferral rationale: TODO.",
+        )
+        plan_path.write_text(legacy_text, encoding="utf-8")
+
+        self.assertFalse(A.authoring_placeholders_resolved(legacy_text))
+        self.assertEqual(ce.check_durable_carrier(self.tmp), [])
 
 
 if __name__ == "__main__":

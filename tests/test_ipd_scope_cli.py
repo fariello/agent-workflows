@@ -95,22 +95,6 @@ def _fill_plan_body(plan: Path) -> None:
         "  - Required evidence: pasted `pytest tests/test_app.py` output showing 1 passed.",
     )
     text = text.replace(
-        "### OQ-01: TODO a question",
-        "None.",
-    )
-    text = text.replace(
-        "- Blocking: no",
-        "",
-    )
-    text = text.replace(
-        "- Options: A | B",
-        "",
-    )
-    text = text.replace(
-        "- Proposed default: A",
-        "",
-    )
-    text = text.replace(
         "TODO: approval + execution gate prose (execution contract, post-gate lifecycle move).",
         "Follow the repository execution contract and post-gate lifecycle transition.",
     )
@@ -339,6 +323,8 @@ def test_ipd_set_scope_paths_flag_unblocks_to_review_in_one_call(
     assert rc == 0, out + err
     id6, plan = _single_plan(repo)
     _fill_plan_body(plan)
+    rc, out, err = _run_aw(repo, ["ipd", "dependencies", "set", id6, "none", "--yes"])
+    assert rc == 0, out + err
 
     rc, out, err = _run_aw(
         repo,

@@ -53,12 +53,11 @@ TODO: this plan runs no tests; name the child plan (by id6) that performs the wh
 
 ## Open questions
 
-### OQ-01: TODO a question
+None.
 
-- Blocking: no
-- Status: open
-- Owner: none
-- Resolution or deferral rationale: TODO.
+<!-- To add an open question that requires a human decision, run:
+     aw oq add <id6> --from-json <FILE|->
+     (uses the structured aw.question/v2 schema; do not write legacy ### OQ-* Markdown blocks). -->
 
 ## Validation and cross-check (verify before reporting the Set complete)
 

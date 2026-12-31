@@ -57,12 +57,11 @@ TODO: specs/docs to update, or 'N/A with reason'.
 
 ## Open questions
 
-### OQ-01: TODO a question
+None.
 
-- Blocking: no
-- Status: open
-- Owner: none
-- Resolution or deferral rationale: TODO.
+<!-- To add an open question that requires a human decision, run:
+     aw oq add <id6> --from-json <FILE|->
+     (uses the structured aw.question/v2 schema; do not write legacy ### OQ-* Markdown blocks). -->
 
 ## Validation and cross-check (verify before reporting done)
 

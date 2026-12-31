@@ -1084,13 +1084,13 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "d63d82c62978f0aaa3bd5bc01c021d47c8b5e8248271195239fe6deff7f8798f"
+      "sha256": "a2582aab6f74767863535dbdfb2071b85409457b905c59831a24940597c64b34"
     },
     ".aw/system/workflows/assess/templates/orchestrator-ipd.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "d6cd3d33ae23beef6a8c9eb7554e2c3592f816aa846ef51bbc604fd60c8135f8"
+      "sha256": "169a108dbcd23269456ebba8709a0c40505755d0ebe91ea3ae7cf29110f90d93"
     },
     ".aw/system/workflows/assess/templates/run-report.md": {
       "host": "",

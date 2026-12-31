@@ -323,12 +323,15 @@ def build_skeleton(
             lines.append("")
             lines.append(_validation_placeholder())
         elif h == S.H_OPEN_QUESTIONS:
-            lines.append("### OQ-01: TODO a question")
+            lines.append("None.")
             lines.append("")
-            lines.append("- Blocking: no")
-            lines.append("- Status: open")
-            lines.append("- Owner: none")
-            lines.append("- Resolution or deferral rationale: TODO.")
+            lines.append(
+                "<!-- To add an open question that requires a human decision, run:"
+            )
+            lines.append("     aw oq add <id6> --from-json <FILE|->")
+            lines.append(
+                "     (uses the structured aw.question/v2 schema; do not write legacy ### OQ-* Markdown blocks). -->"
+            )
         elif h == S.H_APPROVAL_GATE:
             lines.append(_gate_body())
         else:
