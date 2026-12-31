@@ -1,6 +1,6 @@
 ---
 id: 86zaq-fez18
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/86zaq-fez18.jsonl; use `aw show 86zaq-fez18`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stop scaffolding legacy v1 OQ stubs in IPD skeletons and assess templates
