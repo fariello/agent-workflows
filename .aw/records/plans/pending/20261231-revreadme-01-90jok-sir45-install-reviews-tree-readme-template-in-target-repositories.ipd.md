@@ -1,6 +1,6 @@
 ---
 id: 90jok-sir45
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/90jok-sir45.jsonl; use `aw show 90jok-sir45`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Install reviews tree README template in target repositories
@@ -34,7 +34,7 @@ flowchart TD
     Layout -->|Yes: aw| Exists{"Target .aw/records/reviews/README.md exists?"}
     Exists -->|No| DryNew{"dry_run?"}
     DryNew -->|Yes| LogDryNew["Record [install, dry-run]"]
-    DryNew -->|No| WriteNew["Write template bytes, queue optional git add, record [install]"]
+    DryNew -->|No| WriteNew["Write template bytes, queue optional git add if in-repo, record [install]"]
     Exists -->|Yes| Classify["classify_records_root_readme against expected and RETIRED_SCAFFOLD_README_HASHES['reviews']"]
     Classify -->|current| LogCur["Skip: record [already current]"]
     Classify -->|user-owned| LogPres["Skip: record [preserved]"]
@@ -42,7 +42,7 @@ flowchart TD
     DryUp -->|Yes| LogDryUp["Record [overwrite, dry-run]"]
     DryUp -->|No| Backup{"backup enabled?"}
     Backup -->|Yes| DoBackup["Copy existing file to backup path"]
-    Backup -->|No| WriteUp["Overwrite with template bytes, queue optional git add, record [overwrite]"]
+    Backup -->|No| WriteUp["Overwrite with template bytes, queue optional git add if in-repo, record [overwrite]"]
     DoBackup --> WriteUp
 ```
 
@@ -132,7 +132,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
    - Add `("reviews", "reviews-README.md", ".aw/records/reviews/README.md", "guards the reviews README retired hash census and repair path")` to `SCAFFOLD_README_SPECS`.
    - Add `_INITIAL_REVISION_SCAFFOLD_KEYS: frozenset[str] = frozenset({"reviews"})`.
    - Update `_require_repo_history` so keys in `_INITIAL_REVISION_SCAFFOLD_KEYS` do not fail when `history.revisions_by_key[key]` is empty.
-   - Update `test_key_and_scaffold_member_parity` so an empty `RETIRED_SCAFFOLD_README_HASHES[key]` fails unless `key in _INITIAL_REVISION_SCAFFOLD_KEYS` (and still requires `isinstance(retired, frozenset)` and non-empty scaffold bytes).
+   - Update `test_key_and_scaffold_member_parity` so `RETIRED_SCAFFOLD_README_HASHES[key]` must be a `frozenset`, and an empty `frozenset()` fails unless `key in _INITIAL_REVISION_SCAFFOLD_KEYS` AND `self._load_repo_history().revisions_by_key.get(key)` is empty (while still requiring non-empty scaffold bytes). Once a future v2 commit exists, an unretired v1 fails both `test_key_and_scaffold_member_parity` and `test_all_scaffold_readme_keys_classify_prior_committed_revisions_as_known_stale`.
    - Update `test_in_process_ensurers_repair_previous_revision_and_preserve_custom_text_for_every_key` to call `engine.ensure_reviews_readmes(...)` in both the repair and preserve passes; for any key with empty `prior_revisions_by_key[key]` (specifically `"reviews"` on v1), seed a synthetic prior revision and patch `engine.RETIRED_SCAFFOLD_README_HASHES` for that key during the repair pass so `ensure_reviews_readmes`'s `[overwrite]` path is exercised in-process alongside the other ensurers.
    - Add coverage verifying `_find_unretired_template_revisions` flags an uncommitted and committed v1-to-v2 edit of `reviews-README.md` in a temporary git repository with remediation naming `agent_workflows/engine.py::RETIRED_SCAFFOLD_README_HASHES["reviews"]`.
 4. **Update `tests/test_doctor_doc_parity.py` and `tests/test_records_readme_pointers.py` (E-04):**
@@ -158,8 +158,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 Run the targeted test modules first, then the repository's bare routine gate and type check, pasting actual runner output:
 
-1. Targeted tests:
-   `python3 -m pytest -o addopts="" tests/test_retired_scaffold_readme_hashes.py tests/test_doctor_doc_parity.py tests/test_records_readme_pointers.py tests/test_installer_scaffold_preview_parity.py tests/test_installer.py`
+1. Targeted tests (keep xdist parallelism active while including `slow`-marked `tests/test_installer.py`):
+   `python3 -m pytest -m "" tests/test_retired_scaffold_readme_hashes.py tests/test_doctor_doc_parity.py tests/test_records_readme_pointers.py tests/test_installer_scaffold_preview_parity.py tests/test_installer.py`
 2. Routine core gate:
    `python3 -m pytest`
 3. Static type gate:
@@ -178,30 +178,30 @@ No open questions.
 
 ## Validation and cross-check (verify before reporting done)
 
-Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)—as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction—name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
+Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: `.aw/system/workflows/templates/reviews-README.md` exists and passes content verification confirming (a) opening read-before-editing pointer and all four durable citation tokens (`path::Symbol`, `path#Heading`, `` `path` "text" ``, `aw check citations`), (b) zero occurrences of `agent_workflows/` `.py` paths, em/en dashes (`\u2014`, `\u2013`), `.agents/` legacy paths, or `plan-review-long`, and (c) zero `doctor.dangling-doc-reference` findings when installed into a fresh target repository (exercised via `tests/test_records_readme_pointers.py` and `tests/test_doctor_doc_parity.py`).
+  - Required evidence: Paste actual verification output confirming `.aw/system/workflows/templates/reviews-README.md` exists and passes content verification for (a) opening read-before-editing pointer and all four durable citation tokens (`path::Symbol`, `path#Heading`, `` `path` "text" ``, `aw check citations`), (b) zero occurrences of `agent_workflows/` `.py` paths, em/en dashes (`\u2014`, `\u2013`), `.agents/` legacy paths, or `plan-review-long`, and (c) zero `doctor.dangling-doc-reference` findings when installed into a fresh target repository (exercised via `tests/test_records_readme_pointers.py` and `tests/test_doctor_doc_parity.py`).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: Passing runs of `python3 -m pytest -o addopts="" tests/test_installer_scaffold_preview_parity.py tests/test_retired_scaffold_readme_hashes.py tests/test_doctor_doc_parity.py` and `python3 -m mypy agent_workflows` demonstrating `ensure_reviews_readmes`, `collect_scaffold_members(..., category="reviews")`, `scaffold_readme_retired_hashes`, `iter_scaffold_readme_specs`, `_repair_or_skip_existing_readme`, `_install_into_repo_impl`, and clean-delta `--diff` preview parity work without type errors or regressions.
+  - Required evidence: Paste actual runner output from `python3 -m pytest -m "" tests/test_installer_scaffold_preview_parity.py tests/test_retired_scaffold_readme_hashes.py tests/test_doctor_doc_parity.py` and `python3 -m mypy agent_workflows` demonstrating `ensure_reviews_readmes`, `collect_scaffold_members(..., category="reviews")`, `scaffold_readme_retired_hashes`, `iter_scaffold_readme_specs`, `_repair_or_skip_existing_readme`, `_install_into_repo_impl`, and clean-delta `--diff` preview parity work without type errors or regressions.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: Passing run of `python3 -m pytest -o addopts="" tests/test_retired_scaffold_readme_hashes.py` showing key and member parity for `"reviews"`, in-process repair and custom-text preservation via `engine.ensure_reviews_readmes`, and unretired v1-to-v2 template edit detection for `reviews-README.md`.
+  - Required evidence: Paste actual runner output from `python3 -m pytest -m "" tests/test_retired_scaffold_readme_hashes.py` showing key and member parity for `"reviews"`, in-process repair and custom-text preservation via `engine.ensure_reviews_readmes`, and unretired v1-to-v2 template edit detection for `reviews-README.md`.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: Passing run of `python3 -m pytest -o addopts="" tests/test_doctor_doc_parity.py tests/test_records_readme_pointers.py` confirming `.aw/records/reviews/README.md` appears in `aw` doc-parity specs (absent in `legacy`), reports `current` on fresh install and `user-owned` with zero drift on healthy customized copies, and passes all pointer and citation assertions.
+  - Required evidence: Paste actual runner output from `python3 -m pytest -m "" tests/test_doctor_doc_parity.py tests/test_records_readme_pointers.py` confirming `.aw/records/reviews/README.md` appears in `aw` doc-parity specs (absent in `legacy`), reports `current` on fresh install and `user-owned` with zero drift on healthy customized copies, and passes all pointer and citation assertions.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-05 validates E-05
-  - Required evidence: Passing runs of `python3 -m pytest -o addopts="" tests/test_installer.py` (confirming the new reviews README install, upgrade, preserve, and legacy-skip regression test plus coalesced optional git-add assertions pass) and the bare routine gate `python3 -m pytest`, with actual runner output pasted.
+  - Required evidence: Paste actual runner output from `python3 -m pytest -m "" tests/test_installer.py` (confirming the new reviews README install, upgrade, preserve, and legacy-skip regression test plus coalesced optional git-add assertions pass) and the bare routine gate `python3 -m pytest`.
   - Observed evidence:
   - Result: pending
 
@@ -211,10 +211,12 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
+Human review and explicit approval (`aw ipd set approved 90jok-sir45 --by-human --message ...`) are required before execution.
+
 Execution contract (binding on the executing agent):
 
 1. **Open questions**: All open questions are resolved (`No open questions.`).
 2. **Scope fence**: Declared `Scope-Paths` are `.aw/system/workflows/templates/reviews-README.md`, `agent_workflows/engine.py`, `tests/test_retired_scaffold_readme_hashes.py`, `tests/test_doctor_doc_parity.py`, `tests/test_records_readme_pointers.py`, and `tests/test_installer.py`. Do not expand scope casually; if the work genuinely requires editing a file outside the fence, make the edit and justify it in the two-way scope reconciliation at finalize (`--scope-reason` / `--scope-ack`). Stop only for a genuinely unsafe condition such as an unresolvable conflict with a concurrent edit or missing prerequisite symbols.
 3. **Honesty and empirical validation (HARD MUST)**: Execute every required test command and paste the actual runner output as `Observed evidence`. Never claim un-run tests passed. Write behavioral tests only (no `inspect`, `ast`, regex, or source-text code-pinning tests).
 4. **Path-scoped commits and no pushing**: Commit only this plan's changed files via `aw commit 90jok-sir45 -- <paths>`. Never run `git add -A`, bare `git add`, or `git commit -a`, and never push without an explicit human request or directive.
-5. **Post-gate lifecycle transition**: After all `E-*` items are `performed` and all `V-*` items are `pass`, finalize the plan with `aw ipd finalize 90jok-sir45 --actor <agent/model> --message "<summary>" --apply` (which runs pre-transition and post-transition gates, reconciles scope, moves the plan into `.aw/records/plans/executed/`, and creates the path-scoped lifecycle commit).
+5. **Post-gate lifecycle transition**: Finalization is required once all `E-*` items are `performed` and all `V-*` items have pasted passing evidence. When running under a runner (`AW_EXECUTION_ROLE=worker`), the runner owns `aw ipd finalize` and the worker must not call it; in a standalone session, run `aw ipd finalize 90jok-sir45 --actor <agent/model> --message "<summary>" --apply` (which runs pre-transition and post-transition gates, reconciles scope, moves the plan into `.aw/records/plans/executed/`, and creates the path-scoped lifecycle commit; never hand-run `git mv` to `executed/`).
