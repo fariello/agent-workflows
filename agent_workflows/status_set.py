@@ -2759,6 +2759,30 @@ def _prepare_status_change(
                         _demotion_warning = stale_warn
             except Exception:
                 pass
+            try:
+                from agent_workflows import (
+                    artifact_meta as _sum_am,
+                    plan_readiness as _sum_pr,
+                )
+
+                _sum_id = rec.id6 or _sum_am.read_mirror_id6(rec.raw_text or "")
+                if _sum_id:
+                    _sum_ctx = _meta_context_for_repo(
+                        repo_root or _staleness_root_for_record(rec.path, repo_root)
+                    )
+                    with _sum_am.ephemeral_if_uninitialized():
+                        _sum_hist = _sum_am.history(_sum_id, project_context=_sum_ctx)
+                    _sum_info = _sum_pr.latest_gate_findings_summary(_sum_hist)
+                    _sum_line = _sum_pr.format_gate_findings_summary(
+                        _sum_info, stale=bool(_plan_stale)
+                    )
+                    if _sum_line:
+                        if _demotion_warning:
+                            _demotion_warning = f"{_demotion_warning}\n{_sum_line}"
+                        else:
+                            _demotion_warning = _sum_line
+            except Exception:
+                pass
     else:
         message = getattr(args, "message", None) or default_message
     actor = getattr(args, "actor", None) or "aw set"

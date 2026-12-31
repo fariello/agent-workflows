@@ -13,7 +13,7 @@ TODO: one or two sentences on what this plan achieves and why.
 
 ## Detailed Implementation Checklist (TODO)
 
-Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
+Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one focused step (one concern, about one file) and its V-item names each unit it covers with its own check; aim for about 5 E-items and 8 work Scope-Paths (guidance, `IPD-Z603`). When an item bundles multiple concerns, split the E-item inside this plan first; split into separate child IPDs only when independent execution, verification, recovery, authorization, or delivery materially improves the whole job. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
 ### Task group 1: TODO
 

@@ -516,7 +516,15 @@ execution unless `--full-auto` is used.
 
 ## 10. Split step
 
-When R6 recommends a split and S7 writes `no-go`, the runner schedules a split step for the plan.
+When R6 recommends a split and S7 writes `no-go`, the runner evaluates strict dispatch authorization (`agent_workflows/review_split.py::authorize_post_review_split`, research `32sum-ken83` Phase 1B) before scheduling a split step. Historical parsing (`extract_r6_split_recommendation`) remains separate and does not by itself authorize automated replacement. Automatic replacement runs only when the current review round contains:
+
+- exactly one `### Step R6` section starting with `- Checked:`;
+- exactly one standalone `- Split-Recommended: yes` line (duplicate, conflicting, malformed, or `no` values never trigger replacement, and prose or `### Findings` text alone never triggers replacement);
+- a valid lowercase letter-first `Proposed-Set`, non-empty `Orchestrator-Scope`, and at least one `Child-Plans` boundary;
+- a corresponding current-round `REPLAN` finding tied to decomposition/split; and
+- a matching gate `op: review` event recording `REJECT - NEEDS REPLAN` with readiness `no-go` for the current round.
+
+Optional split preferences on a sound plan record `- Split-Recommended: no` and surface through the gate review's `--findings-summary` rather than triggering replacement.
 
 ```mermaid
 flowchart TD

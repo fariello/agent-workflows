@@ -96,8 +96,11 @@ If the approach is fundamentally unsound and cannot be repaired with bounded
 edits, mark `REPLAN`, explain why, and describe the minimum shape of a sound
 replacement. Name one recovery case from `../rejected-plan-recovery.md`:
 redesign, split, blocked, or abandonment (bounded revision is not `REPLAN`).
-List every original obligation the replacement must carry, and do not invent
-decisions that require the human.
+For decomposition specifically, apply `.aw/system/workflows/plan-review/steps/r6-decomposition.md#Shared grouping rule`:
+a materially better alternative grouping on a sound single plan is an optional
+design preference recorded in notes and `--findings-summary`, never a fabricated
+finding or `REPLAN`. List every original obligation the replacement must carry,
+and do not invent decisions that require the human.
 
 Make sure that every edit you made in this step conforms to the proofreading instructions.
 

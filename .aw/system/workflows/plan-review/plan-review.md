@@ -92,7 +92,8 @@ proves STRUCTURE and STATE only (heading order, `E-*`/`V-*` bijection, state leg
 and coarse count thresholds); it establishes nothing semantic (coverage, correctness, evidence
 sufficiency, truthful blocking-classification, or conceptual density per E-item), so the semantic
 review below remains fully required and separate. A passing count-based size lint does NOT
-clear right-sizing; conceptual density must be evaluated in semantic review.
+clear right-sizing; evaluate grouping using `.aw/system/workflows/plan-review/steps/r4-engineering.md` and `.aw/system/workflows/plan-review/steps/r6-decomposition.md#Shared grouping rule`
+(distinguishing checklist reorganization from plan-Set replacement, and optional preference from `REPLAN`).
 
 ### Tool-call and edit batching
 Keep review thoroughness unchanged while avoiding single-probe turn explosion:

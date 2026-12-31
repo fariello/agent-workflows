@@ -156,8 +156,10 @@ Then read the selected lens file and adopt its focus, lead personas, and rubric.
 4. **Guard scope and right-sizing (KISS):** the Complexity axis is the counterweight to fix-by-default.
    Flag over-scope (untraceable to a need - propose removal/deferral) and under-scope
    (a needed capability that is missing - propose adding it). Enforce right-sizing: each E-item
-   must address one concern and be executable in one focused pass; split when an E-item names
-   multiple distinct deliverables or touches multiple independent test-surfaces. Do not gold-plate.
+   addresses one coherent concern executable in one focused pass; when an E-item bundles distinct
+   deliverables or independent test-surfaces, split the E-item inside the same IPD first, and split
+   into separate child IPDs only when independent execution, verification, recovery, authorization,
+   or delivery materially improves the whole result. Do not gold-plate.
 5. **Write the IPD** to the pending-plans directory. In an `aw`-managed repository, create
    the plan via `aw ipd scaffold` (or write it under `<aw path records>/plans/pending/`).
    In `public-target-private-companion` repositories, target-local `.aw/records/` must never
@@ -206,8 +208,9 @@ explicit **approval and execution gate** stating the plan must be human-approved
 execution and is not auto-run.
 
 Structure each task group and execution leaf around one concern executable in one focused pass;
-split when an E-item names multiple distinct deliverables or touches multiple independent
-test-surfaces. A passing count-based size lint measures count, not conceptual density.
+split bundled E-items inside the same plan first, and split into separate child IPDs only when
+independent execution, verification, recovery, authorization, or delivery justifies separate plan
+boundaries. A passing count-based size lint measures count, not conceptual density.
 
 Keep the IPD honest and self-contained enough that a different agent or engineer could
 execute it later with no other context (the cold-start standard).

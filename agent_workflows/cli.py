@@ -21390,6 +21390,43 @@ def _run_show(
 
         for idx, p in enumerate(unique):
             term.heading(str(p))
+            if p.name.endswith(".ipd.md"):
+                try:
+                    from agent_workflows import (
+                        artifact_meta as _show_am,
+                        meta_cli as _show_meta_cli,
+                        plan_readiness as _show_pr,
+                    )
+
+                    _show_ctx = _show_meta_cli.meta_context(repo_root)
+                    _show_id = (
+                        matched_ids[idx]
+                        if idx < len(matched_ids) and matched_ids[idx]
+                        else None
+                    )
+                    if not _show_id:
+                        _found = _show_meta_cli.resolve_selector(_show_ctx, str(p))
+                        _show_id = _found[0] if _found else None
+                    if _show_id:
+                        with _show_am.ephemeral_if_uninitialized():
+                            _show_hist = _show_am.history(
+                                _show_id, project_context=_show_ctx
+                            )
+                        _sum_info = _show_pr.latest_gate_findings_summary(_show_hist)
+                        if _sum_info is not None:
+                            _stale_map = _show_pr.review_staleness_index(repo_root, [p])
+                            _rel_key = (
+                                p.resolve().relative_to(repo_root.resolve()).as_posix()
+                                if p.resolve().is_relative_to(repo_root.resolve())
+                                else p.name
+                            )
+                            _sum_line = _show_pr.format_gate_findings_summary(
+                                _sum_info, stale=bool(_stale_map.get(_rel_key))
+                            )
+                            if _sum_line:
+                                print(_sum_line)
+                except Exception:
+                    pass
             print(p.read_text(encoding="utf-8"))
             if want_runs and runs_cov is not None:
                 from agent_workflows import meta_cli as _show_meta_cli

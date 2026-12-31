@@ -10,7 +10,7 @@ Answer each of the five tier questions below in the review record's `### Step T`
 
 When run by a runner, the runner supplies the pre-pass facts in the first prompt (whether `scope_paths` names a `.spec.md` file, the execution-item and task-group counts, and the `scope_paths` list). An interactive reviewer collects them itself from `aw show <id6>` and the plan file.
 
-Guidance in the step file, not a rule: a "yes" to question 1, 2, or 5 usually means `standard` or `complex`; `simple` fits a change where every answer is "no" and the change is small.
+Guidance in the step file, not a rule: a "yes" to question 1, 2, or 5 usually means `standard` or `complex`; `simple` fits a change where every answer is "no" and the change is small. Choose `complex` when evaluating a formal replacement Set (`R6`) is warranted.
 
 End your reply with the required last non-empty line:
 ```text

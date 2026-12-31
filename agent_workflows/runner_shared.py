@@ -44332,6 +44332,29 @@ def run_review_sequence(
         target_root, plan_file, id6=str(item.get("id6") or "") or None
     )
     review_text = _get_review_text()
+    try:
+        from agent_workflows import (
+            artifact_meta as _rs_am,
+            plan_readiness as _rs_pr,
+            review_split as _rs_split,
+        )
+
+        _rs_id6 = str(item.get("id6") or "").strip()
+        if _rs_id6:
+            _rs_ctx = _rs_split._meta_context(target_root)
+            with _rs_am.ephemeral_if_uninitialized():
+                _rs_hist = _rs_am.history(_rs_id6, project_context=_rs_ctx)
+            _rs_sum = _rs_pr.latest_gate_findings_summary(_rs_hist)
+            if _rs_sum is not None:
+                attempt["review_findings_summary"] = _rs_sum["findings_summary"]
+                attempt["review_findings_summary_round"] = _rs_sum["round"]
+                attempt["review_findings_summary_stale"] = False
+            else:
+                attempt.pop("review_findings_summary", None)
+                attempt.pop("review_findings_summary_round", None)
+                attempt.pop("review_findings_summary_stale", None)
+    except Exception:
+        pass
     if final_readiness in ("go", "go-pending-approval"):
         attempt["review_outcome"] = "completed-pass"
         exit_code = 0
@@ -44409,11 +44432,59 @@ def _run_post_review_split(
     """
     from agent_workflows import artifact_meta as _am, review_split
 
-    split_rec = review_split.extract_r6_split_recommendation(review_text)
-    if not split_rec.recommended:
+    orig_id6 = str(item.get("id6") or "").strip()
+    latest_gate_event: Mapping[str, Any] | None = None
+    if orig_id6:
+        try:
+            meta_ctx = review_split._meta_context(target_root)
+            with _am.ephemeral_if_uninitialized():
+                hist = _am.history(orig_id6, project_context=meta_ctx)
+            for ev in reversed(hist):
+                if (
+                    isinstance(ev, Mapping)
+                    and ev.get("op") == "review"
+                    and str(ev.get("review_kind") or "").strip().lower() == "gate"
+                ):
+                    latest_gate_event = ev
+                    break
+        except Exception:
+            latest_gate_event = None
+
+    auth = review_split.authorize_post_review_split(
+        review_text, gate_event=latest_gate_event
+    )
+    if not auth.authorized:
+        if auth.code == review_split.AUTH_DECLINED:
+            return session_id
+        attempt["review_split_outcome"] = "refused"
+        item["review_split_outcome"] = "refused"
+        attempt["review_split_refusal"] = {
+            "code": auth.code,
+            "reason": auth.reason,
+        }
+        append_jsonl(
+            run_dir / "events.jsonl",
+            {
+                "at": utc_now(),
+                "event": "review-split-refused",
+                "id6": orig_id6,
+                "attempt": attempt_no,
+                "code": auth.code,
+                "reason": auth.reason,
+                "initial_status": item.get("initial_status"),
+                "pre_review_status": attempt.get("rereview_demoted_from")
+                or (
+                    getattr(state_initial, "status", None)
+                    if state_initial is not None
+                    else None
+                ),
+            },
+        )
+        save_state(run_dir, state)
         return session_id
 
-    orig_id6 = str(item.get("id6") or "").strip()
+    split_rec = auth.recommendation
+
     init_st = item.get("initial_status")
     pre_st = attempt.get("rereview_demoted_from") or (
         getattr(state_initial, "status", None) if state_initial is not None else None

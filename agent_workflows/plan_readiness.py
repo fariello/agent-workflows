@@ -106,6 +106,8 @@ __all__ = [
     "is_review_history_entry",
     "last_plan_review_baseline",
     "last_plan_review_baseline_detail",
+    "latest_gate_findings_summary",
+    "format_gate_findings_summary",
     "newest_verdict",
     "recheck_conditions",
     "recheck_readiness",
@@ -927,6 +929,59 @@ def _format_log_review_citation_entry(ev: Mapping[str, Any]) -> str:
     if findings_summary and findings_summary not in " ".join(parts):
         parts.append(findings_summary)
     return f"- {date_part} {mid} ({actor_part}): {'; '.join(parts)}"
+
+
+def latest_gate_findings_summary(
+    events: Sequence[Mapping[str, Any]],
+) -> Optional[Dict[str, Any]]:
+    """Return the newest gate review event's ``findings_summary`` metadata, or None.
+
+    Inspects ONLY the newest ``op == "review"`` event with ``review_kind == "gate"``.
+    Never falls back to an earlier round's summary when the latest gate review omits
+    ``findings_summary``. No automation may infer approval or split authority from this text.
+    """
+    for ev in reversed(events):
+        if not isinstance(ev, Mapping):
+            continue
+        if ev.get("op") != "review":
+            continue
+        if str(ev.get("review_kind") or "").strip().lower() != "gate":
+            continue
+        raw = ev.get("findings_summary")
+        summary = " ".join(str(raw).split()) if isinstance(raw, str) else ""
+        if not summary:
+            return None
+        return {
+            "round": ev.get("round"),
+            "verdict": str(ev.get("verdict") or ev.get("legacy_verdict") or "").strip(),
+            "readiness": str(ev.get("readiness") or "").strip(),
+            "findings_summary": summary,
+        }
+    return None
+
+
+def format_gate_findings_summary(
+    info: Optional[Mapping[str, Any]],
+    *,
+    stale: bool = False,
+) -> str:
+    """Format a latest gate ``findings_summary`` line for human display, or ``""``."""
+    if not isinstance(info, Mapping):
+        return ""
+    summary = str(info.get("findings_summary") or "").strip()
+    if not summary:
+        return ""
+    rnd = info.get("round")
+    verdict = str(info.get("verdict") or "").strip()
+    labels: List[str] = []
+    if rnd is not None:
+        labels.append(f"round {rnd}")
+    if verdict:
+        labels.append(verdict)
+    if stale:
+        labels.append("STALE")
+    meta = f" ({', '.join(labels)})" if labels else ""
+    return f"review summary{meta}: {summary}"
 
 
 def _newest_log_review_verdict(

@@ -47,6 +47,33 @@ from agent_workflows import (
 REFUSAL_APPROVED = "split-refused-approved"
 REFUSAL_ALREADY_SPLIT = "split-refused-already-split"
 
+# Strict dispatch-authorization codes (Phase 1B, research 32sum-ken83 Section 3.4).
+AUTH_NO_R6 = "split-auth-no-r6"
+AUTH_MISSING_CHECKED = "split-auth-missing-checked"
+AUTH_DECISION_MISSING = "split-auth-decision-missing"
+AUTH_DECISION_CONFLICT = "split-auth-decision-conflict"
+AUTH_DECLINED = "split-auth-declined"
+AUTH_INCOMPLETE_BREAKDOWN = "split-auth-incomplete-breakdown"
+AUTH_NO_SPLIT_FINDING = "split-auth-no-split-finding"
+AUTH_VERDICT_MISMATCH = "split-auth-verdict-mismatch"
+
+_STRICT_ROUND_HEADING_RE = re.compile(r"(?m)^##\s+Round\s+(\d+)\b.*$")
+_H2_OR_H3_HEADING_RE = re.compile(r"(?m)^#{2,3}\s+")
+_SPLIT_DECISION_LINE_RE = re.compile(r"(?im)^\s*(?:-\s*)?Split-Recommended\s*:(.*)$")
+_SET_ID_GRAMMAR_RE = re.compile(r"^[a-z][a-z0-9-]{0,23}$")
+_SPLIT_FINDING_AREA_RE = re.compile(r"\b(?:r6|decomposition|split)\b", re.IGNORECASE)
+_SPLIT_FINDING_SPEC_REF_RE = re.compile(r"\bR6\.\d", re.IGNORECASE)
+_SPLIT_FINDING_ACTION_RE = re.compile(
+    r"\b(?:split\s+into|separate\s+child\s+(?:plans?|ipds?)|"
+    r"replacement\s+(?:plans?|sets?|child(?:ren)?)|decompose\s+into)\b",
+    re.IGNORECASE,
+)
+_SPLIT_FINDING_NEGATED_RE = re.compile(
+    r"\b(?:no\s+(?:child[- ]plan\s+)?split|split\s+not\s+(?:needed|recommended)|"
+    r"do\s+not\s+split|declined?\s+(?:a\s+)?split)\b",
+    re.IGNORECASE,
+)
+
 # Provenance and release-gate fields transferred off the superseded original onto the new Set.
 TRANSFER_FIELDS: tuple[str, ...] = ("from_backlog", "from_spec", "blocks_release")
 
@@ -105,6 +132,16 @@ class SplitEligibility:
     eligible: bool
     code: str | None = None
     reason: str = ""
+
+
+@dataclass(frozen=True)
+class SplitAuthorization:
+    """Strict dispatch-authorization result for automatic post-review replacement."""
+
+    authorized: bool
+    code: str | None = None
+    reason: str = ""
+    recommendation: SplitRecommendation = SplitRecommendation(recommended=False)
 
 
 @dataclass(frozen=True)
@@ -269,6 +306,255 @@ def extract_r6_split_recommendation(review_text: str) -> SplitRecommendation:
                     )
 
     return SplitRecommendation(recommended=False, raw_section=r6_section)
+
+
+def _latest_round_info(review_text: str) -> tuple[int | None, str]:
+    """Return ``(round_number_or_None, text)`` for the newest ``## Round <n>`` section."""
+    matches = list(_STRICT_ROUND_HEADING_RE.finditer(review_text or ""))
+    if not matches:
+        return None, review_text or ""
+    last = matches[-1]
+    return int(last.group(1)), (review_text or "")[last.start() :]
+
+
+def _has_corresponding_split_finding(
+    round_text: str, proposed_set_id: str | None
+) -> bool:
+    """Return True iff the current round has a ``REPLAN`` finding tied to decomposition/split."""
+    from agent_workflows import review_findings as _review_findings
+
+    doc = _review_findings.parse_review_text(round_text)
+    if not doc.rounds:
+        return False
+    findings = doc.rounds[-1].findings
+    if not findings:
+        return False
+    set_re = (
+        re.compile(rf"\b{re.escape(proposed_set_id)}\b", re.IGNORECASE)
+        if proposed_set_id
+        else None
+    )
+    for finding in findings:
+        if finding.decision != "replan":
+            continue
+        area = (finding.area or "").strip()
+        summary = f"{finding.finding or ''} {finding.resolution or ''}"
+        if (
+            area
+            and _SPLIT_FINDING_AREA_RE.search(area)
+            and not _SPLIT_FINDING_SPEC_REF_RE.search(area)
+        ):
+            if not _SPLIT_FINDING_NEGATED_RE.search(finding.finding or ""):
+                return True
+        if _SPLIT_FINDING_NEGATED_RE.search(finding.finding or ""):
+            continue
+        if _SPLIT_FINDING_ACTION_RE.search(summary):
+            return True
+        if set_re is not None and set_re.search(summary):
+            return True
+    return False
+
+
+def authorize_post_review_split(
+    review_text: str,
+    *,
+    gate_event: Mapping[str, Any] | None = None,
+) -> SplitAuthorization:
+    """Strictly authorize automatic post-review replacement for the current round.
+
+    Unlike :func:`extract_r6_split_recommendation`, which preserves historical parsing
+    (including shorthand markers and legacy Findings fallbacks), this gate authorizes
+    automated replacement ONLY when all of the following hold for the current round:
+    1. Exactly one ``### Step R6`` section exists and starts with ``- Checked:``.
+    2. Exactly one standalone ``- Split-Recommended: yes|no`` line appears inside it.
+    3. When ``yes``, ``Proposed-Set``, ``Orchestrator-Scope``, and at least one
+       ``Child-Plans`` boundary are present and valid.
+    4. A current-round ``REPLAN`` finding substantively corresponds to the split.
+    5. The recorded gate review event matches the current round and records verdict
+       ``REJECT - NEEDS REPLAN`` with readiness ``no-go``.
+    """
+    if not review_text or not review_text.strip():
+        return SplitAuthorization(
+            authorized=False,
+            code=AUTH_NO_R6,
+            reason="refused automatic split: review text is empty; no Step R6 section found",
+        )
+
+    round_num, round_text = _latest_round_info(review_text)
+    r6_matches = list(_STEP_R6_HEADING_RE.finditer(round_text))
+    if not r6_matches:
+        return SplitAuthorization(
+            authorized=False,
+            code=AUTH_NO_R6,
+            reason=(
+                "refused automatic split: current round has no '### Step R6' section; "
+                "prose or Findings text alone cannot authorize replacement"
+            ),
+        )
+    if len(r6_matches) > 1:
+        return SplitAuthorization(
+            authorized=False,
+            code=AUTH_DECISION_CONFLICT,
+            reason=(
+                f"refused automatic split: current round contains {len(r6_matches)} "
+                "'### Step R6' sections; decision is ambiguous"
+            ),
+        )
+
+    start = r6_matches[0].end()
+    next_heading = _H2_OR_H3_HEADING_RE.search(round_text, start)
+    end = next_heading.start() if next_heading else len(round_text)
+    r6_body = round_text[start:end].strip()
+
+    non_blank = [line.strip() for line in r6_body.splitlines() if line.strip()]
+    if not non_blank or not non_blank[0].startswith("- Checked:"):
+        return SplitAuthorization(
+            authorized=False,
+            code=AUTH_MISSING_CHECKED,
+            reason="refused automatic split: '### Step R6' must start with '- Checked:'",
+        )
+
+    decision_matches = list(_SPLIT_DECISION_LINE_RE.finditer(r6_body))
+    if not decision_matches:
+        return SplitAuthorization(
+            authorized=False,
+            code=AUTH_DECISION_MISSING,
+            reason=(
+                "refused automatic split: '### Step R6' lacks a standalone "
+                "'- Split-Recommended: yes|no' line"
+            ),
+        )
+    if len(decision_matches) > 1:
+        return SplitAuthorization(
+            authorized=False,
+            code=AUTH_DECISION_CONFLICT,
+            reason=(
+                f"refused automatic split: '### Step R6' contains {len(decision_matches)} "
+                "'Split-Recommended:' lines; exactly one is required"
+            ),
+        )
+
+    raw_val = decision_matches[0].group(1).strip()
+    norm_val = raw_val.lower()
+    if norm_val not in ("yes", "no"):
+        return SplitAuthorization(
+            authorized=False,
+            code=AUTH_DECISION_CONFLICT,
+            reason=(
+                f"refused automatic split: invalid Split-Recommended value {raw_val!r}; "
+                "expected exactly 'yes' or 'no'"
+            ),
+        )
+
+    if norm_val == "no":
+        return SplitAuthorization(
+            authorized=False,
+            code=AUTH_DECLINED,
+            reason="no split authorized: Step R6 recorded '- Split-Recommended: no'",
+            recommendation=SplitRecommendation(recommended=False, raw_section=r6_body),
+        )
+
+    m_set = _PROPOSED_SET_RE.search(r6_body)
+    proposed_set_id = m_set.group(1).strip() if m_set else None
+    m_orch = _ORCHESTRATOR_SCOPE_RE.search(r6_body)
+    orchestrator_scope = m_orch.group(1).strip() if m_orch else None
+    child_boundaries = _extract_child_boundaries(r6_body)
+
+    missing_parts: list[str] = []
+    if (
+        not proposed_set_id
+        or not _SET_ID_GRAMMAR_RE.match(proposed_set_id)
+        or "--" in proposed_set_id
+        or proposed_set_id.endswith("-")
+    ):
+        missing_parts.append("valid lowercase letter-first Proposed-Set (<= 24 chars)")
+    if not orchestrator_scope:
+        missing_parts.append("Orchestrator-Scope")
+    if not child_boundaries:
+        missing_parts.append("at least one Child-Plans boundary")
+    if missing_parts:
+        return SplitAuthorization(
+            authorized=False,
+            code=AUTH_INCOMPLETE_BREAKDOWN,
+            reason=(
+                "refused automatic split: Step R6 breakdown is incomplete (missing "
+                + ", ".join(missing_parts)
+                + ")"
+            ),
+        )
+
+    rec = SplitRecommendation(
+        recommended=True,
+        proposed_set_id=proposed_set_id,
+        orchestrator_scope=orchestrator_scope,
+        child_boundaries=child_boundaries,
+        raw_section=r6_body,
+    )
+
+    if not _has_corresponding_split_finding(round_text, proposed_set_id):
+        return SplitAuthorization(
+            authorized=False,
+            code=AUTH_NO_SPLIT_FINDING,
+            reason=(
+                "refused automatic split: current round has no REPLAN finding "
+                "corresponding to the R6 split recommendation"
+            ),
+            recommendation=rec,
+        )
+
+    if not isinstance(gate_event, Mapping):
+        return SplitAuthorization(
+            authorized=False,
+            code=AUTH_VERDICT_MISMATCH,
+            reason="refused automatic split: no recorded gate review event matches this round",
+            recommendation=rec,
+        )
+    ev_kind = str(gate_event.get("review_kind") or "").strip().lower()
+    ev_verdict = str(gate_event.get("verdict") or "").strip().upper()
+    ev_readiness = str(gate_event.get("readiness") or "").strip().lower()
+    ev_round = gate_event.get("round")
+    if (
+        ev_kind != "gate"
+        or ev_verdict != "REJECT - NEEDS REPLAN"
+        or ev_readiness != "no-go"
+    ):
+        return SplitAuthorization(
+            authorized=False,
+            code=AUTH_VERDICT_MISMATCH,
+            reason=(
+                "refused automatic split: recorded gate review event must be "
+                f"kind='gate', verdict='REJECT - NEEDS REPLAN', readiness='no-go' "
+                f"(got kind={ev_kind!r}, verdict={ev_verdict!r}, readiness={ev_readiness!r})"
+            ),
+            recommendation=rec,
+        )
+    if round_num is not None and ev_round != round_num:
+        return SplitAuthorization(
+            authorized=False,
+            code=AUTH_VERDICT_MISMATCH,
+            reason=(
+                f"refused automatic split: review file latest round ({round_num}) does not "
+                f"match recorded gate review event round ({ev_round!r})"
+            ),
+            recommendation=rec,
+        )
+    if round_num is None and ev_round is not None:
+        return SplitAuthorization(
+            authorized=False,
+            code=AUTH_VERDICT_MISMATCH,
+            reason=(
+                f"refused automatic split: review file has no '## Round <n>' heading "
+                f"matching recorded gate review event round ({ev_round!r})"
+            ),
+            recommendation=rec,
+        )
+
+    return SplitAuthorization(
+        authorized=True,
+        code=None,
+        reason="authorized",
+        recommendation=rec,
+    )
 
 
 def extract_split_set_from_reply(reply_text: str) -> str | None:

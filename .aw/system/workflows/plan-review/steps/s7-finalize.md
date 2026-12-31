@@ -68,6 +68,7 @@ aw meta log-review <subject-id6> --round <n> --kind gate --verdict "<verdict>" \
 - `--readiness` is required for gate reviews of plans and refused for refinement rounds and spec subjects.
 - `--review-ref` identifies the review file when the subject has more than one review file (spec `45xew-rij49` 4.1a K4).
 - `--reviewer` uses the real agent/model name, or `unknown`.
+- `--findings-summary`: include a concise summary of material outcomes; when a reviewer materially prefers splitting or reorganizing a sound plan (nonblocking, `- Split-Recommended: no`), state the proposed boundary, benefit, cost, and why the current plan remains executable here so approval views and `aw show` can surface it alongside the verdict without blocking or inventing a finding. Keep actual blockers prominent.
 
 Map `--readiness` from the readiness vocabulary you report below:
 

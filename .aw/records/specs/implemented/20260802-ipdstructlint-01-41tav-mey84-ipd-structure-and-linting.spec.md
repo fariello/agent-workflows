@@ -445,7 +445,7 @@ The heuristic evaluates whether each E-item addresses exactly **one concern** an
 This signal is strictly ADVISORY:
 - It produces an informational diagnostic (`IPD-Z602`) surfaced through `aw ipd lint` output and `--agent` result records.
 - It does NOT fail structural conformance or gate lifecycle transitions (a structurally-valid plan with an advisory retains `conforming` disposition and exit code 0).
-- Semantic reviewers and authors use the advisory alongside the review rubric to determine whether an item should be split into smaller child IPDs.
+- Semantic reviewers and authors use the advisory alongside the review rubric (`.aw/system/workflows/plan-review/steps/r4-engineering.md`, `.aw/system/workflows/plan-review/steps/r6-decomposition.md#Shared grouping rule`) to compare keeping, reorganizing `E-*` items inside one IPD, or splitting into child IPDs (an advisory never forces a child-plan split on its own).
 
 ### 8.2 Followability guidance (advisory, `IPD-Z603`)
 
@@ -458,7 +458,7 @@ For a child plan dated 2026-11-08 or later, `IPD-Z603` advises when:
 - one E-item names more than 8 distinct concrete units (backticked `module.symbol` references and file paths, including paths inside a quoted command): one item should be one step, not a list;
 - a V-item's Required evidence asks only for a suite-level pass (it mentions the suite, names no concrete unit, and asks for no diff, listing, per-item output, before/after comparison or demonstrated behavior). A suite line beside specific evidence is fine. This signal is a heuristic: measured on 9,024 V-items it fired on 66, about 70% of them correctly.
 
-These are guidance, NOT caps. `IPD-Z603` never changes a disposition, an exit status or a lifecycle gate, and the existing Section 8 thresholds and `Size assessment` mechanism are unchanged. Orchestrator plans are exempt (their items are one CONFIRM check per child). The thresholds should be re-measured after more runner history accumulates.
+These are guidance, NOT caps. `IPD-Z603` never changes a disposition, an exit status or a lifecycle gate, and the existing Section 8 thresholds and `Size assessment` mechanism are unchanged. Orchestrator plans are exempt (their items are one CONFIRM check per child). During review, counts scale scrutiny (at 8+ `E-*` items or 13+ work `Scope-Paths`, compare a concrete alternative and document how omission, coordination, and recovery risks are contained) rather than forcing a child-plan split (research `32sum-ken83`). The thresholds should be re-measured after more runner history accumulates.
 
 ## 9. Lint checkpoints and lifecycle state
 

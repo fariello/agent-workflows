@@ -210,9 +210,12 @@ aw meta log-review <subject-id6> --round <n> --kind gate|refinement --verdict "<
     [--reviewer "<agent/model>"] [--review-ref <ref>] [--findings-summary "<summary>"]
 ```
 
-Inspect recorded review rounds with `aw show <subject-id6> --history`. `aw check meta` verifies a
-one-to-one match between each review file's `## Round <n>` headings and the `op: review` events in
-the subject's log.
+Inspect recorded review rounds with `aw show <subject-id6> --history` (which includes each round's
+`findings_summary`). Bare `aw show <subject-id6>` and `aw ipd set approved` also display the newest
+gate round's `findings_summary` alongside the verdict when present (labeled `STALE` when review
+staleness applies; absent summaries are omitted and older rounds are never reused). No automation
+infers approval or split authority from `findings_summary`. `aw check meta` verifies a one-to-one
+match between each review file's `## Round <n>` headings and the `op: review` events in the subject's log.
 
 Every review file carries BOTH `subject` and `subject_type` in front matter. `subject_type` is a
 CLOSED vocabulary, `ipd` or `spec`. A new reviewable type is added by amending the vocabulary in

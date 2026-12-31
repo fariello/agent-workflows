@@ -82,9 +82,19 @@ _ORCH_SECTION_BODY = {
 _EXEC_INTRO = (
     "Execution-state rule: mark an `E-*` item complete only after performing the action. "
     "That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold "
-    "much in its head. Each E-item is one step (one concern, about one file, executable in one focused "
-    "pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items "
-    "and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). "
+    "much in its head. Each E-item is one focused step (one concern, about one file) and its "
+    "V-item names each unit it covers with its own check; aim for about 5 E-items and 8 work "
+    "Scope-Paths (guidance, `IPD-Z603`). When an item bundles multiple concerns, split the E-item "
+    "inside this plan first; split into separate child IPDs only when independent execution, "
+    "verification, recovery, authorization, or delivery materially improves the whole job. "
+    "Accepted execution states: "
+    + ", ".join(sorted(S.EXEC_STATES))
+    + "; terminal gate demands 'performed'."
+)
+_ORCH_EXEC_INTRO = (
+    "Execution-state rule: mark an `E-*` item complete only after performing the action. "
+    "That mark is not validation. Coordinator rule: an orchestrator carries one `CONFIRM` check "
+    "per child plan (no implementation work and no `IPD-Z603` implementation sizing targets). "
     "Accepted execution states: "
     + ", ".join(sorted(S.EXEC_STATES))
     + "; terminal gate demands 'performed'."
@@ -315,7 +325,9 @@ def build_skeleton(
         lines.append(f"## {h}")
         lines.append("")
         if h == S.H_EXECUTION:
-            lines.append(_EXEC_INTRO)
+            lines.append(
+                _ORCH_EXEC_INTRO if kind == S.KIND_ORCHESTRATOR else _EXEC_INTRO
+            )
             lines.append("")
             lines.append(_exec_placeholder_leaf(kind=kind))
         elif h in (S.H_VALIDATION_CHILD, S.H_VALIDATION_ORCH):

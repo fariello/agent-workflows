@@ -919,6 +919,12 @@ def _fmt_event_row(
     if rename_map and msg:
         # Display only: the stored message keeps the historical filename (AC-10, AC-41 case 4).
         msg = _safe(_apply_rename_map(msg, rename_map))
+    if op == "review":
+        raw_fs = ev.get("findings_summary")
+        if isinstance(raw_fs, str) and raw_fs.strip():
+            fs_clean = " ".join(str(_safe(raw_fs)).split())
+            if fs_clean not in msg:
+                msg = f"{msg} | summary: {fs_clean}" if msg else f"summary: {fs_clean}"
     parts = [f"{ev.get('seq', '-'):>4}", f"{when:<25}", f"{op:<10}"]
     tail = "  ".join(x for x in (change, who, msg) if x)
     return "  ".join(parts) + ("  " + tail if tail else "")

@@ -2612,5 +2612,314 @@ class ReviewSplitRunnerHookTests(unittest.TestCase):
         )
 
 
+class StrictSplitDispatchAuthorizationTests(unittest.TestCase):
+    """Phase 1B: strict dispatch authorization separated from legacy historical parsing."""
+
+    _GATE_REJECT = {
+        "op": "review",
+        "round": 1,
+        "review_kind": "gate",
+        "verdict": "REJECT - NEEDS REPLAN",
+        "readiness": "no-go",
+    }
+
+    _VALID_ROUND = (
+        "## Round 1\n\n"
+        "### Step R6\n"
+        "- Checked: plan decomposition\n"
+        "- Split-Recommended: yes\n"
+        "- Proposed-Set: revnew\n"
+        "- Orchestrator-Scope: coordinate replacement slices\n"
+        "- Child-Plans:\n"
+        "  - 01 Implement core logic.\n\n"
+        "### Findings\n"
+        "| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |\n"
+        "|---|---|---|---|---|---|---|---|---|\n"
+        "| PR-001 | HIGH | IN-SCOPE | R6 decomposition | E-01 | Split into Set revnew | Low | REPLAN | Replace with revnew |\n"
+    )
+
+    def test_valid_explicit_authorization_passes(self) -> None:
+        auth = review_split.authorize_post_review_split(
+            self._VALID_ROUND, gate_event=self._GATE_REJECT
+        )
+        self.assertTrue(auth.authorized)
+        self.assertIsNone(auth.code)
+        self.assertEqual(auth.recommendation.proposed_set_id, "revnew")
+        self.assertEqual(len(auth.recommendation.child_boundaries), 1)
+
+    def test_refuses_prose_and_findings_fallback_while_legacy_parser_keeps_reading(
+        self,
+    ) -> None:
+        cases = (
+            (
+                "no-r6-section",
+                (
+                    "## Round 1\n\n"
+                    "### Findings\n"
+                    "| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |\n"
+                    "|---|---|---|---|---|---|---|---|---|\n"
+                    "| PR-001 | HIGH | IN-SCOPE | R6 | E-01 | Considered split into two plans | Low | FIXED | Fixed in place |\n"
+                ),
+                review_split.AUTH_NO_R6,
+                True,
+            ),
+            (
+                "r6-checked-only",
+                (
+                    "## Round 1\n\n"
+                    "### Step R6\n"
+                    "- Checked: plan decomposition\n\n"
+                    "### Findings\n"
+                    "| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |\n"
+                    "|---|---|---|---|---|---|---|---|---|\n"
+                    "| PR-001 | HIGH | IN-SCOPE | R6 | E-01 | Considered split | Low | REPLAN | Replan |\n"
+                ),
+                review_split.AUTH_DECISION_MISSING,
+                True,
+            ),
+            (
+                "shorthand-aw-split-only",
+                (
+                    "## Round 1\n\n"
+                    "### Step R6\n"
+                    "- Checked: decomposition\n"
+                    "AW-SPLIT: splitset\n"
+                ),
+                review_split.AUTH_DECISION_MISSING,
+                True,
+            ),
+            (
+                "proposed-set-only",
+                (
+                    "## Round 1\n\n"
+                    "### Step R6\n"
+                    "- Checked: decomposition\n"
+                    "- Proposed-Set: subsys\n"
+                ),
+                review_split.AUTH_DECISION_MISSING,
+                True,
+            ),
+            (
+                "malformed-e-items-only",
+                (
+                    "## Round 1\n\n"
+                    "### Step R6\n"
+                    "- Checked: decomposition\n"
+                    "- Split-Recommended: e-items-only\n\n"
+                    "### Findings\n"
+                    "| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |\n"
+                    "|---|---|---|---|---|---|---|---|---|\n"
+                    "| PR-001 | HIGH | IN-SCOPE | R6 | E-01 | Split items | Low | FIXED | Split in place |\n"
+                ),
+                review_split.AUTH_DECISION_CONFLICT,
+                True,
+            ),
+            (
+                "older-yes-newer-findings-only",
+                (
+                    self._VALID_ROUND + "\n## Round 2\n\n### Findings\n"
+                    "| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |\n"
+                    "|---|---|---|---|---|---|---|---|---|\n"
+                    "| PR-001 | HIGH | IN-SCOPE | R6 | E-01 | Split note | Low | FIXED | Resolved |\n"
+                ),
+                review_split.AUTH_NO_R6,
+                True,
+            ),
+        )
+        for label, text, expected_code, legacy_pos in cases:
+            with self.subTest(case=label):
+                legacy = review_split.extract_r6_split_recommendation(text)
+                self.assertEqual(legacy.recommended, legacy_pos)
+                auth = review_split.authorize_post_review_split(
+                    text, gate_event=self._GATE_REJECT
+                )
+                self.assertFalse(auth.authorized)
+                self.assertEqual(auth.code, expected_code)
+
+    def test_explicit_no_declines_even_with_findings_row_mentioning_split(self) -> None:
+        text = (
+            "## Round 1\n\n"
+            "### Step R6\n"
+            "- Checked: decomposition\n"
+            "- Split-Recommended: no\n\n"
+            "### Findings\n"
+            "| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |\n"
+            "|---|---|---|---|---|---|---|---|---|\n"
+            "| PR-001 | HIGH | IN-SCOPE | R6 | E-01 | Split considered and declined | Low | REPLAN | Different issue |\n"
+        )
+        auth = review_split.authorize_post_review_split(
+            text, gate_event=self._GATE_REJECT
+        )
+        self.assertFalse(auth.authorized)
+        self.assertEqual(auth.code, review_split.AUTH_DECLINED)
+
+    def test_conflicting_duplicate_lines_and_duplicate_r6_refused(self) -> None:
+        dup_lines = self._VALID_ROUND.replace(
+            "- Split-Recommended: yes\n",
+            "- Split-Recommended: yes\n- Split-Recommended: no\n",
+        )
+        auth_lines = review_split.authorize_post_review_split(
+            dup_lines, gate_event=self._GATE_REJECT
+        )
+        self.assertFalse(auth_lines.authorized)
+        self.assertEqual(auth_lines.code, review_split.AUTH_DECISION_CONFLICT)
+
+        dup_r6 = (
+            self._VALID_ROUND
+            + "\n### Step R6\n- Checked: duplicate\n- Split-Recommended: no\n"
+        )
+        auth_r6 = review_split.authorize_post_review_split(
+            dup_r6, gate_event=self._GATE_REJECT
+        )
+        self.assertFalse(auth_r6.authorized)
+        self.assertEqual(auth_r6.code, review_split.AUTH_DECISION_CONFLICT)
+
+    def test_incomplete_breakdown_refused(self) -> None:
+        no_children = (
+            "## Round 1\n\n### Step R6\n"
+            "- Checked: decomposition\n"
+            "- Split-Recommended: yes\n"
+            "- Proposed-Set: revnew\n"
+            "- Orchestrator-Scope: coordinate\n"
+        )
+        auth = review_split.authorize_post_review_split(
+            no_children, gate_event=self._GATE_REJECT
+        )
+        self.assertFalse(auth.authorized)
+        self.assertEqual(auth.code, review_split.AUTH_INCOMPLETE_BREAKDOWN)
+
+    def test_unrelated_or_negated_replan_finding_refused(self) -> None:
+        for area, text in (
+            ("Security", "Unrelated credential bug"),
+            ("R6.3 spec", "Spec R6.3 distinction between wiring and implementation"),
+            ("R6 decomposition", "No child-plan split is needed"),
+        ):
+            with self.subTest(area=area):
+                review = self._VALID_ROUND.replace(
+                    "| PR-001 | HIGH | IN-SCOPE | R6 decomposition | E-01 | Split into Set revnew | Low | REPLAN | Replace with revnew |",
+                    f"| PR-001 | HIGH | IN-SCOPE | {area} | E-01 | {text} | Low | REPLAN | Wait |",
+                )
+                auth = review_split.authorize_post_review_split(
+                    review, gate_event=self._GATE_REJECT
+                )
+                self.assertFalse(auth.authorized)
+                self.assertEqual(auth.code, review_split.AUTH_NO_SPLIT_FINDING)
+
+    def test_verdict_round_and_kind_mismatches_refused(self) -> None:
+        for label, ev in (
+            ("missing", None),
+            (
+                "approve",
+                {
+                    "op": "review",
+                    "round": 1,
+                    "review_kind": "gate",
+                    "verdict": "APPROVE WITH REVISIONS APPLIED",
+                    "readiness": "go-pending-approval",
+                },
+            ),
+            (
+                "wrong-round",
+                {**self._GATE_REJECT, "round": 2},
+            ),
+            (
+                "refinement",
+                {**self._GATE_REJECT, "review_kind": "refinement"},
+            ),
+        ):
+            with self.subTest(case=label):
+                auth = review_split.authorize_post_review_split(
+                    self._VALID_ROUND, gate_event=ev
+                )
+                self.assertFalse(auth.authorized)
+                self.assertEqual(auth.code, review_split.AUTH_VERDICT_MISMATCH)
+
+    def test_runner_refuses_prose_only_split_without_spawning_authoring_turn(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "repo"
+            repo.mkdir()
+            _init_git_repo(repo)
+            run_dir = repo / ".aw" / "records" / "runs" / "run-p1b"
+            (run_dir / "sessions").mkdir(parents=True, exist_ok=True)
+            plan_path = _create_plan_record(
+                repo,
+                id6="origp1",
+                set_id="p1bset",
+                order=1,
+                slug="prose-only",
+                status="to-review",
+            )
+            _git_commit_all(repo, "seed prose-only plan")
+            ctx = artifact_meta.legacy_context(repo)
+            artifact_meta.append(
+                "origp1",
+                [
+                    {
+                        "op": "review",
+                        "round": 1,
+                        "review_kind": "gate",
+                        "verdict": "REJECT - NEEDS REPLAN",
+                        "readiness": "no-go",
+                        "review_depth": "complex",
+                        "observed_day": "2026-12-31",
+                        "reviewer": "scripted",
+                    }
+                ],
+                project_context=ctx,
+                actor={"tool": "scripted"},
+            )
+            prose_review = (
+                "## Round 1\n\n"
+                "### Findings\n"
+                "| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |\n"
+                "|---|---|---|---|---|---|---|---|---|\n"
+                "| PR-001 | HIGH | IN-SCOPE | R6 | E-01 | Considered split | Low | REPLAN | Unrelated |\n"
+            )
+            dispatched: list[str] = []
+            events: list[dict[str, Any]] = []
+            state: dict[str, Any] = {"run_id": "run-p1b", "queue": []}
+            item: dict[str, Any] = {"id6": "origp1", "initial_status": "to-review"}
+            attempt: dict[str, Any] = {}
+            orig_state = artifact_meta.read("origp1", project_context=ctx)
+            runner_shared._run_post_review_split(
+                target_root=repo,
+                plan_file=plan_path,
+                plan_rel=plan_path.relative_to(repo).as_posix(),
+                state=state,
+                item=item,
+                attempt=attempt,
+                run_dir=run_dir,
+                attempt_no=1,
+                session_id="sess-1",
+                review_text=prose_review,
+                state_initial=orig_state,
+                host_labels=runner_shared.OC_HOST_LABELS,
+                save_state=lambda rd, st: None,
+                append_jsonl=lambda p, row: events.append(dict(row)),
+                dispatch_step=lambda *a, **k: (
+                    dispatched.append("split"),
+                    0,
+                    None,
+                    run_dir / "sessions" / "never.jsonl",
+                    [],
+                )[1:],
+                get_reply_text=lambda p: "",
+                step_count=1,
+                lane_notice=None,
+            )
+            self.assertEqual(dispatched, [])
+            self.assertEqual(attempt.get("review_split_outcome"), "refused")
+            self.assertEqual(
+                (attempt.get("review_split_refusal") or {}).get("code"),
+                review_split.AUTH_NO_R6,
+            )
+            self.assertEqual(len(events), 1)
+            self.assertEqual(events[0].get("event"), "review-split-refused")
+            self.assertEqual(events[0].get("code"), review_split.AUTH_NO_R6)
+            self.assertTrue(plan_path.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
