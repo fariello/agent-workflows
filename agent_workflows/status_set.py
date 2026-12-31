@@ -2009,6 +2009,52 @@ def validate_transition_allowed(
                         )
                         return False, "\n".join(lines)
 
+            # oqv2scaffold `54suy-gox90` E-04: refuse post-cutover plans carrying legacy Markdown
+            # `### OQ-*` blocks or non-human (`executor`/`agent`) owners before advancing to
+            # `to-review`, `reviewed`, `approved`, or `auto-approved` (IPD-Q503).
+            from agent_workflows import ipd_lint as _ipd_lint
+            from agent_workflows import open_questions as _oq
+
+            _eff_root = repo_root if repo_root is not None else _repo_root_of(rec.path)
+            _rec_path = rec.path if rec.path.is_absolute() else (_eff_root / rec.path)
+            _plan_date = _ipd_lint._resolve_state_date(
+                _plan_state_for_gate, path=_rec_path
+            )
+            if _oq.plan_requires_v2_open_questions(_eff_root, _plan_date):
+                _oq_plan_text = rec.raw_text
+                if not _oq_plan_text and _rec_path.is_file():
+                    _oq_plan_text = _rec_path.read_text(
+                        encoding="utf-8", errors="replace"
+                    )
+                _oq_target_id = rec.id6 or rec.path.name
+                _oq_ctx = _meta_context_for_record_path(_eff_root, _rec_path)
+                _unified_oqs = _oq.unified_open_questions(
+                    _eff_root,
+                    _rec_path,
+                    _oq_plan_text or "",
+                    artifact_id=rec.id6,
+                    project_context=_oq_ctx,
+                )
+                _oq_v2_diags = [
+                    d
+                    for d in _ipd_lint.check_open_questions_list(
+                        _unified_oqs,
+                        enforce_v2=True,
+                        plan_id=_oq_target_id,
+                    )
+                    if d.code == _ipd_lint.C_OQ_V2_REQUIRED
+                ]
+                if _oq_v2_diags:
+                    lines = [f"refusing to set {norm_status} for plan {_oq_target_id}:"]
+                    for d in _oq_v2_diags:
+                        lines.append(f"  - {d.code}: {d.message}")
+                    lines.append(
+                        f"Record structured human open questions with "
+                        f"`aw oq add {_oq_target_id} --from-json <FILE|->` and remove "
+                        "legacy Markdown `### OQ-*` blocks or non-human owner entries."
+                    )
+                    return False, "\n".join(lines)
+
     if rec.record_type == "backlog":
         from agent_workflows import attention_contract as _ac
 

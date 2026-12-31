@@ -112,6 +112,10 @@ C_GATE_HAND_ROLLED_MOVE = (
 C_SETID_LENGTH = "IPD-M109"  # setid over `max_length` (setidlen 90noc-joc23)
 C_OQ = "IPD-Q501"
 C_DISGUISED_OQ = "IPD-Q502"  # disguised stop-if-missing-human-input prose under No open questions without Attended: required
+# oqv2scaffold `54suy-gox90` E-03: post-cutover plans must record open questions as structured
+# `aw.question/v2` metadata-log entries owned by human decision-makers (refuses legacy Markdown
+# `### OQ-*` blocks and non-human `executor`/`agent` owners).
+C_OQ_V2_REQUIRED = "IPD-Q503"
 
 #: Plans dated before this get no disguised-OQ finding, so the historical corpus is grandfathered.
 DISGUISED_OQ_CUTOVER_DATE = "20261208"
@@ -1580,9 +1584,17 @@ def _oq_label(oq: Mapping[str, Any]) -> str:
 
 def check_open_questions_list(
     open_questions: Sequence[Mapping[str, Any]],
+    *,
+    enforce_v2: bool = False,
+    plan_id: Optional[str] = None,
 ) -> List[Diagnostic]:
-    """Run structural and blocking-open checks over a list of unified open-question dicts."""
+    """Run structural, blocking-open, and optional post-cutover ``v2`` checks over open questions."""
     diags: List[Diagnostic] = []
+    id_hint = (str(plan_id).strip() if plan_id is not None else "") or "<id6>"
+    if enforce_v2:
+        from agent_workflows import open_questions as _oq
+    else:
+        _oq = None
     for oq in open_questions:
         blocking = str(oq.get("Blocking", ""))
         status = str(oq.get("Status", ""))
@@ -1596,6 +1608,33 @@ def check_open_questions_list(
             line = int(oq.get("line", "0") or 0)
         except (TypeError, ValueError):
             line = 0
+        if enforce_v2:
+            fmt = str(oq.get("format") or "").strip().lower()
+            if fmt != "v2":
+                diags.append(
+                    Diagnostic(
+                        line,
+                        1,
+                        C_OQ_V2_REQUIRED,
+                        f"{label}: legacy Markdown open-question block is not allowed on "
+                        "post-cutover plans; record structured `aw.question/v2` open questions "
+                        f"with `aw oq add {id_hint} --from-json <FILE|->` and remove the "
+                        "Markdown `### OQ-*` block.",
+                    )
+                )
+            if _oq is not None and _oq.is_non_human_oq_owner(owner):
+                diags.append(
+                    Diagnostic(
+                        line,
+                        1,
+                        C_OQ_V2_REQUIRED,
+                        f"{label}: non-human Owner '{owner}' is not allowed on post-cutover "
+                        "plans; open questions belong to human decision-makers rather than "
+                        "`executor`/`agent` implementation notes. Remove agent/executor notes "
+                        "from Open questions or record a human-owned `aw.question/v2` question "
+                        f"with `aw oq add {id_hint} --from-json <FILE|->`.",
+                    )
+                )
         err = S.open_question_error(blocking, status, has_rationale, has_owner)
         if err:
             diags.append(
@@ -1637,8 +1676,15 @@ def check_open_questions_list(
     return diags
 
 
-def check_open_questions(doc: ParsedDoc) -> List[Diagnostic]:
-    return check_open_questions_list(doc.open_questions)
+def check_open_questions(
+    doc: ParsedDoc,
+    *,
+    enforce_v2: bool = False,
+    plan_id: Optional[str] = None,
+) -> List[Diagnostic]:
+    return check_open_questions_list(
+        doc.open_questions, enforce_v2=enforce_v2, plan_id=plan_id
+    )
 
 
 _INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
@@ -1836,6 +1882,14 @@ def check_disguised_open_questions(
     if has_open_oq:
         return []
 
+    id_hint = (
+        str(
+            (getattr(state, "id6", None) if state is not None else None)
+            or doc.meta_fields.get("Id")
+            or ""
+        ).strip()
+        or "<id6>"
+    )
     diags: List[Diagnostic] = []
     for sec_name, sec_line, sec_lines in _extract_disguised_oq_sections(text):
         cleaned = _strip_fences_and_inline_code(sec_lines)
@@ -1854,9 +1908,10 @@ def check_disguised_open_questions(
                         C_DISGUISED_OQ,
                         f"disguised human gate in '## {sec_name}' while '## Open questions' has no "
                         f"open OQ-* items and 'Attended: required' is unset (matched: {snippet!r}). "
-                        "Declare a '- Blocking: yes' OQ-* item in '## Open questions' for each "
-                        "unresolved pre-execution human decision/input, or set '--attended required' "
-                        "if execution requires a live human at the keyboard/terminal/desktop.",
+                        f"Declare each unresolved pre-execution human decision/input via "
+                        f"`aw oq add {id_hint} --from-json <FILE|->` (`blocking: true`), or set "
+                        "'--attended required' if execution requires a live human at the "
+                        "keyboard/terminal/desktop.",
                     )
                 )
                 break
@@ -3592,6 +3647,7 @@ def lint_text(
     state: Optional[Any] = None,
     _history_loader: Optional[Any] = None,
     excluded_paths: Sequence[str] = (),
+    enforce_v2: bool = False,
 ) -> LintResult:
     """Lint IPD source text. Pure: no I/O. Returns a LintResult (disposition + diagnostics).
 
@@ -3657,7 +3713,10 @@ def lint_text(
     diags += check_ids_and_bijection(doc)
     diags += check_states(doc)
     diags += check_gate_contract(doc)
-    diags += check_open_questions(doc)
+    _oq_plan_id = (
+        getattr(state, "id6", None) if state is not None else None
+    ) or doc.meta_fields.get("Id")
+    diags += check_open_questions(doc, enforce_v2=enforce_v2, plan_id=_oq_plan_id)
     diags += check_disguised_open_questions(doc, text, state=state)
     diags += check_size(doc)
     diags += check_checkpoint(
@@ -4031,6 +4090,18 @@ def _lint_file_impl(
             _history_cache["events"] = None
             return None
 
+    enforce_v2_oq = False
+    if oq_repo_root is not None and not legacy and not _is_terminal_dir(_dir_of(path)):
+        try:
+            from agent_workflows import open_questions as _oq
+
+            plan_date = doc.meta_fields.get("Date") or _resolve_state_date(
+                tracked_state, path=path
+            )
+            enforce_v2_oq = _oq.plan_requires_v2_open_questions(oq_repo_root, plan_date)
+        except Exception:
+            enforce_v2_oq = False
+
     result = lint_text(
         text,
         checkpoint=checkpoint,
@@ -4042,6 +4113,7 @@ def _lint_file_impl(
         state=tracked_state,
         _history_loader=_load_tracked_history if tracked_state is not None else None,
         excluded_paths=quick_excluded,
+        enforce_v2=enforce_v2_oq,
     )
     # ipddeps 75zec-yag10 (spec 2.9-2.11) & Set awfed Order 03 (88nir-mam44): RESOLUTION-level
     # Item-Dependencies checks run HERE via the ONE shared check_engine evaluator. Local

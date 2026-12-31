@@ -1190,6 +1190,9 @@ class TestApprovedWritesApprovalField(StatusSetTestBase):
                         "op": "set",
                         "fields": {
                             "scope_paths": "agent_workflows/probe.py",
+                            # Commit 0cafb4263 enforced refusing `reviewed`/`approved` while
+                            # Item-Dependencies remains the `unresolved` scaffold sentinel.
+                            "item_dependencies": "none",
                         },
                     },
                     {

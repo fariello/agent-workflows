@@ -2002,6 +2002,14 @@ KNOWN_FEATURE_CUTOVERS: Dict[str, str] = {
     # `resolve_cutover_date(repo_root, "retired_plan_gate", compact=True)` fails open to `None`
     # when unstamped so historical superseded plans are not flagged retroactively.
     "retired_plan_gate": "2026-12-19",
+    # oqv2scaffold `54suy-gox90` E-01 / backlog `28wet-toy35`: enforce structured `aw.question/v2`
+    # open questions and reject non-human (`executor`/`agent`) owners on post-cutover plans
+    # (`IPD-Q503`). Registered per the block comment above: the value here is the FEATURE
+    # INTRODUCTION date, never the enforcement boundary; `sync_cutovers_on_install` stamps the
+    # per-repo boundary into `.aw/config/project.json` under `cutovers.open_questions_v2`, and
+    # `resolve_cutover_date(repo_root, "open_questions_v2", compact=True)` fails open to `None`
+    # when unstamped so pre-cutover plans and unstamped repositories remain grandfathered.
+    "open_questions_v2": "2026-12-31",
 }
 
 

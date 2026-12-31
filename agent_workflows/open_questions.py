@@ -16,6 +16,7 @@ import re
 from typing import (
     Any,
     Dict,
+    FrozenSet,
     List,
     Mapping,
     NamedTuple,
@@ -29,18 +30,28 @@ from agent_workflows import artifact_meta as _meta
 from agent_workflows import question_schema as _qschema
 
 __all__ = [
+    "NON_HUMAN_OQ_OWNERS",
     "QuestionRecord",
     "add_question",
     "revise_question",
     "resolve_question",
     "defer_question",
+    "is_non_human_oq_owner",
     "load_question",
     "load_question_record",
     "next_qid",
     "parse_legacy_open_questions",
     "parse_legacy_open_questions_full",
+    "plan_requires_v2_open_questions",
     "unified_open_questions",
 ]
+
+NON_HUMAN_OQ_OWNERS: FrozenSet[str] = frozenset(
+    {"executor", "agent", "worker", "runner", "bot", "automation"}
+)
+_OWNER_LEADING_TOKEN_RE = re.compile(r"\A([a-z0-9_-]+)", re.ASCII)
+_COMPACT_DATE_RE = re.compile(r"\A[0-9]{8}\Z", re.ASCII)
+_ISO_DATE_RE = re.compile(r"\A[0-9]{4}-[0-9]{2}-[0-9]{2}\Z", re.ASCII)
 
 _OQ_NUMBER_RE = re.compile(r"\AOQ-([0-9]{2,})\Z", re.ASCII)
 _LEGACY_OQ_SECTION_RE = re.compile(
@@ -67,6 +78,75 @@ _LEGACY_STRUCTURED_BULLET_RE = re.compile(
 )
 _FINDING_SPLIT_RE = re.compile(r"[,;\s]+")
 _SUMMARY_MAX_LEN = 160
+
+
+def is_non_human_oq_owner(owner: Optional[str]) -> bool:
+    """Return True iff ``owner`` names a non-human actor rather than a human decision-maker.
+
+    Matches exact case-insensitive tokens and leading or slash-separated tokens in
+    :data:`NON_HUMAN_OQ_OWNERS` (for example ``executor``, ``agent``, ``worker``, ``runner``,
+    ``executor (agent)``, ``agent/executor``) while returning False for human or role owners
+    (for example ``human``, ``maintainer``, ``user``, ``plan author``, ``ops team``,
+    ``test author``, ``none``, or empty/None).
+    """
+    if not isinstance(owner, str):
+        return False
+    cleaned = owner.strip().strip("`'\"").strip().lower()
+    if not cleaned or cleaned == "none":
+        return False
+    if cleaned in NON_HUMAN_OQ_OWNERS:
+        return True
+    for segment in cleaned.split("/"):
+        seg = segment.strip().strip("`'\"").strip()
+        if not seg:
+            continue
+        if seg in NON_HUMAN_OQ_OWNERS:
+            return True
+        m = _OWNER_LEADING_TOKEN_RE.match(seg)
+        if m and m.group(1) in NON_HUMAN_OQ_OWNERS:
+            return True
+    return False
+
+
+def _normalize_compact_date(value: Optional[str]) -> Optional[str]:
+    """Normalize ``YYYY-MM-DD`` or ``YYYYMMDD`` to an 8-digit ASCII ``YYYYMMDD`` string."""
+    if not isinstance(value, str):
+        return None
+    raw = value.strip()
+    if _ISO_DATE_RE.match(raw):
+        return raw.replace("-", "")
+    if _COMPACT_DATE_RE.match(raw):
+        return raw
+    return None
+
+
+def plan_requires_v2_open_questions(
+    repo_root: Optional[Union[str, Path]],
+    plan_date: Optional[str],
+) -> bool:
+    """Return True iff ``plan_date`` is on or after the repository's ``open_questions_v2`` cutover.
+
+    Fails open (returns False) when ``repo_root`` is None, ``plan_date`` is None or unparseable,
+    the repository has no resolved ``open_questions_v2`` cutover date, or the normalized plan date
+    is strictly earlier than the compact cutover date.
+    """
+    if repo_root is None or plan_date is None:
+        return False
+    normalized_plan_date = _normalize_compact_date(plan_date)
+    if normalized_plan_date is None:
+        return False
+    from agent_workflows import config as _config
+
+    try:
+        cutover = _config.resolve_cutover_date(
+            repo_root, "open_questions_v2", compact=True
+        )
+    except Exception:
+        return False
+    normalized_cutover = _normalize_compact_date(cutover)
+    if normalized_cutover is None:
+        return False
+    return normalized_plan_date >= normalized_cutover
 
 
 class QuestionRecord(NamedTuple):
