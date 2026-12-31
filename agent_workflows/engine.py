@@ -4425,28 +4425,27 @@ def _already_tracked_untracked_matches(repo_root: Path) -> list[str]:
 
     try:
         tracked = subprocess.run(
-            ["git", "ls-files"],
+            ["git", "ls-files", "-z"],
             cwd=str(repo_root),
             capture_output=True,
-            text=True,
             shell=False,
         )
-        if tracked.returncode != 0 or not tracked.stdout.strip():
+        if tracked.returncode != 0 or not tracked.stdout:
             return []
         checked = subprocess.run(
-            ["git", "check-ignore", "--no-index", "--stdin"],
+            ["git", "check-ignore", "--no-index", "--stdin", "-z"],
             cwd=str(repo_root),
             input=tracked.stdout,
             capture_output=True,
-            text=True,
             shell=False,
         )
     except OSError:
         return []
-    # check-ignore prints one matching path per line; exit 0 = matches, 1 = none, >1 = error.
+    # check-ignore prints one matching path per NUL entry; exit 0 = matches, 1 = none, >1 = error.
     if checked.returncode not in (0, 1):
         return []
-    return [line for line in checked.stdout.splitlines() if line.strip()]
+    decoded = checked.stdout.decode("utf-8", errors="surrogateescape")
+    return [entry for entry in decoded.split("\0") if entry.strip()]
 
 
 def warn_tracking_and_scan(plan: InstallPlan, use_git: bool) -> None:
@@ -6412,7 +6411,7 @@ def remove_agents_pointer(
         if new_text is None:
             results.append(f"{rel} pointer not found (nothing removed)")
             continue
-        path.write_text(new_text, encoding="utf-8")
+        path.write_bytes(new_text.encode("utf-8"))
         if use_git:
             is_tracked = (
                 (_normalize_commit_rel_path(rel) in tracked)

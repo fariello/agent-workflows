@@ -3705,14 +3705,11 @@ def _plan_repo_root(path: Path) -> Path:
         result = owner
     else:
         result = resolved.parent
-        found = False
         for anc in resolved.parents:
             if (anc / ".aw").is_dir() or (anc / ".agents").is_dir():
                 result = anc
-                found = True
                 break
-        if not found:
-            for anc in resolved.parents:
+            if anc.name not in (".aw", ".agents"):
                 comp_rec = anc / "records"
                 if comp_rec.is_dir() and resolved.is_relative_to(comp_rec):
                     result = anc

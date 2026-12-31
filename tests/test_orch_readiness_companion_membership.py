@@ -560,3 +560,28 @@ def test_case_f_negative_guard_without_staged_baseline_marker(tmp_path: Path) ->
         assert {c.id6 for c in shared_single.children} == {"chc001"}
         assert {c.id6 for c in shared_all.children} == {"chc001"}
         assert not (target / ".aw" / "records").exists()
+
+
+def test_companion_child_lint_not_shadowed_by_ancestor_dot_aw(tmp_path: Path) -> None:
+    """An ancestor .aw/ directory above a companion repo must not shadow records/ during readiness lint."""
+    (tmp_path / ".aw").mkdir()
+    sub = tmp_path / "sub"
+    sub.mkdir()
+    target, companion, env = _provision_companion_repos(sub)
+    with _patched_env(env):
+        companion_plan, _companion_chc = _seed_companion_set(sub, companion)
+        lane, _handle = _add_lane_worktree(target, "orc001", env)
+        lane_copy = lane_containment.resolve_companion_lane_path(
+            lane, companion_plan, repo=target
+        )
+        _write_lane_only_child(sub, lane)
+        assert (
+            coverage_record.write(
+                lane_copy, coverage_record.COVERAGE_PASS, repo=lane, commit=False
+            ).written
+            is True
+        )
+
+        readiness = orchestrator_readiness.review_readiness(lane, lane_copy, ask=False)
+        assert readiness.ready is True, readiness.findings
+        assert readiness.findings == ()
