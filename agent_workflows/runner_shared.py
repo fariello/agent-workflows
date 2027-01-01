@@ -28312,12 +28312,15 @@ def probe_reply_text(stdout: str, *, host: str) -> str:
       * opencode `--format json`: `{"type":"text","part":{"text":...}}` events.
       * antigravity `--output-format stream-json`: `step_update` events whose `step_type` is
         `agent_response`, plus a terminal `result`.
+      * codex `--json`: `item.completed` events whose `item.type` is `agent_message` (preferring
+        `phase == "final_answer"` entries when present so commentary cannot mask trailing markers).
       * anything unparseable: returned as-is, so a host that changes its schema degrades into a
         STRICTER parse (the raw line will not equal a sentinel and reads `unknown`) rather than into a
         silent pass.
     """
 
     collected: list[str] = []
+    codex_final: list[str] = []
     saw_json = False
     for raw in (stdout or "").splitlines():
         line = raw.strip()
@@ -28344,12 +28347,24 @@ def probe_reply_text(stdout: str, *, host: str) -> str:
                     if isinstance(value, str) and value.strip():
                         collected.append(value)
             continue
+        if host == "codex":
+            if event.get("type") == "item.completed":
+                item = event.get("item")
+                if isinstance(item, dict) and item.get("type") == "agent_message":
+                    value = item.get("text")
+                    if isinstance(value, str) and value.strip():
+                        collected.append(value)
+                        if item.get("phase") == "final_answer":
+                            codex_final.append(value)
+            continue
         if event.get("type") == "text":
             part = event.get("part")
             if isinstance(part, dict):
                 value = part.get("text")
                 if isinstance(value, str) and value.strip():
                     collected.append(value)
+    if host == "codex" and codex_final:
+        return "\n".join(codex_final).strip()
     if collected:
         return "\n".join(collected).strip()
     return "" if saw_json else (stdout or "").strip()

@@ -1841,3 +1841,95 @@ class TestCodexContainmentSandboxingSessionIsolationAndRedaction:
 
         assert "[REDACTED]" in stdout_text
         assert "[REDACTED]" in stderr_text
+
+
+def test_probe_reply_text_extracts_codex_agent_messages() -> None:
+    """Codex JSONL replies must expose agent_message text (preferring final_answer)."""
+    from agent_workflows import review_tier
+
+    raw_with_commentary_after = "\n".join(
+        [
+            json.dumps({"type": "thread.started", "thread_id": "t-1"}),
+            json.dumps({"type": "turn.started"}),
+            json.dumps(
+                {
+                    "type": "item.completed",
+                    "item": {
+                        "id": "item_0",
+                        "type": "agent_message",
+                        "text": "Starting review.",
+                        "phase": "commentary",
+                    },
+                }
+            ),
+            json.dumps(
+                {
+                    "type": "item.completed",
+                    "item": {
+                        "id": "item_1",
+                        "type": "agent_message",
+                        "text": "Recorded answers.\n\nAW-TIER: complex",
+                        "phase": "final_answer",
+                    },
+                }
+            ),
+            json.dumps(
+                {
+                    "type": "item.completed",
+                    "item": {
+                        "id": "item_2",
+                        "type": "agent_message",
+                        "text": "Trailing status note.",
+                        "phase": "commentary",
+                    },
+                }
+            ),
+            json.dumps({"type": "turn.completed"}),
+        ]
+    )
+    reply = runner_shared.probe_reply_text(raw_with_commentary_after, host="codex")
+    assert reply == "Recorded answers.\n\nAW-TIER: complex"
+    assert review_tier.parse_tier_marker(reply) == "complex"
+
+    # Without `phase`, falls back to all completed agent_message texts in order.
+    raw_no_phase = "\n".join(
+        [
+            json.dumps(
+                {
+                    "type": "item.completed",
+                    "item": {
+                        "id": "item_0",
+                        "type": "agent_message",
+                        "text": "Done.\nAW-REVIEW: DONE",
+                    },
+                }
+            ),
+            json.dumps(
+                {
+                    "type": "item.started",
+                    "item": {
+                        "id": "item_1",
+                        "type": "agent_message",
+                        "text": "must be ignored",
+                    },
+                }
+            ),
+        ]
+    )
+    assert runner_shared.probe_reply_text(raw_no_phase, host="codex") == (
+        "Done.\nAW-REVIEW: DONE"
+    )
+
+    # Non-message JSONL stays empty instead of leaking raw JSON.
+    raw_non_message = "\n".join(
+        [
+            json.dumps({"type": "thread.started", "thread_id": "t-1"}),
+            json.dumps(
+                {
+                    "type": "item.completed",
+                    "item": {"id": "item_0", "type": "reasoning", "text": "thinking"},
+                }
+            ),
+        ]
+    )
+    assert runner_shared.probe_reply_text(raw_non_message, host="codex") == ""
