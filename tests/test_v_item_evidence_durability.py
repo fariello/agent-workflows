@@ -46,8 +46,10 @@ SPEC_SECTION_5_4_REACHABILITY_ANCHORS = [
     "convention enforced during review, not by tooling",
 ]
 LINTER_BOUNDARY_SENTENCE = (
-    "The linter checks presence and state consistency. It MUST NOT claim that"
-    " evidence is authentic, relevant, or sufficient."
+    "The linter checks presence, state consistency, structural concreteness,"
+    " and candidate-state binding resolution. Per Section 10.1's hard"
+    " boundary, it MUST NOT claim that observed evidence is semantically true,"
+    " complete, relevant, or sufficient."
 )
 
 # Semantic anchors for the single-file presence-and-narrowing rule:

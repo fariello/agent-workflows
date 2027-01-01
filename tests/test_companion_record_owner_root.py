@@ -568,14 +568,30 @@ def test_ipd_lint_resolves_companion_sibling_dependency(
 
     # Set both to to-review
     res = run_aw(
-        ["ipd", "set", "to-review", str(plan_path), "--no-commit"],
+        [
+            "ipd",
+            "set",
+            "to-review",
+            str(plan_path),
+            "--dependencies",
+            "none",
+            "--no-commit",
+        ],
         cwd=target,
         home=home,
         aw_home=aw_home,
     )
     assert res.returncode == 0
     res = run_aw(
-        ["ipd", "set", "to-review", str(plan2_path), "--no-commit"],
+        [
+            "ipd",
+            "set",
+            "to-review",
+            str(plan2_path),
+            "--dependencies",
+            "none",
+            "--no-commit",
+        ],
         cwd=target,
         home=home,
         aw_home=aw_home,
@@ -748,7 +764,15 @@ def test_review_stale_advisory_still_fires_for_companion_git_record(
     _init_git_repo(companion)
 
     res = run_aw(
-        ["ipd", "set", "reviewed", str(plan_path), "--no-commit"],
+        [
+            "ipd",
+            "set",
+            "reviewed",
+            str(plan_path),
+            "--dependencies",
+            "none",
+            "--no-commit",
+        ],
         cwd=target,
         home=home,
         aw_home=aw_home,

@@ -255,6 +255,8 @@ def test_plan_preserve_mode_on_rewrite(repo_and_home: tuple[Path, Path]) -> None
             "set",
             "to-review",
             plan_id,
+            "--dependencies",
+            "none",
             "--scope-paths",
             "agent_workflows/example.py",
             "--no-commit",
