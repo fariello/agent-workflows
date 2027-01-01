@@ -1,6 +1,6 @@
 ---
 id: 89jib-din39
-status: reviewed
+status: to-review
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/89jib-din39.jsonl; use `aw show 89jib-din39`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Prevent config wipes on corrupt project.json and fix installer/rollback/rehearsal bugs
