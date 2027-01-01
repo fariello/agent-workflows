@@ -1,6 +1,6 @@
 ---
 id: 96foc-sed46
-status: reviewed
+status: to-review
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/96foc-sed46.jsonl; use `aw show 96foc-sed46`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix Telegram env resolution, secret warning leak, offset None write, and lock release
