@@ -25039,6 +25039,100 @@ GATE_PROMPT_TIMEOUT: float = 180.0
 LANE_PROMPT_TIMEOUT: float = GATE_PROMPT_TIMEOUT
 
 
+def prompt_rereview_confirmation(
+    candidates: Sequence[tuple[str, str, str]],
+    *,
+    stdin: Any = None,
+    stream: Any = None,
+) -> str | None:
+    """Render a Ctrl-C-style multiple-choice box for interactive re-review confirmation.
+
+    Default choice (option 1 or empty Enter, EOF, or Ctrl-C) cancels without admitting any
+    plan. Choosing option 2 (or typing ``re-review`` directly) returns
+    ``run_selection_policy.REREVIEW_CONFIRM_PHRASE`` so ``decide_rereview_admission`` stays
+    the single admission authority. Input is always read through ``prompt_for_gate_phrase``
+    so non-TTY safety, ``STATE_ASKING``, and existing mock hooks remain intact.
+    """
+    import textwrap
+
+    from agent_workflows import render_stream, run_selection_policy as _policy, term
+
+    out_stream = sys.stderr if stream is None else stream
+    is_color = term.should_color(out_stream)
+    use_unicode = term.should_unicode(out_stream)
+    pal = render_stream.Palette(is_color, use_unicode=use_unicode)
+
+    n = len(candidates)
+    title = (
+        "Re-review requested for 1 plan. Choose an action:"
+        if n == 1
+        else f"Re-review requested for {n} plans. Choose an action:"
+    )
+    has_approved = any(c[1] in ("approved", "auto-approved") for c in candidates)
+    opt2_text = "Re-review this plan." if n == 1 else f"Re-review all {n} plans."
+    options = [
+        ("1.", "Cancel (abort without re-reviewing).", "green"),
+        ("2.", opt2_text, "yellow"),
+    ]
+
+    try:
+        term_cols = shutil.get_terminal_size((100, 24)).columns
+    except OSError:
+        term_cols = 100
+    max_opt_w = max(len(f"  {num} {txt}") for num, txt, _c in options)
+    min_needed = max(max_opt_w + 2, len(title) + 8, 66)
+    inner_w = min(max(min_needed, 66), max(66, min(118, term_cols - 2)))
+
+    cand_details = ", ".join(f"{c[0]} (status {c[1]!r})" for c in candidates)
+    body_lines = [
+        "  " + line
+        for line in textwrap.wrap(
+            cand_details, width=max(20, inner_w - 4), break_on_hyphens=False
+        )
+    ]
+    if has_approved:
+        warn_text = (
+            "Approval will be withdrawn for approved plan(s) and must be given again."
+        )
+        body_lines.extend(
+            "  " + pal(line, "yellow")
+            for line in textwrap.wrap(
+                warn_text, width=max(20, inner_w - 4), break_on_hyphens=False
+            )
+        )
+    body_lines.append("")
+    body_lines.extend(
+        "  " + pal(num, "bold cyan") + " " + pal(txt, color)
+        for num, txt, color in options
+    )
+
+    box = render_stream.render_capped_box(
+        title,
+        body_lines,
+        inner_width=inner_w,
+        border_color="yellow",
+        pill_bg_code=214,
+        use_unicode=use_unicode,
+        color=is_color,
+    )
+    prompt = "\n" + box + "\n " + pal("Choice [1-2] (default 1): ", "bold cyan")
+    while True:
+        raw = prompt_for_gate_phrase(
+            prompt,
+            timeout=None,
+            stdin=stdin,
+            stderr=stream,
+        )
+        if raw is None:
+            return None
+        choice = raw.strip()
+        if not choice or choice == "1":
+            return None
+        if choice == "2" or choice == _policy.REREVIEW_CONFIRM_PHRASE:
+            return _policy.REREVIEW_CONFIRM_PHRASE
+        prompt = " " + pal("Please enter 1 or 2 (Enter cancels): ", "bold yellow")
+
+
 def prompt_for_gate_phrase(
     question: str,
     *,
@@ -54096,15 +54190,7 @@ def _initialize_run_core_once(
                     assume_yes = bool(getattr(args, "yes", False))
                     response = None
                     if interactive and not assume_yes:
-                        cand_details = ", ".join(
-                            f"{c[0]} (status {c[1]!r})" for c in rereview_candidates
-                        )
-                        question = (
-                            f"Re-review requested for {len(rereview_candidates)} plan(s): {cand_details}.\n"
-                            f"Approval will be withdrawn for approved plan(s) and must be given again.\n"
-                            f"Type '{_policy.REREVIEW_CONFIRM_PHRASE}' to confirm re-review, anything else to abort: "
-                        )
-                        response = prompt_for_gate_phrase(question, timeout=None)
+                        response = prompt_rereview_confirmation(rereview_candidates)
 
                     verdict = _policy.decide_rereview_admission(
                         rereview_candidates,
