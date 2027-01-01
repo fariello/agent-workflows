@@ -228,3 +228,99 @@ AW-REVIEW: DONE
 ### Step S7
 
 - Checked: All six Round 2 findings (`PR-201` through `PR-206`) are `FIXED` in place. Zero open questions remain. `aw ipd lint --phase review-finalize --agent` returns `conforming` (exit 0), and `aw check citations` returns 0 unresolved citations across the plan and Round 2 of the review record (1 historical Round 1 quote at line 110 reflects the pre-revision text). Gate verdict is **APPROVE WITH REVISIONS APPLIED** with readiness **GO - PENDING HUMAN APPROVAL** (`go-pending-approval`, `review_depth: complex`, `Split-Recommended: no`).
+
+
+## Round 3
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| E-01 and V-01 | Delegated directly to `evaluate_ipd_dependencies` without resolving optional `repo_root` and limited resolved-path `overlay_states` matching to `merged`/`all_plans`. | Requires resolving `repo_root` via `_repo_root_of` when omitted and matching resolved `overlay_states` keys across both graph construction and `target_plans` evaluation. | Prevent `TypeError` on direct `repo_root=None` calls and close asymmetric overlay key matching. |
+| E-06 and V-06 | Mentioned `--action plan` presence only and did not explain how to reach the parsed-namespace fallback past `_consume_early_flags`. | Covers both `--action plan` and `--action=plan` without duplicate flags, and notes using a non-early top-level flag (`--verbose`) to reach the parsed-namespace fallback. | Remove ambiguity on `--action=plan` and ensure the fallback test exercises the real fallback branch. |
+| Scope check | Described sibling `89jib-din39` without noting its Round 2 split recommendation (`instguard26`). | Notes that `89jib-din39` is slated for an installer split (`instguard26`) and whichever installer child edits `agent_workflows/cli.py` remains disjoint. | Keep cross-plan coordination notes accurate to current repository state. |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+
+No unresolved wording questions remain.
+
+### Step P
+
+- Checked: The goal, Mermaid diagrams, all seven `E-*`/`V-*` pairs, conventions, findings, scope check, validation commands, spec sync, and execution contract against `.aw/system/workflows/technical-writing/technical-writing.md` (including requirement 12) with zero em/en dashes and preserved structural invariants.
+
+### Step T
+
+- Checked: Plan metadata via `aw show 60hix-pos26` (6 work `Scope-Paths`, 0 `.spec.md` paths, `item_dependencies: none`, `blocks_release: next`) and 4 task groups / 7 `E-*` items.
+1. Yes. Public CLI verbs (`aw ipd set`, `aw ipd dependencies set/remove`, `aw <host> plan`) change refusal conditions, exit codes, and noninteractive commit behavior.
+2. Yes. Dependency commit defaults and companion metadata-log lookup govern which paths Git stages and commits in isolated worktrees.
+3. Yes. The plan spans dependency evaluation, mutation verbs, companion log lookup, and the host planning alias across four source modules and two test files, warranting formal `R6` grouping verification.
+4. Yes. `scope_paths` explicitly declares six work paths (`agent_workflows/status_set.py`, `agent_workflows/check_engine.py`, `agent_workflows/orchestrator_readiness.py`, `agent_workflows/cli.py`, `tests/test_ipd_dep_unresolved_gates.py`, and `tests/test_codex_cli_surface.py`).
+5. Yes. A regression in cutover grandfathering, `_write_item_dependencies` bypass, commit consent, or `--action` parsing can break gates or commit unintended edits.
+
+AW-TIER: complex
+
+### Step R1
+
+- Checked: Author lint (`aw ipd lint --phase author --agent`) exited 0 (`outcome: clean`, 1 advisory `IPD-Z603`). Verified all 88 initial citations and all post-edit citations via `aw check citations` (0 unresolved). Independently read and verified `agent_workflows/status_set.py`, `agent_workflows/check_engine.py`, `agent_workflows/orchestrator_readiness.py`, `agent_workflows/ipd_lint.py`, `agent_workflows/artifact_core.py`, `agent_workflows/artifact_meta.py`, `agent_workflows/config.py`, `agent_workflows/git_commit_helper.py`, `agent_workflows/cli.py`, `agent_workflows/runners/oc.py`, `tests/test_ipd_dep_unresolved_gates.py`, `tests/test_codex_cli_surface.py`, `tests/test_ipd_dependency_check.py`, `tests/test_readers_read_at_gates.py`, `tests/test_work_begin_plan_path_outside_root.py`, `tests/test_rejected_review_recovery.py`, specs `76hik-sih74` (Sections 2.7-2.11) and `13yeb-tub67` (Section 5), `docs/cli-human-guide.md#Project-qualified dependencies, orchestrators, and linting`, and orchestrator `84hic-huh62`.
+
+### Step R2
+
+- Checked: 1:1 `E-01`..`E-07` / `V-01`..`V-07` bijection, `scope_paths`, `item_dependencies: none`, execution contract in `## Approval and execution gate`, absence of hardcoded mutable corpus counts, absence of disguised human preconditions (`IPD-Q502`), and runtime reachability of every `V-*` demand. Confirmed `agent_workflows/runners/oc.py::build_parser`, `agent_workflows/runners/agy.py::build_parser`, `agent_workflows/runners/kiro.py::build_parser`, and `agent_workflows/runners/codex.py::build_parser` parse `["start", "--action", "plan", "--", "-h"]` and `["start", "--action", "plan", "--", "--action", "execute"]` with `action == "plan"`, and confirmed `cli._build_parser().parse_args(["--verbose", host, "plan", "98vek-hot86", "--action", "execute"])` reaches the parsed-namespace dispatch path across all four hosts and aliases.
+
+### Step R3
+
+- Checked: Trust-boundary validation on `--action` flags before runner launch, noninteractive commit consent (`--no-interactive` and machine-mode `--yes` never auto-commit; `_offer_self_commit` checks `commit` or human-mode `yes`), path-scoped commits via `git_commit_helper.offer_commit` (`on_unrelated_staged="scope"`), companion metadata-log isolation via `_meta_context_for_record_path`, and read-only federated peer resolution. No credentials, network access, privilege elevation, or data migration apply.
+
+### Step R4
+
+- Checked: Effective severity lookup via `agent_workflows/check_engine.py::RULE_REGISTRY` (verified all 10 error rules register `severity="error"` while `peer-unavailable` and `self-qualified` register `severity="warning"`), `Drift` fields (`detail`, default `severity=""`), `is_retired` (`_RETIRED_PATH_SEGMENTS` and `_RETIRED_STATUSES` exclude `executed`/`superseded`/`not-executed` while keeping pending plans live), `config.dependency_cutover_date` (accepts both `cutovers.dependency_schema` and legacy `dependency_schema_cutover.date`), `_format_dep_entry` structured dict handling without `raw`, `_consume_early_flags` vs top-level parser flags, `validate_transition_allowed` optional `repo_root=None` handling, and symmetric resolved-path `overlay_states` matching in `_evaluate_ipd_dependencies_impl`. Checked dependent test suites (`test_work_begin_plan_path_outside_root.py`, `test_rejected_review_recovery.py`) to confirm removing `commit_args.yes = True` breaks only the two intentionally updated assertions in `test_ipd_dep_unresolved_gates.py`.
+
+### Step R5
+
+- Checked: Evaluated through all eight personas per `.aw/system/workflows/release-review/00-run-protocol.md#Review mindset: the eight reviewer personas`. QA/QC and testing/regression gain complete negative/positive coverage including `repo_root=None`, symmetric resolved overlay keys, `--action=plan`, and true parsed-namespace dispatch; UI/UX and novice users receive actionable rule/detail/remedy output and synchronized CLI help; architect and software engineer keep one shared graph evaluator and clean fallback boundaries; power users retain explicit `--commit`, `--allow-dangling`, and broken-edge removal; stakeholders retain release-blocker coverage for all seven defects (`BUG-01`, `BUG-03`..`BUG-08`).
+
+### Step R6
+
+- Checked: Re-evaluated grouping on the merits against `.aw/system/workflows/plan-review/steps/r6-decomposition.md#Shared grouping rule`: (A) keeping the 7-item / 6-path single IPD with bounded in-place polish, (B) further internal checklist edits, and (C) dividing into a multi-child replacement Set.
+- Split-Recommended: no
+- Counts remain 7 `E-*` items and 6 work `Scope-Paths` (`countable_scope_paths` = 6, below the 8-item / 13-path formal comparison threshold and below the 8 work-path sizing target).
+- Six of the seven defects (`BUG-01`, `BUG-03`..`BUG-07`) share `agent_workflows/status_set.py` and `tests/test_ipd_dep_unresolved_gates.py`, so dividing them into serialized children yields zero parallelism while multiplying review, approval, and integration overhead. Each `E-*`/`V-*` pair is single-concern and cleanly followable by a modest executor.
+- Optional nonblocking preference: `BUG-08` (`E-06`, host plan alias in `agent_workflows/cli.py` and `tests/test_codex_cli_surface.py`) is functionally orthogonal to `Item-Dependencies` and could optionally ship as its own child IPD if independent delivery were preferred, at the cost of a second `cli.py` merge and updating `84hic-huh62`. Keeping `E-06` in `60hix-pos26` remains sound, bounded, and aligned with `84hic-huh62` Order 01.
+
+### Step R7
+
+- Checked: Orchestrator `84hic-huh62` assigns `BUG-01` and `BUG-03`..`BUG-08` to `60hix-pos26` (Order 01) with `item_dependencies: none` and `blocks_release: next`. Sibling `99caw-gin82` (Order 02, `reviewed` with `APPROVE WITH REVISIONS APPLIED`) owns `BUG-02` (`agent_workflows/ipd_lifecycle.py::begin`) and is named as the live carrier in `## Deferred / out of scope (with reason)`. Sibling `89jib-din39` (Order 05, rejected in Round 2 for an installer split `instguard26`) declares `agent_workflows/cli.py` for installer commands, disjoint from the dependency and host-plan sections edited here; updated `## Scope check` to reflect current sibling status.
+
+### Step S5
+
+- Checked: Zero pre-existing open questions, zero disguised prose preconditions (`IPD-Q502`), zero unfixed findings at or above the gate threshold, and zero irreversible autonomous decisions (`Reversible: no`). Recorded the two bounded review clarifications in `### Decisions` below.
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
+| D-1 | Should `expand_host_plan_argv` treat `--action=plan` as already specifying planning mode (returning `[*pre, *post]`) alongside `--action plan`? | Treat both `--action plan` and `--action=plan` in `pre` as already specifying planning mode so no duplicate `--action plan` is appended. | Append `--action plan` even when `--action=plan` is present. | `agent_workflows/cli.py::expand_host_plan_argv` and `agent_workflows/runners/oc.py::build_parser`. | yes |
+| D-2 | Should `validate_transition_allowed` resolve `repo_root` via `_repo_root_of` when a direct caller passes `repo_root=None`? | Resolve `eff_root = repo_root if repo_root is not None else _repo_root_of(rec.path)` before calling `check_engine`, matching the sibling gates in the same function. | Assume `repo_root` is always non-`None`. | `agent_workflows/status_set.py::validate_transition_allowed` (docstring and sibling approval/OQ-v2 gates). | yes |
+
+### Step S6
+
+- Checked: No `E-*` or `V-*` items were added or removed, `scope_paths` and `item_dependencies` did not change, and all three Round 3 edits (`PR-301`..`PR-303`) are bounded clarifications that introduce no new ambiguities or dependencies.
+
+AW-REVIEW: DONE
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-301 | MEDIUM | UNDER-SCOPE | Correctness | `agent_workflows/status_set.py::validate_transition_allowed` (1598, 1861, 1939, 1973, 1995), `agent_workflows/check_engine.py::_evaluate_ipd_dependencies_impl` (11384, 11525) | `validate_transition_allowed` accepts `repo_root: Path \| None = None`, but the dependency block passes bare `repo_root` to `check_engine` (raising `TypeError` if omitted); additionally, `E-01` required resolved-path `overlay_states` matching in `merged`/`all_plans` but omitted the per-statement `target_plans` lookup, leaving relative/symlinked overlay keys asymmetric. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `E-01` and `V-01` to resolve `repo_root` via `agent_workflows/status_set.py::_repo_root_of` when omitted and to match resolved `overlay_states` keys across both graph construction and `target_plans` evaluation. |
+| PR-302 | LOW | IN-SCOPE | Specification clarity and testability | `agent_workflows/cli.py::expand_host_plan_argv` (32275), `agent_workflows/cli.py::_consume_early_flags` (32348), `agent_workflows/cli.py::_dispatch` (32537, 33503) | `E-06` accepted `--action=<value>` in conflict scanning but only named `--action plan` for avoiding duplicate flags; additionally, `V-06` did not note that early presentation/interactivity flags are stripped by `_consume_early_flags` before the fast path, so exercising the parsed-namespace fallback via `cli.main` requires a non-early top-level flag such as `--verbose`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `E-06` and `V-06` to treat both `--action plan` and `--action=plan` as already specifying planning mode and to drive the parsed-namespace fallback test with a non-early top-level flag (`--verbose`). |
+| PR-303 | LOW | IN-SCOPE | Cross-plan consistency | `.aw/records/plans/pending/20261231-bugaudit2-01-60hix-pos26-fix-item-dependencies-gates-dependency-commit-defaults-and-h.ipd.md#Scope check`, `.aw/records/meta/89jib-din39.jsonl` (seq 12) | `## Scope check` referenced sibling `89jib-din39` as declaring `agent_workflows/cli.py` without noting its Round 2 split recommendation (`instguard26`). | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `## Scope check` to note the pending `instguard26` split and confirm disjointness for whichever installer child owns `agent_workflows/cli.py`. |
+
+### Step S7
+
+- Checked: All three Round 3 findings (`PR-301` through `PR-303`) are `FIXED` in place. Zero open questions remain. `aw ipd lint --phase review-finalize --agent` returns `conforming` (exit 0), `aw check citations` returns 0 unresolved citations on the plan and Round 3 of the review record, and `aw check meta` is clean. Gate verdict is **APPROVE WITH REVISIONS APPLIED** with readiness **GO - PENDING HUMAN APPROVAL** (`go-pending-approval`, `review_depth: complex`, `Split-Recommended: no`).
