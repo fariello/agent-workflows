@@ -1,6 +1,6 @@
 ---
 id: 19way-xag81
-status: reviewed
+status: to-review
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/19way-xag81.jsonl; use `aw show 19way-xag81`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix runner stdout race, agy write-rejection check, isolation gates, and resume state
