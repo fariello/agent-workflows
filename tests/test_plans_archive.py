@@ -323,12 +323,15 @@ class ArchiveVerbTests(unittest.TestCase):
             plan_id="agedoc",
             date_="20260101",
         )
-        # --age 1y -> not swept
-        cands_1y = A.sweep_candidates(self.pdir, older_than_days=365.0)
+        # --age 1y -> not swept (pinned clock so 20260101 stays < 365d old)
+        fixed_today = date(2026, 8, 24)
+        cands_1y = A.sweep_candidates(
+            self.pdir, older_than_days=365.0, today=fixed_today
+        )
         self.assertFalse(any("agedoc" in p.name for p in cands_1y))
 
         # --age 5d -> swept
-        cands_5d = A.sweep_candidates(self.pdir, older_than_days=5.0)
+        cands_5d = A.sweep_candidates(self.pdir, older_than_days=5.0, today=fixed_today)
         self.assertTrue(any("agedoc" in p.name for p in cands_5d))
 
         # CLI call

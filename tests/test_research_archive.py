@@ -279,12 +279,17 @@ class SweepTests(unittest.TestCase):
     def test_sweep_custom_age_duration(self):
         import argparse
 
-        # With --age 1y (365d), oldddd (from 20260101, ~235d ago) is excluded
-        cands_1y = A.sweep_candidates(self.root, self.rroot, older_than_days=365.0)
+        # With --age 1y (365d), oldddd (from 20260101, 235d before fixed_today) is excluded
+        fixed_today = date(2026, 8, 24)
+        cands_1y = A.sweep_candidates(
+            self.root, self.rroot, older_than_days=365.0, today=fixed_today
+        )
         self.assertNotIn("oldddd", cands_1y)
 
         # With --age 5d, oldddd is included
-        cands_5d = A.sweep_candidates(self.root, self.rroot, older_than_days=5.0)
+        cands_5d = A.sweep_candidates(
+            self.root, self.rroot, older_than_days=5.0, today=fixed_today
+        )
         self.assertIn("oldddd", cands_5d)
 
         # CLI args with --age
