@@ -124,3 +124,98 @@ AW-REVIEW: DONE
 | PR-007 | MEDIUM | UNDER-SCOPE | Traceability | `.aw/records/plans/pending/20261231-bugaudit2-08-96foc-sed46-fix-telegram-env-resolution-secret-warning-leak-offset-none.ipd.md#Findings` (99), `.aw/records/plans/pending/20261231-bugaudit2-08-96foc-sed46-fix-telegram-env-resolution-secret-warning-leak-offset-none.ipd.md#Deferred / out of scope (with reason)` (132) | Seven citations failed and the assessment export alone cannot carry the remaining observations. | C:Low, U:Low, S:Low, F:Low, Overall:Low | FIXED | Use package symbols and assign follow-up to the existing audit coordinator. |
 | PR-008 | MEDIUM | UNDER-SCOPE | Verification and guidance | `docs/notifications.md#Telegram Setup` (45), `.aw/records/plans/pending/20261231-bugaudit2-08-96foc-sed46-fix-telegram-env-resolution-secret-warning-leak-offset-none.ipd.md#Required tests / validation` (140) | The plan omitted guide changes, Telegram and group suites, core validation and full scope reconciliation. | C:Low, U:Low, S:Low, F:Low, Overall:Low | FIXED | Declare the guide, require the suites and strengthen the completion contract. |
 | PR-009 | HIGH | IN-SCOPE | Decomposition | `.aw/records/plans/pending/20261231-bugaudit2-08-96foc-sed46-fix-telegram-env-resolution-secret-warning-leak-offset-none.ipd.md#Detailed Implementation Checklist (TODO)` (65, 79, 87) | Three actions bundle unrelated deliverables and independent tests. | C:Medium, U:Low, S:Low, F:Medium, Overall:Medium | REPLAN | Strong recommendation to split into the six children in Step R6 and retain the release gate. |
+
+
+## Round 2
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| Goal, Proposed changes, Approval and execution gate | Carried Round 1's "Do not execute this combined plan / Split the work before execution" directives. | Make the 6-item, 5-path plan directly executable after human approval (`aw ipd set approved 96foc-sed46 --by-human`) with path-scoped commits (`aw commit 96foc-sed46 -- <paths>`). | Unbundling `E-01` and `E-03` in place keeps all 5 `agent_workflows/notify/` fixes cohesive and sound under R6. |
+| E-01..E-06 and V-01..V-06 | Bundled `BUG-43`+`BUG-44` inside `E-01` and `BUG-46`+`BUG-47` inside `E-03`. | Split in place into `E-01`/`V-01` (`BUG-43`), `E-02`/`V-02` (`BUG-44`), `E-03`/`V-03` (`BUG-45`), `E-04`/`V-04` (`BUG-46`), `E-05`/`V-05` (`BUG-47`), and `E-06`/`V-06` (regression tests + combined checks). | Give each defect its own dedicated action and validation item without over-splitting into 7 plans. |
+| E-01, E-04, E-05 | Omitted explicit `_RECEIVER_LOCK` deadlock avoidance, inner `finally` signal restoration in `run_listen`, numeric bot-ID regex guard, and boolean exclusion on `retry_after`. | Require numeric positive bot IDs, `_RECEIVER_LOCK` release before `join`, idempotent synchronized `_release_lock`, inner `finally` signal restoration in `run_listen`, and boolean/invalid `retry_after` exclusion in `TelegramChannel._call`. | Close concrete concurrency, parsing, and signal-restoration edge cases. |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+
+### Step P
+
+- Checked: Full plan body, Mermaid diagrams, citations, and all six `E-*`/`V-*` pairs against `.aw/system/workflows/technical-writing/technical-writing.md` (including requirement 12). Preserved front matter, H2 order, pending states, blank receipts/evidence, and the deferred `NOTE-02` carrier. No editorial ambiguity remains.
+
+### Step T
+
+- Checked: Plan body, `aw show 96foc-sed46 --history`, and declared `scope_paths` (5 work paths).
+1. Yes. Changes Telegram environment-override resolution, `aw notify status`/`disable`/`listen` behavior, webhook warning wording, and `docs/notifications.md#Telegram Setup`.
+2. Yes. Handles bot tokens, webhook URLs, user/chat sender verification, and per-bot exclusive receiver lock ownership.
+3. No. Five tightly related bugs all inside one subpackage (`agent_workflows/notify/`) plus one doc and one test file (5 work paths, 6 E-items after unbundling, three of which are 1-6 lines each).
+4. Yes. `scope_paths` declares all 5 work paths (`agent_workflows/notify/config.py`, `agent_workflows/notify/telegram.py`, `agent_workflows/notify/cli.py`, `tests/test_notify_bugs_bugaudit2.py`, `docs/notifications.md`).
+5. Yes. A mistake could leak webhook secrets, send questions to a mismatched bot/recipient, corrupt offset state, or drop the exclusive receiver lock while polling continues.
+
+AW-TIER: complex
+
+### Step R1
+
+- Checked: Ran `aw check citations` (0 unresolved) and statically verified every cited symbol and test: `agent_workflows/notify/config.py::effective_channels` (L220, webhook leak at L240); `agent_workflows/notify/cli.py::run_status` (L97), `run_disable` (L242, blank-env check at L275), `run_test` (`save_offset` at L493), `run_setup_telegram` (`save_offset` at L753, L869), `run_listen` (L1056, `timeout=10.0` at L1157); `agent_workflows/notify/telegram.py::_get_bot_id` (L99), `save_offset` (L128), `TelegramChannel.__init__` (L190), `TelegramChannel._call` (L246, HTTP 200 `parameters` crash at L278), `TelegramReceiver.stop` (L781), `TelegramReceiver._release_lock` (L788), `TelegramReceiver._run` (L795, `finally` at L908), `stop_receiver` (L996, holds `_RECEIVER_LOCK` across `stop` at L1000); `docs/notifications.md#Telegram Setup`; and `tests/test_notify_{cli,core,groups,telegram}.py`. Verified no existing test depends on `TelegramChannel.__init__` field-by-field `AW_NOTIFY_TELEGRAM_*` fallback. Found bounded precision gaps recorded as PR-201..PR-203.
+
+### Step R2
+
+- Checked: E/V 1:1 bijection (`E-01`..`E-06` to `V-01`..`V-06`), `highest_e_allocated` synced via `aw ipd sync --apply`, `scope_paths` (5 work paths), `item_dependencies` (`none`), `blocks_release: next`, durable carrier `Carrier: 84hic-huh62` on deferred `NOTE-02`, execution contract in gate, runtime-demonstration reachability, and `aw ipd lint --phase review-finalize --agent` (exit 0, conforming, 0 errors, 0 warnings, 1 info advisory `IPD-Z603` at 6 E-items).
+
+### Step R3
+
+- Checked: Secret-free fixed warning on `AW_NOTIFY_WEBHOOK_URL`, strict numeric positive bot ID validation before deriving offset/lock paths, bot-bound recipient identity pairing and terse default for new pairings (`21bis-mex58` R10.2..R10.8), project policy ceiling (`forbid` / unreadable policy blocking both polling and delivery), and single-owner exclusive receiver lock retention across join timeouts.
+
+### Step R4
+
+- Checked: Shared Telegram source selection across `effective_channels`, `run_status`, and `run_disable`; atomic offset writes with pre-write integer validation; deadlock-free `_RECEIVER_LOCK` handoff and idempotent `_release_lock`; inner `finally` signal restoration and exit-1 reporting on incomplete `run_listen` shutdown; safe HTTP 200 `parameters` parsing; and `docs/notifications.md` sync. Right-sizing check: **6 focused E-items across 5 work paths** in one cohesive subpackage (`agent_workflows/notify/`), well below the 8-item / 8-path thresholds, with three 1-to-6-line fixes.
+
+### Step R5
+
+- Checked: Evaluated across all eight personas (QA/QC, Testing and regression, UI/UX, Architect, Software engineer, Power user, Novice, Stakeholder). Each of the five defects has an isolated action and observable behavioral verification; Architect and Software engineer caught the `_RECEIVER_LOCK` join-deadlock trap, inner `finally` signal restoration, and `retry_after` boolean edge case (PR-202, PR-203); Operator and Novice get consistent `status`/`disable`/`listen` behavior and updated `docs/notifications.md`; Stakeholder retains `blocks_release: next` and `NOTE-02` follow-up.
+
+### Step R6
+
+- Checked: Compared (A) keeping the submitted 4-item plan (bundled `BUG-43`+`BUG-44` in `E-01` and `BUG-46`+`BUG-47` in `E-03` and carried Round 1's "Do not execute" text), (B) unbundling in place into **6 focused `E-*` items across 5 work paths** all inside `agent_workflows/notify/` (`E-01` BUG-43, `E-02` BUG-44 [1 line], `E-03` BUG-45 [~6 lines], `E-04` BUG-46, `E-05` BUG-47 [3 lines], `E-06` regression tests + combined validation), and (C) Round 1's 6-child split `notifyguard` (7 plans serializing on the exact same 3 files, including standalone plans for a 1-line warning, a 3-line dict guard, a 6-line offset guard, and a test-only child).
+- Split-Recommended: no
+- Bounded in-place repair (Option B: 6 focused E-items across 5 work paths in a single cohesive subpackage, zero cross-plan file overlap, exit-0 lint with info-only `IPD-Z603` advisory) keeps the plan clear, self-contained, and directly executable by a modest executor without artificial serial splitting.
+
+### Step R7
+
+- Checked: Cross-checked audit coordinator `84hic-huh62` (Order 00, `reviewed`, assigns `BUG-43`..`BUG-47` to `96foc-sed46` in `E-08`/`V-08`). Zero declared file overlap with any sibling child plan in `bugaudit2`. Noted that `96foc-sed46` names `Carrier: 84hic-huh62` for deferred `NOTE-02` while `84hic-huh62` currently names `Carrier: 96foc-sed46`; this passes `96foc-sed46`'s finalize gate while `84hic-huh62` remains pending, and as `84hic-huh62` already records, a dedicated live follow-up record must be filed for `NOTE-02` before `84hic-huh62` retires.
+
+### Step S5
+
+- Checked: No open human decisions, no disguised prose preconditions (`IPD-Q502`), and no `attended: required` live interaction needed. All three findings (PR-201..PR-203) were fixed in place. Recorded one reversible evidence-based decision (`D-1`).
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
+| D-1 | Should `96foc-sed46` be repaired in place or split into child plans? | Unbundle `E-01` and `E-03` in place into 6 focused E-items (`E-01`..`E-06`) across 5 work paths in `agent_workflows/notify/` and clear for human approval (`Split-Recommended: no`). | Keep Round 1's 6-child split `notifyguard` (7 serial plans touching the same 3 files, including 1-to-6-line fixes and a test-only child). | `.aw/system/workflows/plan-review/steps/r6-decomposition.md#Shared grouping rule` ("Keep a sound plan executable when bounded in-place edits suffice, including splitting or merging `E-*` items"). | yes |
+
+### Step S6
+
+- Checked: Adding `E-05`/`V-05` and `E-06`/`V-06` and restoring an executable Gate contract triggered a second pass per `steps/s6-rereview.md`.
+
+### Pass 2
+
+Rechecked all six `E-*`/`V-*` items, `highest_e_allocated` (`06` via `aw ipd sync --apply`), citations, technical writing standard compliance, security invariants, execution contract, and `aw ipd lint --phase review-finalize --agent`. Confirmed zero stale Round-1 "Do not execute / split" directives remain and no new finding, scope change, or open question arose.
+
+AW-REVIEW: DONE
+
+### Step S7
+
+- Checked: PR-201, PR-202, and PR-203 are all `FIXED` in place; zero `OPEN`, `DEFERRED`, or `REPLAN` findings remain. Verified `aw ipd lint --phase review-finalize --agent` (exit 0, 0 errors, 0 warnings, 1 info advisory `IPD-Z603`) and `aw check citations` (0 unresolved) pass cleanly before recording the Round 2 gate review event (`APPROVE WITH REVISIONS APPLIED`, `go-pending-approval`, `complex`) and transitioning status to `reviewed`.
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-201 | HIGH | IN-SCOPE | R4/R6 Right-sizing and stale rejection directives | `.aw/records/plans/pending/20261231-bugaudit2-08-96foc-sed46-fix-telegram-env-resolution-secret-warning-leak-offset-none.ipd.md#Detailed Implementation Checklist (TODO)` (65, 79, 87) | `E-01` bundled `BUG-43`+`BUG-44`, `E-03` bundled `BUG-46`+`BUG-47`, and Goal/Gate carried Round 1's "Do not execute / split" text for an over-fragmented 6-child serial split (`notifyguard`) despite all 5 fixes sitting in 5 work paths inside `agent_workflows/notify/`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Unbundled in place into 6 focused E/V items (`E-01`..`E-06`) via `aw ipd sync --apply`, synced `highest_e_allocated` to `06`, and restored an executable Gate contract awaiting human approval (`Split-Recommended: no`). |
+| PR-202 | MEDIUM | UNDER-SCOPE | Receiver lock deadlock and signal restoration | `agent_workflows/notify/telegram.py::stop_receiver` (996-1005), `agent_workflows/notify/cli.py::run_listen` (1156-1160) | `stop_receiver` holds `_RECEIVER_LOCK` while calling `stop()` (risking deadlock if `_run`'s `finally` acquires `_RECEIVER_LOCK` to clear `_CURRENT_RECEIVER`), and `run_listen` calls `receiver.stop` and `signal.signal` in the same `finally` block without guarding signal restoration or returning exit 1 when `is_alive()` remains true. | C:Low; U:Low; S:Low; F:Medium; Overall:Medium | FIXED | Updated E-04 and V-04 to require releasing `_RECEIVER_LOCK` before joining, synchronized idempotent `_release_lock`, inner `finally` signal restoration in `run_listen`, and exit 1 with a safe diagnostic on incomplete shutdown. |
+| PR-203 | LOW | UNDER-SCOPE | Numeric bot-ID validation and `retry_after` type guard | `agent_workflows/notify/telegram.py::_get_bot_id` (99-105), `agent_workflows/notify/telegram.py::TelegramChannel._call` (277-281) | `_get_bot_id` accepts any non-empty prefix before `:` (including path separators) and `TelegramChannel._call` HTTP 200 error parsing did not exclude boolean/non-integer `retry_after` values. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated E-01, E-05, V-01, and V-05 to require positive numeric bot IDs (`^[1-9][0-9]*$`) and safe non-boolean integer `retry_after` parsing. |
