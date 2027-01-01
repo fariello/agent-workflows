@@ -1,6 +1,6 @@
 ---
 id: 90for-xub20
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/90for-xub20.jsonl; use `aw show 90for-xub20`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix destructive agy cleanup, Landlock ancestor overlap, relay timeout, and leak-scan crash
@@ -11,7 +11,7 @@ status: to-review
 
 Protect Antigravity session files when cleanup fails. List only sessions in the selected workspace and its subdirectories. Refuse sandbox permissions that expose protected paths. End a network relay promptly when either peer closes. Continue checking Git history for leaks when a patch contains invalid UTF-8.
 
-The bug assessment `20261231-183550` assigned these five repairs to this plan. Split the work before execution. The numbered actions below preserve the requirements for the replacement plans. The audit coordinator `84hic-huh62` tracks completion. Keep the next-release gate on the replacements.
+The bug assessment `20261231-183550` assigned these five repairs (`BUG-37`, `BUG-38`, `BUG-40`, `BUG-41`, and `BUG-42`) to this child plan of the audit coordinator `84hic-huh62`. Round 2 unbundled the relay and history-scanner repairs into separate execution items (`E-04` and `E-05`, with regression tests in `E-06`) so this single 6-item, 7-path plan is directly executable after human approval while preserving `blocks_release: next` and the deferred `BUG-39` carrier.
 
 ```mermaid
 classDiagram
@@ -54,7 +54,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Destructive cleanup and session filtering
 
-- [ ] E-01 Protect session files in `agent_workflows/agy_clean_sessions.py::run_from_args` (BUG-37). Use predicted deletions only for the dry run. Have `_run_agy_clean_chunks` return the IDs from successful batches and retain all errors. For apply, remove only those IDs from the live list and run orphan discovery against current disk contents without `extra_orphan_ids`. Keep the age, current session, active run and lock checks. In `_prune_brain_dirs` confirm database absence and recheck the lock immediately before removal. Skip the entire ID on a conflict or an uncertain check. Report inspection errors. Preserve the existing output fields.
+- [ ] E-01 Protect session files in `agent_workflows/agy_clean_sessions.py::run_from_args` (BUG-37). Use predicted deletions only for the dry run. Have `_run_agy_clean_chunks` return the IDs from successful batches and retain all errors. For apply, run `_run_agy_clean_chunks` first, remove only the confirmed successful batch IDs from the live list, and run orphan discovery (`find_orphaned_brain_dirs`) against current disk contents without `extra_orphan_ids`. Keep the age, current session, active run and lock checks. Fail closed on `OSError` when inspecting `conversations/` in both `find_orphaned_brain_dirs` and `_prune_brain_dirs`, reporting inspection errors. In `_prune_brain_dirs` confirm database absence and recheck the lock immediately before removal, and increment `removed` and `reclaimed` only when `item.path` is actually removed. Skip the entire ID on a conflict or an uncertain check. Preserve the existing output fields.
   - Depends on: none
   - Expected outcome: A failed invocation or batch returns exit 1 and preserves its session directories, presence files and annotations. A remaining or recreated database prevents pruning even after exit 0. Count only actual removals toward reclaimed space. Keep successful batches and older independent orphans eligible.
   - Action receipt:
@@ -68,22 +68,28 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 2: Sandbox, egress relay, and leak-scan correctness
 
-- [ ] E-03 Reject conflicting sandbox grants in `agent_workflows/host_sandbox_profile.py::build_sandbox_plan` (BUG-38). Retain all protected paths through validation. Remove the precedence rules that hide exact conflicts. In `SandboxPlan.validate` compare canonical paths for every protected path and effective grant, including device roots and the implicit Bubblewrap device mount. Reject a protected path equal to or below a grant. Apply this rule to direct plans and to both launchers before any bootstrap or command creation. Correct the description in `_readonly_rule_paths` and document refusal and recovery.
+- [ ] E-03 Reject conflicting sandbox grants in `agent_workflows/host_sandbox_profile.py::build_sandbox_plan` (BUG-38). Retain all protected paths through validation. Remove the `inaccessible` filtering that hides exact conflicts (while keeping `readonly` deduplication against `writable`). In `SandboxPlan.validate` compare canonical paths for every protected path and effective grant (`writable`, `readonly`, `device_roots`), and in `enter_sandbox` check the implicit Bubblewrap `/dev` mount before creating any bootstrap script or command. Reject any protected path equal to or below a grant. Apply this rule to direct plans and to both launchers before any bootstrap or command creation. Correct the description in `_readonly_rule_paths` and document refusal and recovery in `docs/security.md#Limitations`.
   - Depends on: none
   - Expected outcome: Raise `SandboxProfileError` with the conflicting path classes. Never silently relax isolation. Keep the permitted lane, scratch directory and read-only Git directory under the main worktree when no grant exposes a protected path. Keep driver ownership of Git writes.
   - Action receipt:
   - Execution state: pending
 
-- [ ] E-04 Separate the following two repairs in the replacement plans. For BUG-40, give `agent_workflows/egress_policy.py::_relay_sockets` one owner of socket mode and deadlines. Use a readiness loop with bounded buffers, partial writes and a monotonic timeout. Handle closure and errors in either direction without blocking on the other socket. For BUG-42, capture bytes in `agent_workflows/leak_sanitizer.py::scan_history_counted` and decode standard output with UTF-8 replacement before splitting lines. Retain `check=True`.
+- [ ] E-04 Fix bidirectional relay shutdown in `agent_workflows/egress_policy.py::_relay_sockets` (BUG-40). Give `_relay_sockets` one owner of socket mode and deadlines using a single non-blocking readiness loop (`selectors.DefaultSelector`) with bounded per-direction buffers, backpressure, partial writes and a monotonic idle timeout. Handle EOF and socket errors in either direction without blocking on the other socket: flush already-buffered bytes (bounded), call `shutdown(SHUT_WR)`, and return promptly.
   - Depends on: none
-  - Expected outcome: The relay transfers data both ways and exits within 2.5 seconds of either peer closing with a 10-second timeout. Preserve idle expiry, broker policy and socket cleanup. The scanner reports matching additions with commit and path, preserves counts, limits and warning controls, and propagates Git failures.
+  - Expected outcome: The relay transfers data both ways and exits within 2.5 seconds of either peer closing with a 10-second timeout. Preserve idle expiry, broker policy and socket cleanup.
+  - Action receipt:
+  - Execution state: pending
+
+- [ ] E-05 Fix Git history UTF-8 decoding in `agent_workflows/leak_sanitizer.py::scan_history_counted` (BUG-42). Capture raw bytes from `subprocess.run` (omit `text=True`) and decode standard output with UTF-8 replacement (`errors="replace"`) before splitting lines. Retain `check=True`, commit and path attribution, `allow_line_substrings`, `max_commits` and `include_warn`.
+  - Depends on: none
+  - Expected outcome: The scanner reports matching additions with commit and path even when a patch contains invalid UTF-8 bytes, preserves counts, limits and warning controls, and propagates Git failures.
   - Action receipt:
   - Execution state: pending
 
 ### Task group 3: Regression tests
 
-- [ ] E-05 Add separate behavioral cases for all five repairs in `tests/test_sandbox_and_utility_bugs_bugaudit2.py` (proposed). Assign each case to its repair. Coordinate edits to the shared module and run the combined checks after all five fixes. Use temporary session data, a stub for the Antigravity command, local socket pairs and a temporary Git repository with synthetic contents.
-  - Depends on: E-01, E-02, E-03, E-04
+- [ ] E-06 Add behavioral regression tests for all five repairs (`BUG-37`, `BUG-38`, `BUG-40`, `BUG-41`, and `BUG-42`) in `tests/test_sandbox_and_utility_bugs_bugaudit2.py` (proposed) and run the commands under Required tests / validation. Use temporary session data, a stub for the Antigravity command, local socket pairs and a temporary Git repository with synthetic contents.
+  - Depends on: E-01, E-02, E-03, E-04, E-05
   - Expected outcome: Each defect has a failing case on the original behavior and a control for intended behavior. The targeted tests, type checks and core suite pass on the combined changes.
   - Action receipt:
   - Execution state: pending
@@ -108,9 +114,10 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 1. Separate cleanup previews from confirmed results and check disk state before pruning (E-01).
 2. Filter by workspace path components (E-02).
-3. Check access before selecting a sandbox launcher and explain refusal (E-03).
-4. Correct relay shutdown and history decoding in separate children (E-04).
-5. Verify each repair and run the combined checks (E-05).
+3. Check access before selecting a sandbox launcher and explain refusal in `docs/security.md#Limitations` (E-03).
+4. Replace the threaded relay timeout race with a single readiness loop (E-04).
+5. Decode Git history bytes with UTF-8 replacement (E-05).
+6. Add behavioral regressions for all five fixes and run the targeted, static and core checks (E-06).
 
 ## Deferred / out of scope (with reason)
 
@@ -160,10 +167,14 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
   - Result: pending
 - [ ] V-04 validates E-04
-  - Required evidence: Use two socket pairs and confirm traffic both ways before timing either peer's closure separately. Keep the other open. Measure elapsed time with a monotonic clock and require return in under 2.5 seconds with `timeout=10.0`. Bound test waits and close all sockets. Check idle expiry, byte integrity under backpressure and shutdown on a socket error. Verify that the broker still denies unlisted destinations and closes both sockets after relaying. Separately, commit a text patch with an invalid byte and a synthetic match on the same added line. Assert the rule, commit prefix, path and count from `scan_history_counted`. Check clean history, commit limits, optional warnings and a failing Git command.
+  - Required evidence: Use two socket pairs and confirm traffic both ways before timing either peer's closure separately. Keep the other open. Measure elapsed time with a monotonic clock and require return in under 2.5 seconds with `timeout=10.0`. Bound test waits and close all sockets. Check idle expiry, byte integrity under backpressure and shutdown on a socket error. Verify that the broker still denies unlisted destinations and closes both sockets after relaying.
   - Observed evidence:
   - Result: pending
 - [ ] V-05 validates E-05
+  - Required evidence: Commit a text patch with an invalid UTF-8 byte and a synthetic match on the same added line in a temporary Git repository. Assert the rule, commit prefix, path and count from `scan_history_counted`. Check clean history, commit limits (`max_commits`), optional warnings (`include_warn`), allowlisted substrings and a failing Git command (`check=True`).
+  - Observed evidence:
+  - Result: pending
+- [ ] V-06 validates E-06
   - Required evidence: Paste actual output and exit codes for all commands in Required tests / validation. Identify each regression and control by test name. Explain skips. Require passing tests and zero type errors. Confirm no test reads real session data or needs an external service.
   - Observed evidence:
   - Result: pending
@@ -171,12 +182,10 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 ## Approval and execution gate
 
 - Size assessment: standard
-- Cohesion rationale: not required
+- Cohesion rationale: Six focused execution steps (one per bug plus regression verification, including two 2-to-5-line fixes) across seven work paths with zero cross-plan file overlap.
 
-Execution contract for the replacement plans:
-
-1. Do not execute this combined plan. Resolve all open questions, review the replacement plans and obtain explicit human approval before execution. Follow `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md`. Record each action and validate it separately.
-2. **Scope fence:** Allocate `agent_workflows/agy_clean_sessions.py`, `agent_workflows/agy_sessions.py`, `agent_workflows/host_sandbox_profile.py`, `agent_workflows/egress_policy.py`, `agent_workflows/leak_sanitizer.py`, `docs/security.md` and `tests/test_sandbox_and_utility_bugs_bugaudit2.py` (proposed) to the appropriate children. Do not expand scope casually. If the work genuinely requires a file outside the fence, make the edit and justify it in the two-way scope reconciliation at finalize. Supply `--scope-reason` for each extra path and `--scope-ack` for each unchanged declared path.
+1. No open questions remain. Obtain explicit human approval before execution (`aw ipd set approved 90for-xub20 --by-human`). Follow `.aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md` for the start receipt and validation gates. Record each action and validate it separately.
+2. **Scope fence:** `agent_workflows/agy_clean_sessions.py`, `agent_workflows/agy_sessions.py`, `agent_workflows/host_sandbox_profile.py`, `agent_workflows/egress_policy.py`, `agent_workflows/leak_sanitizer.py`, `docs/security.md` and `tests/test_sandbox_and_utility_bugs_bugaudit2.py` (proposed). Do not expand scope casually. If the work genuinely requires a file outside the fence, make the edit and justify it in the two-way scope reconciliation at finalize. Supply `--scope-reason` for each extra path and `--scope-ack` for each unchanged declared path.
 3. **Honesty rule:** You MUST paste the actual runner output for each check. Never claim an unrun check passed.
-4. **Path-scoped commits:** Use `aw commit <replacement-plan> -- <paths>` only for your changes. Never push.
-5. **Lifecycle transition:** After all required checks pass, let the runner finalize a managed lane. Otherwise run `aw ipd finalize <replacement-plan> --actor <agent/model> --message "<summary>" --apply`.
+4. **Path-scoped commits:** Use `aw commit 90for-xub20 -- <paths>` only for your changes. Never stage the whole tree. Never push.
+5. **Lifecycle transition:** After all required checks pass, let the runner finalize a managed lane. Otherwise run `aw ipd finalize 90for-xub20 --actor <agent/model> --message "<summary>" --apply`.

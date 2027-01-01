@@ -122,3 +122,100 @@ AW-REVIEW: DONE
 | PR-007 | LOW | IN-SCOPE | Traceability | `.aw/records/plans/pending/20261231-bugaudit2-07-90for-xub20-fix-destructive-agy-cleanup-landlock-ancestor-overlap-relay.ipd.md#Findings` (97) | All five source references in the findings table omitted the package directory. | C:Low, U:Low, S:Low, F:Low, Overall:Low | FIXED | Use repository-relative symbol anchors. |
 | PR-008 | MEDIUM | UNDER-SCOPE | Verification and gate | `.aw/records/plans/README.md#Execution contract in every plan's gate` (523), `.aw/records/plans/pending/20261231-bugaudit2-07-90for-xub20-fix-destructive-agy-cleanup-landlock-ancestor-overlap-relay.ipd.md#Required tests / validation` (125) | Aggregate output omitted existing suites, core checks and explicit scope reconciliation. | C:Low, U:Low, S:Low, F:Low, Overall:Low | FIXED | Require behavioral results, type and core checks, actual output, approval and scoped finalization. |
 | PR-009 | HIGH | IN-SCOPE | Decomposition | `.aw/records/plans/pending/20261231-bugaudit2-07-90for-xub20-fix-destructive-agy-cleanup-landlock-ancestor-overlap-relay.ipd.md#Detailed Implementation Checklist (TODO)` (77, 85) | The relay and history scanner require independent repairs. One regression action combines five test surfaces. | C:Medium, U:Low, S:Low, F:Medium, Overall:Medium | REPLAN | Strong recommendation to split into the six children in Step R6. Preserve the next-release gate. |
+
+
+## Round 2
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| Goal, Proposed changes, Approval and execution gate | Carried Round 1's "Do not execute this combined plan / Split the work before execution" directives. | Make the 6-item, 7-path plan directly executable after human approval (`aw ipd set approved 90for-xub20 --by-human`) with path-scoped commits (`aw commit 90for-xub20 -- <paths>`). | Unbundling `E-04` into `E-04` and `E-05` makes bounded in-place repair sufficient under R6. |
+| E-01 | Did not explicitly state running `_run_agy_clean_chunks` before post-clean `find_orphaned_brain_dirs`, fail-closed `OSError` inspection of `conversations/`, or guarding `removed`/`reclaimed` on actual removal. | State post-clean `find_orphaned_brain_dirs`, fail-closed `OSError` handling in `find_orphaned_brain_dirs` and `_prune_brain_dirs`, and incrementing `removed`/`reclaimed` only on actual directory removal. | Prevent over-counting vanished dirs and silent failure on unreadable `conversations/`. |
+| E-03 | Stated "Remove the precedence rules that hide exact conflicts" without distinguishing `inaccessible` stripping from `readonly`-vs-`writable` deduplication, and did not name `enter_sandbox` for implicit `/dev`. | Keep `readonly` deduplication against `writable`, remove `inaccessible` stripping, validate canonical grants in `SandboxPlan.validate`, and check implicit Bubblewrap `/dev` in `enter_sandbox` before launcher creation. | Prevent false conflicts when a writable lane also appears in read-only roots while catching every `inaccessible` overlap. |
+| E-04, E-05, E-06 and V-04, V-05, V-06 | Bundled `BUG-40` (egress relay) and `BUG-42` (history UTF-8 decode) inside one E-04/V-04 pair. | Split into `E-04`/`V-04` (`BUG-40` `_relay_sockets`), `E-05`/`V-05` (`BUG-42` `scan_history_counted`), and `E-06`/`V-06` (regression tests + combined checks). | Give each of the five bugs its own dedicated action and validation item. |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+
+### Step P
+
+- Checked: Full plan body, Mermaid diagrams, citations, and all six `E-*`/`V-*` pairs against `.aw/system/workflows/technical-writing/technical-writing.md` (including requirement 12). Preserved front matter, H2 order, pending states, blank receipts/evidence, and the `BUG-39` deferred carrier. No unresolved editorial ambiguity remains.
+
+### Step T
+
+- Checked: Plan body, `aw show 90for-xub20 --history`, and declared `scope_paths` (7 work paths).
+1. Yes. Changes `aw agy clean-sessions` pruning semantics, `agy_sessions` workspace filtering, hardened sandbox refusal behavior, and `docs/security.md#Limitations`.
+2. Yes. Touches `agent_workflows/host_sandbox_profile.py`, `agent_workflows/egress_policy.py`, and `agent_workflows/leak_sanitizer.py`, plus session deletion in `agent_workflows/agy_clean_sessions.py`.
+3. Yes. Five modules across three task groups, though two fixes are 2-5 lines each and total work paths stay at 7.
+4. Yes. `scope_paths` declares all 7 work paths (`agent_workflows/agy_clean_sessions.py`, `agent_workflows/agy_sessions.py`, `agent_workflows/host_sandbox_profile.py`, `agent_workflows/egress_policy.py`, `agent_workflows/leak_sanitizer.py`, `docs/security.md`, `tests/test_sandbox_and_utility_bugs_bugaudit2.py`).
+5. Yes. A mistake could delete active session files, expose protected directories under Landlock/Bubblewrap, hang relay cleanup, or miss secret leaks in Git history.
+
+AW-TIER: complex
+
+### Step R1
+
+- Checked: Ran `aw check citations` (0 unresolved) and statically verified every cited symbol and caller: `agent_workflows/agy_clean_sessions.py::_run_agy_clean_chunks` (L544, sole caller at L932), `_prune_brain_dirs` (L576), `find_orphaned_brain_dirs` (L443), `run_from_args` (L783); `agent_workflows/agy_sessions.py::get_sessions` (L77, filter at L192); `agent_workflows/host_sandbox_profile.py::_default_toolchain_roots` (L1936), `SandboxPlan` (L1981), `SandboxPlan.validate` (L2002), `build_sandbox_plan` (L2028), `_readonly_rule_paths` (L2107), `enter_sandbox` (L2119); `agent_workflows/egress_policy.py::_relay_sockets` (L309, sole caller at L593); `agent_workflows/leak_sanitizer.py::scan_history_counted` (L893); `docs/security.md#Limitations` (L78); and `tests/test_host_sandbox_profile.py::SandboxPlanTests` (L425). Found bounded precision gaps recorded as PR-201..PR-203.
+
+### Step R2
+
+- Checked: E/V 1:1 bijection (`E-01`..`E-06` to `V-01`..`V-06`), `highest_e_allocated` synced via `aw ipd sync`, `scope_paths` (7 work paths), `item_dependencies` (`none`), `blocks_release: next`, durable carrier `Carrier: 84hic-huh62` on deferred `BUG-39`, execution contract in gate, runtime-demonstration reachability, and `aw ipd lint --phase review-finalize --agent` (exit 0, conforming, 0 errors, 0 warnings, 1 info advisory `IPD-Z603` at 6 E-items).
+
+### Step R3
+
+- Checked: Fail-closed `conversations/` inspection and pre-delete lock recheck in `agy_clean_sessions.py`, canonical path-component containment (`Path.is_relative_to`) in `agy_sessions.py`, fail-closed canonical ancestor/equality refusal across `writable`, `readonly`, `device_roots`, and Bubblewrap's implicit `/dev` in `host_sandbox_profile.py` (with `docs/security.md#Limitations` recovery guidance without weakening isolation), default-deny egress broker preservation in `egress_policy.py`, and fail-closed `check=True` + UTF-8 replacement decoding in `leak_sanitizer.py`.
+
+### Step R4
+
+- Checked: Atomicity/ordering of cleanup vs. orphan pruning, exact `removed`/`reclaimed` accounting, `readonly`-vs-`writable` deduplication vs. `inaccessible` conflict preservation, single-owner `selectors.DefaultSelector` relay with bounded buffers and backpressure, `scan_history_counted` byte decoding, and `docs/security.md#Limitations` sync. Right-sizing check: after unbundling `E-04` into `E-04` (`BUG-40`) and `E-05` (`BUG-42`), the plan has **6 E-items and 7 work paths** (at the 6-item scrutiny mark, below the 8-item / 9-path thresholds), with two 2-to-5-line fixes and zero cross-plan file overlap.
+
+### Step R5
+
+- Checked: Evaluated through all eight personas (QA/QC, Testing and regression, UI/UX, Architect, Software engineer, Power user, Novice, Stakeholder). Each of the five bugs now has its own `E-*`/`V-*` pair with explicit negative and positive behavioral controls; operator recovery for sandbox grant refusal is documented in `docs/security.md#Limitations`; release stakeholder retains `blocks_release: next` and `BUG-39` visibility.
+
+### Step R6
+
+- Checked: Compared (A) keeping the submitted 5-item plan (bundled `BUG-40` and `BUG-42` inside `E-04` and carried Round 1's "Do not execute" text), (B) unbundling `E-04` in place into **6 focused `E-*` items across 7 work paths** (`E-01` BUG-37, `E-02` BUG-41 [5 lines], `E-03` BUG-38 + doc, `E-04` BUG-40, `E-05` BUG-42 [2 lines], `E-06` regression tests + combined validation), (C1) Round 1's 6-child split `guardtools` (over-fragmented into 7 plans including standalone plans for a 5-line fix, a 2-line fix, and a test-only child), and (C2) an optional 2-child split (`agy` session tools vs. sandbox/egress/leak security utilities).
+- Split-Recommended: no
+- Bounded in-place repair (Option B: 6 focused E-items across 7 work paths, zero cross-plan file overlap, exit-0 lint with info-only `IPD-Z603` advisory) keeps the plan sound, clear, and executable by a modest executor without inventing a multi-plan split.
+- Nonblocking preference note: if a maintainer prefers separating session utilities (`BUG-37`, `BUG-41`) from security/network utilities (`BUG-38`, `BUG-40`, `BUG-42`), a 2-child split would isolate `host_sandbox_profile.py`/`egress_policy.py` review from `agy` cleanup at the cost of one extra orchestrator and review cycle; Option B remains fully sound and executable as written.
+
+### Step R7
+
+- Checked: Cross-checked audit coordinator `84hic-huh62` (Order 00, `reviewed`, assigns `BUG-37`, `BUG-38`, `BUG-40`..`BUG-42` to `90for-xub20` in `E-07`/`V-07`). Zero declared file overlap with any sibling child plan in `bugaudit2`. Noted that `90for-xub20` names `Carrier: 84hic-huh62` for deferred `BUG-39` while `84hic-huh62` currently names `Carrier: 90for-xub20`; this passes `90for-xub20`'s finalize gate while `84hic-huh62` remains pending, and as `84hic-huh62` already records, a dedicated live backlog item must be filed for `BUG-39` before `84hic-huh62` retires.
+
+### Step S5
+
+- Checked: No open human decisions, no disguised prose preconditions (`IPD-Q502`), and no `attended: required` live interaction needed. All three findings (PR-201..PR-203) were fixed in place. Recorded one reversible evidence-based decision (`D-1`).
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
+| D-1 | Should `90for-xub20` be repaired in place or split into child plans? | Unbundle `E-04` in place into 6 focused E-items (`E-01`..`E-06`) across 7 work paths and clear for human approval (`Split-Recommended: no`). | Keep Round 1's 6-child split `guardtools` (separate plans for 2-line and 5-line fixes plus test-only child); split into 2 children. | `.aw/system/workflows/plan-review/steps/r6-decomposition.md#Shared grouping rule` ("Keep a sound plan executable when bounded in-place edits suffice, including splitting or merging `E-*` items"). | yes |
+
+### Step S6
+
+- Checked: Adding `E-06`/`V-06` and updating Goal/Gate triggered a second pass per `steps/s6-rereview.md`.
+
+### Pass 2
+
+Rechecked all six `E-*`/`V-*` items, `highest_e_allocated` (`06` via `aw ipd sync`), citations, technical writing standard compliance, security invariants, execution contract, and `aw ipd lint --phase review-finalize --agent`. Confirmed zero stale Round-1 "Do not execute / split" directives remain and no new finding, scope change, or open question arose.
+
+AW-REVIEW: DONE
+
+### Step S7
+
+- Checked: PR-201, PR-202, and PR-203 are all `FIXED` in place; zero `OPEN`, `DEFERRED`, or `REPLAN` findings remain. Verified `aw ipd lint --phase review-finalize --agent` (exit 0, 0 errors, 0 warnings, 1 info advisory `IPD-Z603`) and `aw check citations` (0 unresolved) pass cleanly before recording the Round 2 gate review event (`APPROVE WITH REVISIONS APPLIED`, `go-pending-approval`, `complex`) and transitioning status to `reviewed`.
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-201 | HIGH | IN-SCOPE | R4/R6 Right-sizing and stale rejection directives | `.aw/records/plans/pending/20261231-bugaudit2-07-90for-xub20-fix-destructive-agy-cleanup-landlock-ancestor-overlap-relay.ipd.md#Detailed Implementation Checklist (TODO)` (77, 85) | `E-04` bundled unrelated `BUG-40` (`egress_policy.py`) and `BUG-42` (`leak_sanitizer.py`), and Goal/Gate carried Round 1's "Do not execute / split" text for an over-fragmented 6-child split (`guardtools`) despite the plan fitting cleanly in 6 focused E-items and 7 work paths. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Split `E-04`/`V-04` in place into `E-04`/`V-04` (`BUG-40`), `E-05`/`V-05` (`BUG-42`), and `E-06`/`V-06` (regression tests + combined checks), synced `highest_e_allocated` to `06`, and restored an executable Gate contract awaiting human approval (`Split-Recommended: no`). |
+| PR-202 | MEDIUM | UNDER-SCOPE | Cleanup accounting and fail-closed DB inspection | `agent_workflows/agy_clean_sessions.py::_prune_brain_dirs` (590-593), `agent_workflows/agy_clean_sessions.py::find_orphaned_brain_dirs` (462-467), `agent_workflows/agy_clean_sessions.py::run_from_args` (912-941) | `_prune_brain_dirs` currently increments `removed`/`reclaimed` even when `item.path.is_dir()` is false, and `find_orphaned_brain_dirs` lacked explicit `OSError` fail-closed handling when scanning `conversations/`. | C:Low; U:Low; S:Low; F:Medium; Overall:Medium | FIXED | Updated E-01 to require post-clean `find_orphaned_brain_dirs` ordering, fail-closed `OSError` handling in both `find_orphaned_brain_dirs` and `_prune_brain_dirs`, and incrementing `removed`/`reclaimed` only on actual removal. |
+| PR-203 | MEDIUM | IN-SCOPE | Sandbox readonly deduplication vs inaccessible conflict preservation | `agent_workflows/host_sandbox_profile.py::build_sandbox_plan` (2084-2091), `agent_workflows/host_sandbox_profile.py::enter_sandbox` (2142-2174) | E-03's "Remove the precedence rules that hide exact conflicts" was ambiguous about `readonly`-vs-`writable` deduplication and did not name `enter_sandbox` as the location checking Bubblewrap's implicit `/dev` mount. | C:Low; U:Low; S:Medium; F:Low; Overall:Medium | FIXED | Clarified E-03 to keep `readonly`-vs-`writable` deduplication while removing `inaccessible` stripping, validating canonical grants in `SandboxPlan.validate`, and checking Bubblewrap's implicit `/dev` mount in `enter_sandbox` before launcher creation. |
