@@ -224,3 +224,98 @@ AW-REVIEW: DONE
 ### Step S7
 
 - Checked: All six Round 2 findings (`PR-201` through `PR-206`) are `FIXED` in place. Zero open questions remain. `aw ipd lint --phase review-finalize --agent` returns `conforming` (exit 0), and `aw check citations` returns 0 unresolved citations across the plan and Round 2 of the review record (1 historical Round 1 quote at line 110 reflects the pre-revision text). Gate verdict is **APPROVE WITH REVISIONS APPLIED** with readiness **GO - PENDING HUMAN APPROVAL** (`go-pending-approval`, `review_depth: complex`, `Split-Recommended: no`).
+
+
+## Round 3
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| E-04 and V-04 | Exempted `echo`/`printf` literal-output arguments without narrowing the exemption to the drive-relative check. | Restricts the `echo`/`printf` exemption strictly to drive-relative `x:y` tokens so `cmd:echo /etc/passwd` remains rejected, and adds that rejection case to `V-04`. | Prevent accidentally weakening absolute POSIX path rejection inside `echo`/`printf` receipts. |
+| E-05 | Required reading raw bytes before writing without specifying the post-lock snapshot in the ID-backfill branch. | Explicitly captures the rollback snapshot from the post-lock `path.read_bytes()` re-read in the locked branch. | Prevent restoring stale pre-lock bytes over an edit that landed just before lock acquisition. |
+| Scope check | Referenced sibling `21vay-mef19` without noting its Round 2 split recommendation (`storlock26`). | Notes the pending `storlock26` split and confirms disjointness for whichever child owns finalize-lock functions. | Keep cross-plan coordination notes accurate to current repository state. |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+
+No unresolved wording questions remain.
+
+### Step P
+
+- Checked: The goal, both Mermaid diagrams, all six `E-*`/`V-*` pairs, conventions, findings, scope check, validation commands, spec sync, and execution contract against `.aw/system/workflows/technical-writing/technical-writing.md` (including requirement 12) with zero em/en dashes and preserved structural invariants.
+
+### Step T
+
+- Checked: Plan metadata via `aw show 99caw-gin82` (6 work `Scope-Paths`, 0 `.spec.md` paths, `item_dependencies: none`, `blocks_release: next`) and 3 task groups / 6 `E-*` items.
+1. Yes. Public CLI checks (`aw ipd begin`, `aw ipd finalize`, `aw ipd lint`, `aw ipd set`, `aw ipd sync`) change refusal conditions and recovery behavior.
+2. Yes. `agent_workflows/ipd_lifecycle.py::_finalize_precheck_impl` governs Git commit ownership at finalization (`RUN-COMMIT-CONTENTS`).
+3. Yes. Five independent lifecycle, question, receipt, and sync fixes span five source modules and one new regression test file, warranting formal `R6` grouping verification.
+4. Yes. `scope_paths` explicitly declares all six work paths (`agent_workflows/ipd_lifecycle.py`, `agent_workflows/open_questions.py`, `agent_workflows/ipd_lint.py`, `agent_workflows/ipd_schema.py`, `agent_workflows/ipd_authoring.py`, and `tests/test_ipd_lifecycle_bugs_bugaudit2.py`).
+5. Yes. A mistaken rollback can corrupt line endings or overwrite edits, and an overly broad commit or receipt exemption can weaken safety gates.
+
+AW-TIER: complex
+
+### Step R1
+
+- Checked: Author lint (`aw ipd lint --phase author --agent`) exited 0 (`outcome: clean`, 1 advisory `IPD-Z603`). Verified all 53 citations in `99caw-gin82` via `aw check citations` (0 unresolved). Independently read and verified `agent_workflows/ipd_lifecycle.py` (`begin`, `_finalize_precheck_impl`), `agent_workflows/open_questions.py` (`unified_open_questions` and all callers across the codebase), `agent_workflows/ipd_lint.py` (`check_open_questions_list`, `lint_file`), `agent_workflows/ipd_schema.py` (`parse_action_receipt_tokens`, `execution_receipt_error`), `agent_workflows/ipd_authoring.py` (`_atomic_write`, `run_sync`), `agent_workflows/artifact_core.py` (`atomic_write`), all six existing target test files, and sibling metadata (`84hic-huh62`, `60hix-pos26`, `21vay-mef19`). Verified directly in Python that `compute_sync` and `insert_id_line` succeed on CRLF inputs and that `artifact_core.atomic_write(..., verbatim=True)` preserves CRLF byte-for-byte.
+
+### Step R2
+
+- Checked: 1:1 `E-01`..`E-06` / `V-01`..`V-06` bijection, `scope_paths`, `item_dependencies: none`, execution contract in `## Approval and execution gate`, absence of hardcoded mutable corpus counts, absence of disguised human preconditions (`IPD-Q502`), and runtime reachability of every `V-*` demand. Confirmed `agent_workflows/ipd_lint.py::lint_file`'s `local_blocking_rules` excludes `check.ipd-dependency-findings-blocked`, proving a reusable plan with a findings-blocked dependency passes Step 3 lint and reaches Step 3b in `agent_workflows/ipd_lifecycle.py::begin`.
+
+### Step R3
+
+- Checked: Fail-closed dependency severity handling on reusable starts (`BUG-02`), fail-closed `RUN-COMMIT-CONTENTS` preservation for declared `scope_paths` (`BUG-09`), strict `IPD-Q503` enforcement on shadowed legacy Markdown blocks (`BUG-10`), strict POSIX/Windows/UNC/traversal/control-char safety in receipt parsing including rejecting `cmd:echo /etc/passwd` (`BUG-11`), and post-lock byte-exact rollback in `run_sync` preserving concurrent edits (`BUG-12`). No credentials, network access, privilege elevation, or data migrations apply.
+
+### Step R4
+
+- Checked: Shared empty-severity resolution via `agent_workflows/check_engine.py::rule_spec` matching `60hix-pos26`, empty-scope guard preserving declared-path `RUN-COMMIT-CONTENTS` checks, `unified_open_questions` return-type compatibility across all callers, `echo`/`printf` exemption scoping in `parse_action_receipt_tokens`, and post-lock `path.read_bytes()` capture in `run_sync` alongside verified CRLF behavior of `compute_sync`, `insert_id_line`, and `artifact_core.atomic_write`.
+
+### Step R5
+
+- Checked: Evaluated through all eight personas per `.aw/system/workflows/release-review/00-run-protocol.md#Review mindset: the eight reviewer personas`. QA/QC and testing/regression gain complete positive and negative controls including `cmd:echo /etc/passwd` and post-lock CRLF rollback; UI/UX and novice users receive actionable diagnostics and reconciliation guidance; architect and software engineer keep canonical helpers (`rule_spec`, `check_open_questions_list`, `atomic_write`) without duplicating gates; power users keep valid `E:01`/`echo`/`grep` receipts and grandfathered finalization; stakeholders retain full release-blocker coverage for `BUG-02` and `BUG-09`..`BUG-12`.
+
+### Step R6
+
+- Checked: Re-evaluated grouping on the merits against `.aw/system/workflows/plan-review/steps/r6-decomposition.md#Shared grouping rule`: (A) keeping the 6-item / 6-path single IPD with bounded in-place hardening, (B) further internal checklist edits, and (C) dividing into a 5-child replacement Set.
+- Split-Recommended: no
+- Counts remain 6 `E-*` items and 6 work `Scope-Paths` (`countable_scope_paths` = 6, below the 8-item / 13-path formal comparison threshold and below the 8 work-path sizing target).
+- Each defect is a small, surgical ~5-to-45-line fix (~120 lines total production diff) isolated to its own single-concern `E-*`/`V-*` pair (`E-01`..`E-05`, plus combined `E-06`), cleanly followable by a modest executor with zero surviving material execution defect.
+- Optional nonblocking preference: because the five defects span five independent source modules, splitting into five child IPDs would allow independent delivery and rollback per defect, at the cost of five serialized review/approval/merge cycles (all touching `tests/test_ipd_lifecycle_bugs_bugaudit2.py`), a new orchestrator, and retargeting `84hic-huh62` and `60hix-pos26`'s carrier reference `99caw-gin82`. Keeping `99caw-gin82` as one 6-item / 6-path IPD remains sound, bounded, and aligned with Set `bugaudit2` Order 02.
+
+### Step R7
+
+- Checked: Orchestrator `84hic-huh62` assigns `BUG-02` and `BUG-09`..`BUG-12` to `99caw-gin82` (Order 02) with `item_dependencies: none` and `blocks_release: next`. Sibling `60hix-pos26` (Order 01, `reviewed` in Round 3 with `APPROVE WITH REVISIONS APPLIED`) carries `- Carrier: 99caw-gin82` for `BUG-02` and shares identical `rule_spec` severity handling. Sibling `21vay-mef19` (Order 04, slated for a 3-child split `storlock26`) owns disjoint finalize-lock functions in `agent_workflows/ipd_lifecycle.py`; updated `## Scope check` to reflect current sibling status. No sibling declares `agent_workflows/ipd_lint.py`.
+
+### Step S5
+
+- Checked: Zero pre-existing open questions, zero disguised prose preconditions (`IPD-Q502`), zero unfixed findings at or above the gate threshold, and zero irreversible autonomous decisions (`Reversible: no`). Recorded the bounded receipt-safety scoping clarification in `### Decisions` below.
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
+| D-1 | Should `echo`/`printf` literal-output arguments in `cmd:` spans be exempted only from the drive-relative `x:y` check or also from absolute POSIX path rejection? | Exempt `echo`/`printf` arguments strictly from the drive-relative `x:y` check so `cmd:echo /etc/passwd` remains rejected. | Exempt `echo`/`printf` arguments from both drive-relative and absolute POSIX path checks. | `agent_workflows/ipd_schema.py::parse_action_receipt_tokens` (2545, 2738) and `tests/test_ipd_exec_evidence_checks.py`. | yes |
+
+### Step S6
+
+- Checked: No `E-*` or `V-*` items were added or removed, `scope_paths` and `item_dependencies` did not change, and all three Round 3 edits (`PR-301`..`PR-303`) are bounded clarifications that introduce no new ambiguities or dependencies.
+
+AW-REVIEW: DONE
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-301 | MEDIUM | IN-SCOPE | Security and receipt safety | `.aw/records/plans/pending/20261231-bugaudit2-02-99caw-gin82-fix-lifecycle-finalize-begin-oq-v2-bypass-receipt-regex-and.ipd.md` (`E-04`, `V-04`), `agent_workflows/ipd_schema.py::parse_action_receipt_tokens` (2545, 2738) | `E-04` exempted `echo`/`printf` literal-output arguments without specifying which check was exempted, risking allowing absolute POSIX paths such as `cmd:echo /etc/passwd` past the POSIX safety check. | C:Low; U:Low; S:Medium; F:Low; Overall:Medium | FIXED | Restricted the `echo`/`printf` exemption in `E-04` strictly to the drive-relative `x:y` check and added `cmd:echo /etc/passwd` as an explicit rejection case in `V-04`. |
+| PR-302 | LOW | UNDER-SCOPE | Concurrency and rollback | `agent_workflows/ipd_authoring.py::run_sync` (1732, 1739), `.aw/records/plans/pending/20261231-bugaudit2-02-99caw-gin82-fix-lifecycle-finalize-begin-oq-v2-bypass-receipt-regex-and.ipd.md` (`E-05`) | `E-05` did not specify that the allocation-locked ID-backfill branch must capture its raw-byte rollback snapshot from the post-lock `path.read_bytes()` re-read rather than the pre-lock initial read, which could otherwise overwrite an edit that landed just before lock acquisition. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `E-05` to require capturing the locked branch's rollback snapshot from the post-lock `path.read_bytes()` re-read. |
+| PR-303 | LOW | IN-SCOPE | Cross-plan consistency | `.aw/records/plans/pending/20261231-bugaudit2-02-99caw-gin82-fix-lifecycle-finalize-begin-oq-v2-bypass-receipt-regex-and.ipd.md#Scope check`, `.aw/records/meta/21vay-mef19.jsonl` (seq 43-44) | `## Scope check` referenced sibling `21vay-mef19` without noting its Round 2 split recommendation (`storlock26`). | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `## Scope check` to note the pending `storlock26` split and confirm disjointness for whichever child owns finalize-lock functions in `agent_workflows/ipd_lifecycle.py`. |
+
+### Step S7
+
+- Checked: All three Round 3 findings (`PR-301` through `PR-303`) are `FIXED` in place. Zero open questions remain. `aw ipd lint --phase review-finalize --agent` returns `conforming` (exit 0), `aw check citations` returns 0 unresolved citations on the plan and Round 3 of the review record, and `aw check meta` is clean. Gate verdict is **APPROVE WITH REVISIONS APPLIED** with readiness **GO - PENDING HUMAN APPROVAL** (`go-pending-approval`, `review_depth: complex`, `Split-Recommended: no`).
