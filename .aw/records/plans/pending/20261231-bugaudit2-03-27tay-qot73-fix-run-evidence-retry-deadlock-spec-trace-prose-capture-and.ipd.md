@@ -1,6 +1,6 @@
 ---
 id: 27tay-qot73
-status: reviewed
+status: to-review
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/27tay-qot73.jsonl; use `aw show 27tay-qot73`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix run_evidence retry deadlock, spec-trace prose capture, and escalation casing
