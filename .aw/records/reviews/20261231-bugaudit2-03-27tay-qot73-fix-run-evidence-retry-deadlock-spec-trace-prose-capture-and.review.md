@@ -498,3 +498,109 @@ REVIEWED:
 
 NOT REVIEWED:
 - (none)
+
+
+## Round 3
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| Goal and Approval gate | Cited Round 1 rejection prose even after Round 2 recorded a passing verdict. | Explicitly reflects the Round 3 split requirement into replacement Set `evtrace26` with three independent children. | Remove stale Round 1 wording and align gate text with the Round 3 verdict. |
+| `V-10` | Used two curly apostrophes (`third plan’s`). | Replaced with plain ASCII apostrophes (`third plan's`). | Maintain clean plain-ASCII Markdown hygiene. |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+
+No unresolved wording questions remain.
+
+### Step P
+
+- Checked: The 60 KB plan body, both Mermaid diagrams, all ten `E-*`/`V-*` pairs, conventions, findings table, scope check, validation commands, spec/doc sync, and execution gate against `.aw/system/workflows/technical-writing/technical-writing.md` (including requirement 12) and plain-ASCII hygiene.
+
+### Step T
+
+- Checked: Plan metadata via `aw show 27tay-qot73` (9 work `Scope-Paths`, 0 `.spec.md` paths, `item_dependencies: none`, `blocks_release: next`) and 4 task groups / 10 `E-*` items (60,019 bytes).
+1. Yes. Changes public CLI commands (`aw run finalize`, `aw runs show`, `aw ipd recheck-readiness`), completion predicates, trace verification, and two user guides (`docs/verification.md`, `docs/evidence.md`).
+2. Yes. Modifies terminal run-ledger locking (`agent_workflows/run_engine.py`), review-file locking (`agent_workflows/review_findings.py`), and metadata-log/plan-lock coordination (`agent_workflows/readiness_recheck.py`).
+3. Yes. Ten execution items across nine work paths spanning three completely unrelated subsystems, with `E-10`/`V-10` alone spanning ~1,800 words and five distinct responsibilities.
+4. Yes. `scope_paths` declares nine work paths (`run_evidence.py`, `run_engine.py`, `run_cli.py`, `production_checks.py`, `review_findings.py`, `readiness_recheck.py`, `docs/verification.md`, `docs/evidence.md`, and `tests/test_evidence_and_trace_bugs_bugaudit2.py`).
+5. Yes. Defects in terminal ledger locking, evidence filtering, or multi-lock review/log recovery can corrupt run ledgers or review history.
+
+AW-TIER: complex
+
+### Step R1
+
+- Checked: Author lint (`aw ipd lint --phase author --agent`) returned exit 0 with two `IPD-Z603` sizing advisories. `aw check citations` checked 158 citations with 0 unresolved. Verified cited symbols directly in `agent_workflows/run_evidence.py`, `agent_workflows/run_engine.py`, `agent_workflows/run_cli.py`, `agent_workflows/run_ledger_store.py`, `agent_workflows/run_state.py`, `agent_workflows/production_checks.py`, `agent_workflows/review_findings.py`, `agent_workflows/readiness_recheck.py`, `agent_workflows/platform_lock.py`, `docs/verification.md`, and `docs/evidence.md`.
+
+### Step R2
+
+- Checked: All ten `E-*`/`V-*` pairs (`E-06, E-01, E-07, E-08, E-02, E-03, E-09, E-10, E-04, E-05`), 1:1 bijection, 9 declared `scope_paths`, `item_dependencies: none`, no disguised human preconditions, and runtime reachability of all ten validation items. Technical specifications within each subsystem are sound and well-evidenced, but combined plan size (60 KB, 10 E-items, non-monotonic numbering, and a 10-paragraph `E-10` paired with a 14-paragraph `V-10`) exceeds the modest-executor executability bar.
+
+### Step R3
+
+- Checked: Terminal ledger writer locking (`RunLedgerStore.append_held`), diagnostic redaction (omitting argv/cwd/env from refusal messages), redaction-aware retry matching, dual plan/review lock ordering in `readiness_recheck.py`, reviewer label validation without echoing rejected values, and companion-project isolation via `legacy_context`. All security and privacy controls are technically sound and must be preserved verbatim in the replacement children.
+
+### Step R4
+
+- Checked: Technical correctness of all four defect designs (`BUG-13`, `BUG-14`, `BUG-15`, `BUG-16`), right-sizing, and conceptual density. While each individual subsystem's engineering design is thorough and verified against real code, `E-10` bundles five distinct implementation responsibilities inside one 10-paragraph action (dual-lock serialization + companion context, input/round/actor validation, metadata gate-event recording, cache-vs-mirror partial-failure recovery, and 9 new diagnostic rule IDs + 4-mode multi-plan sweep reporting), paired with a 14-paragraph `V-10`. Unbundling `E-10` inside `27tay-qot73` would push this single plan to 13-14 `E-*` items across 9 work paths and 3 completely unrelated subsystems, failing the modest-executor right-sizing bar.
+
+### Step R5
+
+- Checked: Evaluated through all eight personas per `.aw/system/workflows/release-review/00-run-protocol.md#Review mindset: the eight reviewer personas`. All eight viewpoints are well-served technically by the Round 2 specifications, but from the software engineer and QA/regression viewpoints, executing and verifying 60 KB of requirements spanning two unrelated concurrency lock models (`RunLedgerStore` and `platform_lock`), three unrelated subsystems, two user guides, and ~45 test scenarios in one lane creates a high omission and partial-execution risk that a clean 3-child parallel split eliminates.
+
+### Step R6
+
+- Checked: Formal comparison of counts (10 `E-*` items >= 8 threshold; 9 work `Scope-Paths` >= 9 scrutiny threshold; 60 KB plan text), conceptual density of `E-10`/`V-10` (~1,800 words across 5 distinct responsibilities), and subsystem independence under `.aw/system/workflows/plan-review/steps/r6-decomposition.md#Shared grouping rule` and spec `41tav-mey84` Section 8.2.
+- Split-Recommended: yes
+- Proposed-Set: evtrace26
+- Orchestrator-Scope: Map all four defects (`BUG-13` through `BUG-16`), all ten original actions (`E-01`..`E-10`) and validations (`V-01`..`V-10`), and both user guides in a split coverage table, preserve `blocks_release: next`, and confirm combined regression and mypy verification across all three parallel children before superseding `27tay-qot73` and retargeting `84hic-huh62`.
+- Child-Plans:
+  - 01. Fix `BUG-13` and `BUG-14` (run ledger terminal locking in `agent_workflows/run_engine.py`, retry reconciliation and `unresolved_blockers` in `agent_workflows/run_evidence.py`, finalize/show CLI in `agent_workflows/run_cli.py`, guides `docs/verification.md` and `docs/evidence.md`, and dedicated tests in `tests/test_run_evidence_bugs_bugaudit2.py`; covers `E-06`, `E-01`, `E-07`, `E-08`, `E-05`, and its portion of `E-04`). No prerequisites; runs in parallel with 02 and 03.
+  - 02. Fix `BUG-15` (qualified specification citation matching in `agent_workflows/production_checks.py` and dedicated tests in `tests/test_spec_trace_bugs_bugaudit2.py`; covers `E-02` and its portion of `E-04`). No prerequisites; runs in parallel with 01 and 03.
+  - 03. Fix `BUG-16` (case-insensitive stale escalation matching and locked atomic review amendment in `agent_workflows/review_findings.py`, transactional readiness coordination in `agent_workflows/readiness_recheck.py` with `E-10` unbundled into focused actions for locks/input validation, event recording/recovery, and multi-plan reporting, and dedicated tests in `tests/test_review_escalation_bugs_bugaudit2.py`; covers `E-03`, `E-09`, `E-10`, and its portion of `E-04`). No prerequisites; runs in parallel with 01 and 02.
+
+Comparison summary:
+- Alternative A (keep submitted 10-item, 9-path, 60 KB plan): fails the modest-executor bar because `E-10`/`V-10` alone bundles five distinct responsibilities (~1,800 words) alongside two other unrelated subsystems and a second concurrency lock model.
+- Alternative B (reorganize `E-*` items inside `27tay-qot73`): unbundling `E-10` cleanly pushes `27tay-qot73` to 13-14 `E-*` items across 9 work paths and 3 unrelated subsystems, worsening overall plan size and recovery blast radius.
+- Alternative C (3-child parallel Set `evtrace26`): strong recommendation. Zero production files and zero test files overlap across the three children (giving each child its own dedicated test file eliminates the artificial serialization Round 1 imposed), all three run in parallel with zero inter-child dependencies, each child stays at 2-6 focused E-items and 2-6 work paths, and `E-10` unbundles cleanly inside Child 03. Recovery case is **split**.
+
+### Step R7
+
+- Checked: Orchestrator `84hic-huh62` assigns `BUG-13`..`BUG-16` to `27tay-qot73` (Order 03) with `item_dependencies: none` and `blocks_release: next`. No other sibling in Set `bugaudit2` declares any of `27tay-qot73`'s nine work paths. Siblings `60hix-pos26` (Order 01) and `99caw-gin82` (Order 02) passed Round 2 review intact; when `evtrace26` replaces `27tay-qot73`, preserve `blocks_release: next` and retarget `84hic-huh62`'s `executed:27tay-qot73` dependency and `E-03`/`V-03` onto the replacement orchestrator per `.aw/system/workflows/plan-review/rejected-plan-recovery.md#Replacement checklist`.
+
+### Step S5
+
+- Checked: Zero pre-existing open questions, zero disguised human preconditions (`IPD-Q502`), zero `OPEN` or `DEFERRED` findings, and zero irreversible autonomous decisions (`Reversible: no`). The split decision is recorded in `### Decisions` below.
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
+| D-1 | Does `27tay-qot73` stay executable as one 60 KB, 10-item, 9-path plan or require splitting? | Require a 3-child parallel split into Set `evtrace26` (`Split-Recommended: yes`, `REJECT - NEEDS REPLAN`, `no-go`) with dedicated per-subsystem test files so all three children have zero file overlap and `E-10` can be unbundled cleanly inside Child 03. | Keep Round 2's 60 KB, 10-item, 9-path single plan (leaving `E-10` bundled across 5 responsibilities), or unbundle `E-10` in place to 13-14 items. | `.aw/system/workflows/plan-review/steps/r6-decomposition.md#Shared grouping rule` and spec `41tav-mey84` Section 8.2 (modest-executor bar). | yes |
+
+### Step S6
+
+- Checked: No `E-*`/`V-*` IDs, `scope_paths`, or `item_dependencies` changed in Round 3. Minor wording fixes in `## Goal`, `V-10`, and `## Approval and execution gate` introduce no new ambiguity.
+
+### Pass 1
+
+Re-checked `aw ipd lint --phase review-finalize --agent`, `aw check citations`, and `agent_workflows/review_split.py::authorize_post_review_split` structure for Round 3. No additional pass is needed.
+
+AW-REVIEW: DONE
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-301 | HIGH | IN-SCOPE | Decomposition and modest-executor bar | `.aw/records/plans/pending/20261231-bugaudit2-03-27tay-qot73-fix-run-evidence-retry-deadlock-spec-trace-prose-capture-and.ipd.md` `E-10` and `V-10` (~1,800 words across 5 responsibilities); `.aw/records/meta/27tay-qot73.jsonl` (10 E-items, 9 work `Scope-Paths`, 60 KB across 3 disjoint subsystems) | A material execution risk survives bounded repair within one plan: `27tay-qot73` combines three completely unrelated subsystems (`run_engine`/`run_evidence`/`run_cli`/guides, `production_checks`, and `review_findings`/`readiness_recheck`) into 60 KB / 10 E-items / 9 work paths, with `E-10`/`V-10` bundling five separate responsibilities that cannot be unbundled in place without growing to 13-14 E-items. | C:Medium, U:Low, S:Low, F:Medium, Overall:Medium | REPLAN | Strong recommendation (recovery case: split). Split into replacement Set `evtrace26` (three independent, zero-overlap parallel child IPDs plus Order-00 orchestrator) as specified in Step R6, carrying all four defects (`BUG-13`..`BUG-16`), all ten `E-*`/`V-*` obligations, both guides, and `blocks_release: next`. |
+| PR-302 | HIGH | IN-SCOPE | Execution gate consistency | `.aw/records/plans/pending/20261231-bugaudit2-03-27tay-qot73-fix-run-evidence-retry-deadlock-spec-trace-prose-capture-and.ipd.md` `## Goal` and `## Approval and execution gate` | Both sections still cited the stale Round 1 rejection even after Round 2 recorded `APPROVE WITH REVISIONS APPLIED` and `go-pending-approval`. | C:Low, U:Low, S:Low, F:Low, Overall:Low | FIXED | Updated `## Goal` and `## Approval and execution gate` to reflect the Round 3 split requirement (`evtrace26`) accurately. |
+| PR-303 | LOW | IN-SCOPE | Proofreading | `.aw/records/plans/pending/20261231-bugaudit2-03-27tay-qot73-fix-run-evidence-retry-deadlock-spec-trace-prose-capture-and.ipd.md` `V-10` | Two curly apostrophes appeared in `V-10`. | C:Low, U:Low, S:Low, F:Low, Overall:Low | FIXED | Replaced with plain ASCII apostrophes. |
+
+### Step S7
+
+- Checked: `PR-302` and `PR-303` are `FIXED` in place; `PR-301` is `REPLAN` (recovery case: split into 3-child parallel Set `evtrace26`). Zero open questions remain. `aw ipd lint --phase review-finalize --agent` returns `conforming` (exit 0) and `aw check citations` returns 0 unresolved citations. Gate verdict is **REJECT - NEEDS REPLAN** with readiness **NO-GO** (`no-go`, `review_depth: complex`, `Split-Recommended: yes`, `Proposed-Set: evtrace26`).

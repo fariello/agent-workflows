@@ -1,6 +1,6 @@
 ---
 id: 27tay-qot73
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/27tay-qot73.jsonl; use `aw show 27tay-qot73`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix run_evidence retry deadlock, spec-trace prose capture, and escalation casing
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-**Do not execute this plan.** The bug audit coordinator `84hic-huh62` lists BUG-13 through BUG-16 under child 03 for assessment `20261231-183550`. Round 1 rejected the original grouping and proposed one replacement per defect. This revision keeps all four fixes in one child and gives each its own tests. The rejection stands until a new gate review clears the revision. Execution also requires explicit human approval.
+**Do not execute this plan.** The bug audit coordinator `84hic-huh62` lists BUG-13 through BUG-16 under child 03 for assessment `20261231-183550`. Round 3 requires splitting this 60 KB, 10-item, 9-path plan into three independent, parallel child plans under replacement Set `evtrace26` (see the review record for `27tay-qot73`, Round 3 Step R6) so each subsystem stays within the modest-executor bar and `E-10` can be unbundled cleanly. Keep all ten actions, validations, documentation updates, and the next-release gate intact across the replacement Set. Each replacement requires its own review and explicit human approval.
 
 - BUG-13. Allow an active run to finish once after a matching command succeeds on retry. Preserve any earlier cancellation. Keep the failed attempt in the run ledger, the record of all attempts.
 - BUG-14. Report only corrections that still need a successful verifier decision.
@@ -308,7 +308,7 @@ For each required runtime observation, such as a run, dispatch or transition, id
     - After the last event commits, simulate a failed cache update and then a failed plan mirror update on separate fixtures. Verify success after a fresh read for the cache case. Leave the plan status in the mirror behind the log in the second case. Require exit 2 and a runner refusal. Check the saved round, actual readiness and repair command in the full diagnostic and runner refusal. Verify the affected plan and repair command in compact output. Preview and apply the temporary mirror repair with `agent_workflows/meta_cli.py::meta_repair` and retry. Require unchanged log bytes, no duplicate round and a clean metadata check.
     - Repeat the mirror failure with two temporary projects that have the same plan identifier and relative plan path. From the other project, select the project with companion records using `--dir`. Repeat through the runner helper on fresh fixtures. Require only the companion review and log to gain a round and its event. From the original working directory, run the reported repair preview. It must identify the selected plan's stale mirror. Keep the other project's plan, review and log byte-identical. See `tests/test_readers_cache_parity.py::test_companion_fixture_find_cache_parity` for the layout.
     - Model a process that stops before it can handle the failure. Start with the last blocker and the `REVIEWED - OPEN QUESTIONS` verdict in V-03. Use the E-09 writer alone to save the closing round without its event. Confirm there is no stale match and `aw check meta` reports `meta.review-rounds-drift`. On fresh copies, retry through the command and runner. Require a completed refusal (command exit 0, runner `may_write=False`), the affected review, the round in the full diagnostic and runner refusal, and the instruction to run `aw check meta`. Verify unchanged review and log bytes, no reported amendments and readiness still at `no-go`.
-    - **Check the combined report.** On fresh fixtures, select three plans in one command. Apply a valid amendment, encounter a round without its event and then fail the third plan’s mirror update after commitment. Compare all four output modes with the saved records. Require exit 2, both confirmed amendments and both diagnostics. Check that human, JSON and verbose agent diagnostics give the appropriate recovery for each plan. Both agent modes must put the third plan’s repair preview in `next`. Omit the third plan on a fresh run and require exit 0 with `aw check meta` as the next command.
+    - **Check the combined report.** On fresh fixtures, select three plans in one command. Apply a valid amendment, encounter a round without its event and then fail the third plan's mirror update after commitment. Compare all four output modes with the saved records. Require exit 2, both confirmed amendments and both diagnostics. Check that human, JSON and verbose agent diagnostics give the appropriate recovery for each plan. Both agent modes must put the third plan's repair preview in `next`. Omit the third plan on a fresh run and require exit 0 with `aw check meta` as the next command.
   - Observed evidence:
   - Result: pending
 - [ ] V-04 validates E-04
@@ -325,7 +325,7 @@ For each required runtime observation, such as a run, dispatch or transition, id
 - Size assessment: standard
 - Cohesion rationale: The ten actions keep run completion, specification tracing and review amendments in separate groups. Each code change includes its own tests. The last group compares results, runs the combined checks and verifies both guides.
 
-1. Do not execute under the Round 1 rejection. This plan requires a new gate review that clears it for execution, resolution of all open questions and explicit human approval.
+1. Do not execute this rejected plan. Split it into the three independent child plans plus Order-00 orchestrator defined in Round 3 Step R6 (`evtrace26`), carrying all four defects (`BUG-13` through `BUG-16`), all ten `E-*`/`V-*` obligations, both user guides, and the next-release gate. Each replacement plan requires fresh review, zero open questions, and explicit human approval.
 2. **Scope fence:** The declared paths are `agent_workflows/run_evidence.py`, `agent_workflows/run_engine.py`, `agent_workflows/run_cli.py`, `agent_workflows/production_checks.py`, `agent_workflows/review_findings.py`, `agent_workflows/readiness_recheck.py`, `tests/test_evidence_and_trace_bugs_bugaudit2.py`, `docs/verification.md` and `docs/evidence.md`. Do not expand scope casually. If a necessary edit goes beyond the declaration, make it and justify each extra path with `--scope-reason` at finalization. Supply `--scope-ack` for each unchanged declared path.
 3. **Honesty rule:** You MUST paste the actual runner output for every check. Never claim an unrun check passed.
 4. **Path-scoped commits:** Commit only your own changes with `aw commit <plan> -- <paths>` using the executing plan's identifier. Never push without explicit authorization.
