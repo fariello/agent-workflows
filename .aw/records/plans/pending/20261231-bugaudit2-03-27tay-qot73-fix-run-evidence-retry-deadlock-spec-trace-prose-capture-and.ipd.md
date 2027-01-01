@@ -1,6 +1,6 @@
 ---
 id: 27tay-qot73
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/27tay-qot73.jsonl; use `aw show 27tay-qot73`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix run_evidence retry deadlock, spec-trace prose capture, and escalation casing
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-**Do not execute this plan.** The bug audit coordinator `84hic-huh62` lists BUG-13 through BUG-16 under child 03 for assessment `20261231-183550`. Round 3 requires splitting this 60 KB, 10-item, 9-path plan into three independent, parallel child plans under replacement Set `evtrace26` (see the review record for `27tay-qot73`, Round 3 Step R6) so each subsystem stays within the modest-executor bar and `E-10` can be unbundled cleanly. Keep all ten actions, validations, documentation updates, and the next-release gate intact across the replacement Set. Each replacement requires its own review and explicit human approval.
+**Do not execute this plan.** The bug audit coordinator `84hic-huh62` lists BUG-13 through BUG-16 under child 03 for assessment `20261231-183550`. Round 4 reaffirms splitting this 60 KB, 10-item, 9-path plan into three independent, parallel child plans under replacement Set `evtrace26` (see the review record for `27tay-qot73`, Round 4 Step R6) so each subsystem stays within the modest-executor bar and `E-10` can be unbundled cleanly. Keep all ten actions, validations, documentation updates, and the next-release gate intact across the replacement Set. Each replacement requires its own review and explicit human approval.
 
 - BUG-13. Allow an active run to finish once after a matching command succeeds on retry. Preserve any earlier cancellation. Keep the failed attempt in the run ledger, the record of all attempts.
 - BUG-14. Report only corrections that still need a successful verifier decision.
@@ -325,7 +325,7 @@ For each required runtime observation, such as a run, dispatch or transition, id
 - Size assessment: standard
 - Cohesion rationale: The ten actions keep run completion, specification tracing and review amendments in separate groups. Each code change includes its own tests. The last group compares results, runs the combined checks and verifies both guides.
 
-1. Do not execute this rejected plan. Split it into the three independent child plans plus Order-00 orchestrator defined in Round 3 Step R6 (`evtrace26`), carrying all four defects (`BUG-13` through `BUG-16`), all ten `E-*`/`V-*` obligations, both user guides, and the next-release gate. Each replacement plan requires fresh review, zero open questions, and explicit human approval.
+1. Do not execute this rejected plan. Split it into the three independent child plans plus Order-00 orchestrator defined in Round 4 Step R6 (`evtrace26`), carrying all four defects (`BUG-13` through `BUG-16`), all ten `E-*`/`V-*` obligations, both user guides, and the next-release gate. Each replacement plan requires fresh review, zero open questions, and explicit human approval.
 2. **Scope fence:** The declared paths are `agent_workflows/run_evidence.py`, `agent_workflows/run_engine.py`, `agent_workflows/run_cli.py`, `agent_workflows/production_checks.py`, `agent_workflows/review_findings.py`, `agent_workflows/readiness_recheck.py`, `tests/test_evidence_and_trace_bugs_bugaudit2.py`, `docs/verification.md` and `docs/evidence.md`. Do not expand scope casually. If a necessary edit goes beyond the declaration, make it and justify each extra path with `--scope-reason` at finalization. Supply `--scope-ack` for each unchanged declared path.
 3. **Honesty rule:** You MUST paste the actual runner output for every check. Never claim an unrun check passed.
 4. **Path-scoped commits:** Commit only your own changes with `aw commit <plan> -- <paths>` using the executing plan's identifier. Never push without explicit authorization.
