@@ -123,3 +123,103 @@ AW-REVIEW: DONE
 | PR-007 | HIGH | IN-SCOPE | Rehearsal output | `agent_workflows/upgrade_rehearsal.py::cmd_clean` (1637), `agent_workflows/result_types.py::CommandResult.to_agent_record` (356) | The proposed summary assertion cannot observe the compact record. | C:Low, U:Low, S:Low, F:Low, Overall:Low | FIXED | Expose the true count through evidence. Check parsed results, exit parity and documented behavior. |
 | PR-008 | MEDIUM | UNDER-SCOPE | References and validation | `.aw/records/plans/pending/20261231-bugaudit2-05-89jib-din39-prevent-config-wipes-on-corrupt-project-json-and-fix-install.ipd.md#Findings` (102), `.aw/records/plans/README.md#Execution contract in every plan's gate` (523) | Seven references failed. The plan omitted relevant test suites and scope reconciliation. | C:Low, U:Low, S:Low, F:Low, Overall:Low | FIXED | Repaired anchors, expanded behavioral checks and restored the execution contract. |
 | PR-009 | HIGH | IN-SCOPE | R6 decomposition | `.aw/records/plans/pending/20261231-bugaudit2-05-89jib-din39-prevent-config-wipes-on-corrupt-project-json-and-fix-install.ipd.md#Detailed Implementation Checklist (TODO)` (51, 70, 90) | One action bundles Git rules, stale-file deletion and rollback. The policy and regression actions also span independent checks. | C:Medium, U:Low, S:Low, F:Medium, Overall:Medium | REPLAN | Strong recommendation to split as specified in Step R6. Retain all seven fixes and the release gate. |
+
+
+## Round 2
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| Goal, Checklist intro, E-03, E-05, Gate item 1 | Referenced Round 1's per-bug replacement split ("Give each a separate replacement plan"). | State the 3-child domain split under replacement Set `instguard26` and keep all five `E-*`/`V-*` obligations and `blocks_release: next` explicit. | Align plan prose with Round 2 Step R6 without losing any obligation. |
+| E-01 items 1 & 5, V-01 | Omitted `UnicodeDecodeError` gap in `_read_json_mapping`, early `mkdir` in `persist_project_policy`, and companion attachment / multi-repo error isolation in `_run_install`. | State `FileNotFoundError` vs `UnicodeDecodeError`/non-regular-file/`PermissionError` handling, pre-side-effect validation, and per-target `ConfigError`/`PolicyError` isolation in `_run_install`. | Prevent silent tracebacks or partial side effects on corrupt `project.json`. |
+| E-03 item 3, V-03(c) | Checked symlink escapes on restore destinations only; omitted symlinked backup entries and resolved in-repo Git paths. | Reject symlinked backup entries and symlinked removal/restore targets or ancestors, and pass resolved in-repo paths to Git. | Close rollback symlink-read/unlink and custom-root Git path gaps. |
+| Scope check | Referred generically to sibling `cli.py` work without status. | Name sibling `60hix-pos26` (`reviewed`, `APPROVE WITH REVISIONS APPLIED`) and `84hic-huh62`. | Keep cross-plan coordination accurate. |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+
+### Step P
+
+- Checked: The full plan text, Mermaid diagrams, citations, and all five `E-*`/`V-*` pairs against `.aw/system/workflows/technical-writing/technical-writing.md` (including requirement 12). Every structural preservation constraint holds (front matter, H2 order, `E-*`/`V-*` IDs and `pending` states, blank receipts/evidence). No unresolved wording ambiguity remains.
+
+### Step T
+
+- Checked: Plan body, `aw show 89jib-din39 --history`, and declared `scope_paths` (7 work paths).
+1. Yes. Changes installer CLI error handling, `aw upgrade-test` exit codes and `aw.agent/v1` compact evidence, and `docs/cli-output-contract.md#3. Exit Code Semantics`.
+2. Yes. Guards `.aw/config/project.json` placement/backend policy, `.aw/.gitignore` rules, rollback file deletions/restores, and rehearsal sandbox cleanup reporting.
+3. Yes. Bundles 7 defects across 5 production modules, 1 output-contract doc, and 10 targeted test suites (9 distinct implementation concerns when unbundled).
+4. Yes. `scope_paths` declares 7 work paths (`agent_workflows/config.py`, `agent_workflows/engine.py`, `agent_workflows/install_wizard.py`, `agent_workflows/cli.py`, `agent_workflows/upgrade_rehearsal.py`, `tests/test_installer_and_config_bugs_bugaudit2.py`, `docs/cli-output-contract.md`).
+5. Yes. A mistake can wipe `project.json`, delete wrong files during `prune_stale` or `run_rollback`, discard the last backup on failed rollback, or emit false-clean exit codes in CI/automation.
+
+AW-TIER: complex
+
+### Step R1
+
+- Checked: Ran `aw check citations` (49 checked, 0 unresolved) and statically verified every cited symbol and behavior against repository source and tests: `agent_workflows/config.py::_read_json_mapping` (L949), `_write_json_mapping_atomic` (L961), `stamp_artifact_ids_mode_on_install` (L3735), `sync_cutovers_on_install` (L2270); `agent_workflows/migrations/chain.py::read_metadata_schema` (L142); `agent_workflows/engine.py::plan_project_json_update` (L5372), `_check_direct_federation_prewrite` (L9958), `_persist_direct_federation_name` (L9993), `_install_into_repo_impl` (L10110), `_run_repo_roots` (L10557), `_ensure_aw_gitignore` (L9478), `prune_stale` (L3313), `_system_member_destination` (L2523), `_is_clean_relative_posix` (L2464), `run_rollback` (L5540), `git_run` (L2253); `agent_workflows/install_wizard.py::persist_project_policy` (L1371); `agent_workflows/cli.py::_run_install` (L15310); `agent_workflows/upgrade_rehearsal.py::cmd_new` (L1384), `cmd_clean` (L1591), `clean` (L1244), `_emit_agent` (L1320); `agent_workflows/result_types.py::CommandResult.to_agent_record` (L356); `agent_workflows/agent_schema.py::sanitize_evidence_item` (L191); `agent_workflows/project_schema.py::check_federation_backend_supported`; `docs/cli-output-contract.md#3. Exit Code Semantics`; specs `76yeh-wib20` AC-6 and `13yeb-tub67` AC-16; and `DECISIONS.md` D85. Found concrete code-level omissions recorded as PR-202 and PR-203.
+
+### Step R2
+
+- Checked: E/V 1:1 bijection (`E-01`..`E-05` to `V-01`..`V-05`), `scope_paths`, `item_dependencies` (`none`), `blocks_release: next`, execution contract in gate, runtime-demonstration reachability, and `aw ipd lint --phase author --agent` (exit 0, conforming). Verified `agent_workflows/agent_schema.py::sanitize_evidence_item` (L201-202) renders numeric `Evidence(key="removed", value=1)` as `"removed:1"` in compact `aw.agent/v1` output, and verified `tests/test_installer.py::InstallCorrectnessTests.test_rollback_survives_corrupt_created_files_record` (L2316) asserts no `JSONDecodeError` without pinning exit `0`, so returning nonzero on an unusable `.created-files.json` does not conflict with existing tests.
+
+### Step R3
+
+- Checked: Trust-boundary validation on `project.json` (no content leakage in diagnostics; `UnicodeDecodeError`, non-regular files, and `PermissionError` handled fail-closed), federation backend restriction (`check_federation_backend_supported` returns `federation-unsupported-backend:unknown` on `None`/empty), rollback path containment against traversal, symlinked backup entries, and symlinked removal/restore targets/ancestors (PR-203), and unchanged rehearsal sandbox marker gate in `agent_workflows/upgrade_rehearsal.py::clean` (L1260).
+
+### Step R4
+
+- Checked: Atomicity (`_write_json_mapping_atomic`), pre-side-effect validation in `persist_project_policy` and `_run_install` (PR-202), idempotent `.aw/.gitignore` ordering, `prune_stale` physical/Git parity, `run_rollback` `SystemExit` handling and backup retention, `upgrade_rehearsal` exit/evidence parity across human/`--json`/`--agent`, and `docs/cli-output-contract.md#3. Exit Code Semantics` sync. Right-sizing check: 5 E-items and 7 work paths mask 9 distinct implementation concerns and ~45 behavioral verification scenarios across 3 unrelated domains (`E-01` spans 4 files; `E-03` bundles 3 unrelated bugs with distinct fixtures), triggering R6 decomposition comparison.
+
+### Step R5
+
+- Checked: Evaluated through all eight personas (QA/QC, Testing and regression, UI/UX, Architect, Software engineer, Power user, Novice, Stakeholder). QA/QC and Testing require isolated regression fixtures per domain rather than one overloaded checklist; Architect and Software engineer flag companion-attachment ordering in `_run_install` (PR-202) and rollback symlink/Git-path gaps (PR-203); Power user and Automation require `--json`/`--agent` exit parity and stdout hygiene (`cmd_new` size notice off machine stdout); Stakeholder retains `blocks_release: next` across all 7 bugs.
+
+### Step R6
+
+- Checked: Compared (A) keeping the submitted 5-item plan (unexecutable as submitted and packs 3 unrelated bugs into `E-03` and 4 files into `E-01`), (B) unbundling in place into 9 E-items across 7 work paths and 3 unrelated domains (exceeds the 8-item scrutiny threshold, retains high modest-executor omission risk across ~45 test cases, couples BUG-26..29 to `cli.py` contention with `60hix-pos26`, and forces rollback fault-injection retries to block independent fixes), (C1) Round 1's 8-child split `installguard` (over-fragmented with an unjustified test-only Child 08 and artificial triple serialization of BUG-23..25 and BUG-26..28), and (C2) a 3-child domain split under `instguard26` where each child owns its code, tests, and verification at 4-5 E-items and 2-5 work paths.
+- Split-Recommended: yes
+- Proposed-Set: instguard26
+- Orchestrator-Scope: Coordinate replacement Set `instguard26`, preserve `blocks_release: next` and all seven bug assignments (`BUG-23` through `BUG-29`), map original `E-01`..`E-05` 1:1 in `## Split coverage`, and track Orders 01 through 03 to execution before superseding `89jib-din39`. Put all code, docs, and tests in children.
+- Child-Plans:
+  - 01 Independent. Policy and direct federation integrity (`BUG-23`, `BUG-24`, `BUG-25`; owns original `E-01` and `E-02` plus their behavioral regression tests, targeted suites, and `mypy`). Scope: `agent_workflows/config.py`, `agent_workflows/engine.py`, `agent_workflows/install_wizard.py`, `agent_workflows/cli.py`, and `tests/test_policy_federation_integrity_bugaudit2.py` (proposed).
+  - 02 Independent (no semantic prerequisite on 01; runner per-path leasing handles shared `engine.py`). Installer `.aw/.gitignore` ordering, `prune_stale` override destination, and `run_rollback` validation, symlink containment, and retry safety (`BUG-26`, `BUG-27`, `BUG-28`; owns original `E-03` plus its behavioral regression tests, targeted suites, and `mypy`). Scope: `agent_workflows/engine.py` and `tests/test_installer_gitignore_prune_rollback_bugaudit2.py` (proposed).
+  - 03 Waits on `executed:<01>` and `executed:<02>`. Upgrade rehearsal CLI exit/evidence contract (`BUG-29`), shared `docs/cli-output-contract.md#3. Exit Code Semantics` update (covering invalid-policy recovery from 01, incomplete-rollback recovery from 02, and rehearsal exit/count contract from 03), BUG-29 regression tests, and combined cross-suite, `mypy`, and full `python3 -m pytest` validation (owns original `E-04` and `E-05`). Scope: `agent_workflows/upgrade_rehearsal.py`, `docs/cli-output-contract.md`, and `tests/test_upgrade_rehearsal_contract_bugaudit2.py` (proposed).
+
+Recovery case **split** (recommendation strength: `strong`). Compared to Round 1's 8-child `installguard`, `instguard26` eliminates the test-only child and artificial serialization while preserving clean single-owner `agent_workflows/split_coverage.py::check_obligation_map` rows (`E-01` -> 01, `E-02` -> 01, `E-03` -> 02, `E-04` -> 03, `E-05` -> 03), keeping each child at 4-5 E-items and 2-5 work paths.
+
+### Step R7
+
+- Checked: Cross-checked audit coordinator `84hic-huh62` (Order 00, `reviewed`, assigns `BUG-23`..`BUG-29` to `89jib-din39` in `E-05`/`V-05`) and sibling `60hix-pos26` (Order 01, `reviewed` with `APPROVE WITH REVISIONS APPLIED`, touches dependency commands and host planning alias in `agent_workflows/cli.py`). Only Order 01 of `instguard26` touches `agent_workflows/cli.py` (`_run_install`), isolating Orders 02 and 03 from `cli.py` merge contention. Verified `instguard26` is unused across `.aw/records/`.
+
+### Step S5
+
+- Checked: No open human decisions, no disguised prose preconditions (`IPD-Q502`), and no `attended: required` live interaction needed. All 4 findings are either fixed in place (PR-202..PR-204) or classified `REPLAN` (PR-201, recovery case `split`). Recorded one reversible evidence-based decision (`D-1`).
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
+| D-1 | How many child plans should replace `89jib-din39`? | 3 domain-focused children under `instguard26` (each owning its own tests; Order 03 owning BUG-29, shared doc contract, and combined validation after 01 and 02). | Keep 1 monolithic plan (9 unbundled E-items); keep Round 1's 8-child split `installguard` (test-only child 08 and triple serialization). | `.aw/system/workflows/plan-review/steps/r6-decomposition.md#Shared grouping rule` and `agent_workflows/split_coverage.py::check_obligation_map`. | yes |
+
+### Step S6
+
+- Checked: In-place edits tightened E-01, E-03, E-05, V-01, V-03, Goal, Scope check, and Gate without adding/removing `E-*`/`V-*` items or changing `scope_paths` or `item_dependencies`. Re-verified all edited prose against the technical writing standard and code evidence. No further pass needed.
+
+AW-REVIEW: DONE
+
+### Step S7
+
+- Checked: PR-202, PR-203, and PR-204 are fixed in place; PR-201 records `REPLAN` (recovery case `split`, Set `instguard26`). No finding is left `OPEN` or `DEFERRED`. Verified `aw ipd lint --phase review-finalize --agent` and `aw check citations` pass cleanly before recording the Round 2 gate review event (`REJECT - NEEDS REPLAN`, `no-go`, `complex`) and transitioning status to `reviewed`.
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-201 | HIGH | IN-SCOPE | R6 decomposition | `.aw/records/plans/pending/20261231-bugaudit2-05-89jib-din39-prevent-config-wipes-on-corrupt-project-json-and-fix-install.ipd.md#Detailed Implementation Checklist (TODO)` (45-84) | Plan bundles 7 defects (9 unbundled implementation concerns and ~45 test cases) across 3 unrelated domains, coupling independent fixes to `cli.py` contention and `run_rollback` retry risk; Round 1's 8-child split over-fragmented the work with a test-only child. | C:Medium; U:Low; S:Low; F:Medium; Overall:Medium | REPLAN | Strong recommendation: split into 3 domain-focused child plans under replacement Set `instguard26` as specified in Round 2 Step R6, preserving `blocks_release: next` and all 7 bug obligations. |
+| PR-202 | HIGH | UNDER-SCOPE | Policy validation and side-effect ordering | `agent_workflows/config.py::_read_json_mapping:949-958`, `agent_workflows/install_wizard.py::persist_project_policy:1440-1510`, `agent_workflows/cli.py::_run_install:15727-15795` | `_read_json_mapping` leaves `UnicodeDecodeError` uncaught and `is_file()` swallows `PermissionError`/non-regular files; `persist_project_policy` creates directories before validating `project.json`; `_run_install` runs companion attachment before `persist_project_policy` and lacks per-target `ConfigError`/`PolicyError` handling. | C:Low; U:Low; S:Low; F:Medium; Overall:Medium | FIXED | Tightened E-01 items 1 & 5 and V-01 to require strict `FileNotFoundError` vs `UnicodeDecodeError`/non-regular-file/`PermissionError` handling, pre-side-effect validation, and per-target error isolation in `_run_install`. |
+| PR-203 | MEDIUM | UNDER-SCOPE | Rollback symlink containment and Git path | `agent_workflows/engine.py::run_rollback:5591-5634` | `run_rollback` does not reject symlinked entries inside the backup directory or symlinked removal/restore targets, and passes logical `rel` instead of the target's resolved in-repo path to Git. | C:Low; U:Low; S:Medium; F:Low; Overall:Medium | FIXED | Updated E-03 item 3 and V-03(c) to reject symlinked backup entries and symlinked targets/ancestors and pass the resolved in-repo path to Git when `_is_dest_in_repo` holds. |
+| PR-204 | LOW | IN-SCOPE | Cross-plan consistency and split alignment | `.aw/records/plans/pending/20261231-bugaudit2-05-89jib-din39-prevent-config-wipes-on-corrupt-project-json-and-fix-install.ipd.md#Detailed Implementation Checklist (TODO)` (64), `.aw/records/plans/pending/20261231-bugaudit2-05-89jib-din39-prevent-config-wipes-on-corrupt-project-json-and-fix-install.ipd.md#Scope check` (127) | E-03 carried Round 1's per-bug split directive contradicting the 3-child domain split, and Scope check omitted sibling `60hix-pos26`'s reviewed status. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Aligned Goal, Checklist intro, E-03, E-05, Scope check, and Gate with the 3-child `instguard26` split and `60hix-pos26`'s current state. |
