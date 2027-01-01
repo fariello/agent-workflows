@@ -1,6 +1,6 @@
 ---
 id: 60hix-pos26
-status: reviewed
+status: to-review
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/60hix-pos26.jsonl; use `aw show 60hix-pos26`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix Item-Dependencies gates, dependency commit defaults, and host plan alias
