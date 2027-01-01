@@ -1,6 +1,6 @@
 ---
 id: 99caw-gin82
-status: reviewed
+status: to-review
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/99caw-gin82.jsonl; use `aw show 99caw-gin82`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix lifecycle finalize/begin, OQ v2 bypass, receipt regex, and sync rollback bugs
