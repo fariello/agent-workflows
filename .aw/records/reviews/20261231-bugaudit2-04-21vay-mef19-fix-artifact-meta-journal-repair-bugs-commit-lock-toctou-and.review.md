@@ -434,3 +434,108 @@ REVIEWED:
 
 NOT REVIEWED:
 - (none)
+
+
+## Round 3
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| Goal and Approval gate | Cited stale Round 1 rejection prose with curly quotation marks even after Round 2 recorded a passing verdict. | Explicitly reflects the Round 3 split requirement into replacement Set `storlock26` using plain ASCII quotes. | Remove stale Round 1 text and align gate text with the Round 3 verdict. |
+| Scope check | Referenced stale sibling action IDs (`99caw-gin82` E-04 and `27tay-qot73` E-10). | Updated to `99caw-gin82` (`E-05`, `BUG-12`) and `27tay-qot73` (slated for `evtrace26`, `BUG-16`). | Keep cross-plan references accurate after sibling reviews. |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+
+No unresolved wording questions remain.
+
+### Step P
+
+- Checked: The 73.4 KB plan body, both Mermaid diagrams, all eleven `E-*`/`V-*` pairs, conventions, findings table, deferred roster handoff (`19way-xag81`), scope check, validation commands, spec/doc sync, and execution gate against `.aw/system/workflows/technical-writing/technical-writing.md` (including requirement 12) and plain-ASCII hygiene.
+
+### Step T
+
+- Checked: Plan metadata via `aw show 21vay-mef19` (11 work `Scope-Paths`, 0 `.spec.md` paths, `item_dependencies: none`, `blocks_release: next`) and 4 task groups / 11 `E-*` items (73,429 bytes).
+1. Yes. Modifies public metadata CLI recovery (`aw meta repair`), commit/finalize lock diagnostics, worktree allocation behavior, and `docs/cli-output-contract.md` Section 15.
+2. Yes. Directly edits `agent_workflows/commit_lock.py`, `agent_workflows/ipd_lifecycle.py`, `agent_workflows/worktree_lease.py`, and `agent_workflows/artifact_meta.py` (commits, finalization locks, worktree isolation, and tracked metadata logs).
+3. Yes. Eleven execution items across eleven work paths spanning three large, independent concurrency and storage subsystems (73.4 KB).
+4. Yes. `scope_paths` declares eleven work paths (`artifact_meta.py`, `meta_cli.py`, `commit_lock.py`, `ipd_lifecycle.py`, `worktree_lease.py`, `runner_shared.py`, `docs/cli-output-contract.md`, `tests/test_artifact_meta_write.py`, `tests/test_review_rebind_repair.py`, `tests/test_worktree_lease.py`, and `tests/test_storage_and_lock_bugs_bugaudit2.py`).
+5. Yes. Defects in metadata journal recovery, multi-process writer lock guards, or worktree branch cleanup can corrupt tracked records or delete live work.
+
+AW-TIER: complex
+
+### Step R1
+
+- Checked: Author lint (`aw ipd lint --phase author --agent`) returned exit 0 with two `IPD-Z603` sizing advisories. `aw check citations` checked 177 citations with 0 unresolved. Verified cited symbols directly in `agent_workflows/artifact_meta.py`, `agent_workflows/meta_cli.py`, `agent_workflows/commit_lock.py`, `agent_workflows/ipd_lifecycle.py`, `agent_workflows/worktree_lease.py`, and `agent_workflows/runner_shared.py`.
+
+### Step R2
+
+- Checked: All eleven `E-*`/`V-*` pairs (`E-01, E-06, E-07, E-08, E-02, E-09, E-04, E-10, E-11, E-03, E-05`), 1:1 bijection, 11 declared `scope_paths`, `item_dependencies: none`, no disguised human preconditions, and runtime reachability of every validation item. Technical designs within each domain are well-grounded, but combined plan size (73.4 KB, 11 E-items in non-monotonic order, 11 work paths, and 12-to-17-paragraph actions `E-01`/`V-01` and `E-08`/`V-08`) exceeds the modest-executor executability bar.
+
+### Step R3
+
+- Checked: Records-root containment checks (`_check_path_safety`), private exclusive `mkstemp` staging for journals and logs, POSIX umask/mode preservation, control-root validation for shared writer lock guards and lane owner files, strict PID type/range validation, home-path redaction verification in `--dir` follow-up commands, and branch-deletion commit preconditions. All security and data-integrity controls are technically sound and must be preserved verbatim in the replacement children.
+
+### Step R4
+
+- Checked: Technical soundness across all six defect assignments (`BUG-17`..`BUG-21`, `BUG-22` part 1), right-sizing, and conceptual density. While each subsystem's engineering contract is thorough, the combined plan packs three separate high-risk concurrency/storage subsystems into 73.4 KB / 11 E-items / 11 work paths, with `E-01`/`V-01` (~1,100 words) and `E-08`/`V-08` (~1,500 words) each bundling multiple distinct implementation and test surfaces. Unbundling `E-01` or `E-08` in place would push `21vay-mef19` to 14-15+ E-items across 11 work paths, failing the modest-executor right-sizing bar.
+
+### Step R5
+
+- Checked: Evaluated through all eight personas per `.aw/system/workflows/release-review/00-run-protocol.md#Review mindset: the eight reviewer personas`. From the software engineer, QA/regression, and release-owner viewpoints, implementing and validating 73.4 KB of requirements across three unrelated storage/locking domains and ~70+ fault-injection and concurrency test cases in one lane creates severe omission, reviewability, and partial-rollback risk that a domain-aligned 3-child split eliminates cleanly.
+
+### Step R6
+
+- Checked: Formal comparison of counts (11 `E-*` items >= 8 threshold; 11 work `Scope-Paths` >= 9 scrutiny threshold; 73.4 KB plan text), conceptual density of `E-01`/`V-01` and `E-08`/`V-08`, and domain boundaries under `.aw/system/workflows/plan-review/steps/r6-decomposition.md#Shared grouping rule` and spec `41tav-mey84` Section 8.2.
+- Split-Recommended: yes
+- Proposed-Set: storlock26
+- Orchestrator-Scope: Map all six defect assignments (`BUG-17` through `BUG-21` and `BUG-22` part 1), all eleven original actions (`E-01`..`E-11`) and validations (`V-01`..`V-11`), `docs/cli-output-contract.md` Section 15, and the deferred `19way-xag81` roster carrier in a split coverage table, preserve `blocks_release: next`, and confirm combined regression and mypy verification across all three domain children before superseding `21vay-mef19` and retargeting `84hic-huh62`.
+- Child-Plans:
+  - 01. Fix `BUG-17` and `BUG-18` (metadata creation journal, body recovery, divergent-tail repair, `aw meta repair` CLI, `docs/cli-output-contract.md` Section 15, `tests/test_artifact_meta_write.py`, `tests/test_review_rebind_repair.py`, and dedicated `tests/test_artifact_meta_bugs_bugaudit2.py`; covers `E-01`, `E-06`, `E-07`, `E-08`, and its portion of `E-05`). No prerequisites; runs in parallel with 02 and 03.
+  - 02. Fix `BUG-19` (shared commit/finalize writer lock guard and ownership rules across `agent_workflows/commit_lock.py`, `agent_workflows/ipd_lifecycle.py`, `agent_workflows/runner_shared.py::finalize_refusal_is_lock_contention`, and dedicated `tests/test_commit_lock_bugs_bugaudit2.py`; covers `E-02`, `E-09`, and its portion of `E-05`). Keeps both commit and finalize writers switching together in one child. No prerequisites; runs in parallel with 01.
+  - 03. After 02 (serializing only on shared `agent_workflows/runner_shared.py`), fix `BUG-20`, `BUG-21`, and `BUG-22` part 1 (thread-local repo snapshots, atomic lane owner publication, branch-cleanup safety, and intra-process allocation serialization across `agent_workflows/worktree_lease.py`, `agent_workflows/runner_shared.py::stranded_lane_records`, `tests/test_worktree_lease.py`, and dedicated `tests/test_worktree_lease_bugs_bugaudit2.py`; covers `E-04`, `E-10`, `E-11`, `E-03`, and its portion of `E-05`; retains `- Carrier: 19way-xag81` for the separate `research_run.py::save_rosters` part of `BUG-22`).
+
+Comparison summary:
+- Alternative A (keep submitted 11-item, 11-path, 73.4 KB plan): fails the modest-executor bar because three independent high-risk storage/concurrency domains, ~70+ fault-injection/concurrency tests, and multi-concern `E-01`/`E-08` items exceed focused single-pass execution and inflate blast radius.
+- Alternative B (reorganize `E-*` items inside `21vay-mef19`): unbundling `E-01` and `E-08` pushes `21vay-mef19` to 14-15+ E-items across 11 work paths, worsening size and recovery scope.
+- Alternative C (3-child domain Set `storlock26`): strong recommendation. Gives each domain its own dedicated test file (avoiding Round 1's 7-child over-fragmentation and artificial serialization), keeps commit + finalize lock writers atomic inside Child 02, keeps metadata creation + recovery + CLI repair cohesive inside Child 01, keeps worktree snapshots + owner publication + allocation cohesive inside Child 03, and allows Child 01 to run completely in parallel with 02 -> 03. Recovery case is **split**.
+
+### Step R7
+
+- Checked: Orchestrator `84hic-huh62` assigns `BUG-17`..`BUG-21` and `BUG-22` part 1 to `21vay-mef19` (Order 04) with `item_dependencies: none` and `blocks_release: next`. Sibling `99caw-gin82` (Order 02, passed Round 2) shares `agent_workflows/ipd_lifecycle.py` on disjoint functions (`begin`, `_finalize_precheck_impl`) and consumes `artifact_meta.append` outcomes in `E-05` (`BUG-12`). Sibling `27tay-qot73` (Order 03, slated for `evtrace26`) consumes `aw meta repair --dir` contracts. Sibling `89jib-din39` (Order 05) touches `docs/cli-output-contract.md` Section 3 (disjoint from Section 15 here). Sibling `19way-xag81` (Order 06) carries the separate `research_run.py::save_rosters` portion of `BUG-22` (`- Carrier: 19way-xag81`). When `storlock26` replaces `21vay-mef19`, follow `.aw/system/workflows/plan-review/rejected-plan-recovery.md#Replacement checklist` to preserve `blocks_release: next` and retarget `84hic-huh62` `E-04`/`V-04`.
+
+### Step S5
+
+- Checked: Zero pre-existing open questions, zero disguised human preconditions (`IPD-Q502`), zero `OPEN` or `DEFERRED` findings, and zero irreversible autonomous decisions (`Reversible: no`). The split decision is recorded in `### Decisions` below.
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
+| D-1 | Does `21vay-mef19` stay executable as one 73.4 KB, 11-item, 11-path plan or require splitting? | Require a 3-child domain split into Set `storlock26` (`Split-Recommended: yes`, `REJECT - NEEDS REPLAN`, `no-go`) keeping commit+finalize writers atomic in Child 02, metadata journal+repair cohesive in Child 01, and worktree snapshots/owners/allocation cohesive in Child 03. | Keep Round 2's 73.4 KB, 11-item, 11-path single plan, or use Round 1's 7-child split that separated creation from recovery. | `.aw/system/workflows/plan-review/steps/r6-decomposition.md#Shared grouping rule` and spec `41tav-mey84` Section 8.2 (modest-executor bar). | yes |
+
+### Step S6
+
+- Checked: No `E-*`/`V-*` IDs, `scope_paths`, or `item_dependencies` changed in Round 3. Wording fixes in `## Goal`, `## Scope check`, and `## Approval and execution gate` introduce no new ambiguity.
+
+### Pass 1
+
+Re-checked `aw ipd lint --phase review-finalize --agent`, `aw check citations`, and `agent_workflows/review_split.py::authorize_post_review_split` structure for Round 3. No additional pass is needed.
+
+AW-REVIEW: DONE
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-301 | HIGH | IN-SCOPE | Decomposition and modest-executor bar | `.aw/records/plans/pending/20261231-bugaudit2-04-21vay-mef19-fix-artifact-meta-journal-repair-bugs-commit-lock-toctou-and.ipd.md` `E-01`/`V-01` and `E-08`/`V-08`; `.aw/records/meta/21vay-mef19.jsonl` (11 E-items, 11 work `Scope-Paths`, 73.4 KB across 3 independent storage/concurrency domains) | A material execution risk survives bounded repair within one plan: `21vay-mef19` combines three large, high-risk concurrency and storage domains (metadata journal/tail repair, multi-process commit/finalize writer locks, and Git worktree snapshot/owner/allocation locks) into 73.4 KB / 11 E-items / 11 work paths, with `E-01`/`V-01` and `E-08`/`V-08` bundling multiple distinct surfaces that cannot be unbundled in place without growing to 14-15+ E-items. | C:Medium, U:Low, S:Low, F:Medium, Overall:Medium | REPLAN | Strong recommendation (recovery case: split). Split into replacement Set `storlock26` (three domain-focused child IPDs plus Order-00 orchestrator) as specified in Step R6, keeping commit+finalize writers atomic in Child 02 and carrying all six defect assignments, all eleven `E-*`/`V-*` obligations, the `19way-xag81` carrier, and `blocks_release: next`. |
+| PR-302 | HIGH | IN-SCOPE | Execution gate and cross-plan consistency | `.aw/records/plans/pending/20261231-bugaudit2-04-21vay-mef19-fix-artifact-meta-journal-repair-bugs-commit-lock-toctou-and.ipd.md` `## Goal`, `## Scope check`, and `## Approval and execution gate` | `## Goal` and `## Approval and execution gate` still cited the stale Round 1 rejection (with curly quotation marks) after Round 2 recorded a passing verdict, and `## Scope check` cited stale sibling action IDs (`99caw-gin82` E-04 and `27tay-qot73` E-10). | C:Low, U:Low, S:Low, F:Low, Overall:Low | FIXED | Updated `## Goal` and `## Approval and execution gate` to reflect the Round 3 split (`storlock26`) with plain ASCII quotes, and updated sibling references in `## Scope check`. |
+
+### Step S7
+
+- Checked: `PR-302` is `FIXED` in place; `PR-301` is `REPLAN` (recovery case: split into 3-child domain Set `storlock26`). Zero open questions remain. `aw ipd lint --phase review-finalize --agent` returns `conforming` (exit 0) and `aw check citations` returns 0 unresolved citations. Gate verdict is **REJECT - NEEDS REPLAN** with readiness **NO-GO** (`no-go`, `review_depth: complex`, `Split-Recommended: yes`, `Proposed-Set: storlock26`).

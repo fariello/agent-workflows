@@ -1,6 +1,6 @@
 ---
 id: 21vay-mef19
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/21vay-mef19.jsonl; use `aw show 21vay-mef19`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Protect metadata recovery, writer locks and concurrent Git worktree operations
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-**Do not execute under the Round 1 rejection.** Round 1 proposed seven replacements. Finding PR-001 cites the earlier instruction “Protect the metadata write and recovery steps in separate replacement plans.” This revision assigns the work and its combined checks to this child for re-review. Execution requires a new gate review that clears the plan and explicit human approval.
+**Do not execute this plan.** Round 3 requires splitting this 73 KB, 11-item, 11-path plan into three domain-focused child plans under replacement Set `storlock26` (see the review record for `21vay-mef19`, Round 3 Step R6): metadata journal and repair (`BUG-17`, `BUG-18`), shared commit/finalize writer lock (`BUG-19`), and worktree snapshot, owner publication, and allocation locking (`BUG-20`, `BUG-21`, `BUG-22` part 1). Carry all eleven `E-*`/`V-*` obligations, the `docs/cli-output-contract.md` Section 15 update, the `19way-xag81` roster carrier, and `blocks_release: next` across the replacement Set. Each replacement requires fresh review and explicit human approval.
 
 The bug audit coordinator `84hic-huh62` assigned child 04 five defects (BUG-17 through BUG-21) and the lane owner file portion of BUG-22 in assessment `20261231-183550`. Child 06 (`19way-xag81`) covers the separate research roster writer.
 
@@ -231,7 +231,7 @@ This child gates the next release and has no prerequisite plan. The eleven decla
 Deliver each task group with its tests. Keep both writer implementations together. Finish any commit or finalization already using the previous locking protocol before switching writers. If interrupted, inspect the last action receipt and rerun the corresponding tests before continuing. Do not deploy a partially updated group.
 
 - Metadata recovery and tail repair need `agent_workflows/meta_cli.py`. Update `tests/test_artifact_meta_write.py` to separate a missing body from an empty string and inject failure at the intended write.
-- Plan synchronization in lifecycle child `99caw-gin82` E-04 and readiness updates in evidence child `27tay-qot73` E-10 rely on the append outcome in E-01. The readiness command directs callers to a repair preview in the selected project. E-08 preserves that selection through apply and confirmation. Verify these contracts with local fixtures, independently of either sibling.
+- Plan synchronization in lifecycle child `99caw-gin82` (`E-05`, `BUG-12`) and readiness updates in evidence child `27tay-qot73` (slated for replacement Set `evtrace26`, `BUG-16`) rely on the append outcome in E-01. The readiness command directs callers to a repair preview in the selected project. E-08 preserves that selection through apply and confirmation. Verify these contracts with local fixtures, independently of either sibling.
 - This child owns the shared writer protocol in `agent_workflows/ipd_lifecycle.py`. Lifecycle child `99caw-gin82` owns the separate start and completion checks. Preserve both sets of tests.
 - Snapshot isolation needs `agent_workflows/runner_shared.py` and `tests/test_worktree_lease.py`. The runner also classifies writer lock timeouts for retry. Preserve the public reporting and adoption contracts.
 - The runner uses the starting commit from E-03 to calculate each lane's changes. Child `19way-xag81` E-03 owns the comparison of lane starting commits at integration (BUG-33). Verify the value passed to the runner here using the existing single-lane interface.
@@ -384,7 +384,7 @@ For each required runtime observation, such as a run, dispatch or transition, na
 
 Execution contract (do not execute before explicit human approval):
 
-1. The Round 1 rejection remains in force until a new gate review clears this revision. Resolve all open questions and obtain explicit human approval before execution.
+1. Do not execute this rejected plan. Split it into the three domain-focused child plans plus Order-00 orchestrator defined in Round 3 Step R6 (`storlock26`), carrying all six defect assignments (`BUG-17` through `BUG-21` and `BUG-22` part 1), all eleven `E-*`/`V-*` obligations, the `19way-xag81` carrier, and `blocks_release: next`. Each replacement plan requires fresh review, zero open questions, and explicit human approval.
 2. **Scope fence:** The declared paths are `agent_workflows/artifact_meta.py`, `agent_workflows/meta_cli.py`, `agent_workflows/commit_lock.py`, `agent_workflows/ipd_lifecycle.py`, `agent_workflows/worktree_lease.py`, `agent_workflows/runner_shared.py`, `tests/test_storage_and_lock_bugs_bugaudit2.py`, `tests/test_artifact_meta_write.py`, `tests/test_review_rebind_repair.py`, `tests/test_worktree_lease.py` and `docs/cli-output-contract.md`. Do not expand scope casually. If the work requires an extra path, make the edit and justify that path with `--scope-reason` at finalization. Supply `--scope-ack` for each unchanged declared path.
 3. **Honesty rule:** You MUST paste the actual runner output for every check. Never claim an unrun test passed.
 4. **Path-scoped commits:** Commit only your own changes. Use `aw commit <plan> -- <paths>` with the executing plan's ID. Never push without explicit authorization.
