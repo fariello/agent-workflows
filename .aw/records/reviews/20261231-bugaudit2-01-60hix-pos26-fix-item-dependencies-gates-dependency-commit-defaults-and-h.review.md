@@ -120,3 +120,111 @@ AW-REVIEW: DONE
 ### Step S7
 
 - Checked: All seven original defects remain assigned. Eight findings were corrected in the plan. PR-001 requires replacement plans. The gate verdict is **REJECT - NEEDS REPLAN** with **NO-GO** readiness. No execution, approval or implementation tests were part of this review.
+
+
+## Round 2
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| Goal flowchart | Grouped dependency set and remove under a generic post-write step without noting `--` in host planning. | Distinguishes full batch graph validation on set, syntax-only removal without target resolution, and `--` handling in host planning. | Align diagram labels with normative checklist behavior (technical writing requirement 12). |
+| Checklist and gate | Referenced non-existent replacement plans and deferred splitting to a future Set. | Restored direct execution contract and reorganized into seven focused `E-01`..`E-07` / `V-01`..`V-07` pairs. | Make `60hix-pos26` directly executable and unambiguous for a modest executor. |
+| Step 0 conventions, Scope check, and Required tests | Omitted pinned cutover test boundary, sibling `cli.py` overlap, and `tests/test_readers_read_at_gates.py`. | Documented `phase="review-readiness"` scope, noted disjoint `cli.py` edits with `89jib-din39`, and added `tests/test_readers_read_at_gates.py`. | Prevent regressions on pinned grandfathering tests and clarify cross-plan scope. |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+
+No unresolved wording questions remain.
+
+### Step P
+
+- Checked: The goal, Mermaid diagrams, all seven `E-*`/`V-*` pairs, conventions, findings table, deferred handoff, scope check, validation commands, spec sync, and execution contract against `.aw/system/workflows/technical-writing/technical-writing.md` (including requirement 12) and zero em/en dashes.
+
+### Step T
+
+- Checked: Plan metadata via `aw show 60hix-pos26` (6 work `Scope-Paths`, 0 `.spec.md` paths, `item_dependencies: none`, `blocks_release: next`) and the revised 4 task groups / 7 `E-*` items.
+1. Yes. Public CLI commands (`aw ipd set`, `aw ipd dependencies set/remove`, `aw <host> plan`) change refusal conditions, exit codes, and noninteractive commit defaults.
+2. Yes. Dependency commit defaults and companion metadata-log resolution govern which files Git stages and commits in isolated worktrees.
+3. Yes. The plan spans `Item-Dependencies` evaluation, mutation verbs, companion log lookup, and the host planning alias across four source modules and two test files, warranting formal `R6` grouping evaluation.
+4. Yes. `scope_paths` explicitly declares six paths: `agent_workflows/status_set.py`, `agent_workflows/check_engine.py`, `agent_workflows/orchestrator_readiness.py`, `agent_workflows/cli.py`, `tests/test_ipd_dep_unresolved_gates.py`, and `tests/test_codex_cli_surface.py`.
+5. Yes. A regression in cutover grandfathering, `_write_item_dependencies` bypass, commit consent, or host action parsing can break existing gates or commit unintended changes.
+
+AW-TIER: complex
+
+### Step R1
+
+- Checked: Author lint (`aw ipd lint --phase author --agent`) returned exit 0 with 0 findings. Verified all 88 citations in the revised plan via `aw check citations` (0 unresolved). Directly inspected `agent_workflows/status_set.py`, `agent_workflows/check_engine.py`, `agent_workflows/orchestrator_readiness.py`, `agent_workflows/cli.py`, `agent_workflows/ipd_lint.py`, `agent_workflows/config.py`, `agent_workflows/runners/oc.py`, `tests/test_ipd_dep_unresolved_gates.py`, `tests/test_codex_cli_surface.py`, `tests/test_ipd_dependency_check.py`, `tests/test_readers_read_at_gates.py`, spec `76hik-sih74` Sections 2.7 through 2.11, and orchestrator `84hic-huh62`. Ran a targeted `oc.build_parser()` check confirming how `argparse` treats `--session=-h`, `--pre-prompt -h`, `--prepare-only -h`, and `--` before vs after `selectors`.
+
+### Step R2
+
+- Checked: All seven `E-01`..`E-07` and `V-01`..`V-07` pairs, 1:1 bijection, `aw ipd sync --apply` (`highest_e_allocated` advanced to `07`), `aw ipd lint --phase review-finalize --agent`, scope fence, `item_dependencies: none`, no disguised human preconditions, no hardcoded live-corpus counts, and runtime reachability of every `V-*` demand. Confirmed `V-06`'s `agent_workflows/runners/oc.py::build_parser` verification uses `["start", *expanded]` with post-`--` selectors (`["--", "-h"]`, `["--", "--action", "execute"]`) so `argparse` actually parses `action == "plan"`.
+
+### Step R3
+
+- Checked: Trust-boundary validation on CLI flags (`--action` conflicts rejected before runner launch), noninteractive commit consent (`--no-interactive` and machine-mode `--yes` never auto-commit), path-scoped commits excluding unrelated staged files, companion log isolation via `_meta_context_for_record_path`, and read-only federated peer resolution. No credentials, network calls, privilege escalation, or data migration apply.
+
+### Step R4
+
+- Checked: Atomic batch pre-validation in `run_dependencies_set_command`, canonical normalization in `_prepare_status_change`, effective severity resolution via `agent_workflows/check_engine.py::rule_spec`, cutover-phase isolation (`phase == "review-readiness"` only for pre-cutover pending enforcement) preserving `tests/test_ipd_dependency_check.py::PhasedLintTests.test_lint_file_resolves_the_repo_aware_rules_at_a_blocking_phase` and `tests/test_readers_read_at_gates.py::test_evaluate_ipd_dependencies_overlay_states_missing_respects_date_cutover`, `_write_item_dependencies` internal bypass of the same-status transition gate, resolved-path key matching for `overlay_states` in `_evaluate_ipd_dependencies_impl`, backward-compatible optional override parameter on `agent_workflows/orchestrator_readiness.py::review_readiness`, `argparse`-aligned flag parsing in `expand_host_plan_argv`, CLI help synchronization across `dependencies set/remove` and all four host `plan` subparsers, and right-sizing after unbundling `E-03`.
+
+### Step R5
+
+- Checked: Evaluated through all eight personas (QA/QC, testing/regression, UI/UX, architect, software engineer, power user, novice, stakeholder) per `.aw/system/workflows/release-review/00-run-protocol.md#Review mindset: the eight reviewer personas`. Negative and positive regression cases cover all seven defects, error messages report actionable rules/details/remedies, CLI help stays accurate, single shared evaluator `evaluate_ipd_dependencies` remains the sole graph authority, and release-blocker coverage for `BUG-01` and `BUG-03` through `BUG-08` is preserved intact.
+
+### Step R6
+
+- Checked: Compared (A) keeping the Round-1 5-item bundled checklist and split-required prose, (B) reorganizing `E-*` items inside `60hix-pos26` (bounded in-place repair), and (C) dividing into Round 1's 5-child + 1-orchestrator replacement Set (`depguard26`), applying `.aw/system/workflows/plan-review/steps/r6-decomposition.md#Shared grouping rule`.
+- Split-Recommended: no
+- Counts after bounded in-place repair: 7 `E-*` items and 6 work `Scope-Paths` (within the 8-item / 13-path formal comparison threshold, and below the 8 work-path sizing target).
+- Six of the seven defects (`BUG-01`, `BUG-03`..`BUG-07`) share `agent_workflows/status_set.py` and `tests/test_ipd_dep_unresolved_gates.py` (with immediate helper edits in `check_engine.py`, `orchestrator_readiness.py`, and `cli.py` help); splitting them into four serialized child IPDs yields zero parallelism while multiplying review, approval, worktree, and orchestrator coordination overhead.
+- Unbundling `E-03` into three single-concern items (`E-03` batch graph validation, `E-04` companion log lookup, `E-05` commit consent defaults) and pairing each item with its own behavioral regression tests eliminates the conceptual-density issue completely for a modest executor; no material execution defect survives bounded in-place repair.
+- Nonblocking optional preference: `BUG-08` (`E-06`, ~25 lines in `agent_workflows/cli.py::expand_host_plan_argv` + `_dispatch` + host plan help + `tests/test_codex_cli_surface.py`) is functionally independent of `Item-Dependencies` and could optionally live in a standalone child IPD if separate delivery were desired, at the cost of a second `cli.py` edit/merge and updating `84hic-huh62`. Keeping `E-06` in `60hix-pos26` stays clean, low-risk, and aligned with `84hic-huh62` Order 01.
+
+### Step R7
+
+- Checked: Orchestrator `84hic-huh62` assigns `BUG-01` and `BUG-03` through `BUG-08` to `60hix-pos26` (Order 01) with `item_dependencies: none` and `blocks_release: next`. Sibling `99caw-gin82` (Order 02) carries `BUG-02` (`agent_workflows/ipd_lifecycle.py::begin`) and is linked as the live carrier in `## Deferred / out of scope (with reason)`. Sibling `89jib-din39` (Order 05) also declares `agent_workflows/cli.py` for installer commands, which are disjoint from the dependency and host-plan sections edited here; `## Scope check` now notes this explicitly.
+
+### Step S5
+
+- Checked: Zero pre-existing open questions, zero disguised prose preconditions (`IPD-Q502`), zero unfixed findings at or above the gate threshold, and zero irreversible autonomous decisions (`Reversible: no`). All six design clarifications resolved from repository evidence and approved specifications are recorded in `### Decisions` below.
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
+| D-1 | Which `evaluate_ipd_dependencies` phases should enforce `check.ipd-missing-dependency-statement` on pre-cutover pending plans? | Enforce strictly at `phase == "review-readiness"` when `cutover_date is not None` and `not is_retired(p)`, preserving cutover grandfathering at `check`, `author`, `review-finalize`, `pre-execution`, and `pre-transition`. | Enforce across all `_DEP_BLOCKING_PHASES`. | Spec `76hik-sih74` Sections 2.10-2.11, `tests/test_ipd_dependency_check.py::PhasedLintTests.test_lint_file_resolves_the_repo_aware_rules_at_a_blocking_phase`, `tests/test_readers_read_at_gates.py::test_evaluate_ipd_dependencies_overlay_states_missing_respects_date_cutover`, and `agent_workflows/status_set.py::validate_transition_allowed`. | yes |
+| D-2 | Should `expand_host_plan_argv` treat the synthetic pair `--message -h` as an option-value pair rather than help? | Remove the synthetic `--message -h` demand and follow Python `argparse` rules: scan `--action`/`--action=...` before `--`, forward genuine `-h`/`--help` before `--` (including `--prepare-only -h`), and keep inline `--opt=-h` (`--session=-h`, `--pre-prompt=-h`) and post-`--` literals (`-- -h`, `-- --action execute`) in planning mode. | Skip the token after any unknown `--flag` to accommodate `--message -h`. | Verified `agent_workflows/runners/oc.py::build_parser` behavior (`--session -h` and `--pre-prompt -h` exit 2 in `argparse`; `--prepare-only -h` prints help) and `agent_workflows/cli.py::expand_host_plan_argv`. | yes |
+| D-3 | Should `aw ipd dependencies set` refuse an `executed:` edge to a live sibling plan that currently has unresolved review findings? | Do not block `aw ipd dependencies set` on a live sibling's review findings; enforce self-dependencies, cycles, retired targets, `unresolved` on ready statuses, and existing target resolution rules. | Block edge authoring whenever a target has open review findings. | `agent_workflows/check_engine.py::_evaluate_ipd_dependencies_impl` (`actions == "review"` distinction) and `agent_workflows/status_set.py::run_dependencies_set_command`. | yes |
+| D-4 | Should `60hix-pos26` be rejected for a 5-child replacement Set (`depguard26`) or repaired in place as one 7-item IPD? | Repair in place into seven focused `E-*`/`V-*` pairs (`Split-Recommended: no`), preserving all seven fixes and tests inside the existing six declared `scope_paths`. | Maintain Round 1's `REJECT - NEEDS REPLAN` split into five serialized child plans plus a new orchestrator. | `.aw/system/workflows/plan-review/steps/r6-decomposition.md#Shared grouping rule` (separate preference from rejection; 7 E-items and 6 work scope paths with no surviving material execution defect). | yes |
+| D-5 | How should `agent_workflows/orchestrator_readiness.py::review_readiness` receive inline dependency overrides from `run_set_command`? | Add an optional keyword parameter (such as `item_dependencies_override: str | None = None`), keeping the existing `state` probe-options parameter unchanged. | Reuse the existing `state` parameter. | `agent_workflows/orchestrator_readiness.py::review_readiness` (`state` carries runner `probe_state` options). | yes |
+| D-6 | Should `read_item_dependencies_value` return `None` or `""` when `item_dependencies` is `[]` and `dependency_declaration` is absent? | Return `None`, preserving `read_item_dependencies_value`'s `str | None` contract while honoring `dependency_declaration` for `none` and `unresolved`. | Return `""`. | `agent_workflows/status_set.py::read_item_dependencies_value` and `agent_workflows/ipd_lint.py::_format_state_meta_value`. | yes |
+
+### Step S6
+
+- Checked: `E-06` and `E-07` were allocated via `aw ipd sync --apply` and `V-01`..`V-07` were reconciled, triggering Pass 1 re-review per `.aw/system/workflows/plan-review/steps/s6-rereview.md`. `scope_paths` and `item_dependencies` did not change.
+
+### Pass 1
+
+Re-checked all seven `E-*`/`V-*` pairs, 1:1 bijection, `aw ipd lint --phase review-finalize --agent`, `aw check citations`, `## Goal` diagrams, cross-item consistency (including `_write_item_dependencies` bypass, `phase="review-readiness"` boundary, and `agent_workflows/runners/oc.py::build_parser` post-`--` selectors), and the execution contract in `## Approval and execution gate`. No new findings, ambiguities, or open questions remain.
+
+AW-REVIEW: DONE
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-201 | HIGH | IN-SCOPE | Decomposition and execution gate | `.aw/records/plans/pending/20261231-bugaudit2-01-60hix-pos26-fix-item-dependencies-gates-dependency-commit-defaults-and-h.ipd.md` `## Detailed Implementation Checklist (TODO)` and `## Approval and execution gate` | Round 1 left the plan body instructing executors to wait for non-existent replacement plans while `E-03` bundled three distinct defects (`BUG-04`, `BUG-07`, `BUG-05`) and `E-05` bundled all tests. Under `.aw/system/workflows/plan-review/steps/r6-decomposition.md#Shared grouping rule`, 6 work `Scope-Paths` and 7 focused `E-*` items are directly executable with no surviving material defect. | C:Low, U:Low, S:Low, F:Low, Overall:Low | FIXED | Reorganized in place into `E-01`..`E-07` and `V-01`..`V-07` via `aw ipd sync --apply`, paired tests with each concern, removed stale split-required prose, and restored the direct execution contract (`Split-Recommended: no`). |
+| PR-202 | HIGH | IN-SCOPE | Correctness and anti-regression | `agent_workflows/check_engine.py::_evaluate_ipd_dependencies_impl`, `tests/test_ipd_dependency_check.py::PhasedLintTests.test_lint_file_resolves_the_repo_aware_rules_at_a_blocking_phase`, `tests/test_readers_read_at_gates.py::test_evaluate_ipd_dependencies_overlay_states_missing_respects_date_cutover` | `E-01` required enforcing missing `Item-Dependencies` on pre-cutover pending plans without scoping that change to `phase == "review-readiness"`; applying it across all `_DEP_BLOCKING_PHASES` breaks two pinned grandfathering tests at `review-finalize`, `pre-execution`, and `pre-transition`. | C:Low, U:Low, S:Low, F:Medium, Overall:Medium | FIXED | Scoped pre-cutover pending enforcement in `E-01`/`V-01` strictly to `phase == "review-readiness"` (with `cutover_date is not None` and `not is_retired(p)`), and added `tests/test_readers_read_at_gates.py` to `## Required tests / validation`. |
+| PR-203 | HIGH | IN-SCOPE | Correctness and executability | `agent_workflows/cli.py::expand_host_plan_argv`, `agent_workflows/cli.py::_build_parser_impl`, `agent_workflows/runners/oc.py::build_parser` | `E-04`/`V-04` required treating the synthetic pair `--message -h` as an option-value pair, which conflicts with `argparse` semantics (where `-h` after a flag is never a value and skipping `-h` after unknown flags breaks `--prepare-only -h`), omitted naming all four host plan parsers, and did not place selectors after `--` for `agent_workflows/runners/oc.py::build_parser`. | C:Low, U:Low, S:Low, F:Medium, Overall:Medium | FIXED | Replaced `--message -h` in `E-06`/`V-06` with `argparse`-aligned rules (`--session=-h`, `--pre-prompt=-h`, `--prepare-only -h`, `--action -h`, and post-`--` selectors for `agent_workflows/runners/oc.py::build_parser`) and required help updates across all four host `plan` subparsers (`oc`, `agy`, `kiro`, `codex`). |
+| PR-204 | HIGH | UNDER-SCOPE | Correctness | `agent_workflows/status_set.py::_write_item_dependencies`, `agent_workflows/status_set.py::validate_transition_allowed`, `agent_workflows/status_set.py::_prepare_status_change`, `agent_workflows/check_engine.py::_evaluate_ipd_dependencies_impl` | Enabling same-status dependency checks in `validate_transition_allowed` without an internal bypass on `_write_item_dependencies` would break `--allow-dangling` writes and partial broken-edge removals on ready plans; malformed inline overrides raised `ValueError` in `_prepare_status_change`; and `overlay_states` lookup in `_evaluate_ipd_dependencies_impl` matched raw `str(p)` instead of resolved paths. | C:Low, U:Low, S:Low, F:Medium, Overall:Medium | FIXED | Specified the internal `_write_item_dependencies` bypass, raw malformed overlay handling (with `dependency_declaration` cleared on copy), and resolved-path `overlay_states` matching in `E-01`/`V-01`, `E-03`/`V-03`, and `E-05`/`V-05`. |
+| PR-205 | MEDIUM | UNDER-SCOPE | API compatibility and filtering | `agent_workflows/orchestrator_readiness.py::review_readiness`, `agent_workflows/status_set.py::read_item_dependencies_value`, `agent_workflows/check_engine.py::_evaluate_ipd_dependencies_impl` | `review_readiness`'s existing `state` parameter holds runner probe options rather than plan metadata state; `read_item_dependencies_value`'s return value for bare `[]` was unspecified; and unfiltered `phase="check"` evaluation in `run_dependencies_set_command` would refuse edges targeting live siblings with open review findings. | C:Low, U:Low, S:Low, F:Low, Overall:Low | FIXED | Specified a dedicated optional keyword parameter on `review_readiness`, `None` return for bare `[]` without `dependency_declaration` in `read_item_dependencies_value`, and explicit rule/action scoping in `run_dependencies_set_command`. |
+| PR-206 | LOW | IN-SCOPE | Cross-plan accuracy and diagrams | `.aw/records/plans/pending/20261231-bugaudit2-01-60hix-pos26-fix-item-dependencies-gates-dependency-commit-defaults-and-h.ipd.md` `## Goal` and `## Scope check`, `.aw/records/plans/pending/20261231-bugaudit2-00-84hic-huh62-coordinate-set-bugaudit2-fix-46-verified-bugs-from-20261231.ipd.md` | The flowchart did not match the revised `set`/`remove`/`--` branches, and `## Scope check` did not note the disjoint `agent_workflows/cli.py` overlap with sibling `89jib-din39`. | C:Low, U:Low, S:Low, F:Low, Overall:Low | FIXED | Updated flowchart labels to match the revised checklist and documented the disjoint `cli.py` edit with `89jib-din39` in `## Scope check`. |
+
+### Step S7
+
+- Checked: All six Round 2 findings (`PR-201` through `PR-206`) are `FIXED` in place. Zero open questions remain. `aw ipd lint --phase review-finalize --agent` returns `conforming` (exit 0), and `aw check citations` returns 0 unresolved citations across the plan and Round 2 of the review record (1 historical Round 1 quote at line 110 reflects the pre-revision text). Gate verdict is **APPROVE WITH REVISIONS APPLIED** with readiness **GO - PENDING HUMAN APPROVAL** (`go-pending-approval`, `review_depth: complex`, `Split-Recommended: no`).
