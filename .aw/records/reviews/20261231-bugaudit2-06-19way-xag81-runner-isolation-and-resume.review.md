@@ -124,3 +124,103 @@ AW-REVIEW: DONE
 | PR-007 | HIGH | IN-SCOPE | Session ownership | `agent_workflows/runner_shared.py::apply_resume_host_and_model_switch` (26573), `agent_workflows/runners/kiro.py::main` (3306), `agent_workflows/runners/codex.py::main` (3208) | The last historical handoff can clear bindings on a same-model resume. Empty history has no last entry. | C:Low, U:Low, S:Low, F:Medium, Overall:Medium | FIXED | Gate clearing on a new entry and test persisted bindings, explicit sessions and cross-worktree refusal. |
 | PR-008 | MEDIUM | UNDER-SCOPE | Evidence and scope | `.aw/records/plans/pending/20261231-bugaudit2-06-19way-xag81-fix-runner-stdout-race-agy-write-rejection-check-isolation-g.ipd.md#Findings` (97), `.aw/records/plans/README.md#Execution contract in every plan's gate` (523) | Eight citations failed. Existing fixtures, documentation, core validation and scope reconciliation were missing. | C:Low, U:Low, S:Low, F:Low, Overall:Low | FIXED | Corrected anchors, declared all ten paths and expanded the checks and completion gate. |
 | PR-009 | HIGH | IN-SCOPE | R6 decomposition | `.aw/records/plans/pending/20261231-bugaudit2-06-19way-xag81-fix-runner-stdout-race-agy-write-rejection-check-isolation-g.ipd.md#Detailed Implementation Checklist (TODO)` (46, 65, 74) | Three actions combine independent repairs with different failure and verification paths. | C:Medium, U:Low, S:Low, F:Medium, Overall:Medium | REPLAN | Strong recommendation to split into the eight children in Step R6 and retain the release gate. |
+
+
+## Round 2
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| Goal, Checklist intro, E-01, E-04, E-05, Findings, Gate item 1 | Echoed Round 1's 8-child over-split and omitted `21vay-mef19`'s `storlock26` split status. | State the 4-child zero-source-overlap split under replacement Set `runguard26`, keep all five `E-*`/`V-*` obligations and `blocks_release: next` explicit, and note `21vay-mef19` (`storlock26`). | Align plan prose with Round 2 Step R6 and sibling review state. |
+| E-01 item 2 | Specified parent package invocation without naming canonical subprocess helpers or pre-spawn runner validation. | Name `agent_workflows/runner_shared.py::pinned_module_argv`, `agent_workflows/runner_shared.py::pinned_child_env`, pre-spawn `agent_workflows/prompt_run.py::_prompt_adapter_for` validation, and `start_new_session=True` on POSIX. | Prevent checkout-import drift and orphaned host child processes. |
+| E-03 item 3, E-04 items 1 & 2 | Omitted non-ASCII `hmac.compare_digest` `TypeError` guard, `prompt_kind == "research"` parity on `--file`, and defensive list/dict guards on `resume_handoffs`. | Require UTF-8/ASCII-safe `hmac.compare_digest` and `(TypeError, ValueError)` capture, unified tracked-prompt guard + `research`-kind notice before body read, and list/dict checks on `resume_handoffs`. | Prevent runtime exceptions and route drift during execution. |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+
+### Step P
+
+- Checked: All sections, Mermaid diagrams, citations, and all five `E-*`/`V-*` pairs against `.aw/system/workflows/technical-writing/technical-writing.md` (including requirement 12). Preserved front matter, H2 order, `E-*`/`V-*` IDs and `pending` states, and blank receipts/evidence. No editorial ambiguity remains.
+
+### Step T
+
+- Checked: Plan body, `aw show 19way-xag81 --history`, and declared `scope_paths` (10 work paths, triggering `IPD-Z603`).
+1. Yes. Changes tracked prompt `--file` exit-2 enforcement, Antigravity rejection classification, handoff packet validation, Kiro/Codex session-binding preservation, and `docs/runner-profiles.md#When something is wrong`.
+2. Yes. Touches workspace write verification, integration merge/conflict/stale-base gates, and cross-worktree session/scratch isolation (`72zaw-gop28` R-03).
+3. Yes. Bundles 8 defects across 6 disjoint production modules, 10 work paths, and 10 targeted test suites (9+ distinct concerns when unbundled).
+4. Yes. `scope_paths` declares 10 work paths (`agent_workflows/research_run.py`, `agent_workflows/runners/agy.py`, `agent_workflows/orchestrate_isolation.py`, `agent_workflows/prompt_run.py`, `agent_workflows/runners/kiro.py`, `agent_workflows/runners/codex.py`, `tests/test_runner_and_isolation_bugs_bugaudit2.py`, `tests/test_research_run.py`, `tests/test_runner_parity_capabilities.py`, `docs/runner-profiles.md`).
+5. Yes. A mistake can corrupt rosters, cross-contaminate parallel research output, downgrade a failed Antigravity write to exit 0, merge conflict markers or stale lanes, or erase session worktree bindings.
+
+AW-TIER: complex
+
+### Step R1
+
+- Checked: Ran `aw check citations` (45 checked, 0 unresolved) and statically verified every cited symbol and test fixture: `agent_workflows/research_run.py::save_rosters` (L151), `_default_host_turn_runner` (L801); `agent_workflows/runner_shared.py::atomic_write_json` (L1107), `apply_resume_host_and_model_switch` (L26445), `pinned_module_argv` (L55570), `pinned_child_env` (L55549); `agent_workflows/runner_shutdown.py::tracked_child` (L698), `terminate_process` (L235); `agent_workflows/runners/agy.py::_is_sandboxed_repo_write_rejection` (L2574), `run_agy_turn` (L2614); `agent_workflows/orchestrate_isolation.py::diff_has_conflict_markers` (L61), `execute_merge_and_revalidate_gate` (L982), `build_handoff_packet` (L558), `validate_handoff_packet` (L616), `run_isolated_session_double` (L650); `agent_workflows/prompt_run.py::_prompt_adapter_for` (L199), `_build_host_prompt_argv` (L223), `run_prompt_command` (L313); `agent_workflows/runners/kiro.py::main` (L3286); `agent_workflows/runners/codex.py::main` (L3188); `docs/runner-profiles.md#When something is wrong`; spec `72zaw-gop28`; and existing tests in `tests/test_orchestrate_isolation.py`, `tests/test_research_run.py`, and `tests/test_runner_parity_capabilities.py`. Verified `_is_sandboxed_repo_write_rejection` has only one caller (`agent_workflows/runners/agy.py` L3307) and `oc.py`/`agy.py` do not clear session-worktree maps on resume switch. Found concrete implementation gaps recorded in PR-202 and PR-203.
+
+### Step R2
+
+- Checked: E/V 1:1 bijection, `scope_paths`, `item_dependencies` (`none`), `blocks_release: next`, execution contract in gate, runtime-demonstration reachability, and `aw ipd lint --phase author --agent` (exit 0, conforming, 1 info advisory `IPD-Z603` for 10 scope paths). Confirmed `tests/test_orchestrate_isolation.py` uses real `build_handoff_packet` digests so enforcing SHA-256 verification does not break existing tests.
+
+### Step R3
+
+- Checked: Process isolation without shell, POSIX process-group cleanup (`start_new_session=True`), workspace containment and fail-closed baseline verification (refusing gitignored/unreadable/non-regular/escaped targets), constant-time non-ASCII-safe SHA-256 packet digest verification before session callback dispatch, unified terminal-prompt refusal before reading file body, and Kiro/Codex session-worktree and scratch containment (`72zaw-gop28` R-03).
+
+### Step R4
+
+- Checked: Atomic JSON replacement (`atomic_write_json`), checkout-pinned child dispatch (`pinned_module_argv` + `pinned_child_env`), pre-launch Git-tree + dirty/untracked SHA-256 baseline covering committed-during-turn edits, unified-diff added-marker regex (`^\+?(?:<{7}|={7}|>{7})(?:\s|$)`), all-lane stale-base refusal before validation, canonical handoff digest validation, unified prompt status guard, and `docs/runner-profiles.md#When something is wrong` sync. Right-sizing check: 10 work paths (`IPD-Z603`) and 8 bugs across 6 disjoint production modules (9+ unbundled concerns) exceed R6 scrutiny thresholds.
+
+### Step R5
+
+- Checked: Evaluated across all eight personas (QA/QC, Testing and regression, UI/UX, Architect, Software engineer, Power user, Novice, Stakeholder). QA/QC and Testing benefit from four zero-source-overlap children with isolated offline fixtures; Architect and Software engineer caught canonical checkout-pinning (`pinned_module_argv`, PR-202), non-ASCII `hmac.compare_digest` safety, and `resume_handoffs` type guards (PR-203); Operator and Novice retain clear exit-2 guidance and runner-guide docs; Stakeholder retains `blocks_release: next` and `BUG-22` roster coverage.
+
+### Step R6
+
+- Checked: Compared (A) keeping the submitted 5-item, 10-path plan (unexecutable as submitted, triggers `IPD-Z603`, bundles 8 unrelated bugs across 6 production modules), (B) unbundling in place into 9-10 E-items across 10 work paths (exceeds both 8+ E-item and 9+ work-path thresholds, prevents parallel execution of completely disjoint source files, and couples unrelated retries), (C1) Round 1's 8-child split `runnerguard` (over-fragmented with an unjustified test-only Child 08 and artificial serialization inside `research_run.py` and `orchestrate_isolation.py`), and (C2) a 4-child zero-source-overlap domain split under `runguard26` at 3-5 E-items and 2-5 work paths per child.
+- Split-Recommended: yes
+- Proposed-Set: runguard26
+- Orchestrator-Scope: Coordinate replacement Set `runguard26`, preserve `blocks_release: next`, the `BUG-22` roster carrier link with `21vay-mef19` (`storlock26`), and all eight bug assignments (`BUG-22` part 2 and `BUG-30` through `BUG-36`), map original `E-01`..`E-05` 1:1 in `## Split coverage`, and track Orders 01 through 04 to execution before superseding `19way-xag81`. Put all code, docs, and tests in children.
+- Child-Plans:
+  - 01 Independent. Concurrent research turn stdout isolation and atomic roster saves (`BUG-22` part 2, `BUG-30`; owns original `E-01` plus its regression tests, `tests/test_research_run.py` fixture update, `tests/test_codex_workflows_parity.py`, and `mypy`). Scope: `agent_workflows/research_run.py`, `tests/test_research_run.py`, and `tests/test_research_concurrency_bugaudit2.py` (proposed).
+  - 02 Independent. Antigravity pre-launch baseline verification for sandboxed write rejections (`BUG-31`; owns original `E-02` plus its regression tests, `tests/test_runner_parity_capabilities.py` fixture update, `tests/test_agy_runipd_cli.py`, and `mypy`). Scope: `agent_workflows/runners/agy.py`, `tests/test_runner_parity_capabilities.py`, and `tests/test_agy_write_rejection_bugaudit2.py` (proposed).
+  - 03 Independent. Orchestration isolation gates: unified-diff conflict markers, all-lane stale-base detection, and canonical handoff packet SHA-256 digest validation (`BUG-32`, `BUG-33`, `BUG-34`; owns original `E-03` plus its regression tests, `tests/test_orchestrate_isolation.py`, `tests/test_ipd_set_executor.py`, and `mypy`). Scope: `agent_workflows/orchestrate_isolation.py` and `tests/test_orchestrate_isolation_bugs_bugaudit2.py` (proposed).
+  - 04 Waits on `executed:<01>`, `executed:<02>`, and `executed:<03>`. Unified tracked-prompt terminal status guard (`BUG-35`), Kiro and Codex same-model resume session-binding preservation (`BUG-36`), shared `docs/runner-profiles.md#When something is wrong` update, BUG-35/BUG-36 regression tests, and combined cross-suite, `mypy`, and full `python3 -m pytest` validation (owns original `E-04` and `E-05`). Scope: `agent_workflows/prompt_run.py`, `agent_workflows/runners/kiro.py`, `agent_workflows/runners/codex.py`, `docs/runner-profiles.md`, and `tests/test_prompt_resume_bugs_bugaudit2.py` (proposed).
+
+Recovery case **split** (recommendation strength: `strong`). Compared to Round 1's 8-child `runnerguard`, `runguard26` gives Orders 01, 02, and 03 zero source-file overlap and full parallelism, eliminates the test-only child, keeps every child at 3-5 E-items and 2-5 work paths, and maps every original obligation cleanly 1:1 in `agent_workflows/split_coverage.py::check_obligation_map` (`E-01` -> 01, `E-02` -> 02, `E-03` -> 03, `E-04` -> 04, `E-05` -> 04).
+
+### Step R7
+
+- Checked: Cross-checked audit coordinator `84hic-huh62` (Order 00, `reviewed`, assigns `BUG-22` part 2 and `BUG-30`..`BUG-36` to `19way-xag81` in `E-06`/`V-06`) and storage sibling `21vay-mef19` (Order 04, `reviewed` in Round 3 for replacement Set `storlock26`, which cites `19way-xag81` as the carrier for `save_rosters` / `BUG-22` part 2). Order 01 of `runguard26` inherits the `BUG-22` roster obligation cleanly. Verified `runguard26` is unused across `.aw/records/`.
+
+### Step S5
+
+- Checked: No open human decisions, no disguised prose preconditions (`IPD-Q502`), and no `attended: required` live interaction needed. All 4 findings are either fixed in place (PR-202..PR-204) or classified `REPLAN` (PR-201, recovery case `split`). Recorded one reversible evidence-based decision (`D-1`).
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+|---|---|---|---|---|---|
+| D-1 | How many child plans should replace `19way-xag81`? | 4 zero-source-overlap domain children under `runguard26` (01 research, 02 agy, 03 isolation gates, 04 after 01..03 prompt/resume/docs/combined validation). | Keep 1 monolithic 10-path plan; keep Round 1's 8-child split `runnerguard` (test-only child 08 and intra-file serialization). | `.aw/system/workflows/plan-review/steps/r6-decomposition.md#Shared grouping rule` and `agent_workflows/split_coverage.py::check_obligation_map`. | yes |
+
+### Step S6
+
+- Checked: In-place edits tightened E-01, E-03, E-04, E-05, Goal, Findings, and Gate without adding or removing `E-*`/`V-*` items or changing `scope_paths` or `item_dependencies`. Re-verified all edited prose against the technical writing standard and code evidence. No further pass needed.
+
+AW-REVIEW: DONE
+
+### Step S7
+
+- Checked: PR-202, PR-203, and PR-204 are fixed in place; PR-201 records `REPLAN` (recovery case `split`, Set `runguard26`). No finding is left `OPEN` or `DEFERRED`. Verified `aw ipd lint --phase review-finalize --agent` and `aw check citations` pass cleanly before recording the Round 2 gate review event (`REJECT - NEEDS REPLAN`, `no-go`, `complex`) and transitioning status to `reviewed`.
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-201 | HIGH | IN-SCOPE | R6 decomposition | `.aw/records/plans/pending/20261231-bugaudit2-06-19way-xag81-fix-runner-stdout-race-agy-write-rejection-check-isolation-g.ipd.md#Detailed Implementation Checklist (TODO)` (44-91) | Plan bundles 8 defects across 6 disjoint production modules and 10 work paths (`IPD-Z603`, 9+ unbundled concerns), while Round 1's 8-child split over-fragmented the work with an unjustified test-only child and intra-file serialization. | C:Medium; U:Low; S:Low; F:Medium; Overall:Medium | REPLAN | Strong recommendation: split into 4 zero-source-overlap domain child plans under replacement Set `runguard26` as specified in Round 2 Step R6, preserving `blocks_release: next`, all 8 bug obligations, and the `BUG-22` roster carrier handoff. |
+| PR-202 | MEDIUM | UNDER-SCOPE | Canonical subprocess pinning | `agent_workflows/research_run.py::_default_host_turn_runner` (801-844), `agent_workflows/runner_shared.py::pinned_module_argv` (55570), `agent_workflows/runner_shared.py::pinned_child_env` (55549) | E-01 item 2 did not name the canonical `pinned_module_argv`/`pinned_child_env` checkout-pinning helpers, pre-spawn `_prompt_adapter_for` validation, or POSIX `start_new_session=True` for process-group termination. | C:Low; U:Low; S:Low; F:Medium; Overall:Medium | FIXED | Updated E-01 item 2 in place to require `pinned_module_argv`, `pinned_child_env`, pre-spawn `_prompt_adapter_for` validation, and POSIX `start_new_session=True`. |
+| PR-203 | MEDIUM | UNDER-SCOPE | Packet digest and resume/prompt edge cases | `agent_workflows/orchestrate_isolation.py::validate_handoff_packet` (616-647), `agent_workflows/prompt_run.py::run_prompt_command` (353-395), `agent_workflows/runners/kiro.py::main` (3286-3315), `agent_workflows/runners/codex.py::main` (3188-3217) | `hmac.compare_digest` raises `TypeError` on non-ASCII strings; `--file` prompt route omitted the `research`-kind notice and read body before status guard; `resume_handoffs` length check lacked list/dict guards. | C:Low; U:Low; S:Low; F:Medium; Overall:Medium | FIXED | Updated E-03 item 3 and E-04 items 1 and 2 in place with UTF-8/ASCII-safe `hmac.compare_digest` and `(TypeError, ValueError)` capture, unified prompt guard + `research`-kind notice before body read, and defensive `resume_handoffs` type checks. |
+| PR-204 | LOW | IN-SCOPE | Cross-plan consistency and split alignment | `.aw/records/plans/pending/20261231-bugaudit2-06-19way-xag81-fix-runner-stdout-race-agy-write-rejection-check-isolation-g.ipd.md#Goal` (11), `.aw/records/plans/pending/20261231-bugaudit2-06-19way-xag81-fix-runner-stdout-race-agy-write-rejection-check-isolation-g.ipd.md#Detailed Implementation Checklist (TODO)` (46, 74) | E-01 and E-04 echoed Round 1's per-bug split wording contradicting the 4-child domain split, and Findings did not reflect `21vay-mef19`'s `storlock26` split status. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Aligned Goal, Checklist intro, E-01, E-04, E-05, Findings, and Gate item 1 with `runguard26` and updated the `21vay-mef19` (`storlock26`) note. |
