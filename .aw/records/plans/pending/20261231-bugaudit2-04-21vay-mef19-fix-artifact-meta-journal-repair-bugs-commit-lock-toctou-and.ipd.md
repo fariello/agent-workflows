@@ -1,6 +1,6 @@
 ---
 id: 21vay-mef19
-status: reviewed
+status: to-review
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/21vay-mef19.jsonl; use `aw show 21vay-mef19`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Protect metadata recovery, writer locks and concurrent Git worktree operations
